@@ -231,7 +231,9 @@ body,
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* Zoomed in with large text it can be taller than the window: it scrolls, from its top. */
+    justify-content: safe center;
+    overflow-y: auto;
     gap: 16px;
     height: 100%;
     padding: 16px;

@@ -50,7 +50,7 @@
   "plan.heldMany": "steps {first} to {last}",
   "note.prompterOffBySchool": "The Prompter is switched off by your school. Everything else works as usual.",
   "note.prompterNotInBrowser": "The Prompter isn’t part of the browser version. Rehearse, Blocks and Tiles all work here.",
-  "note.tooNarrow": "Turn your tablet sideways, or make the window larger. This app will not work on a mobile phone.",
+  "note.tooNarrow": "Turn your tablet sideways, or make the window larger. If you’ve zoomed in, zoom out a little. This app will not work on a mobile phone.",
   "saving.saved": "All changes saved",
   "field.speak": "Say it: {label}",
   "field.atLimit": "{n} characters at most",

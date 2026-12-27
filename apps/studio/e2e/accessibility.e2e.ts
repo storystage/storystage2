@@ -69,7 +69,7 @@ test('below 1024 px the studio asks for more room (decision 0033)', async ({ pag
   await page.setViewportSize({ width: 1000, height: 768 });
   await page.goto('/');
   await expect(page.getByRole('note')).toHaveText(
-    'Turn your tablet sideways, or make the window larger. This app will not work on a mobile phone.',
+    'Turn your tablet sideways, or make the window larger. If you’ve zoomed in, zoom out a little. This app will not work on a mobile phone.',
   );
   await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeHidden();
   expect(await seriousIssues(page)).toEqual([]);
