@@ -559,12 +559,13 @@ export default function SceneView(props: SceneViewProps) {
             {words.t('production.view.moveCamera')}
           </Button>
         )}
-        {editable && idle && canEdit && props.onAddMarker && (
+        {/* There from the start, and off until the set-up is shown: coming then, it moved the page. */}
+        {idle && canEdit && props.onAddMarker && (
           <Button
             variant="secondary"
             icon="keep"
             isDisabled={!ready}
-            onPress={() => props.onAddMarker?.(editable.viewTransform())}
+            onPress={() => editable && props.onAddMarker?.(editable.viewTransform())}
           >
             {words.t('production.view.addMarker')}
           </Button>
