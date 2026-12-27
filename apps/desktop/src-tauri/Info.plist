@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the Mac app's Info.plist by `tauri build`, and into the iPad's before Info.ios.plist,
+  whose words win there.
+  NSMicrophoneUsageDescription: macOS shows it when the studio first asks for the microphone, for
+  talk to type (spec 06). Without it, macOS closes the app at that moment. The words are D's.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>StoryStage uses the microphone only for Talk to type. Your voice is turned into words on this Mac, then the recording is deleted.</string>
+</dict>
+</plist>

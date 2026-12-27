@@ -12,6 +12,8 @@ mod classes;
 mod closing;
 mod key_dialog;
 mod links;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 mod picker;
 mod prompter;
 mod speech;
@@ -74,6 +76,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // The file dialog, from Rust only: no window is given its permissions (spec 05 section 6.5).
         .plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu::menu).on_menu_event(mac_menu::chosen);
     builder
         // The shipped Backstage, read-only, at backstage://localhost/ (decision 0062).
         .register_asynchronous_uri_scheme_protocol(backstage::SCHEME, |context, request, responder| {

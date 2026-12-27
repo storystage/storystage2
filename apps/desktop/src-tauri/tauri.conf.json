@@ -50,6 +50,10 @@
       "../../../.backstage/": "backstage/",
       "../../../.speech/": "speech/"
     },
+    "macOS": {
+      "signingIdentity": "-",
+      "entitlements": "Entitlements.plist"
+    },
     "windows": {
       "nsis": {
         "languages": ["English"],
