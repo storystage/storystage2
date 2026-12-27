@@ -311,7 +311,7 @@ describe('SoundView: importing', () => {
     const user = userEvent.setup({ applyAccept: false });
     const { onAnnounce } = open(exampleProduction());
     await user.upload(fileInput(), new File(['hello'], 'notes.txt', { type: 'text/plain' }));
-    const refusal = "That file isn't an MP3, WAV or M4A sound.";
+    const refusal = 'That file isn’t an MP3, WAV or M4A sound.';
     expect(await screen.findByText(refusal)).toBeTruthy();
     expect(onAnnounce).toHaveBeenCalledWith(refusal);
     expect(screen.queryByRole('dialog')).toBeNull();

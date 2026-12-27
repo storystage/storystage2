@@ -221,7 +221,7 @@ test('a file that is no sound is refused beside the button', async ({ page }) =>
     mimeType: 'audio/wav',
     buffer: Buffer.from('These are only words.'),
   });
-  await expect(sound.getByText("That file isn't an MP3, WAV or M4A sound.")).toBeVisible();
+  await expect(sound.getByText('That file isn’t an MP3, WAV or M4A sound.')).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 
