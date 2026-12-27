@@ -54,8 +54,9 @@ const filled = () => player().hasAttribute('data-filled');
 
 /** What the browser says is full screen, told as a browser tells it. */
 let real: Element | null = null;
+const untold = (el: Element | null) => void (real = el);
 const becomes = (el: Element | null) => {
-  real = el;
+  untold(el);
   document.dispatchEvent(new Event('fullscreenchange'));
 };
 const gives = (request: (this: HTMLElement) => Promise<void>) =>
@@ -253,7 +254,7 @@ describe('Full screen', () => {
     const exit = vi.fn(async () => undefined);
     Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
     gives(function () {
-      setTimeout(() => (real = this), NO_ANSWER_MS - 100);
+      setTimeout(() => untold(this), NO_ANSWER_MS - 100);
       setTimeout(() => becomes(this), NO_ANSWER_MS + 100);
       return new Promise(() => undefined);
     });
