@@ -133,9 +133,15 @@ A film can ask for a number as well as for words, so an age or a phone number co
 **A variable that holds a number, or yes or no,** is never saved if the value of a typed answer can reach it: directly, or through other variables, inputs, functions' answers, lists or sums.
 - **Testing an answer is fine.** "If the answer = 'Paris', add 1 to score" and "set right to answer = 'Paris'" are saved, so quizzes keep their scores.
 - **Counting up to an answer isn't (S6).** "Count {answer} times: add 1 to score" copies the number exactly. So a variable that's changed inside a "count" loop whose number comes from a typed answer isn't saved. Nor is one changed inside a "while" loop that tests a typed number, unless the loop asks for that number again. So a guessing game still keeps its number of tries.
-- **"Ask yes or no"** counts as a choice of two, not as a typed answer.
+- **"Ask yes or no"** counts as a choice of two, not as a typed answer. So its answer can be saved, and the line about not asking about the player appears beside that block as well as the choice from a list: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
 
-**The maker is told,** where the variable is made: it starts again when somebody carries on, because it comes from something the viewer types.
+**The maker is told,** where the variable is made, with the first of these that's true (D's words):
+
+| When | The line |
+| --- | --- |
+| A typed answer reaches it | "When a viewer carries on later, this goes back to its starting value, because it depends on something they type." |
+| It holds words that aren't all fixed | "When a viewer carries on later, this goes back to its starting value. StoryStage can only save words that are written in the blocks." |
+| The check can't tell why, or meets a kind of setting it doesn't know | "When a viewer carries on later, this goes back to its starting value." |
 
 **In the file:** the variable is named by its id, never by its name. A place must be one that exists in this film's words for that variable, or play starts again.
 
@@ -143,9 +149,9 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that. The DPIA should say plainly that typed answers are never saved, but what the film did because of them can be (D).
 
-**Where it lives:** one function in `@storystage/story-api` (S6), which the runtime uses as it saves, and the dialog as it tells the maker.
+**Where it lives:** one function in `@storystage/story-api` (S6), which the runtime uses as it saves, and the dialog as it tells the maker. It gives the reason as well as the answer.
 
-**To settle:** counting up to an answer, and "ask yes or no" as a choice of two (S8, S2); and the words the maker sees (D).
+**To settle:** counting up to an answer, and "ask yes or no" as a choice of two (S8, S2). D agrees with the second.
 
 ## 4. Tracks (27.3, S3)
 
