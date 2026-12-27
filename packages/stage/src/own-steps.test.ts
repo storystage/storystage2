@@ -1,6 +1,6 @@
 /**
  * Several who set off together aren't in step (S4, 27 Dec): each begins at a point of their own in
- * the step, by their id, so a film is the same in Rehearse, an export and on another device.
+ * the step, by their place in the scene, so a film is the same in Rehearse, an export and on another device.
  */
 import {
   IDENTITY,
@@ -12,6 +12,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ownStep } from './actions.ts';
 import { Body } from './humanoid/body.ts';
 import { loadHumanLibrary, type HumanLibrary } from './humanoid/library.ts';
 import { length, sub, v } from './math.ts';
@@ -48,17 +49,24 @@ beforeAll(async () => {
   library = await loadHumanLibrary();
 });
 
+const thing = (i: number) => ({
+  ...{ id: objectId(`thing${i}`), model: { standIn: 'thing' }, class: 'Prop' as const },
+  transform: { ...IDENTITY, position: v(3 * i, 0, -20) },
+});
 /** Eight people in a row, all walking 4 m straight on. */
-function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk') {
+function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk', things = false) {
   const t = new Timeline();
   const cls = shape === person ? ('Biped' as const) : ('Quadruped' as const);
   t.load(
     {
       backdrop: {},
-      objects: PEOPLE.map((id, i) => ({
-        ...{ id, model: { standIn: id }, class: cls },
-        transform: { ...IDENTITY, position: v(3 * i, 0, 0) },
-      })),
+      objects: PEOPLE.flatMap((id, i) => [
+        ...(things ? [thing(i)] : []),
+        {
+          ...{ id, model: { standIn: id }, class: cls },
+          transform: { ...IDENTITY, position: v(3 * i, 0, 0) },
+        },
+      ]),
       camera: { transform: { ...IDENTITY, position: v(0, 1.5, -8) } },
       markers: PEOPLE.map((id, i) => ({
         id: objectId(`${id}'s`),
@@ -84,7 +92,29 @@ function crowd(shape: Shape = person, gait: 'walk' | 'run' = 'walk') {
 const foot = (t: Timeline, who: (typeof PEOPLE)[number]): Vec3 =>
   body.places(t.shown(who).human!).get(jointName('leftFoot'))!;
 
+describe('where a step begins', () => {
+  /** How far apart the closest two of the first `n` are, either foot forward. */
+  const closest = (n: number) => {
+    const at = Array.from({ length: n }, (_, i) => ownStep(i));
+    const apart = at.flatMap((a, i) => at.slice(i + 1).map((b) => Math.abs(a - b)));
+    return Math.min(...apart.map((d) => Math.min(d, 0.5 - d)));
+  };
+
+  it('is shared out, however many there are, and the first is where it always was', () => {
+    expect(ownStep(0)).toBe(0);
+    expect([2, 3, 4, 5, 7].map((n) => +closest(n).toFixed(3))).toEqual([
+      0.191, 0.118, 0.073, 0.073, 0.045,
+    ]);
+  });
+});
+
 describe('several who set off together', () => {
+  it("count only those that can walk, so a thing in the scene doesn't change a step", () => {
+    const [t, more] = [crowd(), crowd(person, 'walk', true)];
+    for (const each of [t, more]) each.seek(micros(3));
+    expect(PEOPLE.map((p) => foot(more, p))).toEqual(PEOPLE.map((p) => foot(t, p)));
+  });
+
   it("aren't in step, and each is the same every time", () => {
     const [t, again] = [crowd(), crowd()];
     t.seek(micros(2.5));

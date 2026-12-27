@@ -30,7 +30,7 @@ import type { Box } from './hull.ts';
 import type { Body, Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import { overlay, sample, slerp, type HumanClip, type HumanPose } from './humanoid/pose.ts';
-import { ownNumbers, standing } from './humanoid/stand.ts';
+import { standing } from './humanoid/stand.ts';
 import {
   add,
   axisTurns,
@@ -183,6 +183,8 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
+  /** An object's place among those of the scene that can walk, in the set-up's order, from 0. */
+  mover(object: ObjectId): number;
 }
 
 export type Action =
@@ -562,7 +564,7 @@ function walkAction(
     gait,
     clips: { walk: how.walk, run: how.run },
     body: body !== null,
-    ownStep: ownNumbers(object, OWN_STEP + 1)[OWN_STEP]!,
+    ownStep: ownStep(world.mover(object)),
     lengths: {
       walk: length(ownWalk?.clip ?? how.walk),
       run: length((ownRun ?? ownWalk)?.clip ?? how.run),
@@ -1184,8 +1186,14 @@ export const WAYS: Readonly<
 /** A command's way of going, if it has one (`way` on `walk` and `enter`). */
 const wayOf = (c: { readonly way?: Way }): Way => c.way ?? 'usual';
 
-/** Which of `ownNumbers` is where somebody's steps begin: standing has the first five. */
-const OWN_STEP = 5;
+/**
+ * How far through a step somebody begins, from 0 to 0.5, by their place among those in the scene who
+ * can walk. Half a step on, the other foot is forward, which looks the same from the side, so
+ * they're shared over half of one. Each lands as far as it can from those before, by the golden
+ * ratio: chance, by their ids, put two of any four together more often than not (S4, 27 Dec 2026). The
+ * first begins at 0, as everybody did, so a film with one walker looks as it did.
+ */
+export const ownStep = (place: number): number => (place * 0.309017) % 0.5;
 
 type Stepping = Pick<Extract<Action, { kind: 'walk' }>, 'height' | 'ownStep' | 'lengths'>;
 

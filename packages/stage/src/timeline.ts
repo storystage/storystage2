@@ -412,6 +412,8 @@ export class Timeline {
   private markers = new Map<string, Pose>();
   private shapes = new Map<ObjectId, Shape>();
   private classes = new Map<ObjectId, StoryClass>();
+  /** Those that can walk, in the set-up's order. */
+  private movers: readonly ObjectId[] = [];
   private baseSky: Sky = skyOf({});
   private baseLens = ALICE_LENS;
   /** Whether you can see into the ground, as into the sea, so things may go under it. */
@@ -486,6 +488,7 @@ export class Timeline {
       navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
+      mover: (object) => Math.max(0, this.movers.indexOf(object)),
     };
   }
 
@@ -518,6 +521,7 @@ export class Timeline {
     this.markers = new Map(setup.markers.map((m) => [m.id, m.transform]));
     this.shapes = shapes;
     this.classes = new Map(setup.objects.map((o) => [o.id, o.class]));
+    this.movers = setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id);
     this.bodies = new Map(
       [...this.shapes].map(
         ([id, shape]) => [id, Body.of(shape.jointPlaces, shape.armHang)] as const,
