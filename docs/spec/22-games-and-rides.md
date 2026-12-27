@@ -80,8 +80,8 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | Saved | Not saved |
 | --- | --- |
 | The scene reached | Words someone typed |
-| Film variables that are numbers, or yes or no | Any other text |
-| Choices from a list the maker wrote | Anything about who is playing |
+| Film variables that are numbers, or yes or no, unless a typed answer reaches them (3.1) | Any other text |
+| Choices from a list the maker wrote, and variables set only to the maker's own words (3.1) | Numbers someone typed, and anything about who is playing |
 | In a trail: finished stops, quiz answers and scores | Where the visitor is |
 
 - **Opening a film with saved progress** asks "Carry on" or "Start again" before it shows any of that progress, with neither choice pushed over the other (D). "Start again" clears it, and stays easy to reach while playing.
@@ -98,7 +98,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **One small file for each film,** `progress.json`, in the film's folder in the app's own storage. It goes to the bin and comes back with the film, and "Collect" doesn't carry it. Autosave removes any file there that it doesn't know (`tidy` in `class-folders.ts`), so this one needs an exemption and a test.
 - **The Player** has one store for the device.
 - **When:** at a change of scene or a finished stop, not each time a number changes, and only in a real play, never in Rehearse. A failed save never stops the film.
-- **A choice is saved as its place in the maker's list,** never as its words. Nothing worked out from a typed answer is saved either. The runtime holds to that, as the storage can't tell.
+- **A choice is saved as its place in the maker's list,** never as its words. No number or yes or no that a typed answer reaches is saved either (3.1). The runtime holds to that, as the storage can't tell.
 - **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
 - **While it's off,** nothing is read or written.
@@ -109,7 +109,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | --- | --- |
 | A pupil sees another's answers or scores | Kept in the pupil's own folder. On a shared desktop login, the risk accepted in spec 15 applies |
 | A changed or damaged file breaks the film | A size limit and a strict shape; only scenes, variables and choices the film has; otherwise start again. A pupil can still edit their own score, so scores are never evidence for marking |
-| Typed words or names get in | The file has no place for text, checked on writing and on reading |
+| Typed words, names or numbers get in | The file has no place for text, checked on writing and on reading. The rule in 3.1 keeps typed numbers out |
 | It leaves the device | Never in the film's file, an export, "Collect", a study log, the Prompter's data or the diagnostic bundle, with a test for each |
 | It fills the disk or slows play | One small file for each film, and limited writes |
 | Saving goes on after the school turns it off | The policy is checked at each read and write |
@@ -117,8 +117,35 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 **To settle:**
 - **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8);
-- whether a film edited since should always start again, or only when the saved progress no longer fits;
-- whether a text variable set only by the maker's own blocks counts as a choice. S6 suggests that it does, and S1 agrees (S8 to read it), by a rule that reads the program rather than the play: the variable is saved only if everything that sets it, in any scene, is a fixed word or a choice from a fixed list (7.1). It's then saved as its place in those words. One typed answer, or anything joined or worked out, and it's never saved. So a typed word can't get in by any route.
+- whether a film edited since should always start again, or only when the saved progress no longer fits.
+
+### 3.1 Which variables may be saved (S8's conditions, S6's rule)
+
+A film can ask for a number as well as for words, so an age or a phone number could be saved if every number were. So whether a film variable may be saved is judged from the whole program, never from how somebody played. **If the check can't tell, the variable isn't saved.**
+
+**A variable that holds words** is saved only if everything that sets it is a fixed word or a choice from a fixed list (7.1).
+- **A fixed word** is written in the block itself. Another variable, a method's input, a function's answer, an item from a list, a loop's item, an event's value or anything joined isn't one, even where it happens to be harmless.
+- **A fixed list** is written in the question itself, and every choice in it is a fixed word. A list held in a variable isn't one, as the program can add a typed word to it.
+- **Everything that sets it** includes its starting value, and every scene, method and event, whether or not that code is ever reached.
+- **A kind of setting that the check doesn't know** means never saved, so a new block can't open a hole by being forgotten.
+- **It's saved as its place** among those words. As it's saved, its value is looked up among them, and if it isn't there, it isn't saved. "Nobody answered" gives empty text, so that has a place of its own.
+
+**A variable that holds a number, or yes or no,** is never saved if the value of a typed answer can reach it: directly, or through other variables, inputs, functions' answers, lists or sums.
+- **Testing an answer is fine.** "If the answer = 'Paris', add 1 to score" and "set right to answer = 'Paris'" are saved, so quizzes keep their scores.
+- **Counting up to an answer isn't (S6).** "Count {answer} times: add 1 to score" copies the number exactly. So a variable that's changed inside a "count" loop whose number comes from a typed answer isn't saved. Nor is one changed inside a "while" loop that tests a typed number, unless the loop asks for that number again. So a guessing game still keeps its number of tries.
+- **"Ask yes or no"** counts as a choice of two, not as a typed answer.
+
+**The maker is told,** where the variable is made: it starts again when somebody carries on, because it comes from something the viewer types.
+
+**In the file:** the variable is named by its id, never by its name. A place must be one that exists in this film's words for that variable, or play starts again.
+
+**The fingerprint** is made from the whole program as it's played, words and their order included, never from a date or a version. It's checked before anything else is read. It also holds a number for the way places are counted. Otherwise, if an update to StoryStage collected the words in another order, the same film would give the same fingerprint and its places would mean other words.
+
+**What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that. The DPIA should say plainly that typed answers are never saved, but what the film did because of them can be (D).
+
+**Where it lives:** one function in `@storystage/story-api` (S6), which the runtime uses as it saves, and the dialog as it tells the maker.
+
+**To settle:** counting up to an answer, and "ask yes or no" as a choice of two (S8, S2); and the words the maker sees (D).
 
 ## 4. Tracks (27.3, S3)
 
@@ -306,7 +333,8 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A three-scene treasure hunt keeps its score and items from scene to scene, and carries on after the app is closed and opened again | End to end |
 | "Start again" clears it, and a second pupil's folder doesn't show it | End to end |
 | The shared `.storystage` file, the export, the diagnostic bundle and the Prompter's request don't hold it | Unit |
-| Words someone typed are never written to the device | Unit |
+| Words and numbers someone typed are never written to the device: one test for each route in 3.1 | Unit |
+| A quiz's score and a guessing game's number of tries are still there after "Carry on" | End to end |
 | Damaged or out-of-date progress starts the film again, with a message | Unit |
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
 | One program plays the same by keyboard, touch and gamepad | Browser |
