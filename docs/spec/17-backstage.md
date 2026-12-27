@@ -156,7 +156,7 @@ The owner's choices of 27 Dec: "hands stop", and for hugs "arms go round". Both 
 3. **It depends only on the moment.** Rehearse, the automatic check, a still and an export all show the same picture, whichever moment came before it. Arms open and close smoothly as one of the two moves off.
 4. **A film already made comes right by itself.** Its next Rehearse or export shows the hand stopping, the arms going round, or the free hand reaching, with nothing to change. The exception is a film where somebody reached **into** somebody on purpose, such as through a ghost: that hand now stops at the ghost.
 5. **Known, and left for now:**
-    - When somebody walks out of the middle of a person while still reaching for their far hand, across their neck, the arm folds quickly, at up to 15 m/s.
+    - Two people in the same place: if one walks out through the other while reaching across their neck or head, the arm can jump, by up to about 28 cm. Their middles have to be within about 8 cm of each other.
     - Hugging a copy of themselves, 15 of 243 people's arms still go in by more than 3% of their height. The three deepest are round or bulky bodies, where it can't be seen: Mr Bush is the most, at 10.5%.
     - Somebody who reaches for a joint, such as a hand, still reaches for where the model has it at rest, not where it is now.
     - "Walk to" leaves two people too far apart to hug: about 66 cm for MakeHuman's people, whose arms go round within about 40 cm. One of them has to move about 30 cm forward first. People with short arms or wide clothes, such as Agnes or KayKit's knight, never get their arms round, and their hands stop at the other's sides or front.
