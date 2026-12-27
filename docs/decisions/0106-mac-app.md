@@ -12,7 +12,7 @@
 3. **The website offers it once Apple has checked it.** Until then it says that a Mac app is planned.
 4. **It holds nothing up, and it isn't in 0.1.2.** Its code goes in after that version is built.
 5. **No helper programs.** The app needs neither FFmpeg nor Rhubarb today: films are made with the device's own encoder, and lip sync isn't built. If one is ever added, it has to be universal too.
-6. **4K films, if possible,** on Apple silicon with macOS 27 or later. The owner to S8: "All okay on Mac plan, except would be good if possible to have 4k export when app loads on Apple silicon (MacOS 27+)." It's offered only where the Mac shows it can do it, and no page promises it until a real 4K export has worked on a real Mac.
+6. **4K films, if possible,** on Apple silicon with macOS 26 or later. The owner to S8: "All okay on Mac plan, except would be good if possible to have 4k export when app loads on Apple silicon (MacOS 27+)." Later the same day they asked S1 for it from macOS 26. It's offered only where the Mac shows it can do it, and no page promises it until a real 4K export has worked on a real Mac.
 7. **macOS 15 too, if 3D works there** (the owner's answer to S1's card). An app on macOS 15 can't make a film's sound by itself, and only four Intel models can have macOS 26. So if an Intel Mac on macOS 15 shows the 3D stage, the Mac app gets the browser version's sound encoder, on 0094's other conditions, and uses it only where the Mac can't make the sound itself. If it doesn't, the Mac app is for macOS 26 or later.
 
 ## What follows
