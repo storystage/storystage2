@@ -109,6 +109,40 @@ describe('exportMp4', () => {
     expect(log.audio.reduce((n, c) => n + c.channels[0]!.length, 0)).toBe(left.length);
   });
 
+  it('has each second of the sound made as the picture gets there, and the rest at the end', async () => {
+    const { backend, log } = fakeBackend();
+    const made: unknown[] = [];
+    await exportMp4({
+      seconds: 2,
+      fps: 2,
+      backend,
+      renderFrame: (i) => (made.push(`frame ${i}`), rgba()),
+      audio: {
+        channels: 1,
+        sampleRate: 100,
+        length: 350,
+        piece: (from, count) => (made.push([from, count]), [new Float32Array(count).fill(from)]),
+      },
+    });
+    expect(made).toEqual([
+      [0, 100],
+      'frame 0',
+      'frame 1',
+      [100, 100],
+      'frame 2',
+      'frame 3',
+      [200, 100],
+      [300, 50],
+    ]);
+    expect(log.config?.audio).toEqual({ codec: 'aac', channels: 1, sampleRate: 100 });
+    expect(log.audio.map((c) => [c.start, c.channels[0]![0]])).toEqual([
+      [0, 0],
+      [1, 100],
+      [2, 200],
+      [3, 300],
+    ]);
+  });
+
   it('refuses before drawing anything when the device has no H.264 encoder', async () => {
     const { backend, log } = fakeBackend({ video: false });
     let drawn = 0;
