@@ -40,7 +40,7 @@ We checked this website on 4 December 2026, and checked the problems we found ag
 In StoryStage itself:
 
 - **Films made by learners** have captions from their script, but StoryStage can't check that a learner's own words describe what's on screen. Teachers can help learners write captions that make sense on their own.
-- **StoryStage needs a window at least 1024 pixels wide.** On a narrower window it asks to turn the iPad or widen the window, rather than squashing the work.
+- **StoryStage needs a window at least 1024 pixels wide.** On a narrower window it asks for more room, rather than squashing the work.
 
 ## Tell us about a barrier
 

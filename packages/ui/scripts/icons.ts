@@ -52,6 +52,7 @@ export const ICON_NAMES = [
   'flip_to_front',
   'folder',
   'fullscreen',
+  'fullscreen_exit', // leave the player that fills the window
   'gesture',
   'grid_view', // a model's looks (07-ux 7.1)
   'groups',
