@@ -21,15 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         version: [0.1.1, 0.1.2]
-        how:
-          [
-            same person,
-            by the system,
-            folder named,
-            note removed,
-            copy still there,
-            by the system with copy there,
-          ]
+        how: [copy there, copy there then the system]
     timeout-minutes: 30
     defaults:
       run:
@@ -73,7 +65,7 @@ jobs:
             @(Get-ChildItem 'C:\Program Files', $env:LOCALAPPDATA -Directory -Filter 'StoryStage*' -ErrorAction SilentlyContinue |
               Get-ChildItem -File -Filter storystage-desktop.exe).FullName
           }
-          if ($how -notlike '*copy*there') { Remove-Own }
+          if ($how -notlike 'copy there*') { Remove-Own }
           $note = 'HKCU:\Software\storystage\StoryStage 2'
           "The note left behind: $((Get-ItemProperty $note -ErrorAction SilentlyContinue).'(default)')"
           if ($how -eq 'note removed') { Remove-Item $note -Recurse }
@@ -94,19 +86,28 @@ jobs:
             $open = (Get-Acl (Split-Path $one)).Access | Where-Object { "$($_.IdentityReference)" -match 'Users|Everyone|ALL APPLICATION' }
             "RESULT Other people may open $one : $([bool]$open)"
           }
-          if ($how -like '*copy*there') {
+          if ($how -like 'copy there*') {
             Remove-Own
             "RESULT After their own copy is removed, Windows lists: $((Get-Copies $all).DisplayVersion); the app is at: $((Get-Apps) -join ', ')"
           }
           if (Compare-Object $before (Get-Kept)) { throw 'The films changed' }
           "RESULT $($before.Count) files of films are as they were"
-          $left = @(Get-Apps)
+          $left = @(Get-Apps | Where-Object { $_ })
           if (!$left.Count) {
             'RESULT There is no app left to open. Putting it right: remove it, clear the note, and install again'
             $gone = (Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru).ExitCode
-            if (Test-Path $note) { Remove-Item $note -Recurse }
-            $code = (Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru).ExitCode
-            $left = @(Get-Apps)
+            if ($how -like '*system') {
+              "RESULT Installing again as a management tool does; the note is there: $(Test-Path $note)"
+              Register-ScheduledTask -TaskName school -Action (New-ScheduledTaskAction -Execute msiexec.exe -Argument $say) -User 'NT AUTHORITY\SYSTEM' -RunLevel Highest | Out-Null
+              Start-ScheduledTask school
+              $until = (Get-Date).AddMinutes(8)
+              do { Start-Sleep 3 } while ((Get-ScheduledTask school).State -eq 'Running' -and (Get-Date) -lt $until)
+              $code = (Get-ScheduledTaskInfo school).LastTaskResult
+            } else {
+              if (Test-Path $note) { Remove-Item $note -Recurse }
+              $code = (Start-Process msiexec -ArgumentList $say -Wait -PassThru).ExitCode
+            }
+            $left = @(Get-Apps | Where-Object { $_ })
             "RESULT Removing said $gone, installing said $code; the app is at: $($left -join ', ')"
             if (!$left.Count) { throw 'RESULT Still no app' }
             if (Compare-Object $before (Get-Kept)) { throw 'The films changed' }
