@@ -18,6 +18,7 @@ import {
   GridListItem,
   useDragAndDrop,
 } from 'react-aria-components';
+import { useFullScreen } from './full-screen.ts';
 import type { Showing } from './live-film.ts';
 import {
   clock,
@@ -99,6 +100,8 @@ export function RoughCut(props: RoughCutProps) {
   const number = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
   const label = number > 0 ? frameLabel({ number }, frame) : null;
   const playerRef = useRef<HTMLDivElement>(null);
+  const leaveRef = useRef<HTMLDivElement>(null);
+  const fullScreen = useFullScreen(playerRef, leaveRef);
 
   const place: Place | null = scene ? { scene, frame: frame?.id ?? null } : null;
   const placeKey = place ? `${place.scene}/${place.frame ?? ''}` : '';
@@ -116,10 +119,6 @@ export function RoughCut(props: RoughCutProps) {
     if (to === null) return;
     e.preventDefault();
     props.onSeek(to);
-  };
-
-  const fullScreen = () => {
-    void playerRef.current?.requestFullscreen?.().catch(() => undefined);
   };
 
   return (
@@ -155,6 +154,13 @@ export function RoughCut(props: RoughCutProps) {
             ))}
           </div>
         )}
+        {fullScreen.filled && (
+          <div className="sr-leave" ref={leaveRef}>
+            <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
+              {words.t('roughCut.leaveFullScreen')}
+            </Button>
+          </div>
+        )}
       </div>
 
       {!ready && (
@@ -174,7 +180,7 @@ export function RoughCut(props: RoughCutProps) {
               {props.playing ? words.t('roughCut.pause') : words.t('roughCut.play')}
             </Button>
             <span className="sr-time">{timeLabel(time, timeline)}</span>
-            <Button variant="secondary" icon="fullscreen" onPress={fullScreen}>
+            <Button variant="secondary" icon="fullscreen" onPress={fullScreen.open}>
               {words.t('roughCut.fullScreen')}
             </Button>
           </div>

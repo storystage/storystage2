@@ -9,8 +9,11 @@ import { viewerActs, type Production, type SceneId } from '@storystage/productio
 import { useEffect, useRef, type RefObject } from 'react';
 
 const PASSED = /^(?:[a-z0-9]|Arrow(?:Left|Right|Up|Down))$/i;
-/** The buttons that play a film or a scene: the Screening room's, and the scene view's. */
-const CONTROLS = '.sr-controls, .pr-scene-controls';
+/**
+ * The buttons that play a film or a scene: the Screening room's, with the one that leaves the player
+ * filling the window, and the scene view's.
+ */
+const CONTROLS = '.sr-controls, .sr-leave, .pr-scene-controls';
 
 export interface ViewerKeys {
   /** What holds the stage's canvas. */
