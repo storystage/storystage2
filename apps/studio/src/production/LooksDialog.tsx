@@ -7,7 +7,7 @@ import { Dialog, TextField } from '@storystage/ui';
 import { useId, useState } from 'react';
 import { GridList, GridListItem, Size, Virtualizer } from 'react-aria-components';
 import { words } from '../strings.ts';
-import { BackstageThumb } from './BackstageThumb.tsx';
+import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
 import type { BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
 
@@ -15,16 +15,22 @@ const PICTURES = { minItemSize: new Size(130, 150), minSpace: new Size(8, 8) };
 /** Up to this many are all drawn, so nothing is missed; with more, there's a box to find one. */
 const ALL_DRAWN = 12;
 
-export interface LooksDialogProps {
+export interface LooksDialogProps extends Thumbnails {
   readonly card: BackstageCard;
-  thumbnail(id: BackstageItem['id']): string | null;
   /** What choosing a look does, in words: "Add Dragon, green to the scene". */
   addLabel(item: BackstageItem, name: string): string;
   onUse(item: BackstageItem): void;
   onClose(): void;
 }
 
-export function LooksDialog({ card, thumbnail, addLabel, onUse, onClose }: LooksDialogProps) {
+export function LooksDialog({
+  card,
+  thumbnail,
+  readThumbnail,
+  addLabel,
+  onUse,
+  onClose,
+}: LooksDialogProps) {
   const [query, setQuery] = useState('');
   const lineId = useId();
   const q = query.trim().toLowerCase();
@@ -61,7 +67,7 @@ export function LooksDialog({ card, thumbnail, addLabel, onUse, onClose }: Looks
           textValue={look.name}
           aria-label={addLabel(look.item, look.item.displayName)}
         >
-          <BackstageThumb picture={thumbnail(look.item.id)} />
+          <BackstageThumb id={look.item.id} thumbnail={thumbnail} readThumbnail={readThumbnail} />
           <span className="pr-backstage-name">{look.name}</span>
         </GridListItem>
       )}

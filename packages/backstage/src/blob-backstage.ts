@@ -13,6 +13,7 @@
  *   gigabytes in all. So its records are listed at once, but a model's files are read only when
  *   `prepare` is asked for its id: the stage's mount prepares the ids a film uses before it loads
  *   them. Until then, `find`, `thumbnail` and `sketch` give `null`, as for a model that isn't there.
+ *   `picture` reads a model's thumbnail alone, for its card in Backstage.
  *
  * `dispose` revokes every URL made. Call it when the film closes, or the class Backstage changes.
  */
@@ -191,6 +192,11 @@ export interface ClassBackstageView extends DisposableBackstage {
    */
   prepare(ids: readonly string[]): Promise<void>;
   /**
+   * A model's thumbnail as a URL, read if it hasn't been, or `null` if there's none or it can't be
+   * read. The model itself isn't read, so a card can show its picture before any film uses it.
+   */
+  picture(id: Id): Promise<string | null>;
+  /**
    * Lists the store again: a model added since is in `items`, and one removed isn't. A removed one
    * is still found by its id, so a film open now keeps it. If the store can't be read, `items`
    * stays as it was. Never rejects.
@@ -249,8 +255,34 @@ export async function openClassBackstage(
       .finally(() => {
         listing = null;
       }));
+  /** Reads one of a model's files, once however often it's asked for. */
+  const readFile = (item: BackstageItem, path: string): Promise<void> => {
+    const key = `${item.id}\n${path}`;
+    let pending = reading.get(key);
+    if (!pending) {
+      pending = store.read(item.id, path).then(
+        (bytes) => {
+          // A view disposed while this read was under way keeps nothing.
+          if (!disposed) read.set(key, bytes);
+        },
+        () => {
+          // Unreadable: the model stays not found, and shows as a stand-in. Asked for again, it
+          // may be read then.
+          reading.delete(key);
+        },
+      );
+      reading.set(key, pending);
+    }
+    return pending;
+  };
   return {
     backstage: view.backstage,
+    async picture(id) {
+      const item = byId.get(id);
+      if (!item || disposed) return null;
+      await readFile(item, item.files.thumbnail);
+      return view.backstage.thumbnail(id);
+    },
     relist: async () => {
       // One under way may have read the store before the change that this is asked for.
       await listing;
@@ -278,25 +310,7 @@ export async function openClassBackstage(
             item.files.thumbnail,
             ...item.sketches.map((s) => s.file),
           ];
-          return [...new Set(paths)].map((path) => {
-            const key = `${item.id}\n${path}`;
-            let pending = reading.get(key);
-            if (!pending) {
-              pending = store.read(item.id, path).then(
-                (bytes) => {
-                  // A view disposed while this read was under way keeps nothing.
-                  if (!disposed) read.set(key, bytes);
-                },
-                () => {
-                  // Unreadable: the model stays not found, and shows as a stand-in. A later
-                  // `prepare` may try again.
-                  reading.delete(key);
-                },
-              );
-              reading.set(key, pending);
-            }
-            return pending;
-          });
+          return [...new Set(paths)].map((path) => readFile(item, path));
         }),
       );
     },
