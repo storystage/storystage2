@@ -1,0 +1,40 @@
+# A trial only, never merged: the public installer takes the pilot channel's real update.
+name: Real update (trial)
+on:
+  push:
+    branches: [s8/real-update]
+permissions:
+  contents: read
+jobs:
+  real:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FROM: 0.1.1
+      # On this computer alone, so that the test can see the app's page. The app is the public one.
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9223
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: The public installer, and what the pilot channel offers
+        run: |
+          mkdir -p old real
+          gh release download "v$FROM" -p '*-setup.exe' -D old
+          echo "da9c7254aff8c351f10b50ad638c8afa99de19b688301e03343070c7fdb56a70 *$(ls old/*.exe)" | sha256sum -c
+          gh release download channel-pilot -p latest.json -D real
+          want=$(node -p "JSON.parse(fs.readFileSync('real/latest.json')).version")
+          echo "The pilot channel offers $want"
+          { echo "WANT=$want"; echo "SETUP=$(cygpath -w "$PWD/$(ls old/*.exe)")"; } >> "$GITHUB_ENV"
+      - run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts real.update.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: real-update
+          path: |
+            real/
+            apps/studio/e2e/desktop-update/test-results/
+          retention-days: 7
