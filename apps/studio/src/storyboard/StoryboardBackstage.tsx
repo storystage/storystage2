@@ -17,6 +17,8 @@ import { words } from '../strings.ts';
 import { STAND_IN_NAME_LIMIT, standInName } from './cast.ts';
 
 export interface StoryboardBackstageProps {
+  /** The open film's session, which keeps the looks picked in it. */
+  readonly film: object;
   readonly catalogue: readonly BackstageItem[];
   thumbnail(id: BackstageItem['id']): string | null;
   /** The scene's number, for the buttons' names; null with no scene to add to. */
@@ -33,6 +35,7 @@ export interface StoryboardBackstageProps {
 }
 
 export function StoryboardBackstage({
+  film,
   catalogue,
   thumbnail,
   scene,
@@ -111,6 +114,7 @@ export function StoryboardBackstage({
   );
   return (
     <BackstageRail
+      film={film}
       catalogue={seen}
       thumbnail={thumbnail}
       canAdd={canAdd}

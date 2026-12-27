@@ -62,6 +62,11 @@ test('the scene state step compares WebGL2 with WebGPU, frame for frame', async 
     page.on('crash', () => {
       crashed = true;
     });
+    // What stopped a step is in the console whole: the report says only its kind and place.
+    const stopped: string[] = [];
+    page.on('console', (m) => {
+      if (m.text().startsWith('A step of the self-test stopped.')) stopped.push(m.text());
+    });
     const reportText = card.getByLabel('Self-test report');
     let lastSeen = '';
     const watch = setInterval(() => {
@@ -96,8 +101,9 @@ test('the scene state step compares WebGL2 with WebGPU, frame for frame', async 
     // before any frame is compared: that's the stage's, and noted here, not failed (CI's software
     // WebGPU isn't a reference device; on a device the self-test fails it).
     expect(report).not.toMatch(/differed from WebGL2/);
-    const fault = /Problem: Something went wrong: .*(GPU|WebGPU).*/.exec(report)?.[0];
-    if (fault) {
+    if (stopped.length > 0) console.log(stopped.join('\n'));
+    const fault = stopped.find((s) => s.includes('GPU'));
+    if (fault && report.includes('Problem: Something went wrong.')) {
       test.info().annotations.push({ type: 'WebGPU in software', description: fault });
       return;
     }
