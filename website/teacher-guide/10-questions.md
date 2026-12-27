@@ -19,7 +19,7 @@ The apps do, apart from the Prompter and the update check. Every model, sound an
 No. In the Windows app, someone chooses each update, or your school has them installed automatically. Either way, an update goes in only when StoryStage closes. On a computer with a class list, pupils aren't asked: a teacher finds updates in **Settings**. [Updates on Windows](../download.md#updates-on-windows)
 
 **Which devices?**
-Windows, iPad and Chromebook apps, and a browser version for anything else, including a Mac, or a Chromebook where Android apps are blocked. [Get StoryStage](../download.md)
+There are apps for Windows now, and for iPads and Chromebooks next. There is a browser version for anything else, including a Mac, or a Chromebook where Android apps are blocked. [Get StoryStage](../download.md)
 
 **What ages is it for?**
 Six to 13. The youngest learners need an adult nearby for reading and for their first lessons; guided films, read-aloud tips and talk to type help.
