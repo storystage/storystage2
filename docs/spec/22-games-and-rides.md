@@ -55,7 +55,7 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 A film can count a score, but the viewer can't see it. One of the 20 worlds S6 counted keeps its score in 3D letters standing in the scene, which the camera can lose.
 
 - **It's a setting of a variable, not a block:** "show on the screen". It's off to start with. Scene variables and film variables both have it, in the dialog where the variable is made. So a quiz, a treasure hunt and a trail all show a score in the same way.
-- **What the viewer sees:** a few words and the value, in one corner, in the order the variables were made. The maker can't place it, so it never covers the captions or a scene's buttons.
+- **What the viewer sees:** a few words and the value, in the top right corner, in the order the variables were made. The maker can't place it, so it never covers the captions or a scene's buttons.
 - **The words are the maker's.** A variable's name is one word, so the viewer would read "hasKey: yes". When the setting is on, the dialog shows a second box, "Words the viewer sees", already filled in from the name: "hasKey" becomes "Has key" (D). The Prompter may use only the script's words or the learner's own there, as in a question (section 7).
 - **A yes or no is shown in words:** "Has the key: yes". It reads the same by eye and by ear, and an empty box or a cross could look like a mistake (D).
 - **A film variable shows in every scene. A scene variable shows only in its own.**
@@ -69,10 +69,11 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 **In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, which holds the words the viewer sees, and is left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
 
-**To settle:**
-- which corner, and how many fit on a small screen beside the captions, the strip of spec 23 and the buttons of 5.1 (S5). S6 suggests at most four in a scene;
-- how long the words can be (S5);
-- how many decimal places a number shows. S6 suggests two at most, and none for a whole number.
+**On the screen (S5, planned for the smallest picture, 464 × 261 px, in Rehearse; nothing drawn or tried yet):**
+- **Top right.** The Screening room's scene label is top left, and captions are at the bottom.
+- **Four at most.** A fifth would reach the captions. The maker is told where they tick the setting, not while playing.
+- **One line each,** up to 40% of the picture's width. Long words before the value are cut short, but a number or a yes or no never is. A value in words shows its first 20 characters, then "…".
+- **Two decimal places at most,** and none for a whole number.
 
 ## 3. Progress saved on the device (27.2, S8)
 
@@ -117,7 +118,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 **To settle:**
 - **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8);
 - whether a film edited since should always start again, or only when the saved progress no longer fits;
-- whether a text variable set only by the maker's own blocks counts as a choice. S6 suggests that it does, by a rule that reads the program rather than the play: the variable is saved only if everything that sets it, in any scene, is a fixed word or a choice from a fixed list (7.1). It's then saved as its place in those words. One typed answer, or anything joined or worked out, and it's never saved. So a typed word can't get in by any route.
+- whether a text variable set only by the maker's own blocks counts as a choice. S6 suggests that it does, and S1 agrees (S8 to read it), by a rule that reads the program rather than the play: the variable is saved only if everything that sets it, in any scene, is a fixed word or a choice from a fixed list (7.1). It's then saved as its place in those words. One typed answer, or anything joined or worked out, and it's never saved. So a typed word can't get in by any route.
 
 ## 4. Tracks (27.3, S3)
 
@@ -169,15 +170,18 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **A button is its key.** It goes in by the same way as a key press, so holding, letting go and pressing twice do just what they do on a keyboard (`heldKeyPolicy`, `multipleEventPolicy`).
 - **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key, and reachable by keyboard and screen reader.
 - **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
-- **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 14 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
+- **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
 
 **What the worlds need:** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
 
-**To settle:**
-- how many fit, which keys get a button when they don't all fit, and how ten numbers look. "The Gate", the film of use case 9, uses the numbers 1 to 9 (S5);
-- when they show: on any touch screen, or when the viewer asks for them. A screen reader keeps some keys for itself, so S6 suggests that the viewer can always turn them on (S5);
-- whether the maker can name a button, such as "Jump" for the space key. S6 suggests not in the first version, as it would be a setting on the event.
+**On the screen (S5, planned for the same smallest picture; nothing drawn or tried yet):**
+- **Under the picture, not on it,** as spec 23's strip is. On it, fingers would hide the thing being steered.
+- **The arrows as a cross, and up to ten other keys** in two rows of five, 48 px each. Ten numbers go 1 to 5, then 6 to 0. If a scene has more than ten keys besides the arrows, the first ten that its events name get buttons, and the maker sees the line above.
+- **When they show:** at once where touch is the main way to point. Elsewhere, a "Show buttons" button beside Play shows them, and they stay on for that film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
+- **One strip at a time.** Opening "Move things" (spec 23) takes the keys' place, and "Done" brings them back.
+- **A key is let go whenever the press can't go on:** a finger slides off, the film pauses, a question opens, or the window loses focus. Otherwise a character would walk for ever.
+- **A button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event.
 
 ## 6. The tilt trial (27.5, S8)
 
@@ -222,7 +226,10 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 
 **The block's words (D):** "ask to choose: {message} from {choices}".
 
-**To settle:** the fewest and most choices. S6 suggests 2 to 6, so that all of them fit on a small screen (S5).
+**On the screen (S5; nothing drawn or tried yet), for all five questions where it applies:**
+- **2 to 6 choices,** in two columns, of 40 characters each at most. With text at 150%, the box scrolls.
+- **Inside the picture's own box,** not a dialog over the page, which nobody would see in full screen.
+- **A key already held doesn't answer.** Someone pressing Space to jump as the question opens would choose without reading it. So the focus starts on the question, and a key counts only once it has been let go and pressed again.
 
 ### 7.2 "=, ignoring capitals" (S6's design; S2 runs it)
 
@@ -254,6 +261,9 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 - **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
 - **A game's chances are new each time it's played** (the owner, 27 Dec 2026). An interactive film gets a new seed each time it's played from the beginning in the Screening room or the Player, so a treasure isn't always hidden in the same place. Rehearse, the automatic check, the measuring and exports keep the fixed seed, and so do linear films.
 - **Each one has its own line of numbers (S2),** made from the run's seed, its own id, which visit to the scene this is, and how many times it has been used. Today all of them share one line, so adding a random block changes every later one. And when two characters meet is judged picture by picture, so an event's number could swap with another strand's between Rehearse and an export. Today's block keeps the shared line, so no film changes. A copied block has a new id, so its numbers differ from the first one's.
+- **Its count is kept separately for each strand that uses it,** and a strand is known by what started it, never by its number (S2). So two characters can run one method at once, and neither changes the other's numbers, even when an event starts one of them a picture later in an export.
+- **What started a strand** is the scene's own method, or the event's block with the objects it was for and how many times it has run for them. Then, for each "do together" or "each together" on the way, it's that block's id and the place in its list. So a "do together" inside a loop carries its count on each time round (S2).
+- **Rehearse and the automatic check count as a scene's first visit,** so the maker sees the same numbers there and in an export. Today they stop matching after the first scene, as a film adds one to the seed at each scene and Rehearse doesn't (S2).
 - **Its words are D's.** All three start with "random", so they're found together, in a group called "random". Without "with decimals", someone making a dice would pick that one and get 3.72. "One of", the name the owner saw, doesn't say that it's chance.
 - **It works in linear films,** as the block does now.
 - **Words in a list of chance are the learner's,** as a question's are (7.1). "The owl says a random item from …" would otherwise let the Prompter write the lines (spec 04, section 6.5; S7).
@@ -261,9 +271,6 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 - **An imported Alice world's random numbers** come in as these, whichever object uses them.
 
 **In the program (spec 01):** a new kind of value, `random`, which says which of the three it is and holds its two ends or its list. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
-
-**To settle:**
-- what happens when two strands use the same block at one moment, as in a method that two characters run together. They'd share its count, so their numbers could still swap (S2).
 
 ## 8. Safety
 
@@ -308,6 +315,9 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A quiz that asks until the answer is right exports, is checked and is measured, and each one ends | Browser |
 | Ticking "show on the screen" changes nothing else in how a film plays | Unit |
 | Adding a chance to a film changes no other chance in it | Unit |
+| Two strands use one chance block, one of them started by an event. Moving the event a picture earlier or later changes neither one's numbers | Unit |
+| Sliding off a key's button, pausing, a question opening and the window losing focus each let the key go | Browser |
+| Space, held down as a question opens, chooses nothing | Browser |
 | An interactive film played twice from the beginning gets two different seeds; Rehearse, the check, an export and a linear film never do | Unit |
 | A film with every kind of chance plays the same twice with one seed, and exports the same twice | Browser |
 | A film made before any of this plays, checks and exports exactly as it did | Unit |
