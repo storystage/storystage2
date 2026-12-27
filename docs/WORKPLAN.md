@@ -336,7 +336,7 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP27b | Variables for the whole film, in the program, the format and playing (27.1) | Games and rides | UPDATE1, WP10e | 1 | wk 18.9 (28 Feb 2027) | 4.35 | forecast: 1 Jan to 7 Jan |
 | WP27d | On-screen and gamepad controls (27.4) | Games and rides | UPDATE1, WP10e | 2.5 | wk 18.9 (28 Feb 2027) | 7.1 | forecast: 1 Jan to 18 Jan |
 | WP27h | DPIA, privacy wording and store answers for saved progress (27.2, 17.3) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 7.4 | forecast: 1 Jan to 2 Jan |
-| WP4e | Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11) | Games and rides | UPDATE1 | 1.5 | wk 18.9 (28 Feb 2027) | 9.5 | forecast: 1 Jan to 11 Jan |
+| WP4e | Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11) | Games and rides | UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 9.7 | forecast: 1 Jan to 7 Jan |
 | WP9e | An interrupted import keeps its answers, and offers a short wait (9.8) | Games and rides | UPDATE1 | 0.2 | wk 18.9 (28 Feb 2027) | 11.4 | forecast: 1 Jan to 2 Jan |
 | WP7g | Dragging while a film plays, by mouse, touch and keyboard (7.19) | Interface | WP10e, UPDATE1 | 1 | wk 18.9 (28 Feb 2027) | 4.6 | forecast: 1 Jan to 7 Jan |
 | WP7i | "Made with AI" is saved with the film; markers and blocks easier to reach (7.22, 7.23) | Interface | UPDATE1 | 0.5 | wk 18.9 (28 Feb 2027) | 5.1 | forecast: 1 Jan to 4 Jan |
@@ -345,8 +345,8 @@ Generated from `tools/plan/schedule.yaml` by `pnpm schedule` (WP0.10); CI fails 
 | WP27f | The question blocks, built properly (27.6) | Games and rides | WP27b | 1 | wk 19.9 (7 Mar 2027) | 7.6 | forecast: 7 Jan to 15 Jan |
 | WP27v | Film variables in Blocks and the dialogs, and rehearsing with chosen values (27.1) | Games and rides | WP27b | 1.5 | wk 19.9 (7 Mar 2027) | 7.1 | forecast: 7 Jan to 18 Jan |
 | WP27w | Story API and Tiles, first release: film variables, questions, chance and words that match (27.1, 27.6, 27.8) | Games and rides | WP27b | 2 | wk 19.9 (7 Mar 2027) | 4.35 | forecast: 7 Jan to 21 Jan |
+| WP11h | The check spots characters overlapping, and sound effects (11.12, 11.13) | Screening room | WP4e, UPDATE1 | 0.9 | wk 19.9 (7 Mar 2027) | 3.7 | forecast: 7 Jan to 14 Jan |
 | WP26b | Shadows, with a low version (26.3) | Stage effects | WP26a | 2 | wk 20 (8 Mar 2027) | 11.5 | 0.1 (23 Dec) |
-| WP11h | The check spots characters overlapping, and sound effects (11.12, 11.13) | Screening room | WP4e, UPDATE1 | 0.6 | wk 20.4 (11 Mar 2027) | 3.5 | forecast: 11 Jan to 15 Jan |
 | WP21 | AR design mode | AR and trails | WP21s, WP8, WP15a, RC | 6 | wk 21.5 (18 Mar 2027) | **0 (critical)** | forecast: 21 Jan to 4 Mar |
 | WP21a | Android ARCore plugin (21.2) | AR and trails | WP21s | 3 | wk 21.5 (18 Mar 2027) | 3 | forecast: 21 Jan to 12 Feb |
 | WP27t | Drawing a track in the scene view (27.3) | Games and rides | WP27a | 1.5 | wk 21.9 (21 Mar 2027) | 5.1 | forecast: 21 Jan to 1 Feb |
@@ -478,7 +478,7 @@ gantt
     WP11m Sound - three tracks, playing, and the export's mix :WP11m, 2027-01-29, 14d
     WP11c Automatic check against the storyboard :crit, WP11c, 2027-02-12, 14d
     WP11g Films up to 15 minutes, in the Windows app, Chrome and Edge :WP11g, 2027-02-28, 4d
-    WP11h The check spots characters overlapping, and sound effects :WP11h, 2027-03-11, 4d
+    WP11h The check spots characters overlapping, and sound effects :WP11h, 2027-03-07, 6d
     section Stage
     WP5a Stage core - scene, models, camera, picking, offscreen :crit, WP5a, 2026-11-20, 21d
     WP5b Stage extras - WebGPU, quality, scene picture, character machinery :WP5b, 2026-12-10, 14d
@@ -526,7 +526,7 @@ gantt
     WP27b Variables for the whole film, in the program, the format and playing :WP27b, 2027-02-28, 7d
     WP27d On-screen and gamepad controls :WP27d, 2027-02-28, 18d
     WP27h DPIA, privacy wording and store answers for saved progress :WP27h, 2027-02-28, 1d
-    WP4e Joints turn the right way, hands and wings stay put, animals’ feet, skylines :WP4e, 2027-02-28, 10d
+    WP4e Joints turn the right way, hands and wings stay put, animals’ feet, skylines :WP4e, 2027-02-28, 7d
     WP9e An interrupted import keeps its answers, and offers a short wait :WP9e, 2027-02-28, 1d
     WP27c Progress saved on the device, with a switch for schools :WP27c, 2027-03-07, 14d
     WP27f The question blocks, built properly :WP27f, 2027-03-07, 7d
@@ -739,8 +739,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [ ] 4.9 **Later, for older learners** (after the first release): broadcast messages between objects, simple records (own data types), maps, switch, breakpoints and value watching, and an easing-curve editor. These are the concepts a learner meets next in Unreal Blueprints. (C)
 - [x] 4.10 **Smart-camera shot types:** camera blocks for shot types (wide, medium, close-up, over-the-shoulder, follow, two-shot) that frame their targets automatically, like Unity's Cinemachine. The same shot types are a field on storyboard frames (WP10.6). (C)
 - [ ] 4.11 **People stand still** (the owner, 27 Dec 2026: "When a lot of characters are standing on the spot they bob up and down"), **in the first update:** they breathe and shift their weight very slightly over feet that stay put, each at their own time (S3; S4 checks the starters and class films). With it, a four-legged animal's front paws come down under it as it walks. (C)
-- [ ] 4.12 **Joints turn the right way on 284 people** (issue [1441](https://github.com/storystage/storystage2/issues/1441); 0105, point 4), in the bigger release: 95 of the older-style avatars and Alice's 189. The file format gets a step that adjusts films already made, so they look the same. S3 leads, with S6 (the Alice import), S2 and S4. Tried on real saved films first. (C)
-- [ ] 4.13 **Hands and wings that stay where they should** (the owner, 27 Dec 2026), in the bigger release: a reaching or hugging hand stops at the other person's surface, and worn wings stay on the wearer's back. S3, after S1 has read the design for the bodies' rods. Pictures go to the owner. (C)
+- [ ] 4.12 **Joints turn the right way on 284 characters** (issue [1441](https://github.com/storystage/storystage2/issues/1441); 0105, point 4), in the bigger release: 95 of the older-style avatars and Alice's 189, animals, birds and fish among them. The file format gets a step that adjusts films already made, so they look the same. S3 leads, with S6 (the Alice import), S2 and S4. Tried on real saved films first. (C)
+- [ ] 4.13 **Hands and wings that stay where they should** (the owner, 27 Dec 2026), in the bigger release: a reaching hand stops at the other person's surface, hugs are as the owner chooses from pictures, and worn wings stay on the wearer's back. S3, after S1 has read the design for the bodies' rods. (C)
 - [ ] 4.14 **A trial of joints that move** (the Alice review, choice G; 0051 has joints turning only), and **more moving parts on Alice's props** (116 have doors, lids and the like that StoryStage doesn't list). S3 and S4. (C)
 
 **Done when:** a conformance test runs every procedure on every model class and checks the end state against expected transforms.
@@ -950,8 +950,8 @@ Borderline items get one home section by how they're usually used (a vehicle is 
 - [x] 11.9 **A scene that waits for a click ends at its own length in an exported film** (issue 1293; the owner, 24 Dec 2026; [0097](decisions/0097-scene-lengths-and-film-kind.md)): today a short repeating timer in such a scene stops the export at 10 minutes, with the later scenes missing. The scene ends at its planned length, or when its own blocks finish if that's later. One rule serves the export, the credits' measuring and the check, and the export dialog says so beforehand. S2 builds it and S4 reviews `player.ts`. Before the next release. (C)
 - [x] 11.10 **4K films, from the Windows app** (the owner, 25 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md)): Export film offers 3840 × 2160 beside 720p and 1080p, only in the Windows app and only where the computer can encode it. A film too long for the apps' 512 MB limit is told so before the export starts. Captions, title, credits and film looks are checked at that size. S2 builds it; S1 times it. In this release, before the Windows installer. (C)
 - [ ] 11.11 **Films up to 15 minutes, in the Windows app, Chrome and Edge** (the owner, 25 and 26 Dec 2026; [0103](decisions/0103-4k-films-and-stories-to-play.md), point 7), **in the bigger release after the first update** (0105). 4K stays in the Windows app only; Chromebooks have 15 minutes at 720p, and at 1080p only once a real export that long passes on one. Firefox, Safari, Android and the iPad stay at 10 minutes and say so before an export starts; they follow in a later update. The film is written to disk as it's made, not held in memory (S2 leads): in Chrome and Edge, straight into the folder the learner picks. S8 adds the app's part-file, with its own limit, a check for free space, tidying after a crash, and keeping the PC awake; S1 gives its security a second read. S5 moves the save dialog to before the export, in the browser too, and the words are D's. The sound is mixed in pieces, and the device is kept awake while a film is made. Each version is announced only after a real 15-minute export passes on it: at 4K, one to two hours long. (C)
-- [ ] 11.12 **The automatic check says which frame has two characters overlapping** (the owner, 27 Dec 2026), in the bigger release. S2, on the bodies' rods that S3 builds in `packages/stage` (4.13); it knows a rider, a passenger and a hug from a fault. (C)
-- [ ] 11.13 **Better control of sound effects,** from the film quality study (5.11): volume, fades and trimming on the play sound block, and background sounds that loop and drop under speech. In the bigger release. S2, with S5 and S6. (C)
+- [ ] 11.12 **The automatic check says which frame has two characters overlapping** (the owner, 27 Dec 2026), in the bigger release. S2, on the bodies' rods that S3 builds in `packages/stage` (4.13); it leaves out riders and passengers, and ignores arms, legs and light contact, so a hug isn't noted. (C)
+- [ ] 11.13 **Better control of sound effects,** from the film quality study (5.11): volume, fades and trimming on the play sound block, and background sounds that loop and drop under speech. In the bigger release. A trimmed sound makes its block shorter, so scene lengths follow it. Background sounds need a short design first, for the owner to choose: on the Sound view beside the music, or a block of their own. S2 leads (the export), with S3 (playing sounds in Rehearse), S6 (both editors), S5, S7 (the Prompter) and S4 (the format). (C)
 - [ ] 11.14 **Full screen in the Android app** (the owner, 27 Dec 2026): the button does nothing there, as the app's web view cancels it. The Screening room fills the window instead (S2), in the first update if it's ready in time; hiding the system's bars is S8's, later. (C)
 
 **Done when:** a three-scene production exports to an MP4 that plays in the default player on Windows, macOS, iPad and ChromeOS, with captions and credits; and the automatic check flags each of five planted differences (a missing character, a mirrored position, an unsaid line, a frame twice its planned length, a character off camera) with no false flags on a matching frame.

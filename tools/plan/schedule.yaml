@@ -59,7 +59,7 @@ bases:
   markers resource: S1's first guess (26 Dec 2026) for 16.13, a short Learn film and a set of slides like the teacher pack's, with the owner's review; not yet checked with D or S5.
   dragging in play: the sessions' own working time for 7.19 (spec 23, 26 Dec 2026), about 18 to 25 hours, and about 5 more for "when it is dropped on that", which the owner chose the same day. From start to finish it is S1's figure, a week, for the reviews, the merges and trying it on real devices.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
-  release plan of 27 Dec: S1's first guesses (27 Dec 2026) for the work decision 0105 names, in the sessions' own working time plus reviews, from how long the same leads took over things of a similar size on 23 to 27 Dec. WP13d is S7's own figure; the others aren't yet checked with their leads.
+  release plan of 27 Dec: S1's first guesses (27 Dec 2026) for the work decision 0105 names, in the sessions' own working time plus reviews, from how long the same leads took over things of a similar size on 23 to 27 Dec. WP4e, WP11h and WP13d are S3's, S2's and S7's own figures (WP4e without the moving parts on Alice's props, for S4 to say); the others aren't yet checked with their leads.
 
 items:
   - id: WP0
@@ -736,7 +736,7 @@ items:
     label: 'The check spots characters overlapping, and sound effects (11.12, 11.13)'
     lane: Screening room
     who: C
-    weeks: 0.6
+    weeks: 0.9
     basis: release plan of 27 Dec
     after: [WP4e, UPDATE1]
   - id: WP17b
@@ -1088,7 +1088,7 @@ items:
     label: 'Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11)'
     lane: Games and rides
     who: C
-    weeks: 1.5
+    weeks: 1
     basis: release plan of 27 Dec
     after: [UPDATE1]
   - id: WP27t

@@ -12,7 +12,7 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 | Release | What goes in |
 |---|---|
 | **The first update, 0.1.2** (web app, Windows and Google Play's test) | Three quick fixes (Backstage's skies, a look's own picture, Rabbit in the balloon's basket), and everything already built: markers in blocks (7.21), films with an old problem can be mended (7.20), animals walk round things, small and distant things are easier to move, long titles fit, frames stay Checked, fewer false alarms, Blocks' list rolls up, people stand still, Alice worlds keep their ground and sky, and the Prompter finds a setting it can't build before the learner agrees the plan |
-| **The bigger release, with games** | Games and rides (WP27, but the tilt trial), the Prompter plans decisions and scores, five things from the Alice review, viewers can move things (7.19), "Made with AI" is saved, films up to 15 minutes (11.11), joints turn the right way on 284 people, the lesson on markers (16.13), sound effects, skylines, the check for overlapping characters, reaching hands and worn wings, a signed Windows installer, smaller Windows updates, and the Android app for everyone on Google Play |
+| **The bigger release, with games** | Games and rides (WP27, but the tilt trial), the Prompter plans decisions and scores, five things from the Alice review, viewers can move things (7.19), "Made with AI" is saved, films up to 15 minutes (11.11), joints turn the right way on 284 characters, the lesson on markers (16.13), sound effects, skylines, the check for overlapping characters, reaching hands and worn wings, a signed Windows installer, smaller Windows updates, and the Android app for everyone on Google Play |
 | **1.1** | The Microsoft Store, the iPad app, AR design mode, watching in AR, the 8K trial, a flashing check on the finished film, the classroom relay for the Prompter if it's chosen, easier model imports, mouths, hands that grip |
 | **1.2** | Export for MapMap first, then classroom projection and the projection stage; Welsh; the web page pack; Unreal, Unity and Godot; the tilt trial; 15-minute films on more devices; light, camera moves; solid objects, driving, flying and physics, and "goes behind" events, if the owner adopts them |
 | **1.3** | The StoryStage Player, the trail editor, its cards and quizzes, and the rules for public trails; recording your own voices |
@@ -21,7 +21,7 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 1. **Games no longer wait for the pilot.** They start as soon as the first update is out, and no games code is merged before that.
 2. **Export for MapMap moves to 1.2,** beside the rest of the projection work. It isn't in the first update after all.
 3. **Films up to 15 minutes, and dragging, move from the first update to the bigger release.** Each version's length is still announced only after a real 15-minute export passes on it.
-4. **Joints:** "turn forward" bent a head or an arm backward on 284 people (issue [1441](https://github.com/storystage/storystage2/issues/1441)), 189 of them Alice's. All are put right. Films already made, imported Alice worlds included, are adjusted as they open, so they look the same. To get Alice's own movement, a learner imports the world again.
+4. **Joints:** "turn forward" bent a head or an arm backward on 284 characters (issue [1441](https://github.com/storystage/storystage2/issues/1441)), 189 of them Alice's. All are put right. Films already made, imported Alice worlds included, are adjusted as they open, so they look the same. To get Alice's own movement, a learner imports the world again.
 5. **From the review of what we left out of Alice** (`docs/reviews/alice-api-review.md`), the owner agreed to all eight choices:
    - **in the bigger release:** one question box, with a choice from a list (A); a score shown on the screen (B); "is the same word as", whatever the capitals (C); chance for any value, and one of a list (D); on-screen buttons for the keys a scene uses (E);
    - **later:** any colour for the sky and the lights (F); a trial of joints that move, by S3 (G); lists that a scene keeps (H), not yet.
@@ -43,4 +43,4 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 
 - **Games in the first update:** the fixes and finished work would have waited for them.
 - **The three quick fixes alone, at once:** the finished work would have needed another update days later.
-- **Leaving the joints as they are, or fixing new films only by a setting:** the same block would have turned different people different ways.
+- **Leaving the joints as they are, or fixing new films only by a setting:** the same block would have turned different characters different ways.
