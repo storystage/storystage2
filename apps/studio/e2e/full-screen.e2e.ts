@@ -48,11 +48,23 @@ const isFullScreen = (page: Page) => page.evaluate(() => document.fullscreenElem
 
 test('the player fills the window where full screen is accepted and dropped', async ({ page }) => {
   test.setTimeout(150_000);
+  // As on a slow Chromebook: the app's window is smaller than the screen, full screen goes only
+  // after 0.7 s, and a page asked to go back takes as long to do it.
   await page.addInitScript(() => {
+    const slow = 700;
+    for (const [side, size] of [
+      ['width', 4_000],
+      ['height', 3_000],
+    ] as const)
+      Object.defineProperty(Screen.prototype, side, { get: () => size });
     const real = Element.prototype.requestFullscreen;
     Element.prototype.requestFullscreen = async function (options) {
       await real.call(this, options);
-      void document.exitFullscreen();
+      setTimeout(() => void document.exitFullscreen(), slow);
+    };
+    const goBack = History.prototype.back;
+    History.prototype.back = function () {
+      setTimeout(() => goBack.call(this), slow);
     };
   });
   const { room, button, player } = await screeningRoom(page);
@@ -102,6 +114,9 @@ test('the player fills the window where full screen is accepted and dropped', as
   await page.keyboard.press('Escape');
   await back();
   await button('Full screen').click();
+  await filled();
+  // The step back from leaving with Escape has long been taken, and hasn't closed it again.
+  await page.waitForTimeout(1_000);
   await filled();
   // Android's Back button goes back in the page's history.
   await page.goBack();

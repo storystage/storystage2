@@ -3,7 +3,7 @@ import { exampleProduction } from '@storystage/production';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DROPPED_WITHIN_MS, NO_ANSWER_MS } from './full-screen.ts';
+import { DROPPED_WITHIN_MS, NO_ANSWER_MS, SMALL_WITHIN_MS } from './full-screen.ts';
 import { RoughCut } from './RoughCut.tsx';
 
 // Real full screen where it's given; the app's own window where it isn't (the owner's report of the
@@ -63,6 +63,16 @@ const gives = (request: (this: HTMLElement) => Promise<void>) =>
     configurable: true,
     value: request,
   });
+/** The window's size, and the screen's, which jsdom gives as nothing. */
+const windowIs = (width: number, height: number) => {
+  Object.defineProperty(window, 'outerWidth', { configurable: true, value: width });
+  Object.defineProperty(window, 'outerHeight', { configurable: true, value: height });
+  window.dispatchEvent(new Event('resize'));
+};
+const screenIs = (width: number, height: number) => {
+  Object.defineProperty(window.screen, 'width', { configurable: true, value: width });
+  Object.defineProperty(window.screen, 'height', { configurable: true, value: height });
+};
 const later = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
 
 beforeEach(() => {
@@ -72,6 +82,8 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
   Reflect.deleteProperty(document, 'fullscreenElement');
+  for (const side of ['width', 'height']) Reflect.deleteProperty(window.screen, side);
+  windowIs(1024, 768);
   vi.restoreAllMocks();
 });
 
@@ -124,6 +136,61 @@ describe('Full screen', () => {
     expect(filled()).toBe(false);
     await later(DROPPED_WITHIN_MS + 100);
     expect(filled()).toBe(true);
+  });
+
+  it('fills the window when a slow device takes its time to drop the request', async () => {
+    screenIs(1920, 1080);
+    for (const wait of [DROPPED_WITHIN_MS + 200, SMALL_WITHIN_MS - 200]) {
+      gives(function () {
+        becomes(this);
+        return Promise.resolve();
+      });
+      const { unmount } = film();
+      await press();
+      await later(wait);
+      expect(filled()).toBe(false);
+      act(() => becomes(null));
+      expect(filled()).toBe(true);
+      unmount();
+      await later(20);
+    }
+  });
+
+  it('fills the window when a slow device drops the request without a word', async () => {
+    screenIs(1920, 1080);
+    gives(function () {
+      becomes(this);
+      return Promise.resolve();
+    });
+    film();
+    await press();
+    await later(DROPPED_WITHIN_MS + 200);
+    real = null;
+    await later(SMALL_WITHIN_MS - DROPPED_WITHIN_MS);
+    expect(filled()).toBe(true);
+  });
+
+  it('goes back to the page for a viewer who soon leaves real full screen', async () => {
+    screenIs(1920, 1080);
+    // The window takes the whole screen before the browser says so, or well after it.
+    for (const wait of [0, DROPPED_WITHIN_MS + 200]) {
+      windowIs(1200, 800);
+      gives(async function () {
+        if (wait === 0) windowIs(1920, 1080);
+        becomes(this);
+        await Promise.resolve();
+      });
+      const { unmount } = film();
+      await press();
+      await later(DROPPED_WITHIN_MS + 200);
+      windowIs(1920, 1080);
+      await later(50);
+      windowIs(1200, 800);
+      act(() => becomes(null));
+      await later(SMALL_WITHIN_MS);
+      expect(filled()).toBe(false);
+      unmount();
+    }
   });
 
   it('fills the window when the request is refused, thrown out or never answered', async () => {
@@ -181,7 +248,9 @@ describe('Full screen', () => {
 
   it('is left by the button, Escape or Back, and gives the focus back each time', async () => {
     const pushed = vi.spyOn(window.history, 'pushState');
-    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     film();
     const leaving = [
       async () => userEvent.click(leaveButton()!),
@@ -201,6 +270,31 @@ describe('Full screen', () => {
     }
     // Back has already taken its own step.
     expect(back).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays filled when a page slow to go back does so after it fills again', async () => {
+    const pushed = vi.spyOn(window.history, 'pushState');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    const wentBack = () => act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    film();
+    await press();
+    await userEvent.click(leaveButton()!);
+    await press();
+    // The step back from the first time hasn't happened yet, so there's no new entry to lose to it.
+    expect(filled()).toBe(true);
+    expect(pushed).toHaveBeenCalledTimes(1);
+    // Left and filled again before it: still one step back.
+    await userEvent.click(leaveButton()!);
+    expect(back).toHaveBeenCalledTimes(1);
+    await press();
+    wentBack();
+    await later(10);
+    expect(filled()).toBe(true);
+    expect(pushed).toHaveBeenCalledTimes(2);
+    // Now Back is the viewer's.
+    wentBack();
+    expect(filled()).toBe(false);
+    expect(back).toHaveBeenCalledTimes(1);
   });
 
   it("isn't a click in the scene when the button is pressed (D's find)", async () => {
