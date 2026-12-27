@@ -182,6 +182,8 @@ export default function SceneView(props: SceneViewProps) {
   });
   // Counts each time the set-up has been shown, so what asks the stage about it asks again.
   const [shown, setShown] = useState(0);
+  // The scene it was last shown for: while another loads, the stage still has this one.
+  const [shownScene, setShownScene] = useState<SceneId | null>(null);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -265,6 +267,7 @@ export default function SceneView(props: SceneViewProps) {
       .then(() => rehearsal.showSetup())
       .then(() => {
         setShown((n) => n + 1);
+        setShownScene(scene);
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
@@ -418,7 +421,7 @@ export default function SceneView(props: SceneViewProps) {
   };
   const running = state.status === 'playing' || state.status === 'paused';
   // The stage is there before its set-up is: until then there's no camera to look with or move.
-  const ready = editable !== null && shown > 0;
+  const ready = editable !== null && shownScene === scene;
   const unavailable = props.unavailable ?? (stage ? null : words.t('production.sceneView.loading'));
 
   return (
