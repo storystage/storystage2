@@ -20,6 +20,8 @@ The first time a learner switches, StoryStage explains that the program stays th
 
 **The pilot study.** In the pilot, StoryStage studies which editor works better for which learners (WP19.5). Your class may be given one default, and another class the other. The study measures what learners achieve, not just which they prefer.
 
+**More room for the code:** in Blocks, choose **Roll up** to put the list of blocks away, and **Unfold** to bring it back. It helps with large text or a small screen.
+
 ## What learners code
 
 Each character has **actions** (move, turn, turn to face, say, think, **speak line** aloud in the character's voice, **play** a sound, and moving parts of the body such as the head or an arm) and **questions** (how far away something is, whether it can be seen). Learners combine them with:
