@@ -76,6 +76,14 @@ describe('the cards beside the stage', () => {
     expect(folds.get().objects).toBe(false);
   });
 
+  it('can be for as long as the app is open, and not kept: the list of blocks', () => {
+    const folds = foldsOn(null, { blocks: false });
+    folds.roll('blocks', true);
+    expect(folds.get()).toEqual({ blocks: true });
+    expect(window.localStorage.length).toBe(1); // stageFolds', from beforeEach
+    expect(foldsOn(null, { blocks: false }).get()).toEqual({ blocks: false });
+  });
+
   it('shows only the objects’ title until it’s unfolded, keeping focus on the button', async () => {
     const user = userEvent.setup();
     render(<Objects />);

@@ -497,6 +497,8 @@
   "production.noScene": "Add a scene in the Storyboard to start coding it.",
   "production.blocksFor": "Blocks for",
   "production.theScene": "the scene",
+  "production.palette.rollUp": "Roll up the list of blocks",
+  "production.palette.unfold": "Unfold the list of blocks",
   "production.paletteTab": "Kind of block",
   "production.new": "New",
   "production.newIn": "New in scene {n}",
