@@ -136,6 +136,10 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What counts as typed:** the answer to "ask for words", "ask for a number" or "ask for a whole number"; the number that "when a number key is pressed" gives; and a variable that holds one.
 
+**So does a variable that's changed while a loop looks for the answer** (S1): one that tests an answer against its own item, or anything worked out from it. Without this, "for each n from 1 to 100: if n = answer, set found to true; if found is false, add 1 to score" would save the typed number less 1, and that's an ordinary program: "how many goes did the computer need?"
+- **What's changed in the loop** includes what's changed in the methods it calls.
+- **It doesn't apply if the loop asks for that answer again every time round,** and not inside an "if" or another loop. So a times table quiz over a fixed list keeps its score.
+
 **The uses that are fine:**
 1. **Kept in a variable** that nothing sets but such questions and fixed words or numbers, such as setting it back to 0. That variable is never saved.
 2. **Tested, just as it was typed, against something the maker fixed.** Another answer is fine too.
@@ -158,6 +162,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 | --- | --- |
 | The score of a quiz with written answers, "what's {a} + {b}?" with random numbers, and times tables from a fixed list | Every number in a film that counts out as many coins as somebody typed |
 | The number of tries in a guessing game | A times table quiz whose own number goes up by 1 each time, as that number is set from itself |
+| The score of "name a planet", if the loop that looks through the list only sets "found", and the score goes up after it | The same quiz, if the score goes up inside that loop |
 
 - **"Ask yes or no" and a choice from a list aren't typed.** Their answers can be saved, and the line about not asking about the player appears beside both blocks: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
 
@@ -188,7 +193,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8 and S2,** 27 Dec 2026, S2's four fixes, the timing of "You said 37" and the keypad included. S2 has run thirteen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those thirteen, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
+**Agreed by S8, S2 and S1,** 27 Dec 2026, S2's four fixes, the timing of "You said 37" and the keypad included. **To settle:** the loop that looks for the answer, which S1 found and S2 is asked to test. S2 has run thirteen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those thirteen, S1's one, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
 
 ## 4. Tracks (27.3, S3)
 
