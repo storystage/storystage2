@@ -140,6 +140,8 @@ export function storedClassBackstage(needs: ClassBackstageNeeds): StoredClassBac
   };
 
   const retired = async (): Promise<readonly string[]> => {
+    // Empty is a first write that was cut off (spec 05 section 6.3): the bin still has the ids.
+    if ((await store.read(RETIRED))?.length === 0) return [];
     const value = await readJson(RETIRED);
     if (value === null) return [];
     if (!Array.isArray(value) || !value.every((id) => typeof id === 'string')) {

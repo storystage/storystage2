@@ -367,6 +367,67 @@ describe('what goes on disk (spec 05 section 6.2)', () => {
     await expect(storedClassFolders(store).pupils()).rejects.toMatchObject({ code: 'unreadable' });
   });
 
+  describe('a list left empty by a page that closed during its first write', () => {
+    const empty = new Uint8Array();
+
+    it('is no class yet: films without a class open, and names can be added', async () => {
+      const store = memoryStore();
+      const device = await storedClassFolders(store).openDevice();
+      const { key } = await device.write(null, 'Owl Night', bytes('a film'));
+      await store.write(['class.json'], empty);
+
+      const folders = storedClassFolders(store);
+      expect(await folders.pupils()).toEqual([]);
+      const again = await folders.openDevice();
+      expect((await again.list()).map((film) => film.name)).toEqual(['Owl Night']);
+      expect(text(await again.read(key))).toBe('a film');
+      await folders.addPupils(['Ava', 'Ben']);
+      expect((await folders.pupils()).map((pupil) => pupil.name)).toEqual(['Ava', 'Ben']);
+    });
+
+    it.each(['pupils', 'bin'])(
+      'is damaged where %s has a pupil’s folder: there was a class, so it isn’t opened without one',
+      async (area) => {
+        const store = memoryStore();
+        await store.write(['class.json'], empty);
+        await store.write([area, 'pupil-a', 'production-a', 'meta.json'], bytes('{}'));
+        const folders = storedClassFolders(store);
+        await expect(folders.pupils()).rejects.toMatchObject({ code: 'unreadable' });
+        await expect(folders.openDevice()).rejects.toMatchObject({ code: 'unreadable' });
+        await expect(folders.addPupil('Ava')).rejects.toMatchObject({ code: 'unreadable' });
+        expect(store.files.get('class.json')).toEqual(empty);
+      },
+    );
+
+    it('is no removed pupils yet: one can still be removed and put back', async () => {
+      const store = memoryStore();
+      const folders = storedClassFolders(store);
+      const ava = await folders.addPupil('Ava');
+      await store.write(['binned-pupils.json'], empty);
+      expect(await folders.binnedPupils()).toEqual([]);
+      await folders.removePupil(ava.id);
+      expect((await folders.restorePupil(ava.id)).name).toBe('Ava');
+    });
+
+    it('is no emptied Backstage items yet: the bin can still be emptied', async () => {
+      const store = memoryStore();
+      await store.write(['backstage', 'retired.json'], empty);
+      await storedClassFolders(store).backstage().emptyBin();
+      expect(text(store.files.get('backstage/retired.json') ?? empty).trim()).toBe('[]');
+    });
+  });
+
+  it('a film’s own empty file is still damaged, never missing without a word', async () => {
+    const store = memoryStore();
+    const folders = storedClassFolders(store);
+    const folder = await folders.open((await folders.addPupil('Ava')).id);
+    const { key } = await folder.write(null, 'Film', bytes('whole'));
+    const version = [...store.files.keys()].find((name) => name.endsWith('.storystage')) ?? '';
+    await store.write(version.split('/'), new Uint8Array());
+    expect((await folder.list()).map((film) => film.name)).toEqual(['Film']);
+    expect((await folder.read(key)).length).toBe(0);
+  });
+
   it('runs changes one at a time, so two at once both land', async () => {
     const folders = storedClassFolders(memoryStore());
     await Promise.all([folders.addPupil('Ava'), folders.addPupil('Ben'), folders.addPupil('Cai')]);
