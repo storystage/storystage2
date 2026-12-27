@@ -19,6 +19,7 @@ import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useStudio, type Studio } from '../studio.ts';
 import { ProductionStage } from './ProductionStage.tsx';
+import { CLASS_FILMS, openFilm, STARTERS, uncoded } from './testFilms.ts';
 
 // "Set up this scene from your storyboard?" on the Production stage (WP10.10; M4 gate section 4).
 
@@ -51,6 +52,9 @@ const CATALOGUE = [
   item('kaykit/Biped/knight', 'cast', 'Biped', 'Knight'),
   item('kaykit/Flyer/owl', 'cast', 'Flyer', 'Owl'),
   item('kaykit/Ground/forest', 'backdrops', 'Ground', 'Forest floor'),
+  { ...item('storystage/Ground/mars', 'backdrops', 'Ground', 'Mars'), themes: ['space'] },
+  item('poly-google/Quadruped/pig', 'cast', 'Quadruped', 'Pig'),
+  item('sketchfab/Quadruped/wolf', 'cast', 'Quadruped', 'Wolf'),
   { ...item('example/Flyer/penguin', 'cast', 'Flyer', 'Penguin'), defaultSize: { height: 0.7 } },
 ];
 const models: ModelSourceHandle = {
@@ -82,7 +86,7 @@ const sketch = (id: string, item: string, x: number): PlacedSketch => ({
   layer: 0,
 });
 /** Scene 1's frame 1.1 sketched with the knight and trees, and the owl in a frame 1.2. */
-const storyboarded: Production = {
+const withSketches: Production = {
   ...example,
   frames: [
     ...example.frames.map((f) =>
@@ -102,8 +106,10 @@ const storyboarded: Production = {
     },
   ],
 };
+/** The same, not coded yet: a scene the offer is for. */
+const storyboarded = uncoded(withSketches);
 
-function stage(production: Production = storyboarded) {
+function stage(production: Production = storyboarded, n = 1) {
   let latest: Studio | null = null;
   const onAnnounce = vi.fn<(text: string) => void>();
   const makeStage: StageMaker = async () => new FakeStage() as Stage;
@@ -121,7 +127,7 @@ function stage(production: Production = storyboarded) {
       <ThemeRoot>
         <ProductionStage
           production={p}
-          scene={p.scenes[0]!.id}
+          scene={p.scenes[n - 1]!.id}
           host={host}
           onGoToStoryboard={() => {}}
           announcement=""
@@ -214,6 +220,67 @@ describe('Set up this scene from your storyboard? (WP10.10)', () => {
       screen.queryByRole('region', { name: 'Add the new cast from your storyboard?' }),
     ).toBeNull();
     expect(offer()).toBeNull();
+  });
+
+  it('isn’t made for a scene with code already, whose new cast is still offered', async () => {
+    const user = userEvent.setup();
+    const { studio } = stage(withSketches);
+    expect(offer()).toBeNull();
+    // Taking something off the stage doesn't make it new.
+    act(() =>
+      studio().commit('Take the penguin off', {
+        ...studio().production,
+        scenes: studio().production.scenes.map((s) => ({
+          ...s,
+          setup: { ...s.setup, objects: s.setup.objects.filter((o) => o.id !== 'penguin') },
+        })),
+      }),
+    );
+    const again = () =>
+      screen.queryByRole('region', { name: 'Add the new cast from your storyboard?' });
+    expect(offer()).toBeNull();
+    expect(again()).toBeNull();
+    act(() =>
+      studio().commit('Add a dragon', {
+        ...studio().production,
+        frames: studio().production.frames.map((f) =>
+          f.id === 'f12'
+            ? {
+                ...f,
+                sketches: [...f.sketches, { ...sketch('d', '', 0.1), item: { standIn: 'dragon' } }],
+              }
+            : f,
+        ),
+      }),
+    );
+    expect(
+      within(again()!)
+        .getAllByRole('listitem')
+        .map((x) => x.textContent),
+    ).toEqual(['dragon, waiting just off stage']);
+    // Everything is there for anyone who asks.
+    await user.click(within(again()!).getByRole('button', { name: 'Not now' }));
+    await user.click(await screen.findByRole('button', { name: 'Set up from storyboard' }));
+    expect(within(offer()!).getByText('Knight')).toBeTruthy();
+  });
+
+  it('leaves Splashdown’s scene in space without a ground', async () => {
+    const user = userEvent.setup();
+    stage(openFilm(STARTERS, 'splashdown.storystage'), 2);
+    expect(screen.getByRole('heading', { name: 'Scene 2: Space' })).toBeTruthy();
+    expect(offer()).toBeNull();
+    // It would be Mars, from the heading.
+    await user.click(await screen.findByRole('button', { name: 'Set up from storyboard' }));
+    expect(within(offer()!).getByText('Mars as the ground, from the scene’s heading')).toBeTruthy();
+  });
+
+  it('offers the pig and the wolf in the lesson’s scene for pupils to code', () => {
+    stage(openFilm(CLASS_FILMS, 'three-little-pigs-to-code.storystage'), 3);
+    expect(
+      within(offer()!)
+        .getAllByRole('listitem')
+        .map((x) => x.textContent),
+    ).toEqual(['Pig', 'Wolf']);
   });
 
   it('says so when everything is on the stage already, and offers nothing then', async () => {

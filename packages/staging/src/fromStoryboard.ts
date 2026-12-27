@@ -37,6 +37,7 @@ import type {
 } from '@storystage/story-api';
 import { newObjectType } from './models.ts';
 import {
+  BACKDROP_PARTS,
   STANDARD_HEIGHT,
   backdropPartOf,
   sceneFrames,
@@ -119,6 +120,14 @@ const keyOf = (item: BackstageId | StandIn) =>
 
 /** Which model an object placement is of, whichever frame it came from: for "new cast". */
 export const modelKey = (p: Extract<Placement, { kind: 'object' }>) => keyOf(p.model);
+
+/** The models a scene's storyboard shows, in any of its frames, as `modelKey` names them. */
+export const sketchedModels = (p: Production, scene: SceneId): ReadonlySet<string> =>
+  new Set(
+    sceneFrames(p, scene).flatMap((f) =>
+      f.sketches.filter((s) => !isMark(s.item)).map((s) => keyOf(s.item)),
+    ),
+  );
 
 /** How far round from facing the camera each view is, in radians. */
 const TURN: Record<View, number> = {
@@ -463,16 +472,30 @@ export function storyboardPlan(
       });
     }
 
-  // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn.
+  // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn. One
+  // sketch stands for several ("hills" is every kind of grass), so a part whose backdrop has a
+  // drawn sketch is right already; and a sketch the stage shows in one part (a night sky) doesn't
+  // change another that's set.
   const drawn = new Set<string>(
     first.sketches.flatMap((s) =>
       typeof s.item === 'string' && s.item.startsWith('backdrop/') ? [s.item] : [],
     ),
   );
   const parts = new Set<BackdropPart>();
+  const shown = new Set<string>();
+  for (const part of BACKDROP_PARTS) {
+    const id = setup.backdrop[part];
+    const on = id === undefined ? undefined : backstage.item(id);
+    if (!on) continue;
+    const sketch = backdropSketchFor(on).id;
+    shown.add(sketch);
+    if (drawn.has(sketch)) parts.add(part);
+  }
   for (const item of backstage.backdrops) {
     const part = backdropPartOf(item.class);
-    if (!part || parts.has(part) || !drawn.has(backdropSketchFor(item).id)) continue;
+    const sketch = backdropSketchFor(item).id;
+    if (!part || parts.has(part) || !drawn.has(sketch)) continue;
+    if (setup.backdrop[part] !== undefined && shown.has(sketch)) continue;
     parts.add(part);
     if (setup.backdrop[part] === item.id) continue;
     plan.push({

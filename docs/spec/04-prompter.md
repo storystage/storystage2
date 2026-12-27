@@ -407,7 +407,7 @@ Places a scene's cast, props, set, backdrop and camera as its first frame shows 
 | `scene` | string | A scene id |
 | `narration`, `plan_step` | | |
 
-- It places only what the storyboard has and the stage doesn't. Cast who appear only in later frames wait just off stage, on the side they come in from. Stand-ins stay stand-ins. Anything else is `add_model` in a plan of its own.
+- It places only what the storyboard has and the stage doesn't. One backdrop sketch stands for several backdrops, so a ground whose sketch is the one drawn stays: Grass isn't swapped for Brown savanna grass because "hills" was drawn (26 Dec). Cast who appear only in later frames wait just off stage, on the side they come in from. Stand-ins stay stand-ins. Anything else is `add_model` in a plan of its own.
 - It is one step, joined to the rest of the request's, labelled "Set up <heading> from the storyboard".
 - If there's nothing to place, it says so and changes nothing. A scene that doesn't exist is `unknown_object`. Too many objects is `limit_reached`.
 - Without the studio's step (a host that has no stage), it answers `not_allowed_here`.

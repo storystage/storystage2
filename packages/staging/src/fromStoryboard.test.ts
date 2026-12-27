@@ -220,6 +220,39 @@ describe('setting the stage from the storyboard', () => {
     ]);
   });
 
+  it('keeps a ground whose sketch is the one drawn, though another shares it', () => {
+    // "Hills" stands for several grounds: the first of them isn't offered in place of one of them.
+    const items = [
+      item('storystage/Ground/brown-savanna-grass', 'backdrops', 'Ground'),
+      item('storystage/Ground/grass', 'backdrops', 'Ground'),
+      item('storystage/Ground/dark-floor', 'backdrops', 'Ground', 1.6, ['night']),
+      item('storystage/Ground/forest-floor', 'backdrops', 'Ground'),
+      item('storystage/Sky/night', 'backdrops', 'Sky', 1.6, ['night']),
+    ];
+    const shelf = { item: (id: string) => items.find((i) => i.id === id), backdrops: items };
+    const drawn = (id: string, backdrop: Record<string, string>) => {
+      const p = storyboarded([sketch('b', { item: `backdrop/${id}` as BackstageId })], [], 'wide', {
+        heading: '',
+      });
+      const on = {
+        ...p,
+        scenes: p.scenes.map((s) =>
+          s.id === scene ? { ...s, setup: { ...s.setup, backdrop } as typeof s.setup } : s,
+        ),
+      };
+      return storyboardPlan(on, scene, shelf).map((x) => x.kind === 'backdrop' && x.id);
+    };
+    expect(drawn('hills', {})).toEqual(['storystage/Ground/brown-savanna-grass']);
+    expect(drawn('hills', { ground: 'storystage/Ground/grass' })).toEqual([]);
+    // The night sky shows the night already, so the ground there stays.
+    const night = { ground: 'storystage/Ground/grass', sky: 'storystage/Sky/night' };
+    expect(drawn('night', night)).toEqual([]);
+    // A different place drawn is still offered.
+    expect(drawn('trees', { ground: 'storystage/Ground/grass' })).toEqual([
+      'storystage/Ground/forest-floor',
+    ]);
+  });
+
   it('leaves out what the stage has already, and plans nothing for a scene with no frame', () => {
     const p = storyboarded([sketch('a', {}), sketch('b', { x: 0.8 })]);
     const once = placeFromStoryboard(p, scene, storyboardPlan(p, scene, backstage), 'Set up');

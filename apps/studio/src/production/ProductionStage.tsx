@@ -45,11 +45,13 @@ import { ProductionFrames } from './ProductionFrames.tsx';
 import { HistoryButtons, useHistory } from '../history.tsx';
 import { FrameCheck } from './FrameCheck.tsx';
 import { FrameLinks } from './FrameLinks.tsx';
+import { setUpOffers } from './setUpOffers.ts';
 import {
   chosenPlan,
   modelKey,
   newObjectType,
   placeFromStoryboard,
+  sketchedModels,
   storyboardPlan,
   type PlanBackstage,
 } from '@storystage/staging';
@@ -247,13 +249,6 @@ const NO_MARKS: Highlights = { rehearse: [], error: [] };
 
 /** The panel's phases in which it waits for a question. */
 const ASKABLE: readonly PanelPhase[] = ['ready', 'planned', 'built', 'problem'];
-
-/**
- * The scenes whose "Set up this scene from your storyboard?" the learner has answered, for each
- * film's session, with the cast it offered then: it's offered once a session, then waits behind
- * Set up from storyboard, unless the storyboard gains cast of its own.
- */
-const answered = new WeakMap<object, Map<SceneId, Set<string>>>();
 
 const DRAG_STEP = {
   move: 'production.objects.moveStep',
@@ -549,23 +544,20 @@ export function ProductionStage({
   // The offer, asked again by Set up from storyboard, for the scene it was asked in.
   const [asking, setAsking] = useState<SceneId | null>(null);
   const [, setAnswers] = useState(0);
-  const offered = studio && scene !== null ? answered.get(studio.session)?.get(scene) : undefined;
-  // Cast the storyboard has gained since the offer was answered: offered again, on their own.
-  const newCast = offered
-    ? plan.filter((x) => x.kind === 'object' && x.section === 'cast' && !offered.has(modelKey(x)))
+  // Not asked about a scene that's settled: answered, or finished work (`setUpOffers`).
+  const settled = studio && scene !== null ? setUpOffers(studio.session).get(scene) : undefined;
+  // Cast the storyboard has gained since then: offered on their own.
+  const newCast = settled
+    ? plan.filter((x) => x.kind === 'object' && x.section === 'cast' && !settled.has(modelKey(x)))
     : [];
   // Offered unasked only for something the stage doesn't have (07-ux section 4): the camera alone
   // waits for Set up from storyboard, as a coded film's first shot often moves it (a story starter's).
   const lacks = plan.some((x) => x.kind !== 'camera');
-  const offer = asking === scene || (!offered && lacks) ? plan : newCast;
+  const offer = asking === scene || (!settled && lacks) ? plan : newCast;
   const again = offer === newCast;
   const answer = () => {
     if (!studio || scene === null) return;
-    const scenes = answered.get(studio.session) ?? new Map<SceneId, Set<string>>();
-    const cast = new Set(scenes.get(scene));
-    for (const x of plan) if (x.kind === 'object') cast.add(modelKey(x));
-    scenes.set(scene, cast);
-    answered.set(studio.session, scenes);
+    setUpOffers(studio.session).set(scene, sketchedModels(p, scene));
     setAsking(null);
     setAnswers((n) => n + 1);
   };
