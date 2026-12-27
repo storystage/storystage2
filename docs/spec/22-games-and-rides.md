@@ -261,6 +261,8 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 - **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
 - **A game's chances are new each time it's played** (the owner, 27 Dec 2026). An interactive film gets a new seed each time it's played from the beginning in the Screening room or the Player, so a treasure isn't always hidden in the same place. Rehearse, the automatic check, the measuring and exports keep the fixed seed, and so do linear films.
 - **Each one has its own line of numbers (S2),** made from the run's seed, its own id, which visit to the scene this is, and how many times it has been used. Today all of them share one line, so adding a random block changes every later one. And when two characters meet is judged picture by picture, so an event's number could swap with another strand's between Rehearse and an export. Today's block keeps the shared line, so no film changes. A copied block has a new id, so its numbers differ from the first one's.
+- **To see the same chances twice,** a teacher or a tester uses Rehearse, which gives the same ones every time. The automatic check uses them too.
+- **Playing a film never changes its export.** The Screening room's new seed is for that one play. It isn't saved in the film, and an export always uses the fixed seed. So what somebody saw while playing a game may not be what its export shows.
 - **Its count is kept separately for each strand that uses it,** and a strand is known by what started it, never by its number (S2). So two characters can run one method at once, and neither changes the other's numbers, even when an event starts one of them a picture later in an export.
 - **What started a strand** is the scene's own method, or the event's block with the objects it was for and how many times it has run for them. Then, for each "do together" or "each together" on the way, it's that block's id and the place in its list. So a "do together" inside a loop carries its count on each time round (S2).
 - **Rehearse and the automatic check count as a scene's first visit,** so the maker sees the same numbers there and in an export. Today they stop matching after the first scene, as a film adds one to the seed at each scene and Rehearse doesn't (S2).
@@ -318,6 +320,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | Two strands use one chance block, one of them started by an event. Moving the event a picture earlier or later changes neither one's numbers | Unit |
 | Sliding off a key's button, pausing, a question opening and the window losing focus each let the key go | Browser |
 | Space, held down as a question opens, chooses nothing | Browser |
+| An interactive film exported before and after it's played in the Screening room gives the same film | Browser |
 | An interactive film played twice from the beginning gets two different seeds; Rehearse, the check, an export and a linear film never do | Unit |
 | A film with every kind of chance plays the same twice with one seed, and exports the same twice | Browser |
 | A film made before any of this plays, checks and exports exactly as it did | Unit |
