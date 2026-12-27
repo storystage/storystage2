@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Film quality on this device</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 60rem;
+        margin: 1rem auto;
+        padding: 0 1rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.5rem 1rem;
+        margin: 0 0.5rem 0.5rem 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #f2f2f2;
+        padding: 0.75rem;
+        font-size: 13px;
+      }
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Film quality on this device</h1>
+    <p>
+      This times possible improvements to how StoryStage films look, so we know what this device can
+      draw. Nothing here is in StoryStage, and nothing is sent anywhere.
+    </p>
+    <ol>
+      <li>Plug the device in, and close other tabs and apps.</li>
+      <li>Press Start. It takes a few minutes. Keep this page in view, and don't touch it.</li>
+      <li>When it says "Done", press "Copy the results" and paste them to Claude.</li>
+    </ol>
+    <p>If the page closes or reloads, open it again and press "Carry on".</p>
+    <button id="go">Start</button>
+    <button id="copy" hidden>Copy the results</button>
+    <p id="status" role="status">Ready.</p>
+    <div id="stage"></div>
+    <pre id="results"></pre>
+    <p>
+      Models: Cliff - Low Poly Medieval by Avramania (CC0), via Sketchfab; Cliff 03 - Low Poly
+      Medieval by Avramania (CC0), via Sketchfab; Seed-san by VirtualCast, Inc. (VRM Public License
+      1.0), changed for StoryStage. The others are CC0: people from MakeHuman and Open Source
+      Avatars, and things from Poly Haven.
+    </p>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

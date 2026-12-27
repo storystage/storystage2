@@ -8,11 +8,19 @@ import {
   withWithdrawn,
 } from './update-manifest.mjs';
 
+const base64 = (text) => Buffer.from(text).toString('base64');
 /** A signature laid out as Tauri's CLI writes it, with stand-ins for the signed parts. */
-const sign = (file, comment = `timestamp:1700000000\tfile:${file}\tversion:1.4.2`) =>
-  Buffer.from(
-    `untrusted comment: signature from tauri secret key\nAAAA\ntrusted comment: ${comment}\nBBBB\n`,
-  ).toString('base64');
+const sign = (
+  file,
+  comment = `timestamp:1700000000\tfile:${file}\tversion:1.4.2`,
+  key = 'OurKey-1',
+) =>
+  base64(
+    `untrusted comment: signature from tauri secret key\n${base64(`ED${key}signed`)}\ntrusted comment: ${comment}\nBBBB\n`,
+  );
+const PUBLIC_KEY = base64(
+  `untrusted comment: minisign public key: 1\n${base64('EdOurKey-1public')}\n`,
+);
 
 const names = [
   'StoryStage-2_1.4.2_x64-setup.exe',
@@ -33,8 +41,15 @@ const sizes = {
   'StoryStage-2.app.tar.gz': 610_000_000,
 };
 const NOTES = 'Longer films in 4K. You can drag things while a film plays.';
-const build = (version, n = names, s = signatures, notes = NOTES, z = sizes) =>
-  buildManifest(version, n, s, z, notes, '2026-11-01T00:00:00.000Z');
+const build = (
+  version,
+  n = names,
+  s = signatures,
+  notes = NOTES,
+  z = sizes,
+  key = PUBLIC_KEY,
+  mac = true,
+) => buildManifest(version, n, s, z, notes, '2026-11-01T00:00:00.000Z', key, mac);
 const manifest = build('1.4.2');
 const REASON = 'Some films lost their music when they were exported.';
 
@@ -67,6 +82,19 @@ test('an MSI install is updated with the MSI, never the per-user setup .exe (008
   );
 });
 
+test('a release for Windows alone has nothing for a Mac, and stops if it finds something', () => {
+  const windows = names.filter((name) => !name.includes('.app.tar.gz'));
+  const alone = (n) => build('1.4.2', n, signatures, NOTES, sizes, PUBLIC_KEY, false);
+  assert.deepEqual(Object.keys(alone(windows).platforms).sort(), [
+    'windows-x86_64',
+    'windows-x86_64-msi',
+    'windows-x86_64-nsis',
+  ]);
+  assert.throws(() => alone(names), /isn't part of this release/);
+  // And a Mac release without its Mac app stops too.
+  assert.throws(() => build('1.4.2', windows), /No bundle ending .app.tar.gz/);
+});
+
 test('a missing bundle or signature stops the release', () => {
   assert.throws(() => build('1.4.2', names.slice(2), signatures), /setup\.exe/);
   const noMsi = names.filter((name) => !name.includes('.msi'));
@@ -79,6 +107,14 @@ test('an update signed for another version, or for none, stops the release', () 
   assert.throws(() => build('1.4.3', names, signatures), /signed for 1\.4\.2/);
   const old = { ...signatures, 'StoryStage-2.app.tar.gz': sign('mac', 'timestamp:1\tfile:mac') };
   assert.throws(() => build('1.4.2', names, old), /app\.tar\.gz is signed for undefined/);
+});
+
+test('an update signed with another key than the app’s stops the release', () => {
+  const name = 'StoryStage-2_1.4.2_x64-setup.exe';
+  const other = sign('setup.exe', 'version:1.4.2', 'Another1');
+  assert.throws(() => build('1.4.2', names, { ...signatures, [name]: other }), /another key/);
+  for (const key of ['', base64('not a key')])
+    assert.throws(() => build('1.4.2', names, signatures, NOTES, sizes, key), /public key/);
 });
 
 test('a name with a space stops the release, because GitHub would change it', () => {
