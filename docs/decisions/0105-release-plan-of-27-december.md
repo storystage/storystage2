@@ -33,6 +33,8 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 
 ## What follows
 
+- **0.1.2 came out on 27 December 2026** (commit 3e3deab7): the browser version that evening, and Windows, offered to everyone from 21:35 UTC. So games code may be merged (point 1). Google Play’s test copy waits for the owner’s yes.
+
 - **The first update can't be undone by going back to 0.1.1.** It raises the file format (1.20.0, for markers), and 0.1.1 opens such a film to look at only, or not at all once a block uses a marker. A fault in it means a quick 0.1.3. For the same reason, the web app and the Windows app change on the same day.
 - **Each public step still needs the owner's own yes:** the web upload, the Windows version, Google Play's build, and the Download page.
 - **Saved progress** ([0099](0099-saved-progress.md)) still waits for the owner's approval of the updated DPIA.

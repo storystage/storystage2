@@ -536,6 +536,18 @@ describe('Rehearsal and the set-up shown when the scene view opens', () => {
     expect(rehearsal.state.status).toBe('playing');
   });
 
+  it('leaves the picture alone when its set-up loads after it’s been disposed', async () => {
+    const { rehearsal, stage } = rehearse(withSceneOne([say(words('Hi'))]));
+    const open = holdNextLoad(stage);
+    const seek = vi.spyOn(stage, 'seek');
+    const shown = rehearsal.showSetup();
+    // The learner goes to another scene, which has the stage from now on.
+    rehearsal.dispose();
+    open();
+    await shown;
+    expect(seek).not.toHaveBeenCalled();
+  });
+
   it('can be stopped while it waits, and never starts', async () => {
     const p = withSceneOne([say(words('Hi'))]);
     const { rehearsal, stage, ended } = rehearse(p);

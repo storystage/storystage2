@@ -150,8 +150,23 @@ export function storedClassBackstage(needs: ClassBackstageNeeds): StoredClassBac
     return value;
   };
 
+  /**
+   * Which folder each item was last in, looked in first: listing every item for each picture held
+   * up the queue, and so the films being saved. The item's own record is still read each time, as
+   * another window may have moved it.
+   */
+  const folders = new Map<string, string>();
+
   const find = async (area: StorePath, id: string) => {
-    const found = (await items(area)).find(({ item }) => item.id === id);
+    const known = folders.get(id);
+    if (known !== undefined) {
+      const item = await readJson([...area, known, ITEM]).catch(() => null);
+      if (isItemFile(item) && item.id === id) return { key: known, item };
+    }
+    const all = await items(area);
+    // Backwards, so the first of two with one id is kept, as it's the one found below.
+    for (const { key, item } of [...all].reverse()) folders.set(item.id, key);
+    const found = all.find(({ item }) => item.id === id);
     if (!found) throw new FileError('not_found');
     return found;
   };
