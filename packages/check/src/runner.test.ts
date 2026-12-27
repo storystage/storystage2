@@ -24,6 +24,7 @@ import {
   type Timers,
   type ToRuntime,
 } from '@storystage/runtime';
+import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import {
   IDENTITY,
@@ -34,7 +35,7 @@ import {
   type Quat,
   type StandIn,
 } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkFilm, checkFrame, checkScene, sameOrNew, traceScene } from './runner.ts';
 import { scriptWords } from './script-words.ts';
 import { ownSpans } from './spans.ts';
@@ -762,5 +763,117 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     // The count never passes the frames there are.
     expect(progress.every(([done, total]) => done <= total)).toBe(true);
     expect(progress.at(-1)).toEqual([results.size, results.size]);
+  });
+});
+
+/** `CHECK_KINDS` as version 0.1.1 has it: it drops a frame's result with any other. */
+const KINDS_OF_0_1_1 = [
+  ...['onScreen', 'offCamera', 'position', 'order', 'facing'],
+  ...['shot', 'line', 'length', 'problem', 'missing'],
+];
+
+describe('two characters in each other (the owner, 27 Dec 2026)', () => {
+  const deep = (depth: number, share: number, x = 0) => ({
+    ...{ a: null, b: null, depth, share },
+    point: { x, y: 0.5, z: 0 },
+  });
+  /** A stage that says the two are this deep in each other wherever they are. */
+  function stageSaying(overlap: ReturnType<typeof deep> | null) {
+    const stage = new FakeStage();
+    const asked = vi.spyOn(stage as Stage, 'overlap').mockReturnValue(overlap);
+    return { stage, asked };
+  }
+  async function noted(production: Production, stage: FakeStage) {
+    await settle();
+    const { items } = await checkFrame({
+      ...{ production, stage, startWorker: workers().start, frame: F1 },
+    });
+    return items.filter((i) => i.id.startsWith('overlap:'));
+  }
+  const together = { penguinX: 0.1, foxX: 0 };
+
+  it('is a note on the frame, saved as a position', async () => {
+    const { stage } = stageSaying(deep(0.2, 3));
+    expect(await noted(film(together), stage)).toEqual([
+      {
+        id: 'overlap:penguin+fox',
+        kind: 'position',
+        outcome: 'note',
+        words: 'Penguin and Fox overlap at the end of this frame',
+      },
+    ]);
+  });
+
+  it('is left out for light contact, a hug, and what is out of the picture', async () => {
+    for (const [depth, share, x] of [
+      [0.04, 9, 0],
+      [0.35, 0.84, 0],
+      [0.07, 1.46, 0],
+      [0.2, 3, 50],
+    ] as const)
+      expect(await noted(film(together), stageSaying(deep(depth, share, x)).stage)).toEqual([]);
+    expect(await noted(film(together), stageSaying(deep(0.17, 1.48)).stage)).toHaveLength(1);
+    expect(await noted(film(together), stageSaying(deep(0.05, 5.6)).stage)).toHaveLength(1);
+  });
+
+  it('asks only about two whose boxes touch, and each by itself first', async () => {
+    const apart = stageSaying(deep(0.2, 3));
+    await noted(film(), apart.stage);
+    expect(apart.asked).not.toHaveBeenCalled();
+    const near = stageSaying(null);
+    await noted(film(together), near.stage);
+    expect(near.asked.mock.calls).toEqual([
+      ['penguin', 'penguin'],
+      ['fox', 'fox'],
+      ['penguin', 'fox'],
+    ]);
+  });
+
+  it('leaves out someone riding, and things', async () => {
+    const riding = stageSaying(deep(0.2, 3));
+    const { answer } = riding.stage;
+    vi.spyOn(riding.stage, 'answer').mockImplementation((q) =>
+      q.kind === 'vehicle' && q.object === 'penguin'
+        ? { kind: 'vehicle', value: objectId('fox') }
+        : answer.call(riding.stage, q),
+    );
+    expect(await noted(film(together), riding.stage)).toEqual([]);
+    const p = film(together);
+    const [scene, ...rest] = p.scenes;
+    const objects = scene!.setup.objects.map((o) => ({ ...o, class: 'Prop' as const }));
+    const things = { ...p, scenes: [{ ...scene!, setup: { ...scene!.setup, objects } }, ...rest] };
+    expect(await noted(things, stageSaying(deep(0.2, 3)).stage)).toEqual([]);
+  });
+
+  it('links to the block that last moved either, and changes nothing else', async () => {
+    const nudge = {
+      ...foxLeaves,
+      args: {
+        direction: { id: nodeId('scene1k'), kind: 'enum', type: 'MoveDirection', value: 'left' },
+        amount: { id: nodeId('scene1m2'), kind: 'number', value: 0.1 },
+      },
+    } as Statement;
+    const production = film({ ...together, body: [say('Here is the key.', 6), nudge], planned: 7 });
+    const { stage } = stageSaying(deep(0.2, 3));
+    expect(await noted(production, stage)).toMatchObject([{ node: 'scene1g' }]);
+    const run = { production, startWorker: workers().start, frame: F1 };
+    const withNote = await checkFrame({ ...run, stage });
+    const without = await checkFrame({ ...run, stage: new FakeStage() });
+    expect(withNote.items.filter((i) => !i.id.startsWith('overlap:'))).toEqual(without.items);
+  });
+
+  it('saves only what version 0.1.1 keeps when it opens the film', async () => {
+    const production = film(together);
+    await settle();
+    const results = await checkFilm({
+      ...{ production, stage: stageSaying(deep(0.2, 3)).stage, startWorker: workers().start },
+    });
+    for (const { items } of results.values())
+      for (const item of items) {
+        // What 0.1.1 lets a frame's result hold (`checkedFrame` in its production package).
+        expect(KINDS_OF_0_1_1).toContain(item.kind);
+        expect(['passed', 'flag', 'note']).toContain(item.outcome);
+        expect(item.id.length).toBeLessThanOrEqual(200);
+      }
   });
 });
