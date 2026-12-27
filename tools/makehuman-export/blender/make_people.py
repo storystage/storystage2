@@ -552,18 +552,23 @@ def close_slit(outfit, rig):
                 if e.is_boundary and v not in edge and v.co.z < hips:
                     edge.add(v)
                     todo.append(v)
-    slit = {v for v in edge if v.co.z > hem + 1e-4}
-    if not slit:
+    top = max(edge, key=lambda v: v.co.z)
+    # Not every hem is level: an older person's rises by 2 cm at the sides, and taking whatever is
+    # above its lowest point folded those sides into the middle of the back (27 Dec 2026).
+    level = hem + 0.03
+    if top.co.z <= level:
         bm.free()
         print("no slit to close", flush=True)
         return
-    # With each side's corner at the hem.
-    slit |= {
-        e.other_vert(v)
-        for v in list(slit)
-        for e in v.link_edges
-        if e.is_boundary and e.other_vert(v) in edge
-    }
+    # The slit is what lies between its top and the first corner at the hem, down each side.
+    slit, todo = {top}, [top]
+    while todo:
+        for e in todo.pop().link_edges:
+            for v in e.verts:
+                if e.is_boundary and v in edge and v not in slit:
+                    slit.add(v)
+                    if v.co.z > level:
+                        todo.append(v)
     sides = [
         sorted((v for v in slit if (v.co.x - cx) * side > 1e-5), key=lambda v: v.co.z)
         for side in (1, -1)
@@ -577,11 +582,14 @@ def close_slit(outfit, rig):
     for v in gone:
         joined[v] = min(keep, key=lambda k: abs(k.co.z - v.co.z))
     for k in keep:
-        group = [k, *(v for v, to in joined.items() if to is k)]
+        across = [v for v, to in joined.items() if to is k]
+        group = [k, *across]
         mean = {}
         for v in group:
+            # Half from each side, however many vertices the other side has here.
+            share = 1.0 if not across else 0.5 if v is k else 0.5 / len(across)
             for i, w in v[weights].items():
-                mean[i] = mean.get(i, 0.0) + w / len(group)
+                mean[i] = mean.get(i, 0.0) + w * share
         k[weights].clear()
         for i, w in mean.items():
             k[weights][i] = w
