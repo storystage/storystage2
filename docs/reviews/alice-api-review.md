@@ -10,13 +10,13 @@
 2. **What worlds lose is something else:** blocks we kept but don't run yet, limits we added ourselves, and faults in the import.
 3. **For interactive stories, five things matter:** questions, a score the viewer can see, comparing typed words fairly, chance, and playing without a keyboard. Spec 22 plans the first and last. This paper adds the other three, and some detail to those two.
 4. **A block can come back to the editors before the Prompter can use it.** For interactive stories, the Prompter needs new kinds of plan step first (section 7).
-5. **Five faults make imported worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
+5. **Six faults make imported worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
 
 ## 2. What was counted
 
 - **20 worlds that people made and put online.** 10 came in as interactive and 10 as linear.
 - **Alice's own 34 starter worlds.** All are linear, and the scene starting is their only event, so they say nothing about interactive stories.
-- **How:** S6 read each world with the import on main (4b55b9ae) and counted every block, value and event, and every gap in the report. Four worlds were also opened in the studio, in Edge, beside Alice's own picture of them. One showed the missing ground and purple sky below. The wrong sizes come from reading the code and the worlds' numbers.
+- **How:** S6 read each world with the import on main (4b55b9ae) and counted every block, value and event, and every gap in the report. Four worlds were also opened in the studio, in Edge, beside Alice's own picture of them. One showed the missing ground below. None was played, so they show how a world looks before the film starts. The wrong sizes come from reading the code and the worlds' numbers.
 
 **Treat the numbers as hints.** Several of the 20 are by the same people, and two are nearly the same world. Three worlds out of 20 means "it happens", not "15% of learners".
 
@@ -44,7 +44,7 @@ These aren't on the list above. They're limits of ours, found by importing.
 
 | What | Worlds, of 20 | Interactive ones, of 10 | Times | What happens today |
 | --- | --- | --- | --- | --- |
-| A colour that isn't one of our names, mostly the sky's | 20 (and all 34 starters) | 10 | 29 | The nearest name. Alice's usual pale blue sky becomes our `lightBlue`, which is **purple** on screen, in 14 of the 20 |
+| A colour that isn't one of our names, mostly the sky's | 20 (and all 34 starters) | 10 | 29 | The nearest name. **26 of the 29 are a sky or light the stage already has,** from Alice's own starting scenes, so the import can keep them exactly (section 5) |
 | A loop through a list the scene keeps | 7 | 1 | 21 | A note, with the blocks inside switched off |
 | A joint that moves, not only turns | 5 | 4 | 13 | A note |
 | Going to a marker, or facing it | 4 | 3 | 14 | Loses its marker. **Finished** in storystage/storystage2#1407, for the first update |
@@ -62,13 +62,14 @@ These aren't on the list above. They're limits of ours, found by importing.
 
 ## 5. Faults that spoil imported worlds
 
-None needs a new block. S6 can put the first four right as one or two small pull requests when S1 says. The fifth is in the stage, and S3 leads it.
+None needs a new block. S1 has agreed that S6 puts 1, 2, 4 and 5 right in one small pull request for the first update, if it's ready in time. 3 is for the bigger release. 6 is in the stage, and S3 leads it.
 
 1. **No ground, in 12 of the 20.** `ALICE_GROUNDS` has 10 of Alice's 29 grounds, and ordinary grass isn't one of them, though the stage now has a match for all 29. The scene gets no ground, so things float in the sky, and the report wrongly says it has "the usual ground". S4 owns the table.
 2. **The wrong sizes, in 4 of the 20.** Worlds made in Alice 3.4 and 3.5 set sizes with `setScale`. The import leaves a note instead, so 100 objects are at their model's own size. Some should be seven times bigger. A ball's radius (1 world) is lost the same way.
 3. **Lists, variables and the room.** StoryStage can already loop through objects named in the loop, keep a number for a scene, and stand a scene in a room. The import doesn't use any of them yet.
 4. **The report is wrong about these.** For a size it says that "it's a block at the start of the scene instead", when it's a note that does nothing.
-5. **Joints turn the wrong way, in 6 of the 20** (44 blocks). On every Alice character, turning a joint forward bends it backward, and rolling it right rolls it left. Turning left and right is correct. S6 compared 7,827 joints on all 189 characters with Alice's own code: all of them are wrong today, and all would match with the half-turn S3 has planned (storystage/storystage2#1441). That fix was approved for 95 other people, so the owner decides whether it covers Alice's characters too.
+5. **The wrong sky.** The import sets a scene's sky with a block at the start of its script, in the nearest colour we have a name for. So until the film plays, the stage shows our default sky, a violet blue, and then a colour that isn't quite Alice's. The stage already has the skies, lights and fog of Alice's own starting scenes. Where a world uses one, the import can put it in the scene's set-up instead: the exact colour, from the start.
+6. **Joints turn the wrong way, in 6 of the 20** (44 blocks). On every Alice character, turning a joint forward bends it backward, and rolling it right rolls it left. Turning left and right is correct. S6 compared 7,827 joints on all 189 characters with Alice's own code: all of them are wrong today, and all would match with the half-turn S3 has planned (storystage/storystage2#1441). That fix was approved for 95 other people, so the owner decides whether it covers Alice's characters too.
 
 ## 6. What to bring back, change or leave out
 
@@ -100,7 +101,7 @@ Sizes: **S** is a small change to something that's there, **M** is a new part, *
 5. **E. Turn a scene's keys into buttons on a tablet?** Key events already say which keys they answer to.
    - **Recommended: yes, for the few keys a scene names.** S5 settles how many fit. An interactive film made with keys, an Alice world included, could then be played on a tablet with no change to its code. An event for "any key" names none, so it gives no buttons.
 6. **F. Any colour for the sky and lights?** An object's paint can be any colour already.
-   - **Recommended: yes, but after the interactive work.** It's the commonest loss, in all 54 worlds. Until then, the import could choose a name that looks nearer than purple: small, and S6's.
+   - **Recommended: yes, but after the interactive work.** Every one of the 54 worlds has a colour we don't name, but most are skies and lights the stage already has, and the import can keep those exactly (section 5). This is for the rest, and for makers who want a sky of their own.
 7. **G. Let joints move?**
    - **Recommended: a short trial by S3 first.** Moving a bone stretches a character's skin, and nobody has tried it on ours. If it looks wrong, a shrug and a talking mouth may do better as gestures.
 8. **H. Let a scene keep a list?**
