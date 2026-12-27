@@ -8,7 +8,8 @@ import { FORMAT_VERSION, readArchive } from '@storystage/production';
 // stand for the films people have. Both are our own films, with a box and a tone made by a script.
 
 const MADE = join(import.meta.dirname, 'made-in-0.1.1');
-const MADE_IN = '1.19.0';
+/** Typed as text: the two formats are different types, which TypeScript won't compare. */
+const MADE_IN: string = '1.19.0';
 
 /** The files in a film's folder, by name. */
 export type Files = ReadonlyMap<string, Uint8Array>;
