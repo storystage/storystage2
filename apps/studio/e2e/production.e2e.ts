@@ -438,6 +438,9 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
   page,
 }) => {
+  // 23 to 26 s on GitHub, most of it two accessibility checks and a rehearsal: a slower machine
+  // passed the usual 30 s.
+  test.setTimeout(90_000);
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
   const fields = page.getByRole('group', { name: 'Where marker1 is' });
@@ -481,8 +484,9 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
 
   // It plays.
   const view = page.getByRole('region', { name: 'Scene view' });
-  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
-  await page.waitForFunction(
+  // Watched from before the press: the scene takes 3 s, and can be over on a busy machine before a
+  // watch begun after it (27 Dec 2026).
+  const turned = page.waitForFunction(
     () =>
       document
         .querySelector('.pr-workspace .ss-highlight-rehearse')
@@ -490,6 +494,7 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
     null,
     { polling: 'raf', timeout: 45_000 },
   );
+  await Promise.all([turned, view.getByRole('button', { name: 'Rehearse', exact: true }).click()]);
   await view.getByRole('button', { name: 'Stop' }).click();
   await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
