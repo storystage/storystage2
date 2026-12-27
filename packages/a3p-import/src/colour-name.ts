@@ -42,7 +42,8 @@ export function colourNamed([r, g, b]: readonly [number, number, number]): Color
   if (hue < 190) return 'cyan';
   if (hue < 255) {
     if (light < 0.62) return 'darkBlue';
-    return strong < 0.5 ? 'lightBlue' : 'blue';
+    // A clear sky's blue is nearer to light blue than to the strongest blue there is.
+    return strong < 0.66 ? 'lightBlue' : 'blue';
   }
   if (hue < 290 || light < 0.75) return 'purple';
   return strong < 0.6 ? 'pink' : 'magenta';

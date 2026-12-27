@@ -133,6 +133,8 @@ export interface LineSpec {
 
 export interface ListenerSpec {
   readonly event: string;
+  /** What the event needs, by name: a timer's `seconds`. */
+  readonly args?: Readonly<Record<string, Value>>;
   readonly details?: Readonly<Record<string, Value>>;
   readonly body: readonly Code[];
 }
@@ -154,11 +156,11 @@ export interface SceneSpec {
   readonly backdrop?: BackdropSpec;
   readonly objects: readonly ObjectSpec[];
   /**
-   * False for a scene whose objects are the storyboard's but not on its stage yet: the studio
-   * then offers "Set up this scene from your storyboard?" when it opens (WP10.10). It can't have
-   * code, which would name objects the scene hasn't got.
+   * Objects by name that are the storyboard's but not on the scene's stage yet: the studio
+   * then offers "Set up this scene from your storyboard?" when it opens (WP10.10). The scene
+   * can't have code, which would name objects it hasn't got.
    */
-  readonly staged?: false;
+  readonly unstaged?: readonly string[];
   /** Music on the scene's Sound view timeline, as the Sound view writes it (`withSceneMusic`). */
   readonly music?: readonly MusicCue[];
   readonly variables?: readonly {
@@ -222,16 +224,21 @@ export interface StarterSpec {
 
 /**
  * `spec` as the film the class is to code: the same storyboard, script, stage and classes, with
- * no scene code, variables or music, saved as `id`. The scenes named in `unstaged` keep their
- * objects off the stage, so the studio offers to set them up from the storyboard.
+ * no scene code, variables or music, saved as `id`. `unstaged` names, for a scene, the objects to
+ * leave off its stage, so the studio offers to set them up from the storyboard.
  */
 export function toCode(
   spec: StarterSpec,
   id: string,
-  unstaged: readonly string[] = [],
+  unstaged: Readonly<Record<string, readonly string[]>> = {},
 ): StarterSpec {
-  const known = new Set(spec.scenes.map((s) => s.name));
-  for (const name of unstaged) if (!known.has(name)) throw new Error(`${id}: no scene ${name}.`);
+  for (const [name, objects] of Object.entries(unstaged)) {
+    const scene = spec.scenes.find((s) => s.name === name);
+    if (!scene) throw new Error(`${id}: no scene ${name}.`);
+    for (const object of objects)
+      if (!scene.objects.some((o) => o.name === object))
+        throw new Error(`${id}: scene ${name} has no ${object}.`);
+  }
   // Without New film's picture, which only an offered list has, or the scenes' music.
   const film: StarterSpec = {
     ...spec,
@@ -240,7 +247,7 @@ export function toCode(
     scenes: spec.scenes.map((scene) => {
       const bare: SceneSpec = {
         ...scene,
-        ...(unstaged.includes(scene.name) ? { staged: false as const } : {}),
+        ...(unstaged[scene.name] ? { unstaged: unstaged[scene.name] } : {}),
         variables: [],
         start: [],
         listeners: [],
@@ -620,6 +627,56 @@ export const note =
   (text: string): Code =>
   (c) => ({ id: c.mint(), kind: 'comment', text });
 
+/** One of a scene's listeners, with its body: "when an object is clicked". */
+export const listener =
+  (l: ListenerSpec) =>
+  (c: Context): ListenerDecl => {
+    const event = findEvent(l.event);
+    if (!event) throw new Error(`${c.type.name}: no event ${l.event}.`);
+    const { mint } = c;
+    const details: Record<string, Expression> = {};
+    for (const [name, value] of Object.entries(l.details ?? {})) {
+      const def = DETAILS[name];
+      if (!def || !event.details.includes(name))
+        throw new Error(`${l.event} has no detail ${name}.`);
+      details[name] = valueOf(c, value, def.type, `${l.event} ${name}`);
+    }
+    const id = mint();
+    const args = Object.fromEntries(
+      event.args.map((a) => [
+        a.name,
+        l.args && a.name in l.args
+          ? valueOf(c, l.args[a.name]!, a.type, `${l.event} ${a.name}`)
+          : ({ id: mint(), kind: 'none' } as Expression),
+      ]),
+    );
+    const params: ListenerDecl['params'] = event.gives.map((g) => ({
+      id: mint(),
+      kind: 'parameter',
+      name: g.name,
+      type: g.type.endsWith('[]')
+        ? { kind: 'array', of: { kind: 'story', name: g.type.slice(0, -2) } }
+        : { kind: 'story', name: g.type },
+      default: null,
+    }));
+    // The values the event gives (the number key's `number`), for its body's blocks.
+    const scope = new Map(
+      params.map((g, i) => [
+        g.name,
+        { id: g.id, kind: 'given', type: event.gives[i]!.type as TypeName } as Named,
+      ]),
+    );
+    return {
+      id,
+      kind: 'listener',
+      event: l.event,
+      args,
+      details,
+      params,
+      body: body({ ...c, scope }, l.body),
+    };
+  };
+
 // ---- The film --------------------------------------------------------------------------------
 
 const ONE = { x: 1, y: 1, z: 1 };
@@ -680,8 +737,8 @@ export function buildStarter(spec: StarterSpec): Production {
       scene.start.length + (scene.listeners?.length ?? 0) + (scene.variables?.length ?? 0) > 0;
     if (coded && spec.code === 'none')
       throw new Error(`${spec.id} has no code, but scene ${scene.name} has some.`);
-    if (coded && scene.staged === false)
-      throw new Error(`${spec.id}: scene ${scene.name} isn't staged, so it can't have code.`);
+    if (coded && scene.unstaged?.length)
+      throw new Error(`${spec.id}: scene ${scene.name} isn't all staged, so it can't have code.`);
   }
   const random = seeded();
   let p = emptyFilm(spec, random);
@@ -704,7 +761,7 @@ export function buildStarter(spec: StarterSpec): Production {
       ...p,
       scenes: p.scenes.map((s) => (s.id === id ? { ...s, setup: { ...s.setup, backdrop } } : s)),
     };
-    for (const o of scene.staged === false ? [] : scene.objects) {
+    for (const o of scene.objects.filter((x) => !scene.unstaged?.includes(x.name))) {
       const made = addObject(
         p,
         id,
@@ -772,7 +829,9 @@ export function buildStarter(spec: StarterSpec): Production {
       const fieldsHere = typeOf(p, ids.get(scene.name)!).fields;
       return scene.objects
         .filter(
-          (o) => scene.staged !== false && JSON.stringify(o.model) === JSON.stringify(k.model),
+          (o) =>
+            !scene.unstaged?.includes(o.name) &&
+            JSON.stringify(o.model) === JSON.stringify(k.model),
         )
         .map((o) => fieldsHere.find((f) => f.name === o.name)!.id);
     });
@@ -861,46 +920,7 @@ export function buildStarter(spec: StarterSpec): Production {
       );
     }
     for (const l of scene.listeners ?? []) {
-      const event = findEvent(l.event);
-      if (!event) throw new Error(`${scene.name}: no event ${l.event}.`);
-      const mint = idMinter(p.program, random);
-      const c = context(p.program, mint);
-      const details: Record<string, Expression> = {};
-      for (const [name, value] of Object.entries(l.details ?? {})) {
-        const def = DETAILS[name];
-        if (!def || !event.details.includes(name))
-          throw new Error(`${l.event} has no detail ${name}.`);
-        details[name] = valueOf(c, value, def.type, `${l.event} ${name}`);
-      }
-      const id = mint();
-      const args = Object.fromEntries(
-        event.args.map((a) => [a.name, { id: mint(), kind: 'none' } as Expression]),
-      );
-      const params: ListenerDecl['params'] = event.gives.map((g) => ({
-        id: mint(),
-        kind: 'parameter',
-        name: g.name,
-        type: g.type.endsWith('[]')
-          ? { kind: 'array', of: { kind: 'story', name: g.type.slice(0, -2) } }
-          : { kind: 'story', name: g.type },
-        default: null,
-      }));
-      // The values the event gives (the number key's `number`), for its body's blocks.
-      const scope = new Map(
-        params.map((g, i) => [
-          g.name,
-          { id: g.id, kind: 'given', type: event.gives[i]!.type as TypeName } as Named,
-        ]),
-      );
-      const node: ListenerDecl = {
-        id,
-        kind: 'listener',
-        event: l.event,
-        args,
-        details,
-        params,
-        body: body({ ...c, scope }, l.body),
-      };
+      const node = listener(l)(context(p.program, idMinter(p.program, random)));
       p = edit(
         p,
         [

@@ -428,6 +428,42 @@ describe('the plan check and events (spec 04, section 6.10)', () => {
     expect(check([add, when('clickOnObject')])).toEqual([]);
   });
 
+  describe('an event that holds no steps, as the arrow keys move the object themselves', () => {
+    const arrows = when('moveWithArrowKeys');
+    const never =
+      'Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.';
+
+    it('refuses every step after it, a repeat too', () => {
+      expect(check([arrows, step()])).toEqual([never]);
+      expect(check([arrows, step(), step({ together: true })])).toEqual([never, never]);
+      expect(check([arrows, repeat(2, 1), step()])).toEqual([never, never]);
+    });
+
+    it('refuses only the steps up to the next when step', () => {
+      expect(check([when('clickOnObject'), step(), arrows, step()])).toEqual([never]);
+      expect(check([arrows, step(), when('clickOnObject'), step()])).toEqual([never]);
+    });
+
+    it('takes it last, alone or after steps of the scene and of another event', () => {
+      expect(check([arrows])).toEqual([]);
+      expect(check([step(), arrows])).toEqual([]);
+      expect(check([step(), when('clickOnObject'), step(), arrows])).toEqual([]);
+    });
+
+    it('takes other events after it, with their own steps', () => {
+      expect(check([arrows, when('clickOnObject'), step()])).toEqual([]);
+      expect(check([arrows, when('arrowKeyPress', { actor: 'scene' }), step()])).toEqual([]);
+      expect(check([arrows, arrows])).toEqual([]);
+    });
+
+    it("says a set-up step's own reason", () => {
+      const add = step({ kind: 'add', actor: 'rock', action: 'example/Prop/rock', details: [] });
+      expect(check([arrows, add])).toEqual([
+        'Steps that set up the scene go before any when step.',
+      ]);
+    });
+  });
+
   it("takes an event's own settings, and refuses another", () => {
     const set = (name: string, value: string) => [
       when('clickOnObject', { details: [{ name, value }] }),

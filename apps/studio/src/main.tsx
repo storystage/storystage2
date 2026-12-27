@@ -11,6 +11,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { demoProduction } from '@storystage/production';
 import { App } from './App.tsx';
+import { logFault } from './shell/StageGuard.tsx';
 import { startHost } from './startHost.ts';
 import { startProblemLog } from '@storystage/diagnostics';
 import { startAacFallback } from './aacFallback.ts';
@@ -29,7 +30,7 @@ const start = new URLSearchParams(location.search).has('example') ? demoProducti
 
 // The apps' native layer inside Tauri, the browser version's otherwise (decision 0003).
 void startHost().then((host) =>
-  createRoot(root).render(
+  createRoot(root, { onCaughtError: logFault }).render(
     <StrictMode>
       <App start={start} host={host} />
     </StrictMode>,

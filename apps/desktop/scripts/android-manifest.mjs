@@ -6,7 +6,7 @@
 //   manifest doesn't declare, so without these the learner only ever sees "StoryStage can't use
 //   the microphone". A device without a microphone can still install the app.
 // - Tablets and Chromebooks, not phones: the studio needs a window 1024 px wide (decision 0033),
-//   and a phone would only show "Turn your iPad sideways, or make the window wider". Play doesn't
+//   and a phone would only show that StoryStage doesn't work on one (`note.tooNarrow`). Play doesn't
 //   offer an app to small and normal screens when its manifest says it doesn't support them.
 //
 // The generated manifest is Tauri's template. If it changes shape, this fails rather than building

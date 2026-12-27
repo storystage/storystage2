@@ -98,6 +98,19 @@ Backstage's list draws only the models near the ones on screen (#1300). These st
 | 8 | **NVDA, the same build:** open a model with more than 12 looks. In **Find a look**, type part of a look's name, go to the look and add it. | "… looks. To find one, use Find a look." is read. After the search, "… looks match." is read when you move on to the pictures, not while you type. (With one match, there's no line. With none, "No looks match. Try another word." is read by itself.) Adding the look is said, and focus is back on the model's card. | |
 | 9 | **VoiceOver on the iPad, the same build:** open the looks of a model with 12 or fewer, and swipe through them all. | Every look is read, in order, and the number matches the button's. | |
 
+## 7. Updates, with NVDA (the Windows app only)
+
+**You need** StoryStage installed from the setup .exe, with a newer version published for it to find, and no school lock on updates. Do the steps in order: step 5 closes StoryStage. The words come from #1414.
+
+| # | Do | Expect | ✓ |
+|---|---|---|---|
+| 1 | Open **Settings**, go to **Updates**, and choose **Check for updates**. | "There’s a new version: StoryStage …" is said by itself, without your having to look for it. **Update automatically** is read with its explanation. | |
+| 2 | Choose **Download**. Carry on working for a minute, then come back. | That it's downloading is said once. The progress isn't read out again and again. | |
+| 3 | Wait for it to finish. | "StoryStage … is ready." is said. The buttons are read as "Close and update now" and "Update when I close". | |
+| 4 | In the Screening room, export a short film and leave it unsaved. Go back to **Updates** and choose **Close and update now**. | StoryStage stays open. Focus goes to the reason, and it's read: "You have an exported film that isn’t finished or saved yet…". Write down whether "Getting ready to update" is read first, and whether it cuts the reason off. | |
+| 5 | Save the exported film, then choose **Close and update now** again. | "Getting ready to update" is read, then "Saving your work, then closing to update. StoryStage will open again by itself." **Escape** and **Tab** don't leave the message. Write down whether StoryStage closes before the second line has been read. | |
+| 6 | When StoryStage opens again, go back to **Updates**. | The new version is the one in use, and "StoryStage is up to date." is read. | |
+
 ## Record
 
 For each screen reader and device: the date, the build, the screen reader's version, which steps passed, and for each that didn't, what was said (or not said) and what you expected. Note anything said twice, said too late, or said in words a child wouldn't follow, even where the step passed. Results go in `docs/test/results/editors-screen-reader-<date>.md`. S6 fixes what can be fixed and reports Blockly's own issues upstream (spec 14 section 3i, item 12).

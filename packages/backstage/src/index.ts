@@ -17,5 +17,6 @@ export * from './credits.ts';
 export * from './licence-capture.ts';
 export * from './loader.ts';
 export * from './alice-grounds.ts';
+export * from './alice-skies.ts';
 export * from './blob-backstage.ts';
 export * from './vrm-bones.ts';
