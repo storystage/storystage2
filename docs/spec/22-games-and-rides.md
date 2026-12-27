@@ -249,6 +249,7 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 | One of {list} | One thing from a list: words, numbers or objects. The program check refuses a list that's always empty, and one emptied while playing stops the film with a message, as "item 1 of" an empty list does |
 
 - **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
+- **A game's chances are new each time it's played** (the owner, 27 Dec 2026). An interactive film gets a new seed each time it's played from the beginning in the Screening room or the Player, so a treasure isn't always hidden in the same place. Rehearse, the automatic check, the measuring and exports keep the fixed seed, and so do linear films.
 - **Each one has its own line of numbers (S2),** made from the run's seed, its own id, which visit to the scene this is, and how many times it has been used. Today all of them share one line, so adding a random block changes every later one. And when two characters meet is judged picture by picture, so an event's number could swap with another strand's between Rehearse and an export. Today's block keeps the shared line, so no film changes. A copied block has a new id, so its numbers differ from the first one's.
 - **It works in linear films,** as the block does now.
 - **Words in a "one of" list are the learner's,** as a question's are (7.1). "The owl says one of …" would otherwise let the Prompter write the lines (spec 04, section 6.5; S7).
@@ -258,7 +259,6 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 **In the program (spec 01):** a new kind of value, `random`, which says which of the three it is and holds its two ends or its list. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
 
 **To settle:**
-- **for the owner: whether a game's chances are new each time it's played.** The seed never changes today, so a treasure hunt would hide its treasure in the same place every time. S2 suggests that an interactive film gets a new seed each time it's played from the beginning in the Screening room or the Player. Rehearse, the automatic check, the measuring and exports keep the fixed one, and so do linear films;
 - what happens when two strands use the same block at one moment, as in a method that two characters run together. They'd share its count, so their numbers could still swap (S2).
 
 ## 8. Safety
@@ -304,6 +304,7 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A quiz that asks until the answer is right exports, is checked and is measured, and each one ends | Browser |
 | Ticking "show on the screen" changes nothing else in how a film plays | Unit |
 | Adding a chance to a film changes no other chance in it | Unit |
+| An interactive film played twice from the beginning gets two different seeds; Rehearse, the check, an export and a linear film never do | Unit |
 | A film with every kind of chance plays the same twice with one seed, and exports the same twice | Browser |
 | A film made before any of this plays, checks and exports exactly as it did | Unit |
 | A scene made with named keys is played from start to finish with its on-screen buttons, none of them held | End to end |
