@@ -11,7 +11,8 @@ concurrency:
   group: mac-test
   cancel-in-progress: true
 env:
-  VERSION: 0.0.1-mac-test.1
+  # Three plain numbers, or the studio takes itself for the browser version (host.ts, readVersion).
+  VERSION: 0.0.1
 jobs:
   build:
     runs-on: macos-26

@@ -7,7 +7,7 @@ plutil -p "$app/Contents/Info.plist" | grep -i "version\|identifier"
 for arch in arm64 x86_64; do
   lipo "$bin" -thin $arch -output /tmp/one; strings -a /tmp/one > /tmp/one.txt; echo "== $arch: $(wc -l < /tmp/one.txt) strings"
   for w in remote-debugging RemoteDebugging dW50cnVzdGVkIGNvbW1lbnQ "LOOK " mac-trial test-endpoint STORYSTAGE_TEST; do echo "$w: $(grep -c -- "$w" /tmp/one.txt)"; done
-  echo "control, words that must be there: tauri://localhost $(grep -c 'tauri://localhost' /tmp/one.txt), 0.0.1-mac-test.1 $(grep -c '0.0.1-mac-test.1' /tmp/one.txt)"
+  echo "control, words that must be there: tauri://localhost $(grep -c 'tauri://localhost' /tmp/one.txt), 0.0.1 $(grep -c '0\.0\.1' /tmp/one.txt); must not be there: 0.1.1 $(grep -c '0\.1\.1$' /tmp/one.txt)"
 done
 find "$app/Contents/Resources" -maxdepth 2 | head -n 20; find "$app" -type f | wc -l
 echo "== the sound encoder: a file of its own, and nowhere in the program"; ls -l "$app/Contents/Resources/aac-encoder"
