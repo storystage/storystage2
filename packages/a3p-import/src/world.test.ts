@@ -640,6 +640,10 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     near(w.setup.objects[0]!.transform.scale, { x: 7, y: 7, z: 7 });
     expect(w.asCode).toEqual([]);
     expect(w.gaps).toEqual([]);
+    // One stretched in Alice keeps its shape, by its height, and the report says so.
+    const tall = importSetUp(world([cat], scaled(1, 3, 1)), cats);
+    near(tall.setup.objects[0]!.transform.scale, { x: 3, y: 3, z: 3 });
+    expect(tall.gaps.map((g) => g.what)).toEqual(['cat, stretched in Alice']);
     // A stand-in is that many times its usual size.
     near(importSetUp(world([cat], scaled(2, 3, 4))).setup.objects[0]!.transform.scale, {
       x: 2,

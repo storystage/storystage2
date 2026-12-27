@@ -729,15 +729,27 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const has = typeof found === 'string' ? options.modelJoints?.(found) : null;
     if (has) joints.set(name, has);
     if (s?.scale) {
-      // A ball's radius is its size before Alice scales it. Anything else goes by its own model,
-      // which Backstage has at Alice's size, or by the usual stand-in.
+      // A ball's radius is its size before Alice scales it. Anything else goes by its own model's
+      // size: Alice's, for Alice's models; ours, for one that takes a Sims 2 model's place; or the
+      // usual stand-in's.
       const { x, y, z } = s.scale;
       if (s.size && typeof model !== 'string')
         model = {
           ...model,
           size: clampSize({ x: s.size.x * x, y: s.size.y * y, z: s.size.z * z }),
         };
-      else scale = typeof model === 'string' ? { x: y, y, z: y } : { x, y, z };
+      else if (typeof model !== 'string') scale = { x, y, z };
+      else {
+        // One scale, from the height, as for `setSize`.
+        scale = { x: y, y, z: y };
+        if (Math.max(x, y, z) > 1.01 * Math.min(x, y, z))
+          gap({
+            kind: 'setUp',
+            what: `${words(name)}, stretched in Alice`,
+            where,
+            why: 'It was scaled differently each way. Here it keeps its shape, and goes by its height.',
+          });
+      }
     } else if (s?.size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
       const k =
