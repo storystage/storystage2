@@ -8,7 +8,7 @@
 
 1. **One exception to the licence rule.** The browser version may ship `@mediabunny/aac-encoder`, which contains FFmpeg's AAC encoder under LGPL 2.1 or later. The rule stays as it is for everything else.
 2. **On these conditions:**
-   - the browser version only: the Windows, macOS, iPad and Android builds leave it out. **Added on 27 December 2026** (the owner): the Mac app may have it too, for macOS 15, if 3D works there ([0106](0106-mac-app.md));
+   - the browser version only: the Windows, macOS, iPad and Android builds leave it out. **Added on 27 December 2026** (the owner): the Mac app has it too, for macOS 15, as 3D works there ([0106](0106-mac-app.md));
    - it ships as a separate file that can be replaced, never inlined;
    - FFmpeg is credited, with its licence, in `NOTICE` and on the About screen;
    - we keep and publish the exact source it was built from, beside the app;
