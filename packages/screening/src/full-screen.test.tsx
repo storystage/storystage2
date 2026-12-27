@@ -49,7 +49,12 @@ function film() {
 const player = () => screen.getByRole('region', { name: 'The film', hidden: true });
 const fullScreenButton = () => screen.getByText('Full screen').closest('button')!;
 const leaveButton = () => screen.queryByRole('button', { name: 'Leave full screen' });
-const press = () => userEvent.click(fullScreenButton());
+const press = async () => {
+  // The pretend clock would stop userEvent, which waits between its steps.
+  if (vi.isFakeTimers()) fireEvent.click(fullScreenButton());
+  else await userEvent.click(fullScreenButton());
+  await later(0);
+};
 const filled = () => player().hasAttribute('data-filled');
 
 /** What the browser says is full screen, told as a browser tells it. */
@@ -74,13 +79,20 @@ const screenIs = (width: number, height: number) => {
   Object.defineProperty(window.screen, 'width', { configurable: true, value: width });
   Object.defineProperty(window.screen, 'height', { configurable: true, value: height });
 };
-const later = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+const later = (ms: number) =>
+  act(async () => {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+    else await new Promise<void>((done) => setTimeout(done, ms));
+  });
+/** For what takes seconds: they pass at once. */
+const pretendClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
 beforeEach(() => {
   real = null;
   Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => real });
 });
 afterEach(() => {
+  vi.useRealTimers();
   Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
   Reflect.deleteProperty(document, 'fullscreenElement');
   for (const side of ['width', 'height']) Reflect.deleteProperty(window.screen, side);
@@ -140,6 +152,7 @@ describe('Full screen', () => {
   });
 
   it('fills the window when a slow device takes its time to drop the request', async () => {
+    pretendClock();
     screenIs(1920, 1080);
     for (const wait of [DROPPED_WITHIN_MS + 200, SMALL_WITHIN_MS - 200]) {
       gives(function () {
@@ -158,6 +171,7 @@ describe('Full screen', () => {
   });
 
   it('fills the window when a slow device drops the request without a word', async () => {
+    pretendClock();
     screenIs(1920, 1080);
     gives(function () {
       becomes(this);
@@ -172,6 +186,7 @@ describe('Full screen', () => {
   });
 
   it('goes back to the page for a viewer who soon leaves real full screen', async () => {
+    pretendClock();
     screenIs(1920, 1080);
     // The window takes the whole screen before the browser says so, or well after it.
     for (const wait of [0, DROPPED_WITHIN_MS + 200]) {
@@ -195,6 +210,7 @@ describe('Full screen', () => {
   });
 
   it('fills the window when the request is refused, thrown out or never answered', async () => {
+    pretendClock();
     for (const [request, wait] of [
       [() => Promise.reject(new TypeError('no')), 20],
       [
@@ -216,6 +232,7 @@ describe('Full screen', () => {
   });
 
   it('turns down real full screen that comes after it stopped waiting', async () => {
+    pretendClock();
     const exit = vi.fn(async () => becomes(null));
     Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
     let answer = () => undefined as void;
@@ -232,12 +249,12 @@ describe('Full screen', () => {
       await press();
       await later(NO_ANSWER_MS + 100);
       expect(filled()).toBe(true);
-      if (leftFirst) await userEvent.click(leaveButton()!);
+      if (leftFirst) fireEvent.click(leaveButton()!);
       await act(async () => answer());
       // One thing to leave, not a filled window under a full screen; and none if it's been left.
       expect(real).toBeNull();
       expect(filled()).toBe(!leftFirst);
-      if (!leftFirst) await userEvent.click(leaveButton()!);
+      if (!leftFirst) fireEvent.click(leaveButton()!);
       await later(20);
     }
     expect(exit).toHaveBeenCalledTimes(2);
@@ -251,6 +268,7 @@ describe('Full screen', () => {
   });
 
   it('keeps real full screen given at the last moment, before the page is told', async () => {
+    pretendClock();
     const exit = vi.fn(async () => undefined);
     Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
     gives(function () {
