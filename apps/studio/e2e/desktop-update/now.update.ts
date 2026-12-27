@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { asLeft, changeOlderFilm, KEY, readFiles } from '../olderFilm.ts';
 import { release, type Manifest } from './pretendGitHub.ts';
 import {
   DOWNLOADED,
@@ -20,6 +21,7 @@ import {
 import {
   begin,
   close,
+  DEVICE,
   ended,
   installed,
   installerCopies,
@@ -37,6 +39,10 @@ import {
 // Close and update now: the app closes, the installer runs, and it opens the app again.
 
 prepare();
+
+/** The film made in 0.1.1, which only its own test has. */
+const older = join(DEVICE, KEY);
+test.afterEach(() => rmSync(older, { recursive: true, force: true }));
 
 test('Close and update now keeps the last words, and opens the new version', async () => {
   await begin('0.0.1');
@@ -62,6 +68,24 @@ test('Close and update now keeps the last words, and opens the new version', asy
     await start();
     await expect.poll(installerCopies, { timeout: 60_000 }).toEqual([]);
   }
+});
+
+test('A film made in 0.1.1 is there after the update, to change and open again', async () => {
+  await begin('0.0.1');
+  mkdirSync(older, { recursive: true });
+  for (const [name, bytes] of asLeft()) writeFileSync(join(older, name), bytes);
+  const app = await start();
+  await download(app.page);
+  await press(app.page, 'Close and update now');
+  const page = await openedAgain('0.0.2');
+  await changeOlderFilm(
+    page,
+    () => Promise.resolve(readFiles(older)),
+    async () => {
+      await close({ page, pid: openCopies()[0]! });
+      return (await start()).page;
+    },
+  );
 });
 
 test('A version with a fault says why, and goes back', async () => {
