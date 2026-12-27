@@ -1,7 +1,8 @@
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
 import { exampleProduction, type Production, type ProductionFiles } from '@storystage/production';
-import { renderHook, waitFor } from '@testing-library/react';
+import type { BackstageId } from '@storystage/story-api';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { servingShelf, shelfSound, SHELF_DOOR, SHELF_WAVES } from '../sound/testing.ts';
 
@@ -209,6 +210,59 @@ describe('useModelSource', () => {
     expect(times('waves')).toBe(1);
     await result.current.shelfBytes(SHELF_DOOR.id);
     expect(times('door-creak')).toBe(2);
+  });
+
+  it('lists the class’s models again when asked: one added, and one removed that a film still uses (S8, 27 Dec)', async () => {
+    const model = (name: string) => {
+      const id = `class/Prop/${name}`;
+      const record = {
+        id,
+        section: 'props',
+        class: 'Prop',
+        displayName: name,
+        themes: [],
+        files: { model: 'model.glb', thumbnail: 'thumb.webp' },
+        joints: 'prop-only',
+        defaultSize: { height: 1 },
+        budget: { triangles: 12, textureMaxPx: 0 },
+        licence: 'own-work',
+        credit: `${name}, made by our class`,
+        source: { author: 'our class' },
+        origin: 'imported',
+        sketches: [],
+      };
+      return { id, record };
+    };
+    const [crate, duck] = [model('crate'), model('duck')];
+    let stored = [crate];
+    const store = { list: async () => stored, read: async () => new Uint8Array([1]) };
+    const from = {
+      ...host,
+      classes: { ...host.classes, backstage: () => store },
+    } as unknown as HostInterface;
+    const { result } = renderHook(() => useModelSource(from, exampleProduction(), NO_FILES));
+    const shown = () => result.current.catalogue.map((i) => i.id);
+    await waitFor(() => expect(shown()).toEqual([crate.id]));
+    // The film open now has the crate on its stage.
+    await result.current.prepare([crate.id]);
+    const found = () => result.current.source.find(crate.id as BackstageId);
+    const before = found();
+    expect(before).toMatchObject({ url: expect.stringMatching(/^blob:/) });
+
+    stored = [crate, duck];
+    await act(() => result.current.relistClass());
+    expect(shown()).toEqual([crate.id, duck.id]);
+
+    stored = [duck];
+    await act(() => result.current.relistClass());
+    expect(shown()).toEqual([duck.id]);
+    expect(result.current.item(crate.id as BackstageId)?.displayName).toBe('crate');
+    expect(found()).toEqual(before);
+
+    // Nothing changed, so nothing is drawn again.
+    const handle = result.current;
+    await act(() => handle.relistClass());
+    expect(result.current).toBe(handle);
   });
 
   it('answers from the shipped Backstage first, and finds nothing it has not got', () => {
