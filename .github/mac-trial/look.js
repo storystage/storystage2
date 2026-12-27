@@ -58,7 +58,7 @@
     say('LOOK backstage'); await wait(6000);
     await step('the screening room', async () => { await press('tab', /Screening room/i); await press('button', 'Play', 90); await wait(12000); });
     say('LOOK film'); await wait(6000);
-    await step('export', async () => { await press('button', 'Export film', 30); await wait(5000); say(`the export window: ${text(dialog())}`); await press('button', 'Export film', 20, dialog); say('EXPORTING'); for (let i = 0; i < 600; i++) { await wait(1000); if (i % 30 === 0) say(`export at ${i} s: ${text(dialog()).slice(0, 300)}`); if (i > 4 && !find('button', 'Stop export')) break; } return text(dialog()).slice(0, 400); });
+    await step('export', async () => { await press('button', 'Export film', 30); await wait(5000); say(`the export window: ${text(dialog())}`); await press('button', 'Export film', 20, dialog); say('EXPORTING'); for (let i = 0; i < 960; i++) { await wait(1000); if (i % 30 === 0) say(`export at ${i} s: ${text(dialog()).slice(0, 300)}`); if (i > 4 && !find('button', 'Stop export')) break; } return text(dialog()).slice(0, 400); });
     say('LOOK exported'); await wait(6000);
     say('DONE');
   };

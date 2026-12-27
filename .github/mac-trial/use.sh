@@ -15,7 +15,7 @@ find ~/Library/Application\ Support/org.storystage.storystage2 -type f 2>/dev/nu
 shot() { until_says "LOOK $1" "$2" && { sleep 1; limit 15 screencapture -x "seen/$1.png"; }; }
 shot stage 180; shot backstage 60; shot film 150
 if until_says EXPORTING 90; then
-  for i in $(seq 1 80); do
+  for i in $(seq 1 125); do
     grep -q "LOOK exported" app.log && break
     panel=$(ask -e 'tell application "System Events" to tell process "storystage-desktop" to get {name, subrole} of windows' -e 'tell application "System Events" to tell process "storystage-desktop" to get count of sheets of windows')
     [ "$panel" != "$last" ] && echo "windows at $((i * 8)) s: $panel"; last="$panel"
