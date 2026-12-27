@@ -1,0 +1,133 @@
+# What we left out of Alice, and what real worlds need
+
+- **Asked for by:** the owner, 27 Dec 2026: "review what parts of the Alice API we retired and imports are teaching us we need to make part of the StoryStage API, particularly for the interactive pathway"
+- **Written by:** S6, 27 Dec 2026. S1 reviews it, as the crosswalk is S1's (`docs/spec/10-crosswalk.md`)
+- **Status:** draft, for the owner to choose from (section 6). Nothing here is built, and no games code starts before the first update is out
+
+## 1. In short
+
+1. **The list of what we retired is sound.** Nothing on it is missed by any of the 54 worlds, except the size of a ball in one of them. Dragging, which is on that list, is already coming back.
+2. **What worlds lose is something else:** blocks we kept but don't run yet, limits we added ourselves, and faults in the import.
+3. **For interactive stories, five things matter:** questions, a score the viewer can see, comparing typed words fairly, chance, and playing without a keyboard. Spec 22 plans the first and last. This paper adds the other three, and some detail to those two.
+4. **Four faults in the import make worlds look or play worse than they should.** They need no new blocks. The worst: a world on Alice's ordinary grass opens with no ground at all (section 5).
+
+## 2. What was counted
+
+- **20 worlds that people made and put online.** 10 came in as interactive and 10 as linear.
+- **Alice's own 34 starter worlds.** All are linear, and the scene starting is their only event, so they say nothing about interactive stories.
+- **How:** S6 read each world with the import on main (4b55b9ae) and counted every block, value and event, and every gap in the report. Four worlds were also opened in the studio, in Edge, beside Alice's own picture of them. One showed the missing ground and purple sky below. The wrong sizes come from reading the code and the worlds' numbers.
+
+**Treat the numbers as hints.** Several of the 20 are by the same people, and two are nearly the same world. Three worlds out of 20 means "it happens", not "15% of learners".
+
+## 3. What we left out, and whether it was missed
+
+This is the list in spec 02, section 8 (`dropped.ts`), with the choices of decision 0051.
+
+| Left out | Why | Worlds that use it, of 20 | Of 34 | Now |
+| --- | --- | --- | --- | --- |
+| Dragging things while a film plays | Pointer only, and clashed with the scene view | 0 | 0 | **Coming back** with a keyboard way (7.19, spec 23) |
+| "Goes behind" and "comes out from behind" | Needs new wording; costs almost nothing to run | 0 | 0 | Leave out until after the pilot, as decided on 23 Dec |
+| "Whenever this moves" | Fires on every frame, which is hard to reason about | 0 | 0 | Leave out. "Touches", "gets within" and timers cover games too |
+| Is it this key, a digit or a letter? | A key event gives the key itself | 5, 24 times | 0 | Nothing lost: "is equal to W" does it, and the import does that |
+| A shape's radius | Shapes are props, with a width, height and depth | 1, 4 times | 0 | Leave out. The import should turn it into a size (section 5) |
+| A timer that fires "as often as possible" | Can't share time fairly | 1 | 0 | Leave out. The import uses 0.1 seconds |
+| Virtual reality | Not in this release | 0 | 0 | Leave out |
+| Editing 3D text letter by letter | Left over from Java | 0 | 0 | Leave out |
+| How near and far the camera draws, and its sideways angle | The stage sets them | 0 | 0 | Leave out |
+| Function keys and number pads | Many school keyboards and tablets lack them | 0 | 0 | Leave out |
+| Showing a joint's pivot, a marker's colour, a "vantage point" | Aids for Alice's own editor | None in anyone's own code | 0 | Leave out |
+
+## 4. What worlds needed and didn't get
+
+These aren't on the list above. They're limits of ours, found by importing.
+
+| What | Worlds, of 20 | Interactive ones, of 10 | Times | What happens today |
+| --- | --- | --- | --- | --- |
+| A colour that isn't one of our names, mostly the sky's | 20 (and all 34 starters) | 10 | 29 | The nearest name. Alice's usual pale blue sky becomes our `lightBlue`, which is **purple** on screen, in 14 of the 20 |
+| A loop through a list the scene keeps | 7 | 1 | 21 | A note, with the blocks inside switched off |
+| A joint that moves, not only turns | 5 | 4 | 13 | A note |
+| Going to a marker, or facing it | 4 | 3 | 14 | Loses its marker. **Finished** in storystage/storystage2#1407, for the first update |
+| Asking the viewer a question | 2 | 2 | 13 | The film stops there (decision 0100) |
+| Capital letters not mattering in an answer | 2 | 2 | 4 | "Yes" isn't "yes" |
+| Chance in an object's own method | 2 | 1 | 5 | Only the scene can pick a random number |
+| A random number that isn't whole | 1 | 0 | 3 | Whole numbers only |
+| A variable the scene or an object keeps | 2 | 2 | 3 | Left out, though a scene in StoryStage can have one |
+| Alice's room | 2 | 1 | 2 | Left out, though Backstage has a room |
+
+- **Lists:** every one is a fixed list of objects or joints. No world changes a list as it plays.
+- **Joints that move** go 10 to 25 cm: shoulders, hips and a mouth, to shrug, sway and talk. Decision 0051 chose "turn only" when no starter used it, so this is new evidence.
+- **Questions:** decision 0100 says that no Alice file needs them, from S1's search of 121 worlds. These two worlds do: both are quizzes.
+- **How the 10 interactive worlds are played:** six by keyboard, two by clicking and two by answering questions. **So six can't be played on a tablet without a keyboard.**
+
+## 5. Faults in the import (S6)
+
+These need no new blocks and no choice by the owner. S6 can put them right as one or two small pull requests when S1 says.
+
+1. **No ground, in 12 of the 20.** `ALICE_GROUNDS` has 10 of Alice's 29 grounds, and ordinary grass isn't one of them, though the stage now has a match for all 29. The scene gets no ground, so things float in the sky, and the report wrongly says it has "the usual ground". S4 owns the table.
+2. **The wrong sizes, in 4 of the 20.** Worlds made in Alice 3.4 and 3.5 set sizes with `setScale`. The import leaves a note instead, so 100 objects are at their model's own size. Some should be seven times bigger. A ball's radius (1 world) is lost the same way.
+3. **Lists, variables and the room.** StoryStage can already loop through objects named in the loop, keep a number for a scene, and stand a scene in a room. The import doesn't use any of them yet.
+4. **The report is wrong about these.** For a size it says that "it's a block at the start of the scene instead", when it's a note that does nothing.
+
+## 6. What to bring back, change or leave out
+
+Sizes: **S** is a small change to something that's there, **M** is a new part, **L** is a design and several weeks' work, and – is nothing. Each session confirms its own size before it's planned.
+
+| | Change | Blocks | Tiles | Prompter | Playing | Stage | Format |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A | Questions, with a choice from a list | M | M | S | M | – | S |
+| B | Show a score on the screen | S | S | S | M | – | S |
+| C | "Is the same word as", whatever the capitals | S | S | S | S | – | S |
+| D | Chance anywhere | S | S | S | S | – | S |
+| E | On-screen buttons for the keys a scene uses | S | S | – | M | – | – |
+| F | Any colour for the sky and lights | M | M | S | S | S | S |
+| G | Joints that move | S | S | S | S | M | – |
+| H | A list the scene keeps | M | M | S | S | – | S |
+
+**A to E are for interactive stories, and are designed together with spec 22** (section 7). F to H are for every film.
+
+### The choices for the owner
+
+1. **A. A choice from a list, beside the four questions?** Alice has yes or no, words, a number and a whole number. Trails already plan a multiple-choice question (25.7).
+   - **Recommended: yes, one question box for all of them.** A choice can be answered by a tap, and it can be saved with a player's progress, which typed words never are (0099).
+2. **B. Show a score on the screen?** Spec 22 lets a score last, but not be seen. One of the 20 worlds keeps its score in 3D letters standing in the scene, which the camera can lose.
+   - **Recommended: yes.** The maker ticks "show on the screen" for a variable, and it sits in a corner with its name, read out by a screen reader when it changes. It's never in a linear film.
+3. **C. Forgive capitals in typed answers?**
+   - **Recommended: yes,** as a test of its own, "is the same word as", which also ignores spaces at either end. "Is equal to" stays exact, so no film changes.
+4. **D. Let any object use chance?**
+   - **Recommended: yes.** Random numbers move into the maths menu, where they belong to nobody: a whole number, any number, and "one of" a list of things. Today's scene block keeps working in films that have it.
+5. **E. Turn a scene's keys into buttons on a tablet?** Key events already say which keys they answer to.
+   - **Recommended: yes, for the few keys a scene names.** S5 settles how many fit. An interactive film made with keys, an Alice world included, could then be played on a tablet with no change to its code.
+6. **F. Any colour for the sky and lights?** An object's paint can be any colour already.
+   - **Recommended: yes, but after the interactive work.** It's the commonest loss, in all 54 worlds. Until then, the import could choose a name that looks nearer than purple: small, and S6's.
+7. **G. Let joints move?**
+   - **Recommended: a short trial by S3 first.** Moving a bone stretches a character's skin, and nobody has tried it on ours. If it looks wrong, a shrug and a talking mouth may do better as gestures.
+8. **H. Let a scene keep a list?**
+   - **Recommended: not yet.** Fixing the import (section 5) brings the seven worlds across without it.
+
+**Leave out for good:** everything in section 3 marked "leave out". If the owner agrees, spec 02 can say so.
+
+## 7. How this fits games and rides (spec 22)
+
+Each idea has one design, used everywhere:
+
+| Idea | One design | What this paper adds to spec 22 |
+| --- | --- | --- |
+| **Something that's remembered** | A variable, which belongs to a method, a scene or the film. The same types, menus and words for all three | "Show on the screen" is a setting of a scene or film variable, not a block. So a quiz, a treasure hunt and a trail all show a score the same way |
+| **A question** | One box, with five kinds of answer | The choice from a list is shared with trails, which spec 22 leaves open |
+| **Checking an answer** | "Is the same word as" for words, "is equal to" for the rest | New. Without it, a typed quiz marks "Yes" wrong when the maker wrote "yes" |
+| **Chance** | A value in the maths menu | New. It uses the run's own seed, as now, so a rehearsal repeats and an export is the same every time |
+| **Control** | Key events stay. Control events are added beside them, as spec 22 says | A key event's own list of keys also draws its buttons, so there's one layout on the screen for both |
+
+- **What the 20 worlds say about "up to two buttons":** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
+- **Releases:** A to D belong with film variables in the first of spec 22's two Story API releases, as they share its menus and its format version. E goes with controls in the second. F and G wait.
+- **Exports and linear films:** nobody answers, presses or sees a score. A question gives its empty answer, as spec 22 says.
+
+## 8. To settle with others, if the owner says yes
+
+- **S2:** where a value of chance runs when no object owns it; and how a change to a shown score reaches the page.
+- **S3:** whether the sky and light commands take any colour today; the trial in G.
+- **S4:** the grounds table; the format steps for A to D as one version.
+- **S5:** where the score and the key buttons sit, with captions and the strip of spec 23 on a small screen.
+- **S7:** how the Prompter chooses between a typed question and a choice.
+- **D:** the words for all of it, and the warning not to ask about the player.
+- **S1:** the crosswalk's rows for A to D, once chosen.
