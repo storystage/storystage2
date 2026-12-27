@@ -27,3 +27,11 @@ The source
 Using your own build
 Replace mediabunny-aac-encoder.worker.js in this folder with your own build of the same file.
 StoryStage loads it from here when a page opens, and uses it if it starts.
+
+In the Mac app, this folder is inside the app: in the Finder, hold Control, click StoryStage 2 and
+choose Show Package Contents, then open Contents, Resources, aac-encoder. Changing a file there
+breaks the app's signature, so sign your copy again in Terminal (this is one command):
+
+  codesign --force --sign - --options runtime --preserve-metadata=entitlements "/Applications/StoryStage 2.app"
+
+Your Mac may then ask you to allow the app again.
