@@ -164,7 +164,8 @@ export function storedClassBackstage(needs: ClassBackstageNeeds): StoredClassBac
       if (isItemFile(item) && item.id === id) return { key: known, item };
     }
     const all = await items(area);
-    for (const { key, item } of all) folders.set(item.id, key);
+    // Backwards, so the first of two with one id is kept, as it's the one found below.
+    for (const { key, item } of [...all].reverse()) folders.set(item.id, key);
     const found = all.find(({ item }) => item.id === id);
     if (!found) throw new FileError('not_found');
     return found;

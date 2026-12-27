@@ -140,6 +140,18 @@ describe('reading a class’s models one by one', () => {
     expect(await picture('m2')).toEqual([2]);
   });
 
+  it('keeps to the first of two folders with one id, as two windows adding at once can leave', async () => {
+    const { store, picture } = await setUp(1);
+    const names = [...store.files.keys()].filter((name) => name.startsWith('backstage/items/'));
+    for (const name of names) {
+      const [area, items, , file] = name.split('/');
+      const bytes = file === 'item.json' ? store.files.get(name)! : new Uint8Array([9]);
+      await store.write([area!, items!, 'model-zzz', file!], bytes);
+    }
+    const [first] = await picture('m0');
+    expect([await picture('m0'), await picture('m0')]).toEqual([[first], [first]]);
+  });
+
   it('says a model is gone when its record can’t be read any more', async () => {
     const { store, picture } = await setUp(2);
     expect(await picture('m0')).toEqual([0]);
