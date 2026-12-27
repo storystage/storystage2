@@ -14,44 +14,8 @@ env:
   SETUP_SHA: e1a79e67eeb27c2b61a5863408eb7a7bd7554cbd01efaed1801bd70d788b5ee1
   MSI_SHA: d65733e5c9ba96fe4019228149eb154bdbec29a3a01c499314cd9066dd46d5a8
 jobs:
-  setup:
-    strategy:
-      fail-fast: false
-      matrix:
-        over: [fresh, 0.1.1]
-    name: setup .exe (${{ matrix.over }})
-    runs-on: windows-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - name: The finished installers, and the public one
-        run: |
-          mkdir -p old real new
-          gh run download "$RUN" -n update-windows -D new
-          echo "$SETUP_SHA *$(ls new/*-setup.exe)" | sha256sum -c
-          echo "$MSI_SHA *$(ls new/*.msi)" | sha256sum -c
-          gh release download "v$FROM" -p '*-setup.exe' -D old
-          echo "da9c7254aff8c351f10b50ad638c8afa99de19b688301e03343070c7fdb56a70 *$(ls old/*.exe)" | sha256sum -c
-          msiexec //a "$(cygpath -w "$(ls "$PWD"/new/*.msi)")" //qn "TARGETDIR=$(cygpath -w "$PWD/unpacked")"
-          here=$(dirname "$(find "$PWD/unpacked" -name storystage-desktop.exe)")
-          { echo "UNPACKED=$(cygpath -w "$here")"
-            echo "SETUP=$(cygpath -w "$PWD/$(ls old/*.exe)")"
-            echo "NEW_SETUP=$(cygpath -w "$PWD/$(ls new/*-setup.exe)")"
-            echo "OVER=${{ matrix.over }}"; } >> "$GITHUB_ENV"
-      - run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts real.update.ts
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: seen-${{ matrix.over }}
-          path: real/
-          retention-days: 7
-
-  msi:
-    name: .msi over .msi
+  swap:
+    name: the setup .exe's copy removed, then the .msi
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -59,42 +23,49 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: As a school does it, the finished .msi goes over the public one
+      - name: A person's own copy goes, the school's comes, and the films open
         run: |
           $ErrorActionPreference = 'Stop'
-          gh release download "v$env:FROM" -p '*.msi' -D "msi-$env:FROM"
-          gh run download $env:RUN -n update-windows -D "msi-$env:WANT"
-          if ((Get-FileHash "msi-$env:WANT/*.msi").Hash -ne $env:MSI_SHA) { throw 'Not the finished .msi' }
-          function Install-Msi($version) {
-            $file = (Get-ChildItem "msi-$version/*.msi").FullName
-            $ran = Start-Process msiexec -ArgumentList "/i `"$file`" /qn /norestart /l* msi-$version.log" -Wait -PassThru
-            "$version ended with $($ran.ExitCode)"
-            if ($ran.ExitCode) { throw "msiexec said $($ran.ExitCode)" }
+          gh run download $env:RUN -n update-windows -D new
+          if ((Get-FileHash new/*.msi).Hash -ne $env:MSI_SHA) { throw 'Not the finished .msi' }
+          if ((Get-FileHash new/*-setup.exe).Hash -ne $env:SETUP_SHA) { throw 'Not the finished setup .exe' }
+          function Get-Copies($places) {
+            @(Get-ItemProperty $places -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'StoryStage*')
           }
-          function Get-Copies {
-            $places = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
-            @(Get-ItemProperty $places -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'StoryStage*' | ForEach-Object DisplayVersion)
-          }
+          $own = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          $all = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          Start-Process (Get-ChildItem new/*-setup.exe).FullName -ArgumentList '/S' -Wait
+          $mine = Get-Copies $own
+          "A person's own copy: $($mine.DisplayVersion) $($mine.InstallLocation)"
+          if ($mine.Count -ne 1) { throw 'No copy of their own' }
           $films = "$env:LOCALAPPDATA\org.storystage.storystage2"
-          $school = 'C:\ProgramData\StoryStage'
-          function Get-Kept { Get-ChildItem $films, $school -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" } }
-          Install-Msi $env:FROM
-          "Installed: $(Get-Copies)"
-          New-Item -ItemType Directory -Force "$films\classes\pupils\device", $school | Out-Null
+          New-Item -ItemType Directory -Force "$films\classes\pupils\device" | Out-Null
           Copy-Item -Recurse apps/studio/e2e/made-in-0.1.1/* "$films\classes\pupils\device"
-          Set-Content "$school\policy.properties" "update.channel=off"
+          function Get-Kept { Get-ChildItem "$films\classes" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" } }
           $before = Get-Kept
-          Install-Msi $env:WANT
-          $copies = @(Get-Copies)
-          "Installed: $copies"
-          if ($copies.Count -ne 1 -or $copies[0] -ne $env:WANT) { throw 'Not one copy of the new version' }
-          $app = 'C:\Program Files\StoryStage 2\storystage-desktop.exe'
-          $says = (Get-Item $app).VersionInfo.ProductVersion
-          "The app says it is $says"
-          if ($says -ne $env:WANT) { throw 'The app is not the new version' }
-          if (Compare-Object $before (Get-Kept)) { throw 'The films or the school policy changed' }
-          "$($before.Count) files of films and policy are as they were"
-          $p = Start-Process $app -PassThru; Start-Sleep 15
-          if ($p.HasExited) { throw "The app closed by itself: $($p.ExitCode)" }
-          'The app opens'
-          Stop-Process $p.Id
+          Start-Process ($mine[0].UninstallString.Trim('"')) -ArgumentList '/S' -Wait
+          $until = (Get-Date).AddMinutes(3)
+          while ((Get-Copies $own).Count -and (Get-Date) -lt $until) { Start-Sleep 1 }
+          if ((Get-Copies $own).Count) { throw 'Their own copy is still there' }
+          $ran = Start-Process msiexec -ArgumentList "/i `"$((Get-ChildItem new/*.msi).FullName)`" /qn /norestart" -Wait -PassThru
+          if ($ran.ExitCode) { throw "msiexec said $($ran.ExitCode)" }
+          "The school's copy: $((Get-Copies $all).DisplayVersion)"
+          if (Compare-Object $before (Get-Kept)) { throw 'The films changed' }
+          "$($before.Count) files of films are as they were"
+          New-Item -ItemType Directory seen | Out-Null
+          $screen = Resolve-Path apps/studio/e2e/desktop-update/screen.ps1
+          foreach ($title in 'Splashdown', 'The Three Little Pigs') {
+            $p = Start-Process 'C:\Program Files\StoryStage 2\storystage-desktop.exe' -PassThru
+            powershell -NoProfile -ExecutionPolicy Bypass -File $screen -App $p.Id -Name $title -Do click -Within 120
+            if ($LASTEXITCODE) { throw "$title is not in My films" }
+            powershell -NoProfile -ExecutionPolicy Bypass -File $screen -App $p.Id -Name "^Film: $title" -Picture "$PWD\seen\$title.png"
+            if ($LASTEXITCODE) { throw "$title did not open" }
+            "$title opens in the school's copy"
+            Stop-Process $p.Id; Start-Sleep 3
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: seen-swap
+          path: seen/
+          retention-days: 7
