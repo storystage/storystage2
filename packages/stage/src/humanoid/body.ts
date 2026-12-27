@@ -4,8 +4,22 @@
  * All in the model's axes and units, with no graphics, so both stages agree.
  */
 import type { JointName, Quat, Vec3 } from '@storystage/story-api';
-import { localAfter, lookTurn, reachTurns } from '../ik.ts';
-import { add, axisTurns, conjugate, IDENTITY_Q, mul, rotate, sub, v } from '../math.ts';
+import { localAfter, lookTurn, reachTurns, turnBetween } from '../ik.ts';
+import {
+  add,
+  axisTurns,
+  conjugate,
+  cross,
+  dot,
+  IDENTITY_Q,
+  length,
+  mul,
+  rotate,
+  scale,
+  sub,
+  unit,
+  v,
+} from '../math.ts';
 import { HUMAN_BONES, modelTurns, slerp, type HumanPose } from './pose.ts';
 import { restCorrections, tPosePlaces } from './rest.ts';
 
@@ -154,6 +168,18 @@ export class Body {
     return this.places(pose).get(J(`${hand}Hand`))!;
   }
 
+  /** Where an arm hangs from in a pose. */
+  shoulder(pose: HumanPose, hand: Hand): Vec3 {
+    return this.places(pose).get(J(`${hand}UpperArm`))!;
+  }
+
+  /** How far an arm reaches, from its shoulder to its wrist. */
+  armLength(hand: Hand): number {
+    const at = (part: string) => this.rest.get(J(`${hand}${part}`))!;
+    const elbow = at('LowerArm');
+    return length(sub(elbow, at('UpperArm'))) + length(sub(at('Hand'), elbow));
+  }
+
   /** The hand nearer a point, at rest. */
   nearerHand(target: Vec3): Hand {
     const d = (hand: Hand) => {
@@ -163,18 +189,28 @@ export class Body {
     return d('left') <= d('right') ? 'left' : 'right';
   }
 
-  /** The pose with an arm bent to put its hand on `target`, `weight` of the way. */
-  reach(pose: HumanPose, hand: Hand, target: Vec3, weight: number): HumanPose {
+  /**
+   * The pose with an arm bent to put its hand on `target`, `weight` of the way. On somebody's body,
+   * the hand lies `flat`, or partly: its palm `into` them, its fingers on the way the arm goes, up and
+   * across.
+   */
+  reach(
+    pose: HumanPose,
+    hand: Hand,
+    target: Vec3,
+    weight: number,
+    on?: { readonly into: Vec3; readonly flat: number; readonly pole?: Vec3 },
+  ): HumanPose {
     if (weight <= 0) return pose;
     const upper = J(`${hand}UpperArm`);
     const lower = J(`${hand}LowerArm`);
     const places = this.places(pose);
     const turns = modelTurns(pose);
     const root = places.get(upper)!;
-    // The elbow bends out, down and back, as an arm does.
+    // The elbow bends out, down and back, as an arm does, unless it's told.
     const side = hand === 'left' ? 1 : -1;
     const h = this.hipsHeight;
-    const pole = add(root, v(side * 0.4 * h, -0.6 * h, -0.5 * h));
+    const pole = on?.pole ?? add(root, v(side * 0.4 * h, -0.6 * h, -0.5 * h));
     const limb = { root, middle: places.get(lower)!, end: places.get(J(`${hand}Hand`))! };
     const bend = reachTurns(limb, target, pole);
     const upperNow = mul(bend.root, turns.get(upper)!);
@@ -189,6 +225,25 @@ export class Body {
       lower,
       slerp(pose.turns.get(lower) ?? IDENTITY_Q, mul(conjugate(upperNow), lowerNow), weight),
     );
+    if (on) {
+      // In a T-pose the fingers point straight out, and the palm faces down.
+      const out = v(side, 0, 0);
+      const palm = unit(on.into);
+      const along = rotate(lowerNow, out);
+      const flat = palm && add(along, v(-0.35 * side, 0.6, 0));
+      const fingers = flat && unit(sub(flat, scale(palm, dot(flat, palm))));
+      if (palm && fingers) {
+        const first = turnBetween(out, fingers);
+        const down = rotate(first, v(0, -1, 0));
+        // The palm is square to the fingers already, so only the roll about them is left.
+        const roll = Math.atan2(dot(cross(down, palm), fingers), dot(down, palm)) / (2 * Math.PI);
+        const flatNow = mul(axisTurns(fingers, roll), first);
+        const name = J(`${hand}Hand`);
+        const own = pose.turns.get(name) ?? IDENTITY_Q;
+        const to = mul(conjugate(lowerNow), flatNow);
+        next.set(name, slerp(own, to, weight * on.flat));
+      }
+    }
     return { turns: next, hips: pose.hips };
   }
 

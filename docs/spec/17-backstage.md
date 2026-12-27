@@ -139,6 +139,29 @@ The joint map (workplan 3.3) is the list of joints every model is mapped onto, s
 
 The bone-name fixtures in the tests are written from each tool's documented naming. WP3b checks them against real files from each source, and adds a fixture for every source it ships.
 
+### Hands and other people's bodies (27 Dec 2026, S3)
+
+The owner's choices of 27 Dec: "hands stop", and for hugs "arms go round". Both follow from "reach for" as it is. There's no new block, nothing new in a film's file and no new format version.
+
+1. **A hand that reaches for somebody stops at their body.** It lies flat on the first part of them in its way, instead of going in. A person's shape is the rods fitted along their joints (`packages/stage/src/rods.ts`), as the automatic check for overlapping characters uses.
+    - Only the five classes that act have a body for this. A hand goes to a thing exactly as before, whether or not the thing has moving parts, and so it does to a stand-in, or a model whose rods can't be fitted.
+    - The nearer hand reaches, for somebody or for a thing. If it holds something and the other hand is free, the free one reaches instead. Before, what it held was left in the air. If both are full, the nearer reaches, as it always has.
+    - A block that turns a joint of a full hand still turns it.
+2. **Two people who reach for each other's trunk put their arms round each other** (`packages/stage/src/hug.ts`). Both must be reaching for the other, or for the other's hips, spine, chest or neck, and be upright, facing each other and near enough for their arms.
+    - The taller one's arms go over and the shorter one's under. Two of a height are told apart by their ids, so it's the same every time.
+    - A small child holds an adult round the waist: no arm goes higher than it easily lifts, or lower than the other's hips.
+    - An arm that holds something stays as it is, and the free one goes round.
+    - A hand with no shape of its own counts as its fingers, or as the end of the arm if none is drawn (100Avatars' Bat Pot and Cool Bee).
+    - Arms that are too short go as far round the outside as they can. Too far apart, or reaching for a hand or a face, they follow rule 1.
+3. **It depends only on the moment.** Rehearse, the automatic check, a still and an export all show the same picture, whichever moment came before it. Arms open and close smoothly as one of the two moves off.
+4. **A film already made comes right by itself.** Its next Rehearse or export shows the hand stopping, the arms going round, or the free hand reaching, with nothing to change. The exception is a film where somebody reached **into** somebody on purpose, such as through a ghost: that hand now stops at the ghost.
+5. **Known, and left for now:**
+    - When somebody walks out of the middle of a person while still reaching for their far hand, across their neck, the arm folds quickly, at up to 15 m/s.
+    - Hugging a copy of themselves, 15 of 243 people's arms still go in by more than 3% of their height. The three deepest are round or bulky bodies, where it can't be seen: Mr Bush is the most, at 10.5%.
+    - Somebody who reaches for a joint, such as a hand, still reaches for where the model has it at rest, not where it is now.
+    - "Walk to" leaves two people too far apart to hug: about 66 cm for MakeHuman's people, whose arms go round within about 40 cm. One of them has to move about 30 cm forward first. People with short arms or wide clothes, such as Agnes or KayKit's knight, never get their arms round, and their hands stop at the other's sides or front.
+    - Red Riding Hood's arms are hidden under her cloak, so a reach shows nothing on her.
+
 ## 2b. The sound shelf
 
 Backstage's sounds: openly licensed music and sound effects that any film can play, as it can place any shipped model (decision 0076, workplan 11.7; the owner's choices of 21 and 22 Nov 2026). Each sound's `length` was agreed with S2 and S3 on 26 Nov 2026, so the runtime can time `playAudio` without decoding anything. The manifest change (rule 10) is built (manifest 2.5.0, 29 Nov 2026), with the shelf empty until its first build.
@@ -587,4 +610,5 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | 5, Alice Player exports: faced +Z at Alice's size with joints mapped; terms, maker and `alice` on a gallery model; somebody's own as not sure, its maker out of the credit, and its licence changed in the film; only the variants used; the cola bottle, Electronic Arts' art and bad models left out with a reason; both switches; a film's models checked again | `packages/backstage-import/src/alice-models.test.ts`, `film-check.test.ts`, `model-pack.test.ts` | Unit (Vitest) |
 | 5: the gallery list is the licence audit's 340, with none of its 95 Sims 2 models | `tools/convert-alice-models/src/gallery-list.test.ts` | Unit (Vitest) |
 | 5: Alice's real models come in | Run by hand on 24 Dec 2026, privately: a variant of each of the 340, and 19 starter worlds exported from Alice | Manual |
+| 2a, hands and other people's bodies: a hand stops at a chest with its palm on it, never jumps as either moves, and goes where it did for a thing and a stand-in; arms go round two people of a height, one pair over the other, and round somebody smaller; a full hand stays; the same pose played, backwards and jumped to | `packages/stage/src/hand-stops.test.ts` | Unit (Vitest) |
 | Every shipped model loads in Babylon.js with its mapped joints (WP3 done-when) | `packages/stage/src/babylon/shipped.test.ts`, over the Backstage `backstage.lock.json` pins (`BACKSTAGE_DIR`); its known faults are listed there and must match exactly | Integration, in CI's `check` |

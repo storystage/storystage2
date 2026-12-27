@@ -1,7 +1,7 @@
 import { jointName, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { length, sub, v } from './math.ts';
-import { firstMeeting, fitRods, isCore, overlap, type Rod } from './rods.ts';
+import { fitRods, stopAt, isCore, overlap, type Rod } from './rods.ts';
 
 const chest = jointName('chest');
 const rod = (from: Vec3, to: Vec3, thick = 0.1, joint = chest): Rod => ({
@@ -150,59 +150,99 @@ describe('two bodies', () => {
   });
 });
 
-describe('a line towards a body', () => {
+describe('a hand on its way to a body', () => {
   const body = [trunk(0), rod(v(0, 1.8, 0), v(0, 1.8, 0), 0.15, jointName('head'))];
+  /** Where it stops. */
+  const none = { thick: 0, long: 0 };
+  const stop = (start: Vec3, end: Vec3, thick = 0) => {
+    const k = stopAt(start, end, body, { thick, long: 0 })?.free ?? 1;
+    const at = (p: 'x' | 'y' | 'z') => start[p] + (end[p] - start[p]) * k;
+    return v(at('x'), at('y'), at('z'));
+  };
+  /** How far a point is from the surface; less than 0 inside. */
+  const off = (p: Vec3) =>
+    Math.min(
+      ...body.map((r) => {
+        const y = Math.max(r.from.y, Math.min(r.to.y, p.y));
+        return length(sub(p, v(0, y, 0))) - r.skin;
+      }),
+    );
 
   it('stops at the side of it, or that much short', () => {
-    const met = firstMeeting(v(2, 1, 0), v(0, 1, 0), body)!;
-    expect(met.point.x).toBeCloseTo(0.24, 9);
-    expect(met.joint).toBe('chest');
-    expect(met.share).toBeCloseTo((2 - 0.24) / 2, 9);
-    expect(firstMeeting(v(2, 1, 0), v(0, 1, 0), body, 0.05)!.point.x).toBeCloseTo(0.29, 9);
+    expect(stop(v(2, 1, 0), v(0, 1, 0)).x).toBeCloseTo(0.24, 9);
+    expect(stop(v(2, 1, 0), v(0, 1, 0), 0.05).x).toBeCloseTo(0.29, 9);
+    expect(stop(v(2, 1, 0), v(-2, 1, 0)).x).toBeCloseTo(0.24, 9);
   });
 
   it('stops at what it comes to first, and at a round end', () => {
-    expect(firstMeeting(v(0, 3, 0), v(0, 0, 0), body)).toMatchObject({ joint: 'head' });
-    expect(firstMeeting(v(0, 3, 0), v(0, 0, 0), body)!.point.y).toBeCloseTo(1.98, 9);
-    expect(firstMeeting(v(0, 0, 0), v(0, 3, 0), body)!.point.y).toBeCloseTo(0.26, 9);
+    expect(stop(v(0, 3, 0), v(0, 0, 0)).y).toBeCloseTo(1.98, 9);
+    expect(stop(v(0, 0, 0), v(0, 3, 0)).y).toBeCloseTo(0.26, 9);
   });
 
-  it('goes by, stops short, or never gets there', () => {
-    expect(firstMeeting(v(2, 1, 0.5), v(-2, 1, 0.5), body)).toBeNull();
-    expect(firstMeeting(v(2, 1, 0), v(0.5, 1, 0), body)).toBeNull();
-    expect(firstMeeting(v(1, 1, 0), v(2, 1, 0), body)).toBeNull();
-    expect(firstMeeting(v(0.5, 0, 0), v(0.5, 2, 0), body)).toBeNull();
+  it('says which way the body is from there, turning smoothly from one part to the next', () => {
+    expect(stopAt(v(2, 1, 0), v(0, 1, 0), body, none)!.into.x).toBeCloseTo(-1, 9);
+    let last: Vec3 | null = null;
+    for (let i = 0; i <= 400; i++) {
+      const y = 0.8 + i / 400;
+      const to = stopAt(v(2, y, 0), v(0, y, 0), body, none)!.into;
+      expect(length(to)).toBeCloseTo(1, 9);
+      if (last) expect(length(sub(to, last))).toBeLessThan(0.1);
+      last = to;
+    }
   });
 
-  it('meets it at once from inside, even if it does not move', () => {
-    expect(firstMeeting(v(0.1, 1, 0), v(2, 1, 0), body)).toMatchObject({ share: 0 });
-    expect(firstMeeting(v(0.1, 1, 0), v(0.1, 1, 0), body)!.point).toEqual(v(0.1, 1, 0));
-    expect(firstMeeting(v(1, 1, 0), v(1, 1, 0), body)).toBeNull();
+  it('lies flatter the nearer it comes, before its fingers would go in', () => {
+    const size = { thick: 0.02, long: 0.2 };
+    const flat = (x: number) => stopAt(v(2, 1, 0), v(x, 1, 0), body, size)?.flat ?? 0;
+    // Its wrist stops 0.26 m from the middle, and its fingers go 0.2 m further.
+    expect(flat(0.5)).toBe(0);
+    // Straight on, its fingertips would be right at the surface. It's a little turned already.
+    expect(flat(0.46)).toBeCloseTo(0.26, 1);
+    // Half way, they'd be there at 60 degrees, two thirds of a quarter turn.
+    expect(flat(0.36)).toBeCloseTo(0.68, 1);
+    expect(flat(0.26)).toBeGreaterThan(0.95);
+    expect(flat(0)).toBeGreaterThan(0.95);
   });
 
-  it('agrees with small steps along it, from anywhere to anywhere', () => {
+  it('goes all the way past it, short of it, or away from it', () => {
+    expect(stopAt(v(2, 1, 0.5), v(-2, 1, 0.5), body, none)).toBeNull();
+    expect(stopAt(v(2, 1, 0), v(0.5, 1, 0), body, none)).toBeNull();
+    expect(stopAt(v(1, 1, 0), v(2, 1, 0), body, none)).toBeNull();
+    expect(stopAt(v(0.5, 0, 0), v(0.5, 2, 0), body, none)).toBeNull();
+    expect(stopAt(v(1, 1, 0), v(1, 1, 0), body, none)).toBeNull();
+    expect(stopAt(v(2, 1, 0), v(0, 1, 0), [], none)).toBeNull();
+  });
+
+  it('comes out from inside, but goes no deeper', () => {
+    expect(stopAt(v(0.1, 1, 0), v(2, 1, 0), body, none)?.free ?? 1).toBe(1);
+    expect(stopAt(v(0.1, 1, 0), v(-2, 1, 0), body, none)!.free).toBe(0);
+    expect(stopAt(v(0.1, 1, 0), v(0, 1, 0), body, none)!.free).toBe(0);
+  });
+
+  it('is never more than a little inside, from anywhere to anywhere', () => {
     // The same numbers every time.
     let seed = 7;
     const next = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-    const inside = (p: Vec3) => firstMeeting(p, p, body) !== null;
-    for (let i = 0; i < 200; i++) {
+    let met = 0;
+    for (let i = 0; i < 2000; i++) {
       const a = v(next(), 1 + next(), next());
       const b = v(next(), 1 + next(), next());
-      const met = firstMeeting(a, b, body);
-      const steps = 400;
-      let first: number | null = null;
-      for (let k = 0; k <= steps && first === null; k++) {
-        const t = k / steps;
-        if (inside(v(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)))
-          first = t;
-      }
-      if (first === null) {
-        // It may only graze it, between two steps.
-        if (met) expect(inside(met.point) || met.share > 0).toBe(true);
-      } else {
-        expect(met!.share).toBeLessThanOrEqual(first + 1e-9);
-        expect(met!.share).toBeGreaterThan(first - 1 / steps - 1e-9 - (first === 0 ? 1 : 0));
-      }
+      if (off(a) < 0) continue;
+      const at = stop(a, b);
+      expect(off(at)).toBeGreaterThan(-0.05);
+      if (length(sub(at, b)) > 0.05) met++;
+    }
+    expect(met).toBeGreaterThan(100);
+  });
+
+  it('never jumps as what it goes to, or comes from, moves a little', () => {
+    let last: Vec3 | null = null;
+    // Past the head and the trunk, over the top of the head, and round them.
+    for (let i = 0; i <= 4000; i++) {
+      const a = (i / 4000) * 2 * Math.PI;
+      const at = stop(v(1.2, 1.4, 0), v(-0.6 * Math.cos(a), 1.5 + 0.9 * Math.sin(a), 0.3));
+      if (last) expect(length(sub(at, last))).toBeLessThan(0.05);
+      last = at;
     }
   });
 });

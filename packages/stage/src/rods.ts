@@ -169,30 +169,80 @@ export function overlap(a: readonly Rod[], b: readonly Rod[]): Overlap | null {
   return deepest;
 }
 
-export interface Meeting {
-  /** How far along the line, from 0 at its start to 1 at its end. */
-  readonly share: number;
-  readonly point: Vec3;
-  readonly joint: JointName | null;
+/** How far into a body a line must go before it's stopped right at the surface, in metres. */
+const GIVE = 0.05;
+/** A surface this near has a say in which way a hand turns, in metres, less the further off it is. */
+const NEAR = 0.25;
+
+/** A hand's size, in metres. */
+export interface HandSize {
+  /** From its middle to its palm, and as near as its wrist comes to a body. */
+  readonly thick: number;
+  /** From its wrist to its fingertips. */
+  readonly long: number;
+}
+
+/** Where a hand on its way somewhere is stopped by a body, or lies on it. */
+export interface Stop {
+  /** How far along its way its wrist goes, from 0 to 1. */
+  readonly free: number;
+  /** How flat it lies on the body, from 0 to 1, so that its fingers don't go in. */
+  readonly flat: number;
+  /** Straight into the body there. */
+  readonly into: Vec3;
 }
 
 /**
- * Where a line first comes to a body's surface, or to `room` metres short of it: a hand's thickness,
- * for a hand. Null if it never does. A line that starts inside meets it at once.
+ * Where a hand going from `start` to `end` is stopped by a body. Null if it's nowhere near it. From
+ * inside, it can come out, but not go deeper.
+ *
+ * A line that only grazes the body is stopped a little, and more the deeper it would go. Otherwise
+ * the hand would jump as the body it's reaching past sways into its way.
  */
-export function firstMeeting(
+export function stopAt(
   start: Vec3,
   end: Vec3,
   body: readonly Rod[],
-  room = 0,
-): Meeting | null {
+  { thick, long }: HandSize,
+): Stop | null {
   const way = sub(end, start);
-  let first: { share: number; joint: JointName | null } | null = null;
+  const line = (from: Vec3, to: Vec3): Rod => ({ joint: null, from, to, thick: 0, skin: 0 });
+  let free = 1;
   for (const rod of body) {
-    const share = enters(start, way, rod, rod.skin + room);
-    if (share !== null && (!first || share < first.share)) first = { share, joint: rod.joint };
+    const reach = rod.skin + thick;
+    const share = enters(start, way, rod, reach);
+    if (share === null) continue;
+    const [p, q] = nearest(line(start, end), rod);
+    // From inside, only as far as it would go deeper: the way out is free.
+    const [, from] = nearest(line(start, start), rod);
+    const edge = Math.min(reach, length(sub(from, start)));
+    const deep = Math.max(0, Math.min(1, (edge - length(sub(p, q))) / GIVE));
+    free = Math.min(free, 1 - (1 - share) * deep);
   }
-  return first && { ...first, point: add(start, scale(way, first.share)) };
+  const at = add(start, scale(way, free));
+  let into = v(0, 0, 0);
+  let flat = 0;
+  for (const rod of body) {
+    const [, q] = nearest(line(at, at), rod);
+    const to = sub(q, at);
+    const far = length(to);
+    const off = Math.max(0, far - rod.skin - thick);
+    // The bigger of two has more say, or the small rods of a waist outvote the one of a chest.
+    const say = Math.max(0, 1 - off / NEAR) * rod.skin * rod.skin;
+    if (far > 0) into = add(into, scale(to, say / far));
+    flat = Math.max(flat, laid(off, long));
+  }
+  if (free >= 1 && flat <= 0) return null;
+  return { free, flat, into: unit(into) ?? unit(way) ?? v(0, 0, 1) };
+}
+
+/**
+ * How flat a hand must lie, from 0 to 1, for its fingers not to go into what's `off` metres from
+ * its wrist. It begins a little early, and gently, so that it isn't snatched back.
+ */
+function laid(off: number, long: number): number {
+  const near = 1 - off / (1.15 * long);
+  return near > 0 ? Math.min(1, 1.22 * (Math.sqrt(near + 0.04) - 0.2)) : 0;
 }
 
 /** How far along `way` from `start` a point first comes within `reach` of a rod's line, up to 1. */
