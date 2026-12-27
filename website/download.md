@@ -12,14 +12,14 @@ StoryStage is free on every device. The apps include the optional Prompter and t
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
-| **Windows** 10 or 11 | **[Open: the Download for Windows link, with the version and size, once S8 confirms them.]** Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
+| **Windows** 10 or 11 | **[Download for Windows](https://github.com/storystage/storystage2/releases/download/v0.1.1/StoryStage-2_0.1.1_x64-setup.exe)** (version 0.1.1, 615 MB). Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
 | **iPad** (iPadOS **[version]** or later) | Coming soon, in the App Store **[link, once it's live]** | Yes | Yes |
 | **Chromebook** that can run Android apps | Coming soon, in Google Play **[link, once it's live]**; schools will be able to use managed Google Play | Yes | Yes |
 | **Any other device**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
 
 ## Installing it on Windows
 
-1. Choose **Download for Windows** on this page. The file is large (about **[Open: 615]** MB), and it comes from StoryStage's own page on GitHub, `github.com/storystage`.
+1. Choose **Download for Windows** on this page. The file is large (615 MB), and it comes from StoryStage's own page on GitHub, `github.com/storystage`. Your browser may ask if you want to keep it: choose to keep it only if you got it from this page.
 2. Open the file when it has downloaded. Its name starts with **StoryStage-2** and ends with **setup.exe**.
 3. Follow the steps on the screen. You don't need to be an administrator.
 
@@ -27,14 +27,22 @@ StoryStage is free on every device. The apps include the optional Prompter and t
 
 ### If Windows shows a warning
 
-Windows will probably say **"Windows protected your PC"**. It says this about new apps that it doesn't recognise. It doesn't mean that Windows has found something wrong.
+Windows will probably say **"Windows protected your PC"**, and that it stopped "an unrecognised app from starting". It says this about new apps that it doesn't recognise. It doesn't mean that Windows has found something wrong.
 
 Windows recognises an app more easily when it's signed, which means that Microsoft has checked who made it. Microsoft is still checking our company's details, so this version isn't signed.
 
 - **First, check where the file came from.** If you didn't get it with the button on this page, delete it and download it again from here.
-- **To carry on,** choose **More info**, then **Run anyway**. Windows says that the publisher is unknown, because the app isn't signed.
-- **If there's no Run anyway,** the computer's settings don't allow it. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
+- **To carry on,** choose **More info**. Windows then shows the file's name, `StoryStage-2_0.1.1_x64-setup.exe`, and says **Unknown publisher**, because the app isn't signed. If the name is the same, choose **Run anyway**.
+- **If there's no Run anyway,** the computer's settings don't allow it. Some newer computers don't allow apps that aren't signed. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
 - **If you'd rather not carry on,** use the browser version. There's nothing to install.
+
+## Known problems in version 0.1.1
+
+We plan to fix these in the next version. None of them loses any work.
+
+- **Skies in Backstage:** in **Backdrops**, choosing **Use** for Sunset, Night, Clear day or Cloudy does nothing.
+- **Looks in Backstage:** when you pick another look for a model, its card still shows the usual picture.
+- **The Balloon or the Boat?:** the rabbit sticks out of the balloon's basket.
 
 ## Updates on Windows
 
@@ -62,7 +70,7 @@ The Windows app looks for a new version when you open it, usually no more than o
 
 - **A screen at least 1024 pixels wide.** That means a laptop, a Chromebook, or an iPad held sideways. On a narrower window StoryStage asks you to turn the iPad or widen the window.
 - **3D graphics (WebGL 2),** which every recent laptop, Chromebook and iPad has. StoryStage is tested on a 4 GB Chromebook and a standard iPad, not just fast computers.
-- **Room for the app:** several hundred megabytes, because every model, sound and voice in Backstage comes with the app, so nothing has to download in class. **[Open: the size on each device, with the signed builds.]**
+- **Room for the app:** on Windows, about 1.2 GB once it's installed, plus 615 MB for the file you download, which you can delete afterwards. The app is big because every model, sound and voice in Backstage comes with it, so nothing has to download in class. **[Open: the size on iPad and Chromebook, with those builds.]**
 - **The internet only for some things:** the apps work offline, except the Prompter and the daily update check. Talk to type works offline too: its speech model is built into the app. The browser version needs the internet to open.
 
 ## The browser version

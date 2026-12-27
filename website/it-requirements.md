@@ -33,7 +33,7 @@ There is a Mac app only if schools ask for one. Until then, a Mac uses the brows
 ## Space on the device
 
 The apps carry everything with them: every model, sound and voice in Backstage, and the speech model for talk to type. So nothing has to download in class.
-- **The app:** several hundred megabytes. **[Open: the installed size on each device, with the signed builds (15.4–15.6).]**
+- **The app:** on Windows, about 1.2 GB (1.19 GB in version 0.1.1), before any films. **[Open: the installed size on iPad and Chromebook, with those builds (15.5, 15.6).]**
 - **Pupils' work:** a film is usually small. Films with imported models or sounds are bigger: an imported sound can be up to 25 MB.
 
 ## What StoryStage connects to
@@ -43,7 +43,7 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
 | Address | What for | When |
 |---|---|---|
 | `api.anthropic.com` | The Prompter, the optional AI helper. Requests are text only, under the key of the adult who set it up | Only in the apps, and only once an adult has set up the Prompter and the school lock allows it |
-| `github.com`, and the GitHub download addresses it sends the app to (`*.githubusercontent.com`) | The Windows app's update check, and its updates. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The app looks for updates when it opens, usually no more than once a day, unless the school lock turns that off or it was installed with the MSI. An update (more than 600 MB) downloads only when someone chooses it, or when updates are set to install automatically. The model downloads only when asked for |
+| `github.com`, and GitHub's file store, which it sends the app on to (`release-assets.githubusercontent.com`; allow `*.githubusercontent.com` in case GitHub changes it) | The Windows app's update check, and its updates. The larger speech model for talk to type (78 MB), downloaded once, only if someone chooses it in Settings | The app looks for updates when it opens, usually no more than once a day, unless the school lock turns that off or it was installed with the MSI. An update (more than 600 MB) downloads only when someone chooses it, or when updates are set to install automatically. The model downloads only when asked for |
 | Poly Pizza | Teachers' search for free models from inside StoryStage. Learners never see it **[Open: the exact addresses, when the search is built (decision 0058).]** | Only when a teacher searches, unless the school lock turns it off |
 | `app.storystage.org` | The browser version: the app, and its models, sounds and voices | Each time the browser version opens. Characters' voices (about 121 MB) download once on each device, only when someone presses **Download the voices** |
 | The App Store and Google Play | Installing and updating the iPad, Chromebook and Android apps | As your device management decides |
@@ -81,10 +81,19 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
   - **iPad:** managed app configuration;
   - **Chromebook and Android:** managed configuration through managed Google Play.
 - **If the lock can't be read,** the Prompter stays off. Every setting is listed in [Getting started](set-up.md#the-school-lock). **[Open: a ready-made example for each platform, with the release (15.3).]**
-- **The Windows installers:** each release has two, on StoryStage's GitHub releases page. **[Open: the link, and each file's size: about 615 MB for the .exe and 757 MB for the MSI.]** Microsoft is still checking our company's details, so this version isn't signed. Windows shows a warning when someone opens the installer, and some security settings block unsigned apps. To check that a file is ours, compare its SHA-256 with the one here: **[Open: the SHA-256 of each file, from the finished build (S8)]**. In PowerShell, `Get-FileHash` followed by the file's name shows it.
+- **The Windows installers:** each release has two. They hold the same app, and are in the table below. Microsoft is still checking our company's details, so this version isn't signed. Windows shows a warning when someone opens the installer, and some security settings block unsigned apps. To check that a file is ours, compare its SHA-256 with the one in the table. In PowerShell, `Get-FileHash` followed by the file's name shows it.
   - **The MSI** (`StoryStage-2_<version>_x64_en-US.msi`), for deploying through device management such as Intune. It installs into Program Files for every user of the computer, and needs an administrator.
     - **Install it with your management tool,** or from a Windows account that has never had the setup .exe. If you run the MSI by hand on an account that has StoryStage, or once had it, Windows puts the school's copy in that person's own folder, not in Program Files.
   - **The setup .exe** (`StoryStage-2_<version>_x64-setup.exe`), for a single computer. It installs for one user, into that user's own AppData folder, and doesn't need an administrator.
+
+**Version 0.1.1, for Windows:**
+
+| File | Size | SHA-256 |
+|---|---|---|
+| **[The MSI](https://github.com/storystage/storystage2/releases/download/v0.1.1/StoryStage-2_0.1.1_x64_en-US.msi)**, for device management | 758 MB (757,517,719 bytes) | `5386be02ff4556d71622fd68712a33bfe6f04f59fb0a2e7721b7953b52a1e630` |
+| **[The setup .exe](https://github.com/storystage/storystage2/releases/download/v0.1.1/StoryStage-2_0.1.1_x64-setup.exe)**, for a single computer | 615 MB (614,913,676 bytes) | `da9c7254aff8c351f10b50ad638c8afa99de19b688301e03343070c7fdb56a70` |
+
+[Known problems in this version](download.md#known-problems-in-version-011)
 
 ## Updates
 
