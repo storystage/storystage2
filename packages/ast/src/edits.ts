@@ -112,14 +112,14 @@ export type RefusalCode =
   | 'would_break';
 
 const REASONS: Readonly<Record<RefusalCode, (name: string) => string>> = {
-  gone: () => "That block isn't there any more.",
-  name_taken: (name) => `There's already something called ${name} here. Try another name.`,
+  gone: () => 'That block isn’t there any more.',
+  name_taken: (name) => `There’s already something called ${name} here. Try another name.`,
   bad_name: () => 'Names start with a letter and use only letters, numbers and _.',
   in_use: (name) => `${name} is still used in your code. Take those blocks out first.`,
-  not_here: () => "That can't go here.",
-  into_itself: () => "A block can't go inside itself.",
-  too_big: () => "That's too big to fit in your program.",
-  would_break: () => "That change would stop your program working, so it wasn't made.",
+  not_here: () => 'That can’t go here.',
+  into_itself: () => 'A block can’t go inside itself.',
+  too_big: () => 'That’s too big to fit in your program.',
+  would_break: () => 'That change would stop your program working, so it wasn’t made.',
 };
 
 /** An edit that wasn't made. `reason` is in plain words for the learner. */

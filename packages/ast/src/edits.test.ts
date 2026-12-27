@@ -304,7 +304,7 @@ describe('move', () => {
       nested,
     );
     expect(refused.code).toBe('into_itself');
-    expect(refused.reason).toBe("A block can't go inside itself.");
+    expect(refused.reason).toBe('A block can’t go inside itself.');
   });
 
   it('counts the index after the block has left', () => {
@@ -676,7 +676,7 @@ describe('declare', () => {
       node: field('cat'),
     });
     expect(refused.code).toBe('name_taken');
-    expect(refused.reason).toBe("There's already something called cat here. Try another name.");
+    expect(refused.reason).toBe('There’s already something called cat here. Try another name.');
   });
 
   it('refuses the wrong parent', () => {

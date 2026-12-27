@@ -29,7 +29,7 @@ Choose **Tiles** in the **Code editor** switch, at the top of the code.
 | 6 | Escape out of the code. Open **Blocks for**, choose an object, and add a block by keyboard. Answer each value the menu asks for (**Enter** takes the suggestion). | Each question is read by its name ("direction", "amount"). When it's in, "Add penguin move forward 1" is said, and focus is on the new statement. | |
 | 7 | On a statement, press **Space**, then the down arrow twice, then **Space**. | "Moving penguin say Hello. Use the up and down arrows…" is said once. Each step says where it would go ("Drops at 3 of 4 in …"), and putting it down says the move ("Move penguin say Hello …"). | |
 | 8 | Do it again, and press **Escape** before putting it down. | "Left where it was" is said, and nothing changes. | |
-| 9 | Press **Alt+Down arrow**, then **Alt+Up arrow**. At the end of the list, press **Alt+Down arrow** again. | Each move is said. At the end, "That's already at the bottom." is said and nothing moves. | |
+| 9 | Press **Alt+Down arrow**, then **Alt+Up arrow**. At the end of the list, press **Alt+Down arrow** again. | Each move is said. At the end, "It's already at the bottom." is said and nothing moves. | |
 | 10 | Press **Ctrl+C**, move down one, and press **Ctrl+V**. | "Copied …", then the paste is said, with focus on the new statement. | |
 | 11 | Press **Ctrl+/** on a statement, then again. | "Switch off …" and "Switch on …" are said, and the statement's name says "(switched off)" in between. | |
 | 12 | Press the **Menu key** (or **Shift+F10**) on a statement. | Its menu is read by name ("Menu for …"), with each item: Switch off, Add detail, Move up, Move down, Duplicate, Delete. **Escape** closes it, and focus is back on the statement. | |

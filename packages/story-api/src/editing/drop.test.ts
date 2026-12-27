@@ -115,7 +115,7 @@ describe('statement places', () => {
     const into = { kind: 'statement', parent: ID.together, slot: 'body', index: 0 } as const;
     expect(canDrop(program, into, { existing: ID.together })).toEqual({
       ok: false,
-      reason: "A block can't go inside itself.",
+      reason: 'A block can’t go inside itself.',
     });
   });
 });
