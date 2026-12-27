@@ -309,7 +309,7 @@ export function storedClassFolders(
 
   /**
    * Every production in an area, with its pupil, and the films that are there but can't be read.
-   * Those are never deleted, and go wherever the pupil's other films go.
+   * Those go wherever the pupil's other films go, and are deleted only as the bin is emptied.
    */
   const look = async (area: 'pupils' | 'bin', pupil?: PupilId) => {
     const pupils = pupil === undefined ? await store.list([area]) : [pupil];
@@ -334,6 +334,8 @@ export function storedClassFolders(
   /**
    * Moves films that can't be read, as they are, to a pupil's folder in an area. Nothing is ever
    * deleted for one: if a move that was cut off left something in its place, it gets a new key.
+   * If one won't move, those before it go back. Gives a way to put them all back, for a failure
+   * after this: left in the bin with their pupil in the class, nobody would know of them.
    */
   const moveUnread = async (
     films: readonly { pupil: PupilId; key: ProductionKey }[],
@@ -341,12 +343,24 @@ export function storedClassFolders(
     to: 'pupils' | 'bin',
     pupil: PupilId,
   ) => {
-    for (const film of films) {
-      let place = home(to, pupil, film.key);
-      if ((await store.list(place)).length > 0) place = home(to, pupil, `production-${random()}`);
-      else await store.remove(place);
-      await store.move(home(from, film.pupil, film.key), place);
+    const moved: { was: StorePath; is: StorePath }[] = [];
+    const putBack = async () => {
+      for (const { was, is } of moved) await store.move(is, was).catch(() => undefined);
+    };
+    try {
+      for (const film of films) {
+        const was = home(from, film.pupil, film.key);
+        let is = home(to, pupil, film.key);
+        if ((await store.list(is)).length > 0) is = home(to, pupil, `production-${random()}`);
+        else await store.remove(is);
+        await store.move(was, is);
+        moved.push({ was, is });
+      }
+    } catch (error) {
+      await putBack();
+      throw error;
     }
+    return putBack;
   };
 
   /** Changes run one after another, so two can't read and rewrite the same file at once. */
@@ -618,24 +632,30 @@ export function storedClassFolders(
         const pupils = await readClass();
         if (!pupils.some((each) => each.id === id)) throw new FileError('not_found');
         const { found, unread } = await look('pupils', id);
-        for (const { key, meta } of found) {
-          const folder = home('pupils', id, key);
-          await store.write(checkPath([...folder, META]), toJson({ ...meta, binnedAt: now() }));
-          await store.remove(home('bin', id, key));
-          await store.move(folder, home('bin', id, key));
+        // First: whatever stops one being read may stop it being moved, and then nothing changes.
+        const putBack = await moveUnread(unread, 'pupils', 'bin', id);
+        try {
+          for (const { key, meta } of found) {
+            const folder = home('pupils', id, key);
+            await store.write(checkPath([...folder, META]), toJson({ ...meta, binnedAt: now() }));
+            await store.remove(home('bin', id, key));
+            await store.move(folder, home('bin', id, key));
+          }
+          await backstage.binOwnedBy(id);
+          // Kept before the class list changes, so the pupil can always be put back.
+          const removed = pupils.find((each) => each.id === id);
+          const binned = (await readBinnedPupils()).filter((entry) => entry.pupil.id !== id);
+          if (removed) {
+            await store.write(
+              BINNED_PUPILS,
+              toJson([{ pupil: removed, binnedAt: now() }, ...binned]),
+            );
+          }
+          await writeClass(pupils.filter((each) => each.id !== id));
+        } catch (error) {
+          await putBack();
+          throw error;
         }
-        await moveUnread(unread, 'pupils', 'bin', id);
-        await backstage.binOwnedBy(id);
-        // Kept before the class list changes, so the pupil can always be put back.
-        const removed = pupils.find((each) => each.id === id);
-        const binned = (await readBinnedPupils()).filter((entry) => entry.pupil.id !== id);
-        if (removed) {
-          await store.write(
-            BINNED_PUPILS,
-            toJson([{ pupil: removed, binnedAt: now() }, ...binned]),
-          );
-        }
-        await writeClass(pupils.filter((each) => each.id !== id));
         await store.remove(checkPath(['pupils', id]));
         if (current?.pupil.id === id) current = null;
       });
@@ -723,18 +743,18 @@ export function storedClassFolders(
 
     emptyBin() {
       return queue(async () => {
-        // The teacher was told of the films they could see. One that can't be read stays.
-        const { unread } = await look('bin');
-        if (unread.length === 0) await store.remove(['bin']);
-        else {
-          const stay = new Set(unread.map(({ pupil, key }) => `${pupil}/${key}`));
-          for (const pupil of (await store.list(['bin'])).filter(isSafePart)) {
-            const keys = (await store.list(checkPath(['bin', pupil]))).filter(isSafePart);
-            for (const key of keys) {
-              if (!stay.has(`${pupil}/${key}`)) await store.remove(home('bin', pupil, key));
+        // Everything goes, films that can't be read too: it's the teacher's word that they should.
+        // Each film's meta.json goes last, so if another program holds one of its files, this
+        // fails with the film still in the bin's list, to be emptied again.
+        for (const pupil of (await store.list(['bin'])).filter(isSafePart)) {
+          for (const key of (await store.list(checkPath(['bin', pupil]))).filter(isSafePart)) {
+            const film = home('bin', pupil, key);
+            for (const name of await store.list(film)) {
+              if (name !== META) await store.remove(checkPath([...film, name]));
             }
           }
         }
+        await store.remove(['bin']);
         await store.remove(BINNED_PUPILS);
       });
     },

@@ -112,18 +112,28 @@ describe('first saves that never finished (S4’s review of #194)', () => {
   });
 });
 
-describe('a film that can’t be read is kept, never deleted (spec 05 section 6.2)', () => {
+describe('a film that can’t be read is kept until the bin is emptied (spec 05 section 6.2)', () => {
   /** Ava has a film that's fine, and one with two versions whose meta.json is damaged by `how`. */
   const setUp = async (how: 'cut short' | 'empty' | 'missing' | 'held') => {
     const inner = memoryStore();
     let held = '';
+    /** Refuses a file another program holds, and its folder if `folderToo`, as Windows does. */
+    const check = (path: readonly string[], folderToo: boolean) => {
+      if (held === '') return;
+      const name = path.join('/');
+      const inIt = [...inner.files.keys()].some(
+        (f) => f.startsWith(`${name}/`) && f.endsWith(held),
+      );
+      if (name.endsWith(held) || (folderToo && inIt)) throw new FileError('locked');
+    };
     const store: FileStore = {
       ...inner,
-      read: async (path) => {
-        if (path.join('/').endsWith(held) && held !== '') throw new FileError('locked');
-        return inner.read(path);
-      },
+      read: async (path) => (check(path, false), inner.read(path)),
+      write: async (path, data) => (check(path, false), inner.write(path, data)),
+      remove: async (path) => (check(path, true), inner.remove(path)),
+      move: async (from, to) => (check(from, folderHeld), inner.move(from, to)),
     };
+    let folderHeld = false;
     const folders = storedClassFolders(store);
     const device = await folders.openDevice();
     const own = await device.write(null, 'Device film', bytes('device'));
@@ -151,12 +161,17 @@ describe('a film that can’t be read is kept, never deleted (spec 05 section 6.
       };
     };
     const letGo = () => (held = '');
-    return { store: inner, folders, ava, key, own, damage, where, letGo };
+    /** Another program holds a file, by the end of its path, and its folder can't be moved. */
+    const hold = (end: string) => {
+      held = end;
+      folderHeld = true;
+    };
+    return { store: inner, folders, ava, key, own, damage, where, hold, letGo };
   };
 
   describe.each(['cut short', 'empty', 'missing', 'held'] as const)('its meta.json %s', (how) => {
-    it('goes to the bin with its pupil, stays when that is emptied, and comes back', async () => {
-      const { folders, ava, key, damage, where } = await setUp(how);
+    it('goes to the bin with its pupil, comes back with them, and is deleted with the bin', async () => {
+      const { store, folders, ava, key, damage, where, letGo } = await setUp(how);
       await damage(ava.id, key);
       await folders.open(ava.id);
 
@@ -169,10 +184,55 @@ describe('a film that can’t be read is kept, never deleted (spec 05 section 6.
       expect(where(key)).toEqual({ ...kept, places: [`pupils/${ava.id}`] });
 
       await folders.removePupil(ava.id);
+      if (how === 'held') letGo();
       await folders.emptyBin();
-      expect(await folders.bin()).toEqual([]);
-      expect(where(key)).toEqual(kept);
+      expect([...store.files.keys()].filter((name) => name.startsWith('bin'))).toEqual([]);
+      expect(where(key)).toEqual({ places: [], versions: [] });
     });
+  });
+
+  it('leaves the pupil, the class list and every film in place if it can’t be moved', async () => {
+    const { store, folders, ava, key, hold, letGo } = await setUp('cut short');
+    const folder = await folders.open(ava.id);
+    const other = await folder.write(null, 'Also damaged', bytes('also'));
+    // One that can't be read goes to the bin before the one that won't move.
+    for (const film of [other.key, key])
+      await store.write(['pupils', ava.id, film, 'meta.json'], bytes('{'));
+    const before = new Map(store.files);
+    for (const film of [other.key, key]) {
+      hold(`${film}/meta.json`);
+      await expect(folders.removePupil(ava.id)).rejects.toMatchObject({ code: 'locked' });
+      expect(new Map(store.files)).toEqual(before);
+    }
+    letGo();
+    expect((await folders.pupils()).map((pupil) => pupil.name)).toEqual(['Ava']);
+    expect(await folders.bin()).toEqual([]);
+  });
+
+  it('goes back if anything after it fails, so it’s never in the bin unknown', async () => {
+    const { folders, ava, key, damage, where, hold } = await setUp('cut short');
+    await damage(ava.id, key);
+    hold('class.json');
+    const reading = folders.removePupil(ava.id);
+    await expect(reading).rejects.toMatchObject({ code: 'locked' });
+    hold('binned-pupils.json');
+    await expect(folders.removePupil(ava.id)).rejects.toMatchObject({ code: 'locked' });
+    expect(where(key).places).toEqual([`pupils/${ava.id}`]);
+  });
+
+  it('says so when a file in the bin is held, and the bin still lists the film', async () => {
+    const { store, folders, ava, key, hold, letGo } = await setUp('held');
+    await folders.removePupil(ava.id);
+    const version = [...store.files.keys()].find(
+      (name) => name.includes(key) && name.endsWith('.storystage'),
+    );
+    hold(version ?? '');
+    await expect(folders.emptyBin()).rejects.toMatchObject({ code: 'locked' });
+    expect((await folders.bin()).map((film) => film.name)).toContain('Damaged');
+    expect((await folders.binnedPupils()).map(({ pupil }) => pupil.name)).toEqual(['Ava']);
+    letGo();
+    await folders.emptyBin();
+    expect([...store.files.keys()].filter((name) => name.startsWith('bin'))).toEqual([]);
   });
 
   it('goes with the device’s other films to a pupil', async () => {
