@@ -27,8 +27,11 @@ const WRONG_WAY: readonly string[] = [
   'alice/Biped/bat rightLowerArm',
   // Its two claws aren't a pair: this one is a little over a quarter turn round.
   'alice/Biped/utahraptor rightClaw',
-  // It moves by itself, and holds the end of its tail off to one side.
-  'styloo/Quadruped/giraffe tail4',
+  // It holds its lower arms well up, where the kit takes them to hang.
+  'alice/Biped/cheshire-cat-cheshire-cat-grin leftLowerArm',
+  'alice/Biped/cheshire-cat-cheshire-cat-grin rightLowerArm',
+  // The stage's fault, not the kit's: it takes the mesh called `Tail` for the bone called `tail`.
+  'sketchfab/Quadruped/horse tail',
 ];
 
 const folder = process.env.BACKSTAGE_DIR;
@@ -44,6 +47,21 @@ const HANDS = /(Hand|Thumb|Index|Middle|Ring|Little)/;
  * at a quarter turn exactly, where rounding would decide.
  */
 const WRONG = -0.02;
+
+/**
+ * How much better the best words may do than the kit's, out of 3: the sum of each word's cosine
+ * squared. A word on the wrong axis twists a joint or tips it sideways, which isn't backward. Two
+ * axes a quarter turn out lose 2, and arms a body holds away from its sides about 1.
+ */
+const LOST = 1.2;
+const ORDERS = [
+  [0, 1, 2],
+  [0, 2, 1],
+  [1, 0, 2],
+  [1, 2, 0],
+  [2, 0, 1],
+  [2, 1, 0],
+];
 
 type V = readonly [number, number, number];
 /** The words' own axes, as `bending.ts` has them: forward, a tilt to the right, a turn left. */
@@ -66,10 +84,25 @@ interface Inside {
   >;
 }
 
+/**
+ * A model without its own animations, for the stage to stand it as it was made, which is what the
+ * kit reads. Animals that move by themselves hold some joints another way, and the kit's notes say so.
+ */
+function withoutClips(file: Buffer): Buffer {
+  const json = file.subarray(0, 20 + file.readUInt32LE(12));
+  const at = json.indexOf('"animations"');
+  // A name of the same length that nothing reads, so the file's own lengths stay right.
+  if (at >= 0) json.write('"animationz"', at);
+  return file;
+}
+
 /** The joints of these models that a word bends the wrong way, or the stage can't find. */
 async function wrongWay(items: readonly BackstageItem[]): Promise<string[]> {
   const files = new Map(
-    items.map((item) => [item.id as string, readFileSync(join(folder!, item.files.model))]),
+    items.map((item) => [
+      item.id as string,
+      withoutClips(readFileSync(join(folder!, item.files.model))),
+    ]),
   );
   const engine = headlessEngine();
   const stage = new BabylonStage(engine, {
@@ -107,14 +140,22 @@ async function wrongWay(items: readonly BackstageItem[]): Promise<string[]> {
         continue;
       }
       const { m } = node.computeWorldMatrix(true);
-      // A joint's own axes in the scene are the rows of its matrix.
-      const goes = (words[joint] ?? PLAIN).map((word, way) => {
-        const row = (Math.abs(word) - 1) * 4;
-        const axis = [m[row]!, m[row + 1]!, m[row + 2]!];
-        const along = WANTED[way]!.reduce((sum, w, k) => sum + w * axis[k]!, 0);
-        return (along * Math.sign(word)) / Math.hypot(...axis);
-      });
-      if (goes.some((g) => g < WRONG)) out.push(`${item.id} ${joint}`);
+      // How far each of a joint's own axes, the rows of its matrix, points each way: 1 is exactly.
+      const along = WANTED.map((want) =>
+        [0, 4, 8].map((row) => {
+          const axis = [m[row]!, m[row + 1]!, m[row + 2]!];
+          return want.reduce((sum, w, k) => sum + w * axis[k]!, 0) / Math.hypot(...axis);
+        }),
+      );
+      const said = words[joint] ?? PLAIN;
+      const score = (axes: readonly number[]) =>
+        axes.reduce((sum, axis, way) => sum + along[way]![axis]! ** 2, 0);
+      const best = Math.max(...ORDERS.map(score));
+      const lost = best - score(said.map((word) => Math.abs(word) - 1));
+      const back = said.some(
+        (word, way) => along[way]![Math.abs(word) - 1]! * Math.sign(word) < WRONG,
+      );
+      if (back || lost > LOST) out.push(`${item.id} ${joint}`);
     }
   });
   stage.dispose();
