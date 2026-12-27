@@ -52,11 +52,23 @@ test('the list rolls up, the code takes its room, and Unfold brings it back', as
 });
 
 test('choosing what the list shows unfolds it', async ({ page }) => {
+  // A place on the page for a screen reader, before and after (S6).
+  const roles = () =>
+    page.evaluate(() => {
+      const found: (string | null)[] = [];
+      let at = document.querySelector('.pr-workspace .blocklyFlyout .blocklyBlockCanvas');
+      for (; at && !at.classList.contains('pr-workspace'); at = at.parentElement)
+        if (at.hasAttribute('role')) found.push(at.getAttribute('role'));
+      return found;
+    });
+  const before = await roles();
+  expect(before).toContain('region');
   await rollUp(page).click();
   await expect(list(page)).toBeHidden();
   await page.locator('.pr-palette-bar .ss-segment', { hasText: 'Questions' }).click();
   await expect(list(page)).toBeVisible();
   await expect(rollUp(page)).toBeVisible();
+  expect(await roles()).toEqual(before);
 });
 
 test('T goes to the list, unfolding it, and a click in the code doesn’t bring it', async ({

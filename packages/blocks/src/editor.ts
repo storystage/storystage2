@@ -607,6 +607,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     flyout.autoClose = folded;
     if (!folded) flyout.setVisible(true);
     flyout.setContainerVisible(!folded);
+    // Blockly gives the list its `region` role as it shows the blocks, and not to an `autoClose` one.
+    if (!folded) updatePalette();
     ws.recordDragTargets();
     ws.resize();
     refitNotes();
