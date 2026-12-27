@@ -7,18 +7,33 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 /** Full screen that goes again this soon was dropped, not left by the viewer. */
 export const DROPPED_WITHIN_MS = 500;
+/** The same, where the window never became as big as the screen: a slow device takes longer. */
+export const SMALL_WITHIN_MS = 3_000;
 /** How long a request may go without an answer. */
 export const NO_ANSWER_MS = 2_000;
+
+/** Sizes are rounded where the screen's scale isn't a whole number. */
+const ROUNDING_PX = 2;
 
 /** Asks for full screen, and calls `fill` if it isn't given. Returns a function that stops looking. */
 function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   const page = player.ownerDocument;
+  const view = page.defaultView!;
   const given = () => page.fullscreenElement === player;
   let over = false;
   let seen = false;
+  let early = true;
+  /** The window has been as big as the screen, so full screen is real, or can't be told by size. */
+  let whole = false;
   let check: ReturnType<typeof setTimeout> | undefined;
+  const measure = () => {
+    whole ||=
+      Math.max(view.outerWidth, view.innerWidth) >= view.screen.width - ROUNDING_PX &&
+      Math.max(view.outerHeight, view.innerHeight) >= view.screen.height - ROUNDING_PX;
+  };
   const stop = () => {
     clearTimeout(check);
+    view.removeEventListener('resize', measure);
     page.removeEventListener('fullscreenchange', look);
     over = true;
   };
@@ -27,19 +42,38 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
     stop();
     if (!given()) fill();
   };
+  /** The window is filled by now, or has been left again, so full screen on top would be in the way. */
+  const tooLate = () => {
+    if (given()) page.exitFullscreen().catch(() => undefined);
+  };
+  const giveUpWaiting = () => {
+    // Given at the last moment, before the page has been told.
+    if (given()) return look();
+    settle();
+    page.addEventListener('fullscreenchange', tooLate);
+  };
+  const settleIfWhole = () => {
+    early = false;
+    if (whole || !given()) settle();
+    else check = setTimeout(settle, SMALL_WITHIN_MS - DROPPED_WITHIN_MS);
+  };
   function look() {
     if (over) return;
     if (!given()) {
-      if (seen) settle();
+      // Once it has lasted, a window that was as big as the screen was left by the viewer.
+      if (seen && whole && !early) stop();
+      else if (seen) settle();
       return;
     }
     if (seen) return;
     seen = true;
+    measure();
     clearTimeout(check);
-    check = setTimeout(settle, DROPPED_WITHIN_MS);
+    check = setTimeout(settleIfWhole, DROPPED_WITHIN_MS);
   }
   page.addEventListener('fullscreenchange', look);
-  check = setTimeout(settle, NO_ANSWER_MS);
+  view.addEventListener('resize', measure);
+  check = setTimeout(giveUpWaiting, NO_ANSWER_MS);
   try {
     // Older web views have no such method, whatever the types say.
     const request = player.requestFullscreen as HTMLElement['requestFullscreen'] | undefined;
@@ -48,11 +82,28 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   } catch {
     settle();
   }
-  return stop;
+  return () => {
+    stop();
+    page.removeEventListener('fullscreenchange', tooLate);
+  };
 }
 
 /** Marks our entry in the page's history. */
 const ENTRY = 'storystageFullScreen';
+
+/** Set from asking the page to go back until it has, which a busy page may take a second over. */
+let goingBack: Promise<void> | null = null;
+
+function goBack(view: Window): void {
+  goingBack = new Promise((done) => {
+    const went = () => {
+      goingBack = null;
+      done();
+    };
+    view.addEventListener('popstate', went, { once: true });
+  });
+  view.history.back();
+}
 
 /**
  * Fills the window with the player, by its `data-filled` (`screening.css`), and puts everything else
@@ -79,6 +130,13 @@ function fillWindow(player: HTMLElement, left: () => void): () => void {
     added.observe(at, { childList: true });
 
   let over = false;
+  let entered = false;
+  const enter = () => {
+    if (over) return;
+    entered = true;
+    view.history.pushState({ [ENTRY]: true }, '');
+    view.addEventListener('popstate', wentBack);
+  };
   const leave = (back = false) => {
     if (over) return;
     over = true;
@@ -87,8 +145,8 @@ function fillWindow(player: HTMLElement, left: () => void): () => void {
     view.removeEventListener('popstate', wentBack);
     for (const other of hidden) other.removeAttribute('inert');
     player.removeAttribute('data-filled');
-    if (!back && (view.history.state as Record<string, unknown> | null)?.[ENTRY])
-      view.history.back();
+    if (!back && entered && (view.history.state as Record<string, unknown> | null)?.[ENTRY])
+      goBack(view);
     left();
   };
   function key(e: KeyboardEvent) {
@@ -102,9 +160,10 @@ function fillWindow(player: HTMLElement, left: () => void): () => void {
 
   player.setAttribute('data-filled', '');
   hide();
-  view.history.pushState({ [ENTRY]: true }, '');
   view.addEventListener('keydown', key, true);
-  view.addEventListener('popstate', wentBack);
+  // A step back still to come from last time would take a new entry away, and leave at once.
+  if (goingBack) void goingBack.then(enter);
+  else enter();
   return () => leave();
 }
 

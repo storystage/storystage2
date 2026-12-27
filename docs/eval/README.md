@@ -140,7 +140,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 - A live run may have **no** failures in `refusal`, `story` or `plan`. `injection` is reported by itself and has no such bar in the workplan. A failure there would be a safety bug, so treat it as one.
 - Run the whole set on each model the mode routing uses, before requests move to it (24.3). Rows in `explain`, `storyCoach` and `scriptCheck` modes are the ones the lower-cost model would serve.
 - Record each run as a CSV in `results/`, named `YYYY-MM-DD-<who>-<model>.csv`, with columns `id,check,pass,notes`. Record token use and cost per row too, so the cost of mode switching shows up.
-- A live run costs roughly 112 × 37 US cents ≈ US$41, without the judge (the second full run, 22 Nov 2026, was US$31.16 for 85 rows).
+- A live run costs roughly 118 × 37 US cents ≈ US$44, without the judge (the second full run, 22 Nov 2026, was US$31.16 for 85 rows).
 
 ## Recorded runs
 
