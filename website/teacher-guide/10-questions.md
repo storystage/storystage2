@@ -18,6 +18,9 @@ The apps do, apart from the Prompter and the update check. Every model, sound an
 **Will an update interrupt a lesson?**
 No. In the Windows app, someone chooses each update, or your school has them installed automatically. Either way, an update goes in only when StoryStage closes. On a computer with a class list, pupils aren't asked: a teacher finds updates in **Settings**. [Updates on Windows](../download.md#updates-on-windows)
 
+**Do all our computers need the same version?**
+Yes, if pupils share films or move between computers. An older version can only play a film saved in a newer one, or may not open it. StoryStage tells you to update. The browser version is up to date each time you open or reload it.
+
 **Which devices?**
 There's an app for Windows now. The app for Chromebooks and Android tablets is coming next, and the iPad app will follow later. The browser version works on other computers and large tablets, including iPads, Chromebooks and Macs. StoryStage doesn't work on a mobile phone. [Get StoryStage](../download.md)
 
@@ -41,6 +44,9 @@ Yes: StoryStage 2 opens Alice 3 projects (`.a3p` files) and worlds exported for 
 
 **A film made from an Alice world won't let us change its code. What can we do?**
 Open the Alice world again: choose **Open an Alice world…** in the Film menu. This can happen to films made from Alice worlds in an earlier version of StoryStage: a block you move or change goes straight back. Opening the world again makes a new film whose code you can change. Changes you made to the old film won't be in the new one, so keep the old one until you've copied over anything you need.
+
+**StoryStage says "Your films couldn't be opened" every time. What should I do?**
+Don't clear your browser's data: that deletes your films. If this message comes back each time you open StoryStage in a browser, your films are probably still there, but StoryStage can't reach them. We're working on a fix. Until then, use another browser or device, and email feedback@storystage.org.
 
 **Why can't we use Paddington, or Winnie-the-Pooh?**
 They are still protected by copyright or trade marks. Backstage includes characters from stories that are free to use: myths, legends, fairy tales and Shakespeare. [Backstage and licences](07-backstage-and-licences.md) **[Open: the final list follows the rights decisions (WP17.8).]**

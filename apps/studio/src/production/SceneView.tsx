@@ -580,8 +580,10 @@ export default function SceneView(props: SceneViewProps) {
             {words.t('production.view.moveCamera')}
           </Button>
         )}
-        {/* There from the start, and off until the set-up is shown: coming then, it moved the page. */}
-        {/* Speed while a scene plays, where Add a marker here is while none does. */}
+        {/*
+         * Speed while a scene plays, and while none does, Add a marker here: there from the start,
+         * and off until the set-up is shown. Coming then, it moved the page.
+         */}
         <div className="pr-scene-swap">
           <Room>
             <Button variant="secondary" icon="keep">
