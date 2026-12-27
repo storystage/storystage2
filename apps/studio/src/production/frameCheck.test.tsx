@@ -453,6 +453,47 @@ describe('Backstage on the Production stage (07-ux 7.1, 7.2)', () => {
     expect(studio().undoLabel).toBe('Use Grass as the ground');
   });
 
+  it.each([
+    ['Clear day', 'clearDay'],
+    ['Cloudy', 'cloudy'],
+    ['Sunset', 'sunset'],
+    ['Night', 'night'],
+  ])('sets the sky to %s, with the light that goes with it, as one step', async (name, id) => {
+    // As the build ships a sky: of the class Scene, as the Story API has no sky class (spec 17).
+    const sky = {
+      ...grass,
+      id: `storystage/Sky/${id}`,
+      class: 'Scene',
+      displayName: name,
+    } as BackstageItem;
+    const user = userEvent.setup();
+    const { studio } = stage(example, host, [owl, grass, sky]);
+    const before = studio().production.scenes[0]!.setup.backdrop;
+    await user.click(screen.getByRole('button', { name: 'Backdrops' }));
+    const panel = screen.getByRole('region', { name: 'Backdrops' });
+    await user.click(within(panel).getByRole('button', { name: `Use ${name} in this scene` }));
+    const backdrop = () => studio().production.scenes[0]!.setup.backdrop;
+    expect(backdrop()).toEqual({
+      ...before,
+      sky: `storystage/Sky/${id}`,
+      lighting: `storystage/Lighting/${id}`,
+    });
+    expect(studio().undoLabel).toBe(`Use ${name} as the sky`);
+    act(() => studio().undo());
+    expect(backdrop()).toEqual(before);
+  });
+
+  it('says so when a backdrop is of a kind it doesn’t know', async () => {
+    const odd = { ...grass, id: 'storystage/Odd/one', class: 'Prop', displayName: 'Odd' };
+    const user = userEvent.setup();
+    const { studio } = stage(example, host, [odd as BackstageItem]);
+    const before = studio().production;
+    await user.click(screen.getByRole('button', { name: 'Backdrops' }));
+    await user.click(screen.getByRole('button', { name: 'Use Odd in this scene' }));
+    expect(screen.getByText('That couldn’t be done.')).toBeTruthy();
+    expect(studio().production).toBe(before);
+  });
+
   it('says when Backstage’s models aren’t on this device', async () => {
     const user = userEvent.setup();
     stage(example);

@@ -69,14 +69,19 @@ import {
   type Pose,
 } from '../editing.ts';
 import {
+  FINGER_REACH,
+  MOUSE_REACH,
   handleAt,
   handlePlaces,
   moveAlongGround,
   moveUpDown,
+  onKnob,
+  onSmall,
   resizeEvenly,
   turnAbout,
   type Handle,
   type HandlePlaces,
+  type Reach,
   type Viewing,
 } from '../handles.ts';
 import { levelAhead } from '../slide.ts';
@@ -124,6 +129,15 @@ const FAR = 256;
 const MOST_WAITED = 120;
 /** How long a frame of an export waits for one, in milliseconds. */
 const LONGEST_READYING = 15_000;
+/** How long a disposed stage waits for a load under way before its engine goes, in milliseconds. */
+const LONGEST_CLOSING = 15_000;
+/**
+ * How many disposed stages may wait at once. Somebody going quickly from tab to tab on a slow
+ * connection left 25 engines behind, each with its memory (S4 asked, 26 Dec).
+ */
+const MOST_CLOSING = 2;
+/** The disposed stages that are waiting, the oldest first: each lets its engine go. */
+const closing = new Set<() => void>();
 
 /** A pair being watched for proximity, and the distance that counts as near. */
 interface Near {
@@ -263,12 +277,17 @@ export class BabylonStage implements EditableStage {
   private readonly editListeners = new Set<(e: EditEvent) => void>();
   private readonly tapListeners = new Set<(p: Picked) => void>();
   private readonly poseListeners = new Set<(e: PoseEvent) => void>();
+  /** How near a press must be: a finger's or a mouse's, whichever pressed last. */
+  private reach: Reach = MOUSE_REACH;
   /** The object whose pose handles are shown (the Pose panel's), or none. */
   private posing: ObjectId | null = null;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private gesture: Gesture | null = null;
   /** How many loads have been asked for: the newest wins (`load`). */
   private loads = 0;
+  /** Loads that haven't settled, and whether the stage has been disposed. */
+  private readonly underWay = new Set<Promise<void>>();
+  private closed = false;
   /** When each character's skin was last brought to its drawn pose, for picking. */
   private skinned = new WeakMap<AbstractMesh, string>();
 
@@ -306,6 +325,10 @@ export class BabylonStage implements EditableStage {
   }
 
   async preload(setup: SceneSetup): Promise<void> {
+    if (!this.closed) await this.building(this.prefetch(setup));
+  }
+
+  private async prefetch(setup: SceneSetup): Promise<void> {
     this.dropPreloaded();
     const scene = this.newScene();
     const library = new ModelLibrary(scene, this.models);
@@ -331,9 +354,14 @@ export class BabylonStage implements EditableStage {
   /**
    * Loads may overlap, as the studio's set-up load and Rehearse's can: the newest call wins,
    * whichever finishes first. A load overtaken by a newer one drops only the scene it was
-   * building and settles without taking over (found by S2: Rehearse stuck at starting).
+   * building and settles without taking over (found by S2: Rehearse stuck at starting). So does
+   * one asked for once the stage is disposed, as a view that has closed can still ask.
    */
   async load(setup: SceneSetup, options: LoadOptions = {}): Promise<void> {
+    if (!this.closed) await this.building(this.loadScene(setup, options));
+  }
+
+  private async loadScene(setup: SceneSetup, options: LoadOptions): Promise<void> {
     const ticket = ++this.loads;
     const overtaken = () => ticket !== this.loads;
     const placedAs = placement(setup);
@@ -754,7 +782,25 @@ export class BabylonStage implements EditableStage {
     }
   }
 
+  /** Keeps count of a load until it settles, for `dispose`. */
+  private async building(work: Promise<void>): Promise<void> {
+    this.underWay.add(work);
+    try {
+      await work;
+    } finally {
+      this.underWay.delete(work);
+    }
+  }
+
+  /**
+   * Lets everything go. A load still under way can't be stopped, and what it goes on to make needs
+   * the engine: Babylon.js unpacks a picture for its shiny materials, and failed, uncaught, on one
+   * that had gone (found by S2, S4 and S6). So the engine goes once the load has settled, or when
+   * more than `MOST_CLOSING` are waiting, which is worse than that error.
+   */
   dispose(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.stopLive();
     this.viewer.dispose();
     this.listeners.clear();
@@ -765,10 +811,19 @@ export class BabylonStage implements EditableStage {
     // A load still going is overtaken, so it drops what it was building.
     this.loads++;
     this.dropLeaving();
-    this.dropPreloaded();
     this.dropScene(this.scene, this.library);
     this.scene = null;
-    this.engine.dispose();
+    const close = () => {
+      this.dropPreloaded();
+      this.engine.dispose();
+    };
+    if (this.underWay.size === 0) return close();
+    const closeOnce = () => {
+      if (closing.delete(closeOnce)) close();
+    };
+    closing.add(closeOnce);
+    void settledWithin([...this.underWay], LONGEST_CLOSING).then(closeOnce);
+    if (closing.size > MOST_CLOSING) [...closing][0]!();
   }
 
   private loaded(): Scene {
@@ -1053,6 +1108,7 @@ export class BabylonStage implements EditableStage {
       return button === 0 && this.viewer.pointerDown(x, y, { id, finger, shift, ctrl });
     // The right button pans Look around's camera, and does nothing else.
     if (button === 2 && !this.around) return false;
+    this.reach = finger ? FINGER_REACH : MOUSE_REACH;
     this.pointers.set(id, { x, y });
     if (this.pointers.size === 2 && this.around) {
       const [a, b] = [...this.pointers.values()];
@@ -1454,7 +1510,8 @@ export class BabylonStage implements EditableStage {
       const pose = this.markersShown().get(target.marker);
       if (!pose) return null;
       const transform = asTransform(pose);
-      return { transform, box: MARKER_BOX, places: handlePlaces(MARKER_BOX, transform, false) };
+      const places = handlePlaces(MARKER_BOX, transform, false, this.viewing(), this.reach);
+      return { transform, box: MARKER_BOX, places };
     }
     const view = this.views.get(target.object);
     if (!view) return null;
@@ -1462,7 +1519,8 @@ export class BabylonStage implements EditableStage {
     // A light has no size of its own to change.
     const light = this.timeline.isLight(target.object);
     const at = light ? { ...transform, scale: v(1, 1, 1) } : transform;
-    return { transform: at, box: view.box, places: handlePlaces(view.box, at, !light) };
+    const places = handlePlaces(view.box, at, !light, this.viewing(), this.reach);
+    return { transform: at, box: view.box, places };
   }
 
   /** A press on one of the chosen thing's handles, or on it, starts a drag. */
@@ -1491,11 +1549,18 @@ export class BabylonStage implements EditableStage {
       view,
       moved: false,
     });
-    const handle = handleAt(chosen.places, view, x, y);
-    if (handle) return begin(handle, chosen.places.ring.centre);
+    // The knob as drawn, then the thing itself, then the handles' reach, from outside the thing.
+    if (onKnob(chosen.places, view, x, y)) return begin('resize', chosen.places.ring.centre);
     const hit = this.hit(ray);
-    if (!hit || !sameTarget(hit.target, target)) return null;
-    return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    if (hit && sameTarget(hit.target, target))
+      return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    if (onSmall(chosen.box, chosen.transform, view, x, y, this.reach)) {
+      const middle = boxPoints(chosen.box, chosen.transform)[8]!;
+      const { x: dx, y: dy, z: dz } = sub(middle, ray.origin);
+      return begin('move', add(ray.origin, scale(ray.direction, Math.hypot(dx, dy, dz))));
+    }
+    const handle = handleAt(chosen.places, view, x, y, this.reach);
+    return handle && begin(handle, chosen.places.ring.centre);
   }
 
   /** A drag that has moved: the set-up follows it at once, and listeners hear of it. */
@@ -1966,6 +2031,14 @@ function readyOrGone(scene: Scene): Promise<void> {
       },
     );
   });
+}
+
+/** Waits until all of `work` has settled, or for `ms` milliseconds, whichever comes first. */
+async function settledWithin(work: readonly Promise<unknown>[], ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const long = new Promise<void>((done) => (timer = setTimeout(done, ms)));
+  await Promise.race([Promise.allSettled(work), long]);
+  clearTimeout(timer);
 }
 
 /**
