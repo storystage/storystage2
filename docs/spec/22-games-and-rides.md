@@ -1,8 +1,8 @@
 # 22 Games and rides
 
-- **Covers:** variables for the whole film, progress saved on the device, tracks, on-screen and gamepad controls, the tilt trial, and the question blocks
+- **Covers:** variables for the whole film, a score on the screen, progress saved on the device, tracks, on-screen and gamepad controls, the tilt trial, the question blocks, fair checking of typed words, and chance
 - **Work package:** WP27
-- **Owner:** S1 (this draft); S2 (27.1, 27.6), S3 (27.3), S5 (27.4), S8 (27.2, 27.5) for the sections they lead
+- **Owner:** S1 (this draft); S2 (27.1, 27.6), S3 (27.3), S5 (27.4), S8 (27.2, 27.5) for the sections they lead. S6 wrote sections 2.1, 5.1, 7.1, 7.2 and 7.3 (27 Dec 2026)
 - **Status:** first draft, 25 Dec 2026. It holds what the owner has decided and what each part must do. Each lead finishes their section, and its contract, before any code. Nothing is built until the pilot has started (0098)
 
 ## 0. Decisions this spec relies on
@@ -13,16 +13,25 @@
 - [0101](../decisions/0101-safety-in-games.md): the rule on leaderboards and rewards, and the guidance for rides.
 - [0097](../decisions/0097-scene-lengths-and-film-kind.md): films are linear or interactive.
 - [0065](../decisions/0065-pupil-work-between-lessons.md): pupil folders.
+- **The owner's choices of 27 Dec 2026,** from S6's review of what we left out of Alice (`docs/reviews/alice-api-review.md`, #1451). Five are designed here, for the bigger release:
+
+| Choice | Here | Story API release (section 1, rule 7) |
+| --- | --- | --- |
+| A. A question with a choice from a list | 7.1 | First |
+| B. Show a score on the screen | 2.1 | First |
+| C. "Is the same word as" | 7.2 | First |
+| D. Chance anywhere | 7.3 | First |
+| E. On-screen buttons for a scene's keys | 5.1 | Second |
 
 ## 1. Rules for every part
 
-1. **Games are interactive films.** In a linear film, nothing here is offered except variables and tracks.
+1. **Games are interactive films.** In a linear film, nothing here is offered except variables, tracks, chance and "is the same word as".
 2. **An export has no player.** It gives the same film every time: variables begin at their start values, and saved progress is never read.
 3. **Both editors, by keyboard alone.** Everything can be built in Blocks and in Tiles.
 4. **Every way to play has another.** Nothing needs a drag, a hold, a tilt or a gamepad.
 5. **Films already made don't change.**
 6. **`low` holds 30 frames a second** on the reference Chromebook and iPad.
-7. **Two releases of the Story API, not five** (S6), as each one moves the format, the Prompter's catalogue and S8's pins: film variables with the questions, then the rest.
+7. **Two releases of the Story API, not five** (S6), as each one moves the format, the Prompter's catalogue and S8's pins: film variables with the questions, the score on the screen, "is the same word as" and chance; then the rest, with the buttons for keys.
 
 ## 2. Variables for the whole film (27.1, S2)
 
@@ -40,6 +49,26 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - what going back to an earlier scene does. S4 suggests that the values return to what they were when that scene began; S2 suggests that they're kept, and only playing from the beginning resets them;
 - what the Screening room does when play begins part-way through. S2 suggests the start values;
 - which values the automatic check uses, as it plays each scene by itself. S2 suggests the ones that the measuring of the whole film gives, so that the check and the finished film agree.
+
+### 2.1 A score on the screen (S6's design; S5 draws it, S2 reports its changes)
+
+A film can count a score, but the viewer can't see it. One of the 20 worlds S6 counted keeps its score in 3D letters standing in the scene, which the camera can lose.
+
+- **It's a setting of a variable, not a block:** "show on the screen". It's off to start with. Scene variables and film variables both have it, in the dialog where the variable is made. So a quiz, a treasure hunt and a trail all show a score in the same way.
+- **What the viewer sees:** the variable's name and its value, in one corner, in the order the variables were made. The maker can't place it, so it never covers the captions or a scene's buttons.
+- **A film variable shows in every scene. A scene variable shows only in its own.**
+- **For a screen reader,** a change is read out politely, without interrupting. If a value changes often, as a clock does, only the latest is read, and not more than once every few seconds.
+- **It's never in a linear film or an export.** A film changed to linear keeps the setting, but doesn't show the score.
+- **It isn't in what the automatic check looks at,** as it isn't part of the story's picture.
+- **It stays on the device,** and is never compared with another player's (section 8).
+
+**In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
+
+**To settle:**
+- which corner, and how many fit on a small screen beside the captions, the strip of spec 23 and the buttons of 5.1 (S5). S6 suggests at most four in a scene;
+- how a yes or no reads: "Has the key: yes", or a tick (D, S5);
+- how many decimal places a number shows. S6 suggests two at most, and none for a whole number;
+- how a change reaches the page from the runtime's worker (S2).
 
 ## 3. Progress saved on the device (27.2, S8)
 
@@ -84,7 +113,7 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 **To settle:**
 - **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8);
 - whether a film edited since should always start again, or only when the saved progress no longer fits;
-- whether a text variable set only by the maker's own blocks counts as a choice.
+- whether a text variable set only by the maker's own blocks counts as a choice. S6 suggests that it does, by a rule that reads the program rather than the play: the variable is saved only if everything that sets it, in any scene, is a fixed word or a choice from a fixed list (7.1). It's then saved as its place in those words. One typed answer, or anything joined or worked out, and it's never saved. So a typed word can't get in by any route.
 
 ## 4. Tracks (27.3, S3)
 
@@ -118,6 +147,34 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - which touches belong to the joystick, in a scene that also uses clicks and drags;
 - who adds the same controls to the StoryStage Player (WP25), where a game shared outside school is played. No estimate counts that yet.
 
+### 5.1 Buttons for a scene's keys (S6's design; S5 builds it)
+
+Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a tablet without a keyboard, nobody can play them. Key events already say which keys they're for (spec 02, section 6a), so StoryStage can draw those keys as buttons.
+
+- **No new block, and no change to the program.** So films already made with named keys get their buttons too, and so do imported Alice worlds whose events name their keys.
+- **Which buttons:** each key named by an event in the scene, once, however many events share it.
+
+| Event | Its buttons |
+| --- | --- |
+| "When a key is pressed", with keys named | Those keys |
+| "When a key is pressed", for any key | None: it names no key |
+| "When an arrow key is pressed" | The arrows it names, or all four |
+| "Move … with the arrow keys" | All four arrows |
+| "When a number key is pressed" | The numbers it names, or all ten |
+
+- **A button is its key.** It goes in by the same way as a key press, so holding, letting go and pressing twice do just what they do on a keyboard (`heldKeyPolicy`, `multipleEventPolicy`).
+- **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key, and reachable by keyboard and screen reader.
+- **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
+- **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 14 keys, so it can't be played without a keyboard."
+- **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
+
+**What the worlds need:** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
+
+**To settle:**
+- how many fit, and how ten numbers look. "The Gate", the film of use case 9, uses the numbers 1 to 9 (S5);
+- when they show: on any touch screen, or when the viewer asks for them. A screen reader keeps some keys for itself, so S6 suggests that the viewer can always turn them on (S5);
+- whether the maker can name a button, such as "Jump" for the space key. S6 suggests not in the first version, as it would be a setting on the event.
+
 ## 6. The tilt trial (27.5, S8)
 
 It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser and in the apps.
@@ -137,11 +194,65 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - In an export and in a linear film, nobody answers. The answer is then no, empty text or 0, and the maker is told before exporting.
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
+- **Its words are the learner's.** The question, and the choices in 7.1, are words the viewer reads, so the Prompter may use only the script's words or the learner's own (spec 04, section 6.5).
 
 **To settle:**
 
 - whether the scene's clock stops while a question is open, timers and speech included. S2 suggests that it does;
-- whether these and the trails' `ask question` block (25.7, multiple choice) share one question box.
+- whether these and the trails' `ask question` block (25.7, multiple choice) share one question box. The owner has agreed to one box for all of them (27 Dec 2026), so 7.1 is written to serve both. S1 and S6 settle what a trail's stop adds.
+
+### 7.1 A choice from a list (S6's design; S2 runs it, S5 draws it)
+
+"Ask to choose" is a fifth question. Alice has none like it.
+
+- **It takes** the question's words and a list of choices, and gives back the words of the one chosen. So the maker's code reads plainly: "if the answer is equal to 'the left door'".
+- **It needs no typing.** One tap, one click or one key answers it, so it suits younger children and tablets best. It comes first in the menu, before the four that need typing or have two answers.
+- **Each choice is a button,** in the maker's order, the same size whatever its words. A screen reader hears the question, then each choice with its place: "2 of 3".
+- **When nobody answers,** in an export or a linear film, the answer is empty text. An "if" with an "else" then takes the "else".
+- **It can be saved with a player's progress,** as its place in the list, which typed words never are (section 3).
+
+**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words.
+
+**To settle:**
+- the fewest and most choices. S6 suggests 2 to 6, so that all of them fit on a small screen (S5);
+- the block's words (D).
+
+### 7.2 "Is the same word as" (S6's design; S2 runs it)
+
+A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compares words exactly. Alice has a comparison that forgives capitals, but an imported world's becomes "is equal to", and the import's report says so.
+
+- **A seventh comparison,** beside "=", for words on both sides. It gives true or false, so "not" gives its opposite.
+- **It ignores** capitals, and spaces at either end.
+- **"Is equal to" stays exact,** so no film changes.
+- **An accent counts,** and so does spelling: it never guesses what somebody meant.
+- **It works in every film,** as it only compares words.
+
+**In the program (spec 01):** `sameWord`, one more of the comparisons (`COMPARE_OPS`). Python's text view shows what it does in full, as Python has no such comparison. An imported Alice world's own comparison then becomes this one, and its line in the report goes.
+
+**To settle:** whether it also treats a curly and a straight apostrophe as the same, and several spaces together as one. S6 suggests that it does both, as a tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong (S2, D).
+
+### 7.3 Chance anywhere (S6's design; S2 runs it)
+
+A random number is a block of the scene today, so it's hard to find, and an object's own method can't use one without naming the scene.
+
+- **Chance moves to the maths menu,** in a group of its own, where it belongs to no object. It can go wherever a value of its kind can.
+
+| Value | Gives |
+| --- | --- |
+| Random whole number from {a} to {b} | A whole number, with both ends counted, as now |
+| Random number from {a} to {b} | Any number between the two |
+| One of {list} | One thing from a list: words, numbers or objects |
+
+- **The same every time where it must be.** It uses the run's own seed, as the block does now, so a rehearsal can be repeated and two exports are the same.
+- **It works in linear films,** as the block does now.
+- **Today's block keeps working** in films that have it. The menus offer the new one instead, and no film is rewritten.
+- **An imported Alice world's random numbers** come in as these, whichever object uses them.
+
+**In the program (spec 01):** a new kind of value, `random`, which says which of the three it is and holds its two ends or its list. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
+
+**To settle:**
+- what "one of" does with an empty list. S6 suggests that the program check refuses a list that's always empty, and that one emptied while playing stops the film with a message, as "item 1 of" an empty list does (S2);
+- which order the numbers are drawn in when things run together, so that every device plays the same film (S2).
 
 ## 8. Safety
 
@@ -155,13 +266,17 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 
 | Spec | Change |
 | --- | --- |
-| 01, 03 | Film variables; tracks in a scene's set-up; new versions and migrations |
-| 02 | The track block, the control events, the question blocks |
+| 01, 03 | Film variables; a variable's `shown`; `sameWord`; `random`; tracks in a scene's set-up; new versions and migrations |
+| 02 | The track block, the control events, the question blocks and `getChoiceFromUser`; chance in the maths menu |
+| 04 | Steps that decide, compare and use variables (section 6.13, #1458); the question's words are the learner's |
 | 05 | The school's switch |
-| 07 | "Carry on" and "Start again", drawing a track, the on-screen controls |
-| 08 | What an export does with variables, controls and questions |
+| 07 | "Carry on" and "Start again", drawing a track, the on-screen controls, the score, the question box, the buttons for keys |
+| 08 | What an export does with variables, controls, questions and a score |
+| 10 | Rows for the new blocks and values (S1) |
+| 14 | "Show on the screen" in the variables' dialog; the new menu entries in Blocks and Tiles |
 | 15 | Saved progress as something to check, with its threat rows |
-| 18 | Film variables from scene to scene; control events; waiting for an answer |
+| 18 | Film variables from scene to scene; control events; waiting for an answer; telling the page that a shown value has changed |
+| 19 | An imported world's questions, random numbers and comparisons of words |
 | 20 | A trail's saved stops, quiz answers and scores |
 
 ## 10. Tests
@@ -176,4 +291,10 @@ Each of these specs except 01, 05, 07 and 20 has a "planned" note now. Each lead
 | A train goes round a looped track at a steady speed with a passenger and a camera on board, and two exports of it are the same | Browser |
 | One program plays the same by keyboard, touch and gamepad | Browser |
 | All of it can be built in Blocks and in Tiles by keyboard alone | End to end |
+| A score shown on the screen follows its variable in every scene, is read out by a screen reader, and is in no export and no linear film | End to end |
+| A choice from a list is answered by touch, by keyboard and with a screen reader, and gives the same answer each way | End to end |
+| "Yes", " yes " and "YES" are the same word as "yes", and "yes" is still not equal to "Yes" | Unit |
+| A film with every kind of chance plays the same twice with one seed, and exports the same twice | Browser |
+| A film made before any of this plays, checks and exports exactly as it did | Unit |
+| A scene made with named keys is played from start to finish with its on-screen buttons, none of them held | End to end |
 | The scene holds 30 frames a second at `low` on the reference Chromebook and iPad | By hand, on the devices |
