@@ -203,6 +203,17 @@ describe('Full screen', () => {
     expect(back).toHaveBeenCalledTimes(2);
   });
 
+  it("isn't a click in the scene when the button is pressed (D's find)", async () => {
+    film();
+    await press();
+    const heard = vi.fn();
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'])
+      document.querySelector('canvas')!.addEventListener(type, heard);
+    await userEvent.click(leaveButton()!);
+    expect(filled()).toBe(false);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
   it('keeps Escape from the film, and leaves it to a dialog over the player', async () => {
     film();
     await press();
