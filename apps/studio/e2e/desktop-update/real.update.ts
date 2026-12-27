@@ -5,14 +5,14 @@ import { dirname, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { FORMAT_VERSION, readArchive } from '@storystage/production';
 // @ts-expect-error a plain script, with no types
-import { keyNumber, signedVersion } from '../../../desktop/scripts/update-manifest.mjs';
+import { keyNumber } from '../../../desktop/scripts/update-manifest.mjs';
 import { asLeft, OLDER_FILMS, readFiles, type Files } from '../olderFilm.ts';
 import * as app from './theApp.ts';
 
 // A trial only: the public app, as people have it, takes what the pilot channel really offers. No
 // debugging port: screen.ps1 uses the window as a person does.
 
-const { SETUP, FROM, WANT, UNPACKED } = process.env as Record<string, string>;
+const { SETUP, NEW_SETUP, OVER, FROM, WANT, UNPACKED } = process.env as Record<string, string>;
 const OUR_KEY = '51487f5c7be0f3d2';
 const LINE = 'Changed after the update.';
 
@@ -61,40 +61,32 @@ async function shut() {
   await expect.poll(app.openCopies, { timeout: 60_000 }).toEqual([]);
 }
 
-test(`the public ${FROM} takes the real ${WANT}, with its films`, async () => {
+const FRESH = OVER === 'fresh';
+
+test(`the finished ${WANT} installs, ${OVER}, and opens films made in ${FROM}`, async () => {
   test.setTimeout(50 * 60_000);
-  const offered = JSON.parse(readFileSync('real/latest.json', 'utf8'));
-  const { signature } = offered.platforms['windows-x86_64'];
-  expect([signedVersion(signature), keyNumber(signature)]).toEqual([WANT, OUR_KEY]);
-
-  app.run(SETUP!, ['/S']);
-  expect(app.installed()?.version).toBe(FROM);
-  const inside = readFileSync(app.installed()!.program, 'latin1');
-  const keys = [...inside.matchAll(/dW50cnVzdGVkIGNvbW1lbnQ6[A-Za-z0-9+/]+/g)].map(([k]) =>
-    keyNumber(k),
-  );
-  expect(keys).toEqual([OUR_KEY]);
-
-  const school = 'C:\\ProgramData\\StoryStage';
-  mkdirSync(school, { recursive: true });
-  writeFileSync(join(school, 'policy.properties'), 'update.channel=pilot\n');
-  for (const path of [school, join(school, 'policy.properties')])
-    app.run('icacls', [path, '/setowner', '*S-1-5-32-544']);
+  if (!FRESH) {
+    app.run(SETUP!, ['/S']);
+    expect(app.installed()?.version).toBe(FROM);
+  }
   for (const film of OLDER_FILMS) {
     mkdirSync(folder(film.key), { recursive: true });
     for (const [name, bytes] of asLeft(film)) writeFileSync(join(folder(film.key), name), bytes);
   }
   const before = hashes(app.DEVICE);
 
-  open();
-  for (const { title } of OLDER_FILMS) screen(title, 'find', ['-Within', '120']);
-  writeFileSync('real/names.txt', screen('', 'all') ?? '');
-  await expect.poll(() => app.kept()?.checked_from ?? '', { timeout: 120_000 }).not.toBe('');
-  if (WANT !== FROM)
-    await expect.poll(() => app.kept()?.finished?.version, { timeout: 20 * 60_000 }).toBe(WANT);
-  await shut();
-  await expect.poll(() => app.installed()?.version, { timeout: 10 * 60_000 }).toBe(WANT);
-  await expect.poll(app.openCopies, { timeout: 60_000 }).toEqual([]);
+  if (!FRESH) {
+    open();
+    for (const { title } of OLDER_FILMS) screen(title, 'find', ['-Within', '120']);
+    await shut();
+  }
+  app.run(NEW_SETUP!, ['/S']);
+  expect(app.installed()?.version).toBe(WANT);
+  const inside = readFileSync(app.installed()!.program, 'latin1');
+  const keys = [...inside.matchAll(/dW50cnVzdGVkIGNvbW1lbnQ6[A-Za-z0-9+/]+/g)].map(([k]) =>
+    keyNumber(k),
+  );
+  expect(keys).toEqual([OUR_KEY]);
   expect(hashes(app.DEVICE), 'the films, before the new version opens').toEqual(before);
   console.log(`Installed ${WANT}; ${before.size} files in the films' folders are as they were.`);
 

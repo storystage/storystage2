@@ -1,65 +1,71 @@
-# A trial only, never merged: the public installer takes the pilot channel's real update.
-name: Real update (trial)
+# A trial only, never merged: the finished installers of a Release run, before anything is published.
+name: Finished installers (trial)
 on:
   push:
-    branches: [s8/real-update]
+    branches: [s8/finished-check]
 permissions:
   contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  RUN: '52151322167'
+  WANT: 0.1.2
+  FROM: 0.1.1
+  SETUP_SHA: e1a79e67eeb27c2b61a5863408eb7a7bd7554cbd01efaed1801bd70d788b5ee1
+  MSI_SHA: d65733e5c9ba96fe4019228149eb154bdbec29a3a01c499314cd9066dd46d5a8
 jobs:
-  real:
-    # The .msi's own rehearsal needn't run this again.
-    if: ${{ !contains(github.event.head_commit.message, '.msi only') }}
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        over: [fresh, 0.1.1]
+    name: setup .exe (${{ matrix.over }})
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
-    env:
-      GH_TOKEN: ${{ github.token }}
-      FROM: 0.1.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - name: The public installer, and what the pilot channel offers
+      - name: The finished installers, and the public one
         run: |
-          mkdir -p old real
+          mkdir -p old real new
+          gh run download "$RUN" -n update-windows -D new
+          echo "$SETUP_SHA *$(ls new/*-setup.exe)" | sha256sum -c
+          echo "$MSI_SHA *$(ls new/*.msi)" | sha256sum -c
           gh release download "v$FROM" -p '*-setup.exe' -D old
           echo "da9c7254aff8c351f10b50ad638c8afa99de19b688301e03343070c7fdb56a70 *$(ls old/*.exe)" | sha256sum -c
-          gh release download channel-pilot -p latest.json -D real
-          want=$(node -p "JSON.parse(fs.readFileSync('real/latest.json')).version")
-          echo "The pilot channel offers $want"
-          gh release download "v$want" -p '*.msi' -D old
-          msiexec //a "$(cygpath -w "$(ls "$PWD"/old/*.msi)")" //qn "TARGETDIR=$(cygpath -w "$PWD/unpacked")"
+          msiexec //a "$(cygpath -w "$(ls "$PWD"/new/*.msi)")" //qn "TARGETDIR=$(cygpath -w "$PWD/unpacked")"
           here=$(dirname "$(find "$PWD/unpacked" -name storystage-desktop.exe)")
-          echo "UNPACKED=$(cygpath -w "$here")" >> "$GITHUB_ENV"
-          { echo "WANT=$want"; echo "SETUP=$(cygpath -w "$PWD/$(ls old/*.exe)")"; } >> "$GITHUB_ENV"
+          { echo "UNPACKED=$(cygpath -w "$here")"
+            echo "SETUP=$(cygpath -w "$PWD/$(ls old/*.exe)")"
+            echo "NEW_SETUP=$(cygpath -w "$PWD/$(ls new/*-setup.exe)")"
+            echo "OVER=${{ matrix.over }}"; } >> "$GITHUB_ENV"
       - run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts real.update.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: real-update
-          path: |
-            real/
-            apps/studio/e2e/desktop-update/test-results/
+          name: seen-${{ matrix.over }}
+          path: real/
           retention-days: 7
 
   msi:
+    name: .msi over .msi
     runs-on: windows-latest
     timeout-minutes: 30
-    env:
-      GH_TOKEN: ${{ github.token }}
-      FROM: 0.1.1
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: As a school does it, the .msi the pilot channel's version has goes over the older one
+      - name: As a school does it, the finished .msi goes over the public one
         run: |
           $ErrorActionPreference = 'Stop'
+          gh release download "v$env:FROM" -p '*.msi' -D "msi-$env:FROM"
+          gh run download $env:RUN -n update-windows -D "msi-$env:WANT"
+          if ((Get-FileHash "msi-$env:WANT/*.msi").Hash -ne $env:MSI_SHA) { throw 'Not the finished .msi' }
           function Install-Msi($version) {
-            gh release download "v$version" -p '*.msi' -D "msi-$version" --skip-existing
-            if ($LASTEXITCODE) { throw "v$version has no .msi" }
             $file = (Get-ChildItem "msi-$version/*.msi").FullName
             $ran = Start-Process msiexec -ArgumentList "/i `"$file`" /qn /norestart /l* msi-$version.log" -Wait -PassThru
             "$version ended with $($ran.ExitCode)"
@@ -72,21 +78,20 @@ jobs:
           $films = "$env:LOCALAPPDATA\org.storystage.storystage2"
           $school = 'C:\ProgramData\StoryStage'
           function Get-Kept { Get-ChildItem $films, $school -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" } }
-
-          gh release download channel-pilot -p latest.json
-          $want = (Get-Content latest.json | ConvertFrom-Json).version
           Install-Msi $env:FROM
           "Installed: $(Get-Copies)"
           New-Item -ItemType Directory -Force "$films\classes\pupils\device", $school | Out-Null
           Copy-Item -Recurse apps/studio/e2e/made-in-0.1.1/* "$films\classes\pupils\device"
           Set-Content "$school\policy.properties" "update.channel=off"
           $before = Get-Kept
-          Install-Msi $want
+          Install-Msi $env:WANT
           $copies = @(Get-Copies)
           "Installed: $copies"
-          if ($copies.Count -ne 1 -or $copies[0] -ne $want) { throw 'Not one copy of the new version' }
+          if ($copies.Count -ne 1 -or $copies[0] -ne $env:WANT) { throw 'Not one copy of the new version' }
           $app = 'C:\Program Files\StoryStage 2\storystage-desktop.exe'
-          "The app says it is $((Get-Item $app).VersionInfo.ProductVersion)"
+          $says = (Get-Item $app).VersionInfo.ProductVersion
+          "The app says it is $says"
+          if ($says -ne $env:WANT) { throw 'The app is not the new version' }
           if (Compare-Object $before (Get-Kept)) { throw 'The films or the school policy changed' }
           "$($before.Count) files of films and policy are as they were"
           $p = Start-Process $app -PassThru; Start-Sleep 15
