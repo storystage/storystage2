@@ -25,11 +25,14 @@ export function titleCard(production: Production, byline: string): TitleCard {
   };
 }
 
-/** The most names a byline offers: more wouldn't fit across the title card. */
+/** The most names a byline offers: more would take over the title card. */
 export const BYLINE_NAMES = 4;
 
-/** The longest byline offered, in characters: a credit line's row, which fits across too. */
+/** The longest byline offered, in characters: one line of the title card (`card.ts`). */
 export const BYLINE_LENGTH = 60;
+
+/** The longest byline the export dialog takes: it's always drawn whole, over up to three lines. */
+export const BYLINE_MAX = 120;
 
 /**
  * The byline a film is offered (WP11.8): the names under the first heading of the learners' own
