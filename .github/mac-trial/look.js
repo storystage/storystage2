@@ -44,6 +44,8 @@
   const first = async () => {
     await step('the storyboard', () => press('tab', /Storyboard/i));
     await step('type a logline', async () => { const e = await get('textbox', /Logline/); e.focus(); type(e, 'Typed on a Mac'); });
+    await wait(12000);
+    await step('type again', async () => { const e = await get('textbox', /Logline/); e.focus(); type(e, 'Typed last'); });
     say('QUIT NOW');
   };
   const second = async () => {
