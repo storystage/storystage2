@@ -56,8 +56,8 @@ const ITEMS = [
   item('kaykit/Flyer/owl', 'cast', 'Flyer', 0.5),
   item('kaykit/Prop/chest', 'props', 'Prop', 0.6),
   item('kaykit/Ground/forest-floor', 'backdrops', 'Ground'),
-  item('kaykit/Sky/clear-day', 'backdrops', 'Sky'),
-  item('kaykit/Sky/night', 'backdrops', 'Sky', 1.6, ['night']),
+  item('kaykit/Sky/clear-day', 'backdrops', 'Scene'),
+  item('kaykit/Sky/night', 'backdrops', 'Scene', 1.6, ['night']),
 ];
 const backstage = {
   item: (id: string) => ITEMS.find((i) => i.id === id),
@@ -227,8 +227,8 @@ describe('setting the stage from the storyboard', () => {
       item('storystage/Ground/grass', 'backdrops', 'Ground'),
       item('storystage/Ground/dark-floor', 'backdrops', 'Ground', 1.6, ['night']),
       item('storystage/Ground/forest-floor', 'backdrops', 'Ground'),
-      item('storystage/Sky/night', 'backdrops', 'Sky', 1.6, ['night']),
-      item('storystage/Sky/clear-day', 'backdrops', 'Sky', 1.6, ['day']),
+      item('storystage/Sky/night', 'backdrops', 'Scene', 1.6, ['night']),
+      item('storystage/Sky/clear-day', 'backdrops', 'Scene', 1.6, ['day']),
     ];
     const shelf = { item: (id: string) => items.find((i) => i.id === id), backdrops: items };
     const drawn = (id: string, backdrop: Record<string, string>) => {
@@ -251,6 +251,17 @@ describe('setting the stage from the storyboard', () => {
     // A dark ground doesn't show it, so a day sky still gives way to the night (S7).
     const day = { ground: 'storystage/Ground/dark-floor', sky: 'storystage/Sky/clear-day' };
     expect(drawn('night', day)).toEqual(['storystage/Sky/night']);
+    // A night drawn is the sky's to show, so a ground that's set stays (S6).
+    const grass = 'storystage/Ground/grass';
+    expect(drawn('night', { ground: grass })).toEqual(['storystage/Sky/night']);
+    // With no ground, there's a dark one to stand on.
+    expect(drawn('night', {})).toEqual(['storystage/Ground/dark-floor', 'storystage/Sky/night']);
+    // A template's own sky isn't in Backstage: it's a day one, unless its name says night.
+    expect(drawn('day', { ground: grass, sky: 'storystage/Sky/seaSurface' })).toEqual([]);
+    expect(drawn('night', { ground: grass, sky: 'storystage/Sky/seaSurfaceNight' })).toEqual([]);
+    expect(drawn('night', { ground: grass, sky: 'storystage/Sky/seaSurface' })).toEqual([
+      'storystage/Sky/night',
+    ]);
     // A different place drawn is still offered.
     expect(drawn('trees', { ground: 'storystage/Ground/grass' })).toEqual([
       'storystage/Ground/forest-floor',
@@ -384,10 +395,10 @@ describe('the backdrop from the scene’s heading', () => {
     backdrop('storystage/Ground/forestFloor', 'Ground', 'Forest floor', ['forest', 'nature']),
     backdrop('storystage/Ground/ice', 'Ground', 'Ice', ['winter']),
     backdrop('storystage/Ground/room', 'Ground', 'Room', ['home', 'school']),
-    backdrop('storystage/Sky/clearDay', 'Sky', 'Clear day', ['day']),
-    backdrop('storystage/Sky/cloudy', 'Sky', 'Cloudy', ['day']),
-    backdrop('storystage/Sky/night', 'Sky', 'Night', ['night']),
-    backdrop('storystage/Sky/sunset', 'Sky', 'Sunset', ['evening']),
+    backdrop('storystage/Sky/clearDay', 'Scene', 'Clear day', ['day']),
+    backdrop('storystage/Sky/cloudy', 'Scene', 'Cloudy', ['day']),
+    backdrop('storystage/Sky/night', 'Scene', 'Night', ['night']),
+    backdrop('storystage/Sky/sunset', 'Scene', 'Sunset', ['evening']),
   ];
   const read = (heading: string) =>
     Object.fromEntries(
@@ -400,6 +411,32 @@ describe('the backdrop from the scene’s heading', () => {
     expect(read('The woods at dusk')).toEqual({ ground: 'Forest floor', sky: 'Sunset' });
     expect(read('Kitchen, cloudy afternoon')).toEqual({ ground: 'Room', sky: 'Cloudy' });
     expect(read('Somewhere')).toEqual({});
+    // A sky is a time of day, not a word that happens to be in its description.
+    expect(read('The White House, up high')).not.toHaveProperty('sky');
+  });
+
+  it('stands a drawn night on the heading’s ground, with the night’s own light', () => {
+    const p = storyboarded([sketch('n', { item: 'backdrop/night' as BackstageId })], [], 'wide', {
+      heading: 'Ice shelf',
+    });
+    const shelf = {
+      item: (id: string) => BACKDROPS.find((i) => i.id === id),
+      backdrops: BACKDROPS,
+    };
+    const plan = storyboardPlan(p, scene, shelf);
+    expect(plan.map((x) => x.kind === 'backdrop' && [x.id, x.from])).toEqual([
+      ['storystage/Sky/night', 'sketch'],
+      ['storystage/Ground/ice', 'heading'],
+    ]);
+    const done = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!done.ok) throw new Error('refused');
+    const after = done.step.production;
+    expect(after.scenes.find((s) => s.id === scene)!.setup.backdrop).toEqual({
+      ground: 'storystage/Ground/ice',
+      sky: 'storystage/Sky/night',
+      lighting: 'storystage/Lighting/night',
+    });
+    expect(storyboardPlan(after, scene, shelf)).toEqual([]);
   });
 
   it('sets only what neither a sketch nor the stage has', () => {

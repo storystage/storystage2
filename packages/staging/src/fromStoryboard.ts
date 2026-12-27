@@ -39,9 +39,9 @@ import { newObjectType } from './models.ts';
 import {
   BACKDROP_PARTS,
   STANDARD_HEIGHT,
-  backdropPartOf,
+  partOfBackdrop,
   sceneFrames,
-  withBackdrop,
+  withChosenBackdrop,
   withCamera,
   type BackdropPart,
 } from './scene.ts';
@@ -285,11 +285,12 @@ export function headingBackdrops(
   const best = new Map<BackdropPart, { item: BackstageItem; score: number; unsaid: number }>();
   if (said.length === 0) return new Map();
   for (const item of backdrops) {
-    const part = backdropPartOf(item.class);
+    const part = partOfBackdrop(item);
     if (!part) continue;
     const name = new Set(wordsOf(item.displayName).map(stem));
     const themes = new Set(item.themes.flatMap(wordsOf).map(stem));
-    const about = new Set(wordsOf(item.description ?? '').map(stem));
+    // A sky is a time of day: "the White House" isn't Cloudy, for its white clouds.
+    const about = new Set(part === 'sky' ? [] : wordsOf(item.description ?? '').map(stem));
     let score = 0;
     for (const w of said) score += name.has(w) ? 3 : themes.has(w) ? 2 : about.has(w) ? 1 : 0;
     const unsaid = [...name].filter((w) => !said.includes(w)).length;
@@ -298,6 +299,16 @@ export function headingBackdrops(
       best.set(part, { item, score, unsaid });
   }
   return new Map([...best].map(([part, { item }]) => [part, item]));
+}
+
+/**
+ * The storyboard sketch that stands for a backdrop on the stage, or `null` if there's no telling. A
+ * template's own sky isn't in Backstage: it's a day one, unless its name says night ("marsNight").
+ */
+function sketchOf(id: string, part: BackdropPart, backstage: PlanBackstage): string | null {
+  const item = backstage.item(id);
+  if (item) return backdropSketchFor(item).id;
+  return part === 'sky' ? (/night|moon/i.test(id) ? 'backdrop/night' : 'backdrop/day') : null;
 }
 
 // The camera, for the first frame's shot.
@@ -474,51 +485,51 @@ export function storyboardPlan(
 
   // The backdrop: for each part, the first Backstage backdrop whose sketch is the one drawn. One
   // sketch stands for several ("hills" is every kind of grass), so a part whose backdrop has a
-  // drawn sketch is right already; and a sketch the stage shows already (a night sky) doesn't change
-  // a ground that's set. A dark ground doesn't show the night, though, so the sky still changes.
+  // drawn sketch is right already. "Night" stands for skies and grounds, and the sky shows it: a
+  // ground that's set stays, but a dark ground doesn't stand in for the night.
   const drawn = new Set<string>(
     first.sketches.flatMap((s) =>
       typeof s.item === 'string' && s.item.startsWith('backdrop/') ? [s.item] : [],
     ),
   );
-  const parts = new Set<BackdropPart>();
-  const shown = new Set<string>();
-  for (const part of BACKDROP_PARTS) {
-    const id = setup.backdrop[part];
-    const on = id === undefined ? undefined : backstage.item(id);
-    if (!on) continue;
-    const sketch = backdropSketchFor(on).id;
-    shown.add(sketch);
-    if (drawn.has(sketch)) parts.add(part);
-  }
-  for (const item of backstage.backdrops) {
-    const part = backdropPartOf(item.class);
-    const sketch = backdropSketchFor(item).id;
-    if (!part || parts.has(part) || !drawn.has(sketch)) continue;
-    if (part !== 'sky' && setup.backdrop[part] !== undefined && shown.has(sketch)) continue;
-    parts.add(part);
-    if (setup.backdrop[part] === item.id) continue;
-    plan.push({
-      kind: 'backdrop',
-      key: `backdrop:${part}`,
-      name: item.displayName,
-      part,
-      id: item.id as BackstageId,
-      from: 'sketch',
-    });
-  }
-  // Then the heading, for a part that neither the sketches nor the stage has.
   const heading = p.storyboard.cards.find((c) => c.id === scene)?.heading ?? '';
-  for (const [part, item] of headingBackdrops(heading, backstage.backdrops))
-    if (!parts.has(part) && setup.backdrop[part] === undefined)
+  const said = headingBackdrops(heading, backstage.backdrops);
+  /** The sketches the sky shows, or will. */
+  const inSky = new Set<string>();
+  // The sky first, as the ground depends on it.
+  const chosen = new Map<BackdropPart, { item: BackstageItem; from: 'sketch' | 'heading' }>();
+  for (const part of ['sky', 'ground', 'lighting'] as const) {
+    const id = setup.backdrop[part];
+    const now = id === undefined ? null : sketchOf(id, part, backstage);
+    if (now !== null && part === 'sky') inSky.add(now);
+    if (now !== null && drawn.has(now)) continue;
+    const item = backstage.backdrops.find((i) => {
+      const sketch = backdropSketchFor(i).id;
+      if (partOfBackdrop(i) !== part || !drawn.has(sketch)) return false;
+      return part === 'sky' || !inSky.has(sketch) || (id === undefined && !said.has(part));
+    });
+    if (item) {
+      if (part === 'sky') inSky.add(backdropSketchFor(item).id);
+      if (id !== item.id) chosen.set(part, { item, from: 'sketch' });
+      continue;
+    }
+    // Then the heading, for a part that neither the sketches nor the stage has.
+    const like = said.get(part);
+    if (like && id === undefined) chosen.set(part, { item: like, from: 'heading' });
+  }
+  for (const from of ['sketch', 'heading'] as const)
+    for (const part of BACKDROP_PARTS) {
+      const choice = chosen.get(part);
+      if (choice?.from !== from) continue;
       plan.push({
         kind: 'backdrop',
         key: `backdrop:${part}`,
-        name: item.displayName,
+        name: choice.item.displayName,
         part,
-        id: item.id as BackstageId,
-        from: 'heading',
+        id: choice.item.id as BackstageId,
+        from,
       });
+    }
 
   if (moved)
     plan.push({
@@ -548,7 +559,7 @@ export function placeFromStoryboard(
   let inverses: SceneStep['inverses'][number][] = [];
   for (const place of plan) {
     if (place.kind === 'backdrop') {
-      now = withBackdrop(now, scene, place.part, place.id);
+      now = withChosenBackdrop(now, scene, place.part, place.id);
       continue;
     }
     if (place.kind === 'camera') {
