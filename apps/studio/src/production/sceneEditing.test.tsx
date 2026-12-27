@@ -9,6 +9,7 @@ import { FakeStage } from '@storystage/stage/testing';
 import { CAMERA, STORY_LIBRARY, type ObjectId, type Transform } from '@storystage/story-api';
 import { classFor } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
+import { useState } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,7 +76,10 @@ async function stage(
     serve(worker, STORY_LIBRARY, timers);
     return { port: main, terminate: () => {} };
   };
+  let goTo: (scene: Production['scenes'][number]['id']) => void = () => {};
   function View() {
+    const [scene, setScene] = useState(production.scenes[0]!.id);
+    goTo = setScene;
     const studio = useStudio(production);
     latest = studio;
     const p = studio.production;
@@ -83,7 +87,7 @@ async function stage(
       <ThemeRoot>
         <ProductionStage
           production={p}
-          scene={p.scenes[0]!.id}
+          scene={scene}
           host={host}
           onGoToStoryboard={() => {}}
           announcement=""
@@ -100,7 +104,12 @@ async function stage(
   await loading?.();
   // The set-up has been shown once In this shot says something.
   await screen.findByText(/^In this shot:/, {}, { timeout: 5_000 });
-  return { fake: () => fake!, studio: () => latest!, onAnnounce };
+  return {
+    fake: () => fake!,
+    studio: () => latest!,
+    onAnnounce,
+    goTo: (i: number) => goTo(production.scenes[i]!.id),
+  };
 }
 
 const setupOf = (studio: Studio) => studio.production.scenes[0]!.setup;
@@ -152,6 +161,74 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(look().disabled).toBe(false);
     expect(button('Zoom in').disabled).toBe(false);
     expect(button('Add a marker here').disabled).toBe(false);
+  });
+
+  // The stage still had the last scene's view, and put a marker there in the new one (S1, 27 Dec).
+  it('leaves the view’s buttons off as another scene comes, until it’s on the stage', async () => {
+    let arrive = () => {};
+    let held: Promise<void> = Promise.resolve();
+    const { studio, goTo } = await stage(example, { ...models, prepare: () => held });
+    const add = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Add a marker here' });
+    const look = () => screen.getByRole<HTMLInputElement>('radio', { name: 'Look around' });
+    expect(add().disabled).toBe(false);
+    held = new Promise<void>((resolve) => (arrive = resolve));
+    act(() => goTo(1));
+    expect(add().disabled).toBe(true);
+    expect(look().disabled).toBe(true);
+    await userEvent.setup().click(add());
+    // React Aria clicks for itself 80 ms after a press that no click followed, as on a button
+    // that's off: before the scene arrives here, or it would count as a press on the button once on.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(studio().production.scenes[1]!.setup.markers).toEqual(example.scenes[1]!.setup.markers);
+    arrive();
+    await waitFor(() => expect(add().disabled).toBe(false));
+    // A change to the scene that's shown doesn't take them away while it's drawn again.
+    held = new Promise<void>(() => {});
+    await userEvent.setup().click(add());
+    expect(studio().production.scenes[1]!.setup.markers).toHaveLength(
+      example.scenes[1]!.setup.markers.length + 1,
+    );
+    expect(add().disabled).toBe(false);
+  });
+
+  // A slow scene left behind was drawn under the one the learner had gone to (S1, 27 Dec).
+  it('leaves a scene that arrives late off the stage once the learner has gone to another', async () => {
+    let arrive = () => {};
+    let held: Promise<void> = Promise.resolve();
+    const { fake, goTo } = await stage(example, { ...models, prepare: () => held });
+    const add = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Add a marker here' });
+    const load = vi.spyOn(fake(), 'load');
+    held = new Promise<void>((resolve) => (arrive = resolve));
+    act(() => goTo(1));
+    held = Promise.resolve();
+    act(() => goTo(0));
+    await waitFor(() => expect(add().disabled).toBe(false));
+    expect(load.mock.calls.map(([setup]) => setup)).toEqual([example.scenes[0]!.setup]);
+    await act(async () => {
+      arrive();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(load.mock.calls.map(([setup]) => setup)).toEqual([example.scenes[0]!.setup]);
+    expect(screen.getByText('In this shot: penguin, fox')).toBeTruthy();
+    expect(add().disabled).toBe(false);
+  });
+
+  it('says nothing about a scene that fails to load once the learner has gone to another', async () => {
+    let fail: (problem: Error) => void = () => {};
+    let held: Promise<void> = Promise.resolve();
+    const { goTo } = await stage(example, { ...models, prepare: () => held });
+    held = new Promise<void>((_, reject) => (fail = reject));
+    act(() => goTo(1));
+    held = Promise.resolve();
+    act(() => goTo(0));
+    await screen.findByText('In this shot: penguin, fox');
+    await act(async () => {
+      fail(new Error('gone'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(
+      screen.queryByText('The scene’s set-up couldn’t be shown. Try choosing the scene again.'),
+    ).toBeNull();
   });
 
   it('adds a model from Backstage as of the class the learner made for it (0074)', async () => {

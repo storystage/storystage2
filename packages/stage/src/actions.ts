@@ -204,6 +204,8 @@ export interface World {
   hug(state: unknown, object: ObjectId, target: Target, t: Micros): Hug | null;
   /** How big a character's hand is, at scale 1. Nothing if its model can't say. */
   handSize(object: ObjectId, hand: Hand): HandSize;
+  /** An object's place among those of the scene that can walk, in the set-up's order, from 0. */
+  mover(object: ObjectId): number;
 }
 
 export type Action =
@@ -223,6 +225,13 @@ export type Action =
       /** A humanoid's walk and run from the shared library, by its way of going (`WAYS`). */
       clips: { readonly walk: string; readonly run: string };
       body: boolean;
+      /**
+       * How far into a walk's steps it begins, from 0 to 0.5, by its place among those that can walk:
+       * several who set off together aren't in step (S4, 27 Dec).
+       */
+      ownStep: number;
+      /** How long a clip is, in seconds, to begin part-way through it. */
+      lengths: { readonly walk: number; readonly run: number };
       /**
        * An animal's own clips, as it isn't a humanoid; null if it has none. A clip with a speed
        * keeps pace with the ground covered; one without plays at its own pace.
@@ -555,6 +564,9 @@ function walkAction(
   const flight =
     wings && here.position.y - world.ground() > wings.legLength * height ? wings : null;
   const ownWalk = body ? null : world.gait(object, 'walk');
+  const ownRun = body ? null : world.gait(object, 'run');
+  const length = (clip: string) =>
+    (body ? humanClip(world, object, clip)?.duration : world.ownClip(object, clip)) ?? 0;
   const coded = body || ownWalk ? null : world.coded(object);
   const stride = (gait: 'walk' | 'run') => {
     const s = coded && codedStride(coded, gait);
@@ -573,14 +585,19 @@ function walkAction(
     gait,
     clips: { walk: how.walk, run: how.run },
     body: body !== null,
-    own: ownWalk ? { walk: ownWalk, run: world.gait(object, 'run') } : null,
+    ownStep: ownStep(world.mover(object)),
+    lengths: {
+      walk: length(ownWalk?.clip ?? how.walk),
+      run: length((ownRun ?? ownWalk)?.clip ?? how.run),
+    },
+    own: ownWalk ? { walk: ownWalk, run: ownRun } : null,
     hop: hopSize(world, state, object, body, height),
     coded: coded
       ? {
           gait: coded,
           walkStride: stride('walk'),
           runStride: stride('run'),
-          ownRun: world.gait(object, 'run'),
+          ownRun,
         }
       : null,
     height,
@@ -995,16 +1012,16 @@ export function applyAction(
           return;
         }
         if (a.own) {
-          ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a.height);
+          ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a);
           return;
         }
         if (a.coded) {
-          codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a.height);
+          codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a);
           return;
         }
         body.layers.push({
           clip: a.clips.walk,
-          time: d / a.walkSpeed,
+          time: a.ownStep * a.lengths.walk + d / a.walkSpeed,
           weight: moving * (1 - run),
           whole: true,
           own: false,
@@ -1012,7 +1029,7 @@ export function applyAction(
         if (run > 0)
           body.layers.push({
             clip: a.clips.run,
-            time: d / a.runSpeed,
+            time: a.ownStep * a.lengths.run + d / a.runSpeed,
             weight: moving * run,
             whole: true,
             own: false,
@@ -1197,6 +1214,17 @@ export const WAYS: Readonly<
 const wayOf = (c: { readonly way?: Way }): Way => c.way ?? 'usual';
 
 /**
+ * How far through a step somebody begins, from 0 to 0.5, by their place among those in the scene who
+ * can walk. Half a step on, the other foot is forward, which looks the same from the side, so
+ * they're shared over half of one. Each lands as far as it can from those before, by the golden
+ * ratio: chance, by their ids, put two of any four together more often than not (S4, 27 Dec 2026). The
+ * first begins at 0, as everybody did, so a film with one walker looks as it did.
+ */
+export const ownStep = (place: number): number => (place * 0.309017) % 0.5;
+
+type Stepping = Pick<Extract<Action, { kind: 'walk' }>, 'height' | 'ownStep' | 'lengths'>;
+
+/**
  * An animal's own walk, and run, at a moment of a walk: a clip with a speed keeps pace with the
  * ground covered (`d` metres), one without plays at its own pace. Without a run of its own it
  * runs with its walk, which then keeps pace with the faster ground.
@@ -1205,18 +1233,19 @@ function ownGaitLayers(
   layers: Layer[],
   own: { walk: Gait; run: Gait | null },
   at: { d: number; elapsed: number; run: number; moving: number },
-  height: number,
+  { height, ownStep, lengths }: Stepping,
 ): void {
   // By the clip's own pace, so the feet stay planted however fast the animal goes.
-  const time = (gait: Gait) => (gait.speed ? at.d / (gait.speed * height) : at.elapsed);
+  const time = (gait: Gait, of: 'walk' | 'run') =>
+    ownStep * lengths[of] + (gait.speed ? at.d / (gait.speed * height) : at.elapsed);
   const layer = (gait: Gait, time: number, weight: number) =>
     layers.push({ clip: gait.clip, time, weight, whole: true, own: true });
   if (!own.run) {
-    layer(own.walk, time(own.walk), at.moving);
+    layer(own.walk, time(own.walk, 'walk'), at.moving);
     return;
   }
-  layer(own.walk, time(own.walk), at.moving * (1 - at.run));
-  if (at.run > 0) layer(own.run, time(own.run), at.moving * at.run);
+  layer(own.walk, time(own.walk, 'walk'), at.moving * (1 - at.run));
+  if (at.run > 0) layer(own.run, time(own.run, 'run'), at.moving * at.run);
 }
 
 /**
@@ -1232,9 +1261,10 @@ function codedLayers(
     ownRun: Gait | null;
   },
   at: { d: number; elapsed: number; run: number; moving: number },
-  height: number,
+  { height, ownStep, lengths }: Stepping,
 ): void {
-  const cycles = (stride: number | null) => (stride ? at.d / stride : at.elapsed * coded.gait.beat);
+  const cycles = (stride: number | null) =>
+    ownStep + (stride ? at.d / stride : at.elapsed * coded.gait.beat);
   const layer = (moving: 'walk' | 'run', time: number, weight: number) =>
     layers.push({ clip: moving, time, weight, whole: true, own: false, coded: true });
   layer('walk', cycles(coded.walkStride), at.moving * (1 - at.run));
@@ -1245,7 +1275,7 @@ function codedLayers(
   if (own)
     layers.push({
       clip: own.clip,
-      time: own.speed ? at.d / (own.speed * height) : at.elapsed,
+      time: ownStep * lengths.run + (own.speed ? at.d / (own.speed * height) : at.elapsed),
       weight: at.moving * at.run,
       whole: true,
       own: true,

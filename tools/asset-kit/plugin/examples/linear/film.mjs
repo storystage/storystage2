@@ -91,6 +91,7 @@ export default {
                 s.sound('freesound/Effect/fireball-whoosh'),
                 s.light('fireLight', { brightness: 0.7, seconds: 0.5 }),
                 s.show('flames', 0.6, 1),
+                s.colours('warm', 1),
                 s.effect('log3', 'embers', { size: 0.6, seconds: 2 }),
                 s.face('Nan', 'happy'),
                 s.face('Juno', 'surprised'),
@@ -100,7 +101,6 @@ export default {
         },
         1.6: (s) => {
           s.camera({ push: -1.8, crane: 0.8 });
-          s.now(s.colours('warm', 1.5));
           return [
             s.light('fireLight', { brightness: 1, reach: 20, seconds: 1 }),
             s.show('flames', 1, 0.8),

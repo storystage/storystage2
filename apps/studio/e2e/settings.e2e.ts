@@ -144,6 +144,12 @@ test('the teacher imports a model through the real worker, and it joins the clas
   await page.getByRole('button', { name: 'Add a scene' }).click();
   await page.getByRole('tab', { name: /Production stage/ }).click();
   await page.getByRole('button', { name: 'Props', exact: true }).click();
+  // With its own picture, before any film uses it (it was a plain icon until then).
+  const picture = page.getByRole('row', { name: 'Wooden crate' }).locator('img');
+  await expect(picture).toHaveAttribute('src', /^blob:/);
+  await expect
+    .poll(() => picture.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   const add = page.getByRole('button', { name: 'Add Wooden crate to the scene' });
   await add.click();
   const objects = page.getByRole('listbox', { name: 'Objects in this scene' });

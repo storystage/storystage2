@@ -182,6 +182,8 @@ export default function SceneView(props: SceneViewProps) {
   });
   // Counts each time the set-up has been shown, so what asks the stage about it asks again.
   const [shown, setShown] = useState(0);
+  // The scene it was last shown for: while another loads, the stage still has this one.
+  const [shownScene, setShownScene] = useState<SceneId | null>(null);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -260,16 +262,21 @@ export default function SceneView(props: SceneViewProps) {
       );
     slot.set(rehearsal);
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
+    // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
+    let gone = false;
     void models
       .prepare(setup ? setupModels(setup) : [])
-      .then(() => rehearsal.showSetup())
+      .then(() => (gone ? undefined : rehearsal.showSetup()))
       .then(() => {
+        if (gone) return;
         setShown((n) => n + 1);
+        setShownScene(scene);
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
       })
       .catch((e: unknown) => {
+        if (gone) return;
         logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
       });
@@ -280,6 +287,7 @@ export default function SceneView(props: SceneViewProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => {
+      gone = true;
       changed.current = { scene, running: rehearsal.active, production };
       cancelAnimationFrame(frame);
       if (slot.get() === rehearsal) slot.set(null);
@@ -418,7 +426,7 @@ export default function SceneView(props: SceneViewProps) {
   };
   const running = state.status === 'playing' || state.status === 'paused';
   // The stage is there before its set-up is: until then there's no camera to look with or move.
-  const ready = editable !== null && shown > 0;
+  const ready = editable !== null && shownScene === scene;
   const unavailable = props.unavailable ?? (stage ? null : words.t('production.sceneView.loading'));
 
   return (

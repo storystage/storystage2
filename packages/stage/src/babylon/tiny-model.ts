@@ -96,6 +96,7 @@ export function tinySkeletonUrl(
     cutOut = false,
     twoSided = false,
     seeThrough = false,
+    meshName,
   }: {
     clips?: readonly TinyClip[];
     /**
@@ -114,6 +115,8 @@ export function tinySkeletonUrl(
     twoSided?: boolean;
     /** Whether it's blended over what's behind it, glTF's `alphaMode: 'BLEND'`. */
     seeThrough?: boolean;
+    /** The mesh's name. It then comes before the bones, as the horse's tail does. */
+    meshName?: string;
   } = {},
 ): string {
   const bones = skeleton.map((b) => b.name);
@@ -152,12 +155,12 @@ export function tinySkeletonUrl(
     };
   });
   const tops = skeleton.flatMap((b, i) => (b.parent === undefined ? [i] : []));
-  nodes.push({ name: 'Body', mesh: 0, skin: 0 });
+  nodes.push({ name: meshName ?? 'Body', mesh: 0, skin: 0 });
   const json = {
     asset: { version: '2.0' },
     ...(extensions ? { extensions } : {}),
     scene: 0,
-    scenes: [{ nodes: [...tops, bones.length] }],
+    scenes: [{ nodes: meshName ? [bones.length, ...tops] : [...tops, bones.length] }],
     nodes,
     meshes: [
       {
