@@ -1280,7 +1280,7 @@
   "about.title": "About StoryStage",
   "about.dedication": "Dedicated to my daughter Sigfrieda “Ziggy” Dakers who was my inspiration for building StoryStage, and collaborator in testing, as well as Randy Pausch and the Alice team for providing the foundations",
   "about.version": "Version {version}",
-  "about.browser": "The browser version",
+  "about.browser": "The browser version, {version}",
   "about.help": "StoryStage’s models, music, sound effects and voices were made by many people. The credits say who made each one, how we’re allowed to use it and where it came from.",
   "about.alice": "The models from Alice 3 are by the Alice Project at Carnegie Mellon University (alice.org), and are used with permission. StoryStage isn’t part of the Alice Project, or endorsed by it.",
   "about.credits": "Credits…",

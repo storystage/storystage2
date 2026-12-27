@@ -86,7 +86,7 @@ Work in the browser version is kept in the browser on that device until it's sav
 
 - **Install through device management:** your usual tools (for example Microsoft Intune, Jamf or the Google Admin console) can push the apps to class devices and set the school lock. [The school lock](set-up.md#the-school-lock)
 - **Chromebooks:** if your school blocks Android apps, use the browser version; it needs nothing installed.
-- **A Mac app** comes if schools ask for one. Until then, use the browser version on a Mac.
+- **A Mac app** is planned. For now, use the browser version on a Mac.
 - **Updates:** on a computer where the Windows app was installed with the setup .exe, someone chooses when to update, unless the school lock says otherwise. The app installed with the MSI never updates itself: push new versions with your own tools. [How updates work, for IT staff](it-requirements.md#updates). The iPad and Chromebook apps update through the App Store and Google Play.
 
 ## Older versions

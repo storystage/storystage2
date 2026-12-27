@@ -886,6 +886,46 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
   await expect(view.locator('canvas')).toBeInViewport({ ratio: 1 });
 });
 
+// Blockly lets go of the chosen block as focus leaves it for the button, so this said "Choose a
+// block in the code first" to anyone who had (27 Dec 2026).
+for (const how of ['mouse', 'keyboard'] as const)
+  test(`Rehearse to here stops at the block chosen in Blocks, by ${how} (07-ux 7.4)`, async ({
+    page,
+  }) => {
+    await openCode(page);
+    const view = page.getByRole('region', { name: 'Scene view' });
+    const toHere = view.getByRole('button', { name: 'Rehearse to here' });
+    await expect(toHere).toBeEnabled();
+    const chosen = main.body[0]!.id;
+    await block(page, chosen).click({ position: { x: 8, y: 8 } });
+    if (how === 'mouse') await toHere.click();
+    else await toHere.press('Enter');
+    await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(view.getByText(/^Choose a block in the code first/)).toHaveCount(0);
+    const marked = page.locator('.pr-workspace .ss-highlight-rehearse');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute('data-id', chosen);
+    await view.getByRole('button', { name: 'Stop' }).click();
+
+    // Nothing is chosen once the empty part of the code is pressed.
+    const empty = page.locator('.pr-workspace .blocklyMainBackground');
+    const { width } = (await empty.boundingBox())!;
+    await empty.click({ position: { x: width - 40, y: 40 } });
+    await toHere.click();
+    await expect(view.getByText(/^Choose a block in the code first/)).toBeVisible();
+  });
+
+test('Rehearse to here stops at the statement chosen in Tiles (07-ux 7.4)', async ({ page }) => {
+  await openCode(page);
+  await page.locator('.pr-editor-switch .ss-segment', { hasText: 'Tiles' }).click();
+  await page.getByRole('button', { name: 'Show me Tiles' }).click();
+  await page.locator('.pr-tiles [data-statement]').first().focus();
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse to here' }).click();
+  await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(page.locator('.pr-tiles .tl-hl-rehearse')).toHaveCount(1);
+});
+
 test('Rehearse pauses, plays on at half speed and starts again (07-ux 7.4)', async ({ page }) => {
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });

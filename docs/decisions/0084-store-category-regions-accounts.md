@@ -4,6 +4,7 @@
 - **Decided:** 4 Dec 2026, by the owner, by card in session D
 - **Source:** drafting the store listings (15.5, `docs/store-listings.md`, #993). Both stores' rules were checked on their own pages on 4 Dec 2026.
 - **Changes:** decision 0043 (the UK and US stores), for the launch
+- **Changed on 27 Dec 2026 ([0105](0105-release-plan-of-27-december.md)):** Google Play opens to everyone with the bigger release, and the iPad app and the Microsoft Store come in 1.1. The Windows app has been on the website since 27 Dec 2026
 
 ## Decision
 

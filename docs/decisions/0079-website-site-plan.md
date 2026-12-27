@@ -38,7 +38,7 @@
 - **The workplan's WP19** gets the site build (19.9), the policy pages (19.10), the mailing list (19.11) and the Screening room playlist (19.12). Its 19.1 page list now follows the site plan.
 - **`website/README.md`:** its rules change for analytics (point 4) and sign-ups (point 3), and it gains the menu and the fixed addresses (point 2).
 - **The privacy notice and the DPIA** add the mailing-list service, the cookieless analytics, and the playlist (point 5): what the project holds when someone sends a link, and how a film comes off the playlist on request.
-- **Honest labels on the site:** films are in the first release. Export for MapMap comes sooner than the rest of projection mapping, in the first update after the release candidate (0078), though the site plan labels it release 1.1. AR and the rest of projection mapping come in release 1.1.
+- **Honest labels on the site:** films are in the first release. AR comes in release 1.1, and projection mapping in 1.2, Export for MapMap first (0105, which changed 0078). Since 27 Dec 2026 the site says "next" and "later", with no release numbers.
 - **The legal line in the footer** (who provides StoryStage, and a registered office if it's a company) waited for the decision on who releases StoryStage. **Updated by 0080 (2 Dec 2026):** it is "StoryStage is a not-for-profit initiative of Sensonido Limited. Company registered in England number: 03929456. Registered office: 73 Redesdale Gardens, Isleworth, TW7 5JE."
 - **The strapline** "Picture it. Code it. Screen it." joins the trade mark clearance (17.6) before launch.
 

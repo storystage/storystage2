@@ -1,6 +1,6 @@
 # 0087 AR trails: printed markers first, then GPS zones
 
-- **Status:** settled
+- **Status:** settled. Planned for release 1.3, not 2, since 27 Dec 2026 ([0105](0105-release-plan-of-27-december.md))
 - **Decided:** 13 Dec 2026, by the owner
 - **Source:** the owner's planning chat in Claude, 13 Dec 2026, handed to S1 as a change set (`trails-WP25-handover.md`, in the owner's working folder, not the repository)
 
