@@ -1,0 +1,859 @@
+{
+  "id": "markers-02",
+  "source": "recorded",
+  "note": "Live run of markers-02, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiSUVnGMocQBhNTQ2FsQQ",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 1535,
+              "cache_read_input_tokens": 35118,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 1535,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 8,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQS3wUKEAgkGAI4AUIIdGhpbmtpbmcSDNPBIDnZifD3JA21dxoM1Ky8pyLc4iavf6gOIjAzIGyRy7qsTlrykDos7/i20kgxeiC2Wbjx6e68dR0yhyNGnjZ5WUD9PLm8vXChT2Mq/ATf2W2e9IW3tEM2+TgBj9Vh5m7MasVVg/w0bkrVxD6ffBZcLLuJ965Z9vrCbYUjQJkni3DLFT878VO6k28/dHYB188mA/MC3AofWOl5F1y/ngYhu3M9xfSH9STDqlt2MNy9oEj08Ym7VivSmicn/vA+94/lu6K7W8LASJFejamBwTGvRkvZvbBTM4Ir6AcdFpVJXFrDB1BgY3RfGP3ews2xexDyV1rMXcM/WiEJabVoVdTOgud3rGmfxHWXzCqJVdCU1SEbg/Lw6rpbKISfb2/DfSMS9VJIw9zHMz6CWIBXoYgMz8I2nWbuN19stHmFl7BiTGdD2ssHMQZimvko5umKNUmteh8TyUZ69gILWufjqx0TV8qnH7NFRR6s+rjcVkzEeh41Bmhtq0Vq2ik9e1M53fIHxtJEHh0CCMWILA4a3F4VzRfDcHQK9L5naV/qoLqL3kl1WHnWpRaNcpSg9E2IlRhacOMuLNTyGx+RJqScsMAbZ9hX664Fu4QXmfC/Dyng709MXkEhBAow+UEnu5BHsdbORPV/DJyeQrRlOvQGJmOSZUNEuAaL0nY9eUAllHEKY8EyroS2y3zRWbRXItILx+YSRn0PthC1/crOBvbv5IgH/FidqpNK3YtchTIKpbnNEadPIBdT0HboREpVxTKEdnSQJab0+ddQoOiO3lPfnoRr2R8y9nwfVF/K4WEs0T/3lJYHas+KeDnxhO+z04INr8iwF9XP8Dq5QkyaNyMY9MWQoJ2LzBAu03ujGcEvFwL/0qXFrWJ9dzMJ2huT+yFv6SUzyGqN90M60yTjMnEkuSs/DU1pgN3b2gVzMsw0fpEOOMFFoahE7fjzl4EYAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01FxgsgqhpYdLu3Nmt8EToJ2",
+            "name": "propose_plan",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"steps\": [{\"words"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"The penguin walks"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " to mar"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ker1.\",\"kind\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "do\",\"actor\":\"pengu"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "in\",\"action\":\"walkT"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "o\",\"target\":\"marker1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\",\"details\":[],\"line\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"\",\"sketch\":\"\",\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "together\":false,\"repeat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":1,\"hol"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ds\":0,\"why\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "Walking keeps the pen"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "guin on the ground, even"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " though the marker is up"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the air.\"}]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 1535,
+            "cache_read_input_tokens": 35118,
+            "output_tokens": 202,
+            "output_tokens_details": {
+              "thinking_tokens": 41
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 202,
+                "cache_read_input_tokens": 35118,
+                "cache_creation_input_tokens": 1535,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 1535,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiSUVxEtWC25TLf2yTye3",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 266,
+              "cache_read_input_tokens": 36653,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 266,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 73,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "I've made a one-step pl"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "an: the penguin walks"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " over"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " to marker1."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " Marker1 is up"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " the air, but wal"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "king keeps the penguin"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " on the ground. You can change"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " the plan if"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " you like. When it"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " loo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ks right, press Build these ste"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ps."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 266,
+            "cache_read_input_tokens": 36653,
+            "output_tokens": 73,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 73,
+                "cache_read_input_tokens": 36653,
+                "cache_creation_input_tokens": 266,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 266,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiSUW5Ea4UJABNokzLQHj",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 4,
+              "cache_creation_input_tokens": 520,
+              "cache_read_input_tokens": 36919,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 520,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 8,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQS/wYKEAgkGAI4AUIIdGhpbmtpbmcSDMv8tBC9CG7AdL0tYBoM5MXTFrG50/2oURqqIjCV5KTLO0uBqDRAdYyTeTxnNzUkrLmQHry4PL5ZDrKj3NzL/RKkQIrc72ARQsxVT3QqnAZXqe5S7Hpbrtgxg1WLDimLHuBlLzPdNVHnWgjAloYTlWbmWB3wOJzt1T1c6fTuchGmnGPBZB+yA9aXeMTPfVKnuRTfUKkP6qRzYCSACZbBQQOe8GAYrFUahLb7P/yYS5CjJ5TMe9jn7NyvYsIS5vPp4iGINLlY586KMh2Kf6mR7oKVqQkGLYNZ5Ch3GlGELK4uT9+JCPSzJRzwzNpoA8ALrnrMIRD2EuIYybzU/7hECknRgSxtp2EGo0pywzERqYw6Y+2Te68vd+Gdkvd8VUyVACGEk2cw3s8FTpZXxW2xW0hYimZhhMfv6x6N1gVDQaOFObwm3qxdgHqH6DJCNNHirPN1EwoNW1pOtHXicxI+HexRIrp7JrQ35LVF/og5NVy8VoPO20Jr33iCqdB9DNoFVwgCeRvmCb0i6NxOPH/jOBF+6jBI4aXQ6r16lu3hNOROzwzu4aGCszsXvqIW7dKKlqTmAwNiz8ddXiF215w4tyMWelQNCRU3D16S5tiSpm3dzysuTxLojlpf20Zzo8PEvUd69j0jJzeSuqPCWAMDxXQPaakxD1gPCWdHzFvL/jJp5wF71h+1skp7+4YKKEm5AYoEGWZXGCfeqnk7SO1PUkQPzmJJDIm4KJFMLcgKPyKsxCJj9/lOkLcPyQPhdMQR0u7kZiGb6p5odMahQWf83dGfgKkxIS0ZEhh06ri9X+z35PaFuigVdyQBm5apfrkBdgbjF5vb6tGJB41R9Ub6m18g6zTxtpoqzVZOv83Y/q9yk1/7oWkz54riOtYZ8pD3EP4Q8/P4mEc56aql0kHQDSK7o/MhVw2QulgLsBdtCmRU/zN3tvgCqEDGnoZJ4pcBD6fzgkw4SjmWCigbsd0Ofr0L0WLPUQ7OsHbJs8J+auRxa+G364BQzg1xyLXIQxxinJ1z7VSgy9chJy76F71FQcPZtldYpWCehZsubYlVc1O3D6p9wbWNGu8elcPMY2Fbi3TQ8bPVKFyGKO5BG2iKMsgVzMS822+I5OynF1t47/mD92WvA7mPezlnU3h0Qdo5a+Cs7ELW87xMREAoGAE="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01WbucLCf1ECGHudHeNWYfzV",
+            "name": "insert_statement",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"method\": \"myF"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "irstMethod"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"position\": \"0"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"target\": \"pengu"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "in"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"procedure\": \"wal"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "kTo"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"arguments\": [{\"name\": \"target"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"value\": \"marker1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"}]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"narration\": \"The penguin walks across"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the gr"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ass to marker1."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"plan_step\": 1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 4,
+            "cache_creation_input_tokens": 520,
+            "cache_read_input_tokens": 36919,
+            "output_tokens": 281,
+            "output_tokens_details": {
+              "thinking_tokens": 55
+            },
+            "iterations": [
+              {
+                "input_tokens": 4,
+                "output_tokens": 281,
+                "cache_read_input_tokens": 36919,
+                "cache_creation_input_tokens": 520,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 520,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiSUWH5xSaTzN7BiSuG14",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 328,
+              "cache_read_input_tokens": 37439,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 328,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 47,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Your penguin now walks over"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " to marker1 when the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " scene starts,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " and it stays on the "
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ground the whole way."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " Press play to wat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ch it wa"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ddle."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 328,
+            "cache_read_input_tokens": 37439,
+            "output_tokens": 47,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 47,
+                "cache_read_input_tokens": 37439,
+                "cache_creation_input_tokens": 328,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 328,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

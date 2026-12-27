@@ -13,6 +13,7 @@ import type { HostInterface } from '@storystage/host';
 import type { SelfTestRuntime } from '@storystage/selftest';
 import { Button } from '@storystage/ui';
 import { useRef, useState } from 'react';
+import { BROWSER_VERSION } from '../browserVersion.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { words } from '../strings.ts';
@@ -103,6 +104,7 @@ export function ReportProblemCard({
         text: problemReport({
           when,
           version: host.version,
+          browserVersion: BROWSER_VERSION,
           environment: environment(),
           policy: host.policy,
           selftest: selftest.text,

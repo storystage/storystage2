@@ -7,6 +7,13 @@ import type { BackstageItem, BackstageManifest } from '@storystage/backstage';
 import { BACKDROP_TEMPLATES, GROUND_TYPES, PICTURE_SKY_TYPES } from '@storystage/stage';
 import type { StoryClass } from '@storystage/story-api';
 
+/**
+ * The words that bend a joint `forward`, tilt it to its owner's right and turn it to its left:
+ * 1 "turn forward", 2 "turn left", 3 "roll right", and minus for the opposite word.
+ */
+export type Words = readonly [forward: number, right: number, left: number];
+export const PLAIN: Words = [1, 3, 2];
+
 export interface CatalogueItem {
   readonly id: string;
   readonly name: string;
@@ -29,11 +36,8 @@ export interface CatalogueItem {
   readonly faces?: readonly string[];
   /** Where a character's head starts, as a share of its height. */
   readonly head?: number;
-  /**
-   * A VRM 0.x avatar. Its file faces away and the stage turns it round, so its joints' own axes, which
-   * a joint's blocks go by, are back to front: "forward" bends it backward, and "right" to its left.
-   */
-  readonly backToFront?: true;
+  /** The words that bend each joint, where they aren't the plain ones (`bending.ts`). */
+  readonly words?: Readonly<Record<string, Words>>;
   readonly light?: BackstageItem['light'];
 }
 export interface CatalogueSound {
@@ -42,6 +46,31 @@ export interface CatalogueSound {
   readonly about: string;
   readonly themes: readonly string[];
   readonly length: number;
+}
+/** The list as its file has it: many models share their joints' words, so each set is there once. */
+interface CatalogueFile extends Omit<Catalogue, 'items'> {
+  readonly words: readonly NonNullable<CatalogueItem['words']>[];
+  readonly items: readonly (Omit<CatalogueItem, 'words'> & { readonly words?: number })[];
+}
+export function catalogueFile(c: Catalogue): string {
+  const sets = new Map<string, number>();
+  const items = c.items.map(({ words, ...item }) => {
+    if (!words || Object.keys(words).length === 0) return item;
+    const key = JSON.stringify(words);
+    if (!sets.has(key)) sets.set(key, sets.size);
+    return { ...item, words: sets.get(key)! };
+  });
+  const words = [...sets.keys()].map((k) => JSON.parse(k) as NonNullable<CatalogueItem['words']>);
+  return JSON.stringify({ ...c, items, words } satisfies CatalogueFile);
+}
+export function readCatalogue(text: string): Catalogue {
+  const { words, items, ...rest } = JSON.parse(text) as CatalogueFile;
+  return {
+    ...rest,
+    items: items.map(({ words: set, ...item }) =>
+      set === undefined ? item : { ...item, words: words[set]! },
+    ),
+  };
 }
 export interface Catalogue {
   /** Where the models are: a commit of the public backstage-assets, so a film's never change. */
@@ -76,7 +105,7 @@ export function catalogueFrom(
   m: BackstageManifest,
   lock: { repository: string; commit: string },
   drawing: (file: string) => string,
-  more: ReadonlyMap<string, Pick<CatalogueItem, 'faces' | 'head' | 'backToFront'>> = new Map(),
+  more: ReadonlyMap<string, Pick<CatalogueItem, 'faces' | 'head' | 'words'>> = new Map(),
 ): Catalogue {
   const aspect = (i: BackstageItem, facing: string) => {
     const s = i.sketches.find((k) => k.facing === facing && !k.pose);

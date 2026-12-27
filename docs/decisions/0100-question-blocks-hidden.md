@@ -18,6 +18,8 @@ Both code editors offer them, but nothing runs them: `packages/runtime/src/inter
 
 **No Alice file needs them now.** S1 searched the 121 Alice worlds on the owner's PC, Alice's own 34 starters among them, and none uses one.
 
+**Since then (27 Dec 2026):** two of the 20 worlds that S6 tried in December are quizzes and do need them (`docs/reviews/alice-api-review.md`). They're built in the bigger release after the first update, with a choice from a list beside the four ([0105](0105-release-plan-of-27-december.md)).
+
 ## What follows
 
 - **S6** makes the change, with S2 for the message, and S7 for the Prompter's catalogue.

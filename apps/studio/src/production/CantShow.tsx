@@ -51,6 +51,8 @@ export interface CantShowProps {
    * with Show as text off or on; or anything else.
    */
   readonly what: 'blocks' | 'blocksOnly' | 'blocksWithText' | 'here';
+  /** There's other code to go to, so the words say it can still be changed. */
+  readonly others: boolean;
   /** The film came from Alice, so opening the world again puts it right. */
   readonly alice: boolean;
   /** Focus was in the editor, or on its button, so the message takes it. */
@@ -60,14 +62,17 @@ export interface CantShowProps {
   readonly onShown: (said: string) => void;
 }
 
-export function CantShow({ what, alice, takeFocus, onSeeInTiles, onShown }: CantShowProps) {
+export function CantShow({ what, others, alice, takeFocus, onSeeInTiles, onShown }: CantShowProps) {
   const box = useRef<HTMLDivElement>(null);
   const said = [
     words.t(what === 'here' ? 'production.cantShow.here' : 'production.cantShow.blocks'),
+    ...(others ? [words.t('production.cantShow.rest')] : []),
     words.t('production.cantShow.safe'),
     ...(what === 'blocks' ? [words.t('production.cantShow.inTiles')] : []),
     ...(what === 'blocksOnly' ? [words.t('production.cantShow.asText')] : []),
-    ...(what === 'here' ? [words.t('production.cantShow.goOn')] : []),
+    ...(what === 'here'
+      ? [words.t(others ? 'production.cantShow.goOnToo' : 'production.cantShow.goOn')]
+      : []),
     ...(alice ? [words.t('production.cantShow.alice')] : []),
   ].join(' ');
   useLayoutEffect(() => {

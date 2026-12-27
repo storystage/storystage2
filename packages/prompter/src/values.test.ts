@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeId, TypeDecl } from '@storystage/ast';
+import { DETAILS, ENTRIES } from '@storystage/story-api';
 import {
   jointRef,
   listItems,
@@ -7,6 +8,7 @@ import {
   plainText,
   splitJoint,
   toValue,
+  valueFits,
   type SceneObjects,
 } from './values.ts';
 
@@ -129,5 +131,46 @@ describe('a joint as object.joint (spec 04, section 6.11)', () => {
     expect(jointRef('owl.head', scene, mint, joints)).toEqual({
       message: "There's no owl.head in this scene.",
     });
+  });
+});
+
+describe('valueFits: what a plan may hold (spec 04, section 6.3)', () => {
+  const classes = new Map(scene.type.fields.map((f) => [f.name, scene.classOf(f)] as const));
+  const classOf = (name: string) => classes.get(name);
+  const types = [
+    ...new Set([
+      ...ENTRIES.flatMap((e) => e.params.map((p) => p.type)),
+      ...Object.values(DETAILS).map((d) => d.type),
+    ]),
+  ];
+  const values = [
+    '1',
+    '2.5',
+    '-3',
+    'score',
+    'forward',
+    'true',
+    'red',
+    'penguin',
+    'tree',
+    'dragon',
+    'this',
+    'penguin, tree',
+    'left, up',
+    '#ff0000',
+    ',',
+  ];
+
+  it.each(types)('says the same as the build of every value, for a %s', (type) => {
+    for (const value of values)
+      expect({ value, fits: valueFits(value, type, classOf) }).toEqual({
+        value,
+        fits: toValue(value, type, scene, mint).ok,
+      });
+  });
+
+  it("passes an object whose class isn't known yet, and refuses one that isn't there", () => {
+    expect(valueFits('fox', 'Thing', () => null)).toBe(true);
+    expect(valueFits('fox', 'Thing', () => undefined)).toBe(false);
   });
 });

@@ -10,6 +10,8 @@ import { planFromRun } from '@storystage/check';
 import { measure } from '@storystage/playback';
 import type { Production } from '@storystage/production';
 import { inMemoryPorts, serve } from '@storystage/runtime';
+import { BabylonStage, modelsFromManifest, type ModelSource } from '@storystage/stage/babylon';
+import { headlessEngine, quietEngine } from '@storystage/stage/headless';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
@@ -28,9 +30,32 @@ const SOUNDS: Readonly<Record<string, number>> = {
 const shelf = Object.entries(SOUNDS).map(([id, length]) => ({ id, length }));
 
 /**
- * Scenes where somebody walks ("walk to"), as the studio plays them with the real models: a walk's
- * pace comes from the model's own legs, which the stand-in stage here hasn't. To read them again,
- * open the starter in the studio, press Rehearse, and look at the scene's Plan button.
+ * Backstage's own files, if `BACKSTAGE_DIR` names them (`pnpm backstage:fetch`), as it does in
+ * CI's `check`. Then the walks are measured with the real models.
+ */
+const BACKSTAGE = process.env.BACKSTAGE_DIR;
+const fetched = !!BACKSTAGE && existsSync(join(BACKSTAGE, 'backstage.json'));
+const shipped = fetched
+  ? (JSON.parse(readFileSync(join(BACKSTAGE, 'backstage.json'), 'utf8')) as Parameters<
+      typeof modelsFromManifest
+    >[0])
+  : null;
+
+/** The shipped models as the studio finds them, each from its own file. */
+const models: ModelSource = {
+  async find(id) {
+    const found = shipped && (await modelsFromManifest(shipped, BACKSTAGE!).find(id));
+    if (!found) return null;
+    const file = readFileSync(found.url).toString('base64');
+    return { ...found, url: `data:model/gltf-binary;base64,${file}` };
+  },
+};
+quietEngine();
+
+/**
+ * Scenes where somebody walks ("walk to"), with the real models: a walk's pace comes from the
+ * model's own legs, which the stand-in stage hasn't. Without Backstage's files, the plans are only
+ * compared with these; with them, these are measured again too.
  */
 const WALKS: Readonly<Record<string, readonly number[]>> = {
   'owl-and-the-key lost': [7, 4, 5],
@@ -77,17 +102,19 @@ function blockNames(node: unknown, names = new Map<string, string>()): Map<strin
 describe.each(SPECS.filter((s) => s.code !== 'none').map((s) => [s.id, s] as const))(
   "%s's plan",
   (_, spec) => {
-    it('is as long as each frame lasts', async () => {
+    it('is as long as each frame lasts', { timeout: 60_000 }, async () => {
       const film = buildStarter(spec);
       const played = JSON.stringify(film.program).match(/[a-z-]+\/Effect\/[a-z0-9-]+/g) ?? [];
       expect(Object.keys(SOUNDS)).toEqual(expect.arrayContaining(played));
 
+      const walks = Object.keys(WALKS).some((scene) => scene.startsWith(`${spec.id} `));
+      const real = walks && fetched;
       const run = async (production: Production) => {
         const { main, worker } = inMemoryPorts();
         serve(worker, STORY_LIBRARY, { now: () => 0, every: () => () => undefined });
         const measured = await measure({
           production,
-          stage: new FakeStage(),
+          stage: real ? new BabylonStage(headlessEngine(), { models }) : new FakeStage(),
           port: main,
           seed: 1,
           shelf,
@@ -121,7 +148,9 @@ describe.each(SPECS.filter((s) => s.code !== 'none').map((s) => [s.id, s] as con
         blocks.filter((b) => WALKING.has(names.get(b.node) ?? '')).map((b) => b.scene),
       );
       const now = scenes.map((scene, i) => {
-        if (walking.has(scene.scene)) return WALKS[`${spec.id} ${spec.scenes[i]!.name}`];
+        const known = WALKS[`${spec.id} ${spec.scenes[i]!.name}`];
+        expect(walking.has(scene.scene)).toBe(known !== undefined);
+        if (known && !real) return known;
         const frames = film.frames.filter((f) => f.scene === scene.scene);
         const lasts = [...planFromRun(scene, frames, blocks).frames.values()];
         // A scene that waits for its viewer ends at its plan in an exported film, so its last
@@ -130,6 +159,10 @@ describe.each(SPECS.filter((s) => s.code !== 'none').map((s) => [s.id, s] as con
         return scene.waits ? [...lasts.slice(0, -1), Math.max(last, lasts.at(-1)!)] : lasts;
       });
       expect(planned(film)).toEqual(now);
+      for (const [i, s] of spec.scenes.entries()) {
+        const known = WALKS[`${spec.id} ${s.name}`];
+        if (known) expect(now[i]).toEqual(known);
+      }
     });
   },
 );
@@ -143,15 +176,7 @@ it.each(SPECS.filter((s) => s.code === 'none').map((s) => [s.id, s] as const))(
   },
 );
 
-const BACKSTAGE = process.env.BACKSTAGE_DIR;
-it.runIf(BACKSTAGE && existsSync(join(BACKSTAGE, 'backstage.json')))(
-  "has the shelf's own lengths for the sounds the films play",
-  () => {
-    const { sounds } = JSON.parse(readFileSync(join(BACKSTAGE!, 'backstage.json'), 'utf8')) as {
-      sounds: { id: string; length: number }[];
-    };
-    expect(
-      Object.fromEntries(sounds.filter((s) => s.id in SOUNDS).map((s) => [s.id, s.length])),
-    ).toEqual(SOUNDS);
-  },
-);
+it.runIf(fetched)("has the shelf's own lengths for the sounds the films play", () => {
+  const sounds = shipped!.sounds.filter((s) => s.id in SOUNDS);
+  expect(Object.fromEntries(sounds.map((s) => [s.id, s.length]))).toEqual(SOUNDS);
+});

@@ -197,7 +197,8 @@ export function fitProgram(
         missing.set(p.node, [...(missing.get(p.node) ?? []), p.name]);
       else {
         bad.add(p.node);
-        if (p.key === 'wrongType' && p.name) put(wrong, p.node, p.name);
+        if ((p.key === 'wrongType' || p.key === 'noMarkerHere') && p.name)
+          put(wrong, p.node, p.name);
         if (p.key === 'unknownValue' && p.name) put(notTaken, p.node, p.name);
       }
     }

@@ -140,6 +140,8 @@ export function storedClassBackstage(needs: ClassBackstageNeeds): StoredClassBac
   };
 
   const retired = async (): Promise<readonly string[]> => {
+    // Empty is a first write that was cut off (spec 05 section 6.3): the bin still has the ids.
+    if ((await store.read(RETIRED))?.length === 0) return [];
     const value = await readJson(RETIRED);
     if (value === null) return [];
     if (!Array.isArray(value) || !value.every((id) => typeof id === 'string')) {
@@ -148,8 +150,23 @@ export function storedClassBackstage(needs: ClassBackstageNeeds): StoredClassBac
     return value;
   };
 
+  /**
+   * Which folder each item was last in, looked in first: listing every item for each picture held
+   * up the queue, and so the films being saved. The item's own record is still read each time, as
+   * another window may have moved it.
+   */
+  const folders = new Map<string, string>();
+
   const find = async (area: StorePath, id: string) => {
-    const found = (await items(area)).find(({ item }) => item.id === id);
+    const known = folders.get(id);
+    if (known !== undefined) {
+      const item = await readJson([...area, known, ITEM]).catch(() => null);
+      if (isItemFile(item) && item.id === id) return { key: known, item };
+    }
+    const all = await items(area);
+    // Backwards, so the first of two with one id is kept, as it's the one found below.
+    for (const { key, item } of [...all].reverse()) folders.set(item.id, key);
+    const found = all.find(({ item }) => item.id === id);
     if (!found) throw new FileError('not_found');
     return found;
   };

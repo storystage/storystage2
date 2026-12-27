@@ -6,7 +6,7 @@
 
 ## Decision
 
-The first release and the pilot stay in **English (UK) only** (0036). **Welsh is the first language added, in release 1.1.** Scottish Gaelic and Irish follow later, if schools ask for them.
+The first release and the pilot stay in **English (UK) only** (0036). **Welsh is the first language added, in release 1.1** (changed on 27 Dec 2026: 1.2, [0105](0105-release-plan-of-27-december.md)). Scottish Gaelic and Irish follow later, if schools ask for them.
 
 ## Why
 

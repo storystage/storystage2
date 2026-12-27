@@ -12,6 +12,8 @@ The Screening room is where a film comes together: learners watch the rough cut,
 
 The player shows the whole film, scene by scene, with transitions, captions, the characters' voices and the music. Learners can reorder scenes by dragging them in the **running order**.
 
+**Full screen** makes the film fill the screen or the window. To leave, press **Esc**, or choose **Leave full screen** if you see that button. If the film doesn't fill the window, press **Full screen** again.
+
 ## Compare with the storyboard
 
 For each frame, StoryStage shows the storyboard sketch beside the matching still from the film, so learners can see at a glance whether the film matches the plan. The still shows how the frame **ends**, which is also what the automatic check looks at.
@@ -76,6 +78,6 @@ In Chrome and Edge, once the film is made, StoryStage asks where to keep it: the
 - **Names:** the title card and the credits can both show learners' names, so check both before sharing a film ([Credits](#credits)). For the title card, StoryStage suggests the names under the first heading that has any, if there are four or fewer. Learners can change it. Sharing a film outside school follows your school's consent arrangements.
 - **Licences can block public export.** If a film uses an imported model or sound with a non-commercial licence, or one marked "not sure", StoryStage allows it in class but blocks export for public sharing, and says why. [Backstage and licences](07-backstage-and-licences.md)
 
-## Projection shows (Windows)
+## Projection shows
 
-For a show projected onto a set, a stage or a building, the Windows app can send a film to **Pixera**, the media server many venues use. A guided **Build in Pixera** step, on the same network as the venue's Pixera computer, checks each surface, adds the media and builds the show's timeline. A one-page guide covers the steps done in Pixera itself, such as placing the projectors. **[Open: the operator guide (workplan 23.7).]**
+StoryStage can't yet export a show for projecting onto a set, a model or a building. That's coming in a later version, starting with an export for **MapMap**, a free projection mapping program. For now, you can play a film full screen in the Screening room through an ordinary classroom projector.
