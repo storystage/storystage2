@@ -83,7 +83,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 |---|---|
 | A class (`Biped`, `Thing`) | The scene's objects of that class, by name; then for each jointed one, a submenu of its joints; then `this` where it fits |
 | A value type (`MoveDirection`) | Its values, in its words |
-| `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
+| `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number; 0, 0.25, 0.5, 0.75, 1 where only 0 to 1 works, as for opacity, since 28 Dec 2026), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
 | `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
@@ -102,6 +102,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **How it's shown:** 48 px square, before the words, with room kept for it while it loads. The words name the choice, so the picture's `alt` is empty, or a screen reader would say them twice.
    - **When it moves:** only while its choice has the focus, which the pointer takes with it, or is held down by a finger. Otherwise it's the still, as a whole menu of moving pictures is too much for some learners (WCAG 2.2.2). With reduced motion it's always the still.
    - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. So does a paint's, as its choices are of two types, the colours and "original colours" (24 Dec 2026), and Blockly's drop-down lists one type. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
+8. **A typed number is checked against its place's limit,** the same in both editors (`rangeAt`, `answer`): opacity takes 0 to 1, a duration 0 or more, a size more than 0. Tiles checks it as "Other number…" is answered. In Blocks, where a number is typed in its own box, one that won't do shows Blockly's warning mark; leaving the box puts the number back and says why, with the shared refusal (S5, 28 Dec 2026, after S6 found that Blocks didn't check). A number a film already holds past its limit is left as it is, so Blockly's own `min` and `max` aren't used: they'd change it as the film opens.
 
 ### 2.4 Labels
 

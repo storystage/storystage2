@@ -330,6 +330,24 @@ describe('standOnGround', () => {
     expect(doc.getRoot().getDefaultScene()!.listChildren()).toEqual([node]);
     expect(groundShift(doc)).toBeNull();
   });
+
+  it('keeps a door turning about its hinge, and still stands it on the ground', () => {
+    const doc = new Document();
+    const prim = doc.createPrimitive().setAttribute(
+      'POSITION',
+      doc
+        .createAccessor()
+        .setType('VEC3')
+        .setArray(new Float32Array([0, 0.5, 0, 0.9, 0.5, 0, 0, 2.5, 0]))
+        .setBuffer(doc.createBuffer()),
+    );
+    const node = doc.createNode('door').setMesh(doc.createMesh().addPrimitive(prim));
+    doc.getRoot().setDefaultScene(doc.createScene().addChild(node));
+    standOnGround(doc, false);
+    const { lo, hi } = extent(doc);
+    expect([lo[0], hi[0]].map((x) => Math.round(x! * 1e6) / 1e6)).toEqual([0, 0.9]);
+    expect(lowest(doc)).toBeCloseTo(0, 6);
+  });
 });
 
 describe('buildSources reduces every glTF model to its budget', () => {

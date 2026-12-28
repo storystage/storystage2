@@ -43,6 +43,8 @@ pub struct Waiting {
     listening: bool,
     turn: u64,
     open: bool,
+    /// The turn that asks because the session is ending, and its answer.
+    session: Option<(u64, Option<Answer>)>,
 }
 
 impl Waiting {
@@ -50,6 +52,7 @@ impl Waiting {
     pub fn listen(&mut self) {
         self.listening = true;
         self.open = false;
+        self.session = None;
     }
 
     pub fn close_requested(&mut self) -> Asked {
@@ -77,7 +80,37 @@ impl Waiting {
             return None;
         }
         self.open = false;
-        Some(answer)
+        match &mut self.session {
+            // For whoever is ending the session, who asks for it: the window isn't closed.
+            Some((asked, answered)) if *asked == turn => {
+                *answered = Some(answer);
+                None
+            }
+            _ => Some(answer),
+        }
+    }
+
+    /// The computer is shutting down or signing out, so the studio is asked to save. `None` if it
+    /// never started listening: then there's nothing to lose. Any close being waited for is given up.
+    pub fn session_ending(&mut self) -> Option<u64> {
+        if !self.listening {
+            return None;
+        }
+        self.ask();
+        self.session = Some((self.turn, None));
+        Some(self.turn)
+    }
+
+    /// The answer to `session_ending`'s `turn`, once there is one.
+    pub fn session_answer(&self, turn: u64) -> Option<Answer> {
+        self.session.and_then(|(asked, answer)| if asked == turn { answer } else { None })
+    }
+
+    /// Nobody waits for that turn any longer, so the window can be closed as usual again.
+    pub fn session_gave_up(&mut self, turn: u64) {
+        if self.late(turn) {
+            self.open = false;
+        }
     }
 
     /// Whether the wait that began as `turn` is still going, so the person should be asked.
@@ -174,6 +207,41 @@ mod tests {
         assert!(!waiting.late(1));
         assert_eq!(waiting.answered(1, Answer::Close), None);
         assert_eq!(waiting.close_requested(), Asked::AskStudio(2));
+    }
+
+    #[test]
+    fn at_the_end_of_the_session_the_answer_goes_to_whoever_ends_it() {
+        assert_eq!(Waiting::default().session_ending(), None, "nothing to lose");
+        for answer in [Answer::Close, Answer::Stay] {
+            let mut waiting = listening();
+            let turn = waiting.session_ending().unwrap();
+            assert_eq!(waiting.session_answer(turn), None);
+            assert_eq!(waiting.answered(turn, answer), None, "the window isn't closed");
+            assert_eq!(waiting.session_answer(turn), Some(answer));
+        }
+    }
+
+    #[test]
+    fn a_session_that_ends_while_the_window_closes_asks_again() {
+        let mut waiting = listening();
+        waiting.close_requested();
+        assert_eq!(waiting.session_ending(), Some(2));
+        assert!(!waiting.late(1), "no dialog for the close given up");
+        assert_eq!(waiting.answered(1, Answer::Close), None);
+        assert_eq!(waiting.session_answer(2), None, "the first save isn't the answer");
+        waiting.answered(2, Answer::Close);
+        assert_eq!(waiting.session_answer(2), Some(Answer::Close));
+    }
+
+    #[test]
+    fn after_a_session_that_did_not_end_the_window_closes_as_usual() {
+        let mut waiting = listening();
+        let turn = waiting.session_ending().unwrap();
+        waiting.session_gave_up(turn);
+        assert_eq!(waiting.answered(turn, Answer::Close), None, "too late to count");
+        assert_eq!(waiting.session_answer(turn), None);
+        assert_eq!(waiting.close_requested(), Asked::AskStudio(turn + 1));
+        assert_eq!(waiting.answered(turn + 1, Answer::Close), Some(Answer::Close));
     }
 
     #[test]

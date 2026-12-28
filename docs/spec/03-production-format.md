@@ -170,7 +170,7 @@ A `ProductionSaver` holds one open production's saves:
 At the end of a unit, the teacher **collects** every pupil's productions into a folder they pick, one folder per pupil, and later **hands back** marked work from the same layout (decision 0065; `collect.ts`). They read each pupil's folder with `ClassFolders.folder(id)`, which doesn't change the current pupil, so autosave keeps writing where it was.
 
 1. **Names the teacher sees:** each pupil's folder is their name, made safe for every system (`plainName`, the host's `safeFileName` rules). Two pupils with the same name get "Sam" and "Sam (2)", in class-list order, ignoring case, so Hand back finds the same pupil again. Productions with the same title in one folder get "Pip" and "Pip (2)".
-2. **Collect copies each production as saved,** byte for byte. Once sounds are kept once (section 1.4.1), Collect writes each as a whole film, with its sounds put back. These are the same bytes as a whole-film save of that version.
+2. **Collect copies each production as saved,** byte for byte. Once sounds are kept once (section 1.4.1), Collect writes each as a whole film, with its sounds put back. These are the same bytes as a whole-film save of that version. **A film that can't be read is left where it is,** and never stops the rest: the teacher is told how many, whose they are, and whether to try again. So is a pupil's folder that can't be looked in. If that leaves nothing to copy, they aren't asked for a folder (issue 1496).
 3. **Hand back checks every file** as any picked file is checked (`openProduction`, threat PS5). It writes each good one into its pupil's folder as a new production called "<title> (handed back)", so it never overwrites the pupil's own work. The title is shortened to make room, so the whole name fits the host's 80 characters (`fitName`); so is any title a save writes. A file that fails, or whose folder names no pupil, is skipped, and the teacher sees why in plain words.
 
 ### 1.6 Voices
@@ -212,7 +212,7 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made next to the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
 
-- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the six events for a click or a key (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
+- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the eight events for a click, a key or something the viewer moves (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
 - **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events, and with each question as its empty answer (no, no words, or 0). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
 - **No scene waits** in a linear film: `waitsForViewer` says no (section 3.1, rule 2).
 - **Switching** is one pure change, `withFilmKind`, given to `ProductionSession.change` as the tracks' volumes are. A saved check goes stale, and so does a scene's length now, only if the change alters what plays.
@@ -223,14 +223,15 @@ Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097
 
 A scene is two things, kept in step:
 
-- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
+- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, tracks, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;
-- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' fields;
+- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' and tracks' fields;
 - each field of type `Marker` with `initial: null` has a marker of that name in the set-up (format 1.20.0), and no two of a scene's markers share a name. A marker with no field is allowed, though no block can use it: `withMarkerFields` (`markers.ts`) gives a production's markers the fields they lack;
+- each track of the set-up (`SceneSetup.tracks`, format 1.21.0) has a field of type `Track` with its name and `initial: null`, and each such field has its track. No two of a scene's tracks share a name. `TRACK_LIMITS` says which tracks can't be drawn, and are refused ([spec 24](24-tracks.md), section 4);
 - where the field's type is a Story API class, it is the object's `class`.
 
 **Stand-ins** (WP10.9): an object, a card's cast member or a sketch can be a `StandIn` (`{ standIn }`) where Backstage has no model. Since format 1.2.0 a stand-in may carry `size` (S6, for imported Alice worlds): its box in metres at scale 1, each side more than 0 and at most 1,000 (`STAND_IN_SIZE_MAX`), standing on its origin as a model does. The stage draws a set-up's stand-in at that size; without it, the usual box.
@@ -312,7 +313,7 @@ Each entry has a `Transition`, which says how that scene ends: `cut`, `fadeToBla
 Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playback.ts` holds the rules below (`firstScene`, `nextScene`, `waitsForViewer`). The player (Storyboard play, the Screening room, the export) asks it what comes next.
 
 1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before.
-2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress` or `moveWithArrowKeys` (`VIEWER_EVENTS`; the last two since 25 Dec 2026). Only a scene of an interactive film does (section 1.8).
+2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress`, `moveWithArrowKeys`, `letViewerMove` or `droppedOn` (`VIEWER_EVENTS`; the last two with format 1.21.0, spec 23). Only a scene of an interactive film does (section 1.8).
     - A scene that waits ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped.
     - Other listeners (timers, collisions, proximity, view) don't keep a scene going, and they stop when it ends.
 3. **When a scene ends on its own,** the next scene in running order plays, and the ended scene's transition leads into it. After the last scene, the film ends.
