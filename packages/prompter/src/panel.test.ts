@@ -675,7 +675,7 @@ describe('PrompterPanel: limits and problems (spec 04, section 7)', () => {
     await panel.refresh();
     await panel.ask('Hello');
     expect(panel.state.phase).toBe('limit');
-    expect(panel.state.message?.text).toMatch(/Prompter's time for today/);
+    expect(panel.state.message?.text).toMatch(/Prompter’s time for today/);
   });
 
   it('keeps the limit and its words when the lowered level is read, until the next request', async () => {
@@ -691,7 +691,7 @@ describe('PrompterPanel: limits and problems (spec 04, section 7)', () => {
       modes: ['explain', 'storyCoach', 'scriptCheck'],
       mode: 'explain',
     });
-    expect(panel.state.message?.text).toMatch(/Prompter's time for today/);
+    expect(panel.state.message?.text).toMatch(/Prompter’s time for today/);
   });
 
   it('says what happened and what to do next', async () => {

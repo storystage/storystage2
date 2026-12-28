@@ -52,10 +52,10 @@ Three commands, and none of them takes or returns the key.
 |---|---|---|
 | `saved` | The check passed and the key is stored | "Key works. Checked just now." |
 | `cancelled` | The adult closed the dialog | Nothing changes |
-| `notAccepted` | 401 | "That key wasn't accepted." |
-| `noClaudeAccess` | 403 or 404 | "That key works but can't use Claude models." |
-| `unreachable` | No connection | "Couldn't reach Anthropic: check the internet connection or school proxy." |
-| `storeUnavailable` | The secure store refused | "This device can't keep the key safely, so the Prompter stays off." |
+| `notAccepted` | 401 | "That key wasn’t accepted." |
+| `noClaudeAccess` | 403 or 404 | "That key works but can’t use Claude models." |
+| `unreachable` | No connection | "Couldn’t reach Anthropic: check the internet connection or school proxy." |
+| `storeUnavailable` | The secure store refused | "This device can’t keep the key safely, so the Prompter stays off." |
 | `refusedByPolicy` | The level is Off, so a pupil can't add a key on a locked device. No dialog opens | "Turned off by your school" |
 
 ## 2. Key store, gate and transport
