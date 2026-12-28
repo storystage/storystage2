@@ -70,11 +70,12 @@ function Install-InWindow([string]$msi, [string]$folder) {
   # As a person does it, in the installer's own window: Next, a folder typed in, Next, Install, Finish.
   $logs = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\logs"
   $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /norestart /l*v `"$logs\window.log`"" -PassThru
+  # Windows calls the installer's own buttons and text box panes, and names the box by what's in it.
   $n = 0
   foreach ($step in @(
-      @('^&?Next', 'click', 'Button', 180, ''), @('.*', 'type', 'Edit|Document', 60, $folder),
-      @('^&?Next', 'click', 'Button', 60, ''), @('^&?Install$', 'click', 'Button', 60, ''),
-      @('^&?Finish', 'click', 'Button', 600, ''))) {
+      @('^&?Next', 'click', 'Button|Pane', 180, ''), @('^[A-Z]:\\', 'type', 'Edit|Document|Pane', 60, $folder),
+      @('^&?Next', 'click', 'Button|Pane', 60, ''), @('^&?Install$', 'click', 'Button|Pane', 60, ''),
+      @('^&?Finish', 'click', 'Button|Pane', 600, ''))) {
     $n++
     $say = @('-App', $p.Id, '-Name', $step[0], '-Do', $step[1], '-Kind', $step[2], '-Within', $step[3], '-Picture', "$logs\$n.png")
     if ($step[4]) { $say += @('-Text', $step[4]) }
@@ -95,7 +96,10 @@ function Install-AsOrdinary([string]$msi, [string]$folder) {
   Set-Content $cmd "@msiexec /i `"$file`" /qn /norestart /l*v `"$log`" INSTALLDIR=`"$folder`"" -Encoding ascii
   runas /machine:amd64 /trustlevel:0x20000 "cmd /c $cmd" | Out-Null
   $until = (Get-Date).AddMinutes(10)
-  do { Start-Sleep 3; $end = Select-String -Path $log -Pattern 'MainEngineThread is returning (\d+)' -ErrorAction SilentlyContinue | Select-Object -Last 1 } until ($end -or (Get-Date) -gt $until)
+  do {
+    Start-Sleep 3
+    $end = if (Test-Path $log) { Select-String -Path $log -Pattern 'MainEngineThread is returning (\d+)' | Select-Object -Last 1 }
+  } until ($end -or (Get-Date) -gt $until)
   New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\logs" | Out-Null
   if (Test-Path $log) { Copy-Item $log "$env:RUNNER_TEMP\logs" }
   $code = if ($end) { $end.Matches[0].Groups[1].Value } else { 'nothing' }
@@ -190,6 +194,8 @@ switch ($How) {
       New-Item -Force "${hive}:\Software\Policies\Microsoft\Windows\Installer" |
         New-ItemProperty -Name AlwaysInstallElevated -Value 1 -PropertyType DWord | Out-Null
     }
+    # Windows Server, unlike a school's PC, lets only administrators install unless this is 0.
+    New-ItemProperty 'HKLM:\Software\Policies\Microsoft\Windows\Installer' -Name DisableMSI -Value 0 -PropertyType DWord | Out-Null
     # The public one first, only to show what happens without `Secure`: nothing here depends on it.
     Install-AsOrdinary $old $chosen; Show-State 'The public .msi'
     $code = (Start-Process msiexec -ArgumentList "/x `"$old`" /qn /norestart" -Wait -PassThru).ExitCode
