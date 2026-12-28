@@ -16,9 +16,12 @@ import {
   type WordsOptions,
 } from '@storystage/story-api/editing';
 import { indexProgram } from '@storystage/ast';
+import { STORY_WORDS } from '@storystage/story-api';
+import { joinWord } from './shapes.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
+const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
 /** What "or ▾" on `list` asks for, or null when it isn't a listener's list. */
 export function addItemAsk(
@@ -30,10 +33,39 @@ export function addItemAsk(
   return place ? { place, label: of.words } : null;
 }
 
-/** "or ▾"'s accessible name: "or, add another to which keys". */
-export function addItemName(program: Program, list: NodeId): string | null {
+/** "or ▾", and its accessible name: "or, add another to which keys". */
+export function addItemWords(
+  program: Program,
+  list: NodeId,
+): { readonly shows: string; readonly name: string } | null {
   const of = listenerListOf(program, list);
-  return of ? fill(WORDS['block.addItemName']!, { detail: of.words }) : null;
+  if (!of) return null;
+  const join = joinWord(of.listener.event);
+  return {
+    shows: fill(WORDS['block.addItem']!, { join }),
+    name: fill(WORDS['block.addItemName']!, { join, detail: of.words }),
+  };
+}
+
+/**
+ * "choose ▾" on something an event needs that hasn't been chosen, or has been taken out: what it
+ * asks for, and its accessible name ("choose what the viewer moves"); null anywhere else.
+ */
+export function chooseNeeded(
+  program: Program,
+  empty: NodeId,
+): { readonly place: ValuePlace; readonly label: string; readonly name: string } | null {
+  const index = indexProgram(program);
+  const at = index.get(empty);
+  if (at?.node.kind !== 'none' || at.slot !== 'args' || typeof at.key !== 'string') return null;
+  const holder = at.parent && index.get(at.parent)?.node;
+  if (!holder || holder.kind !== 'listener') return null;
+  const label = STORY[`param.${at.key}`] ?? at.key;
+  return {
+    place: { kind: 'value', node: holder.id, slot: 'args', param: at.key },
+    label,
+    name: fill(WORDS['block.chooseNeedName']!, { what: label }),
+  };
 }
 
 /**

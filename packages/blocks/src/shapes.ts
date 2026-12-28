@@ -24,7 +24,7 @@ import {
   type EnumName,
   type TypeName,
 } from '@storystage/story-api';
-import { arrowOf } from '@storystage/story-api/editing';
+import { arrowOf, listJoin } from '@storystage/story-api/editing';
 import { inputCheck, outputCheck, targetCheck } from './checks.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 
@@ -108,8 +108,11 @@ export function partsFrom(template: string, slot: (name: string) => Part): Part[
 const controlWord = (key: string): string =>
   STORY[`control.${key.slice('block.'.length)}`] ?? word(key);
 
-/** "or", between a listener's keys or objects: the shared words' ("{left} or {right}"). */
-const OR = (STORY['words.or'] ?? 'or').replace(/\{\w+\}/g, '').trim();
+/** What goes between a listener's keys or objects, on its own: "or", from "{left} or {right}". */
+export const joinWord = (event: string): string =>
+  listJoin(event)
+    .replace(/\{\w+\}/g, '')
+    .trim();
 
 const word = (key: string): string => {
   const text = WORDS[key];
@@ -198,37 +201,42 @@ export const methodShape = (): Shape => ({
   ],
 });
 
-/** A listener: the event's words, with a slot for each argument and detail, then its body. */
+/**
+ * A listener: the event's words, with a slot for each argument and detail, then its body, unless
+ * the event holds no blocks (`alone`: spec 23, section 3).
+ */
 export function listenerShape(
   event: string,
   details: readonly string[] = [],
   phrase?: string,
+  alone = false,
 ): Shape {
-  const def = findEvent(event);
+  const args = new Map((findEvent(event)?.args ?? []).map((a) => [a.name, a]));
   // A scene's own `sceneStart` listener reads "also when the scene starts" (spec 14, 2).
   const template = STORY[`listener.${event}`] ?? STORY[`event.${event}`] ?? event;
   // A detail with a phrase of its own goes in it: "when {keys} is pressed" (24 Nov 2026).
   const named = details.filter((d) => phrase?.includes(`{${d}}`));
-  const opening: Part[] =
-    phrase && named.length > 0
-      ? partsFrom(phrase, (name) =>
-          named.includes(name)
-            ? { kind: 'value', input: detailInput(name), check: detailCheck(name) }
-            : { kind: 'words', text: `{${name}}` },
-        )
-      : [{ kind: 'words', text: template }];
+  const says = phrase && named.length > 0 ? phrase : template;
+  const slot = (a: { name: string; type: TypeName }): Part => ({
+    kind: 'value',
+    input: argInput(a.name),
+    check: inputCheck(a.type),
+  });
   return {
     type: LISTENER,
     role: 'header',
     parts: [
-      ...opening,
-      ...(def?.args ?? []).map((a): Part => ({
-        kind: 'value',
-        input: argInput(a.name),
-        check: inputCheck(a.type),
-      })),
+      // What the event needs goes in its words: "let the viewer move {objects}".
+      ...partsFrom(says, (name) => {
+        const arg = args.get(name);
+        if (arg) return slot(arg);
+        return named.includes(name)
+          ? { kind: 'value', input: detailInput(name), check: detailCheck(name) }
+          : { kind: 'words', text: `{${name}}` };
+      }),
+      ...[...args.values()].filter((a) => !says.includes(`{${a.name}}`)).map(slot),
       ...details.filter((d) => !named.includes(d)).flatMap(detailParts),
-      { kind: 'statements', input: 'BODY' },
+      ...(alone ? [] : [{ kind: 'statements', input: 'BODY' } as const]),
     ],
   };
 }
@@ -325,7 +333,7 @@ const options = (ops: readonly string[]): [string, string][] =>
 /** The block for an expression kind other than a function call or an enum value. */
 export function expressionShape(
   kind: string,
-  extra: { count?: number; of?: TypeName | null; oneOf?: true } = {},
+  extra: { count?: number; of?: TypeName | null; join?: string; needed?: true } = {},
 ): Shape {
   const type = nodeType(kind);
   const value = (input: string, check: string[] | null = null): Part => ({
@@ -360,7 +368,10 @@ export function expressionShape(
     case 'text':
       return v('Text', [{ kind: 'text', field: 'TEXT' }]);
     case 'none':
-      return v(null, [{ kind: 'words', text: word('block.none') }]);
+      // What an event needs, not chosen yet, reads as its tab does: "let the viewer move ???".
+      return v(null, [
+        { kind: 'words', text: extra.needed ? STORY['words.empty']! : word('block.none') },
+      ]);
     case 'this':
       return v(null, [{ kind: 'words', text: word('block.this') }]);
     case 'fieldRef':
@@ -395,10 +406,11 @@ export function expressionShape(
         value(itemInput(i), of ? inputCheck(of) : null),
       );
       // A listener's keys or objects read "W or up arrow" (24 Nov 2026).
-      if (extra.oneOf)
+      const { join } = extra;
+      if (join !== undefined)
         return v(
           of ? (`${of}[]` as TypeName) : null,
-          items.flatMap((item, i) => (i === 0 ? [item] : [{ kind: 'words', text: OR }, item])),
+          items.flatMap((item, i) => (i === 0 ? [item] : [{ kind: 'words', text: join }, item])),
         );
       return v(of ? (`${of}[]` as TypeName) : null, [
         { kind: 'words', text: word('block.arrayOf') },
