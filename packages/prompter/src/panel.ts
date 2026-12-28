@@ -15,6 +15,7 @@ import {
 import { backstageCandidates } from './backstage-data.ts';
 import { productionData, storyboardData } from './context.ts';
 import { askBeforeDelete, type DeleteQuestion } from './decisions.ts';
+import { renameInSteps } from './variables.ts';
 import { modesAt, type PrompterLevel } from './levels.ts';
 import { outcomeMessage, type OutcomeAction } from './outcomes.ts';
 import type { PlanProblem, PlanStep } from './plans.ts';
@@ -628,6 +629,8 @@ export class PrompterPanel<S extends string = string> {
       const next = { ...s, ...change };
       // A repeat's How many times and Steps inside stay within their limits (section 6.8).
       if (!repeatFits(steps, index, next)) return { steps: null };
+      if (s.kind === 'variable' && next.action !== s.action)
+        return this.#renamed(steps, index, next, 'words' in change);
       // A change that changes nothing, such as Save with nothing changed, keeps the words. It's
       // still the learner changing the step, so a block step fixes its procedure again (6.9).
       const same = (Object.keys(change) as (keyof PlanStep)[]).every(
@@ -653,6 +656,35 @@ export class PrompterPanel<S extends string = string> {
       steps.splice(place, 0, this.#worded({ ...step }, step.words.trim() !== '', before));
       return steps;
     });
+  }
+
+  /**
+   * A variable's step with a new name: the steps that use the variable take the name too (section
+   * 6.13). A name it can't have isn't taken, as the other steps couldn't be told apart from those
+   * using what has it already; the step's other changes are kept.
+   */
+  #renamed(steps: PlanStep[], index: number, next: PlanStep, keep: boolean): StepsEdit {
+    const old = steps[index]!;
+    const frame = this.#state.plan?.frame ?? null;
+    // What each step that makes something says is wrong: a name that's taken shows on the later one.
+    const at = (step: PlanStep) => {
+      const plan = steps.map((s, i) => (i === index ? step : s));
+      const makes = (p: PlanProblem) => ['variable', 'add'].includes(plan[p.step - 1]!.kind);
+      return { plan, problems: this.#setup.runner.checkSteps(plan, frame).filter(makes) };
+    };
+    const kept = at({ ...next, action: old.action });
+    const { plan, problems } = at(next);
+    // The two differ only in the name, so a problem that only the new one has is the name's.
+    const why = problems.find(
+      (p) => !kept.problems.some((k) => k.step === p.step && k.message === p.message),
+    )?.message;
+    if (why !== undefined) {
+      const words = `${why} It’s still called “${old.action}”.`;
+      const same = JSON.stringify(kept.plan[index]) === JSON.stringify(old);
+      return same ? { steps: null, words } : { steps: kept.plan, words, rewrite: [index] };
+    }
+    const { steps: renamed, changed } = renameInSteps(plan, old.action, next.action);
+    return { steps: renamed, rewrite: keep ? changed : [index, ...changed] };
   }
 
   #worded(step: PlanStep, keep: boolean, before: readonly PlanStep[]): PlanStep {
