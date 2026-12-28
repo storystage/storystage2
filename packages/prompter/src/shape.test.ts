@@ -408,7 +408,7 @@ describe('a build that leaves a step out (spec 04, section 6.10)', () => {
     await panel.ask('move twice');
     await panel.build();
     expect(panel.state.phase).toBe('problem');
-    expect(panel.state.message?.text).toBe("The Prompter couldn't finish step 2 of the plan.");
+    expect(panel.state.message?.text).toBe('The Prompter couldn’t finish step 2 of the plan.');
     expect(panel.state.canUndo).toBe(true);
     expect(runner.unfinished()).toBe(2);
   });
@@ -473,7 +473,7 @@ describe('the plan check and events (spec 04, section 6.10)', () => {
       'A clickOnObject event has no heldKeyPolicy setting.',
     ]);
     expect(check(set('multipleEventPolicy', 'sometimes'))).toEqual([
-      "A clickOnObject event's multipleEventPolicy can't be sometimes.",
+      'A clickOnObject event’s multipleEventPolicy can’t be sometimes.',
     ]);
   });
 

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { STATEMENT_KINDS } from '@storystage/ast';
+import { PLAN_STEP_KINDS } from '@storystage/production';
 import { EVENTS } from '@storystage/story-api';
 import { CHANGE_TOOLS, PLAN_TOOLS, READ_TOOLS, TOOL_NAMES } from './tool-names.ts';
 import {
   CONTROL_KINDS,
   LISTENER_EVENTS,
   MAX_OPTIONAL_FIELDS,
+  OFFERED_STEP_KINDS,
   TOOL_ERROR_CODES,
   TOOLS,
   checkToolInput,
@@ -121,6 +123,16 @@ describe('the tool list (spec 04, section 3)', () => {
       .map((n) => n.toLowerCase());
     for (const word of ['logline', 'synopsis', 'caption', 'heading', 'script'])
       expect(names.filter((n) => n.includes(word))).toEqual([]);
+  });
+
+  it('offers its own list of step kinds, whatever kinds the format can keep (6.13)', () => {
+    // Written out, so a kind can't reach Claude unless somebody means it to. The bytes of every
+    // tool are held by the tools' pin (pins.test.ts).
+    const offered = ['do', 'add', 'change', 'when', 'stage', 'repeat'];
+    expect(OFFERED_STEP_KINDS).toEqual(offered);
+    for (const name of ['propose_plan', 'revise_plan'])
+      expect(schemaOf(name).properties?.steps?.items?.properties?.kind?.enum).toEqual(offered);
+    for (const kind of OFFERED_STEP_KINDS) expect(PLAN_STEP_KINDS).toContain(kind);
   });
 
   it("uses the AST's names for control blocks", () => {

@@ -362,9 +362,9 @@ export interface ClassFolders {
    * Empties the bin: removed pupils' films, and their records. `shown` is what the teacher was
    * told of from `unreadInBin()`. Once the changes in progress are done, it looks again, and if
    * there's any other film that can't be read it deletes nothing and fails with `BinChangedError`;
-   * if it can't look, it fails and deletes nothing. Without `shown`, nothing is checked.
+   * if it can't look, it fails and deletes nothing.
    */
-  emptyBin(shown?: readonly Pick<UnreadProduction, 'pupil' | 'key'>[]): Promise<void>;
+  emptyBin(shown: readonly Pick<UnreadProduction, 'pupil' | 'key'>[]): Promise<void>;
   /**
    * The class Backstage on this device (decision 0066). Removing a pupil sends their own items
    * to its bin, with their productions.
