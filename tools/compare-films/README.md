@@ -26,4 +26,6 @@ Each version needs a checkout with `pnpm install` and `pnpm backstage:fetch` don
 node tools/compare-films/src/cli.ts --before <checkout> --after <checkout> --out <folder> --pictures <film>…
 ```
 
+Add `--times 6.5,21.1` to draw only those moments, which takes seconds: use the times in a report. It compares nothing, and only shows the pictures.
+
 `<film>` is a `.storystage` file or a film's folder. Then open `<film>.html` in the folder: the earlier version is on the left. Keep the folder out of the repository. `COMPARE_CHANNEL=msedge` uses Edge. The page is built inside each checkout, in `apps/studio/.compare-films`, and taken out again.

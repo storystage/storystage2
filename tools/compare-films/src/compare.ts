@@ -124,6 +124,8 @@ function placesOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
 
 function checks(a: FilmRun, b: FilmRun): Difference[] {
   const key = (c: FilmRun['checks'][number]) => `${c.frame} ${c.id}`;
+  /** A straight apostrophe made curly isn't a change to look at. */
+  const plain = (words: string) => words.replaceAll('’', "'");
   const [was, now] = [a, b].map((run) => new Map(run.checks.map((c) => [key(c), c])));
   const frames = [...new Set([...a.checks, ...b.checks].map((c) => c.frame))];
   const say = (frame: string, words: string): Difference => ({
@@ -137,7 +139,7 @@ function checks(a: FilmRun, b: FilmRun): Difference[] {
         return c.outcome === 'passed'
           ? []
           : [say(c.frame, `no longer has the ${c.outcome} “${c.words}”`)];
-      return other.outcome === c.outcome && other.words === c.words
+      return other.outcome === c.outcome && plain(other.words) === plain(c.words)
         ? []
         : [say(c.frame, `${other.outcome} “${other.words}”. It was ${c.outcome} “${c.words}”`)];
     }),

@@ -8,6 +8,7 @@
  * models for both instead. The page (`page/`) is copied into
  * its `apps/studio/`, built there from its own packages, and taken out again. Films are played one
  * at a time in Chromium with software drawing, so one version gives the same pixels every time.
+ * `--times 3.7,25.9` draws only the pictures at those seconds, and keeps them: minutes quicker.
  * `--pictures` keeps pictures and a page to look at them side by side: on this computer only.
  */
 import {
@@ -27,8 +28,8 @@ import { basename, extname, join, normalize, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser } from '@playwright/test';
 import { readWholeFilm, type SaveFolder } from '@storystage/production';
-import { KEEP_EVERY, type FilmRun } from '../page/run.ts';
-import { compare, report, type Comparison } from './compare.ts';
+import { A_SECOND, KEEP_EVERY, type FilmRun } from '../page/run.ts';
+import { compare, report } from './compare.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -38,6 +39,7 @@ const { values, positionals } = parseArgs({
     out: { type: 'string' },
     backstage: { type: 'string' },
     pictures: { type: 'boolean', default: false },
+    times: { type: 'string' },
   },
 });
 if (!values.before || !values.after || !values.out || positionals.length === 0)
@@ -139,6 +141,7 @@ async function play(
   url: string,
   film: Film,
   pictures: string | null,
+  only?: readonly number[],
 ): Promise<FilmRun> {
   const page = await browser.newPage();
   const errors: string[] = [];
@@ -152,22 +155,25 @@ async function play(
   try {
     await page.goto(url);
     await page.waitForFunction(() => 'playFilm' in window);
-    const run = await page.evaluate((bytes) => window.playFilm(bytes), film.bytes);
+    const run = await page.evaluate(([bytes, only]) => window.playFilm(bytes, only), [
+      film.bytes,
+      only,
+    ] as const);
     return errors.length ? { ...run, problems: [...run.problems, ...errors] } : run;
   } finally {
     await page.close();
   }
 }
 
-/** Each stretch that differs, side by side at its most different moment. */
-function sideBySide(name: string, { differences }: Comparison): string {
-  const rows = differences.flatMap(({ words, frames }) => {
-    if (!frames) return [];
-    const at = Math.round(frames.most / KEEP_EVERY) * KEEP_EVERY;
-    return [
+/** Moments of the film, side by side. */
+function sideBySide(
+  name: string,
+  moments: readonly { readonly words: string; readonly at: number }[],
+): string {
+  const rows = moments.map(
+    ({ words, at }) =>
       `<p>${words}</p><div><img src="${name}/before/${at}.png"><img src="${name}/after/${at}.png"></div>`,
-    ];
-  });
+  );
   return `<!doctype html><meta charset="utf-8"><title>${name}</title><style>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}img{width:100%}</style><h1>${name}</h1><p>Earlier version on the left.</p>${rows.join('')}`;
 }
 
@@ -189,6 +195,7 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 try {
+  const only = values.times?.split(',').map((time) => Math.round(Number(time) * A_SECOND));
   for (const path of positionals) {
     const film = await read(resolve(path));
     const runs = {} as Record<'before' | 'after', FilmRun>;
@@ -198,17 +205,31 @@ try {
         browser,
         urlOf(which),
         film,
-        values.pictures ? join(out, film.name, which) : null,
+        values.pictures || only ? join(out, film.name, which) : null,
+        only,
       );
       console.log(
         `${film.name}, ${which}: ${runs[which].pictures.hashes.length} pictures in ${Math.round((Date.now() - started) / 1000)} s`,
       );
     }
+    if (only) {
+      const moments = only.map((at) => ({ words: `At ${at / A_SECOND} s`, at }));
+      writeFileSync(join(out, `${film.name}.html`), sideBySide(film.name, moments));
+      continue;
+    }
     const found = compare(runs.before, runs.after);
     const part = `${report(film.name, found)}\n`;
     writeFileSync(join(out, `${film.name}.md`), part);
     if (values.pictures)
-      writeFileSync(join(out, `${film.name}.html`), sideBySide(film.name, found));
+      writeFileSync(
+        join(out, `${film.name}.html`),
+        sideBySide(
+          film.name,
+          found.differences.flatMap(({ words, frames }) =>
+            frames ? [{ words, at: Math.round(frames.most / KEEP_EVERY) * KEEP_EVERY }] : [],
+          ),
+        ),
+      );
     console.log(part);
   }
 } finally {
