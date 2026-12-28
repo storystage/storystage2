@@ -96,7 +96,7 @@ const check = (s: Partial<PlanStep>) =>
     .runner.checkSteps([step(s)], null)
     .map((p) => p.message);
 const cant = (block: string) =>
-  `A ${block} block can't use marker1, as a marker is only a place to go to or face.`;
+  `A ${block} block can’t use marker1, as a marker is only a place to go to or face.`;
 
 describe('a marker as a target (spec 04, section 6.12)', () => {
   it.each([
@@ -173,7 +173,7 @@ describe('a marker as a target (spec 04, section 6.12)', () => {
 });
 
 describe('a marker does nothing itself (spec 04, section 6.12)', () => {
-  const place = "marker1 is a marker, so it only marks a place and can't do anything.";
+  const place = 'marker1 is a marker, so it only marks a place and can’t do anything.';
 
   it("isn't who does a step", () => {
     const why = `${place} Have someone else do this, or go to the marker or face it.`;
@@ -196,7 +196,7 @@ describe('a marker does nothing itself (spec 04, section 6.12)', () => {
 
   it("isn't what an event is about", () => {
     const about = (event: string) =>
-      `A ${event} event can't be about marker1, as a marker is only a place to go to or face.`;
+      `A ${event} event can’t be about marker1, as a marker is only a place to go to or face.`;
     expect(check({ kind: 'when', actor: 'marker1', action: 'moveWithArrowKeys' })).toEqual([
       about('moveWithArrowKeys'),
     ]);

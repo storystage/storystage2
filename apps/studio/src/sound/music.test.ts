@@ -1,7 +1,9 @@
 import {
   exampleProduction,
   SOUND_LIMITS,
+  withSceneCues,
   withSceneMusic,
+  withSceneStop,
   withSound,
   type MusicCue,
   type Production,
@@ -13,10 +15,13 @@ import {
   changeCue,
   cueFor,
   dragCue,
+  latestStop,
+  putStop,
   removeCue,
   rulerStep,
   shelfCueSound,
   soundOf,
+  toBackground,
 } from './music.ts';
 import { RAIN, SHELF_WAVES } from './testing.ts';
 
@@ -172,5 +177,113 @@ describe('a shelf sound as music (spec 17 section 2b)', () => {
     const dragged = dragCue(added.production, s1, 0, 'to', 20, shelf);
     if (!dragged.ok) throw new Error('not dragged');
     expect(dragged.production.scenes.find((s) => s.id === s1)!.music![0]!.to).toBe(30);
+  });
+});
+
+describe('background sounds (workplan 11.13)', () => {
+  const [, s2, s3] = p0.manifest.runningOrder.map((r) => r.scene) as [SceneId, SceneId, SceneId];
+  const of = (p: Production, scene: SceneId) => p.scenes.find((s) => s.id === scene)!;
+  const LONG = { ...RAIN, trim: { start: 0, end: 10 } };
+  const RUN = { seconds: 12.34, from: 'run' } as const;
+
+  it('adds one that loops and fades out over a second, beside the music', () => {
+    const music = withCues(s1, [cue(4)]);
+    // Music at the same time doesn't matter.
+    const added = addCue(music, s1, RAIN, 4, 'background');
+    if (!added.ok) throw new Error(added.reason);
+    expect(of(added.production, s1).background).toEqual([cue(4, { loop: true, fadeOut: 1 })]);
+    expect(of(added.production, s1).music).toEqual([cue(4)]);
+    expect(addCue(added.production, s1, RAIN, 4, 'background')).toMatchObject({ reason: 'taken' });
+    const short = { ...RAIN, trim: { start: 0, end: 0.4 } };
+    expect(cueFor(short, 0, 'background').fadeOut).toBe(0.4);
+    expect(cueFor(LONG, 0).loop).toBe(false);
+  });
+
+  it('changes, drags and removes on its own line', () => {
+    const p = withSceneCues(withCues(s1, [cue(1)]), s1, 'background', [cue(2), cue(6)]);
+    const on = (c: ReturnType<typeof changeCue>) => (c.ok ? of(c.production, s1) : null);
+    expect(on(changeCue(p, s1, 1, { volume: 0.5 }, undefined, 'background'))).toMatchObject({
+      music: [cue(1)],
+      background: [cue(2), cue(6, { volume: 0.5 })],
+    });
+    expect(on(dragCue(p, s1, 0, 'move', 1, undefined, 'background'))!.background![0]!.start).toBe(
+      3,
+    );
+    const gone = of(removeCue(p, s1, 0, 'background'), s1);
+    expect([gone.music!.length, gone.background!.length]).toEqual([1, 1]);
+  });
+
+  it('puts a stop, faded over a second, no later than the run or the scene’s own cue', () => {
+    expect(of(putStop(p0, s2, RUN, 'music', { at: 4.04 }), s2).musicStop).toEqual({
+      at: 4,
+      fadeOut: 1,
+    });
+    expect(latestStop(p0, s2, RUN, 'music')).toBe(12.3);
+    expect(latestStop(p0, s2, { seconds: 5, from: 'plan' }, 'music')).toBe(600);
+    const own = withCues(s2, [cue(3)]);
+    expect(of(putStop(own, s2, RUN, 'music', { at: 9 }), s2).musicStop!.at).toBe(3);
+    expect(of(putStop(own, s2, RUN, 'background', { at: 9 }), s2).backgroundStop!.at).toBe(9);
+    // The fade is kept when only the time changes.
+    const slow = putStop(p0, s2, RUN, 'music', { at: 5, fadeOut: 3 });
+    expect(of(putStop(slow, s2, RUN, 'music', { at: 2 }), s2).musicStop).toEqual({
+      at: 2,
+      fadeOut: 3,
+    });
+  });
+
+  describe('moving music to Background sound', () => {
+    const rain = cue(0, { loop: true, volume: 0.6, carriesOn: true });
+    const moved = (p: Production, index = 0, scene = s1) => {
+      const m = toBackground(p, scene, index);
+      if (!m.ok) throw new Error(m.reason);
+      return m.production;
+    };
+
+    it('keeps its time and how it plays', () => {
+      const p = moved(withCues(s1, [cue(2, { volume: 0.6 }), cue(5)]));
+      expect(of(p, s1).background).toEqual([cue(2, { volume: 0.6 })]);
+      expect(of(p, s1).music).toEqual([cue(5)]);
+    });
+
+    it('is refused where a background sound starts then', () => {
+      const p = withSceneCues(withCues(s1, [cue(2)]), s1, 'background', [cue(2)]);
+      expect(toBackground(p, s1, 0)).toEqual({ ok: false, reason: 'taken', at: 2 });
+    });
+
+    it('takes the stop that silences it in a later scene', () => {
+      const p = moved(withSceneStop(withCues(s1, [rain]), s3, 'music', { at: 4, fadeOut: 2 }));
+      expect(of(p, s3).backgroundStop).toEqual({ at: 4, fadeOut: 2 });
+      expect(of(p, s3).musicStop).toBeUndefined();
+    });
+
+    it('leaves a stop for a different piece of music in between', () => {
+      const between = withCues(s2, [cue(1, { carriesOn: true })], withCues(s1, [rain]));
+      const p = moved(withSceneStop(between, s3, 'music', { at: 4, fadeOut: 2 }));
+      expect(of(p, s3).musicStop).toEqual({ at: 4, fadeOut: 2 });
+      expect(of(p, s3).backgroundStop).toBeUndefined();
+    });
+
+    it('leaves a stop the later scene’s own music starts before', () => {
+      const own = withCues(s2, [cue(1)], withCues(s1, [rain]));
+      const p = moved(withSceneStop(own, s2, 'music', { at: 4, fadeOut: 2 }));
+      expect(of(p, s2).backgroundStop).toBeUndefined();
+    });
+
+    it('keeps the music’s stop too when earlier music now carries on to it', () => {
+      const tune = cue(0, { loop: true, carriesOn: true });
+      const both = withCues(s2, [rain], withCues(s1, [tune]));
+      const p = moved(withSceneStop(both, s3, 'music', { at: 4, fadeOut: 2 }), 0, s2);
+      expect(of(p, s3)).toMatchObject({
+        musicStop: { at: 4, fadeOut: 2 },
+        backgroundStop: { at: 4, fadeOut: 2 },
+      });
+    });
+
+    it('never replaces a stop the background sounds have', () => {
+      let p = withSceneStop(withCues(s1, [rain]), s2, 'music', { at: 4, fadeOut: 2 });
+      p = moved(withSceneStop(p, s2, 'background', { at: 1, fadeOut: 0 }));
+      expect(of(p, s2).backgroundStop).toEqual({ at: 1, fadeOut: 0 });
+      expect(of(p, s2).musicStop).toEqual({ at: 4, fadeOut: 2 });
+    });
   });
 });

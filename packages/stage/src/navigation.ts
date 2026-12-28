@@ -11,6 +11,7 @@ import type { Vec3 } from '@storystage/story-api';
 import type * as Core from '@recast-navigation/core';
 import type * as Generators from '@recast-navigation/generators';
 import type { Box } from './hull.ts';
+import { add, scale, sub, unit, v } from './math.ts';
 
 /** How much room a walker needs, in metres: a child-sized person, as most of the cast are. */
 export interface Walker {
@@ -28,10 +29,25 @@ const MAX_SIZE = 120;
 /** Cell sizes, in metres: across, and up. Finer finds narrower gaps and costs more memory. */
 const CELL = 0.1;
 const CELL_UP = 0.05;
+/**
+ * The size across in a scene with something that lists its solid parts: a person's room is then 25 cm
+ * a side, not 30, so they fit through a 92 cm door wherever it stands. Only there, as a new size
+ * would change the walks in films people have already made.
+ */
+const CELL_BY_PARTS = 0.0834;
+
+/** Something in the way: a box in the scene's axes, and, if it's known better, what's in that. */
+export interface Obstacle extends Box {
+  /**
+   * The eight corners of a box that turns with its thing: the first four at the bottom, and `x`
+   * the quickest to change, then `z`. The box round them all is `min` and `max`.
+   */
+  readonly corners?: readonly Vec3[];
+}
 
 export interface NavigationArea {
-  /** The things in the way: boxes in the scene's axes. */
-  readonly obstacles: readonly Box[];
+  /** The things in the way. */
+  readonly obstacles: readonly Obstacle[];
   /** Points the area must cover, such as where everyone stands. */
   readonly include: readonly Vec3[];
   /** A room's floor stops at its walls; otherwise the ground goes on. */
@@ -56,12 +72,45 @@ export interface Navigation {
 /** Builds walkable areas at once, once the library is loaded (`loadNavigation`). */
 export type NavigationMaker = (area: NavigationArea, walker?: Walker) => Navigation | null;
 
+/** A box that turns with its thing, by where `inScene` puts each of its corners. */
+export function turnedBox({ min, max }: Box, inScene: (p: Vec3) => Vec3): Obstacle {
+  const corners: Vec3[] = [];
+  for (const y of [min.y, max.y])
+    for (const z of [min.z, max.z])
+      for (const x of [min.x, max.x]) corners.push(inScene({ x, y, z }));
+  return roundCorners(corners);
+}
+
+/** The same with `by` metres more round it, along its own sides. */
+export function grownTurned(corners: readonly Vec3[], by: number): Obstacle {
+  const across = level(sub(corners[1]!, corners[0]!));
+  const along = level(sub(corners[2]!, corners[0]!));
+  return roundCorners(
+    corners.map((p, i) =>
+      add(p, add(scale(across, i & 1 ? by : -by), scale(along, i & 2 ? by : -by))),
+    ),
+  );
+}
+
+const level = (a: Vec3) => unit(v(a.x, 0, a.z)) ?? v(0, 0, 0);
+
+function roundCorners(corners: readonly Vec3[]): Obstacle {
+  const at = (k: keyof Vec3, end: typeof Math.min) => end(...corners.map((p) => p[k]));
+  return {
+    min: v(at('x', Math.min), at('y', Math.min), at('z', Math.min)),
+    max: v(at('x', Math.max), at('y', Math.max), at('z', Math.max)),
+    corners,
+  };
+}
+
 /** A box's eight corners and twelve triangles, wound so its outside faces out. */
-function boxGeometry(box: Box, positions: number[], indices: number[]): void {
+function boxGeometry(box: Obstacle, positions: number[], indices: number[]): void {
   const base = positions.length / 3;
-  for (const y of [box.min.y, box.max.y])
-    for (const z of [box.min.z, box.max.z])
-      for (const x of [box.min.x, box.max.x]) positions.push(x, y, z);
+  if (box.corners) for (const p of box.corners) positions.push(p.x, p.y, p.z);
+  else
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z])
+        for (const x of [box.min.x, box.max.x]) positions.push(x, y, z);
   // Corner i is x + 2z + 4y.
   const quads = [
     [0, 1, 3, 2], // bottom
@@ -130,10 +179,11 @@ function make(
   const indices: number[] = [];
   boxGeometry(groundOf(area), positions, indices);
   for (const box of area.obstacles) boxGeometry(box, positions, indices);
+  const cell = area.obstacles.some((o) => o.corners) ? CELL_BY_PARTS : CELL;
   const { success, navMesh } = generateSoloNavMesh(positions, indices, {
-    cs: CELL,
+    cs: cell,
     ch: CELL_UP,
-    walkableRadius: Math.ceil(walker.radius / CELL),
+    walkableRadius: Math.ceil(walker.radius / cell),
     walkableHeight: Math.ceil(walker.height / CELL_UP),
     walkableClimb: Math.floor(walker.climb / CELL_UP),
     walkableSlopeAngle: 45,

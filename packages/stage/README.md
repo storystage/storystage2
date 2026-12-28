@@ -130,6 +130,7 @@ The contract's `walk`, `enter`, `posture`, `reach`, `pickUp`, `putDown`, `clip`,
   - A body stands at rest from the start, with KayKit's `idle`.
 - **Walking.** A walk goes the shortest way round what's in the way where things are when it starts (5.8's walkable area, made again only when something that stays put has moved). Something being carried isn't in the way.
   - **Animals go round too** (`walk-way.ts`, S1's decision of 26 Dec 2026), whoever else is in the scene. They leave room for half their own width, never less than a person's 25 cm, and squeeze through as a person would where nothing that wide gets through. The width is never taken as more than the length, as wings can be held out in a model. They stop where they'd have stopped anyway. A bird up in the air and a fish go straight.
+  - A thing can list its solid parts (`Shape.solid`), as boxes in its own space that turn and grow with it: a door frame's posts and top, and an open door's leaf. People then walk between them. The walkable area is worked out a little finer in a scene with one (8.3 cm, not 10), so a person fits through a 92 cm door wherever it stands, open by 65 degrees or more. Without a list, its whole box is in the way.
   - An animal with a clear way walks straight without a walkable area being made, as making one takes a while.
   - To a thing, it stops a step (0.35 m) from its box, facing it; to a marker, on it.
   - An animal stops with its nose up to 15 cm short of the thing, and goes past the picture's edge by its own length ahead or behind, whichever is more, so none of it still shows.
@@ -138,7 +139,13 @@ The contract's `walk`, `enter`, `posture`, `reach`, `pickUp`, `putDown`, `clip`,
   - **Several who set off together aren't in step** (S4's report, 27 Dec 2026). Each person or animal begins at a point of their own in the step (`ownStep`), by their place among those in the set-up who can walk, so it's the same in Rehearse, an export and on another device. The points are shared out over half a step, as the other half looks the same from the side. The first begins where everybody used to. Taking somebody out of the scene moves the steps of those after them. Hoppers still hop together, as each hop has to land where the way ends, and so do the wings of birds flying in code.
   - A model without a body walks at 1.2 m a second and runs at 3.
   - **Ways of going** (`way` on `walk` and `enter`, Story API 0.14.0; the owner's cards of 17 Dec 2026): a person can go `briskly` (KayKit's second walk and run), `slowly` (its third walk; a run is the usual run), `sneaking`, `crawling`, `backwards` or `sidewaysLeft`/`sidewaysRight` (KayKit's strafing run). The last four go the same walked or run. Each keeps its clip's own speed, so its natural length follows. Backwards faces half a turn from the way it goes, and sideways a quarter turn, so going to its own left it faces a quarter turn right of the way. A walk to a thing still ends facing it. Anything but a person goes as it usually does.
-- **Sitting** on something puts the hips on its seat. The stage doesn't know where a seat is, so it guesses: on top of something up to 0.7 m tall, otherwise 45% of the way up, as a chair's is. A stand-in block is solid, so a sitter sits inside it. Standing up leaves it in front of the seat.
+- **Sitting** on something rests the underside of the thighs on its seat (`sitting.ts`, plain arithmetic; issue 1520, the owner's yes for every film, 28 Dec 2026).
+  - **The seat** is the top of the thing's own model, looking straight down on its middle and just in front of it (`babylon/tops.ts`). So somebody sits on a chair's seat, a table, a log or a horse's back.
+  - **Four are left at the old guess,** with the middle of the hips there: 45% of the way up something tall, or on top of something up to 0.7 m. They are another person; a vehicle whose top is over 1.2 m, as that's a car's roof; anything else whose top is over 1.4 m, such as a tent, a tree or a big rock; and something hollow and low, such as a rowing boat or a bath. If the top is below the guess, it's used however tall the thing is, so nobody sits up a sailing boat's mast.
+  - **The thighs** go by the model's own skin in the sitting pose, so somebody chunky sits as high as they're thick. Cloth that hangs well below the leg, such as a long skirt's, goes into the seat. A model with too few points on its thighs has the middle of its hips on the seat, as everybody used to.
+  - **Somebody whose legs don't reach the front** of the seat sits up to half a metre further forward, so their shins hang in front of it: a child on a chair, or anybody on a table. If that's not enough, as in the middle of a bed, they stay where they are with their feet on it.
+  - **Their feet:** on a seat lower than a chair's, the knees come up and the feet go a little forward, so they're on the ground and not in it (`Body.feetUp`; S4's report, 26 Dec 2026). On one a little too high, the shins go down as far as they can (`Body.feetDown`). Much too high, they hang.
+  - A stand-in is a solid block, so its seat is its top, or 45% of the way up inside a tall one. Standing up leaves the sitter in front of the seat.
 - **Lying and falling** end lying on the back; standing up from either uses KayKit's.
 - **Reaching** turns the nearer hand's arm to put the hand on the nearest point of the target, or as near as it gets. `touch` goes there and back; `stay` keeps it there until the next posture, reach or `pose`.
 - **Holding.** Picking up reaches the thing, then it rides its holder, as on a vehicle, in front of its chest with the hand on it. `vehicle` says who's holding it. Putting it down puts it on the ground in front.
@@ -279,6 +286,16 @@ On the Babylon.js stage:
 - **What a press takes hold of** is what's drawn there if it can be moved, then the nearest middle within 22 pixels, then a box with nothing drawn in front. `onHover` uses the same rule, but takes characters by their boxes, as posing a character's mesh for every frame of a moving mouse would be slow.
 - **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).
 - **A finger scrolls the page** except from something that can be moved, where the browser's `touchmove` is stopped.
+
+## Tracks (27.3)
+
+`track.ts` has a track's curve, and `track-run.ts` has going along one. No block, format or picture uses them yet. They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
+
+- **`trackCurve(track)`** gives its length, the place any distance along it, and the nearest place to something. The bends are worked out as seen from above, and the height apart from them, so a climbing hairpin never goes nearly straight up.
+- **`moveTrackPoint` and `resizeTrack`** go as far as `TRACK_LIMITS` lets them; **`addTrackPoint`, `removeTrackPoint`, `turnTrackPoint` and `loopTrack`** do all of a change or none. Each says which limit stopped it. A track that's past a limit already can be mended, but not made worse.
+- **`trackDirection` and `placeAfter`** give the direction worked out at a point, and where a point added after it goes.
+- **`newTrack`** makes the four starting shapes.
+- **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round. `along` says how far along the track it got. The next run takes that as `was`, so it stays on its own line where a track crosses itself, even if it doesn't face along.
 
 ## Shots (4.10)
 

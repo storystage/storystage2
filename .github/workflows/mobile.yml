@@ -153,6 +153,11 @@ jobs:
           # the attribute after the microphone's name is `required`, and it's false.
           printf '%s\n' "$manifest" | grep -A1 '"android.hardware.microphone"' | grep -qE ':required\(0x[0-9a-f]+\)=false' || { echo "FAIL  the microphone is required"; exit 1; }
           echo "PASS  the microphone isn't required to install"
+          # Google Play services' emoji font ties the app to them: Android closes it when they restart.
+          if printf '%s\n' "$manifest" | grep -q 'EmojiCompatInitializer'; then echo "FAIL  emoji2 still starts"; exit 1; fi
+          echo "PASS  no emoji font asked for at start-up"
+          printf '%s\n' "$manifest" | grep -q 'ProcessLifecycleInitializer' || { echo "FAIL  the lifecycle library no longer starts"; exit 1; }
+          echo "PASS  the lifecycle library still starts"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storystage2-android
@@ -216,7 +221,11 @@ jobs:
             [ -n "$socket" ] && break
             sleep 5
           done
-          [ -n "$socket" ] || { echo "The app's webview never opened its DevTools socket."; exit 1; }
+          if [ -z "$socket" ]; then
+            echo "The app's webview never opened its DevTools socket. What Android's log says of the app ending:"
+            adb logcat -d | grep -E "Killing [0-9]+:$app|Process $app .*has died|FATAL EXCEPTION|Fatal signal" || echo "(nothing)"
+            exit 1
+          fi
           adb forward tcp:9222 "localabstract:$socket"
           status=0
           node apps/desktop/scripts/android-assets-check.mjs 9222 . || status=1
