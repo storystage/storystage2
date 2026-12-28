@@ -33,7 +33,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 |---|---|---|
 | `speed` | metres a second, above zero | a person's or animal's own walk; 2 m a second for anything else |
 | `duration` | seconds | worked out from the speed |
-| `direction` | `forwards` or `backwards` along the track, a new `TrackDirection` (S6) | forwards |
+| `trackDirection` | `forwards` or `backwards` along the track, a new `TrackDirection` (S6). Not `direction`, as every block's details share one list | forwards |
 | `laps` | a number above zero | 1 |
 | `faceAlong` | yes or no | yes |
 
@@ -103,6 +103,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 - **Move a point as far as it can go.** Given a track, a point and the place wanted, it gives back the track, and which limit stopped it, if one did: the slope, the 10 cm or the 2,000 m. The panel says that aloud.
 - **The direction worked out at a point,** so that changing "worked out" to a number starts from what it already is.
 - **A point half-way to the next one, on the curve,** for **Add a point after this** and the plus on the picture.
+- **Turn a point, take one out, or join the ends into a loop:** all of it, or none if it would break a limit. Adding a point can make a track too steep too, so it's refused then (S5 found it).
 - **The whole track made bigger or smaller,** with the rails as far apart as before, and its length in metres.
 
 ## 7. On the stage (S3)
