@@ -71,7 +71,10 @@ export type PlaybackEvent =
    * have cut it short or added to it (S4's review of #1324).
    */
   | { readonly kind: 'own'; readonly scene: SceneId; readonly at: Micros }
-  /** The viewer clicked or pressed a key at `at`, whether or not a block was waiting for it. */
+  /**
+   * The viewer clicked, pressed a key or moved something at `at`, whether or not a block was
+   * waiting for it.
+   */
   | { readonly kind: 'viewer'; readonly scene: SceneId; readonly at: Micros }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
@@ -124,6 +127,11 @@ export interface PlaybackOptions {
    * (`PlayerOptions.viewerWait`, spec 03 rule 11). Unset, it waits.
    */
   readonly viewerWait?: Micros;
+  /**
+   * Someone is watching who can move the things its program lets them (spec 23): Rehearse, the
+   * Screening room. Unset, nothing can be moved, as in an export or a check.
+   */
+  readonly viewer?: boolean;
   /** With `viewerWait`: clicks are played in, so a scene isn't held to its length. */
   readonly watched?: boolean;
   /** Asks the runtime when each block starts (`ran` events), for measuring. */
@@ -135,6 +143,9 @@ export interface PlaybackOptions {
   readonly shelf?: readonly ShelfLength[];
 }
 
+/** The stage's events that are the viewer taking part. A drop follows its `drag`. */
+const VIEWER_ACTS: readonly StageEvent['kind'][] = ['click', 'key', 'keyRelease', 'drag'];
+
 /** What `advance` is waiting for. */
 interface Waiting {
   readonly until: Micros;
@@ -142,12 +153,6 @@ interface Waiting {
 }
 
 export class Playback {
-  /**
-   * The host has paused play, so a click or a key does nothing: nothing would show until Play, when
-   * it would all happen at once (S6's find, 25 Dec 2026). A key let go still counts, or one held as
-   * play paused would stay down.
-   */
-  paused = false;
   private readonly options: PlaybackOptions;
   private readonly player: ProductionPlayer;
   private readonly lookahead: Micros;
@@ -173,6 +178,7 @@ export class Playback {
   private running = false;
   private over = false;
   private saidEnded = false;
+  private isPaused = false;
 
   constructor(options: PlaybackOptions) {
     this.options = options;
@@ -188,6 +194,26 @@ export class Playback {
       options.port.listen((message) => this.handle(message)),
       options.stage.onEvent((event) => this.event(event)),
     );
+  }
+
+  /**
+   * The host has paused play, so a click or a key does nothing: nothing would show until Play, when
+   * it would all happen at once (S6's find, 25 Dec 2026). A key let go still counts, or one held as
+   * play paused would stay down. What the viewer is moving is let go, and stays where it is.
+   */
+  get paused(): boolean {
+    return this.isPaused;
+  }
+
+  set paused(paused: boolean) {
+    this.isPaused = paused;
+    this.allowMoves();
+  }
+
+  /** Whether the viewer can move things now. The stage keeps the last answer, a load included. */
+  private allowMoves(): void {
+    const playing = this.scene !== null && !this.over && !this.isPaused;
+    this.options.stage.viewer.allow(this.options.viewer === true && playing);
   }
 
   /** Subscribes to what happens. Returns a function that stops listening. */
@@ -237,8 +263,9 @@ export class Playback {
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
     if (this.paused && (event.kind === 'click' || event.kind === 'key')) return;
-    this.options.port.post({ type: 'event', event });
-    if (event.kind === 'click' || event.kind === 'key' || event.kind === 'keyRelease')
+    // The program hears only what something is dropped on, never that it's being moved (spec 23).
+    if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
+    if (VIEWER_ACTS.includes(event.kind))
       this.emit({ kind: 'viewer', scene: this.scene, at: this.sceneStart + event.at });
   }
 
@@ -250,6 +277,7 @@ export class Playback {
     if (this.over) return;
     this.over = true;
     this.running = false;
+    this.allowMoves();
     this.options.port.post({ type: 'stop' });
     this.release();
     const setup = this.options.production.scenes.find((s) => s.id === this.scene)?.setup;
@@ -260,11 +288,17 @@ export class Playback {
   /**
    * Stops listening to the worker and the stage, and ends the worker if `terminate` was given:
    * for when the learner leaves the Production stage or the Screening room.
+   *
+   * Dispose of a run before starting another on the same stage: this switches the viewer's moves off,
+   * which are the stage's (`allowMoves`), so afterwards it would stop the new run's (S3, on #1435).
    */
   dispose(): void {
     for (const stop of this.stopListening.splice(0)) stop();
     this.listeners.clear();
-    this.over = true;
+    if (!this.over) {
+      this.over = true;
+      this.allowMoves();
+    }
     this.release();
     this.options.terminate?.();
   }
@@ -274,6 +308,7 @@ export class Playback {
     this.over = true;
     if (this.saidEnded) return;
     this.saidEnded = true;
+    this.allowMoves();
     this.emit({ kind: 'ended', stopped });
   }
 
@@ -495,6 +530,7 @@ export class Playback {
     this.scene = action.scene;
     this.sceneStart = this.film;
     this.started = [];
+    this.allowMoves();
     if (!this.schedule(action.commands)) {
       this.awaitingLoaded = false;
       return;
