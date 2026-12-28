@@ -11,12 +11,12 @@ import type { PlanStep } from './plans.ts';
 /** The words the panel says when an edit is refused, or changes more than it was asked to. */
 export const PLAN_EDIT_WORDS = {
   cantHold: 'A repeat can only hold steps that are blocks.',
-  repeatGone: "The repeat had no steps left, so it's gone too.",
-  cantRepeat: "A step inside a repeat can't repeat on its own as well.",
+  repeatGone: 'The repeat had no steps left, so it’s gone too.',
+  cantRepeat: 'A step inside a repeat can’t repeat on its own as well.',
   cantBeFirst:
-    "The first step inside a repeat can't happen at the same time as the step before it.",
+    'The first step inside a repeat can’t happen at the same time as the step before it.',
   notTogether:
-    "The first step inside a repeat can't happen at the same time as the step before it, so now it doesn't.",
+    'The first step inside a repeat can’t happen at the same time as the step before it, so now it doesn’t.',
 } as const;
 
 /** What a plan edit did: whether it changed the plan, and any words to announce. */
