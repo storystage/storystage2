@@ -101,9 +101,9 @@ export class BackstageError extends Error {
 }
 
 const MISSING =
-  "Backstage couldn't be opened: its list of models is missing. Try installing StoryStage again.";
+  'Backstage couldn’t be opened: its list of models is missing. Try installing StoryStage again.';
 const DAMAGED =
-  "Backstage couldn't be opened: its list of models is damaged or out of date. Try installing StoryStage again.";
+  'Backstage couldn’t be opened: its list of models is damaged or out of date. Try installing StoryStage again.';
 
 /** The folder without trailing slashes. A loop, not a regular expression: linear on any input. */
 function trimSlash(folder: string): string {
