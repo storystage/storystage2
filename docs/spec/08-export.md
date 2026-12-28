@@ -65,6 +65,7 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 - **One worker, scene after scene.** The driver reuses one runtime worker: a new `load` resets it (spec 18 section 3.1).
 - **Only the current scene's messages.** After sending a `load`, the driver drops everything from the worker until that `load`'s `loaded` comes back. Messages from one worker arrive in order, so the old scene's leftovers can't reach the new one.
 - **Stage events** (clicks, keys, collisions, proximity, view) go to the runtime as `event`, at the worker's present.
+- **Things the viewer moves** (spec 23). The driver switches the stage's moves on (`stage.viewer.allow`) only for a run with a viewer (`PlaybackOptions.viewer`: Rehearse and the Screening room), while it plays. A pause, Stop, an error, the end and leaving switch them off, which lets go of what's held. A move counts as the viewer taking part, as a click does (`viewer`). The program hears only what something is dropped on.
 - **Listeners.** Callers subscribe to the driver's events rather than asking it: running blocks, scene started, finished, next (with the next scene's heading, for the studio's own words around it), error, ended. Each subscription returns a function that stops it.
 - **Its stage and worker.** The driver takes the stage it's given: Rehearse gives it the scene view's own. Disposing of it stops listening and ends the worker, for when the learner leaves the Production stage.
 - **Controls (6.4):**
