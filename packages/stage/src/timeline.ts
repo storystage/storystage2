@@ -53,7 +53,14 @@ import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
 import type { Box } from './hull.ts';
 import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
-import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
+import {
+  grownTurned,
+  turnedBox,
+  type Navigation,
+  type NavigationArea,
+  type NavigationMaker,
+  type Obstacle,
+} from './navigation.ts';
 import {
   applyAction,
   bodyPose,
@@ -126,6 +133,11 @@ export interface Shape {
   readonly joints: readonly JointName[];
   /** Its box at scale 1, around its own origin. */
   readonly box: Box;
+  /**
+   * The parts of it that are in somebody's way, in its own space at scale 1, if that isn't its
+   * whole box: a door frame's posts, so people walk between them. They turn as it turns.
+   */
+  readonly solid?: readonly Box[];
   /** Where each joint rests, in the object's own space at scale 1. */
   readonly jointPlaces: ReadonlyMap<JointName, Vec3>;
   /** Which way each joint faces at rest, in the model's axes; as the model faces, if not given. */
@@ -708,7 +720,10 @@ export class Timeline {
     const area = roomier(this.areaOf(state), extra);
     const key = area.obstacles
       .map((b) =>
-        [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((n) => n.toFixed(2)).join(','),
+        (b.corners ?? [b.min, b.max])
+          .flatMap((p) => [p.x, p.y, p.z])
+          .map((n) => n.toFixed(2))
+          .join(','),
       )
       .join(';');
     if (!this.walkable.has(key)) this.walkable.set(key, this.makeNavigation(area));
@@ -1028,12 +1043,17 @@ export class Timeline {
 
   /** The same, from where things are in `state`. A thing being carried isn't in the way. */
   private areaOf(state: SceneState): NavigationArea {
-    const obstacles: Box[] = [];
+    const obstacles: Obstacle[] = [];
     const include: Vec3[] = [];
     for (const [id, cls] of this.classes) {
-      include.push(scenePose(state, id).position);
-      if (!ACTORS.includes(cls) && !this.isLight(id) && state.get(id)!.vehicle === null)
-        obstacles.push(this.subject(state, [id]));
+      const { position, rotation } = scenePose(state, id);
+      include.push(position);
+      if (ACTORS.includes(cls) || this.isLight(id) || state.get(id)!.vehicle !== null) continue;
+      const solid = this.shapes.get(id)?.solid;
+      const size = state.get(id)!.scale;
+      const inScene = (p: Vec3) => add(position, rotate(rotation, times(p, size)));
+      if (solid) obstacles.push(...solid.map((part) => turnedBox(part, inScene)));
+      else obstacles.push(this.subject(state, [id]));
     }
     return this.floor ? { obstacles, include, bounds: this.floor } : { obstacles, include };
   }
@@ -2313,7 +2333,9 @@ function roomier(area: NavigationArea, extra: number): NavigationArea {
   });
   return {
     ...area,
-    obstacles: area.obstacles.map((b) => grown(b, extra)),
+    obstacles: area.obstacles.map((b) =>
+      b.corners ? grownTurned(b.corners, extra) : grown(b, extra),
+    ),
     ...(area.bounds ? { bounds: grown(area.bounds, -extra) } : {}),
   };
 }
