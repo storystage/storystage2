@@ -9,6 +9,7 @@ import {
   BinChangedError,
   DEVICE_PUPIL,
   FileError,
+  UNREAD_ORIGINAL,
   type ClassFolders,
   type KeptFile,
   type WriteOptions,
@@ -757,12 +758,91 @@ export function describeUnreadFilmsContract(
       expect(await all()).toBe(0);
     });
 
-    it('for the device’s own folder too', async () => {
+    it('for the device’s own folder too, and moves them with its other films', async () => {
       const store = makeStore();
-      const device = await wrap(storedClassFolders(store)).openDevice();
+      const folders = wrap(storedClassFolders(store));
+      const device = await folders.openDevice();
       const { key } = await device.write(null, 'Film', bytes('x'));
+      await device.write(null, 'Fine', bytes('x'));
+      expect(await folders.unreadDeviceFilms()).toEqual([]);
       await store.write(['pupils', DEVICE_PUPIL.id, key, 'meta.json'], bytes('{'));
       expect(await device.unread()).toMatchObject([{ pupil: DEVICE_PUPIL.id, key }]);
+      expect(await folders.unreadDeviceFilms()).toEqual(await device.unread());
+      const pupil = await folders.addPupil('Ava');
+      expect(await folders.moveDeviceFilms(pupil.id)).toBe(2);
+      expect(await folders.unreadDeviceFilms()).toEqual([]);
+      expect(await (await folders.folder(pupil.id)).unread()).toMatchObject([{ key }]);
+    });
+
+    it('gives a damaged one’s versions, sounds and original, and changes nothing', async () => {
+      const { inner, folder, pupil } = await setUp();
+      const ring = await sound('ring');
+      const kept = { uses: [ring.name], add: [ring] };
+      const { key } = await folder.write(null, 'Bell', bytes('one'), { kept });
+      await folder.write(key, 'Bell', bytes('two'), { kept });
+      expect(await folder.unread()).toEqual([]);
+      const meta = ['pupils', pupil.id, key, 'meta.json'];
+      await inner.write(meta, bytes('{'));
+      expect(await folder.unread()).toMatchObject([{ original: false }]);
+      await failsWith('not_found', () => folder.readUnread(key, UNREAD_ORIGINAL));
+
+      await inner.write(['pupils', pupil.id, key, UNREAD_ORIGINAL], bytes('as it was'));
+      const before = await inner.list(meta.slice(0, -1));
+      const [film] = await folder.unread();
+      expect(film?.original).toBe(true);
+      const read = (film?.versions ?? []).map(({ id }) => folder.readUnread(key, id));
+      expect((await Promise.all(read)).map(text).sort()).toEqual(['one', 'two']);
+      expect(text(await folder.readUnread(key, UNREAD_ORIGINAL))).toBe('as it was');
+      expect(text(await folder.readUnreadKept(key, ring.name))).toBe('ring');
+      expect([...(await inner.list(meta.slice(0, -1)))].sort()).toEqual([...before].sort());
+      expect(text((await inner.read(meta))!)).toBe('{');
+    });
+
+    it('gives nothing by a name that isn’t a version’s or a kept file’s, or that’s gone', async () => {
+      const { inner, folder, film } = await setUp();
+      const { key, meta } = await film('Damaged');
+      await inner.write(meta, bytes('{'));
+      for (const name of ['meta.json', '../x', '', 'v-1-a.storystage/..', (await sound('x')).name])
+        await failsWith('invalid', () => folder.readUnread(key, name));
+      await failsWith('invalid', () => folder.readUnreadKept(key, 'meta.json'));
+      await failsWith('not_found', () => folder.readUnread(key, 'v-mabc-x.storystage'));
+      await failsWith('not_found', () => folder.readUnread('../class', 'v-mabc-x.storystage'));
+      await failsWith('not_found', async () => folder.readUnreadKept(key, (await sound('x')).name));
+    });
+
+    it('gives no version of a film that’s held, newer or fine, so no older one is offered', async () => {
+      const { inner, held, folder, film } = await setUp();
+      const { key, meta } = await film('Film');
+      const version = (await inner.list(meta.slice(0, -1))).find((name) => name.startsWith('v-'))!;
+      await failsWith('invalid', () => folder.readUnread(key, version));
+      await inner.write(meta, bytes('{"layout":3,"versions":[]}'));
+      await failsWith('invalid', () => folder.readUnread(key, version));
+      await failsWith('unreadable', () => folder.remove(key));
+      await inner.write(meta, bytes('{'));
+      held.add(meta.join('/'));
+      await failsWith('locked', () => folder.readUnread(key, version));
+      await failsWith('locked', () => folder.remove(key));
+      held.clear();
+      // The film's record can be read, and this one version can't.
+      held.add([...meta.slice(0, -1), version].join('/'));
+      await failsWith('locked', () => folder.readUnread(key, version));
+      expect(await folder.unread()).toHaveLength(1);
+    });
+
+    it('goes to the bin and comes back as it is', async () => {
+      const { inner, folders, folder, pupil, film } = await setUp();
+      const { key, meta } = await film('Damaged');
+      await inner.write(meta, bytes('{'));
+      const names = [...(await inner.list(meta.slice(0, -1)))].sort();
+      await folder.remove(key);
+      expect(await folder.unread()).toEqual([]);
+      expect(await folders.unreadInBin()).toMatchObject([{ pupil: pupil.id, key }]);
+      expect([...(await inner.list(['bin', pupil.id, key]))].sort()).toEqual(names);
+      expect(text((await inner.read(['bin', pupil.id, key, 'meta.json']))!)).toBe('{');
+      await folders.restore(pupil.id, key);
+      expect(await folders.unreadInBin()).toEqual([]);
+      expect(await folder.unread()).toMatchObject([{ key, state: 'damaged' }]);
+      await failsWith('not_found', () => folder.remove('production-none'));
     });
   });
 }
