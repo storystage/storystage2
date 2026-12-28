@@ -1,0 +1,107 @@
+# Where the Windows .msi goes (WP15.13; spec 05, section 6.7): over the public versions, by hand and
+# by the system's account, as a school's management tool does it. Runs when the template or this check
+# changes, and by hand. It builds a small copy of the app with no Backstage, only to install it.
+name: MSI folder
+
+on:
+  pull_request:
+    paths:
+      - apps/desktop/src-tauri/windows/main.wxs
+      - apps/desktop/msi-check/**
+      - .github/workflows/msi-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msi-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build two small installers
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-cache
+          key: speech-kokoro-${{ hashFiles('packages/speech/scripts/fetch-kokoro-assets.mjs') }}
+      - name: Fetch speak line's engine, whose list the app is built with (decision 0068)
+        run: pnpm -w run speech:fetch
+      - name: Build 0.1.4 and 0.1.5
+        run: |
+          for version in 0.1.4 0.1.5; do
+            pnpm tauri build --debug --bundles msi --config msi-check/small.json --config "{\"version\":\"$version\"}" -- --locked
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msi-check
+          path: apps/desktop/src-tauri/target/debug/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    name: ${{ matrix.from }} ${{ matrix.how }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        from: [0.1.1, 0.1.2]
+        how:
+          - first, by hand
+          - first, by the system
+          - first, folder named
+          - first, note removed
+          - first, their copy there
+          - first, their copy there, by the system
+          - update, by hand, then the system
+          - update, the system over by hand
+          - update, a chosen folder
+          - update, a chosen folder, the system over by hand
+          - update, folder named
+          - update, another folder in its window
+          - update, folder named by an ordinary user
+          - shared, their copy there
+          - shared, their copy there, by the system
+          - shared, their copy gone
+          - shared, their copy gone, by the system
+          - shared, the same .msi again
+          - shared, the tool misled
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: msi-check
+          path: new
+      - name: Install, and see where it went
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./apps/desktop/msi-check/check.ps1 -From '${{ matrix.from }}' -How '${{ matrix.how }}' -New new
+      - name: What Windows Installer said, if it failed
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem "$env:RUNNER_TEMP\logs\*.log" -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Select-String -Path $_ -Pattern 'INSTALLDIR|FOLDERFOR|error|Return value 3' | Select-Object -First 60 | ForEach-Object Line }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed ${{ matrix.from }} ${{ matrix.how }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
