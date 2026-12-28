@@ -9,12 +9,14 @@ import {
   entriesOf,
   isKindOf,
   takesMarker,
+  type ApiEntry,
   type TypeName,
 } from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
 import { defaultText, ownMove, ownNames, typesIn, unplannable } from './own-moves.ts';
 import type { Stage } from './plan-stage.ts';
 import { settingWords, type PlanWorld } from './plans.ts';
+import { classOn } from './variables.ts';
 import { splitJoint } from './values.ts';
 
 export interface StepInput {
@@ -79,42 +81,48 @@ function ownBlocks(actor: string, stage: Stage, world: PlanWorld): StepBlock[] {
   });
 }
 
+/** A Story API block's or question's settings, with the objects that fit each. */
+export function inputsOf(entry: ApiEntry, stage: Stage): StepInput[] {
+  return entry.params.map((p): StepInput => {
+    const wanted = classOfType(p.type);
+    return {
+      name: p.name,
+      words: settingWords(p.name),
+      type: p.type,
+      objects: wanted
+        ? [...stage.objects]
+            .filter(
+              ([, has]) =>
+                has !== null &&
+                isKindOf(has, wanted) &&
+                (canAct(has) || takesMarker(entry.name, p.name)),
+            )
+            .map(([who]) => who)
+        : null,
+      filledBy: wanted ? 'target' : p.name === 'text' ? 'line' : null,
+    };
+  });
+}
+
+/** A block's or question's words before its first setting: "move", "is facing". */
+export function shortWords(entry: ApiEntry): string {
+  const phrase = word(`entry.${entry.on}.${entry.name}`);
+  return (phrase.startsWith('entry.') ? '' : phrase.split('{')[0]!.trim()) || entry.name;
+}
+
 function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
   // One of an object's joints does a Joint's blocks: it turns, but doesn't move (6.11).
-  const cls = splitJoint(actor) ? 'Joint' : stage.objects.get(actor);
+  const cls = splitJoint(actor) ? 'Joint' : classOn(stage, actor);
   if (!cls || !canAct(cls)) return [];
   return entriesOf(cls)
     .filter((e) => e.kind === 'procedure')
-    .map((entry) => {
-      const phrase = word(`entry.${entry.on}.${entry.name}`);
-      const short = phrase.startsWith('entry.') ? '' : phrase.split('{')[0]!.trim();
-      const inputs = entry.params.map((p): StepInput => {
-        const wanted = classOfType(p.type);
-        return {
-          name: p.name,
-          words: settingWords(p.name),
-          type: p.type,
-          objects: wanted
-            ? [...stage.objects]
-                .filter(
-                  ([, has]) =>
-                    has !== null &&
-                    isKindOf(has, wanted) &&
-                    (canAct(has) || takesMarker(entry.name, p.name)),
-                )
-                .map(([who]) => who)
-            : null,
-          filledBy: wanted ? 'target' : p.name === 'text' ? 'line' : null,
-        };
-      });
-      return {
-        name: entry.name,
-        words: short || entry.name,
-        own: false,
-        inputs,
-        details: entry.details,
-      };
-    });
+    .map((entry) => ({
+      name: entry.name,
+      words: shortWords(entry),
+      own: false,
+      inputs: inputsOf(entry, stage),
+      details: entry.details,
+    }));
 }
 
 /**

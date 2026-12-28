@@ -1152,6 +1152,8 @@ Part B's rules, build and ticks (28 Dec 2026): `names.ts` has the names in brace
 
 Part C's rules, build and ticks (28 Dec 2026), in the same files. A name in braces is a scene variable or, inside an event, what the event gives. `{model}`, `{a}` and `{b}` can act, be a block's object and be compared with somebody; `{number}` and the other numbers can be a value or be said; `{moveDirection}` and `{turnDirection}` can be a direction. Not yet: comparing `{key}`, as a key event can say which keys it's for, and giving `{model}` to one of the learner's own blocks. The Gate, built from its plan, was played in the real runtime with three seeds: it answered every guess rightly and counted them.
 
+The step editor's lists (28 Dec 2026, `step-menus.ts`), beside `stepActors` and `stepBlocks`, on the panel and the runner. `questionActors` gives who and what a question can be about; `stepQuestions`, what can be asked of one, with its settings and the kind of answer; `comparisonsFor`, the ways to compare that answer, with their words; `stepNames`, the names in braces a step can use, with the learner's words for each and whether it can act; and `namesFor`, those that fit a setting. A test tries every question and comparison they offer against the plan check, which refuses none. `stepActors` doesn't list who an event gives, as the editor of today would show the braces.
+
 #### The shape: the same 12 fields
 
 A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:

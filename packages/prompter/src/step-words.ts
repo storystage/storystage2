@@ -54,7 +54,7 @@ const GIVEN: Readonly<Record<string, string>> = {
   turnDirection: 'the arrow’s direction',
 };
 /** A name in braces as a step says it: a variable's name, or what the event gives. */
-function nameWords(value: string, stage: Stage): string {
+export function nameWords(value: string, stage: Stage): string {
   const name = bracedName(value);
   if (name === null) return value;
   return stage.given.has(name) ? (GIVEN[name] ?? name) : name;
@@ -155,7 +155,7 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
 }
 
 /** Each comparison's words. S6 is to add them to the editors' words, for every reader (6.13). */
-const COMPARED: Readonly<Record<CompareOp, string>> = {
+export const COMPARED: Readonly<Record<CompareOp, string>> = {
   equal: 'is equal to',
   notEqual: 'isn’t equal to',
   less: 'is less than',
