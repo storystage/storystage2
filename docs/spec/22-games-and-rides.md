@@ -201,7 +201,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What this doesn't hide:** what the film did because of an answer. "If the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a quiz's score. S8 accepts that.
 
-**Nor the scene reached, which is always saved and which this check doesn't judge** (S1, 28 Dec). "If age is less than 10, go to scene 3, otherwise go to scene 4" saves which way somebody went. That's a choice, not something missed: the maker writes each way out by hand, with a scene for each, and "Carry on" couldn't work without it.
+**Nor the scene reached, which is always saved and which this check doesn't judge** (S1, S6 and S8, 28 Dec). "If age is less than 10, go to scene 3, otherwise go to scene 4" saves which way somebody went. That's a choice, not something missed: the maker writes each way out by hand, with a scene for each, and "Carry on" couldn't work without it.
 
 **What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
 - typed **words** are never saved, as the file has no place for them;
