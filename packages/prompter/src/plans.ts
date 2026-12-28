@@ -483,9 +483,10 @@ function questionProblem(
   const entry = findEntry(cls, action);
   const notYet = entry ? unbuilt(entry) : null;
   if (notYet) return notYet;
-  if (!entry || entry.kind !== 'function') return `The ${who} has no ${action} question.`;
+  if (!entry || entry.kind !== 'function')
+    return `${action} isn’t a question you can ask about the ${who}.`;
   if (entry.returns !== 'Boolean')
-    return `The answer to ${action} isn’t yes or no, so a step can’t ask it yet.`;
+    return `${action} doesn’t answer yes or no, so a step can’t ask it yet.`;
   const known = new Set(['is', ...entry.params.map((p) => p.name)]);
   const unknown = step.details.find((d) => !known.has(d.name));
   if (unknown) return `A question has no ${unknown.name} setting.`;
@@ -668,7 +669,7 @@ function holdProblems(steps: readonly PlanStep[]): Map<number, string> {
     } else if (isDecision(s)) {
       const problem = decisionProblem(steps, i);
       if (problem) found.set(i, problem);
-    } else if (s.holds > 0) found.set(i, 'Only a repeat step can hold other steps.');
+    } else if (s.holds > 0) found.set(i, 'This kind of step can’t hold other steps.');
     if (found.has(i)) return;
     const holder = held[i];
     if (holder === null || holder === undefined) {

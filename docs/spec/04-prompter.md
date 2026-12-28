@@ -1240,7 +1240,7 @@ Nothing is built here until 27.6 is. Then:
     - an `otherwise` can't be moved by itself, and nothing can stand between a chain's parts, so a step dropped there goes inside the part above;
     - moving the last step out of an `otherwise` removes it, as with a repeat. Moving the last out of an `if` that has an `otherwise` is refused: "An “If” needs at least one step inside. Move another step in first, or delete the “If”."
 - **Deleting asks first when steps would go too,** as nothing in the panel brings a deleted step back. D's words, with the buttons **Delete** and **Keep**:
-    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does, and the panel says "Step 6 deleted. Steps 7 and 8 will always happen.";
+    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does, and the panel says "Step 6 deleted. The steps inside it will always happen.";
     - an `if` with an `otherwise` keeps its own steps: "Delete step 6?", then "Steps 9 to 12 go too. Steps 7 and 8 stay, and will always happen. You can't undo this.";
     - an `otherwise` goes with its steps: "Delete step 11?", then "Step 12 goes too. To keep it, move it out first. You can't undo this." Kept, they would always happen: The Gate would say "Lower!" after a right answer;
     - an "Otherwise, if" deleted from above a plain "Otherwise" adds "Step 11, Otherwise, will cover those answers too." In The Gate, a guess that's too low would then be told "Lower!".

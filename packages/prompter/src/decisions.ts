@@ -82,7 +82,7 @@ export function afterDecision(
 export const DECISION_WORDS = {
   needsOne:
     'An “If” needs at least one step inside. Move another step in first, or delete the “If”.',
-  stays: '“Otherwise” stays with its “If”. Move the “If”, and it comes too.',
+  stays: '“Otherwise” stays with its “If”. To move them both, move the “If”.',
   cantBeTogether: 'A step can’t happen at the same time as an “If”.',
   notTogether: 'A step can’t happen at the same time as an “If”, so now it doesn’t.',
 } as const;
@@ -138,12 +138,21 @@ export function askBeforeDelete(steps: readonly PlanStep[], index: number): Dele
   };
 }
 
+/** Whether the step at `i` comes straight after a plain "Otherwise" and all it holds. */
+const afterPlain = (steps: readonly PlanStep[], i: number): boolean =>
+  steps.some((s, at) => s.kind === 'otherwise' && !asks(s) && at + 1 + s.holds === i);
+
 /** Why the decision at `i` can't stand as it is, or null: its place and shape, not its question. */
 export function decisionProblem(steps: readonly PlanStep[], i: number): string | null {
   const step = steps[i]!;
   const name = step.kind === 'if' ? 'An “If”' : 'An “Otherwise”';
-  if (step.kind === 'otherwise' && headOf(steps, i) === null)
-    return '“Otherwise” only goes straight after the steps inside an “If”, and nothing can follow a plain “Otherwise”.';
+  if (step.kind === 'otherwise') {
+    // Said on the one that has to be last, not on what follows it.
+    if (headOf(steps, i) === null && !afterPlain(steps, i))
+      return '“Otherwise” can only go straight after the steps inside an “If”.';
+    if (!asks(step) && steps[i + 1 + step.holds]?.kind === 'otherwise')
+      return 'An “Otherwise” that asks no question has to come last.';
+  }
   if (step.holds < 1) return `${name} needs at least one step inside it.`;
   if (i + step.holds >= steps.length) return `${name} can’t hold more steps than come after it.`;
   if (step.together) return DECISION_WORDS.cantBeTogether;
@@ -151,6 +160,6 @@ export function decisionProblem(steps: readonly PlanStep[], i: number): string |
   if (step.line !== '' || step.sketch !== '')
     return `${name} only asks a question, so it has no script line or sketch.`;
   if (!asks(step) && (step.target !== '' || step.details.length > 0))
-    return 'A plain “Otherwise” asks nothing. To ask a question, say who it’s about and what it asks.';
+    return 'An “Otherwise” like this asks nothing. To ask a question, say who it’s about and what to ask.';
   return null;
 }
