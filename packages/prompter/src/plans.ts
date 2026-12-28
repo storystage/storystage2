@@ -19,6 +19,7 @@ import {
   holdsNoBlocks,
   isKindOf,
   isViewerEvent,
+  isViewerQuestion,
   isEnumName,
   takesMarker,
   type ApiClass,
@@ -125,7 +126,7 @@ export interface PlanWorld {
 
 /** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
 export const LINEAR_FILM =
-  'This film is linear, so nothing in it waits for a click or a key, or for the viewer to move something. The learner can press "Make this film interactive" in the New menu, or choose Interactive, next to the Arc in the Storyboard; don\'t change it yourself.';
+  'This film is linear, so nothing in it waits for a click, a key or an answer, or for the viewer to move something. The learner can press "Make this film interactive" in the New menu, or choose Interactive, next to the Arc in the Storyboard; don\'t change it yourself.';
 
 /**
  * The blocks whose `text` is words in the film, held to the script or the learner's own words
@@ -456,9 +457,8 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 
 /**
  * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
- * (spec 02, `isBuilt`), so the Prompter doesn't build it either. Only the four questions to the
- * viewer (get…FromUser, decision 0100) are unbuilt now. Once they're built (WP27.6), a linear film
- * refuses them with `isViewerQuestion` and `LINEAR_FILM`, as it does a click.
+ * (spec 02, `isBuilt`), so the Prompter doesn't build it either. The questions to the viewer
+ * (get…FromUser, decision 0100) are unbuilt until WP27.6.
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isBuilt(entry)) return null;
@@ -466,6 +466,14 @@ export function unbuilt(entry: ApiEntry): string | null {
     ? 'StoryStage can’t ask the viewer a question during a film yet, so that block isn’t offered. Ask the learner now, or, in an interactive film, use a click or a key.'
     : `StoryStage can’t run ${entry.name} yet, so that block isn’t offered.`;
 }
+
+/**
+ * Why a block isn't offered in this film, or null: nothing runs it yet, or it asks the viewer
+ * something and the film is linear, with nobody to answer (decision 0097).
+ */
+export const notOffered = (entry: ApiEntry, interactive: boolean): string | null =>
+  unbuilt(entry) ??
+  (!interactive && entry.kind === 'function' && isViewerQuestion(entry.name) ? LINEAR_FILM : null);
 
 /** The problem with a step that calls one of the learner's procedures (section 6.9). */
 function ownProblem(
@@ -555,7 +563,7 @@ function questionProblem(
   if (cls === null || cls === undefined) return null;
   const who = actor === 'this' ? 'scene' : actor;
   const entry = findEntry(cls, action);
-  const notYet = entry ? unbuilt(entry) : null;
+  const notYet = entry ? notOffered(entry, world.interactive) : null;
   if (notYet) return notYet;
   if (!entry || entry.kind !== 'function')
     return `${action} isn’t a question you can ask about the ${who}.`;
@@ -639,7 +647,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (joint && (!entry || entry.kind !== 'procedure'))
         return `A joint can turn, but it can’t ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
       // A question to the viewer isn't a step's block, but say why it isn't offered (3.1).
-      const notYet = entry ? unbuilt(entry) : null;
+      const notYet = entry ? notOffered(entry, world.interactive) : null;
       if (notYet) return notYet;
       if (!entry || entry.kind !== 'procedure') {
         const given = bracedName(step.actor);

@@ -95,6 +95,7 @@ import {
   stepKeys,
   targetOf,
   LINEAR_FILM,
+  notOffered,
   unbuilt,
   unplanned,
   WORDED,
@@ -505,12 +506,14 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
 
   /** Who and what a question after `before` can be about (section 6.13). */
   questionActors(before: readonly PlanStep[], frame: string | null): string[] {
-    return questionActors(stageAfter(before, this.#world(frame)));
+    const world = this.#world(frame);
+    return questionActors(stageAfter(before, world), world.interactive);
   }
 
   /** What a question after `before` can ask of `actor` (section 6.13). */
   stepQuestions(actor: string, before: readonly PlanStep[], frame: string | null): StepQuestion[] {
-    return stepQuestions(actor, stageAfter(before, this.#world(frame)));
+    const world = this.#world(frame);
+    return stepQuestions(actor, stageAfter(before, world), world.interactive);
   }
 
   /** The names in braces a step after `before` can use (section 6.13). */
@@ -1594,8 +1597,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const answer = entry?.kind === 'function' ? answerType(entry.returns) : null;
     if (!entry || answer === null)
       return fail('unknown_method', `A ${target.class} has no ${fn} question a condition can ask.`);
-    const notYet = unbuilt(entry);
-    if (notYet) return fail('unknown_method', notYet);
+    const cant = notOffered(entry, isInteractive(this.#setup.session.production()));
+    if (cant) return fail(cant === LINEAR_FILM ? 'not_allowed_here' : 'unknown_method', cant);
     const args = this.#values(
       pairs(c.arguments),
       new Map(entry.params.map((p) => [p.name, p.type] as const)),
