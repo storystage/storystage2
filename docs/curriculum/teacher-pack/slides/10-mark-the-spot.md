@@ -71,7 +71,7 @@ picture: marker-stage.png
 
 > Timing: 5 minutes.
 > If Objects in this scene is rolled up, press Unfold. If the marker isn't chosen, choose it in the list first.
-> The marker shows as a small yellow shape while you plan. It never shows in Rehearse, in the Screening room or in the exported film.
+> The marker shows as a small shape while you plan: yellow while it's chosen, and blue when it isn't. It never shows in Rehearse, in the Screening room or in the exported film.
 > A good name says where the marker is. StoryStage makes it one word: "in the middle" becomes inTheMiddle.
 > Ask: "Why is inTheMiddle a better name than marker1?"
 > Answer: it says where the marker is, so anyone reading the code knows where the character is going. That matters most when a scene has two or three markers.
@@ -112,12 +112,13 @@ Predict first. Then press Rehearse.
 > Answer: the fox walks to the marker in the middle of the meadow and stops there. Then it turns to look at the rabbit. We don't see the marker.
 > Ask: "Why do we need the second block?"
 > Answer: when the fox gets there, it's still facing the way it walked. Turn to face makes it look at the rabbit, so the viewer knows who it's thinking about.
+> If the turn is hard to see, move the marker further back. The fox then has further to turn.
 
 ## picture | The fox hits its mark
 
 picture: marker-rehearse.png
 
-The fox is in the middle. Where did the marker go?
+The fox is in the middle, looking at the rabbit. Where did the marker go?
 
 > Timing: 2 minutes.
 > Say: "Compare this with your own film. Did your character hit its mark?"
