@@ -99,6 +99,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **One small file for each film,** `progress.json`, in the film's folder in the app's own storage. It goes to the bin and comes back with the film, and "Collect" doesn't carry it. Autosave removes any file there that it doesn't know (`tidy` in `class-folders.ts`), so this one needs an exemption and a test.
 - **The Player** has one store for the device.
 - **When:** at a change of scene or a finished stop, not each time a number changes, and only in a real play, never in Rehearse. A failed save never stops the film.
+- **"Carry on" starts the scene reached again,** with the values the film's variables had as that scene began, never later ones (S2, S8).
 - **A choice is saved as its place in the maker's list,** never as its words. A number, or a yes or no, is saved only where 3.1 allows it. The runtime holds to that, as the storage can't tell.
 - **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
@@ -209,7 +210,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it, and S1 to S2's two changes to the words (28 Dec): a method counts if it calls itself directly **or through another**; and for a scene that can come back, the loop is **every scene on the way round**, and "asked again" means asked on every way round.
+**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it, and to S2's two changes to the words (28 Dec): a method counts if it calls itself directly **or through another**; and for a scene that can come back, the loop is **every scene on the way round**, and "asked again" means asked on every way round. S8 agrees to the clock rule too, and to letting off the viewer's own events.
 
 **What the simpler rule for loops costs** (S2, 28 Dec): "how hard?" typed once, with a bonus for level 3 in every round, loses its saved score. Asked with a list to choose from, it keeps it, and that's the better question anyway. "When the door is clicked: if code = 1234, add 1 to doors" keeps its score if the code is asked for as the door is clicked, not once at the start.
 
