@@ -830,13 +830,11 @@ export function storedClassFolders(
 
     emptyBin(shown) {
       return queue(async () => {
-        if (shown) {
-          // In the queue, so a film on its way to the bin is there by now.
-          const known = new Set(shown.map(({ pupil, key }) => `${pupil}/${key}`));
-          const { unread } = await look('bin');
-          if (unread.some(({ pupil, key }) => !known.has(`${pupil}/${key}`))) {
-            throw new BinChangedError();
-          }
+        // In the queue, so a film on its way to the bin is there by now.
+        const known = new Set(shown.map(({ pupil, key }) => `${pupil}/${key}`));
+        const { unread } = await look('bin');
+        if (unread.some(({ pupil, key }) => !known.has(`${pupil}/${key}`))) {
+          throw new BinChangedError();
         }
         // Everything goes, films that can't be read too: it's the teacher's word that they should.
         // Each film's meta.json goes last, so if another program holds one of its files, this
