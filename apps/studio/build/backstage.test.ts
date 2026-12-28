@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contentType, isServed, serveFrom, shippedBackstage } from './backstage.ts';
+import { testFolder } from './test-folder.ts';
 
 describe('isServed (the same rule as the apps’ protocol)', () => {
   it.each([
@@ -41,9 +41,9 @@ describe('contentType', () => {
 });
 
 describe('serveFrom', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'backstage-'));
+  const folder = join(testFolder('backstage-'), 'served');
+  mkdirSync(join(folder, 'models'), { recursive: true });
   writeFileSync(join(folder, 'backstage.json'), '{"items":[]}');
-  mkdirSync(join(folder, 'models'));
   writeFileSync(join(folder, 'models', 'a.glb'), 'glb');
   writeFileSync(join(folder, '..', 'secret.txt'), 'no');
 
@@ -104,12 +104,12 @@ describe('serveFrom', () => {
 
 describe('shippedBackstage', () => {
   it('copies the Backstage into dist/backstage/ on vite build only, and not for Tauri', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'backstage-'));
+    const folder = testFolder('backstage-');
     writeFileSync(join(folder, 'backstage.json'), '{"items":[]}');
     mkdirSync(join(folder, 'models'));
     writeFileSync(join(folder, 'models', 'a.glb'), 'glb');
     const closed = (command: 'build' | 'serve', tauri = false) => {
-      const out = mkdtempSync(join(tmpdir(), 'dist-'));
+      const out = testFolder('dist-');
       const plugin = shippedBackstage(folder);
       (plugin.configResolved as (c: unknown) => void)({
         root: out,
