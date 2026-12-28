@@ -47,7 +47,7 @@
   "export.underOne": "under 1 MB",
   "export.waits": "Scene {n} waits for a click or a key, but nobody can press anything in a finished film. It plays for up to {time}, the length you planned, or until its blocks finish if that’s later.",
   "export.waitsUnplanned": "Scene {n} waits for a click or a key, but nobody can press anything in a finished film. It ends 5 seconds after its blocks finish.",
-  "export.asks": "Scene {n} asks the viewer a question, but nobody can answer in a finished film. It plays as if the answer was no, 0 or nothing at all.",
+  "export.asks": "Scene {n} asks the viewer a question, but nobody can answer in a finished film. Each answer counts as no, 0 or empty.",
   "export.planned.one": "1 second",
   "export.planned.other": "{count} seconds",
   "export.plannedMinutes": "{minutes} min",
