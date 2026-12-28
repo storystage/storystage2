@@ -1146,6 +1146,8 @@ With its three sounds, as the film has them, it's 15 steps.
 
 **Built in three parts, each useful by itself:** A, decisions; B, comparisons and variables; C, what an event gives.
 
+**Built so far (28 Dec 2026), and not offered to Claude yet:** part A's rules. `decisions.ts` has the chain, `plans.ts` checks it and its questions, `repeats.ts` moves and deletes, and `step-words.ts` writes the words. Still to come in part A: building the blocks and ticking them, the panel's drawing (S5), and then the tools and the prompt, once the format has the kinds.
+
 #### The shape: the same 12 fields
 
 A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:
