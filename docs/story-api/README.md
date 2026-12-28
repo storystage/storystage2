@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.19.0, a draft for comment.** 131 blocks, 14 events, 26 details and 25 value types.
+**Version 0.20.0, a draft for comment.** 131 blocks, 16 events, 26 details and 25 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -318,6 +318,8 @@ Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bon
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | move {object} with the arrow keys |
+| `letViewerMove` | `objects: Model[]` | — | — | let the viewer move {objects} |
+| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | every {seconds} seconds |
 | `collisionStart` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | when {setA} touches {setB} |
 | `collisionEnd` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | when {setA} stops touching {setB} |
@@ -360,7 +362,6 @@ An implementation should never refuse a program for a value whose type it can't 
 | `SGround.setVehicle`, `SSun.setVehicle` | The ground and the sky stay where they are. |
 | `SJoint.isPivotVisible`, `SJoint.setPivotVisible`, `SMarker.getColorId`, `SMarker.setColorId`, `SThing.getVantagePoint` | Aids for Alice’s own scene editor, not story blocks. |
 | `STextModel.append`, `STextModel.charAt`, `STextModel.delete`, `STextModel.deleteCharAt`, `STextModel.getLength`, `STextModel.indexOf`, `STextModel.insert`, `STextModel.lastIndexOf`, `STextModel.replace`, `STextModel.setCharAt` | Java’s string editing, left over on Alice’s text model. `getValue` and `setValue` stay. |
-| `SScene.addDefaultModelManipulation` | Dragging objects while a film plays. It would share the screen with the scene view’s drag handles (7.1) and the Rehearse controls, and it’s pointer-only (decision 0051). |
 | `SScene.addPointOfViewChangeListener`, `PointOfViewEvent.getEntity` | It fires on every frame while an object moves, which is hard for a young programmer to reason about. Proximity, collision, timers and the `follow` shot cover most uses (decision 0051). |
 | `SScene.addOcclusionStartListener`, `SScene.addOcclusionEndListener`, `OcclusionEvent.getBackgroundModel`, `OcclusionEvent.getForegroundModel` | Left out until after the pilot in schools. They cost next to nothing when S3 measured them, but they need new blocks and wording (the owner’s choice of 23 Dec 2026, decision 0051). |
 | `AbstractKeyEvent.isKey`, `KeyEvent.isDigit`, `KeyEvent.isLetter` | A handler gets the key itself, so it can compare it. `numberKeyPress` covers digits. |

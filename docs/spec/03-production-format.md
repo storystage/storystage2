@@ -170,7 +170,7 @@ A `ProductionSaver` holds one open production's saves:
 At the end of a unit, the teacher **collects** every pupil's productions into a folder they pick, one folder per pupil, and later **hands back** marked work from the same layout (decision 0065; `collect.ts`). They read each pupil's folder with `ClassFolders.folder(id)`, which doesn't change the current pupil, so autosave keeps writing where it was.
 
 1. **Names the teacher sees:** each pupil's folder is their name, made safe for every system (`plainName`, the host's `safeFileName` rules). Two pupils with the same name get "Sam" and "Sam (2)", in class-list order, ignoring case, so Hand back finds the same pupil again. Productions with the same title in one folder get "Pip" and "Pip (2)".
-2. **Collect copies each production as saved,** byte for byte. Once sounds are kept once (section 1.4.1), Collect writes each as a whole film, with its sounds put back. These are the same bytes as a whole-film save of that version.
+2. **Collect copies each production as saved,** byte for byte. Once sounds are kept once (section 1.4.1), Collect writes each as a whole film, with its sounds put back. These are the same bytes as a whole-film save of that version. **A film that can't be read is left where it is,** and never stops the rest: the teacher is told how many, whose they are, and whether to try again. So is a pupil's folder that can't be looked in. If that leaves nothing to copy, they aren't asked for a folder (issue 1496).
 3. **Hand back checks every file** as any picked file is checked (`openProduction`, threat PS5). It writes each good one into its pupil's folder as a new production called "<title> (handed back)", so it never overwrites the pupil's own work. The title is shortened to make room, so the whole name fits the host's 80 characters (`fitName`); so is any title a save writes. A file that fails, or whose folder names no pupil, is skipped, and the teacher sees why in plain words.
 
 ### 1.6 Voices
@@ -223,14 +223,15 @@ Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097
 
 A scene is two things, kept in step:
 
-- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
+- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, tracks, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;
-- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' fields;
+- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' and tracks' fields;
 - each field of type `Marker` with `initial: null` has a marker of that name in the set-up (format 1.20.0), and no two of a scene's markers share a name. A marker with no field is allowed, though no block can use it: `withMarkerFields` (`markers.ts`) gives a production's markers the fields they lack;
+- each track of the set-up (`SceneSetup.tracks`, format 1.21.0) has a field of type `Track` with its name and `initial: null`, and each such field has its track. No two of a scene's tracks share a name. `TRACK_LIMITS` says which tracks can't be drawn, and are refused ([spec 24](24-tracks.md), section 4);
 - where the field's type is a Story API class, it is the object's `class`.
 
 **Stand-ins** (WP10.9): an object, a card's cast member or a sketch can be a `StandIn` (`{ standIn }`) where Backstage has no model. Since format 1.2.0 a stand-in may carry `size` (S6, for imported Alice worlds): its box in metres at scale 1, each side more than 0 and at most 1,000 (`STAND_IN_SIZE_MAX`), standing on its origin as a model does. The stage draws a set-up's stand-in at that size; without it, the usual box.
@@ -291,6 +292,15 @@ Music on a scene's Sound view timeline (format 1.9.0; section 1.7; 07-ux, S5) is
 - **Carrying on over a cut** (`carriesOn`, the owner's choice of 21 Nov 2026): the cue plays on into the next scenes until another cue starts, in whichever scene, and crossfades there. The next scenes are those played next: in Rehearse of one scene, a cue carried in from the running order starts where the earlier scenes' last whole runs (or their planned lengths) leave it. If no later cue starts, it plays to the film's end, or stops at its `to` if it doesn't loop.
 - **A cue that starts past the scene's end is kept,** never refused: only a Rehearse run knows a scene's length, and the scene may grow. The Sound view shows it greyed.
 - Duplicating a scene copies its music (section 2), and removing a sound removes the cues that play it.
+
+**Background sounds** (format 1.21.0; workplan 11.13, the owner's choice of 28 Dec 2026), such as rain or a crowd, have a line of their own under the music: `Scene.background`, a list of `MusicCue`s with the same fields, checks and limit as `Scene.music`. Everything above holds for them, one at a time on their own line, whatever the music does, but their volume is on top of the **effects** track's, not the music track's. `withSceneCues` writes either line.
+
+**"Stop here"** (format 1.21.0), one for each line: `Scene.musicStop` and `Scene.backgroundStop`, each `{ at, fadeOut }` in seconds (`withSceneStop`). It silences what an earlier scene **carries on** into this one.
+- `at` is when it's silent, from the scene's start, and `fadeOut` ends there. A `fadeOut` longer than `at` starts at the scene's start.
+- **`at` 0 is silent for the whole scene:** the sound fades out at the end of the scene before it in the running order, as if it didn't carry on. If an interactive film jumps there from another scene, it stops at the cut (S2).
+- It stays silent in the scenes after, until another cue starts on that line. So looking back for what is carried in ends at a scene with a stop, each line by itself (`@storystage/sound`).
+- A cue that starts in the scene itself has its `to`, so a stop never touches it.
+- **A stop with nothing to silence is kept, and does nothing:** nothing carried in, or a cue of the scene's own before it. Moving the scenes back can bring it into use again. The Sound view shows it, with a way to remove it (S5).
 
 ## 3. Running order
 

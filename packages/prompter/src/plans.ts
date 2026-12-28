@@ -26,6 +26,14 @@ import {
 } from '@storystage/story-api';
 import { word } from '@storystage/story-api/editing';
 import {
+  DECISION_WORDS,
+  afterDecision,
+  asks,
+  decisionProblem,
+  holdsSteps,
+  isDecision,
+} from './decisions.ts';
+import {
   onlyInput,
   typesIn,
   unplannable,
@@ -34,7 +42,7 @@ import {
   type PlanCode,
 } from './own-moves.ts';
 import { stageAdd, stageNow, stepMove, type Stage } from './plan-stage.ts';
-import { PLAN_EDIT_WORDS, heldBy, holdable } from './repeats.ts';
+import { heldBy, holdable, holderWords } from './repeats.ts';
 import { LISTENER_EVENTS, type OfferedStepKind } from './tools.ts';
 import {
   jointProblem,
@@ -48,13 +56,18 @@ import {
 
 /**
  * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the format's step
- * (1.6.0), of a kind Claude is offered, so each of these can be kept with its frame (6.7). A kept
- * step isn't always one of these, as the format may have a kind the Prompter doesn't know yet, and
- * a kept plan never comes back here (6.6 and 6.13).
+ * (1.6.0), since a frame keeps its plan (6.7), with the Prompter's own kinds. The format may have a
+ * kind that isn't here yet, and a kept plan never comes back here (6.6 and 6.13).
  */
-export interface PlanStep extends KeptStep {
-  readonly kind: OfferedStepKind;
+export interface PlanStep extends Omit<KeptStep, 'kind'> {
+  readonly kind: StepKind;
 }
+
+/**
+ * The kinds of step the Prompter's rules know: those Claude is offered, and those still being
+ * built (section 6.13), which no plan can have until `OFFERED_STEP_KINDS` and the format do.
+ */
+export type StepKind = OfferedStepKind | 'if' | 'otherwise';
 
 export type NameValue = PlanStep['details'][number];
 
@@ -431,6 +444,61 @@ function ownProblem(
   return null;
 }
 
+/**
+ * Why a decision's question can't be asked, or null (section 6.13, part A): it's a Story API
+ * function whose answer is yes or no, about someone in the scene. The learner's own functions
+ * aren't looked into yet. A plain "Otherwise" asks nothing.
+ */
+function questionProblem(
+  step: PlanStep,
+  stage: Stage,
+  world: PlanWorld,
+  missing: (name: string) => string,
+): string | null {
+  if (!asks(step)) return null;
+  const { actor, action } = step;
+  if (actor.trim() === '') return 'Say who or what this question is about.';
+  if (action.trim() === '') return 'Say what this step asks.';
+  const joint = splitJoint(actor);
+  const whose = joint ? joint.object : actor;
+  if (!stage.objects.has(whose)) return missing(whose);
+  if (joint) {
+    const known = world.jointsOf?.(whose) ?? 'unknown';
+    const problem = jointProblem(whose, joint.joint, stage.objects.get(whose) ?? null, known);
+    if (problem) return problem;
+  }
+  if (isMarker(actor, stage))
+    return `${ONLY_A_PLACE(actor)} Ask about someone else, such as whether they’re facing it.`;
+  const target = targetOf(step);
+  if (target !== '' && !stage.objects.has(target)) return `There’s no ${target} in this scene.`;
+  const twice = givenTwice(step.details);
+  if (twice !== undefined) return `A question can have ${settingWords(twice)} only once.`;
+  const is = step.details.find((d) => d.name === 'is')?.value;
+  if (is !== undefined && is !== 'true' && is !== 'false')
+    return `A question’s answer can be true or false, not ${is}.`;
+  const cls = joint ? 'Joint' : stage.objects.get(actor);
+  // An object added earlier in the plan, with no code to give its class: checked as it's built.
+  if (cls === null || cls === undefined) return null;
+  const who = actor === 'this' ? 'scene' : actor;
+  const entry = findEntry(cls, action);
+  const notYet = entry ? unbuilt(entry) : null;
+  if (notYet) return notYet;
+  if (!entry || entry.kind !== 'function')
+    return `${action} isn’t a question you can ask about the ${who}.`;
+  if (entry.returns !== 'Boolean')
+    return `${action} doesn’t answer yes or no, so a step can’t ask it yet.`;
+  const known = new Set(['is', ...entry.params.map((p) => p.name)]);
+  const unknown = step.details.find((d) => !known.has(d.name));
+  if (unknown) return `A question has no ${unknown.name} setting.`;
+  const empty = entry.params.find(
+    (p) =>
+      !step.details.some((d) => d.name === p.name && d.value.trim() !== '') &&
+      (classOfType(p.type) === null || target === ''),
+  );
+  if (empty) return `This question needs a value for ${settingWords(empty.name)}.`;
+  return markerProblem(step, entry, stage) ?? settingProblem(step, entry, stage);
+}
+
 /** The problem with one step, given what the steps before it leave in the scene. */
 function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | null {
   const { objects } = stage;
@@ -438,6 +506,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
   const missing = (name: string) =>
     `There’s no ${name} in this scene yet. Add one first, or change who does this.`;
 
+  // Its place and shape are checked with the steps it holds (`holdProblems`).
+  if (isDecision(step)) return questionProblem(step, stage, world, missing);
   // Only a repeat step (6.8) has no actor or action; the tool lets them be empty for it.
   if (step.kind !== 'repeat' && step.actor.trim() === '') return 'Say who does this step.';
   if (step.kind !== 'repeat' && step.action.trim() === '') return 'Say what this step does.';
@@ -527,7 +597,9 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
     case 'stage':
       return world.scenes.has(step.action) ? null : `There’s no scene ${step.action}.`;
     case 'repeat':
-      // Checked with the steps it holds (`repeatProblems`, section 6.8).
+    case 'if':
+    case 'otherwise':
+      // Checked with the steps it holds (`holdProblems`, section 6.8), or above.
       return null;
   }
 }
@@ -556,7 +628,7 @@ function neverRuns(steps: readonly PlanStep[]): Map<number, string> {
 /** Every step that can't be built, in order. Empty means the plan can be shown. */
 export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanProblem[] {
   const stage = stageNow(world);
-  const repeats = repeatProblems(steps);
+  const holding = holdProblems(steps);
   const stranded = neverRuns(steps);
   const firstWhen = steps.findIndex((s) => s.kind === 'when');
   return steps.flatMap((step, i) => {
@@ -566,16 +638,16 @@ export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanPro
       firstWhen >= 0 && i > firstWhen && ['add', 'change', 'stage'].includes(step.kind)
         ? 'Steps that set up the scene go before any when step.'
         : null;
-    const message = repeats.get(i) ?? late ?? stranded.get(i) ?? stepProblem(step, stage, world);
+    const message = holding.get(i) ?? late ?? stranded.get(i) ?? stepProblem(step, stage, world);
     return message === null ? [] : [{ step: i + 1, message }];
   });
 }
 
 /**
- * The rules a plan's repeats keep (section 6.8), by step index. The format keeps any plan that
+ * The rules a plan's repeats (section 6.8) and decisions (6.13) keep, by step index. The format keeps any plan that
  * can be read; these are the Prompter's, and some ("for now") may be lifted later.
  */
-function repeatProblems(steps: readonly PlanStep[]): Map<number, string> {
+function holdProblems(steps: readonly PlanStep[]): Map<number, string> {
   const found = new Map<number, string>();
   const held = heldBy(steps);
   steps.forEach((s, i) => {
@@ -594,13 +666,21 @@ function repeatProblems(steps: readonly PlanStep[]): Map<number, string> {
         s.together
       )
         found.set(i, 'A repeat step only says how many times, and which steps are inside.');
-    } else if (s.holds > 0) found.set(i, 'Only a repeat step can hold other steps.');
+    } else if (isDecision(s)) {
+      const problem = decisionProblem(steps, i);
+      if (problem) found.set(i, problem);
+    } else if (s.holds > 0) found.set(i, 'This kind of step can’t hold other steps.');
+    if (found.has(i)) return;
     const holder = held[i];
-    if (holder === null || holder === undefined || found.has(i)) return;
-    if (s.kind === 'repeat') found.set(i, 'A repeat can’t go inside another repeat yet.');
-    else if (!holdable(s)) found.set(i, PLAN_EDIT_WORDS.cantHold);
-    else if (s.repeat > 1) found.set(i, PLAN_EDIT_WORDS.cantRepeat);
-    else if (s.together && i === holder + 1) found.set(i, PLAN_EDIT_WORDS.cantBeFirst);
+    if (holder === null || holder === undefined) {
+      if (s.together && afterDecision(steps, held, i)) found.set(i, DECISION_WORDS.cantBeTogether);
+      return;
+    }
+    const words = holderWords(steps[holder]!);
+    if (holdsSteps(s)) found.set(i, words.cantNest(s));
+    else if (!holdable(s)) found.set(i, words.cantHold);
+    else if (s.repeat > 1) found.set(i, words.cantRepeat);
+    else if (s.together && i === holder + 1) found.set(i, words.cantBeFirst);
   });
   return found;
 }
@@ -635,6 +715,7 @@ export function mismatch(
         return differs(
           `is a repeat: build it as a count block with count ${step.repeat}, then its steps inside it`,
         );
+      if (isDecision(step)) return differs(DECISION_BUILDS(step));
       if (step.kind !== 'do') return differs(`is a ${step.kind} step, not a block`);
       if (text(input.target) !== step.actor || text(input.procedure) !== step.action)
         return differs(`is the ${step.actor}'s ${step.action} block, with target ${step.actor}`);
@@ -663,6 +744,10 @@ export function mismatch(
       // `next` is the step after this one at its own level: after a repeat, after all it holds.
       // A step's own blocks are a do together and a count, and no other (section 6.10).
       const kind = text(input.kind);
+      if (isDecision(step)) {
+        if (!asks(step) || kind !== 'if') return differs(DECISION_BUILDS(step));
+        return conditionDiffers((input.condition ?? {}) as Input, step, differs);
+      }
       const grouped = step.together || next?.together === true;
       if (kind === 'doTogether' && grouped) return null;
       if (kind === 'count' && step.repeat > 1 && input.count === step.repeat) return null;
@@ -697,6 +782,38 @@ export function mismatch(
     default:
       return wrong;
   }
+}
+
+/** How a decision is built (section 6.13), for a call that builds it another way. */
+const DECISION_BUILDS = (step: PlanStep) =>
+  asks(step)
+    ? 'asks a question: build it as an if block, then the steps inside it in its then'
+    : 'builds no block of its own: build the steps inside it in the else of the if block before it';
+
+/**
+ * Why an if block doesn't ask its step's question, or null (section 6.13): the same one of the same
+ * object, about the same things, with the same answer. `is` is "true" where it's left out.
+ */
+function conditionDiffers(
+  condition: Input,
+  step: PlanStep,
+  differs: (what: string) => string,
+): string | null {
+  if (text(condition.target) !== step.actor || text(condition.function) !== step.action)
+    return differs(`asks ${step.action} of ${step.actor}`);
+  const is = step.details.find((d) => d.name === 'is')?.value ?? 'true';
+  if ((text(condition.is) || 'true') !== is) return differs(`needs is to be ${is}`);
+  const given = pairs(condition.arguments);
+  const target = targetOf(step);
+  const shown = step.details.filter((d) => d.name !== 'is');
+  if (target !== '' && !given.some((g) => g.value === target))
+    return differs(`asks about the ${target}: give ${target} in the condition's arguments`);
+  const missing = shown.find((d) => !given.some((g) => g.name === d.name && g.value === d.value));
+  if (missing) return differs(`sets ${missing.name} to ${missing.value}`);
+  const extra = given.find(
+    (g) => g.value !== target && !shown.some((d) => d.name === g.name && d.value === g.value),
+  );
+  return extra ? differs(`has no ${extra.name} of ${extra.value}`) : null;
 }
 
 /**
