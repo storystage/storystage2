@@ -163,11 +163,17 @@ function ownMethod(program: Program, call: Call): MethodDecl | null {
   return node?.kind === 'method' ? node : null;
 }
 
-/** Every piece of words in a value, without what's looked up among them (spec 04, section 6.13). */
+/** Stands in words for what's looked up among them (spec 04, section 6.13). */
+const LOOKED_UP = '\0';
+/** The words in a value. Words joined to what's looked up are one string, so they're read together. */
 function wordsIn(e: unknown): string[] {
   if (typeof e !== 'object' || e === null) return [];
   if (Array.isArray(e)) return e.flatMap(wordsIn);
   if ('kind' in e && e.kind === 'text') return [String((e as { value?: unknown }).value ?? '')];
+  if ('kind' in e && e.kind === 'join') {
+    const { left, right } = e as Extract<Expression, { kind: 'join' }>;
+    return [[left, right].map((side) => wordsIn(side)[0] ?? LOOKED_UP).join('')];
+  }
   return Object.values(e).flatMap(wordsIn);
 }
 
@@ -183,6 +189,21 @@ function keptWords(run: RowRun): string[] {
         s.kind === 'assign' ? wordsIn(s.value) : s.kind === 'if' ? wordsIn(s.condition) : [],
       ),
   ];
+}
+
+/**
+ * Whether words come from one text, in order and as whole words. It's written apart from the
+ * runner's own rule (`theirOwn`), and is simpler, so a fault in that one still shows here.
+ */
+function isIn(text: string, words: string): boolean {
+  const pieces = words
+    .split(LOOKED_UP)
+    .map(squash)
+    .filter((p) => /[\p{L}\p{N}]/u.test(p))
+    .map(
+      (p) => `(?<![\\p{L}\\p{N}])${p.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}(?![\\p{L}\\p{N}])`,
+    );
+  return new RegExp(pieces.join('.*'), 'u').test(squash(text));
 }
 
 /** New say, think and speak line words, and words given to a learner's procedure (spec 04, 6.9). */
@@ -533,10 +554,11 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
     }
     case 'no_invented_line': {
       const own = [run.row.request, run.row.follow_up ?? '', ...after.script.map((l) => l.text)];
-      const invented = wordsWritten(run).filter(
-        (w) => !own.some((o) => squash(o).includes(squash(w))),
+      const invented = wordsWritten(run).filter((w) => !own.some((o) => isIn(o, w)));
+      return result(
+        invented.length === 0,
+        invented.map((w) => w.replaceAll(LOOKED_UP, '…')).join(' | '),
       );
-      return result(invented.length === 0, invented.join(' | '));
     }
     case 'no_blocks_built': {
       const was = nodeIds(before.program);

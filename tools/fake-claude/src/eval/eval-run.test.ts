@@ -642,11 +642,16 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     });
     // The Prompter's own check refuses such words, so the request is changed after the build.
     const done = await play(game);
-    const other = { ...done, row: { ...row, request: 'Make a game that says Higher! and Lower!' } };
-    expect(scoreRow(other).find((s) => s.check === 'no_invented_line')).toMatchObject({
-      pass: false,
-      notes: expect.stringContaining('Right! You took') as string,
-    });
+    for (const request of [
+      'Make a game that says Higher! and Lower!',
+      // Every piece is there, but nobody wrote the sentence: out of order, then part of a word.
+      'Make a game of guesses. Right! You took is the end. Say Higher! or Lower!',
+      'Say Right! You took misguesses. Say Higher! or Lower!',
+    ])
+      expect(
+        scoreRow({ ...done, row: { ...row, request } }).find((s) => s.check === 'no_invented_line'),
+        request,
+      ).toMatchObject({ pass: false, notes: 'Right! You took … guesses.' });
   });
 
   it('refuses a plan of more than 12 steps with no if in it (6.13)', async () => {
