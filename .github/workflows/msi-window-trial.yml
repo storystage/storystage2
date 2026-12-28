@@ -1,0 +1,33 @@
+# Trial only: never merged. The two newest ways of msi-check, with the installers an earlier run built.
+name: MSI window trial
+on:
+  push:
+    branches: [s8/msi-window-trial]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  try:
+    name: ${{ matrix.how }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        how: ['update, another folder in its window', 'update, folder named by an ordinary user']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install, and see where it went
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52269679686 -n msi-check -D new
+          ./apps/desktop/msi-check/check.ps1 -From 0.1.2 -How '${{ matrix.how }}' -New new
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tried ${{ matrix.how }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 2
