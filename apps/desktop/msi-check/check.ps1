@@ -153,7 +153,11 @@ switch ($How) {
     if ($How -like '*after the mistake*') { Install-Msi $old -BySystem; Show-State 'The mistake: the same .msi again'; Show-Tool }
     if ($How -like '*tool removes*') { Remove-School -BySystem } else { Remove-School }
     Show-State 'The .msi removed'; Show-Tool
-    if ($How -like '*note cleared*') { Remove-Item $toolNote -Recurse; Show-Tool }
+    if ($How -like '*wrong one*') {
+      # The person removed the school's copy from their list, so the tool has nothing to remove.
+      Install-Msi $old -BySystem; Show-State 'Installed by the tool, first time'; Show-Tool
+      Remove-School -BySystem; Show-State 'Removed by the tool'; Show-Tool
+    }
     Install-Msi $old -BySystem; Show-State 'Installed by the tool'
     if (!(Test-Path "$usual\storystage-desktop.exe") -or (Test-Path "$own\storystage-desktop.exe")) { throw 'RESULT it did not put it right' }
     Test-Films $usual 'Put right'

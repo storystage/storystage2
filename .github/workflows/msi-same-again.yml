@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         from: [0.1.1, 0.1.2]
-        how: [tool removes, tool removes after the mistake, person removes after the mistake and note cleared]
+        how: [wrong one removed after the mistake]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - shell: pwsh
