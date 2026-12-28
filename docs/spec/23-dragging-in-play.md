@@ -3,7 +3,7 @@
 - **Covers:** letting the viewer of an interactive film move the objects its maker chooses, by mouse, touch and keyboard
 - **Work package:** WP7g (7.19)
 - **Owner:** S3, with S6 (the block, Tiles, the import), S5 (the screen, Blocks), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words)
-- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook, and the driver's part (`Playback`); nothing else is yet
+- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook, the driver's part (`Playback`), and the strip (`MoveThings` in `packages/ui`), with its link to the stage and the badges (`apps/studio/src/moving`), which no screen shows yet; nothing else is yet
 
 ## 0. Decisions this spec relies on
 
@@ -60,7 +60,7 @@ The same three moves, whichever way the viewer makes them:
 One **Move things** button under the picture opens a strip of ordinary buttons, which then stays open for the rest of the run (S5).
 
 1. **Choose:** with up to eight objects, one button for each, showing its own name ("Old brass key"). A screen reader hears "Move Old brass key". With more, a list of the names, with a box to find one by typing. With only one object, opening the strip chooses it.
-2. **Move:** the chosen object's name, then buttons for the four directions, up, down, turn left, turn right, **Big steps**, **Move it to…**, **Put it back** and **Done**. The keys in section 3 work while focus is in the strip. Enter is Done. So is Esc, but not in full screen, where the browser uses it to leave full screen.
+2. **Move:** the chosen object's name, then buttons for the four directions, up, down, turn left, turn right, **Big steps**, **Move it to…**, **Put it back** and **Done**. The keys in section 3 work while focus is in the strip. Enter is Done, unless focus is on one of the buttons, which it then presses. So is Esc, but not in full screen, where the browser uses it to leave full screen. On a pause nothing can be dropped, so neither key ends the move, and closing the strip then keeps what's chosen for Done after Play.
 
 - **Big steps** stays on until it's pressed again, and makes each step 1 m, so nobody needs Shift.
 - **Move it to…** shows the scene's other objects that aren't hidden as another row of buttons inside the strip, or as the list with its box when there are more than eight. It isn't a menu, as a menu opens outside the player and nobody would see it in full screen (S5). It puts this object touching the one chosen, at that one's height, within the same limits as a drag, and says so if there isn't room. It lists them all, so it doesn't give a game's answer away. Without it, a sorting game would be quick with a mouse and very slow without one (D).
@@ -69,7 +69,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **The page doesn't jump.** If any scene in the run has something to move, the button's row has its space from the start of the run. In a scene with nothing to move, the button is off.
 - **Focus isn't lost.** On a pause the strip's buttons stay, switched off in a way that keeps focus. If the scene ends with focus in the strip, it goes to the play control.
 - **Done ends the move,** and so does choosing another object.
-- **Buttons are 44 px,** and repeat while held, but nothing needs holding.
+- **Buttons are 44 px,** and repeat while held, but nothing needs holding. **A big step is one for each press,** held or not: it's a metre, so repeating it would go too fast to stop (S3). A direction button steps **as it's pressed down**, not as it's let go, so that holding it can repeat. That's allowed (WCAG 2.5.2): the opposite button and **Put it back** both undo it. Please don't change it to act on release.
 - **A screen reader** hears:
     - at the start of the scene, that things can be moved, and which: "You can move things in this scene: Old brass key, Treasure chest." With more than eight, it hears how many. It's said once for each scene in a run, and it's also the **Move things** button's description, so it can be heard again if the film's own voices cover it;
     - where the object is, once the presses have stopped for about a second ("Old brass key is to the left of Treasure chest"), and again at Done, but not each step;
