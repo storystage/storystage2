@@ -158,7 +158,7 @@ const paintAndOpacity = (on: 'Model' | 'Ground'): readonly ApiEntry[] => [
 ];
 
 const fromUser = (name: string, returns: TypeName): FunctionEntry =>
-  func('Thing', name, [param('message', 'Text')], returns, { runs: 'needs:ask', unreal: ASK });
+  func('Thing', name, [param('message', 'Text')], returns, { runs: 'runtime', unreal: ASK });
 
 const BUBBLE = [
   'duration',
@@ -595,9 +595,7 @@ export const ENTRIES: readonly ApiEntry[] = [
  * What each `needs:` asks of the stage contract. The rest of WP4.3's needs are in the contract
  * now; these wait for their own work packages.
  */
-export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  ask: 'Ask the learner for a value while a program runs (the runtime, not the stage)',
-};
+export const STAGE_NEEDS: Readonly<Record<string, string>> = {};
 
 /** Changes to commands the contract already has, still to make. */
 export const STAGE_CHANGES: readonly string[] = [];

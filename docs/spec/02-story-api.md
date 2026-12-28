@@ -153,10 +153,10 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `isCollidingWith` | `other: Thing` | `Boolean` | — | is touching {other} | `query:isColliding` |
 | `Thing` | `getVehicle` | — | `Thing` | — | vehicle | `query:vehicle` |
-| `Thing` | `getBooleanFromUser` | `message: Text` | `Boolean` | — | ask yes or no: {message} | `needs:ask` |
-| `Thing` | `getStringFromUser` | `message: Text` | `Text` | — | ask for words: {message} | `needs:ask` |
-| `Thing` | `getDoubleFromUser` | `message: Text` | `Number` | — | ask for a number: {message} | `needs:ask` |
-| `Thing` | `getIntegerFromUser` | `message: Text` | `WholeNumber` | — | ask for a whole number: {message} | `needs:ask` |
+| `Thing` | `getBooleanFromUser` | `message: Text` | `Boolean` | — | ask yes or no: {message} | `runtime` |
+| `Thing` | `getStringFromUser` | `message: Text` | `Text` | — | ask for words: {message} | `runtime` |
+| `Thing` | `getDoubleFromUser` | `message: Text` | `Number` | — | ask for a number: {message} | `runtime` |
+| `Thing` | `getIntegerFromUser` | `message: Text` | `WholeNumber` | — | ask for a whole number: {message} | `runtime` |
 | `Turnable` | `isFacing` | `other: Thing` | `Boolean` | — | is facing {other} | `query:transform` |
 | `Turnable` | `getDistanceTo` | `other: Thing` | `Number` | — | distance to {other} | `query:distance` |
 | `Turnable` | `getDistanceAbove` | `other: Thing` | `Number` | `asSeenBy` | distance above {other} | `query:transform` |
@@ -192,7 +192,7 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+1. **The four "ask" functions** (`getBooleanFromUser` and the others) stop the program and ask the viewer ([spec 22](22-games-and-rides.md), section 7; WP27.6). Both editors offer them, in "ask the audience". In a linear film and in an export, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8).
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
 
 ### 3a. Values
@@ -487,7 +487,6 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 <!-- catalog:stage -->
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
-| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
 <!-- /catalog:stage -->
 
 ## 9a. The program check

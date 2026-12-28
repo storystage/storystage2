@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import {
+  asksIn,
   asksViewer,
   filmKindFor,
   isInteractive,
@@ -93,6 +94,11 @@ describe('a film made before 1.19.0 (decision 0097, point 11)', () => {
   it.each([...VIEWER_EVENTS])('is interactive with a listener for %s', (event) => {
     const film = opened(before(listening(listener(event))));
     expect(film.production.manifest.filmKind).toBe('interactive');
+  });
+
+  it.each([...VIEWER_QUESTIONS])('finds %s in the code that asks it, however deep', (name) => {
+    expect(asksIn(asking(question(name)).program.types[0]!)).toBe(true);
+    expect(asksIn(listener('clickOnScreen'))).toBe(false);
   });
 
   it.each([...VIEWER_QUESTIONS])('is interactive with %s, inside another block', (name) => {

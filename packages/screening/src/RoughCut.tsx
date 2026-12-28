@@ -78,8 +78,13 @@ export interface RoughCutProps {
   onPlayPause(): void;
   /** Play from a moment: a scene's start, or a point inside it (fast-forward). */
   onSeek(t: Micros): void;
-  /** The stage's picture, which the host makes. */
+  /** The stage's picture, which the host makes, with anything drawn over it behind the captions. */
   readonly player: ReactNode;
+  /**
+   * A row under the picture and inside the player, so it's there in full screen too, where the
+   * picture gets smaller for it and is never covered (Move things, spec 23 section 4).
+   */
+  readonly below?: ReactNode;
   /** The captions showing now (`captionsAt`), earliest first. Always on here. */
   readonly captions: readonly CaptionText[];
   readonly error: RoughCutError | null;
@@ -144,38 +149,43 @@ export function RoughCut(props: RoughCutProps) {
         role="region"
         aria-label={words.t('roughCut.player')}
       >
-        {props.player}
-        {label && (
-          <span className="sr-player-label">
-            {label.frame === null
-              ? words.t('roughCut.label.scene', { scene: label.scene })
-              : words.t('roughCut.label.frame', { scene: label.scene, frame: label.frame })}
-          </span>
-        )}
-        {props.captions.length > 0 && (
-          <div className="sr-captions" aria-live="off">
-            {props.captions.map((c, i) => (
-              <p key={i} className="sr-caption">
-                {c.thoughtFrom === undefined ? (
-                  c.text
-                ) : (
-                  // A thought's own words in italics; its name and "(thinks):" upright (D).
-                  <>
-                    {c.text.slice(0, c.thoughtFrom)}
-                    <i>{c.text.slice(c.thoughtFrom)}</i>
-                  </>
-                )}
-              </p>
-            ))}
+        <div className="sr-frame">
+          <div className="sr-picture">
+            {props.player}
+            {label && (
+              <span className="sr-player-label">
+                {label.frame === null
+                  ? words.t('roughCut.label.scene', { scene: label.scene })
+                  : words.t('roughCut.label.frame', { scene: label.scene, frame: label.frame })}
+              </span>
+            )}
+            {props.captions.length > 0 && (
+              <div className="sr-captions" aria-live="off">
+                {props.captions.map((c, i) => (
+                  <p key={i} className="sr-caption">
+                    {c.thoughtFrom === undefined ? (
+                      c.text
+                    ) : (
+                      // A thought's own words in italics; its name and "(thinks):" upright (D).
+                      <>
+                        {c.text.slice(0, c.thoughtFrom)}
+                        <i>{c.text.slice(c.thoughtFrom)}</i>
+                      </>
+                    )}
+                  </p>
+                ))}
+              </div>
+            )}
+            {fullScreen.filled && (
+              <div className="sr-leave" ref={leaveRef}>
+                <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
+                  {words.t('roughCut.leaveFullScreen')}
+                </Button>
+              </div>
+            )}
           </div>
-        )}
-        {fullScreen.filled && (
-          <div className="sr-leave" ref={leaveRef}>
-            <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
-              {words.t('roughCut.leaveFullScreen')}
-            </Button>
-          </div>
-        )}
+        </div>
+        {props.below && <div className="sr-below">{props.below}</div>}
       </div>
 
       {!ready && (

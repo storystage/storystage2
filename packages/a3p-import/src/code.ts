@@ -30,7 +30,6 @@ import {
   DROPPED,
   DROPPED_VALUES,
   ENTRIES,
-  isBuilt,
   ENUMS,
   EVENTS,
   findEntry,
@@ -989,12 +988,6 @@ export function buildProgram(
       gap({ kind: 'block', what, why: `${cant} A note takes its place.` });
       return { note: `In Alice: ${what}. ${cant}` };
     }
-    if (!isBuilt(entry))
-      gap({
-        kind: 'block',
-        what,
-        why: 'Questions to the audience don’t work in StoryStage yet. The block is kept, but the film stops when it gets there, so take it out or put something else in its place.',
-      });
     if (BY_ITS_FRONT.has(entry.name)) goesByFrontOf(nodeProp(e, 'expression'));
     if (BY_THE_OTHERS_FRONT.has(entry.name))
       for (const a of required) goesByFrontOf(nodeProp(a, 'expression'));

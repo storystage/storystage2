@@ -2,6 +2,7 @@ import { applyAll, nodeId, type Expression, type NodeId, type Statement } from '
 import type { EditorHost, HighlightKind, HighlightMark } from '@storystage/editor-contract';
 import {
   exampleProduction,
+  withFilmKind,
   withMix,
   withSceneMusic,
   type Production,
@@ -224,6 +225,30 @@ describe('Rehearse (07-ux 7.4)', () => {
     expect(ended()).toBe(1);
     // Nothing running now: the editor's rehearse marks are cleared.
     expect(marks.filter((m) => m.kind === 'rehearse').at(-1)?.marks).toEqual([]);
+  });
+
+  it('puts what the scene asks under the picture, and goes on with the answer (spec 22 7)', async () => {
+    const user = userEvent.setup();
+    const ask: Expression = {
+      id: id(),
+      kind: 'functionCall',
+      target: { id: id(), kind: 'fieldRef', target: self(), field: nodeId('scene1p') },
+      callee: { kind: 'story', name: 'getStringFromUser' },
+      args: { message: words('What is the magic word?') },
+      details: {},
+    };
+    harness(withFilmKind(withSceneOne([say(ask)]), 'interactive'));
+    const rehearse = await screen.findByRole('button', { name: 'Rehearse' });
+    await waitFor(() => expect(rehearse.hasAttribute('disabled')).toBe(false));
+    await user.click(rehearse);
+    const box = await screen.findByRole('group', { name: 'Question' }, { timeout: 5_000 });
+    expect(within(box).getByText('What is the magic word?')).toBeTruthy();
+    // Pause and Stop work while it's open.
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    await user.type(within(box).getByRole('textbox'), 'sesame{Enter}');
+    expect(screen.queryByRole('group', { name: 'Question' })).toBeNull();
+    expect(await screen.findByText(/sesame/, { selector: '.pr-caption' })).toBeTruthy();
   });
 
   it('stops at an error, marks its block with the words, and says it', async () => {

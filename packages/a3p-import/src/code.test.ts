@@ -128,7 +128,7 @@ describe('calls (spec 19, 5.1)', () => {
     ]);
   });
 
-  it('keep a question to the audience, and say it doesn’t work yet', () => {
+  it('keep a question to the audience, which the film asks its viewer', () => {
     const { built, body } = build([
       statement(
         invoke(on(cat), javaMethod('SModel', 'say'), [
@@ -139,7 +139,7 @@ describe('calls (spec 19, 5.1)', () => {
     expect(body[0]).toMatchObject({
       args: { text: { kind: 'functionCall', callee: { name: 'getStringFromUser' } } },
     });
-    expect(built.gaps).toMatchObject([{ kind: 'block', why: /don’t work in StoryStage yet/ }]);
+    expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
 

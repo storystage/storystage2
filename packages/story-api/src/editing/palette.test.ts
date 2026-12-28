@@ -49,21 +49,18 @@ describe('palette', () => {
     expect(keys(groups)).toContain('movingAbout');
   });
 
-  it('leaves out a block nothing runs yet, so no film stops at one', () => {
-    const unbuilt = ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name);
-    expect(unbuilt).toEqual([
-      'getBooleanFromUser',
-      'getStringFromUser',
-      'getDoubleFromUser',
-      'getIntegerFromUser',
-    ]);
-    // Everything else is run: by the story library, or by the runtime itself.
+  it('offers no block that nothing runs, so no film stops at one', () => {
+    expect(ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name)).toEqual([]);
+    // Everything is run: by the story library, or by the runtime itself.
     for (const e of ENTRIES.filter(isBuilt))
       expect(e.runs === 'runtime' || Object.hasOwn(STORY_LIBRARY, e.name), e.name).toBe(true);
+  });
+
+  it('offers the questions to the viewer on anything that can act (spec 22, section 7)', () => {
     for (const target of [field(ID.cat), field(ID.camera), self()]) {
-      const groups = palette(program, target, ID.scene, 'questions');
-      expect(keys(groups)).not.toContain('askTheAudience');
-      expect(JSON.stringify(groups)).not.toMatch(/FromUser/);
+      const asks = words(palette(program, target, ID.scene, 'questions'), 'askTheAudience');
+      expect(asks).toHaveLength(4);
+      expect(asks[0]).toMatch(/ask yes or no: \?\?\?$/);
     }
   });
 
