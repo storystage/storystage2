@@ -250,6 +250,19 @@ const why = (verdicts: ReadonlyMap<NodeId, MaySave>, v: FieldDecl) => {
   return verdict.saved ? 'saved' : verdict.why;
 };
 
+const everySecond = (...body: Statement[]): ListenerDecl => ({
+  ...listener('timer', body),
+  args: { seconds: num(1) },
+});
+const distance = () => fn('getDistanceTo', { target: field(SIGN) });
+/** Asks for a number, then says "." for every number up to it. */
+function search(...then: Statement[]): Statement[] {
+  const a = local('a', ask());
+  const n = item('n');
+  const body = [when(less(ref(n), ref(a)), [say(text('.'))]), ...then];
+  return [a, each(n, numbers(60), ...body)];
+}
+
 describe('a typed number never reaches a saved one', () => {
   const routes: Record<string, () => ReadonlyMap<NodeId, MaySave>> = {
     // S2's first ten.
@@ -469,6 +482,22 @@ describe('a typed number never reaches a saved one', () => {
       const m = method('m', [giveBack(ask())], [], NUMBER);
       return inOne([set(S(), answerOf(m))], { methods: [m] });
     },
+    // S2's: the search takes as long as the number is big, whatever is set or done after it.
+    'a flag set after a search that speaks, counted beside it': () => {
+      const [a, looks] = search() as [Statement, Statement];
+      const done = local('done', bool(false), BOOLEAN);
+      const counts = loop(not(ref(done)), point(), say(text('.')));
+      return inOne([a, done, together(inOrder(looks, set(ref(done), bool(true))), counts)]);
+    },
+    'a timer that counts until a search is over': () =>
+      judge(
+        scene('Scene1', [...search(), goTo('s2')], { listeners: [everySecond(point())] }),
+        scene('Scene2', []),
+      ),
+    'a click that starts a count beside a search': () =>
+      inOne(search(), { listeners: [click(loop(bool(true), point(), say(text('.'))))] }),
+    'how far something moved while a search spoke': () =>
+      inOne([together(inOrder(...search()), forward()), set(S(), distance())]),
     // S8's: progress is saved as the scene changes, so a search that changes it is an exact clock.
     'a search that ends the scene, beside a count': () => {
       const a = local('a', ask());
@@ -484,9 +513,8 @@ describe('a typed number never reaches a saved one', () => {
     'a timer that looks for it at random, and a count in a method': () => {
       const m = method('m', [loop(bool(true), point(), say(text('.')))]);
       const find = when(equal(random(num(1), num(60)), film(GUESS)), [goTo('s2')]);
-      const every = { ...listener('timer', [find]), args: { seconds: num(1) } };
       const one = scene('Scene1', [set(film(GUESS), ask()), run(m)], { methods: [m] });
-      return judge({ ...one, listeners: [every] }, scene('Scene2', []));
+      return judge({ ...one, listeners: [everySecond(find)] }, scene('Scene2', []));
     },
     'a key tested against each digit': () => {
       const k = param('key', story('Key'));
@@ -595,6 +623,12 @@ describe('the games that are still saved', () => {
     const win = when(equal(ref(pick), ref(roll)), [point()]);
     expect(saves(inOne([count(num(5), pick, roll, win)]), SCORE)).toBe(true);
     expect(saves(inOne([pick, count(num(5), roll, win)]), SCORE)).toBe(false);
+  });
+
+  it('a point after a search that speaks, if nothing can count beside it', () => {
+    const after = () => [...search(), point()];
+    expect(saves(inOne(after()), SCORE)).toBe(true);
+    expect(saves(inOne(after(), { listeners: [click(point())] }), SCORE)).toBe(false);
   });
 
   it('a bonus in every round for a hard level, if the level is picked from a list', () => {

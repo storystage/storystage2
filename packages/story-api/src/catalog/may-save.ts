@@ -160,10 +160,10 @@ interface Region {
   /** What runs every time round, in order: up to anything that could stop it. */
   readonly always: ReadonlySet<AstNode>;
   /**
-   * It can end the scene, and the program sets how fast it goes round, not the viewer. So how long
-   * the scene lasts, and what's counted meanwhile, can tell an answer it looks for (S8).
+   * It takes time, or can end the scene, and the program sets how fast it goes round, not the viewer.
+   * So how long it lasts can tell an answer it looks for, to anything that counts beside it (S2, S8).
    */
-  readonly endsScene: boolean;
+  readonly clock: boolean;
 }
 
 /** What each of the film's own variables may do, by its id. `scenes`: in running order. */
@@ -371,10 +371,12 @@ class Judge {
         }
         if (movesStage(n)) this.moved(origins);
       }
-      if (region.endsScene)
-        this.rounds.forEach(({ inside }) => {
-          if (inside.has(node)) this.markFilm(inside, origins, node.id);
-        });
+      if (!region.clock) continue;
+      // What moves on the stage meanwhile is in with the rest: only the film's variables outlast the
+      // scene, and all that it changes are marked.
+      this.rounds.forEach(({ inside, together }) => {
+        if (together && inside.has(node)) this.markFilm(inside, origins, node.id);
+      });
     }
   }
 
@@ -436,7 +438,7 @@ class Judge {
       return {
         inside,
         always: this.always(body, own),
-        endsScene: !byViewer && [...inside].some(leaves),
+        clock: !byViewer && [...inside].some((n) => takesTime(n) || leaves(n)),
       };
     };
     for (const node of this.nodes.values()) {
@@ -567,7 +569,13 @@ class Judge {
 
   // ---- Scenes that come back --------------------------------------------------------------------
 
-  private readonly rounds: { type: TypeDecl; inside: Set<AstNode>; next: Set<number> }[] = [];
+  private readonly rounds: {
+    readonly type: TypeDecl;
+    readonly inside: ReadonlySet<AstNode>;
+    readonly next: Set<number>;
+    /** Whether anything in it can run beside something else. */
+    readonly together: boolean;
+  }[] = [];
 
   /** The scenes that the film can come back to, as their places in the running order. */
   private sceneRounds(): number[] {
@@ -587,7 +595,7 @@ class Judge {
           if (to?.kind !== 'text' || to.value === s.scene) next.add(at);
         });
       }
-      this.rounds[i] = { type, inside, next };
+      this.rounds[i] = { type, inside, next, together: [...inside].some(isBeside) };
     });
     return this.scenes.flatMap((_, i) => (this.rounds[i] && this.comesBack(i, null) ? [i] : []));
   }
@@ -915,6 +923,15 @@ const leaves = (n: AstNode): boolean =>
 /** Whether `n` is one of the stage's blocks but say or think. */
 const movesStage = (n: AstNode): boolean =>
   n.kind === 'call' && n.callee.kind === 'story' && !SPEAKING.has(n.callee.name);
+
+/** Whether `n` can take time: any of the stage's blocks, or waiting for the viewer's answer. */
+const takesTime = (n: AstNode): boolean =>
+  (n.kind === 'call' && n.callee.kind === 'story') ||
+  (n.kind === 'functionCall' && n.callee.kind === 'story' && isViewerQuestion(n.callee.name));
+
+/** Whether `n` lets things run side by side. An event's code runs beside everything else. */
+const isBeside = (n: AstNode): boolean =>
+  n.kind === 'doTogether' || n.kind === 'eachTogether' || n.kind === 'listener';
 
 /** Adds each of `from` that `belongs`, until there are no more: adding one can let in another. */
 function grow(

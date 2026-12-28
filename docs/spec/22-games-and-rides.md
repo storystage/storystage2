@@ -147,7 +147,9 @@ A film can ask for a number as well as for words, so an age or a phone number co
 - **What counts as a loop:** anything that can run again. That's every loop block, an event's code, a method that calls itself, and a scene that the film can come back to. What's changed in the loop includes what's changed in the methods it calls.
 - **The stage counts too.** If such a loop runs any of the stage's blocks but say or think, every number read from the stage counts as typed. Otherwise a cat that moves 1 metre each time round would hold the number.
 - **What the stage sets off counts with it** (S6, found in building it). If such a loop walks a cat along a row of coins, "when the cat touches a coin, add 1 to score" holds the number too. So what's changed in a collision, a "comes near" or a "comes into view" event counts as typed as well.
-- **A loop that can end the scene is a clock** (S8). Progress is saved as the scene changes, so "for each n from 1 to 60: if n = answer, go to scene 2", beside a score that goes up all the time, would save the number. So every film variable changed anywhere in that scene counts as typed. A viewer's own event is let off, as the viewer decides when it happens: "when the door is clicked: if code = 1234, go to scene 2" leaves the scene's coins alone.
+- **A loop that takes time, or can end the scene, is a clock** (S2, S8). "For each n from 1 to 60: if n is less than answer, say '.'" lasts as long as the number is big, so anything that counts beside it holds the number, whatever is set or done after the loop. And progress is saved as the scene changes, so a search that changes it is just as exact. So if anything in that scene can run beside something else (a "do together", an "each together" or any event), every film variable changed anywhere in the scene counts as typed.
+  - **What takes time:** any of the stage's blocks, say and think included, and any question. "Name a planet" searches in no time, so its score is still saved.
+  - **An event of the viewer's own isn't such a loop,** as the viewer decides how often it happens: "when the door is clicked: if code = 1234, go to scene 2" leaves the scene's coins alone. A loop inside the event still is one.
 - **"Asked again"** means that a question sets that variable in the same loop, every time round, not inside an "if" or an inner loop. It may come after the test, as in "while guess isn't secret: add 1 to tries, ask again": each answer is still tested once. In a scene that comes back, it has to come first. For "found", it's the question that "found" came from.
 
 **The uses that are fine:**
@@ -198,7 +200,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
 
-**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, a clock that runs beside a search until it ends, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
+**What it can't stop:** a maker who sets out to keep a typed number, with a long row of "if"s, or a keypad of objects to click ("code = code × 10 + 3"), which asks no question at all. The rule is there so that nobody saves one by accident, and what's saved stays on the device. So the DPIA says (S8, D):
 - typed **words** are never saved, as the file has no place for them;
 - StoryStage is **built not to save** typed **numbers**, but a determined maker could get round it;
 - what the film did because of an answer, or of what somebody clicked, can be saved, and that can show what was typed or meant.
