@@ -111,7 +111,10 @@ describe('a track that can’t be drawn', () => {
     const long = track('a', { points: [at(0), at(1001)], looped: false });
     expect(straightLength(long)).toBe(1001);
     expect(problems(long)).toEqual([]);
-    expect(problems(long, long)).toEqual(['has more than 2000 m of track']);
+    expect(problems(long, long)).toEqual(['has more than 2001 m of track']);
+    // As far as the studio lets it go, and a rounding slip over.
+    const full = track('a', { points: [at(0), at(2000 + 1e-9)], looped: false });
+    expect(problems(full)).toEqual([]);
   });
 
   it('is refused by the file check, as are things that aren’t tracks', () => {

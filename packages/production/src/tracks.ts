@@ -24,8 +24,11 @@ export const TRACK_LIMITS = {
   apart: 0.01,
   /** Degrees of a straight line between neighbours. */
   slope: 60,
-  /** Metres of all a scene's tracks together, in straight lines between their points. */
-  length: 2000,
+  /**
+   * Metres of all a scene's tracks together, in straight lines between their points. The studio
+   * stops at 2,000: a track stretched as far as it goes can round to a hair over (S3).
+   */
+  length: 2001,
   /** Metres between the rails. */
   gauge: { min: 0.1, max: 5 },
 } as const;
