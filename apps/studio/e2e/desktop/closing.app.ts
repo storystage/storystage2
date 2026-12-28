@@ -131,6 +131,7 @@ const SESSION = `
 /** Gets ready to end the session, and gives the function that does it and says how it went. */
 async function session(call: 'End' | 'Ask' | 'RestartManager'): Promise<() => Promise<string>> {
   const script = `${SESSION}
+    $ProgressPreference = 'SilentlyContinue'
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
     [Console]::Out.WriteLine('ready')
     [Console]::In.ReadLine() | Out-Null
