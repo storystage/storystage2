@@ -389,6 +389,7 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     const choices = cascadeFor(program, place, mint);
     expect(words(group(choices, 'compare'))).toEqual([
       '??? = ???',
+      '??? = ???, ignoring capitals',
       '??? ≠ ???',
       '??? < ???',
       '??? ≤ ???',
@@ -418,6 +419,24 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     if (!seven.ok) return;
     const right = { kind: 'value', node: equal.id, slot: 'right' } as const;
     expect(words(cascadeFor(seven.program, right, mint))).not.toContain('Other words…');
+  });
+
+  it('offers only words for either side of "=, ignoring capitals"', () => {
+    const { program, place } = withBlock(newControl('if', mint), 'condition');
+    const same = group(cascadeFor(program, place, mint), 'compare')[1]!.value!;
+    expect(same).toMatchObject({ kind: 'compare', op: 'sameWord' });
+    const result = canDrop(program, place, same);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const slot of ['left', 'right'] as const) {
+      const side = { kind: 'value', node: same.id, slot } as const;
+      const offered = words(cascadeFor(result.program, side, mint));
+      expect(offered).toContain('Other words…');
+      expect(offered).not.toContain('true');
+      expect(offered).not.toContain('1');
+    }
+    const seven = canDrop(program, place, { ...same, left: num(7) } as typeof same);
+    expect(seven.ok).toBe(false);
   });
 
   it('offers "joined to" for words, which takes any value: a number in a variable too', () => {

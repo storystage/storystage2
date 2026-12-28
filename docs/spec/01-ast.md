@@ -75,7 +75,7 @@ A scene object is a `field` with `initial: null`. Its name is the `ObjectId` the
 | `variableRef` | `variable` | The id of a `local`, `parameter` or `loopItem` in scope |
 | `functionCall` | `target`, `callee`, `args`, `details` | |
 | `arithmetic` | `op`, `left`, `right` | `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `compare` | `op`, `left`, `right` | `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual` |
+| `compare` | `op`, `left`, `right` | `equal`, `sameWord`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`. `sameWord` is "=, ignoring capitals", and both its sides are words (`22-games-and-rides.md` section 7.2) |
 | `logic` | `op`, `left`, `right` | `and`, `or` |
 | `not` | `value` | |
 | `join` | `left`, `right` | Joins text |

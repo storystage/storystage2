@@ -178,8 +178,10 @@ export type Statement =
 // ---- Expressions -----------------------------------------------------------------------------
 
 export const ARITHMETIC_OPS = ['add', 'subtract', 'multiply', 'divide', 'remainder'] as const;
+/** `sameWord` is "=, ignoring capitals": it compares words (spec 22, section 7.2). */
 export const COMPARE_OPS = [
   'equal',
+  'sameWord',
   'notEqual',
   'less',
   'lessOrEqual',
