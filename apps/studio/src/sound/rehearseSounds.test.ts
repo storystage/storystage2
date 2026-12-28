@@ -1,11 +1,22 @@
-import { exampleProduction, SOUND_MIX_DEFAULT, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  SOUND_MIX_DEFAULT,
+  withSceneStop,
+  type Production,
+} from '@storystage/production';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { describe, expect, it } from 'vitest';
 import { nodeId, type NodeId } from '@storystage/ast';
 import { NO_TIMINGS, withTiming } from '../production/runTiming.ts';
 import { sceneSeconds } from '../storyboard/edits.ts';
 import { FilmSounds } from './filmSounds.ts';
-import { lengthsOf, rehearseSounds, spokenOf, StudioSoundOut } from './rehearseSounds.ts';
+import {
+  lengthsOf,
+  onlyMusicChanged,
+  rehearseSounds,
+  spokenOf,
+  StudioSoundOut,
+} from './rehearseSounds.ts';
 import { addCue, shelfCueSound } from './music.ts';
 import { SHELF_WAVES } from './testing.ts';
 
@@ -200,5 +211,20 @@ describe('rehearseSounds', () => {
     // The cue plays on the music track, from its file.
     expect(context.sources.some((s) => s.started !== null)).toBe(true);
     played.dispose();
+  });
+});
+
+describe('onlyMusicChanged', () => {
+  it('is so for music, a background sound or a stop, and not for code', () => {
+    const p = exampleProduction();
+    const scene = p.scenes[0]!.id;
+    for (const line of ['music', 'background'] as const) {
+      const added = addCue(p, scene, shelfCueSound(SHELF_WAVES), 0, line);
+      expect(added.ok && onlyMusicChanged(p, added.production)).toBe(true);
+      const stopped = withSceneStop(p, scene, line, { at: 1, fadeOut: 1 });
+      expect(onlyMusicChanged(p, stopped)).toBe(true);
+      expect(onlyMusicChanged(p, { ...stopped, program: { ...p.program } })).toBe(false);
+    }
+    expect(onlyMusicChanged(p, { ...p })).toBe(false);
   });
 });

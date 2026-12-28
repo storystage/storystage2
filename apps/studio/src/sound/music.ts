@@ -1,17 +1,22 @@
 /**
- * The music timeline's cue changes (`07-ux.md` section 7.7; decision 0076, workplan 7.17): adding,
- * changing, dragging and removing cues. Pure, for the Sound view's timeline and its tests. Where
+ * The timeline's cue changes (`07-ux.md` section 7.7; decision 0076, workplan 7.17), for its two
+ * lines that hold cues, Music and Background sound (workplan 11.13): adding, changing, dragging
+ * and removing cues, "Stop here", and moving a cue from Music to Background sound. Pure, for the Sound view's timeline and its tests. Where
  * each cue is heard is `@storystage/sound`'s (`heardMusic`), which Rehearse and the export play by.
  */
 import {
   SOUND_LIMITS,
-  withSceneMusic,
+  stopOf,
+  withSceneCues,
+  withSceneStop,
   type MusicCue,
   type Production,
   type SceneId,
   type SoundClip,
+  type SoundLine,
+  type SoundStop,
 } from '@storystage/production';
-import { musicOf, SHORTEST_CUE } from '@storystage/sound';
+import { carriedInto, musicOf, SHORTEST_CUE, type SceneLength } from '@storystage/sound';
 
 export {
   heardMusic,
@@ -54,15 +59,21 @@ export const shelfCueSound = (s: {
   readonly length: number;
 }): CueSound => ({ id: s.id, label: s.displayName, trim: { start: 0, end: s.length } });
 
-/** A new cue: the whole trimmed sound from `start`, at full volume, no fades or loop. */
-export const cueFor = (clip: CueSound, start: number): MusicCue => ({
+/** How long a new background sound, or a new "Stop here", fades out over: 1 second. */
+export const FADE_OUT_SECONDS = 1;
+
+/**
+ * A new cue: the whole trimmed sound from `start`, at full volume. Music has no fades or loop; a
+ * background sound loops, and fades out where it stops (the owner's choice, 28 Dec 2026).
+ */
+export const cueFor = (clip: CueSound, start: number, line: SoundLine = 'music'): MusicCue => ({
   sound: clip.id,
   start: tenth(between(start, 0, LATEST_START)),
   from: 0,
   to: trimmedOf(clip),
   fadeIn: 0,
-  fadeOut: 0,
-  loop: false,
+  fadeOut: line === 'background' ? Math.min(FADE_OUT_SECONDS, trimmedOf(clip)) : 0,
+  loop: line === 'background',
   volume: 1,
   carriesOn: false,
 });
@@ -72,14 +83,24 @@ export type CueChange =
   | { readonly ok: false; readonly reason: 'taken'; readonly at: number }
   | { readonly ok: false; readonly reason: 'full' | 'gone' };
 
-/** `clip` as a new cue at `start`, unless music starts then or the scene has all it can hold. */
-export function addCue(p: Production, scene: SceneId, clip: CueSound, start: number): CueChange {
-  const music = musicOf(p, scene);
+/** `clip` as a new cue at `start`, unless one starts then or the line has all it can hold. */
+export function addCue(
+  p: Production,
+  scene: SceneId,
+  clip: CueSound,
+  start: number,
+  line: SoundLine = 'music',
+): CueChange {
+  return withCue(p, scene, line, cueFor(clip, start, line));
+}
+
+/** `cue` on `line`, unless one starts when it does or the line is full. */
+function withCue(p: Production, scene: SceneId, line: SoundLine, cue: MusicCue): CueChange {
+  const music = musicOf(p, scene, line);
   if (music.length >= SOUND_LIMITS.cues) return { ok: false, reason: 'full' };
-  const cue = cueFor(clip, start);
   if (music.some((c) => c.start === cue.start))
     return { ok: false, reason: 'taken', at: cue.start };
-  return placed(p, scene, [...music, cue], cue);
+  return placed(p, scene, line, [...music, cue], cue);
 }
 
 /**
@@ -93,8 +114,9 @@ export function changeCue(
   index: number,
   patch: Partial<Omit<MusicCue, 'sound'>>,
   shelf?: ShelfLookup,
+  line: SoundLine = 'music',
 ): CueChange {
-  const music = musicOf(p, scene);
+  const music = musicOf(p, scene, line);
   const old = music[index];
   if (!old) return { ok: false, reason: 'gone' };
   const sound = soundOf(p, old, shelf);
@@ -126,6 +148,7 @@ export function changeCue(
   return placed(
     p,
     scene,
+    line,
     music.map((c, i) => (i === index ? cue : c)),
     cue,
   );
@@ -147,45 +170,120 @@ export function dragCue(
   grip: CueGrip,
   seconds: number,
   shelf?: ShelfLookup,
+  line: SoundLine = 'music',
 ): CueChange {
-  const old = musicOf(p, scene)[index];
+  const old = musicOf(p, scene, line)[index];
   if (!old) return { ok: false, reason: 'gone' };
   const by = tenth(seconds);
   switch (grip) {
     case 'move':
-      return changeCue(p, scene, index, { start: old.start + by }, shelf);
+      return changeCue(p, scene, index, { start: old.start + by }, shelf, line);
     case 'from': {
       const d = round(
         between(by, -Math.min(old.from, old.start), old.to - SHORTEST_CUE - old.from),
       );
-      return changeCue(p, scene, index, { start: old.start + d, from: old.from + d }, shelf);
+      return changeCue(p, scene, index, { start: old.start + d, from: old.from + d }, shelf, line);
     }
     case 'to':
-      return changeCue(p, scene, index, { to: old.to + by }, shelf);
+      return changeCue(p, scene, index, { to: old.to + by }, shelf, line);
     case 'fadeIn':
-      return changeCue(p, scene, index, { fadeIn: old.fadeIn + by }, shelf);
+      return changeCue(p, scene, index, { fadeIn: old.fadeIn + by }, shelf, line);
     case 'fadeOut':
-      return changeCue(p, scene, index, { fadeOut: old.fadeOut - by }, shelf);
+      return changeCue(p, scene, index, { fadeOut: old.fadeOut - by }, shelf, line);
   }
 }
 
-/** The scene without cue `index`; with its last gone, the scene has no music. */
-export const removeCue = (p: Production, scene: SceneId, index: number): Production =>
-  withSceneMusic(
+/** The scene without cue `index` of `line`; with its last gone, the line has none. */
+export const removeCue = (
+  p: Production,
+  scene: SceneId,
+  index: number,
+  line: SoundLine = 'music',
+): Production =>
+  withSceneCues(
     p,
     scene,
-    musicOf(p, scene).filter((_, i) => i !== index),
+    line,
+    musicOf(p, scene, line).filter((_, i) => i !== index),
   );
+
+/**
+ * The latest "Stop here" can be in `scene`: a run's end, or the start of the scene's own first cue
+ * on `line`, which takes over from there. By the storyboard's plan, the end isn't known yet.
+ */
+export const latestStop = (
+  p: Production,
+  scene: SceneId,
+  length: SceneLength,
+  line: SoundLine,
+): number =>
+  Math.min(
+    length.from === 'run' ? Math.floor(length.seconds * 10) / 10 : LATEST_START,
+    musicOf(p, scene, line)[0]?.start ?? Infinity,
+  );
+
+/** The scene with its stop on `line` changed by `patch`, or a new one, kept to where it can be. */
+export function putStop(
+  p: Production,
+  scene: SceneId,
+  length: SceneLength,
+  line: SoundLine,
+  patch: Partial<SoundStop>,
+): Production {
+  const s = p.scenes.find((x) => x.id === scene);
+  const now = { at: 0, fadeOut: FADE_OUT_SECONDS, ...(s ? stopOf(s, line) : null), ...patch };
+  return withSceneStop(p, scene, line, {
+    // To a tenth, never past where it can be.
+    at: Math.min(tenth(Math.max(0, now.at)), latestStop(p, scene, length, line)),
+    fadeOut: tenth(between(now.fadeOut, 0, LATEST_START)),
+  });
+}
+
+/**
+ * Music cue `index` as a background sound, at the same time and played the same way. The "Stop
+ * here" that silences it in a later scene goes with it; one for another piece of music stays, and
+ * so does one other music now carries on to.
+ */
+export function toBackground(p: Production, scene: SceneId, index: number): CueChange {
+  const cue = musicOf(p, scene)[index];
+  if (!cue) return { ok: false, reason: 'gone' };
+  const moved = withCue(removeCue(p, scene, index), scene, 'background', cue);
+  if (!moved.ok) return moved;
+  const at = stoppedIn(p, scene, cue);
+  const later = at && moved.production.scenes.find((s) => s.id === at);
+  const stop = later && stopOf(later, 'music');
+  if (!later || !stop || stopOf(later, 'background')) return moved;
+  // Carried no further than another background sound, it needs no stop there.
+  if (carriedInto(moved.production, later.id, 'background')?.cue !== cue) return moved;
+  const both = withSceneStop(moved.production, later.id, 'background', stop);
+  return {
+    ...moved,
+    production: carriedInto(both, later.id) ? both : withSceneStop(both, later.id, 'music', null),
+  };
+}
+
+/** The later scene whose stop silences `cue`, carried on from `scene`'s music, if one does. */
+function stoppedIn(p: Production, scene: SceneId, cue: MusicCue): SceneId | null {
+  const order = p.manifest.runningOrder.map((r) => r.scene);
+  for (const id of order.slice(order.indexOf(scene) + 1)) {
+    const s = p.scenes.find((x) => x.id === id);
+    if (!s || carriedInto(p, id)?.cue !== cue) return null;
+    const stop = stopOf(s, 'music');
+    if (stop && stop.at <= (musicOf(p, id)[0]?.start ?? Infinity)) return id;
+  }
+  return null;
+}
 
 /** The production with `cues`, and where `cue` landed in start order. */
 function placed(
   p: Production,
   scene: SceneId,
+  line: SoundLine,
   cues: readonly MusicCue[],
   cue: MusicCue,
 ): CueChange {
-  const production = withSceneMusic(p, scene, cues);
-  return { ok: true, production, index: musicOf(production, scene).indexOf(cue) };
+  const production = withSceneCues(p, scene, line, cues);
+  return { ok: true, production, index: musicOf(production, scene, line).indexOf(cue) };
 }
 
 /** How long a sound plays as trimmed. */

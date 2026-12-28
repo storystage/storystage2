@@ -69,8 +69,11 @@ export function onlyVolumesChanged(a: Production, b: Production): boolean {
   return same(a, b, 'manifest') && same(a.manifest, b.manifest, 'mix');
 }
 
+/** What a scene holds for its sound (`soundOfScene`). */
+const HEARD = ['music', 'musicStop', 'background', 'backgroundStop'] as const;
+
 /**
- * Only scenes' music or the film's sounds are different, so Rehearse stops saying the music
+ * Only scenes' music, background sounds and stops or the film's sounds are different, so Rehearse stops saying the music
  * changed, not the code.
  */
 export function onlyMusicChanged(a: Production, b: Production): boolean {
@@ -79,7 +82,7 @@ export function onlyMusicChanged(a: Production, b: Production): boolean {
     a.scenes.length === b.scenes.length &&
     a.scenes.every((s, i) => s.setup === b.scenes[i]!.setup) &&
     // A clip trimmed, renamed or swapped plays differently too: a cue's or a block's (S3).
-    (a.scenes.some((s, i) => s.music !== b.scenes[i]!.music) ||
+    (a.scenes.some((s, i) => HEARD.some((k) => s[k] !== b.scenes[i]![k])) ||
       a.manifest.sounds !== b.manifest.sounds)
   );
 }
