@@ -1255,7 +1255,7 @@ describe('an event’s options (spec 19, 6)', () => {
     return {
       listeners: built.program.types[0]!.listeners,
       gaps: built.gaps,
-      dragged: built.dragged,
+      nameOf: (id: string) => built.program.types[0]!.fields.find((f) => f.id === id)?.name,
     };
   };
 
@@ -1336,16 +1336,54 @@ describe('an event’s options (spec 19, 6)', () => {
     ]);
   });
 
-  it('says when the viewer could drag things with the mouse, which is left out', () => {
-    const { listeners, gaps, dragged } = event('addDefaultModelManipulation', []);
-    expect(listeners).toEqual([]);
-    expect(gaps).toMatchObject([{ kind: 'event', what: 'dragging things with the mouse' }]);
-    expect(dragged).toBe(true);
-    // Another event with nothing like it here isn't dragging.
-    const other = event('addPointOfViewChangeListener', []);
-    expect(other.gaps).toMatchObject([{ kind: 'event' }]);
-    expect(other.dragged).toBe(false);
-    expect(event('addMouseClickOnScreenListener', []).dragged).toBe(false);
+  describe('what the viewer could drag (spec 23)', () => {
+    const DRAG = 'addDefaultModelManipulation';
+    const LISTED = 'AddDefaultModelManipulation';
+    const camera_ = {
+      kind: 'event',
+      what: 'moving the camera by dragging the background',
+      why: 'StoryStage has no event like it, so it was left out.',
+    };
+    const names = (built: ReturnType<typeof event>) => {
+      const [l] = built.listeners;
+      const objects = l?.args['objects'];
+      return objects?.kind === 'arrayOf'
+        ? objects.items.map((x) => x.kind === 'fieldRef' && built.nameOf(x.field))
+        : null;
+    };
+
+    it('names every object when Alice lists none, but not the camera', () => {
+      const built = event(DRAG, []);
+      expect(built.listeners).toMatchObject([{ event: 'letViewerMove', details: {}, body: [] }]);
+      expect(names(built)).toEqual(['cat']);
+      expect(built.gaps).toMatchObject([camera_]);
+    });
+
+    it('keeps the objects Alice lists, and names any that can’t be moved', () => {
+      const list = (...items: AliceNode[]) => n('ArrayInstanceCreation', { expressions: items });
+      const one = event(DRAG, [], [[LISTED, 'setOfVisuals', list(on(cat))]]);
+      expect(names(one)).toEqual(['cat']);
+      expect(one.gaps).toMatchObject([camera_]);
+      const both = event(DRAG, [], [[LISTED, 'setOfVisuals', list(on(cat), on(camera))]]);
+      expect(names(both)).toEqual(['cat']);
+      expect(both.gaps).toMatchObject([
+        {
+          what: 'letting the viewer move things: camera',
+          why: 'The viewer can’t move this in StoryStage, so it’s left out of the list.',
+        },
+        camera_,
+      ]);
+      // With none left, it's to be chosen: moving everything isn't what the world did.
+      const none = event(DRAG, [], [[LISTED, 'setOfVisuals', list(on(camera))]]);
+      expect(none.listeners).toMatchObject([{ event: 'letViewerMove', args: {} }]);
+      expect(none.gaps[0]!.why).toContain('choose what they can move');
+    });
+
+    it('leaves other events StoryStage hasn’t got in the report', () => {
+      const other = event('addPointOfViewChangeListener', []);
+      expect(other.listeners).toEqual([]);
+      expect(other.gaps).toMatchObject([{ kind: 'event' }]);
+    });
   });
 });
 

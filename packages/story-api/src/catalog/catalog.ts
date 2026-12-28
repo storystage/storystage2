@@ -11,6 +11,7 @@ import type {
   ApiClass,
   ApiEntry,
   ClassType,
+  DetailDef,
   EnumName,
   EventDef,
   ParamDef,
@@ -76,6 +77,10 @@ export function findEntry(cls: ApiClass, name: string): ApiEntry | undefined {
 
 export const findEvent = (name: string): EventDef | undefined =>
   EVENTS.find((e) => e.name === name);
+
+/** What `detail`, left out of the event `name`, means: the event's own default, or the detail's. */
+export const eventDefault = (name: string, detail: string): DetailDef['default'] =>
+  findEvent(name)?.defaults?.[detail] ?? DETAILS[detail]?.default ?? null;
 
 export const isEnumName = (name: string): name is EnumName => name in ENUMS;
 

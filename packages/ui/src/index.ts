@@ -69,3 +69,13 @@ export {
   type FrameStripProps,
   type SceneFrames,
 } from './FrameStrip.tsx';
+export {
+  MoveThings,
+  movableWords,
+  placeWords,
+  type MovePlace,
+  type MoveResult,
+  type MoveStep,
+  type MoveThing,
+  type MoveThingsProps,
+} from './MoveThings.tsx';
