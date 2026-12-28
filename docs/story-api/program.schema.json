@@ -34,6 +34,13 @@
       "type": "string",
       "maxLength": 10000
     },
+    "aiMark": {
+      "enum": [
+        "made",
+        "changed"
+      ],
+      "description": "Left out when AI did not make it. \"made\": made with AI. \"changed\": made with AI, then changed."
+    },
     "typeRef": {
       "oneOf": [
         {
@@ -224,6 +231,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "name": {
           "$ref": "#/$defs/name"
         },
@@ -240,7 +250,8 @@
             }
           ]
         }
-      }
+      },
+      "description": "Has \"ai\" only when \"initial\" is not null: a scene object is never marked."
     },
     "method": {
       "type": "object",
@@ -262,6 +273,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "name": {
           "$ref": "#/$defs/name"
@@ -349,6 +363,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "event": {
           "$ref": "#/$defs/name"
@@ -458,6 +475,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "enabled": {
           "const": false
         },
@@ -486,6 +506,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "enabled": {
           "const": false
@@ -516,6 +539,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "enabled": {
           "const": false
@@ -550,6 +576,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "enabled": {
           "const": false
         },
@@ -583,6 +612,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "enabled": {
           "const": false
@@ -621,6 +653,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "enabled": {
           "const": false
         },
@@ -657,6 +692,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "enabled": {
           "const": false
@@ -698,6 +736,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "enabled": {
           "const": false
         },
@@ -734,6 +775,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "enabled": {
           "const": false
         },
@@ -763,6 +807,9 @@
         "copiedFrom": {
           "$ref": "#/$defs/id"
         },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
+        },
         "enabled": {
           "const": false
         },
@@ -791,6 +838,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "enabled": {
           "const": false
@@ -826,6 +876,9 @@
         },
         "copiedFrom": {
           "$ref": "#/$defs/id"
+        },
+        "ai": {
+          "$ref": "#/$defs/aiMark"
         },
         "enabled": {
           "const": false

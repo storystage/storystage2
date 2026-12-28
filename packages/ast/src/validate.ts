@@ -32,6 +32,7 @@ export type ProblemCode =
   | 'bad_return'
   | 'bad_call'
   | 'bad_parameter'
+  | 'bad_mark'
   /** From a check passed in (WP4.2, WP8). */
   | 'outside';
 
@@ -254,6 +255,8 @@ function checkRules(program: Program): Problem[] {
     for (const field of type.fields) {
       typeRef(field.type, field.id);
       if (field.initial) expression(field.initial);
+      else if (field.ai !== undefined)
+        add('bad_mark', `${field.name} is a scene object, so it can't be marked.`, field.id);
     }
     for (const method of type.methods) {
       if (method.returns) typeRef(method.returns, method.id);

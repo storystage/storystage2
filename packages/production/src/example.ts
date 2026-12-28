@@ -3,7 +3,7 @@
  * trip (WP8), export (WP11), the self-test (WP18.1) and the Prompter's storyboard tools (WP13).
  * It uses stand-ins and made-up Backstage ids, so it needs no model files.
  */
-import { nodeId, type NodeId, type TypeDecl } from '@storystage/ast';
+import { nodeId, SCHEMA_VERSION, type NodeId, type TypeDecl } from '@storystage/ast';
 import {
   IDENTITY,
   backstageId,
@@ -130,7 +130,7 @@ export function exampleProduction(): Production {
       models: [],
     },
     program: {
-      schemaVersion: '1.0.0',
+      schemaVersion: SCHEMA_VERSION,
       types: [
         sceneType(1, 'penguin', 'Oh no, the ice is moving!'),
         sceneType(2, 'fox', "Don't be scared. I'm lost too."),
