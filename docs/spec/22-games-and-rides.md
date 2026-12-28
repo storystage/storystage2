@@ -44,11 +44,12 @@ Today nothing carries over between scenes (spec 03, section 3.1; spec 18, sectio
 - **Most of the work is in playing.** The rehearsal, the check, the Screening room and the export each start a fresh worker for each scene (S4), so each must hand the values on to the next. They go in with the scene and come back when it ends, whichever way it ends, which changes the runtime's messages (S2).
 - **It follows 10.12,** as both change the format.
 
-**To settle:**
-- which types a film variable can hold. S2 and S4 suggest numbers, text, and yes or no, but not objects, as those belong to a scene. So an item someone is carrying is a yes or no, or a word;
-- what going back to an earlier scene does. S4 suggests that the values return to what they were when that scene began; S2 suggests that they're kept, and only playing from the beginning resets them;
-- what the Screening room does when play begins part-way through. S2 suggests the start values;
-- which values the automatic check uses, as it plays each scene by itself. S2 suggests the ones that the measuring of the whole film gives, so that the check and the finished film agree.
+**Settled by S1, 28 Dec 2026:**
+- **It holds a number, words, or yes or no,** and never an object, as those belong to a scene. So an item someone is carrying is a yes or no, or a word. There are no lists.
+- **Its start value is one written number, word, or yes or no,** never a sum or a random value (S2).
+- **Going back to an earlier scene keeps the values.** Only playing from the beginning resets them.
+- **Playing from part-way:** Rehearse uses the start values, or those the maker chose to try. A jump in the Screening room starts its scene with what the measured film had there, or the film would show something that its own export doesn't (S2, 28 Dec, in place of the start values).
+- **The automatic check** plays each scene by itself. It uses the values that the measuring of the whole film gives, so that the check and the finished film agree.
 
 ### 2.1 A score on the screen (S6's design; S5 draws it, S2 reports its changes)
 
@@ -87,7 +88,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **Opening a film with saved progress** asks "Carry on" or "Start again" before it shows any of that progress, with neither choice pushed over the other (D). "Start again" clears it, and stays easy to reach while playing.
 - **It's kept** until "Start again", or until the film or trail is removed. There's no time limit.
 - **Where:** on the device, apart from the `.storystage` file, inside the pupil's folder in the apps. The Player and the browser version have no pupil folders.
-- **It's checked before it's used,** as any file is (spec 15). If the film has changed so that it no longer fits, play starts again and says so in plain words.
+- **It's checked before it's used,** as any file is (spec 15). If the film has changed since, play starts again and says so in plain words.
 - **It's never** in a shared copy, an export, a diagnostic bundle or a request to the Prompter.
 - **A school can switch it off** (a new key in spec 05). A game then starts from the beginning each time, and says so.
 - **The browser version** says that the browser may clear saved progress. No words on screen promise that it's safe.
@@ -115,9 +116,10 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | Saving goes on after the school turns it off | The policy is checked at each read and write |
 | It outlives the film | Removed with the film when the bin is emptied, and at once by "Start again" |
 
+**Settled by S1, 28 Dec 2026:** saved progress starts again whenever the film's fingerprint differs, not only when it no longer fits.
+
 **To settle:**
-- **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8);
-- whether a film edited since should always start again, or only when the saved progress no longer fits.
+- **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8).
 
 ### 3.1 Which variables may be saved (S8's conditions, S6's rule)
 
@@ -184,6 +186,8 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the file:** the variable is named by its id, never by its name. A place must be one that exists in this film's words for that variable, or play starts again.
 
+**`progress.json` has a version number of its own,** from the first one written, so its shape can change later without a guess (S2).
+
 **The fingerprint** is made from the whole program as it's played, words and their order included, never from a date or a version. It's checked before anything else is read. It also holds a number for the way places are counted. Otherwise, if an update to StoryStage collected the words in another order, the same film would give the same fingerprint and its places would mean other words.
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
@@ -197,9 +201,9 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it. **To settle:**
-- those two (S2);
-- when it's built, whether **any** test of an answer in something that repeats should count, unless the question is asked again each time round (S1). Working out whether a test can change is the hardest part to get right. S2 looks first for a game worth keeping that needs the finer rule. Two to weigh: "how hard?" asked once, with a bonus for level 3 in every round, and "when the door is clicked: if code = 1234, add 1 to doors".
+**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it, and S1 to S2's two changes to the words (28 Dec): a method counts if it calls itself directly **or through another**; and for a scene that can come back, the loop is **every scene on the way round**, and "asked again" means asked on every way round.
+
+**To settle:** when it's built, whether **any** test of an answer in something that repeats should count, unless the question is asked again each time round. S1 prefers this simpler rule (28 Dec), so the build starts from it. Working out whether a test can change is the hardest part to get right. S2 looks first for a game worth keeping that needs the finer rule. Two to weigh: "how hard?" asked once, with a bonus for level 3 in every round, and "when the door is clicked: if code = 1234, add 1 to doors".
 
 S2 has run seventeen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those seventeen, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
 
@@ -219,7 +223,7 @@ S2 has run seventeen programs that show how a typed number gets through without 
 
 **Later steps, not in 27.3,** with S3's estimates: linked carriages (1 week), stations (0.5), banked turns (1), speeding up downhill (1, worked out from the track's height, without physics), points that choose the route (1.5), and snapping to the ends of Alice's pieces (0.5, mostly S5's).
 
-**To settle:** whether something that isn't at the track's start jumps there or travels there first.
+**Settled by S1, 28 Dec 2026:** something that isn't on the track travels to its start first. S3's full design is in a spec of its own, 24, still a draft (#1552).
 
 ## 5. Controls (27.4, S5)
 
@@ -230,10 +234,10 @@ S2 has run seventeen programs that show how a typed number gets through without 
 - **The way to play without holding is designed first,** as ordinary buttons on the screen, not only keys: a screen reader keeps the arrow keys for itself while reading (S5). The joystick is added to that.
 - **It's tried** on a real iPad, the reference Chromebook and a real gamepad.
 
-**To settle:**
-- what a film does that uses both kinds of event. The key events we have stay, as films and Alice worlds use them, so control events are added beside them (S6). "Move with the arrow keys" moves a fixed step for each press;
-- which touches belong to the joystick, in a scene that also uses clicks and drags;
-- who adds the same controls to the StoryStage Player (WP25), where a game shared outside school is played. No estimate counts that yet.
+**Settled by S1, 28 Dec 2026:**
+- **The joystick and the buttons sit under the picture,** not on it (5.1). So no touch on them is a click or a drag in the scene.
+- **The key events stay,** as films and Alice worlds use them, and control events are added beside them. "Move with the arrow keys" still moves a fixed step for each press.
+- **The StoryStage Player's controls come with the Player** (WP25).
 
 ### 5.1 Buttons for a scene's keys (S6's design; S5 builds it)
 
@@ -282,16 +286,17 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 "Ask yes or no", "ask for words", "ask for a number" and "ask for a whole number" stop the program until the player answers.
 
 - The question box works by keyboard, touch and screen reader.
-- In an export and in a linear film, nobody answers. The answer is then no, empty text or 0, and the maker is told before exporting.
+- In an export and in a linear film, nobody answers. The answer is then no, empty text or 0, and the maker is told before exporting. That answer is given once: see below.
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
 - **The scene's clock stops while a question is open,** with its speech, music and timers. Otherwise, after 20 seconds of thinking, the film would rush through 20 seconds at once. So a question has a pair of messages of its own, and can't use the way a program asks the stage for something: the worker sends everything up to that moment, the page plays up to it, and then all of it stops until the answer (S2).
 - **Two questions at one moment** come one after the other, in the runtime's usual order (S2).
 - **Its words are the learner's.** The question, and the choices in 7.1, are words the viewer reads, so the Prompter may use only the script's words or the learner's own (spec 04, section 6.5).
 
+**Settled by S1, 28 Dec 2026, for all five questions: what "ask until it's right" does when nobody can answer.** "While the answer isn't Paris, ask" is how most quizzes will be made. In an export, the automatic check and the measuring of scene lengths, the answer would be empty for ever, so the run would stop with "this loop never ends", or never finish. So a question gives its empty answer once. If the same block is then asked again by a `while` loop, that strand waits there for good, as a scene does for a click that never comes. "For each" and "count" loops carry on (S2's rule).
+
 **To settle:**
 
-- **what "ask until it's right" does when nobody can answer.** "While the answer isn't Paris, ask" is how most quizzes will be made. In an export, the automatic check and the measuring of scene lengths, the answer is empty for ever, so the run stops with "this loop never ends", or never finishes. S2 suggests, for all five questions, that a question gives its empty answer once. If the same block is then asked again by a `while` loop, that strand waits there for good, as a scene does for a click that never comes. "For each" and "count" loops carry on;
 - whether these and the trails' `ask question` block (25.7, multiple choice) share one question box. The owner has agreed to one box for all of them (27 Dec 2026), so 7.1 is written to serve both. S1 and S6 settle what a trail's stop adds.
 
 ### 7.1 A choice from a list (S6's design; S2 runs it, S5 draws it)
@@ -355,7 +360,7 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 - **Today's block keeps working** in films that have it. The menus offer the new one instead, and no film is rewritten.
 - **An imported Alice world's random numbers** come in as these, whichever object uses them.
 
-**In the program (spec 01):** a new kind of value, `random`, which says which of the three it is and holds its two ends or its list. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
+**In the program (spec 01):** two new kinds of value (#1568). `randomNumber` says whether it gives a whole number or one with decimals, and holds its two ends. `randomItem` holds its list. They're two because a value's parts are fixed by its kind. The menus don't offer a random sound, scene or animation: which ones a film uses is read from the blocks themselves. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
 
 ## 8. Safety
 

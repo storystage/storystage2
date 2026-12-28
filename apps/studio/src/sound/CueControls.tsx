@@ -1,10 +1,10 @@
 /**
- * The chosen music cue's controls, under the timeline (`07-ux.md` section 7.7's table): Starts
+ * The chosen cue's controls, for music or a background sound, under the timeline (`07-ux.md` section 7.7's table): Starts
  * at, Play from, Play to, Fade in and Fade out in seconds, Volume, Loop, Carry on into the next
  * scene, and Remove. Each change is one undo step; a run of keys on one control is one step until
  * focus leaves it, named where it stopped.
  */
-import type { MusicCue } from '@storystage/production';
+import type { MusicCue, SoundLine } from '@storystage/production';
 import { Button, Toggle } from '@storystage/ui';
 import { Input, Label, NumberField } from 'react-aria-components';
 import { words } from '../strings.ts';
@@ -16,6 +16,7 @@ import './sound.css';
 type Patch = Partial<Omit<MusicCue, 'sound'>>;
 
 export interface CueControlsProps {
+  readonly line: SoundLine;
   readonly cue: MusicCue;
   /** Its sound's name, or "Missing sound". */
   readonly name: string;
@@ -30,10 +31,13 @@ export interface CueControlsProps {
   /** Focus left a control: its run of changes is one step. */
   readonly onSeal: () => void;
   readonly onRemove: () => void;
+  /** Move to Background sound, for music. */
+  readonly onToBackground?: (() => void) | undefined;
 }
 
 export function CueControls(props: CueControlsProps) {
-  const { cue, name, scene, clip, readOnly, onChange, onSeal, onRemove } = props;
+  const { line, cue, name, scene, clip, readOnly, onChange, onSeal, onRemove } = props;
+  const { onToBackground } = props;
   const length = clip ? trimmedOf(clip) : cue.to;
   const part = cue.to - cue.from;
   const trim = words.t('sound.step.trimCue', { name, n: String(scene) });
@@ -114,13 +118,18 @@ export function CueControls(props: CueControlsProps) {
           }
         >
           {words.t('sound.cue.carryOn')}
-          <span className="sd-note"> {words.t('sound.cue.carryOnUntil')}</span>
+          <span className="sd-note"> {words.t(`sound.${line}.carryOnUntil`)}</span>
         </Toggle>
+        {!readOnly && onToBackground && (
+          <Button variant="secondary" onPress={onToBackground}>
+            {words.t('sound.cue.toBackground')}
+          </Button>
+        )}
         {!readOnly && (
           <Button
             variant="secondary"
             icon="delete"
-            aria-label={words.t('sound.cue.removeNamed', { name })}
+            aria-label={words.t(`sound.${line}.removeNamed`, { name })}
             onPress={onRemove}
           >
             {words.t('sound.cue.remove')}
@@ -132,7 +141,7 @@ export function CueControls(props: CueControlsProps) {
 }
 
 /** A time in seconds, to a tenth, kept to where it can go. */
-function Seconds(props: {
+export function Seconds(props: {
   label: string;
   value: number;
   min: number;

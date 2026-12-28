@@ -15,10 +15,15 @@ import {
   soundTypeOf,
   withMix,
   withoutSound,
+  cuesOf,
+  stopOf,
+  withSceneCues,
   withSceneMusic,
+  withSceneStop,
   withSound,
   withSoundLicence,
 } from './sound.ts';
+import { duplicateScene } from './scenes.ts';
 import { checkReferences, type MusicCue, type Production, type SoundClip } from './types.ts';
 
 // Format 1.9.0: sound in a film (decision 0076, the owner's choices of 21 Nov 2026).
@@ -294,6 +299,120 @@ describe('sound in a film (format 1.9.0)', () => {
       }),
     );
     expect(openProduction(old)).toMatchObject({ status: 'migrated', original: old });
+  });
+});
+
+// The owner's choice of 28 Dec 2026: on the Sound view, one at a time, with "Stop here" for both.
+describe('background sounds, and Stop here (format 1.21.0)', () => {
+  const files = { audio: new Map(), models: new Map(), sounds: new Map([['sounds/sn1.wav', wav]]) };
+  const second = p.scenes[1]!.id;
+  const rain = cue({ sound: 'kenney/Effect/rain', loop: true, carriesOn: true });
+  const base = withSound(p, clip);
+  const film = [
+    (f: Production) => withSceneMusic(f, scene, [cue()]),
+    (f: Production) => withSceneCues(f, scene, 'background', [rain, cue({ start: 9 })]),
+    (f: Production) => withSceneStop(f, second, 'background', { at: 4, fadeOut: 1 }),
+    (f: Production) => withSceneStop(f, second, 'music', { at: 0, fadeOut: 1 }),
+  ].reduce((f, change) => change(f), base);
+  const problemsWith = (change: (s: Production['scenes'][number]) => object) => {
+    const bad = { ...film, scenes: film.scenes.map((s) => (s.id === second ? change(s) : s)) };
+    return openProduction(saveUnchecked(bad as Production)).status;
+  };
+  /** A file whose second scene is `bad`'s, written as it is: `saveProduction` would refuse it. */
+  const saveUnchecked = (bad: Production) => {
+    const read = readArchive(saveProduction(film, files), { wanted: () => true });
+    if (!read.ok) throw new Error(read.problem.code);
+    const name = `scenes/${second}.json`;
+    const scene2 = JSON.stringify(bad.scenes.find((s) => s.id === second));
+    return writeArchive(
+      read.names.map((n) => ({
+        name: n,
+        bytes: n === name ? new TextEncoder().encode(scene2) : read.entries.get(n)!,
+      })),
+    );
+  };
+
+  it('keeps both lines and both stops through a save and an open', () => {
+    const opened = openProduction(saveProduction(film, files));
+    expect(opened.status).toBe('ok');
+    if (opened.status === 'broken') return;
+    expect(opened.dropped).toEqual([]);
+    expect(opened.production.scenes).toEqual(film.scenes);
+    expect(cuesOf(opened.production.scenes[0]!, 'background').map((c) => c.start)).toEqual(
+      [rain.start, 9].sort((a, b) => a - b),
+    );
+    expect(stopOf(opened.production.scenes[1]!, 'background')).toEqual({ at: 4, fadeOut: 1 });
+    expect(stopOf(opened.production.scenes[1]!, 'music')).toEqual({ at: 0, fadeOut: 1 });
+  });
+
+  it('changes one line and leaves the other, and takes each away leaving nothing behind', () => {
+    expect(film.scenes[0]!.music).toEqual([cue()]);
+    expect(cuesOf(p.scenes[0]!, 'background')).toEqual([]);
+    expect(stopOf(p.scenes[0]!, 'music')).toBeNull();
+    const cleared = [
+      (f: Production) => withSceneMusic(f, scene, []),
+      (f: Production) => withSceneCues(f, scene, 'background', []),
+      (f: Production) => withSceneStop(f, second, 'background', null),
+      (f: Production) => withSceneStop(f, second, 'music', null),
+    ].reduce((f, change) => change(f), film);
+    expect(cleared.scenes).toEqual(p.scenes);
+    expect(Object.keys(cleared.scenes[0]!)).toEqual(Object.keys(p.scenes[0]!));
+  });
+
+  it('removes a sound from both lines, and keeps the stops', () => {
+    const without = withoutSound(film, 'sn1');
+    expect(without.scenes[0]!.music).toBeUndefined();
+    expect(without.scenes[0]!.background).toEqual([rain]);
+    expect(without.scenes[1]).toEqual(film.scenes[1]);
+    // A scene that doesn't play it is the same object, so nothing thinks it changed.
+    expect(without.scenes[1]).toBe(film.scenes[1]);
+  });
+
+  it('copies both lines and both stops with a duplicated scene', () => {
+    const both = withSceneStop(film, scene, 'background', { at: 2, fadeOut: 0 });
+    const made = duplicateScene(both, scene, { label: 'Duplicate', heading: 'Again' });
+    if (!made.ok) throw new Error('refused');
+    const copy = made.step.production.scenes.at(-1)!;
+    expect(copy.music).toEqual(both.scenes[0]!.music);
+    expect(copy.background).toEqual(both.scenes[0]!.background);
+    expect(copy.backgroundStop).toEqual({ at: 2, fadeOut: 0 });
+    expect('musicStop' in copy).toBe(false);
+  });
+
+  it('checks a background cue’s sound and part, and how many there are, as music’s', () => {
+    const with1 = (over: Partial<MusicCue>) =>
+      checkReferences(withSceneCues(base, scene, 'background', [cue(over)]));
+    expect(with1({})).toEqual([]);
+    expect(with1({ sound: 'sn9' })[0]).toMatch(/background cue 1 plays sn9/);
+    expect(with1({ to: 99 })[0]).toMatch(/background cue 1 should play a part/);
+    const many = Array.from({ length: SOUND_LIMITS.cues + 1 }, (_, i) => cue({ start: i }));
+    expect(checkReferences(withSceneCues(base, scene, 'background', many))[0]).toMatch(
+      /more than 20 background cues/,
+    );
+  });
+
+  it('refuses a stop that isn’t one, and keeps one with nothing to stop', () => {
+    expect(problemsWith((s) => s)).toBe('ok');
+    expect(problemsWith((s) => ({ ...s, musicStop: { at: 500, fadeOut: 600 } }))).toBe('ok');
+    for (const bad of [
+      { at: -1, fadeOut: 0 },
+      { at: 1, fadeOut: -1 },
+      { at: 1 },
+      { at: '1', fadeOut: 0 },
+      { at: 1, fadeOut: 0, more: 1 },
+      { at: SOUND_LIMITS.seconds * 10 + 1, fadeOut: 0 },
+      null,
+      [],
+    ])
+      expect(
+        problemsWith((s) => ({ ...s, backgroundStop: bad })),
+        JSON.stringify(bad),
+      ).toBe('broken');
+  });
+
+  it('opens to look at in a build before 1.21.0', () => {
+    const saved = saveProduction(film, files);
+    expect(openProduction(saved, { formatVersion: '1.20.0' }).status).toBe('readOnly');
   });
 });
 

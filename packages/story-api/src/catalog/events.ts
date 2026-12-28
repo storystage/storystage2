@@ -99,8 +99,33 @@ export const EVENTS: readonly EventDef[] = [
     gives: [],
     details: [],
     from: 'key',
+    alone: true,
     alice: ['SScene.addObjectMoverFor'],
     unreal: 'Input actions with Add Movement Input',
+  },
+  // The viewer moves things (spec 23). A `Model` is what's drawn, so what's listed is never the
+  // camera, a marker or a light: there'd be nothing to take hold of.
+  {
+    name: 'letViewerMove',
+    args: [arg('objects', 'Model[]')],
+    gives: [],
+    details: [],
+    from: 'drag',
+    alone: true,
+    alice: ['SScene.addDefaultModelManipulation'],
+    unreal: 'Input actions with a Physics Handle',
+  },
+  {
+    name: 'droppedOn',
+    args: [arg('objects', 'Model[]'), arg('onto', 'Model[]')],
+    gives: [
+      { name: 'object', type: 'Model', alice: [] },
+      { name: 'target', type: 'Model', alice: [] },
+    ],
+    details: POLICY,
+    from: 'dropped',
+    alice: [],
+    unreal: OVERLAP,
   },
   {
     name: 'timer',
