@@ -5,6 +5,7 @@ import type {
   EncoderBackend,
   Frame,
   SessionConfig,
+  FilmFile,
 } from './backend.ts';
 import { ExportError, exportMp4, probeExport } from './export-mp4.ts';
 
@@ -35,6 +36,7 @@ function fakeBackend(
         addFrame: async (_frame: Frame, index: number) => {
           if (index === can.failOnFrame) throw new Error('encoder crashed');
           log.frames.push(index);
+          await config.write?.(index * 10, new Uint8Array(10));
         },
         addAudio: async (chunk) => {
           log.audio.push(chunk);
@@ -42,7 +44,10 @@ function fakeBackend(
         bytes: () => log.frames.length * (can.frameBytes ?? 0),
         finish: async () => {
           log.finished = true;
-          return new ArrayBuffer(can.fileBytes ?? 8);
+          if (!config.write) return new ArrayBuffer(can.fileBytes ?? 8);
+          // Its tables, back at the start.
+          await config.write(0, new Uint8Array(4));
+          return null;
         },
         cancel: async () => {
           log.cancelled = true;
@@ -215,6 +220,65 @@ describe('exportMp4', () => {
     expect(crash.log.cancelled).toBe(true);
   });
 
+  describe('written as it’s made (11.11)', () => {
+    function place(failAt = Infinity) {
+      const calls: unknown[] = [];
+      let writes = 0;
+      const file: FilmFile = {
+        write: async (at, bytes) => {
+          if (writes++ === failAt) throw new Error('disk full');
+          calls.push([at, bytes.byteLength]);
+        },
+        finish: async () => void calls.push('finish'),
+        discard: async () => void calls.push('discard'),
+      };
+      return { file, calls };
+    }
+
+    it('writes each piece where it goes, then finishes the file, and keeps nothing', async () => {
+      const { backend } = fakeBackend();
+      const { file, calls } = place();
+      const result = await exportMp4({
+        seconds: 0.1,
+        backend,
+        renderFrame: () => rgba(),
+        file,
+      });
+      expect(calls).toEqual([[0, 10], [10, 10], [20, 10], [0, 4], 'finish']);
+      expect(result).toMatchObject({ bytes: null, size: 30, frames: 3 });
+    });
+
+    it('discards it, once, if the export is cancelled, fails or grows too big', async () => {
+      const abort = new AbortController();
+      const all = [
+        { renderFrame: (i: number) => (i === 2 && abort.abort(), rgba()), signal: abort.signal },
+        { renderFrame: () => rgba(1, 1) },
+        { renderFrame: () => rgba(), maxBytes: 5 },
+        { renderFrame: () => rgba(), backend: fakeBackend({ video: false }).backend },
+      ];
+      const codes = [];
+      for (const options of all) {
+        const { file, calls } = place();
+        const e = await error(
+          exportMp4({ seconds: 1, backend: fakeBackend().backend, file, ...options }),
+        );
+        codes.push(e.code);
+        expect(calls.filter((c) => typeof c === 'string')).toEqual(['discard']);
+      }
+      expect(codes).toEqual(['cancelled', 'bad_frame', 'too_big', 'no_video_encoder']);
+    });
+
+    it('stops as soon as a piece can’t be written, and says so', async () => {
+      const { backend, log } = fakeBackend();
+      const { file, calls } = place(2);
+      const e = await error(exportMp4({ seconds: 1, backend, renderFrame: () => rgba(), file }));
+      expect(e.code).toBe('not_written');
+      expect(e.detail).toContain('disk full');
+      expect(log.frames).toHaveLength(3);
+      expect(calls).toEqual([[0, 10], [10, 10], 'discard']);
+    });
+  });
+
   it('uses plain words in every message', () => {
     for (const code of [
       'no_video_encoder',
@@ -222,6 +286,7 @@ describe('exportMp4', () => {
       'bad_frame',
       'cancelled',
       'encode_failed',
+      'not_written',
     ] as const) {
       const m = new ExportError(code).message;
       for (const word of ['codec', 'H.264', 'WebCodecs', 'encoder', 'API'])

@@ -16,6 +16,7 @@ type Result = {
   aacNative: boolean;
   probe: { video: boolean; audioCodec: string | null };
   withSound: { audioCodec: string | null; progressSteps: number; file: File };
+  toFile: { finished: number; kept: boolean; writes: number; most: number; file: File };
   rawFrames: { file: File };
   aacOnly: { made: boolean; code?: string; audioCodec?: string; file?: File };
   aacHits: { served: number; replacedRan: number };
@@ -50,6 +51,13 @@ test('exports real MP4s, checked by reading them back', async ({ page }) => {
   expect(r.withSound.audioCodec).toBe('aac');
   expect(r.withSound.file.audio?.codec).toBe('aac');
   expect(r.withSound.file.audio?.channels).toBe(2);
+
+  // The same film written as it's made: nothing kept, and it reads back the same (11.11).
+  expect(r.toFile).toMatchObject({ finished: 1, kept: false });
+  expect(r.toFile.most).toBeLessThanOrEqual(4 * 1024 * 1024);
+  expect(r.toFile.file.video).toEqual(r.withSound.file.video);
+  expect(r.toFile.file.audio).toEqual(r.withSound.file.audio);
+  expect(r.toFile.file.duration).toBe(r.withSound.file.duration);
 
   // One second from raw RGBA frames, as the stage gives them.
   expect(r.rawFrames.file.video).toEqual({ codec: 'avc', width: 1280, height: 720, frames: 30 });

@@ -28,7 +28,24 @@ export interface AudioChunk {
   readonly start: number;
 }
 
+/**
+ * Where a film is written as it's made, so a long one is never all in memory (11.11). Most writes
+ * follow on from the last; a few go back, as an MP4's tables are filled in at the end.
+ */
+export interface FilmFile {
+  /** Writes `bytes` at `at`, from the file's start. Awaited one at a time. */
+  write(at: number, bytes: Uint8Array): Promise<void>;
+  /** The film is whole. */
+  finish(): Promise<void>;
+  /** The export was stopped, or failed: what was written goes. */
+  discard(): Promise<void>;
+}
+
 export interface SessionConfig {
+  /** Writes the file here as it's made, instead of keeping it for `finish`. */
+  readonly write?: FilmFile['write'];
+  /** How long the film is, in seconds: how much room to keep for its tables, with `write`. */
+  readonly seconds: number;
   readonly width: number;
   readonly height: number;
   readonly fps: number;
@@ -53,8 +70,8 @@ export interface EncoderSession {
   addAudio(chunk: AudioChunk): Promise<void>;
   /** How many bytes of picture and sound it has made so far, where the backend counts them. */
   bytes?(): number;
-  /** Finishes the file and returns its bytes. */
-  finish(): Promise<ArrayBuffer>;
+  /** Finishes the file and returns its bytes, or none if it was written as it was made. */
+  finish(): Promise<ArrayBuffer | null>;
   /** Stops and throws away what was made so far. */
   cancel(): Promise<void>;
 }

@@ -12,6 +12,7 @@ import type {
   AudioCodecChoice,
   EncoderBackend,
   EncoderSession,
+  FilmFile,
   Frame,
 } from './backend.ts';
 import { mediabunnyBackend } from './mediabunny-backend.ts';
@@ -42,6 +43,11 @@ export interface ExportOptions {
     { readonly channels: readonly Float32Array[]; readonly sampleRate: number } | AudioPieces;
   /** Audio codecs to try, in order. Default AAC only; see the header. */
   readonly audioCodecs?: readonly AudioCodecChoice[];
+  /**
+   * Writes the film here as it's made, so it's never all in memory (11.11). It's finished once
+   * the film is whole, and discarded if the export stops for any reason.
+   */
+  readonly file?: FilmFile;
   readonly onProgress?: (progress: {
     readonly frame: number;
     readonly frames: number;
@@ -57,7 +63,10 @@ export interface ExportOptions {
 }
 
 export interface ExportResult {
-  readonly bytes: ArrayBuffer;
+  /** The film; none if it was written to `file`. */
+  readonly bytes: ArrayBuffer | null;
+  /** How big it is, in bytes. */
+  readonly size: number;
   readonly videoCodec: 'avc';
   readonly audioCodec: AudioCodecChoice | null;
   readonly frames: number;
@@ -73,6 +82,7 @@ export const EXPORT_ERROR_CODES = [
   'cancelled',
   'encode_failed',
   'too_big',
+  'not_written',
 ] as const;
 export type ExportErrorCode = (typeof EXPORT_ERROR_CODES)[number];
 
@@ -85,6 +95,8 @@ const MESSAGES: Record<ExportErrorCode, string> = {
   bad_frame: 'Something went wrong drawing the film, so it was not saved. Try again.',
   cancelled: 'Export stopped. Nothing was saved.',
   encode_failed: 'Something went wrong making the video file, so it was not saved. Try again.',
+  not_written:
+    'The film couldn’t be written to that folder, so the export stopped. There may be no room left on it. Make some room, or choose another folder, then export again.',
   too_big:
     'So much is moving in this film that its file grew too big to save, so the export stopped. Choose a smaller picture size, then export again.',
 };
@@ -136,7 +148,27 @@ const inPieces = (audio: NonNullable<ExportOptions['audio']>): AudioPieces => {
 /** Room for the MP4's own tables, beside the picture and sound: about 1 MB for 10 minutes. */
 const TABLES = 2 * 1024 * 1024;
 
+export function exportMp4(
+  options: ExportOptions & { readonly file?: undefined },
+): Promise<ExportResult & { readonly bytes: ArrayBuffer }>;
+export function exportMp4(options: ExportOptions): Promise<ExportResult>;
 export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
+  const { file } = options;
+  try {
+    const result = await makeMp4(options);
+    await file?.finish();
+    return result;
+  } catch (e) {
+    await file?.discard().catch(() => undefined);
+    throw e;
+  }
+}
+
+async function makeMp4(options: ExportOptions): Promise<ExportResult> {
+  const { file } = options;
+  let size = 0;
+  /** What a write failed with: the encoder only says that it stopped. */
+  let unwritten: unknown = null;
   const started = performance.now();
   const width = options.width ?? 1280;
   const height = options.height ?? 720;
@@ -169,6 +201,18 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
       height,
       fps,
       keyFrameSeconds: 2,
+      seconds: options.seconds,
+      ...(file
+        ? {
+            write: async (at: number, bytes: Uint8Array) => {
+              size = Math.max(size, at + bytes.byteLength);
+              await file.write(at, bytes).catch((e: unknown) => {
+                unwritten ??= e;
+                throw e;
+              });
+            },
+          }
+        : {}),
       ...(options.steadyBitrate ? { steadyBitrate: true } : {}),
       audio:
         audio && probe.audioCodec
@@ -234,10 +278,12 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
     if (cancelled()) return await stop(new ExportError('cancelled'));
     const bytes = await session.finish();
     ended = true;
+    if (bytes) size = bytes.byteLength;
     // The last frames, which the encoder was still holding.
-    if (bytes.byteLength > most) throw new ExportError('too_big', `${bytes.byteLength} bytes`);
+    if (size > most) throw new ExportError('too_big', `${size} bytes`);
     return {
       bytes,
+      size,
       videoCodec: 'avc',
       audioCodec: audio ? probe.audioCodec : null,
       frames,
@@ -247,6 +293,7 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
   } catch (e) {
     // One of its own has let the encoder go already; one from `renderFrame` hasn't.
     if (e instanceof ExportError) return ended ? Promise.reject(e) : await stop(e);
+    if (unwritten !== null) return await stop(new ExportError('not_written', String(unwritten)));
     return await stop(new ExportError('encode_failed', e instanceof Error ? e.message : String(e)));
   }
 }
