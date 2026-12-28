@@ -451,7 +451,8 @@ export function MoveThings(props: MoveThingsProps) {
     if (!chosen || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      done();
+      // Nothing can be dropped on a pause, so it stays chosen until Play.
+      if (active) done();
       return;
     }
     // The box and the list have their own use for the arrows and Enter.
@@ -491,13 +492,15 @@ export function MoveThings(props: MoveThingsProps) {
           describedBy={about}
           onPress={() => {
             if (open) {
-              if (chosen) done();
+              // On a pause it stays chosen, for Done after Play.
+              if (chosen && active) done();
+              setChoosingTo(false);
               wantFocus.current = null;
               setOpen(false);
               return;
             }
             setOpen(true);
-            if (things.length === 1) choose(things[0]!);
+            if (!chosen && things.length === 1) choose(things[0]!);
           }}
         >
           <Icon name="drag_pan" />
