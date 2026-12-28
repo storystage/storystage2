@@ -51,23 +51,27 @@ function glbJson(bytes: Uint8Array): unknown {
 
 /**
  * Which of a film's models were turned round: Backstage's by their ids, and the film's own by their
- * files, each read once. It can't be told for one of a class's own that the film doesn't carry, or
+ * files, each read once, when it's first asked about: most films never ask, and files can be big. It can't be told for one of a class's own that the film doesn't carry, or
  * whose file can't be read.
  */
 export function turnedRoundIn(
   packed: readonly PackedModel[],
   file: (path: string) => Uint8Array | undefined,
 ): TurnedRound {
-  const own = new Map(
-    packed.map(({ folder, item }) => {
-      const bytes = file(ZIP_LAYOUT.model(folder, item.files.model));
-      const json = bytes ? glbJson(bytes) : null;
-      return [item.id as string, json === null ? null : isTurnedRound(json)] as const;
-    }),
-  );
+  const own = new Map(packed.map((p) => [p.item.id as string, p]));
+  const told = new Map<string, boolean | null>();
+  const tell = ({ folder, item }: PackedModel): boolean | null => {
+    const bytes = file(ZIP_LAYOUT.model(folder, item.files.model));
+    const json = bytes ? glbJson(bytes) : null;
+    return json === null ? null : isTurnedRound(json);
+  };
   return (model) => {
     if (typeof model !== 'string') return false;
-    if (own.has(model)) return own.get(model)!;
+    const mine = own.get(model);
+    if (mine) {
+      if (!told.has(model)) told.set(model, tell(mine));
+      return told.get(model)!;
+    }
     return model.startsWith('class/') ? null : SHIPPED.test(model);
   };
 }

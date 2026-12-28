@@ -549,3 +549,69 @@ describe('a thing placed at an angle to another', () => {
     expect(whys(run(f).left)).toEqual(['pat: aimedAtJoint']);
   });
 });
+
+describe('a film whose parts don’t fit together', () => {
+  // The step runs before the references are checked, on a file from anywhere: the checks refuse it.
+  it('never stops the step, whatever its blocks name', () => {
+    const nod = input('who', 'Biped');
+    const nods = method([turn(joint(ref(nod.id)), tip('forward'))], { name: 'nod', params: [nod] });
+    const kind: TypeDecl = {
+      ...{ id: id(), kind: 'type', name: 'Friend', extends: story('Biped'), listeners: [] },
+      ...{ fields: [], methods: [method([turn(joint(self()), tip('backward'))])] },
+    };
+    const f = film(
+      [agnes, { ...osa, type: { kind: 'user', type: kind.id } }, bench],
+      ({ the }) => {
+        const who = local('Biped', the('agnes'));
+        return [
+          who,
+          own(nods.id, { [nod.id]: ref(who.id) }),
+          call(the('bench'), 'place', {
+            spatialRelation: choice('SpatialRelation', 'behind'),
+            target: the('osa'),
+          }),
+          roll(joint(the('osa')), lean('left')),
+        ];
+      },
+      () => ({ methods: [nods], types: [kind] }),
+    );
+    const text = JSON.stringify(f.program);
+    const names = [...new Set(text.match(/n[0-9a-z]{5}(?=")/g))];
+    expect(names.length).toBeGreaterThan(30);
+    const spoiled = names.flatMap((name) =>
+      // It names nothing, or something of another kind.
+      ['gone', names[0]!, kind.id].map((other) =>
+        text.replace(
+          new RegExp(`("(?:field|variable|method|type)":)"${name}"`, 'g'),
+          `$1"${other}"`,
+        ),
+      ),
+    );
+    const words = ['forward', 'backward', 'left', 'behind', 'getJoint', 'turn', 'place', 'Biped'];
+    for (const word of words)
+      for (const other of ['constructor', '__proto__', ''])
+        spoiled.push(text.replaceAll(`"${word}"`, `"${other}"`));
+    for (const one of [text, ...spoiled]) {
+      const program = JSON.parse(one) as Program;
+      expect(() => run({ program, scenes: f.scenes })).not.toThrow();
+      expect(() => run({ program, scenes: [] })).not.toThrow();
+      // And what it gives back can be saved as it is.
+      const now = run({ program, scenes: f.scenes }).program;
+      expect(JSON.parse(JSON.stringify(now))).toEqual(now);
+    }
+  });
+
+  it('isn’t stopped by a class that extends itself', () => {
+    const [a, b] = [id(), id()];
+    const loop = (own: NodeId, up: NodeId, name: string): TypeDecl => ({
+      ...{ id: own, kind: 'type', name, extends: { kind: 'user', type: up } },
+      ...{ listeners: [], fields: [], methods: [method([turn(joint(self()), tip('forward'))])] },
+    });
+    const f = film(
+      [{ ...agnes, type: { kind: 'user', type: a } }],
+      () => [],
+      () => ({ types: [loop(a, b, 'A'), loop(b, a, 'B')] }),
+    );
+    expect(turns(run(f).program)).toEqual(['turn backward 0.25', 'turn backward 0.25']);
+  });
+});

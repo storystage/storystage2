@@ -30,21 +30,28 @@ describe('the note as an older film opens', () => {
   it('names the scene by its number in the film, and who to look at, once each', () => {
     const left = [may('b', 'agnes'), may('b', 'agnes', 'jointPoints'), may('b', 'bench')];
     expect(updatedMessage(film('a', 'b'), left)).toBe(
-      `${UPDATED} Watch scene 2, as agnes and bench may look different.`,
+      `${UPDATED} We’ve mended how some things turn and move, so agnes and bench may look different in scene 2. Press Rehearse to check.`,
     );
   });
 
   it('is one message for the whole film, in the order it plays', () => {
     const left = [may('a', 'pat'), may('c', 'agnes'), may('c', 'bench')];
     expect(updatedMessage(film('c', 'b', 'a'), left)).toBe(
-      `${UPDATED} Watch these scenes, as something may look different: scene 1 (agnes and bench), scene 3 (pat).`,
+      `${UPDATED} We’ve mended how some things turn and move, so some may look different. Press Rehearse to check scene 1 (agnes and bench) and scene 3 (pat).`,
     );
   });
 
-  it('names three at most in a scene', () => {
+  it('gives only the numbers of four scenes or more', () => {
+    const left = ['a', 'b', 'd', 'g'].map((id) => may(id, 'pat'));
+    expect(updatedMessage(film('a', 'b', 'c', 'd', 'e', 'f', 'g'), left)).toBe(
+      `${UPDATED} We’ve mended how some things turn and move, so some may look different. Press Rehearse to check scenes 1, 2, 4 and 7.`,
+    );
+  });
+
+  it('names three at most in a scene, and says how many more', () => {
     const left = ['ada', 'ben', 'cat', 'dev', 'eve'].map((name) => may('a', name));
     expect(updatedMessage(film('a'), left.slice(0, 3))).toContain('ada, ben and cat may');
-    expect(updatedMessage(film('a'), left)).toContain('ada, ben, cat and others may');
+    expect(updatedMessage(film('a'), left)).toContain('ada, ben, cat and 2 more may');
   });
 
   it('leaves out a scene that isn’t in the running order, as nobody would find its number', () => {

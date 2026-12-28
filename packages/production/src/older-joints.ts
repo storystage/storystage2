@@ -338,9 +338,11 @@ function along(axis: 'x' | 'y' | 'z', thing: Quat, target: Quat): number {
 }
 
 /** Which of the target's axes each relation goes along. */
-const AXES: Readonly<Record<string, 'x' | 'y' | 'z'>> = {
-  ...{ leftOf: 'x', rightOf: 'x', above: 'y', below: 'y', inFrontOf: 'z', behind: 'z' },
-};
+const AXES: ReadonlyMap<string, 'x' | 'y' | 'z'> = new Map([
+  ...(['leftOf', 'rightOf'] as const).map((r) => [r, 'x'] as const),
+  ...(['above', 'below'] as const).map((r) => [r, 'y'] as const),
+  ...(['inFrontOf', 'behind'] as const).map((r) => [r, 'z'] as const),
+]);
 
 /**
  * Models whose middle is on their own spot, so they're placed the same with either side first. Few
@@ -364,7 +366,7 @@ function atAnAngle(
   const [a, b] = [facing(thing), facing(target)];
   if (!a || !b) return false;
   const how = [thing, target].map(turned);
-  const axes = relation?.kind === 'enum' ? [AXES[relation.value]] : (['x', 'y', 'z'] as const);
+  const axes = relation?.kind === 'enum' ? [AXES.get(relation.value)] : (['x', 'y', 'z'] as const);
   const same = SAME_BOTH_WAYS.has(setUpOf(thing)?.model);
   return axes.some((axis) => {
     if (axis === undefined) return true;
@@ -439,8 +441,10 @@ export function jointBlocksTheOtherWay(
     const args = (changed: Args) =>
       changes.set(node.id, { ...(node as Call), args: { ...call.args, ...changed } });
     if (direction?.kind === 'enum') {
-      const other = SWAPPED[call.name]![direction.value];
-      if (other !== undefined) args({ direction: { ...direction, value: other } });
+      const ways = SWAPPED[call.name]!;
+      // A film's file comes from anywhere, so its way may be any word, "constructor" too.
+      if (Object.hasOwn(ways, direction.value))
+        args({ direction: { ...direction, value: ways[direction.value]! } });
     } else if (call.name === 'roll' && amount) args({ amount: negative(amount, mint) });
     // A worked-out turn may be to the left or right too, which always went the right way.
     else if (on) say(some(true), 'workedOut');

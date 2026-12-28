@@ -43,6 +43,17 @@ describe('the models that were turned round', () => {
     expect(turned(backstageId('class/Biped/mia'))).toBe(false);
   });
 
+  it('are read only when asked about, and once each', () => {
+    const read: string[] = [];
+    const turned = turnedRoundIn(['bo', 'mia'].map(packed), (path) => {
+      read.push(path);
+      return glb(TURNED);
+    });
+    expect(read).toEqual([]);
+    for (let i = 0; i < 2; i++) expect(turned(backstageId('class/Biped/bo'))).toBe(true);
+    expect(read).toEqual(['models/bo/model.glb']);
+  });
+
   it('can’t be told from a file that can’t be read, and it doesn’t stop the film opening', () => {
     const whole = glb(TURNED);
     const files = {

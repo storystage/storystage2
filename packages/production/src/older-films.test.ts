@@ -1,4 +1,4 @@
-// Format 1.21.0: an older film's joints look as they did, and it says what may not (issue 1441).
+// Format 1.22.0: an older film's joints look as they did, and it says what may not (issue 1441).
 import { describe, expect, it } from 'vitest';
 import {
   idMinter,
@@ -7,11 +7,17 @@ import {
   type Program,
   type Statement,
 } from '@storystage/ast';
-import { backstageId, IDENTITY, objectId, type SceneObjectSetup } from '@storystage/story-api';
+import {
+  backstageId,
+  IDENTITY,
+  objectId,
+  type JointName,
+  type SceneObjectSetup,
+} from '@storystage/story-api';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
-import { openProduction, saveProduction } from './file.ts';
-import { FORMAT_VERSION, ZIP_LAYOUT, type Production } from './types.ts';
+import { FORMAT_MIGRATIONS, openProduction, saveProduction } from './file.ts';
+import { FORMAT_VERSION, ZIP_LAYOUT, type PackedModel, type Production } from './types.ts';
 
 const base = exampleProduction();
 const scene = base.scenes[0]!;
@@ -71,9 +77,24 @@ const nod = (head: (who: string) => Expression, who: string, mint: () => NodeId)
   },
 });
 
-/** A film as version `formatVersion` wrote it. */
-function asWritten(p: Production, formatVersion: string): Uint8Array {
-  const r = readArchive(saveProduction(p), { wanted: () => true });
+/** A binary glTF with one node of this name, and nothing else. */
+function glb(name: string): Uint8Array {
+  const text = new TextEncoder().encode(JSON.stringify({ nodes: [{ name }] }));
+  const out = new Uint8Array(20 + text.length);
+  [0x46546c67, 2, out.length, text.length, 0x4e4f534a].forEach((n, i) =>
+    new DataView(out.buffer).setUint32(i * 4, n, true),
+  );
+  out.set(text, 20);
+  return out;
+}
+
+/** A film as version `formatVersion` wrote it, with the files of its own models. */
+function asWritten(
+  p: Production,
+  formatVersion: string,
+  models: ReadonlyMap<string, Uint8Array> = new Map(),
+): Uint8Array {
+  const r = readArchive(saveProduction(p, { audio: new Map(), models }), { wanted: () => true });
   if (!r.ok) throw new Error(r.problem.code);
   const manifest = JSON.parse(new TextDecoder().decode(r.entries.get(ZIP_LAYOUT.manifest)!));
   const older = new TextEncoder().encode(JSON.stringify({ ...manifest, formatVersion }));
@@ -97,7 +118,7 @@ function open(bytes: Uint8Array) {
   return { ...result, poses, ways: ways.map((m) => m[1]) };
 }
 
-describe('a film from before 1.21.0', () => {
+describe('a film from before 1.22.0', () => {
   const both = withPeople(
     { agnes: 'osa/Biped/agnes', pat: 'makehuman/Biped/p01' },
     (head, mint) => [nod(head, 'agnes', mint), nod(head, 'pat', mint)],
@@ -106,7 +127,7 @@ describe('a film from before 1.21.0', () => {
   const other = { ...head, x: -head.x, z: -head.z };
 
   it('has the blocks and the poses of a model that was turned round the other way', () => {
-    const bytes = asWritten(both, '1.20.0');
+    const bytes = asWritten(both, '1.21.0');
     const now = open(bytes);
     expect(now.status).toBe('migrated');
     expect(now.production.manifest.formatVersion).toBe(FORMAT_VERSION);
@@ -118,7 +139,7 @@ describe('a film from before 1.21.0', () => {
   });
 
   it('is changed once: saved and opened again, it stays as it is', () => {
-    const once = open(asWritten(both, '1.20.0'));
+    const once = open(asWritten(both, '1.21.0'));
     const again = open(saveProduction(once.production));
     expect(again.status).toBe('ok');
     expect(again.production).toEqual(once.production);
@@ -126,10 +147,62 @@ describe('a film from before 1.21.0', () => {
   });
 
   it('comes all the way from an older version, markers and all', () => {
-    expect(open(asWritten(both, '1.18.0'))).toMatchObject({
-      status: 'migrated',
-      ways: ['backward', 'forward'],
+    for (const version of ['1.0.0', '1.18.0', '1.19.0', '1.20.0'])
+      expect(open(asWritten(both, version)), version).toMatchObject({
+        status: 'migrated',
+        ways: ['backward', 'forward'],
+      });
+  });
+
+  it('is left as it is, the same objects, when nothing in it was turned round', () => {
+    const plain = withPeople({ pat: 'makehuman/Biped/p01' }, (head, mint) => [
+      nod(head, 'pat', mint),
+    ]);
+    const { parts } = FORMAT_MIGRATIONS['1.21.0']!;
+    const now = parts!(plain.program, plain.scenes, () => false);
+    expect(now.program).toBe(plain.program);
+    expect(now.scenes.every((s, i) => s === plain.scenes[i])).toBe(true);
+    expect(now.left).toEqual([]);
+    const { production } = open(asWritten(plain, '1.21.0'));
+    expect(production).toEqual(open(saveProduction(plain)).production);
+  });
+
+  it('goes by the file of an imported avatar that the film carries', () => {
+    const packed = (folder: string): PackedModel => ({
+      folder,
+      item: {
+        ...{ id: backstageId(`class/Biped/${folder}`), section: 'cast', class: 'Biped' },
+        ...{
+          displayName: folder,
+          themes: [],
+          joints: ['head' as JointName],
+          defaultSize: { height: 1 },
+        },
+        ...{ files: { model: 'model.glb', thumbnail: 't.png' }, licence: 'CC-BY-4.0' },
+        ...{ budget: { triangles: 12, textureMaxPx: 0 }, credit: 'Us (CC BY 4.0)' },
+        ...{ source: { url: 'https://example.org/us' }, origin: 'imported' },
+        sketches: [{ facing: 'front', file: 'front.svg' }],
+      },
     });
+    const film = withPeople({ bo: 'class/Biped/bo', mia: 'class/Biped/mia' }, (head, mint) => [
+      nod(head, 'bo', mint),
+      nod(head, 'mia', mint),
+    ]);
+    const own = {
+      ...film,
+      manifest: { ...film.manifest, models: [packed('bo'), packed('mia')] },
+    };
+    const files = new Map(
+      ['bo', 'mia'].flatMap((name): [string, Uint8Array][] => [
+        [`models/${name}/model.glb`, glb(name === 'bo' ? 'storystage-face-plus-z' : 'hips')],
+        [`models/${name}/t.png`, new Uint8Array([1])],
+        [`models/${name}/front.svg`, new Uint8Array([1])],
+      ]),
+    );
+    const now = open(asWritten(own, '1.21.0', files));
+    expect(now.ways).toEqual(['backward', 'forward']);
+    expect(now.poses).toEqual([other, head]);
+    expect(now).not.toHaveProperty('mayLookDifferent');
   });
 
   it('says what may look different, each thing once', () => {
@@ -137,7 +210,7 @@ describe('a film from before 1.21.0', () => {
       nod(head, 'lost', mint),
       nod(head, 'lost', mint),
     ]);
-    const now = open(asWritten(lost, '1.20.0'));
+    const now = open(asWritten(lost, '1.21.0'));
     expect(now.ways).toEqual(['forward', 'forward']);
     expect(now.poses).toEqual([head]);
     expect(now.mayLookDifferent).toEqual([

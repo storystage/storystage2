@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.21.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.22.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -72,10 +72,17 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **Format migrations** (`FORMAT_MIGRATIONS`, `file.ts`) go one version at a time, each step keyed by the version it starts from. A migrated file is checked against the version it was migrated to, so its fields must all be ones that version names. An older version with no step to the next is refused in plain words. A step can change the manifest, each frame file before its shape is checked (`frame`), and the opened program, with the scenes beside it, before the references between them are checked (`program`, or `parts` for a step that changes the scenes too). Then, with the program known, it can change the manifest again (`film`). A minor version that only adds optional fields has a step that changes nothing but `formatVersion`: 1.0.0 to 1.1.0, 1.1.0 to 1.2.0, 1.2.0 to 1.3.0, 1.3.0 to 1.4.0, and 1.4.0 to 1.5.0, are five.
 
+**One version for each release (28 Dec 2026).** Films made between two releases are only our own, so changes merged between them can share a version:
+
+- **A change that only adds something** (an optional field, a new block, a new kind of step) goes into the version that isn't out yet, with a line in the changelog. It doesn't raise the version, so these can be merged in any order.
+- **A change to what older films already hold** has a version of its own and its own migration step. If it shared one, a film saved in that version before the change was merged would never be changed.
+- **Once a version is in a public release it's closed.** The next change raises it.
+
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.22.0** (28 Dec 2026, issues 1441 and 1488): **joints of models that face away turn the right way.** The migration keeps an older film looking as it did (`older-joints.ts` for its blocks, `turned-round.ts` for its poses). It reads the program without running it: what each variable, input and list can hold, in any order. Where it can't be sure, it leaves the block and lists it in `mayLookDifferent`, with every block aimed at a joint and everything placed at an angle to its target, as those changed in every film. The studio says all of it in one message as the film opens (07-ux section 9.1).
+- **1.21.0** (not released yet): everything the next release adds to a film, as the changelog lists it. The migration changes nothing.
 - **1.20.0** (26 Dec 2026, workplan 7.21, issue 1393): **a scene's markers are fields of its type**, so blocks can use them (section 2). The migration gives each marker its field; one whose name something else in the scene has gets the next free name. A build before it can't open a film with a marker in its code.
-- **1.21.0** (28 Dec 2026, issues 1441 and 1488): **joints of models that face away turn the right way.** The migration keeps an older film looking as it did (`older-joints.ts` for its blocks, `turned-round.ts` for its poses). It reads the program without running it: what each variable, input and list can hold, in any order. Where it can't be sure, it leaves the block and lists it in `mayLookDifferent`, with every block aimed at a joint and everything placed at an angle to its target, as those changed in every film. The studio says all of it in one message as the film opens (07-ux section 9.1).
 - **1.19.0** (25 Dec 2026, decision 0097, with S6): **a film is linear or interactive**, `manifest.filmKind` (section 1.8). The migration makes a film with an interactive block interactive, and any other linear. A build before it opens the film to look at.
 - **1.18.0** (25 Dec 2026, with S6): it marks Story API 0.19.0's blocks, an animal's `walkTo`, `runTo`, `enterFrom` and `exitTo`, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
 - **1.17.0** (24 Dec 2026, with S6): it marks Story API 0.18.0's new value, `ModelPaint.original` ("original colours"), so an older build opens a film with it to look at, not to edit. The migration changes nothing else.
