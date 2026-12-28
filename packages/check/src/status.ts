@@ -3,7 +3,7 @@
  * stale, Checked or Look at, and keeping a flag. Cheap enough to call for every frame on every
  * render: the program's and each set-up's share of `basis` are hashed once and cached.
  */
-import type { Program } from '@storystage/ast';
+import { withoutMarks, type Program } from '@storystage/ast';
 import {
   playedProgram,
   stableJson,
@@ -43,11 +43,25 @@ const SORTED: Rule = { write: stableJson, kept: new WeakMap() };
  */
 const AS_WRITTEN: Rule = { write: (value) => JSON.stringify(value), kept: new WeakMap() };
 
-const hashOnce = (value: Program | Scene, { write, kept }: Rule): string => {
+const hashOnce = <T extends Program | Scene>(
+  value: T,
+  { write, kept }: Rule,
+  asHashed: (value: T) => object = (v) => v,
+): string => {
   let h = kept.get(value);
-  if (h === undefined) kept.set(value, (h = hash(write(value))));
+  if (h === undefined) kept.set(value, (h = hash(write(asHashed(value)))));
   return h;
 };
+
+/**
+ * A program as both rules hash it: with no "made with AI" marks, which change nothing that plays,
+ * and with the version it had before there were any. Without that, updating StoryStage, or a mark,
+ * would take Checked off every frame (spec 01 section 4.7).
+ */
+const asPlayed = (program: Program): Program => ({
+  ...withoutMarks(program),
+  schemaVersion: '1.0.0',
+});
 
 /** What a frame's check result depends on, without the result itself. */
 const frameWithoutCheck = ({ check: _, ...rest }: Frame) => rest;
@@ -70,7 +84,7 @@ function basisBy(
   const others = production.script.filter((l) => named.has(l.id) && l.pinnedFrame !== frame.id);
   return hash(
     [
-      hashOnce(playedProgram(production), rule),
+      hashOnce(playedProgram(production), rule, asPlayed),
       scene ? hashOnce(scene, rule) : '',
       write(near),
       write(lines),
