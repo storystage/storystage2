@@ -80,6 +80,7 @@ rustls  0.23  Apache-2.0 OR ISC OR MIT
 tokio  1  MIT
 zeroize  1  Apache-2.0 OR MIT
 tauri-plugin-fs  2  Apache-2.0 OR MIT
+Tauri's template for the .msi  2.12.3  Apache-2.0 OR MIT  (changed; apps/desktop/src-tauri/windows/main.wxs)
 
 == Bundled files (apps/desktop/src-tauri/speech-models.json) ==
 
