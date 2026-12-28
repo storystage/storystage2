@@ -12,7 +12,7 @@
  * Story API type; optional fields are few; and `checkToolInput` checks what the schema can't.
  */
 import type { Statement } from '@storystage/ast';
-import { PLAN_LIMITS, PLAN_STEP_KINDS } from '@storystage/production';
+import { PLAN_LIMITS, type PlanStepKind } from '@storystage/production';
 import { EVENTS } from '@storystage/story-api';
 import { STRICT_TOOLS, TOOL_NAMES, type ToolName } from './tool-names.ts';
 
@@ -48,6 +48,21 @@ export const CONTROL_KINDS = [
   'forEach',
   'eachTogether',
 ] as const satisfies readonly Statement['kind'][];
+
+/**
+ * The kinds of step Claude can plan. The Prompter's own list, not the format's `PLAN_STEP_KINDS`,
+ * so the format can gain a kind before the plan check and the build know it (spec 04, section
+ * 6.13). A kind added here changes what Claude is sent, and moves the tools' pin.
+ */
+export const OFFERED_STEP_KINDS = [
+  'do',
+  'add',
+  'change',
+  'when',
+  'stage',
+  'repeat',
+] as const satisfies readonly PlanStepKind[];
+export type OfferedStepKind = (typeof OFFERED_STEP_KINDS)[number];
 
 /** The Story API's events a listener can wait for. Every scene already starts its own. */
 export const LISTENER_EVENTS: readonly string[] = EVENTS.map((e) => e.name).filter(
@@ -121,7 +136,7 @@ const POSITION = text(
 const PLAN_STEP = object({
   words: text('The step in plain words for a child, under 20 words: "The owl walks to the tree."'),
   kind: oneOf(
-    [...PLAN_STEP_KINDS],
+    OFFERED_STEP_KINDS,
     'do: a Story API block. add: add a model. change: how something starts. when: an event. stage: set the scene from the storyboard. repeat: run the steps right after it several times, as a count block holds blocks.',
   ),
   actor: text(

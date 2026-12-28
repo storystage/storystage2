@@ -7,7 +7,7 @@
  * Messages for a step are shown to the learner on that step, so they are in plain words (rule 9).
  */
 import type { Expression, ListenerDecl } from '@storystage/ast';
-import type { PlanStep } from '@storystage/production';
+import type { PlanStep as KeptStep } from '@storystage/production';
 import {
   DETAILS,
   canAct,
@@ -35,7 +35,7 @@ import {
 } from './own-moves.ts';
 import { stageAdd, stageNow, stepMove, type Stage } from './plan-stage.ts';
 import { PLAN_EDIT_WORDS, heldBy, holdable } from './repeats.ts';
-import { LISTENER_EVENTS } from './tools.ts';
+import { LISTENER_EVENTS, type OfferedStepKind } from './tools.ts';
 import {
   jointProblem,
   listItems,
@@ -50,7 +50,14 @@ import {
  * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the production
  * format's own type (1.6.0), since a frame keeps its plan (6.7), so there is one type.
  */
-export type { PlanStep };
+/**
+ * A step the Prompter plans: the format's step, of a kind Claude is offered. Every one of these
+ * can be kept with its frame. A kept step isn't always one of these, as the format may have a kind
+ * the Prompter doesn't know yet, and a kept plan never comes back here (spec 04, 6.6 and 6.13).
+ */
+export interface PlanStep extends KeptStep {
+  readonly kind: OfferedStepKind;
+}
 
 export type NameValue = PlanStep['details'][number];
 
