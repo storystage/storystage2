@@ -583,7 +583,7 @@ describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1
   it('are kept where they work: a colour, another thing, and the scene as what it rides on', () => {
     const { built, body } = build([
       paint('setPaint', color(1, 0, 0)),
-      place(on(camera)),
+      statement(invoke(on(cat), javaMethod('SMovableTurnable', 'moveTo'), [on(camera)])),
       statement(invoke(on(cat), javaMethod('SModel', 'setVehicle'), [self()])),
     ]);
     expect(body.map((s) => s.kind)).toEqual(['call', 'call', 'call']);
