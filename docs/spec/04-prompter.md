@@ -721,6 +721,10 @@ A setting is given once. A step or a call that gives one twice is refused: befor
 
 Code holds three kinds of words in the film: text in `say`, `think` and the speak line block, on-screen text (`Text.setValue`; the owner's choice, 22 Nov 2026), and every text input of a learner's procedure (6.9). Each is a script line (`line`), or, outside a frame, the learner's own words. Those are every request the learner has made since the film opened, and the words and details of steps they added or changed in the agreed plan, but not the steps as the Prompter wrote them. A build's own request is only "Build these steps.", so a plan's words come from the request that made it. For a frame, the words must match the line exactly, or the call answers `not_in_script`. The Prompter never makes up a line of dialogue. The plan check holds a step's words to the same rule before the plan is shown (6.3), so a learner never agrees to a plan the build would refuse for its words.
 
+**Which words are the learner's** (`theirOwn` in `own-words.ts`, 28 Dec 2026, after S1's review; the plan check and the build both ask it). They're in one of the learner's texts, in any capitals, as whole words: "hat" isn't in "that". Where names are looked up among them (6.13), every piece comes from the same text, in the same order, and what stood between two pieces there is the name in braces, a gap of up to two words ("you took 5 guesses"), or one of up to eight that says a value goes there ("You took, then how many guesses I took, then guesses"). A gap never skips a "not", and where a name holds words, the gap has at least one word: "you {e} win" isn't in "you win", as `e` could be "never". Two names that hold words can't stand side by side, and a name can't be part of a word, unless the learner wrote it so. Otherwise a sentence nobody wrote could be stitched from scraps: "you {e}hate {e}games", with `e` empty.
+
+**What that lets through is a choice** (S1 and S7, 28 Dec 2026). A name can stand where one or two of the learner's words were, so "You like playing games" can give "you {e} games", and a name that holds words can come before or after theirs. That's the price of taking "you took 5 guesses" as the learner's for "you took {guesses} guesses". The learner sees the variable, what it holds and the sentence in the plan before anything is built.
+
 **A speak line keeps its script line.** A speak line block built from a script line also gets the line's id as its `line` detail (spec 06 section 4.1), which the learner doesn't edit. If the learner changes the line later, the automatic check says "Line 2.3 has changed since this block was made" and offers **Use the new words**. `say` and `think` have no such detail: their words are checked against the line when they're built, and only the words are kept.
 
 ### 6.6 Plan only
@@ -1146,6 +1150,10 @@ With its three sounds, as the film has them, it's 15 steps.
 
 **Built in three parts, each useful by itself:** A, decisions; B, comparisons and variables; C, what an event gives.
 
+**Built so far (28 Dec 2026), and not offered to Claude yet:** part A's rules. `decisions.ts` has the chain, `plans.ts` checks it and its questions, `repeats.ts` moves and deletes, and `step-words.ts` writes the words. The build is there too: `shape.ts` gives each step its place in an if block's two lists, `runner.ts` builds them, and `progress.ts` ticks the learner's own. Still to come in part A: the panel's drawing (S5), and then the tools and the prompt, once the format has the kinds.
+
+Part B's rules, build and ticks (28 Dec 2026): `names.ts` has the names in braces, `variables.ts` checks the `variable` and `set` steps and a question that compares, and the same files as part A build and tick them. A `set` step is an `insert_statement` with the target `{score}`, the procedure `set` and the step's settings as its arguments, so no tool gains a field. A `variable` step has a tool of its own, `add_variable`, which isn't sent to Claude yet; it won't be strict, as no change tool is, so the grammar doesn't grow. Names aren't looked up in **speak line**, as its voice is made before the scene runs; the message says to use say. The words for the comparisons are in `step-words.ts` until S6 has them in the editors' words.
+
 #### The shape: the same 12 fields
 
 A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:
@@ -1205,7 +1213,7 @@ Nothing is built here until 27.6 is. Then:
 #### Building, ticks and keeping
 
 - **Building (6.4, 6.10):** an `if` step is one `insert_control`, whose condition gains `is` and `value`. A plain `otherwise` builds nothing itself: it says that its steps go in the `if`'s other list. An `otherwise` with a question is an `if` in that list. The runner works out each step's one place, as now, so no tool needs a new field for it.
-- **`variable` and `set`** need a call each. S7 chooses between two new tools and new choices on the tools there are, by the grammar probe (`probe-grammar.ts`), as the plan tools are strict.
+- **`variable` and `set`** need a call each. `set` uses `insert_statement` as it is, and `variable` has a new tool, `add_variable` (28 Dec 2026).
 - **Plan only (6.6):** an `if` ticks for the learner's own `if` with the same question and answer, either way round for "is equal to". A held step ticks inside it, in the right list.
 - **Kept with the frame (6.7; agreed with S4, 27 Dec 2026).** `PLAN_STEP_KINDS` gains the four kinds, and no field is added, so no kept plan changes.
     - **The format checks only `holds`:** on `repeat`, `if` and `otherwise`, at least 1 and within its own list; on every other kind, 0. The rest is the plan check's: where an `otherwise` may stand, what goes inside what, and `repeat` being 1 on the new kinds. So whatever shows a kept plan must show a stray `otherwise` without failing.
@@ -1238,7 +1246,7 @@ Nothing is built here until 27.6 is. Then:
     - an `otherwise` can't be moved by itself, and nothing can stand between a chain's parts, so a step dropped there goes inside the part above;
     - moving the last step out of an `otherwise` removes it, as with a repeat. Moving the last out of an `if` that has an `otherwise` is refused: "An “If” needs at least one step inside. Move another step in first, or delete the “If”."
 - **Deleting asks first when steps would go too,** as nothing in the panel brings a deleted step back. D's words, with the buttons **Delete** and **Keep**:
-    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does, and the panel says "Step 6 deleted. Steps 7 and 8 will always happen.";
+    - an `if` with no `otherwise` goes at once and keeps its steps, as a repeat does, and the panel says "Step 6 deleted. The steps inside it will always happen.";
     - an `if` with an `otherwise` keeps its own steps: "Delete step 6?", then "Steps 9 to 12 go too. Steps 7 and 8 stay, and will always happen. You can't undo this.";
     - an `otherwise` goes with its steps: "Delete step 11?", then "Step 12 goes too. To keep it, move it out first. You can't undo this." Kept, they would always happen: The Gate would say "Lower!" after a right answer;
     - an "Otherwise, if" deleted from above a plain "Otherwise" adds "Step 11, Otherwise, will cover those answers too." In The Gate, a guess that's too low would then be told "Lower!".

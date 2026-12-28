@@ -19,9 +19,12 @@ import {
 } from '@storystage/story-api';
 import type { Expression, NodeId } from '@storystage/ast';
 import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing';
+import { asks } from './decisions.ts';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
+import { bracedName, type VariableType } from './names.ts';
+import { given, isCompareOp, setForm, type CompareOp } from './variables.ts';
 import { paintName, splitJoint, toValue } from './values.ts';
 
 /** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
@@ -36,7 +39,8 @@ function valueWords(value: string, type: TypeName | undefined): string {
     for (const paintType of ['Color', 'ModelPaint'] as const)
       if (enumValues(paintType).includes(name)) return word(`value.${paintType}.${name}`);
   }
-  return value;
+  // A variable reads by its name: "moves forward steps". Among words, it keeps its braces.
+  return type === 'Text' ? value : (bracedName(value) ?? value);
 }
 
 /**
@@ -82,7 +86,9 @@ function ownWords(step: PlanStep, move: OwnMove, code: PlanCode, world: PlanWorl
       args[input.id] = { id, kind: 'none' };
       continue;
     }
+    const variable = input.storyType === 'Text' ? null : bracedName(value);
     if (input.kind === 'object') args[input.id] = named(value);
+    else if (variable !== null) args[input.id] = named(variable);
     else if (input.storyType) {
       const made = toValue(value, input.storyType, { type: code.scene, classOf: () => null }, mint);
       args[input.id] = made.ok ? made.expression : named(value);
@@ -128,6 +134,91 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   return [`${who(step.actor, classOf)} ${phrase}`, ...extra].join(', ');
 }
 
+/** Each comparison's words. S6 is to add them to the editors' words, for every reader (6.13). */
+const COMPARED: Readonly<Record<CompareOp, string>> = {
+  equal: 'is equal to',
+  notEqual: 'isn’t equal to',
+  less: 'is less than',
+  lessOrEqual: 'is less than or equal to',
+  greater: 'is more than',
+  greaterOrEqual: 'is more than or equal to',
+};
+const quoted = (words: string) => `“${words}”`;
+/** A value as a step says it: a variable by its name, a number or true as given, words in quotes. */
+const plainOr = (value: string, isText: boolean) =>
+  bracedName(value) ?? (isText ? quoted(value) : value);
+
+const STARTS: Readonly<Record<VariableType, (value: string) => string>> = {
+  WholeNumber: (v) => `a whole number that starts at ${v}`,
+  Number: (v) => `a number that starts at ${v}`,
+  Text: (v) => (v === '' ? 'words, with none to start with' : `words that start as ${quoted(v)}`),
+  Boolean: (v) => `true or false, starting as ${v}`,
+};
+
+/** A `variable` step's words: "make a variable, score, a whole number that starts at 0". */
+function variableWords(step: PlanStep): string {
+  const starts = STARTS[given(step, 'type') as VariableType] as
+    (typeof STARTS)[VariableType] | undefined;
+  const what = starts ? `, ${starts(given(step, 'value') ?? '')}` : '';
+  return `make a variable, ${step.action}${what}`;
+}
+
+/** A `set` step's words: "set reply to “Yes”", "add 1 to score" or a random whole number. */
+function setWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]): string {
+  const name = step.action;
+  const plain = (setting: string) => plainOr(given(step, setting) ?? '', false);
+  switch (setForm(step)) {
+    case 'to': {
+      const isText = stageAfter(before, world).variables.get(name) === 'Text';
+      return `set ${name} to ${plainOr(given(step, 'to')!, isText)}`;
+    }
+    case 'by': {
+      const by = given(step, 'by')!;
+      return by.startsWith('-')
+        ? `take ${by.slice(1)} from ${name}`
+        : `add ${plain('by')} to ${name}`;
+    }
+    case 'random':
+      return `set ${name} to a random whole number from ${plain('lowest')} to ${plain('highest')}`;
+    default:
+      return `set ${name}`;
+  }
+}
+
+/**
+ * A decision's words (section 6.13): "If penguin is facing tree:", "Otherwise, if …:" or
+ * "Otherwise:". For the answer no, "is" becomes "isn’t": every yes-or-no question starts so.
+ * One that compares reads "If score is more than 9:".
+ */
+function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]): string {
+  if (!asks(step)) return 'Otherwise:';
+  const { objects, variables } = stageAfter(before, world);
+  const variable = bracedName(step.actor);
+  const cls = splitJoint(step.actor) ? 'Joint' : objects.get(step.actor);
+  const entry = cls ? findEntry(cls, step.action) : undefined;
+  const values: Record<string, string> = {};
+  for (const p of entry?.params ?? [])
+    values[p.name] = step.details.find((d) => d.name === p.name)?.value ?? targetOf(step);
+  const asked = entry
+    ? fill(word(`entry.${entry.on}.${entry.name}`), values)
+    : `${step.action} ${targetOf(step)}`.trim();
+  const is = given(step, 'is') ?? 'true';
+  const isText =
+    variable === null
+      ? entry?.kind === 'function' && entry.returns === 'Text'
+      : variables.get(variable) === 'Text';
+  const compared = isCompareOp(is)
+    ? `${COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText)}`
+    : null;
+  let says: string;
+  if (compared !== null) says = `${asked} ${compared}`.trim();
+  else if (variable !== null) says = `is ${is}`;
+  else says = is === 'false' ? asked.replace(/^is\b/, 'isn’t') : asked;
+  const start = step.kind === 'if' ? 'If' : 'Otherwise, if';
+  const all = `${start} ${variable ?? who(step.actor, (name) => objects.get(name))} ${says}`;
+  return all.length > PLAN_LIMITS.text - 1 ? `${all.slice(0, PLAN_LIMITS.text - 2)}…:` : `${all}:`;
+}
+
 /** The step's words, from what it does, after the steps before it. */
 export function stepWords(
   step: PlanStep,
@@ -153,9 +244,18 @@ export function stepWords(
     case 'stage':
       words = 'set up the scene from the storyboard';
       break;
+    case 'variable':
+      words = variableWords(step);
+      break;
+    case 'set':
+      words = setWords(step, world, before);
+      break;
     case 'repeat':
       // Spec 04 section 6.8: it heads the steps it holds.
       return `Repeat ${step.repeat} times:`;
+    case 'if':
+    case 'otherwise':
+      return decisionWords(step, world, before);
   }
   if (step.repeat > 1) words += `, ${step.repeat} times`;
   if (step.together) words += ', at the same time as the step before';

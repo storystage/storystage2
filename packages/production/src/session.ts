@@ -22,8 +22,8 @@
  */
 import {
   EditRefused,
-  applyAll,
   applyEdit,
+  applyStep,
   indexProgram,
   validateProgram,
   type EditOperation,
@@ -34,6 +34,7 @@ import {
 } from '@storystage/ast';
 import type { ObjectId, SceneSetup } from '@storystage/story-api';
 import { isMarkerField } from './markers.ts';
+import { isTrackField } from './tracks.ts';
 import { isFramePlan } from './plan.ts';
 import type { SceneStep } from './scenes.ts';
 import {
@@ -109,7 +110,9 @@ export class ProductionSession<Source extends string = string> {
   /**
    * Program edits from a code editor or the Prompter, as one step, all or nothing. A rename or
    * removal of a field that holds a scene object changes that scene's set-up in the same step
-   * (spec 03, section 2.1). A scene's script method can't be removed (`sceneMethodCheck`).
+   * (spec 03, section 2.1). A scene's script method can't be removed (`sceneMethodCheck`). A block
+   * made with AI that the edits changed says so in the same step (spec 01, section 4.7), so what's
+   * recorded and announced is `applied.edits`, the marks included.
    */
   apply(edits: readonly EditOperation[], label: string, source: Source): SessionResult {
     if (this.options.readOnly !== undefined) return { ok: false, reason: this.options.readOnly };
@@ -118,9 +121,9 @@ export class ProductionSession<Source extends string = string> {
     const extra = this.options.check;
     const methods = sceneMethodCheck(scenes);
     const check = (program: Program) => [...methods(program), ...(extra ? extra(program) : [])];
-    let applied: { readonly program: Program; readonly inverses: readonly EditOperation[] };
+    let applied: ReturnType<typeof applyStep>;
     try {
-      applied = applyAll(this.current.program, edits, { check });
+      applied = applyStep(this.current.program, edits, { check });
     } catch (e) {
       if (e instanceof EditRefused) return { ok: false, reason: e.reason };
       throw e;
@@ -140,8 +143,8 @@ export class ProductionSession<Source extends string = string> {
         ? { manifest: { ...before.manifest, voices } }
         : {}),
     };
-    this.record(label, source, [...edits], [...applied.inverses].reverse(), before, after);
-    this.set({ ...after, program: applied.program }, edits, label, source);
+    this.record(label, source, [...applied.edits], [...applied.inverses].reverse(), before, after);
+    this.set({ ...after, program: applied.program }, applied.edits, label, source);
     return { ok: true };
   }
 
@@ -405,8 +408,8 @@ const run = (program: Program, edits: readonly EditOperation[]): Program =>
 /**
  * The set-ups after `edits`, which ran on `program`: a field holding a scene object that is
  * renamed renames the object, and any vehicle pointing at it; one that is removed takes its
- * object out of the set-up, and whatever rode on it now rides on the scene. A marker's field does
- * the same for its marker. `renamed` lists the objects renamed, old name to new, for their voices
+ * object out of the set-up, and whatever rode on it now rides on the scene. A marker's or a
+ * track's field does the same for its marker or track. `renamed` lists the objects renamed, old name to new, for their voices
  * to follow.
  */
 function keepSetupsInStep(
@@ -415,14 +418,17 @@ function keepSetupsInStep(
   edits: readonly EditOperation[],
 ): { scenes: readonly Scene[]; renamed: [string, string][] } {
   const index = indexProgram(program);
-  /** The scene whose type holds this field, the field's name, and whether it's a marker's. */
-  const sceneOfField = (field: string): { scene: Scene; name: string; marker: boolean } | null => {
+  /** The scene whose type holds this field, the field's name, and what it holds. */
+  const sceneOfField = (
+    field: string,
+  ): { scene: Scene; name: string; holds: 'marker' | 'track' | 'object' } | null => {
     const at = index.get(field as never);
     if (!at || at.node.kind !== 'field') return null;
     for (const scene of scenes) {
       const method = index.get(scene.method);
-      if (method?.parent === at.parent)
-        return { scene, name: at.node.name, marker: isMarkerField(at.node) };
+      if (method?.parent !== at.parent) continue;
+      const holds = isMarkerField(at.node) ? 'marker' : isTrackField(at.node) ? 'track' : 'object';
+      return { scene, name: at.node.name, holds };
     }
     return null;
   };
@@ -437,14 +443,20 @@ function keepSetupsInStep(
     const owner = sceneOfField(edit.node);
     if (!owner) continue;
     const setup = setupOf(owner.scene);
-    if (owner.marker) {
-      update(owner.scene, {
-        ...setup,
-        markers:
-          edit.kind === 'rename'
-            ? setup.markers.map((m) => (m.id === owner.name ? { ...m, id: edit.name } : m))
-            : setup.markers.filter((m) => m.id !== owner.name),
-      });
+    /** A list of markers or of tracks, after this edit. */
+    const after = <T extends { readonly id: string }>(list: readonly T[]): readonly T[] =>
+      edit.kind === 'rename'
+        ? list.map((x) => (x.id === owner.name ? { ...x, id: edit.name } : x))
+        : list.filter((x) => x.id !== owner.name);
+    if (owner.holds === 'marker') {
+      update(owner.scene, { ...setup, markers: after(setup.markers) });
+      continue;
+    }
+    if (owner.holds === 'track') {
+      const { tracks = [], ...rest } = setup;
+      const left = after(tracks);
+      // Left out when there are none.
+      update(owner.scene, left.length > 0 ? { ...rest, tracks: left } : rest);
       continue;
     }
     if (!setup.objects.some((o) => o.id === owner.name)) continue;

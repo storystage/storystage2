@@ -130,6 +130,7 @@ The contract's `walk`, `enter`, `posture`, `reach`, `pickUp`, `putDown`, `clip`,
   - A body stands at rest from the start, with KayKit's `idle`.
 - **Walking.** A walk goes the shortest way round what's in the way where things are when it starts (5.8's walkable area, made again only when something that stays put has moved). Something being carried isn't in the way.
   - **Animals go round too** (`walk-way.ts`, S1's decision of 26 Dec 2026), whoever else is in the scene. They leave room for half their own width, never less than a person's 25 cm, and squeeze through as a person would where nothing that wide gets through. The width is never taken as more than the length, as wings can be held out in a model. They stop where they'd have stopped anyway. A bird up in the air and a fish go straight.
+  - A thing can list its solid parts (`Shape.solid`), as boxes in its own space that turn and grow with it: a door frame's posts and top, and an open door's leaf. People then walk between them. The walkable area is worked out a little finer in a scene with one (8.3 cm, not 10), so a person fits through a 92 cm door wherever it stands, open by 65 degrees or more. Without a list, its whole box is in the way.
   - An animal with a clear way walks straight without a walkable area being made, as making one takes a while.
   - To a thing, it stops a step (0.35 m) from its box, facing it; to a marker, on it.
   - An animal stops with its nose up to 15 cm short of the thing, and goes past the picture's edge by its own length ahead or behind, whichever is more, so none of it still shows.
@@ -285,6 +286,16 @@ On the Babylon.js stage:
 - **What a press takes hold of** is what's drawn there if it can be moved, then the nearest middle within 22 pixels, then a box with nothing drawn in front. `onHover` uses the same rule, but takes characters by their boxes, as posing a character's mesh for every frame of a moving mouse would be slow.
 - **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).
 - **A finger scrolls the page** except from something that can be moved, where the browser's `touchmove` is stopped.
+
+## Tracks (27.3)
+
+`track.ts` has a track's curve, and `track-run.ts` has going along one. No block, format or picture uses them yet. They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
+
+- **`trackCurve(track)`** gives its length, the place any distance along it, and the nearest place to something. The bends are worked out as seen from above, and the height apart from them, so a climbing hairpin never goes nearly straight up.
+- **`moveTrackPoint` and `resizeTrack`** go as far as `TRACK_LIMITS` lets them; **`addTrackPoint`, `removeTrackPoint`, `turnTrackPoint` and `loopTrack`** do all of a change or none. Each says which limit stopped it. A track that's past a limit already can be mended, but not made worse.
+- **`trackDirection` and `placeAfter`** give the direction worked out at a point, and where a point added after it goes.
+- **`newTrack`** makes the four starting shapes.
+- **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round. `along` says how far along the track it got. The next run takes that as `was`, so it stays on its own line where a track crosses itself, even if it doesn't face along.
 
 ## Shots (4.10)
 

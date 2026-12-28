@@ -2,7 +2,7 @@
  * An open program with its undo history (`docs/spec/01-ast.md`, section 5). The studio builds its
  * `EditorHost` on this; the session adds nothing the contract doesn't need but the history.
  */
-import { applyAll, applyEdit, EditRefused, type EditOperation } from './edits.ts';
+import { applyEdit, applyStep, EditRefused, type EditOperation } from './edits.ts';
 import type { Program } from './nodes.ts';
 import { validateProgram, type Problem } from './validate.ts';
 
@@ -56,14 +56,15 @@ export class EditSession<Source extends string = string> {
 
   /**
    * Applies edits as one undo step, all or nothing, or adds them to the open group, where
-   * the group's label and source stand.
+   * the group's label and source stand. Blocks made with AI that the edits changed are marked so
+   * in the same step (spec section 4.7).
    */
   apply(edits: readonly EditOperation[], label: string, source: Source): SessionResult {
     if (this.options.readOnly !== undefined) return { ok: false, reason: this.options.readOnly };
     if (edits.length === 0) return { ok: true };
-    let applied: ReturnType<typeof applyAll>;
+    let applied: ReturnType<typeof applyStep>;
     try {
-      applied = applyAll(
+      applied = applyStep(
         this.current,
         edits,
         this.options.check ? { check: this.options.check } : {},
@@ -73,11 +74,11 @@ export class EditSession<Source extends string = string> {
       throw e;
     }
     const step = this.open ?? { label, source, edits: [], inverses: [] };
-    step.edits.push(...edits);
+    step.edits.push(...applied.edits);
     step.inverses.push(...applied.inverses);
     if (!this.open) this.done.push(step);
     this.undone = [];
-    this.set(applied.program, edits, step.label, step.source);
+    this.set(applied.program, applied.edits, step.label, step.source);
     return { ok: true };
   }
 
