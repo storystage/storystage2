@@ -10,7 +10,8 @@ const domError = (name: string) => Object.assign(new Error(name), { name });
  * A picked folder over `files`, as Chrome's: a stream's file changes only when it's closed, and a
  * stream that has failed fails the same way ever after.
  */
-function folder(files: Record<string, string> = {}) {
+function folder(files: Record<string, string> = {}, slow = 0) {
+  const moment = () => new Promise((done) => setTimeout(done, slow));
   /** Fails the next call of this kind on this file. */
   const fails = new Map<string, string>();
   const fail = (what: string) => {
@@ -31,6 +32,7 @@ function folder(files: Record<string, string> = {}) {
           fail(`open ${name}`);
           let data = new Uint8Array();
           let broken: unknown;
+          let closing: Promise<unknown> = Promise.resolve();
           const step = (what: string) => {
             if (broken) throw broken;
             try {
@@ -51,9 +53,13 @@ function folder(files: Record<string, string> = {}) {
             async close() {
               step('close');
               broken = new TypeError('closed');
+              // Edge's takes a moment, and its `abort` waits for it.
+              closing = slow ? moment() : Promise.resolve();
+              await closing;
               files[name] = new TextDecoder().decode(data);
             },
             async abort() {
+              await closing;
               aborted.push(name);
             },
           };
@@ -89,6 +95,39 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     });
     await film.discard();
     expect(Object.keys(files)).toHaveLength(3);
+  });
+
+  it('keeps the film when Cancel comes as it goes into its place', async () => {
+    const { handle, files } = folder({}, 5);
+    const film = await browserFilm(handle, 'Our film');
+    await film.write(0, bytes('pictures'));
+    const finished = film.finish(captions);
+    await film.discard();
+    expect(await finished).toEqual({ name: 'Our film', captions: true });
+    expect(files).toEqual({
+      'Our film.mp4': 'pictures',
+      'Our film.vtt': 'WEBVTT',
+      'Our film.srt': '1',
+    });
+  });
+
+  it('gives the same answer when it’s finished twice at once', async () => {
+    const { handle } = folder({}, 5);
+    const film = await browserFilm(handle, 'Our film');
+    await film.write(0, bytes('pictures'));
+    const both = await Promise.all([film.finish(captions), film.finish(captions)]);
+    expect(both).toEqual([1, 2].map(() => ({ name: 'Our film', captions: true })));
+  });
+
+  it('takes the film away when Cancel comes during a piece', async () => {
+    const { handle, files } = folder({}, 5);
+    const film = await browserFilm(handle, 'Our film');
+    const piece = film.write(0, bytes('pictures'));
+    await film.discard();
+    await piece;
+    expect(files).toEqual({});
+    await expect(film.finish(captions)).rejects.toMatchObject({ code: 'invalid' });
+    expect(files).toEqual({});
   });
 
   it('replaces nobody’s film or captions', async () => {

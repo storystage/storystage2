@@ -613,6 +613,7 @@ In the Tauri desktop apps (`tauriPicker`), the system's dialog is opened by the 
 
 - Until `finish` works there's only a part-file, and neither side discards it by itself. `finish` throws only if the film isn't in its place. `locked`, because the old film is open in a player, can be asked again. After any other failure, of a `write` too, only `discard` is left; `invalid` and `too_big` write nothing, so after those the film can go on.
 - `finish` gives the name used, and whether all the captions are beside the film. If they aren't, the film is whole and `discard` leaves it alone; asking `finish` again tries the missing captions only.
+- **The calls are taken in turn,** on both sides: each waits for the one before. So `discard` can't cut in while the film goes into its place, and take away a film that `finish` then says is saved (S4's review of #1604, seen in Edge). A Cancel can come too late: the caller goes by what `finish` says, not by Cancel having been pressed.
 - A piece is at most 8 MB (`FILM_WRITE_LIMIT`). It may go back over what's written, but one that starts past the end is `invalid`, so a film never has a hole in it. Past `FILM_DISK_LIMIT`, one byte under 4 GB, is `too_big`: a USB stick's FAT32 takes no more.
 - The captions are only `.vtt` and `.srt`, each once.
 

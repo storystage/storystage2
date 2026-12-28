@@ -102,6 +102,17 @@ export async function browserFilm(
   /** The caption files that are whole. */
   const saved = new Set<string>();
 
+  let last: Promise<unknown> = Promise.resolve();
+  /**
+   * Each call waits for the one before, so it knows how that ended. Otherwise a Cancel while the
+   * film goes into its place would take away a film that `finish` then says is saved (S4's review).
+   */
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const mine = last.then(work);
+    last = mine.catch(() => undefined);
+    return mine;
+  };
+
   /** Anything that fails on the film's own stream ends it. */
   const onFilm = async (work: () => Promise<void>) => {
     if (state !== 'writing') throw new FileError('invalid');
@@ -140,30 +151,33 @@ export async function browserFilm(
   return {
     free: null,
 
-    async write(at, bytes) {
-      if (state !== 'writing' || !Number.isSafeInteger(at) || at < 0 || at > end)
-        throw new FileError('invalid');
-      if (bytes.length > FILM_WRITE_LIMIT) throw new FileError('invalid');
-      if (at + bytes.length > limit) throw new FileError('too_big');
-      await onFilm(() => video.write({ type: 'write', position: at, data: bytes }));
-      end = Math.max(end, at + bytes.length);
-    },
+    write: (at, bytes) =>
+      inTurn(async () => {
+        if (state !== 'writing' || !Number.isSafeInteger(at) || at < 0 || at > end)
+          throw new FileError('invalid');
+        if (bytes.length > FILM_WRITE_LIMIT) throw new FileError('invalid');
+        if (at + bytes.length > limit) throw new FileError('too_big');
+        await onFilm(() => video.write({ type: 'write', position: at, data: bytes }));
+        end = Math.max(end, at + bytes.length);
+      }),
 
-    async finish(captions) {
-      const files = checked(captions);
-      if (state !== 'inPlace') await onFilm(() => video.close());
-      state = 'inPlace';
-      let all = true;
-      for (const [extension, bytes] of files)
-        all = (await saveCaption(`${stem}.${extension}`, bytes)) && all;
-      return { name: stem, captions: all };
-    },
+    finish: (captions) =>
+      inTurn(async () => {
+        const files = checked(captions);
+        if (state !== 'inPlace') await onFilm(() => video.close());
+        state = 'inPlace';
+        let all = true;
+        for (const [extension, bytes] of files)
+          all = (await saveCaption(`${stem}.${extension}`, bytes)) && all;
+        return { name: stem, captions: all };
+      }),
 
-    async discard() {
-      if (state === 'inPlace') return;
-      state = 'over';
-      await video.abort().catch(() => undefined);
-      await remove(film);
-    },
+    discard: () =>
+      inTurn(async () => {
+        if (state === 'inPlace') return;
+        state = 'over';
+        await video.abort().catch(() => undefined);
+        await remove(film);
+      }),
   };
 }

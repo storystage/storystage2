@@ -437,7 +437,11 @@ export interface FilmWriter {
    * those alone.
    */
   finish(captions: readonly FilmFile[]): Promise<FinishedFilm>;
-  /** Takes away what was written. Once the film is in its place, it does nothing. */
+  /**
+   * Takes away what was written. It waits for what's under way first, and once the film is in its
+   * place it does nothing. So a Cancel can come too late: go by what `finish` says, not by Cancel
+   * having been pressed.
+   */
   discard(): Promise<void>;
 }
 
