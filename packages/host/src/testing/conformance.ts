@@ -370,10 +370,14 @@ export function describeClassFoldersContract(
         const folders = await make();
         const device = await folders.openDevice();
         const { key } = await device.write(null, 'At home', bytes('one'));
+        expect(await folders.deviceFilmsHaveProgress()).toBe(false);
         await device.saveProgress(key, place(1));
         await folders.close();
         const ava = await folders.addPupil('Ava');
+        // Asked before the move, when the device's folder can't be opened any more.
+        expect(await folders.deviceFilmsHaveProgress()).toBe(true);
         await folders.moveDeviceFilms(ava.id);
+        expect(await folders.deviceFilmsHaveProgress()).toBe(false);
         const folder = await folders.open(ava.id);
         expect(text(await folder.read(key))).toBe('one');
         expect(await folder.progress(key)).toBeNull();

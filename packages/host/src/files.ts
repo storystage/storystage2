@@ -368,6 +368,12 @@ export interface ClassFolders {
   /** The films in the device's own folder that `deviceFilms()` leaves out (`PupilFolder.unread`). */
   unreadDeviceFilms(): Promise<readonly UnreadProduction[]>;
   /**
+   * Whether any of those films, the unread ones too, has a saved place that `moveDeviceFilms` would
+   * delete, so the studio can say so first. It looks for the file only, whether saving is on or
+   * off. If a folder can't be looked in, it fails: say it then too.
+   */
+  deviceFilmsHaveProgress(): Promise<boolean>;
+  /**
    * Moves every film in the device's own folder, with its backups and original, into a pupil's
    * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't
    * in the class. For the teacher or the adult at home: the studio checks who may. **The place

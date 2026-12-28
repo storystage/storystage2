@@ -813,6 +813,7 @@ describe('where somebody had got to, on the device (spec 05 section 6.8)', () =>
 
     await folders.close();
     const ava = await folders.addPupil('Ava');
+    expect(await folders.deviceFilmsHaveProgress()).toBe(true);
     expect(await folders.moveDeviceFilms(ava.id)).toBe(1);
     expect(store.files.has(`pupils/${ava.id}/${key}/meta.json`)).toBe(true);
     expect(saved()).toEqual([]);

@@ -832,6 +832,15 @@ export function storedClassFolders(
 
     unreadDeviceFilms: () => unreadIn('pupils', DEVICE_PUPIL.id),
 
+    async deviceFilmsHaveProgress() {
+      const keys = (await store.list(checkPath(['pupils', DEVICE_PUPIL.id]))).filter(isSafePart);
+      for (const key of keys) {
+        const names = await store.list(checkPath(['pupils', DEVICE_PUPIL.id, key]));
+        if (names.includes(PROGRESS_FILE)) return true;
+      }
+      return false;
+    },
+
     moveDeviceFilms(to) {
       return queue(async () => {
         if (to === DEVICE_PUPIL.id) throw new FileError('not_found');
