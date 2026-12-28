@@ -84,18 +84,24 @@ Starting from a finished shape means nobody has to draw a railway point by point
 ## 6. Editing it (S5, with the stage's part from S3)
 
 **On the picture**
-- Each point of the chosen track has a handle, at least 44 px across to touch. Dragging it moves the point along the ground. With Shift it goes up and down, as an object does.
+- Each point of the chosen track has a handle, at least 44 px across to touch. On a small track they overlap: a press chooses the nearest one, and the chosen one stays on top (S5). Dragging it moves the point along the ground. With Shift it goes up and down, as an object does.
 - A press on the line itself chooses the track. Dragging the line moves the whole of it.
 - A small plus half-way between two points adds one there when pressed.
 
 **In the set-up panel,** where everything can be done by keyboard alone
 - **The track:** its name, **Loop**, **Show the rails** and how far apart they are, its size, and **Remove**.
 - **Its points,** as a list: "Point 3 of 8". For the chosen one: across, along and height in metres, **Direction**, with "worked out" as the first choice, **Add a point after this**, **Put on the ground** and **Remove this point**.
-- **The arrow keys** move the chosen point 10 cm, or 1 m with Shift, as in the Move things strip (spec 23).
+- **Six buttons and the arrow keys** move the chosen point 10 cm, or 1 m with Shift, as in the Move things strip (spec 23). The buttons are for a tablet with no keyboard, and for a Chromebook's screen reader, which keeps the arrow keys (S5).
 - **Each change is one step of undo,** and a drag is one step. Each is said to a screen reader.
 - **Remove** says which blocks use the track, as it does for a marker.
 
 **What the stage offers S5:** `EditTarget` gains a track, with a point if one is chosen; `pick`, `onTap` and `onEdit` report them; `setTrack(id, track)` changes one without reloading; and the four starting shapes come from one shared function, so both the studio and the kit can use it.
+
+**Beside the curve, as plain functions** (S5), so that a number typed and a point dragged obey the same rules:
+- **Move a point as far as it can go.** Given a track, a point and the place wanted, it gives back the track, and which limit stopped it, if one did: the slope, the 10 cm or the 2,000 m. The panel says that aloud.
+- **The direction worked out at a point,** so that changing "worked out" to a number starts from what it already is.
+- **A point half-way to the next one, on the curve,** for **Add a point after this** and the plus on the picture.
+- **The whole track made bigger or smaller,** with the rails as far apart as before, and its length in metres.
 
 ## 7. On the stage (S3)
 
