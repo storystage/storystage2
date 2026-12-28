@@ -6,9 +6,9 @@
 
 ## 1. What a learner does
 
-1. In the scene view they press **Add a track**, and choose a shape: a straight line, a circle, an oval or a figure of eight.
+1. In the scene view they press **Add a track**, and choose a shape: **Straight line**, **Circle**, **Oval** or **Figure of eight**.
 2. It appears on the ground where they're looking. They drag its points to change it, or use the buttons and boxes in the set-up panel.
-3. In Blocks or Tiles they add **follow the track** to the train.
+3. In Blocks or Tiles they add **go along {track}** to the train.
 4. In Rehearse the train goes to the start of the track, and round it once.
 
 Starting from a finished shape means nobody has to draw a railway point by point, and it's the same by mouse, touch and keyboard.
@@ -21,9 +21,9 @@ Starting from a finished shape means nobody has to draw a railway point by point
 - **A program can't change it** while the film plays.
 - **It has rails, or it's a hidden line.** Rails come with sleepers, and with posts under any part more than 30 cm off the ground. A hidden line is for a path through a wood or a camera's move: it shows in the scene view while editing, and never in the film.
 
-## 3. Follow the track
+## 3. Go along a track
 
-`followTrack(track)` is on everything that can move and turn, the camera included.
+`goAlong(track)` is on everything that can move and turn, the camera included.
 
 | Detail | What it takes | If it's left out |
 |---|---|---|
@@ -42,7 +42,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 
 **It travels there first.** S1 leans the same way.
 
-- **If it's already on the track,** within 10 cm, it carries on from where it is. So two blocks of half a lap make a whole one, and a "follow the track" inside a loop has no jolt between laps.
+- **If it's already on the track,** within 10 cm, it carries on from where it is. So two blocks of half a lap make a whole one, and a "go along" inside a loop has no jolt between laps.
 - **If it isn't,** it goes to the start in a smooth curve, at the same speed, and arrives facing along the track. Going backwards, it goes to the end instead.
 - **The way there is part of the block.** At a set speed, it adds to the time. With a set duration, the whole block, the way there included, takes that long.
 - **It goes in a straight run, not round things,** as "move to" does.
@@ -71,8 +71,9 @@ Starting from a finished shape means nobody has to draw a railway point by point
 ## 5. The blocks (S6)
 
 - **`Track` is a class of its own,** not something that can move or turn, so no block runs on it and none can go to it. Markers needed a list of what they can't do (spec 02, section 2a). A track starts without that.
-- **`followTrack` is its only use in this release,** with a new command, `follow`. Words to agree with D: "{this} follow the track {track}".
-- **The word "track"** is already used for sound: a film has three tracks, Speech, Music and Sound FX. D to say whether "track" is clear enough in both places.
+- **`goAlong` is its only use in this release,** with a new command of the same name. The words are D's (28 Dec): "{this} go along {track}". "Follow" is left to the camera's follow shot, which follows a character.
+- **"Track" is the word learners see** (D, 28 Dec). The app never uses it for sound, where they see Speech, Music and Sound FX. The teacher guide's one "three tracks" changes when this comes out.
+- **A new track is named as a marker is:** `track1`, then `track2`.
 - **The Alice import needs nothing,** as Alice has no such thing.
 
 ## 6. Editing it (S5, with the stage's part from S3)
@@ -115,7 +116,7 @@ Each session's own working time. All are S3's estimates, and the other sessions'
 | Session | Work | Hours |
 |---|---|---|
 | S3 | The curve and its length | 1.5 |
-| S3 | `follow` on both stages: two points, slopes, the camera, getting there | 3 |
+| S3 | `goAlong` on both stages: two points, slopes, the camera, getting there | 3 |
 | S3 | Walking and flying along it | 1.5 |
 | S3 | Rails, sleepers and posts | 1.5 |
 | S3 | Choosing and dragging points in the scene view | 2.5 |
@@ -129,7 +130,7 @@ Each session's own working time. All are S3's estimates, and the other sessions'
 
 S3's part is 11 hours. The estimate of 8 given to S1 earlier the same day left out the walking, the posts and the timing.
 
-**The order:** the format and the type first (S4 and S6). Then S3's curve and `follow`, which can be tried without any editing. Then S3's dragging and S5's panel side by side. The Chromebook and iPad come last.
+**The order:** the format and the type first (S4 and S6). Then S3's curve and `goAlong`, which can be tried without any editing. Then S3's dragging and S5's panel side by side. The Chromebook and iPad come last.
 
 ## 10. Left for later
 
@@ -137,7 +138,6 @@ Linked carriages, stations, banked bends, speeding up downhill, points that choo
 
 ## 11. To settle
 
-1. **The word "track"** beside the three sound tracks (D).
-2. **How steep:** 45 degrees is S3's choice, to be tried with a rollercoaster (S4).
-3. **The starting speed for things,** 2 m a second. Spec 22 asks for a gentle one, because of cameras on board.
-4. **Whether anybody can stop a train,** such as by a press. Nothing stops a block part-way today, so a level crossing game would use short blocks. S2 and S6 to say if games need more.
+1. **How steep:** 45 degrees is S3's choice, to be tried with a rollercoaster (S4).
+2. **The starting speed for things,** 2 m a second. Spec 22 asks for a gentle one, because of cameras on board.
+3. **Whether anybody can stop a train,** such as by a press. Nothing stops a block part-way today, so a level crossing game would use short blocks. S2 and S6 to say if games need more.
