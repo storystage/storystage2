@@ -22,6 +22,12 @@ const just = (words: string) => `^${words}$`;
 /** The same, as a piece of code for the page. */
 const find = (role: string, words: string, within = false) =>
   `window.__find(${JSON.stringify(role)}, ${JSON.stringify(words)}, ${within})`;
+/** Some words as they are, in a pattern: a film's title may have a bracket or a question mark. */
+export const exactly = (words: string) =>
+  words
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Whether some of the page's text has any of these words. The page only ever hands its text over. */
 const says = (text: string, ...words: string[]) => words.some((w) => text.includes(w));
 
@@ -254,6 +260,24 @@ class Browser {
       });
   }
 
+  /**
+   * Goes to one of the app's three stages, and stays: a film that's still being opened puts the app
+   * back on its Storyboard, so one press can be lost.
+   */
+  async stage(words: string) {
+    const there = `${find('tab', words)}?.getAttribute('aria-selected') === 'true'`;
+    const end = Date.now() + 300_000;
+    for (let steady = 0; steady < 3;) {
+      if (await this.run<boolean>(there)) steady++;
+      else {
+        if (Date.now() > end) throw new Error(`StoryStage’s “${words}” didn’t open.`);
+        steady = 0;
+        await this.press('tab', words);
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+
   /** What it looks like, for finding out why something couldn't be pressed. */
   async photo(path: string) {
     const { data } = await this.ask('Page.captureScreenshot');
@@ -283,6 +307,10 @@ const PIECE = 3 * 1024 * 1024;
 export async function makeVideo(o: {
   readonly browser: string;
   readonly film: Uint8Array;
+  /** The film's title, which the film menu shows once it's open. */
+  readonly title: string;
+  /** Whether it has speak lines, which need the voices. */
+  readonly speaks: boolean;
   readonly app?: string;
   readonly say: (words: string) => void;
 }): Promise<Video> {
@@ -302,12 +330,27 @@ export async function makeVideo(o: {
     }
     await b.press('button', starts(W.filmMenu));
     await b.press('menuitem', starts(W.openCopy));
-    // The voices first: without them a film is saved with its spoken lines silent.
-    await b.press('tab', W.production);
-    const voices = await b
-      .until(`!!${find('button', just(W.voices))}`, 20, 'the voices')
-      .catch(() => false);
-    if (voices) {
+    await b.until(
+      `!!${find('button', starts(W.filmMenu + exactly(o.title)))}`,
+      300,
+      'StoryStage to open the film',
+    );
+    // The voices first: without them a film is saved with its spoken lines silent. The app offers
+    // them once it has made the stage, which takes a while for a big film on a busy computer.
+    await b.stage(W.production);
+    if (o.speaks) {
+      const offered = await b
+        .until<string>(
+          `${find('button', just(W.voices))} ? 'yes' : document.body.innerText`,
+          180,
+          'the voices',
+          (page) => page === 'yes' || says(page, W.voicesNone),
+        )
+        .catch(() => null);
+      if (offered !== 'yes')
+        throw new Error(
+          'StoryStage didn’t offer its voices, so the spoken lines would be silent. Close other programs, check the internet connection, and try again.',
+        );
       o.say('Fetching StoryStage’s voices, about 120 MB…');
       await b.press('button', just(W.voices));
       await b.until<string>(
@@ -317,7 +360,7 @@ export async function makeVideo(o: {
         (page) => !says(page, W.voicesComing),
       );
     }
-    await b.press('tab', W.screening);
+    await b.stage(W.screening);
     await b.press('button', just(W.exportFilm));
     const checked = await b.until<string>(
       'window.__dialog()',
