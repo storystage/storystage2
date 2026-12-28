@@ -11,7 +11,7 @@
  */
 import { asks, isDecision, partAbove } from './decisions.ts';
 import type { PlanStep } from './plans.ts';
-import { heldBy } from './repeats.ts';
+import { heldBy, holdable } from './repeats.ts';
 
 /** A block a step is made of, in the order it's built. */
 export type Link = 'doTogether' | 'count' | 'if' | 'block';
@@ -28,7 +28,7 @@ export type Holder =
   /** The do together a group's first step built, by that step's index. */
   | { readonly kind: 'group'; readonly of: number };
 
-const builds = (step: PlanStep) => step.kind === 'do' || step.kind === 'repeat' || asks(step);
+const builds = (step: PlanStep) => holdable(step) || step.kind === 'repeat' || asks(step);
 
 /** The index of the step that starts the group step `i` runs together in (6.4). */
 export function groupOf(steps: readonly PlanStep[], i: number): number {
@@ -64,7 +64,8 @@ export function chainOf(steps: readonly PlanStep[], i: number): Link[] {
   if (step.kind === 'repeat')
     return [...(startsGroup(steps, i) ? (['doTogether'] as const) : []), 'count'];
   if (asks(step)) return ['if'];
-  if (step.kind !== 'do') return [];
+  // A set step is one block, as a do step is (6.13).
+  if (!holdable(step)) return [];
   return [
     ...(startsGroup(steps, i) ? (['doTogether'] as const) : []),
     ...(step.repeat > 1 ? (['count'] as const) : []),

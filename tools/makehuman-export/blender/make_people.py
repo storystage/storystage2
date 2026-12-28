@@ -508,6 +508,67 @@ def lengthen_skirt(outfit, rig, body):
     print(f"lengthened the skirt to {target:.3f}, widened {spread:.2f} times at the hem", flush=True)
 
 
+def drape_skirt(outfit, rig):
+    """A knee-length skirt across both thighs. The middle of the pack's front and back follows the
+    hips and each side follows its own thigh, so sitting down or a high step tore the front open
+    (S3's and S4's pictures, 28 Dec 2026). From the hip joints down, the cloth passes gradually to
+    the thighs, and from one to the other across the middle. The middle of the front follows the
+    hips a little too, so it dips between the knees of somebody sitting. It also stands 2 cm further
+    off the legs, as a raised knee came through it. Returns how high its hem is."""
+    import bmesh
+
+    hip, knee = bone_at(rig, outfit, "thigh_l"), bone_at(rig, outfit, "calf_l")
+    bm = bmesh.new()
+    bm.from_mesh(outfit.data)
+    skirt = [v for v in skirt_piece(bm, bone_z(rig, outfit, "pelvis")) if v.co.z < hip.z]
+    if not skirt:
+        raise RuntimeError("No skirt below the hips")
+    cx = sum(v.co.x for v in skirt) / len(skirt)
+    cy = sum(v.co.y for v in skirt) / len(skirt)
+    out = abs(hip.x - cx)
+    weights = bm.verts.layers.deform.verify()
+    group = {
+        side: (outfit.vertex_groups.get(name) or outfit.vertex_groups.new(name=name)).index
+        for side, name in ((1, "thigh_l"), (-1, "thigh_r"), (0, "pelvis"))
+    }
+    toward = 1 if hip.x > cx else -1
+    for v in skirt:
+        down = smooth((hip.z - v.co.z) / (THIGHS_BY * (hip.z - knee.z)))
+        left = smooth(0.5 + toward * (v.co.x - cx) / (ACROSS * out))
+        # The person faces -y.
+        dip = DIP * smooth(1 - abs(v.co.x - cx) / (0.75 * out)) if v.co.y < cy else 0.0
+        for bone in v[weights].keys():
+            v[weights][bone] *= 1 - down
+        for side, share in ((1, left * (1 - dip)), (-1, (1 - left) * (1 - dip)), (0, dip)):
+            v[weights][group[side]] = v[weights].get(group[side], 0.0) + share * down
+        x, y = v.co.x - cx, v.co.y - cy
+        away = math.hypot(x, y)
+        if away > 1e-6:
+            v.co.x += x / away * STANDS_OFF * down
+            v.co.y += y / away * STANDS_OFF * down
+    hem = min(v.co.z for v in skirt)
+    bm.to_mesh(outfit.data)
+    bm.free()
+    outfit.data.update()
+    print(f"draped the skirt over both thighs: {len(skirt)} vertices", flush=True)
+    return hem
+
+
+# How far down to the knee a short skirt wholly follows the thighs; how wide the middle is that
+# follows both, in hip joints' distances from the middle; how much the middle of the front follows
+# the hips; and how far it stands off the legs, in metres. Chosen from pictures of four adults
+# sitting and walking, 28 Dec 2026.
+THIGHS_BY = 0.3
+ACROSS = 0.8
+DIP = 0.36
+STANDS_OFF = 0.022
+
+
+def smooth(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
 def blend_weights(bm, weights, below, rounds=8):
     """Spread each skin weight over its neighbours, below a height. Each side of the skirt followed
     its own leg and nothing lay between, so a stride tore the back into a flap (the sisters' trial,
@@ -532,8 +593,8 @@ def blend_weights(bm, weights, below, rounds=8):
 
 def close_slit(outfit, rig):
     """The pack's skirt has a slit at the back, from its hem to about the knee. On an ankle-length
-    skirt it opens on the bare leg as soon as the legs part (the sisters' trial, 23 Dec 2026), so
-    its two sides are joined. Each joined vertex takes the mean of both sides' weights."""
+    skirt it opens on the bare leg as soon as the legs part (the sisters' trial, 23 Dec 2026), and on
+    a short one it flares into two tails (28 Dec 2026), so its two sides are joined. Each joined vertex takes the mean of both sides' weights."""
     import bmesh
 
     hips = bone_z(rig, outfit, "pelvis")
@@ -617,22 +678,19 @@ def main_bones(body, rig, bm):
     return {v: bone(v) for v in bm.verts}
 
 
-def hide_legs(body, rig):
-    """Under a skirt to the ankle nobody sees the legs, and a young body's came through it, standing
-    and mid-stride (the sisters' trials, 23 Dec 2026), so they're left out, as MakeHuman leaves out
-    what other clothes hide. The last of the shin stays, for a hem that lifts as they walk. The
-    skirt keeps its shape: it's skinned to the same bones."""
+def hide_legs(body, rig, down_to):
+    """Under a skirt nobody sees the legs, and a young body's came through it, standing and
+    mid-stride (the sisters' trials, 23 Dec 2026), so they're left out down to a height, as MakeHuman
+    leaves out what other clothes hide. The skirt keeps its shape: it's skinned to the same bones."""
     import bmesh
 
     bm = bmesh.new()
     bm.from_mesh(body.data)
     bone = main_bones(body, rig, bm)
-    ankle, knee = bone_z(rig, body, "foot_l"), bone_z(rig, body, "calf_l")
-    shin = ankle + 0.24 * (knee - ankle)
     hidden = [
         f
         for f in bm.faces
-        if all(bone[v].startswith(("thigh", "calf")) and v.co.z > shin for v in f.verts)
+        if all(bone[v].startswith(("thigh", "calf")) and v.co.z > down_to for v in f.verts)
     ]
     if not hidden:
         raise RuntimeError("No legs found under the skirt")
@@ -641,6 +699,124 @@ def hide_legs(body, rig):
     bm.free()
     body.data.update()
     print(f"left out {len(hidden)} faces of leg under the skirt", flush=True)
+
+
+def tuck_legs(body, rig, hem):
+    """Just under the hem of a short skirt the legs are 1.4 cm thinner, as a raised knee came
+    through its edge (S4's pictures, 28 Dec 2026). It eases in from 3 cm below the hem, where they
+    show."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    tucked = 0
+    for side in ("l", "r"):
+        hip, knee = bone_at(rig, body, f"thigh_{side}"), bone_at(rig, body, f"calf_{side}")
+        for v in bm.verts:
+            if bone[v] not in (f"thigh_{side}", f"calf_{side}") or not hem - 0.03 < v.co.z < hip.z:
+                continue
+            middle = hip.lerp(knee, (hip.z - v.co.z) / (hip.z - knee.z))
+            x, y = v.co.x - middle.x, v.co.y - middle.y
+            away = math.hypot(x, y)
+            if away < 0.02:
+                continue
+            by = 0.014 * smooth((v.co.z - (hem - 0.03)) / 0.03)
+            v.co.x -= x / away * by
+            v.co.y -= y / away * by
+            tucked += 1
+    if tucked == 0:
+        raise RuntimeError("No legs found at the hem")
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    print(f"tucked the legs in under the hem: {tucked} vertices", flush=True)
+
+
+def keep_hips(body, rig, outfit):
+    """The outfit hides the body from the shoulders to partway down the thighs. Its hips and thighs
+    are kept, for the shorts under a short skirt (`add_shorts`), before MPFB2 takes them away."""
+    import bmesh
+
+    masks = [m for m in body.modifiers if m.type == "MASK" and outfit in m.vertex_group]
+    if len(masks) != 1 or not masks[0].invert_vertex_group:
+        found = [(m.vertex_group, m.invert_vertex_group) for m in body.modifiers if m.type == "MASK"]
+        raise RuntimeError(f"No one mask hides the body under {outfit}, of {found}")
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    bm.verts.ensure_lookup_table()
+    top = bone_z(rig, body, "pelvis") + 0.02
+    keep = [
+        v.index
+        for v in bm.verts
+        if v.co.z < top and bone[v].startswith(("pelvis", "thigh", "calf", "spine"))
+    ]
+    bm.free()
+    body.vertex_groups[masks[0].vertex_group].remove(keep)
+    print(f"kept the hips under {outfit}: {len(keep)} vertices", flush=True)
+
+
+def skirt_colour(outfit, rig, above):
+    """The skirt's own colour, a little darker, from its painted picture: the middle value of the
+    points on it below the hips."""
+    import bmesh
+
+    hips = bone_z(rig, outfit, "thigh_l")
+    bm = bmesh.new()
+    bm.from_mesh(outfit.data)
+    skirt = {v for v in skirt_piece(bm, bone_z(rig, outfit, "pelvis")) if above < v.co.z < hips}
+    uv = bm.loops.layers.uv.active
+    at = [tuple(l[uv].uv) for v in skirt for l in v.link_loops]
+    bm.free()
+    image = next(n.image for m in outfit.data.materials for n in base_colour_images(m))
+    width, height = image.size
+    pixels = np.empty(width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(height, width, 4)
+    seen = [pixels[int(v % 1 * height) % height, int(u % 1 * width) % width, :3] for u, v in at]
+    return tuple(float(c) * 0.75 for c in np.median(np.array(seen), axis=0))
+
+
+def add_shorts(body, rig, down_to, rgb):
+    """Plain shorts in the skirt's colour under a short skirt, a little above its hem: no skirt
+    covers somebody in every pose, such as sitting on the floor with their knees apart (S4's
+    pictures, 28 Dec 2026). They're the body's own surface, as `add_under_top`'s top is, cut level,
+    and pulled in at the hips so they don't come through the cloth."""
+    import bmesh
+
+    hip = bone_z(rig, body, "thigh_l")
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    below = ("pelvis", "thigh", "calf", "spine")
+    faces = [
+        f for f in bm.faces
+        if all(bone[v].startswith(below) for v in f.verts) and any(v.co.z > down_to for v in f.verts)
+    ]
+    parts = {*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)}
+    bmesh.ops.bisect_plane(
+        bm, geom=list(parts), dist=1e-5, plane_co=(0, 0, down_to), plane_no=(0, 0, 1)
+    )
+    bone = main_bones(body, rig, bm)
+    top = bone_z(rig, body, "pelvis") + 0.03
+    body.data.materials.append(plain_material("shorts", rgb))
+    index = len(body.data.materials) - 1
+    covered = set()
+    for f in bm.faces:
+        if down_to < f.calc_center_median().z < top and all(bone[v].startswith(below) for v in f.verts):
+            f.material_index = index
+            covered.add(f)
+    hips = {v for f in covered for v in f.verts if v.co.z >= hip or bone[v].startswith(("pelvis", "spine"))}
+    if not hips:
+        raise RuntimeError("No hips and thighs to put shorts on")
+    bm.normal_update()
+    for v, by in [(v, v.normal * 0.018) for v in hips]:
+        v.co -= by
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    print(f"shorts: {len(covered)} faces from {down_to:.3f} up, {rgb}", flush=True)
 
 
 def add_under_top(body, rig, rgb):
@@ -1166,6 +1342,8 @@ def make_person(info, models):
 
     ObjectService.select_object(basemesh)
     TargetService.bake_targets(basemesh)
+    if extra.get("straightHem") and not extra.get("longSkirt"):
+        keep_hips(basemesh, rig, extra["outfit"])
     ExportService.bake_modifiers_remove_helpers(basemesh, bake_masks=True, remove_helpers=True)
 
     if extra["hairLength"] < 1:
@@ -1186,6 +1364,7 @@ def make_person(info, models):
     # A piece's object may be named after its file or by the name inside it, which can differ.
     named = lambda name: next((p for p in parts if name and name in p.name + p.data.name), None)
     outfit = named(extra["outfit"]) or (named("mage_robe") if extra.get("robe") else None)
+    shorts_to = None
     # The skirt is shaped first, so a pattern painted on it afterwards isn't stretched.
     if extra.get("straightHem"):
         if outfit is None:
@@ -1196,7 +1375,14 @@ def make_person(info, models):
         if extra.get("longSkirt"):
             lengthen_skirt(outfit, rig, basemesh)
             close_slit(outfit, rig)
-            hide_legs(basemesh, rig)
+            # The last of the shin stays, for a hem that lifts as they walk.
+            ankle, knee = bone_z(rig, basemesh, "foot_l"), bone_z(rig, basemesh, "calf_l")
+            hide_legs(basemesh, rig, ankle + 0.24 * (knee - ankle))
+        else:
+            close_slit(outfit, rig)
+            hem = drape_skirt(outfit, rig)
+            tuck_legs(basemesh, rig, hem)
+            shorts_to = hem + 0.03
     if extra.get("underTop"):
         add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):
@@ -1225,6 +1411,9 @@ def make_person(info, models):
                 outfit,
             ),
         )
+
+    if shorts_to is not None:
+        add_shorts(basemesh, rig, shorts_to, skirt_colour(outfit, rig, shorts_to))
 
     # Pieces no community pack has, made here from the person's own head (owner, 16 Nov 2026).
     if extra.get("headwear"):

@@ -75,7 +75,7 @@ export interface StepsEdit {
 }
 
 /** A step that can go inside a repeat, an `if` or an `otherwise`: a block step. */
-export const holdable = (step: PlanStep): boolean => step.kind === 'do';
+export const holdable = (step: PlanStep): boolean => step.kind === 'do' || step.kind === 'set';
 
 /** A step Steps inside can take in as it is: a block step that doesn't repeat on its own. */
 const fitsInside = (step: PlanStep): boolean => holdable(step) && step.repeat <= 1;

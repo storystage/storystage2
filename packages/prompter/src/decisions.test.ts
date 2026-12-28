@@ -210,7 +210,7 @@ describe('the plan check on decisions', () => {
     [{ action: 'walkTo' }, 'walkTo isn’t a question you can ask about the penguin.'],
     [
       { action: 'getDistanceTo' },
-      'getDistanceTo doesn’t answer yes or no, so a step can’t ask it yet.',
+      'getDistanceTo doesn’t answer yes or no. Say how to compare it, such as equal or less, and what with.',
     ],
     [
       { details: [{ name: 'is', value: 'maybe' }] },
