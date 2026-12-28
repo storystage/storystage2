@@ -3,7 +3,7 @@
 - **Covers:** letting the viewer of an interactive film move the objects its maker chooses, by mouse, touch and keyboard
 - **Work package:** WP7g (7.19)
 - **Owner:** S3, with S6 (the block, Tiles, the import), S5 (the screen, Blocks), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words)
-- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook, and the playing (`Playback` and the runtime); nothing else is yet
+- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook, and the driver's part (`Playback`); nothing else is yet
 
 ## 0. Decisions this spec relies on
 
@@ -118,7 +118,9 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 
 ## 9. "When {this} is dropped on {that}"
 
-The owner chose on 26 Dec 2026 to have this in the same update. Alice has nothing like it. It runs blocks once, when the viewer lets go of one object on another. {this} is what the viewer let go of, and {that} is what it's on. Unlike "touches", it isn't matched the other way round: a key dropped on a lock isn't a lock dropped on a key. It works the same by keyboard, when the viewer presses Done. Neither {this} nor {that} can be a marker, as a marker has no size to touch. In the code it's `droppedOn`, with two lists of `Model`, `objects` and `onto`. It gives its blocks `object`, what was let go of, and `target`, what it's on. It takes `multipleEventPolicy`, as "touches" does (S6). But if the learner doesn't choose, a second drop waits for the first one's blocks to finish and then has its turn, where a second touch would be ignored: in a sorting game, every drop counts (S1, 28 Dec 2026).
+The owner chose on 26 Dec 2026 to have this in the same update. Alice has nothing like it. It runs blocks once, when the viewer lets go of one object on another. {this} is what the viewer let go of, and {that} is what it's on. Unlike "touches", it isn't matched the other way round: a key dropped on a lock isn't a lock dropped on a key. It works the same by keyboard, when the viewer presses Done. Neither {this} nor {that} can be a marker, as a marker has no size to touch. In the code it's `droppedOn`, with two lists of `Model`, `objects` and `onto`. It gives its blocks `object`, what was let go of, and `target`, what it's on. It takes `multipleEventPolicy`, as "touches" does (S6).
+
+- **A second drop waits its turn** (S1, 28 Dec 2026), where any other event ignores a second one while its blocks still run. Otherwise a viewer who puts a second card on the pile while the first is still being cheered sees nothing happen, and in a sorting game the count is wrong. The learner can choose otherwise with the detail "if it happens again while running". Each drop that's waiting keeps its own {this} and {that}, and any still waiting are cleared when the scene ends or starts again.
 
 - **Why "touches" isn't enough.** "When {this} touches {that}" stays as it is, but it fires as soon as they touch, while the viewer is still holding the object, even if it's only passing by.
 - **What it's for:** sorting, matching and "put the key in the lock" work as people expect.

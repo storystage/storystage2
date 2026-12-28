@@ -295,7 +295,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 ### 3j. The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec); nothing is shown yet.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
 
 1. **Two marks, never both on one block.**
 

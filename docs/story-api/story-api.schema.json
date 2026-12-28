@@ -379,6 +379,17 @@
             },
             "uniqueItems": true
           },
+          "defaults": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            }
+          },
           "keys": {
             "type": "array",
             "items": {
@@ -386,12 +397,6 @@
               "pattern": "^[A-Za-z][A-Za-z0-9]*$"
             },
             "uniqueItems": true
-          },
-          "defaults": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
           },
           "words": {
             "type": "string",
