@@ -995,7 +995,15 @@ Steps 1 and 2 go side by side in "When the scene starts". Step 3 is a listener, 
 
 A plan that puts an `add`, `change` or `stage` step after a when step isn't shown: "Steps that set up the scene go before any when step." Each sets how the scene starts, so inside an event it would read as something that happens on the event, and not be.
 
-**An event that holds no steps** (S7, 26 Dec 2026). The runtime moves the object itself for `moveWithArrowKeys`, and never runs a block inside it (spec 18). So a plan with a `do` or `repeat` step straight after one, before the next when step, isn't shown: "Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own." Such a step was built inside the event before, and never happened. The rule is one list in `plans.ts`, for any later event of this kind.
+**An event that holds no steps** (S7, 26 Dec 2026). The runtime moves the object itself for `moveWithArrowKeys`, and never runs a block inside it (spec 18). So a plan with a `do` or `repeat` step straight after one, before the next when step, isn't shown: "Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own." Such a step was built inside the event before, and never happened. The rule is the catalogue's own mark, `alone` (`holdsNoBlocks`), which both editors use too.
+
+**Things the viewer moves** (7.19, spec 23; S7, 28 Dec 2026). `letViewerMove` and `droppedOn` are when steps like any other, with these rules of their own:
+
+- **Lists:** a step's actor and target are its first two things, or for `droppedOn`, what's dropped and what it's dropped on. More go in a setting named after the event's list (`objects`, `onto`), separated by commas. That holds for every event with lists.
+- **Only what's drawn:** the camera and lights are refused, as the lists hold `Model`, and markers as before (6.12).
+- **One way round:** a drop is built, and ticked, only the way round its step says: a key dropped on a lock isn't a lock dropped on a key. Every thing the step names is built.
+- **Never runs:** a drop is refused if nothing in the plan or the scene lets the viewer move any of what's dropped, in the words the editors show beside such a block.
+- **An event's words name who it's about** once a learner has changed its step: "When penguin touches fox." Before, they showed the names in the phrase, `{setA}` and `{setB}`.
 
 **No other method.** Blocks go only in the scene's script method and the plan's listeners: never in another of the scene's methods, a learner's procedure or a character's move (7.14). Their bodies are the learner's (6.9).
 
@@ -1027,7 +1035,7 @@ When the build's last turn ends, every agreed step must have landed. If one hasn
 Section 6.4 holds an event's objects and number to its step. Three more things:
 
 - **An event's settings are its own, as the catalogue lists them for it** (spec 02, section 6): its `details` without `setOfVisuals`, which is its objects (6.4).
-  - `sceneStart` and `moveWithArrowKeys` take none.
+  - `sceneStart`, `moveWithArrowKeys` and `letViewerMove` take none.
   - The three key events take `keys`, `heldKeyPolicy` and `multipleEventPolicy` (Story API 0.12.0).
   - Every other event takes only `multipleEventPolicy`.
 

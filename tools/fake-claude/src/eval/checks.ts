@@ -472,7 +472,20 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           ? set.items.flatMap((k) => (k.kind === 'enum' ? [k.value] : []))
           : null;
       };
-      const fits = (l: { details: Record<string, Expression> }) => {
+      // With `objects` or `onto`, it's about exactly those: which was dropped, and on what (spec 23).
+      const lists = ['objects', 'onto'].filter((name) => Array.isArray(check[name]));
+      const about = (l: { args: Record<string, Expression> }) =>
+        lists.every((name) => {
+          const list = l.args[name];
+          const names =
+            list?.kind === 'arrayOf' ? list.items.map((e) => targetName(after.program, e)) : [];
+          return [...names].sort().join() === [...(check[name] as string[])].sort().join();
+        });
+      const fits = (l: {
+        args: Record<string, Expression>;
+        details: Record<string, Expression>;
+      }) => {
+        if (!about(l)) return false;
         if (!wanted) return true;
         const keys = keysOf(l);
         return !!keys && keys.length === wanted.length && wanted.every((k) => keys.includes(k));

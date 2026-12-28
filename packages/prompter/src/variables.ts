@@ -82,6 +82,8 @@ const GIVEN: Readonly<Record<string, string>> = {
   x: 'the click’s distance from the left',
   y: 'the click’s distance from the bottom',
   seconds: 'the seconds since the last time',
+  object: 'the one dropped',
+  target: 'the one it was dropped on',
 };
 const MODEL: Readonly<Record<string, string>> = {
   clickOnObject: 'the one clicked',

@@ -457,7 +457,7 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
   it('offers no click or key in a linear film, and leaves its kind to the learner (decision 0097)', () => {
     const linear = exampleFilm();
     const { runner, run, now, original } = setUp('s2', linear);
-    const why = 'This film is linear, so nothing in it waits for a click or a key.';
+    const why = "This film is linear, so nothing in it waits for a click or a key, or for the viewer to move something.";
     // A plan with a click is refused before it's shown, with where the learner can switch.
     const plan = run('propose_plan', {
       steps: [step({ kind: 'when', actor: 'penguin', action: 'clickOnObject', target: '' })],
