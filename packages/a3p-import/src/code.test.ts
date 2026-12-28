@@ -1136,11 +1136,12 @@ describe('comparing words (spec 19, 5.3)', () => {
     expect(valid(built)).toEqual([]);
   });
 
-  it('says so where Alice took capital and small letters as the same', () => {
+  it('is “=, ignoring capitals” where Alice took capital and small letters as the same', () => {
     const { built, body } = asking('equalsIgnoreCase');
-    expect(body[1]).toMatchObject(compared);
-    expect(built.gaps).toHaveLength(1);
-    expect(built.gaps[0]).toMatchObject({ kind: 'value', where: 'Scene.myFirstMethod' });
+    const { condition } = compared;
+    expect(body[1]).toMatchObject({ ...compared, condition: { ...condition, op: 'sameWord' } });
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
   });
 });
 

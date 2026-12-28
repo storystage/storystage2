@@ -694,13 +694,8 @@ export function buildProgram(
             nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'),
           );
           if (!left || !right) return null;
-          if (method.java.name === 'equalsIgnoreCase')
-            gap({
-              kind: 'value',
-              what: `${describe(target)}, whether it’s the same words`,
-              why: 'Alice took capital and small letters as the same here. StoryStage doesn’t, so “Yes” isn’t “yes”.',
-            });
-          return { id: mint(), kind: 'compare', op: 'equal', left, right };
+          const op = method.java.name === 'equalsIgnoreCase' ? 'sameWord' : 'equal';
+          return { id: mint(), kind: 'compare', op, left, right };
         }
         // Joints (spec 19, 5.2): `getJoint(LEFT_ELBOW)`, `getJointArray(TAIL)`, and Alice's
         // generated getters such as `getHandle`, all through the joint map.

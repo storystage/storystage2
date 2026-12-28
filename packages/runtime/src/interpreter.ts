@@ -19,7 +19,7 @@ import {
   type Statement,
   type TypeRef,
 } from '@storystage/ast';
-import { StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
+import { sameWords, StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
 import { RuntimeFault, type Scheduler, type Task, type Thread } from './scheduler.ts';
 import {
   JOINT_LIBRARY,
@@ -126,6 +126,11 @@ const bad = (node: NodeId, detail: string) => new RuntimeFault('bad_value', node
 
 function numberOf(value: Value, node: NodeId): number {
   if (typeof value !== 'number') throw bad(node, 'Expected a number.');
+  return value;
+}
+
+function wordsOf(value: Value, node: NodeId): string {
+  if (typeof value !== 'string') throw bad(node, 'Expected words.');
   return value;
 }
 
@@ -504,6 +509,7 @@ export class Interpreter {
         const right = yield* this.value(e.right, frame);
         if (e.op === 'equal') return sameValue(left, right);
         if (e.op === 'notEqual') return !sameValue(left, right);
+        if (e.op === 'sameWord') return sameWords(wordsOf(left, e.id), wordsOf(right, e.id));
         return ORDER[e.op](numberOf(left, e.id), numberOf(right, e.id));
       }
       case 'logic': {

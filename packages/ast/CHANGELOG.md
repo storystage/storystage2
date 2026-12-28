@@ -4,7 +4,10 @@ The versions of `program.json`, newest first. The promise behind them is in `doc
 
 ## 1.1.0
 
-The mark "made with AI": `ai`, `made` or `changed`, optional on a statement, a `method`, a `listener` and a `field` that has a starting value (`docs/spec/01-ast.md`, section 4.7). No migration: an older program simply has no marks. An older StoryStage opens a program of this version to watch and read, not to change.
+Not released yet: one version for everything the next release adds. No migration, as an older program simply has none of it. An older StoryStage opens a program of this version to watch and read, not to change. It may not open one that has a comparison or a value it doesn't know.
+
+- **The mark "made with AI":** `ai`, `made` or `changed`, optional on a statement, a `method`, a `listener` and a `field` that has a starting value (`docs/spec/01-ast.md`, section 4.7).
+- **A comparison, `sameWord`:** "=, ignoring capitals", for words on both sides (spec 22, section 7.2).
 
 ## 1.0.0
 

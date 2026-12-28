@@ -357,7 +357,7 @@ export function compareProblem(
     return `${asked} isn’t true or false, so say what to compare it with${answer === 'Text' ? '' : ', such as “is equal to 5”'}.`;
   if (value === undefined) return `Say what to compare ${asked} with.`;
   if (answer === 'Text') {
-    if (is !== 'equal' && is !== 'notEqual')
+    if (is !== 'equal' && is !== 'sameWord' && is !== 'notEqual')
       return `${asked} holds text, so it can’t be less or more than something.`;
     const name = bracedName(value);
     const other = name === null ? undefined : namesOn(stage)(name);
@@ -365,8 +365,13 @@ export function compareProblem(
       return `${asked} holds text and ${holdsClause(name!, other, stage)}, so they can never be equal.`;
     return value === '' || theirWords(value, stage, world) ? null : NOT_THEIRS;
   }
+  if (is === 'sameWord') return noCapitals(asked);
   return valueProblem(value, 'Number', stage);
 }
+
+/** Why a number can't be compared "ignoring capitals". */
+export const noCapitals = (asked: string): string =>
+  `${asked} is a number, so it has no capitals to ignore. Use “is equal to” instead.`;
 
 /** Why a question of whether someone an event gives is somebody can't be asked, or null (part C). */
 export function sameOneProblem(step: PlanStep, name: string, stage: Stage): string | null {
