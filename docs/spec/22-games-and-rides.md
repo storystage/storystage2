@@ -102,7 +102,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **A choice is saved as its place in the maker's list,** never as its words. A number, or a yes or no, is saved only where 3.1 allows it. The runtime holds to that, as the storage can't tell.
 - **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
-- **While it's off,** nothing is read or written.
+- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
 
 **The threats it must meet,** as rows for spec 15 (S8):
 
@@ -113,13 +113,16 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | Typed words, names or numbers get in | The file has no place for text, checked on writing and on reading. The rule in 3.1 keeps typed numbers out |
 | It leaves the device | Never in the film's file, an export, "Collect", a study log, the Prompter's data or the diagnostic bundle, with a test for each |
 | It fills the disk or slows play | One small file for each film, and limited writes |
-| Saving goes on after the school turns it off | The policy is checked at each read and write |
+| Saving goes on after the school turns it off, or what was saved stays | The policy is checked at each read and write, and a school's "off" deletes what's there |
 | It outlives the film | Removed with the film when the bin is emptied, and at once by "Start again" |
 
 **Settled by S1, 28 Dec 2026:** saved progress starts again whenever the film's fingerprint differs, not only when it no longer fits.
 
-**To settle:**
-- **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8).
+**Settled by the owner, 28 Dec 2026:**
+- **The DPIA's section on saved progress (D) is approved,** so this section can be built.
+- **A school's "off" also deletes what's already saved.**
+
+**To settle:** whether an "off" in a file that a learner made deletes too, or only stops saving. The owner was asked about a school's (S6, for S8 and D).
 
 ### 3.1 Which variables may be saved (S8's conditions, S6's rule)
 
@@ -205,7 +208,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **To settle:** when it's built, whether **any** test of an answer in something that repeats should count, unless the question is asked again each time round. S1 prefers this simpler rule (28 Dec), so the build starts from it. Working out whether a test can change is the hardest part to get right. S2 looks first for a game worth keeping that needs the finer rule. Two to weigh: "how hard?" asked once, with a bonus for level 3 in every round, and "when the door is clicked: if code = 1234, add 1 to doors".
 
-S2 has run seventeen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those seventeen, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
+S2 has run seventeen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those seventeen, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. The owner approved the DPIA's section on saved progress on 28 Dec 2026, so it can be built.
 
 ## 4. Tracks (27.3, S3)
 
