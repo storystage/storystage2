@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { heardMusic, type SceneLength } from './music.ts';
+import { withSceneCues, withSceneStop } from '@storystage/production';
+import { heardMusic, stopAtEnd, type SceneLength } from './music.ts';
 import { cue, s1, s2, s3, withCues } from './testing.ts';
 
 // Where a scene's music is heard (07-ux 7.7, spec 03 2.3): moved from the studio with its tests,
@@ -84,6 +85,8 @@ describe('heardMusic', () => {
       scene: s1,
       end: 12,
       crossfade: null,
+      stop: null,
+      fadeOut: null,
     });
     const into3 = heardMusic(p, s3, PLAN);
     expect(into3.carried).toMatchObject({ end: 5, crossfade: [4, 5] });
@@ -95,5 +98,79 @@ describe('heardMusic', () => {
     const p = withCues(s2, [cue(0)], withCues(s1, [cue(0, { carriesOn: true })]));
     expect(heardMusic(p, s3, PLAN).carried).toBeNull();
     expect(heardMusic(p, s3, PLAN).cues).toEqual([]);
+  });
+});
+
+describe('"Stop here" (workplan 11.13)', () => {
+  const RUN: SceneLength = { seconds: 12, from: 'run' };
+  const rain = withCues(s1, [cue(0, { loop: true, carriesOn: true })]);
+  const stopped = (at: number, fadeOut = 1, p = rain, scene = s2) =>
+    withSceneStop(p, scene, 'music', { at, fadeOut });
+
+  it('ends what is carried in, with its fade, by a plan and by a run', () => {
+    for (const length of [PLAN, RUN])
+      expect(heardMusic(stopped(4), s2, length)).toMatchObject({
+        carried: { end: 4, fadeOut: [3, 4], stop: { at: 4 }, crossfade: null },
+        idleStop: null,
+      });
+  });
+
+  it('starts a fade longer than there is room for at the scene’s start', () => {
+    expect(heardMusic(stopped(0.4), s2, RUN).carried!.fadeOut).toEqual([0, 0.4]);
+  });
+
+  it('keeps it silent in the scenes after, until another cue starts', () => {
+    expect(heardMusic(stopped(4), s3, RUN).carried).toBeNull();
+    const again = withCues(s2, [cue(6, { carriesOn: true })], stopped(4));
+    expect(heardMusic(again, s3, RUN).carried!.scene).toBe(s2);
+    // Silence between the stop and the scene's own cue, so nothing crossfades.
+    const here = heardMusic(again, s2, RUN);
+    expect([here.carried!.end, here.cues[0]!.crossfadeIn]).toEqual([4, null]);
+  });
+
+  it('counts at the scene’s end when a run ends before it', () => {
+    const p = stopped(30);
+    expect(heardMusic(p, s2, RUN).carried).toMatchObject({ end: 12, fadeOut: [11, 12] });
+    expect(heardMusic(p, s3, RUN).carried).toBeNull();
+    // By a plan, the timeline stretches to show it.
+    expect(heardMusic(p, s2, PLAN).span).toBe(30);
+  });
+
+  it('at 0 fades it out at the end of the scene before, by the stop’s own fade', () => {
+    const p = stopped(0);
+    expect(heardMusic(p, s2, RUN).carried).toMatchObject({ end: 0, fadeOut: null });
+    expect(heardMusic(p, s1, RUN).cues[0]).toMatchObject({ end: 12, fadeOut: [11, 12] });
+    // By a plan, the end isn't known yet.
+    expect(heardMusic(p, s1, PLAN).cues[0]!.fadeOut).toBeNull();
+    expect(stopAtEnd(p, s2)).toBeNull();
+    // One carried right through a scene fades out at that scene's end.
+    expect(heardMusic(stopped(0, 1, rain, s3), s2, RUN).carried!.fadeOut).toEqual([11, 12]);
+  });
+
+  it('leaves alone a cue that ends by itself, or that doesn’t carry on', () => {
+    const short = withCues(s1, [cue(0, { carriesOn: true })]);
+    expect(heardMusic(stopped(0, 1, short), s1, RUN).cues[0]!.fadeOut).toBeNull();
+    const stays = withCues(s1, [cue(0, { loop: true })]);
+    expect(heardMusic(stopped(0, 1, stays), s1, RUN).cues[0]!.fadeOut).toBeNull();
+  });
+
+  it('does nothing, and says why, with nothing carried in or after the scene’s own cue', () => {
+    expect(heardMusic(stopped(4, 1, withCues(s1, [])), s2, RUN).idleStop).toMatchObject({
+      why: 'nothing',
+    });
+    const after = withCues(s2, [cue(2)], stopped(4));
+    expect(heardMusic(after, s2, RUN)).toMatchObject({
+      carried: { stop: null, crossfade: [2, 3] },
+      idleStop: { why: 'after' },
+    });
+  });
+
+  it('is for its own line alone', () => {
+    const both = withSceneCues(rain, s1, 'background', [cue(0, { loop: true, carriesOn: true })]);
+    const p = withSceneStop(both, s2, 'background', { at: 4, fadeOut: 1 });
+    expect(heardMusic(p, s2, RUN).carried!.end).toBe(12);
+    expect(heardMusic(p, s2, RUN, 'background').carried!.end).toBe(4);
+    expect(heardMusic(p, s3, RUN).carried).not.toBeNull();
+    expect(heardMusic(p, s3, RUN, 'background').carried).toBeNull();
   });
 });
