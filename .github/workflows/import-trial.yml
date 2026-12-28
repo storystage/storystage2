@@ -1,0 +1,132 @@
+# Trial only: never merged. Do the released apps import models? (S1's question, 28 Dec 2026)
+name: Import trial
+on:
+  push:
+    branches: [s8/import-trial]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows-public:
+    name: The public 0.1.2 on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Install the public 0.1.2
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.2 -R $env:GITHUB_REPOSITORY -p '*setup.exe' -D dl
+          $exe = (Get-ChildItem dl/*.exe).FullName
+          if ((Get-FileHash $exe).Hash -ne 'E1A79E67EEB27C2B61A5863408EB7A7BD7554CBD01EFAED1801BD70D788B5EE1') { throw 'Not the public file.' }
+          Start-Process $exe -ArgumentList '/S' -Wait
+          $app = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter storystage-desktop.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$app) { throw 'Not installed.' }
+          "STORYSTAGE_APP=$($app.FullName)" >> $env:GITHUB_ENV
+          "OUT=$env:GITHUB_WORKSPACE\out" >> $env:GITHUB_ENV
+      - run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts import.app.ts --retries=0 --reporter=list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-windows-public
+          path: out
+          retention-days: 7
+  windows-fixed:
+    name: The app with S4's fix, on Windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - name: Fetch the bundled speech model and check its pin (spec 05, 5.2)
+        run: node apps/desktop/scripts/fetch-models.mjs
+      - name: Fetch the shipped Backstage and check it against its lock (decision 0062)
+        run: pnpm -w run backstage:fetch
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-cache
+          key: speech-kokoro-${{ hashFiles('packages/speech/scripts/fetch-kokoro-assets.mjs') }}
+      - name: Fetch speak line's engine and check each file (decision 0068)
+        run: pnpm -w run speech:fetch
+      - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
+        run: node apps/desktop/scripts/fetch-whisper.mjs
+      # With the leak scan's test endpoint, so the Prompter talks to tools/fake-claude.
+      - name: Build the test app
+        working-directory: apps/desktop
+        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
+      - run: |
+          export STORYSTAGE_APP="$(cygpath -w "$PWD/apps/desktop/src-tauri/target/debug/storystage-desktop.exe")" OUT="$(cygpath -w "$PWD/out")"
+          pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts import.app.ts --retries=0 --reporter=list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-windows-fixed
+          path: out
+          retention-days: 7
+  android:
+    name: main's Android app (no fix)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: The debug app that Mobile built for main at 06856e51
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          gh run download 52324398649 -R "$GITHUB_REPOSITORY" -n storystage2-android -D "$RUNNER_TEMP/app"
+          find "$RUNNER_TEMP/app" -name '*.aab' -delete
+      # Spike 1.7's emulator (spike-android.yml), with room for the Backstage.
+      - name: Start an Android emulator (x86_64, 4 GB)
+        # Longer than its own waits (5 minutes to appear, 10 to boot), which fail first, saying why.
+        timeout-minutes: 20
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # adb and the emulator aren't on the runner's PATH.
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --licenses > /dev/null
+          "$sdk/sdkmanager" "system-images;android-34;google_apis;x86_64" "emulator" "platform-tools" > /dev/null
+          # The emulator is whatever is latest, so a run broken by a new release, or a full disk, says so.
+          "$sdk/sdkmanager" --list_installed 2>/dev/null | grep -E 'system-images|emulator' || true
+          df -h /
+          emulator -accel-check
+          # avdmanager and the emulator must agree where virtual devices live.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$sdk/avdmanager" create avd -n storystage -k "system-images;android-34;google_apis;x86_64" -p "$ANDROID_AVD_HOME/storystage.avd"
+          mkdir -p "$RUNNER_TEMP/android"
+          nohup emulator -avd storystage -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -accel on -memory 4096 -partition-size 8192 > "$RUNNER_TEMP/android/emulator.log" 2>&1 &
+          # Every wait has a limit: a hung emulator must fail the step, not the whole job.
+          timeout 300 adb wait-for-device || { echo "The emulator never appeared."; tail -50 "$RUNNER_TEMP/android/emulator.log"; exit 1; }
+          booted=""
+          for i in $(seq 1 120); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && booted=yes && break
+            sleep 5
+          done
+          [ -n "$booted" ] || { echo "Android didn't finish booting."; tail -50 "$RUNNER_TEMP/android/emulator.log"; exit 1; }
+          echo "Android $(adb shell getprop ro.build.version.release) booted"
+      - run: |
+          adb install "$(find "$RUNNER_TEMP/app" -name '*universal-debug.apk')"
+          ON=android OUT="$PWD/out" pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts import.app.ts --retries=0 --reporter=list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-android
+          path: out
+          retention-days: 7
