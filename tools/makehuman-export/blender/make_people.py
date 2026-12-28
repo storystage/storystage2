@@ -508,6 +508,67 @@ def lengthen_skirt(outfit, rig, body):
     print(f"lengthened the skirt to {target:.3f}, widened {spread:.2f} times at the hem", flush=True)
 
 
+def drape_skirt(outfit, rig):
+    """A knee-length skirt across both thighs. The middle of the pack's front and back follows the
+    hips and each side follows its own thigh, so sitting down or a high step tore the front open
+    (S3's and S4's pictures, 28 Dec 2026). From the hip joints down, the cloth passes gradually to
+    the thighs, and from one to the other across the middle. The middle of the front follows the
+    hips a little too, so it dips between the knees of somebody sitting. It also stands 2 cm further
+    off the legs, as a raised knee came through it. Returns how high its hem is."""
+    import bmesh
+
+    hip, knee = bone_at(rig, outfit, "thigh_l"), bone_at(rig, outfit, "calf_l")
+    bm = bmesh.new()
+    bm.from_mesh(outfit.data)
+    skirt = [v for v in skirt_piece(bm, bone_z(rig, outfit, "pelvis")) if v.co.z < hip.z]
+    if not skirt:
+        raise RuntimeError("No skirt below the hips")
+    cx = sum(v.co.x for v in skirt) / len(skirt)
+    cy = sum(v.co.y for v in skirt) / len(skirt)
+    out = abs(hip.x - cx)
+    weights = bm.verts.layers.deform.verify()
+    group = {
+        side: (outfit.vertex_groups.get(name) or outfit.vertex_groups.new(name=name)).index
+        for side, name in ((1, "thigh_l"), (-1, "thigh_r"), (0, "pelvis"))
+    }
+    toward = 1 if hip.x > cx else -1
+    for v in skirt:
+        down = smooth((hip.z - v.co.z) / (THIGHS_BY * (hip.z - knee.z)))
+        left = smooth(0.5 + toward * (v.co.x - cx) / (ACROSS * out))
+        # The person faces -y.
+        dip = DIP * smooth(1 - abs(v.co.x - cx) / (0.75 * out)) if v.co.y < cy else 0.0
+        for bone in v[weights].keys():
+            v[weights][bone] *= 1 - down
+        for side, share in ((1, left * (1 - dip)), (-1, (1 - left) * (1 - dip)), (0, dip)):
+            v[weights][group[side]] = v[weights].get(group[side], 0.0) + share * down
+        x, y = v.co.x - cx, v.co.y - cy
+        away = math.hypot(x, y)
+        if away > 1e-6:
+            v.co.x += x / away * STANDS_OFF * down
+            v.co.y += y / away * STANDS_OFF * down
+    hem = min(v.co.z for v in skirt)
+    bm.to_mesh(outfit.data)
+    bm.free()
+    outfit.data.update()
+    print(f"draped the skirt over both thighs: {len(skirt)} vertices", flush=True)
+    return hem
+
+
+# How far down to the knee a short skirt wholly follows the thighs; how wide the middle is that
+# follows both, in hip joints' distances from the middle; how much the middle of the front follows
+# the hips; and how far it stands off the legs, in metres. Chosen from pictures of four adults
+# sitting and walking, 28 Dec 2026.
+THIGHS_BY = 0.3
+ACROSS = 0.8
+DIP = 0.36
+STANDS_OFF = 0.022
+
+
+def smooth(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
 def blend_weights(bm, weights, below, rounds=8):
     """Spread each skin weight over its neighbours, below a height. Each side of the skirt followed
     its own leg and nothing lay between, so a stride tore the back into a flap (the sisters' trial,
@@ -617,22 +678,19 @@ def main_bones(body, rig, bm):
     return {v: bone(v) for v in bm.verts}
 
 
-def hide_legs(body, rig):
-    """Under a skirt to the ankle nobody sees the legs, and a young body's came through it, standing
-    and mid-stride (the sisters' trials, 23 Dec 2026), so they're left out, as MakeHuman leaves out
-    what other clothes hide. The last of the shin stays, for a hem that lifts as they walk. The
-    skirt keeps its shape: it's skinned to the same bones."""
+def hide_legs(body, rig, down_to):
+    """Under a skirt nobody sees the legs, and a young body's came through it, standing and
+    mid-stride (the sisters' trials, 23 Dec 2026), so they're left out down to a height, as MakeHuman
+    leaves out what other clothes hide. The skirt keeps its shape: it's skinned to the same bones."""
     import bmesh
 
     bm = bmesh.new()
     bm.from_mesh(body.data)
     bone = main_bones(body, rig, bm)
-    ankle, knee = bone_z(rig, body, "foot_l"), bone_z(rig, body, "calf_l")
-    shin = ankle + 0.24 * (knee - ankle)
     hidden = [
         f
         for f in bm.faces
-        if all(bone[v].startswith(("thigh", "calf")) and v.co.z > shin for v in f.verts)
+        if all(bone[v].startswith(("thigh", "calf")) and v.co.z > down_to for v in f.verts)
     ]
     if not hidden:
         raise RuntimeError("No legs found under the skirt")
@@ -1196,7 +1254,11 @@ def make_person(info, models):
         if extra.get("longSkirt"):
             lengthen_skirt(outfit, rig, basemesh)
             close_slit(outfit, rig)
-            hide_legs(basemesh, rig)
+            # The last of the shin stays, for a hem that lifts as they walk.
+            ankle, knee = bone_z(rig, basemesh, "foot_l"), bone_z(rig, basemesh, "calf_l")
+            hide_legs(basemesh, rig, ankle + 0.24 * (knee - ankle))
+        else:
+            hide_legs(basemesh, rig, drape_skirt(outfit, rig) + 0.03)
     if extra.get("underTop"):
         add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):
