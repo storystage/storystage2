@@ -297,9 +297,27 @@ export interface Frame {
   readonly plan?: FramePlan;
 }
 
-/** The kinds of plan step (spec 04 section 6.2; `repeat`, section 6.8 and format 1.8.0). */
-export const PLAN_STEP_KINDS = ['do', 'add', 'change', 'when', 'stage', 'repeat'] as const;
+/**
+ * The kinds of plan step (spec 04 section 6.2; `repeat`, section 6.8 and format 1.8.0; `if`,
+ * `otherwise`, `variable` and `set`, section 6.13 and format 1.21.0). These are the kinds a frame
+ * can keep. The Prompter has its own list of the ones Claude is offered.
+ */
+export const PLAN_STEP_KINDS = [
+  'do',
+  'add',
+  'change',
+  'when',
+  'stage',
+  'repeat',
+  'if',
+  'otherwise',
+  'variable',
+  'set',
+] as const;
 export type PlanStepKind = (typeof PLAN_STEP_KINDS)[number];
+
+/** The kinds that hold the steps right after them, as their blocks hold blocks. */
+export const HOLDING_STEP_KINDS: readonly PlanStepKind[] = ['repeat', 'if', 'otherwise'];
 
 /**
  * One step of a plan (spec 04 section 6.2, S7's): its 12 plain fields (`holds`, format 1.8.0).
@@ -325,8 +343,9 @@ export interface PlanStep {
   /** Times to run; 1 for once. For a `repeat` step, how many times the steps it holds run, from 2. */
   readonly repeat: number;
   /**
-   * For a `repeat` step (format 1.8.0, spec 04 section 6.8), how many of the steps right after it
-   * it repeats, from 1, as a count block holds the blocks under it; 0 on every other step.
+   * For a step that holds others (`HOLDING_STEP_KINDS`), how many of the steps right after it are
+   * inside it, from 1, as a count or an "if" block holds the blocks under it; 0 on every other
+   * step (`repeat`, format 1.8.0; `if` and `otherwise`, 1.21.0).
    */
   readonly holds: number;
   /** One sentence. */
