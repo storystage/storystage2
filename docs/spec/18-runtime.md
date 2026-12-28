@@ -77,12 +77,14 @@ Listeners are those of the scene's type (`02-story-api.md` section 6). Their `ar
 - **`heldKeyPolicy`.** The browser repeats a held key, so the stage sends `key` again and again, then `keyRelease`. A key's first `key` since its release is a press, and the rest are repeats. `fireMultiple` (the default) fires on the press and every repeat, `fireOnceOnPress` on the press only, and `fireOnceOnRelease` on the release only. Each key is followed separately.
 - **`multipleEventPolicy`:** `ignore` drops a firing while the last run is going, `enqueue` runs it afterwards, and `combine` runs it at once alongside.
 - **`collisionStart`, `collisionEnd`, `proximityEnter` and `proximityExit`** match their sets either way round, and hand over `a` from `setA` and `b` from `setB`. A proximity listener fires only for the stage events at its own `distance`.
+- **`droppedOn`** (spec 23, section 9) hands over `object`, what the viewer let go of, and `target`, what it's on. The stage lists everything it's on, in order. The first of those that any `droppedOn` names with that object counts, and every listener naming those two fires. It's never matched the other way round. The stage's `drag` fires nothing: the player uses it, as a sign that the viewer took part.
 - **`viewEnter` and `viewExit`** fire for an object in their `set`, handing it over as `model` (decision 0051).
 
-**What the stage watches.** Proximity and view tests cost something on every frame, so the stage tests only what it's told (`Stage.watch`). As the run starts, once the listeners' arguments are read, the worker sends `watch`, before any commands:
+**What the stage watches.** Proximity and view tests cost something on every frame, and only listed objects can be moved by the viewer, so the stage does only what it's told (`Stage.watch`). As the run starts, once the listeners' arguments are read, the worker sends `watch`, before any commands:
 
 - one proximity watch (`a`, `b`, `distance`) for each `proximityEnter` or `proximityExit` listener;
-- one view watch (`objects`) for each `viewEnter` or `viewExit` listener.
+- one view watch (`objects`) for each `viewEnter` or `viewExit` listener;
+- one `viewerMove` watch (`objects`) for each `letViewerMove` listener, which does nothing else: the stage does the moving (spec 23).
 
 It's sent even when it's empty, so the main thread can always hand it on. A distance below zero, or a set that isn't a list of objects, is a `bad_value` fault at the listener. Collisions need no watch.
 
