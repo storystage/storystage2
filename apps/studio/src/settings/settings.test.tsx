@@ -534,6 +534,17 @@ describe('films StoryStage can’t open', () => {
   });
 });
 
+/** A device with these films from before the class list, and one pupil since. */
+async function memoryDevice(names: readonly string[]) {
+  const classes = memoryClassFolders();
+  const device = await classes.openDevice();
+  for (const name of names)
+    await new ProductionSaver(device, { key: null }).save(titled(name), NO_FILES, 'asked');
+  await classes.close();
+  await classes.addPupil('Sam');
+  return classes;
+}
+
 describe('films kept from before the class list (07-ux 9.4)', () => {
   it('lists the device’s films once the class has names, and moves them to a pupil', async () => {
     const classes = memoryClassFolders();
@@ -555,6 +566,33 @@ describe('films kept from before the class list (07-ux 9.4)', () => {
       screen.queryByRole('region', { name: 'Films kept from before the class list' }),
     ).toBeNull();
     expect((await (await classes.folder(sam.id)).list()).map((i) => i.name)).toEqual(['Owl Night']);
+  });
+
+  it('says first that a saved place goes too, only when there is one or it can’t tell', async () => {
+    const CLEARS = /^This also clears the saved place/;
+    const classes = await memoryDevice(['Owl Night']);
+    const shown = async (folders: ClassFolders) => {
+      const view = render(<ClassSetup host={hostWith(folders)} />);
+      const move = await screen.findByRole('button', { name: 'Move these films to…' });
+      // Not before it's known.
+      await waitFor(() => expect(move).toHaveProperty('disabled', false));
+      const said = screen.queryByText(CLEARS)?.textContent ?? null;
+      view.unmount();
+      return said;
+    };
+    expect(await shown(classes)).toBeNull();
+    const one = 'This also clears the saved place in this film, whoever it belongs to.';
+    const has = (deviceFilmsHaveProgress: () => Promise<boolean>) => ({
+      ...classes,
+      deviceFilmsHaveProgress,
+    });
+    expect(await shown(has(() => Promise.resolve(true)))).toBe(one);
+    expect(await shown(has(() => Promise.reject(new Error('locked'))))).toBe(one);
+
+    const again = await memoryDevice(['Owl Night', 'Kite']);
+    expect(await shown({ ...again, deviceFilmsHaveProgress: () => Promise.resolve(true) })).toBe(
+      'This also clears the saved places in these films, whoever they belong to.',
+    );
   });
 
   it('leaves them while the device’s folder is open in the studio', async () => {
