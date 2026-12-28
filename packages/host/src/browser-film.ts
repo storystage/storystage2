@@ -68,6 +68,16 @@ function checked(captions: readonly FilmFile[]): Map<string, Uint8Array> {
   return files;
 }
 
+/**
+ * Once the export has started nobody is being asked anything, so permission taken away part-way
+ * isn't `cancelled`, as it is in a dialog. Nor is anything here `locked`: the files are new, and a
+ * stream that has failed can't be used again.
+ */
+function lost(error: unknown): FileError {
+  const { code } = asFileError(error);
+  return new FileError(code === 'cancelled' || code === 'locked' ? 'unreadable' : code);
+}
+
 /** `limit` stands in for `FILM_DISK_LIMIT` in tests only. */
 export async function browserFilm(
   folder: FilmFolderHandle,
@@ -75,77 +85,85 @@ export async function browserFilm(
   limit = FILM_DISK_LIMIT,
 ): Promise<FilmWriter> {
   const stem = await freeName(folder, safeFileName(name));
-  /** Every file here is ours: none was there before. */
-  const made: string[] = [];
-  const create = async (file: string) => {
-    const handle = await folder.getFileHandle(file, { create: true });
-    made.push(file);
-    return handle.createWritable();
-  };
-  const takeAway = async () => {
-    for (const file of made.splice(0)) await folder.removeEntry(file).catch(() => undefined);
-  };
+  const film = `${stem}.mp4`;
+  const remove = (file: string) => folder.removeEntry(file).catch(() => undefined);
 
+  const handle = await folder.getFileHandle(film, { create: true });
   let video: FilmStream;
   try {
-    video = await create(`${stem}.mp4`);
+    video = await handle.createWritable();
   } catch (error) {
-    await takeAway();
+    await remove(film);
     throw error;
   }
   let end = 0;
-  let inPlace = false;
-  let done = false;
+  /** `over` once a stream has failed, or `discard` has taken the film away. */
+  let state: 'writing' | 'inPlace' | 'over' = 'writing';
+  /** The caption files that are whole. */
+  const saved = new Set<string>();
 
-  const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
+  /** Anything that fails on the film's own stream ends it. */
+  const onFilm = async (work: () => Promise<void>) => {
+    if (state !== 'writing') throw new FileError('invalid');
     try {
-      return await work();
+      await work();
     } catch (error) {
-      throw asFileError(error);
+      state = 'over';
+      throw lost(error);
+    }
+  };
+
+  /** Written unless something of that name has turned up in the folder since the film started. */
+  const saveCaption = async (file: string, bytes: Uint8Array): Promise<boolean> => {
+    if (saved.has(file)) return true;
+    let made = false;
+    try {
+      if (await isThere(folder, file)) return false;
+      const caption = await folder.getFileHandle(file, { create: true });
+      made = true;
+      const stream = await caption.createWritable();
+      try {
+        await stream.write({ type: 'write', position: 0, data: bytes });
+        await stream.close();
+      } catch (error) {
+        await stream.abort().catch(() => undefined);
+        throw error;
+      }
+      saved.add(file);
+      return true;
+    } catch {
+      if (made) await remove(file);
+      return false;
     }
   };
 
   return {
     free: null,
 
-    write: (at, bytes) =>
-      guarded(async () => {
-        if (inPlace || !Number.isSafeInteger(at) || at < 0 || at > end)
-          throw new FileError('invalid');
-        if (bytes.length > FILM_WRITE_LIMIT) throw new FileError('invalid');
-        if (at + bytes.length > limit) throw new FileError('too_big');
-        await video.write({ type: 'write', position: at, data: bytes });
-        end = Math.max(end, at + bytes.length);
-      }),
+    async write(at, bytes) {
+      if (state !== 'writing' || !Number.isSafeInteger(at) || at < 0 || at > end)
+        throw new FileError('invalid');
+      if (bytes.length > FILM_WRITE_LIMIT) throw new FileError('invalid');
+      if (at + bytes.length > limit) throw new FileError('too_big');
+      await onFilm(() => video.write({ type: 'write', position: at, data: bytes }));
+      end = Math.max(end, at + bytes.length);
+    },
 
-    finish: (captions) =>
-      guarded(async () => {
-        if (done) return stem;
-        const files = checked(captions);
-        if (!inPlace) await video.close();
-        // Tried again after a caption failed, the film itself is already there.
-        inPlace = true;
-        for (const [extension, bytes] of files) {
-          const file = `${stem}.${extension}`;
-          if (made.includes(file)) await folder.removeEntry(file).catch(() => undefined);
-          const caption = await create(file);
-          try {
-            await caption.write({ type: 'write', position: 0, data: bytes });
-            await caption.close();
-          } catch (error) {
-            await caption.abort().catch(() => undefined);
-            throw error;
-          }
-        }
-        done = true;
-        return stem;
-      }),
+    async finish(captions) {
+      const files = checked(captions);
+      if (state !== 'inPlace') await onFilm(() => video.close());
+      state = 'inPlace';
+      let all = true;
+      for (const [extension, bytes] of files)
+        all = (await saveCaption(`${stem}.${extension}`, bytes)) && all;
+      return { name: stem, captions: all };
+    },
 
-    discard: async () => {
-      if (done) return;
-      done = true;
-      if (!inPlace) await video.abort().catch(() => undefined);
-      await takeAway();
+    async discard() {
+      if (state === 'inPlace') return;
+      state = 'over';
+      await video.abort().catch(() => undefined);
+      await remove(film);
     },
   };
 }

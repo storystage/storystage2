@@ -6,7 +6,10 @@ import { FILM_WRITE_LIMIT, type FilmFile } from './files.ts';
 const bytes = (text: string) => new TextEncoder().encode(text);
 const domError = (name: string) => Object.assign(new Error(name), { name });
 
-/** A picked folder over `files`, as Chrome's: a stream's file changes only when it's closed. */
+/**
+ * A picked folder over `files`, as Chrome's: a stream's file changes only when it's closed, and a
+ * stream that has failed fails the same way ever after.
+ */
 function folder(files: Record<string, string> = {}) {
   /** Fails the next call of this kind on this file. */
   const fails = new Map<string, string>();
@@ -27,16 +30,27 @@ function folder(files: Record<string, string> = {}) {
         async createWritable() {
           fail(`open ${name}`);
           let data = new Uint8Array();
+          let broken: unknown;
+          const step = (what: string) => {
+            if (broken) throw broken;
+            try {
+              fail(`${what} ${name}`);
+            } catch (error) {
+              broken = error;
+              throw error;
+            }
+          };
           return {
             async write({ position, data: piece }) {
-              fail(`write ${name}`);
+              step('write');
               const grown = new Uint8Array(Math.max(data.length, position + piece.length));
               grown.set(data);
               grown.set(piece, position);
               data = grown;
             },
             async close() {
-              fail(`close ${name}`);
+              step('close');
+              broken = new TypeError('closed');
               files[name] = new TextDecoder().decode(data);
             },
             async abort() {
@@ -67,7 +81,7 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     await film.write(4, bytes('pictures'));
     await film.write(0, bytes('size'));
     expect(files).toEqual({ 'Our film.mp4': '' });
-    expect(await film.finish(captions)).toBe('Our film');
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: true });
     expect(files).toEqual({
       'Our film.mp4': 'sizepictures',
       'Our film.vtt': 'WEBVTT',
@@ -82,7 +96,7 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     const { handle, files } = folder({ ...theirs });
     const film = await browserFilm(handle, 'Our film');
     await film.write(0, bytes('new'));
-    expect(await film.finish(captions)).toBe('Our film (3)');
+    expect(await film.finish(captions)).toEqual({ name: 'Our film (3)', captions: true });
     expect(files).toMatchObject({ ...theirs, 'Our film (3).mp4': 'new' });
   });
 
@@ -108,16 +122,52 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     expect(aborted).toEqual(['Our film.mp4']);
   });
 
-  it('finishes the captions when it’s asked again, and keeps the film meanwhile', async () => {
+  it('says when the film is saved and its captions aren’t, and tries those alone again', async () => {
     const { handle, files, fails } = folder();
     const film = await browserFilm(handle, 'Our film');
     await film.write(0, bytes('abc'));
-    fails.set('close Our film.srt', 'NoModificationAllowedError');
-    await expect(film.finish(captions)).rejects.toMatchObject({ code: 'locked' });
-    expect(files['Our film.mp4']).toBe('abc');
-    expect(await film.finish(captions)).toBe('Our film');
-    expect(files['Our film.srt']).toBe('1');
+    fails.set('close Our film.srt', 'QuotaExceededError');
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: false });
+    expect(files).toEqual({ 'Our film.mp4': 'abc', 'Our film.vtt': 'WEBVTT' });
+    // The film is whole, so nothing takes it away now.
+    await film.discard();
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: true });
+    expect(files).toEqual({ 'Our film.mp4': 'abc', 'Our film.vtt': 'WEBVTT', 'Our film.srt': '1' });
     await expect(film.write(3, bytes('x'))).rejects.toMatchObject({ code: 'invalid' });
+  });
+
+  it('never replaces captions that turned up during the export', async () => {
+    const { handle, files } = folder();
+    const film = await browserFilm(handle, 'Our film');
+    files['Our film.srt'] = 'theirs';
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: false });
+    expect(files).toMatchObject({ 'Our film.srt': 'theirs', 'Our film.vtt': 'WEBVTT' });
+  });
+
+  it.each([
+    ['write', 'QuotaExceededError', 'full'],
+    ['write', 'NotAllowedError', 'unreadable'],
+    ['close', 'NoModificationAllowedError', 'unreadable'],
+    ['close', 'AbortError', 'unreadable'],
+  ])('ends the film when its %s fails with %s', async (step, name, code) => {
+    const { handle, files, fails } = folder();
+    const film = await browserFilm(handle, 'Our film');
+    fails.set(`${step} Our film.mp4`, name);
+    const first = step === 'write' ? film.write(0, bytes('abc')) : film.finish(captions);
+    await expect(first).rejects.toMatchObject({ code });
+    await expect(film.write(0, bytes('abc'))).rejects.toMatchObject({ code: 'invalid' });
+    await expect(film.finish(captions)).rejects.toMatchObject({ code: 'invalid' });
+    await film.discard();
+    expect(files).toEqual({});
+  });
+
+  it('isn’t finished once it’s been taken away', async () => {
+    const { handle, files } = folder();
+    const film = await browserFilm(handle, 'Our film');
+    await film.write(0, bytes('abc'));
+    await film.discard();
+    await expect(film.finish(captions)).rejects.toMatchObject({ code: 'invalid' });
+    expect(files).toEqual({});
   });
 
   it('takes only captions, each once', async () => {
@@ -125,7 +175,7 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     const [vtt] = captions;
     for (const wrong of [[vtt!, vtt!], [{ file: 'a.mp4', bytes: bytes('x') }]])
       await expect(film.finish(wrong)).rejects.toMatchObject({ code: 'invalid' });
-    expect(await film.finish([])).toBe('Our film');
+    expect(await film.finish([])).toEqual({ name: 'Our film', captions: true });
   });
 
   it('leaves nothing behind when it can’t start', async () => {

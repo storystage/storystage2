@@ -404,6 +404,14 @@ export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
 /** The most bytes in one `FilmWriter.write`. */
 export const FILM_WRITE_LIMIT = 8 * 1024 * 1024;
 
+/** What `FilmWriter.finish` saved. */
+export interface FinishedFilm {
+  /** The name used, without an extension. */
+  readonly name: string;
+  /** Whether every caption file asked for is beside the film. */
+  readonly captions: boolean;
+}
+
 /**
  * An exported film on its way to the disk as it's made (11.11), so a long one is never held in
  * memory. Until `finish` has worked there's no whole film: only a part-file, which `discard` takes
@@ -416,16 +424,20 @@ export interface FilmWriter {
   /**
    * Writes a piece at `at`, one at a time. It may go back over what's written, as an MP4's first
    * bytes are filled in last, but never leaves a gap: past the end, or a piece over
-   * `FILM_WRITE_LIMIT`, is `invalid`. Past `FILM_DISK_LIMIT` is `too_big`.
+   * `FILM_WRITE_LIMIT`, is `invalid`. Past `FILM_DISK_LIMIT` is `too_big`. Those write nothing, and
+   * the film can go on. After any other failure it can't: only `discard` is left.
    */
   write(at: number, bytes: Uint8Array): Promise<void>;
   /**
-   * Puts the film in its place, with its captions (`.vtt`, `.srt`) beside it under the same name,
-   * and gives the name used, without an extension. If it fails, `locked` say, because the old film
-   * is open in a player, the part-file is still there: call it again.
+   * Puts the film in its place, with its captions (`.vtt`, `.srt`) beside it under the same name.
+   * It throws only if the film isn't there. `locked` can be asked again, once the player that has
+   * the old film open is closed; after any other code but `invalid`, only `discard` is left.
+   *
+   * If the film is there but not all its captions, `captions` is `false`, and asking again tries
+   * those alone.
    */
-  finish(captions: readonly FilmFile[]): Promise<string>;
-  /** Takes away what was written. After a `finish` that worked, it does nothing. */
+  finish(captions: readonly FilmFile[]): Promise<FinishedFilm>;
+  /** Takes away what was written. Once the film is in its place, it does nothing. */
   discard(): Promise<void>;
 }
 
