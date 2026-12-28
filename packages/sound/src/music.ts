@@ -134,7 +134,9 @@ export function heardMusic(
   const kept = own ? stopOf(own, line) : null;
   // By the cues as they're placed, heard in this run or not, so a short run doesn't change it.
   const stop = carried && kept && kept.at <= (music[0]?.start ?? Infinity) ? kept : null;
-  const span = Math.max(1, sceneEnd, stop?.at ?? 0, ...music.map((c) => c.start + partOf(c)));
+  // A stop after a run's end counts at the end. A plan's end isn't known, so it's shown there.
+  const stopAt = run ? 0 : (stop?.at ?? 0);
+  const span = Math.max(1, sceneEnd, stopAt, ...music.map((c) => c.start + partOf(c)));
   const last = run ? sceneEnd : span;
   const endStop = stopAtEnd(p, scene, line);
   const heard = (c: MusicCue | undefined) => c !== undefined && (!run || c.start < sceneEnd);

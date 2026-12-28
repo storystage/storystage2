@@ -134,6 +134,8 @@ describe('"Stop here" (workplan 11.13)', () => {
     expect(heardMusic(p, s3, RUN).carried).toBeNull();
     // By a plan, the timeline stretches to show it.
     expect(heardMusic(p, s2, PLAN).span).toBe(30);
+    // The timeline is no longer for it, and the time it was given is kept.
+    expect(heardMusic(p, s2, RUN)).toMatchObject({ span: 12, carried: { stop: { at: 30 } } });
   });
 
   it('at 0 fades it out at the end of the scene before, by the stop’s own fade', () => {
