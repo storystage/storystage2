@@ -11,7 +11,14 @@ import {
 } from '@storystage/production';
 import type { Micros } from '@storystage/story-api';
 import { Button, Icon, NeutralNote } from '@storystage/ui';
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   Button as AriaButton,
   GridList,
@@ -226,7 +233,7 @@ export function RoughCut(props: RoughCutProps) {
 
           {/* Always there, so a screen reader hears it when it's filled. */}
           <div role="status">
-            {voices && <NeutralNote>{words.t('roughCut.makingVoices')}</NeutralNote>}
+            {voices && <MakingVoices left={voices.of - voices.made} />}
             {props.waiting && scene && <NeutralNote>{words.t(waitingFor(p, scene))}</NeutralNote>}
           </div>
           {voices && (
@@ -329,6 +336,19 @@ export function RoughCut(props: RoughCutProps) {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The note while speak lines are made (D's words, 28 Dec 2026). With only a line or two `left` as
+ * it first shows, it doesn't speak of minutes. It keeps its words, so they're read out once.
+ */
+function MakingVoices({ left }: { readonly left: number }) {
+  const [soon] = useState(left <= 2);
+  return (
+    <NeutralNote>
+      {words.t(soon ? 'roughCut.makingLastVoices' : 'roughCut.makingVoices')}
+    </NeutralNote>
   );
 }
 

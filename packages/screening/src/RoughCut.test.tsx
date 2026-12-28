@@ -72,9 +72,17 @@ describe('RoughCut', () => {
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(onPlayPause).toHaveBeenCalledOnce();
-    expect(screen.getByText(/^Getting your characters’ voices ready/)).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      'Getting your characters’ voices ready. This can take a few minutes the first time. The film will start by itself.',
+    );
     const bar = screen.getByRole('progressbar', { name: 'Voices ready' });
     expect(bar.getAttribute('aria-valuetext')).toBe('3 of 13');
+    cleanup();
+    // With only a line or two left, it doesn't speak of minutes.
+    setup({ starting: { voices: { made: 11, of: 13 } } });
+    expect(screen.getByRole('status').textContent).toBe(
+      'Getting your characters’ voices ready. The film will start by itself.',
+    );
     cleanup();
     // Anything shorter needs no words.
     setup({ starting: { voices: null } });
