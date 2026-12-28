@@ -22,6 +22,7 @@ import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic.js';
 import {
   jointsOf,
   mapSkeleton,
+  normalizeBoneName,
   skeletonOf,
   vrmBoneTable,
   type BackstageItem,
@@ -54,6 +55,7 @@ import {
   type FaceShift,
   type FaceTexture,
 } from './faces.ts';
+import { ModelRods } from './rods.ts';
 import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
@@ -190,7 +192,7 @@ export class ModelLibrary {
         },
       };
       const container = await LoadAssetContainerAsync(file.url, this.scene, options);
-      return { file, container, json, table };
+      return { file, container, json, table, rods: new Map() };
     } catch {
       throw noModel(id);
     }
@@ -220,7 +222,7 @@ export class ModelLibrary {
   private setUp(
     object: ObjectId,
     cls: StoryClass,
-    { file, json, table }: LoadedModel,
+    { file, json, table, rods: known }: LoadedModel,
     copy: InstantiatedEntries,
     root: TransformNode,
   ): PlacedModel {
@@ -245,11 +247,14 @@ export class ModelLibrary {
         return [joint, { x, y, z }] as const;
       }),
     );
+    const rods = known.get(cls) ?? new ModelRods(root, meshes, joints, box);
+    known.set(cls, rods);
     const view = new ObjectView({
       root,
       meshes,
       box,
       paintable,
+      rods,
       mainLightness: modelLightness(meshes),
       joints,
       animations: copy.animationGroups,
@@ -282,6 +287,7 @@ export class ModelLibrary {
         box,
         jointPlaces,
         jointTurns: view.restTurns,
+        rods: () => rods.rods(),
         clips,
         ...(gaits ? { gaits } : {}),
         ...(ownWalk ? { ownWalk: { walk: ownWalk, run: ownRun } } : {}),
@@ -623,6 +629,8 @@ interface LoadedModel {
   readonly container: AssetContainer;
   readonly json: GltfJson;
   readonly table: BoneTable;
+  /** Its rods for each class it's been placed as, shared by its copies (`rods.ts`). */
+  readonly rods: Map<StoryClass, ModelRods>;
 }
 
 export interface PlacedModel {
@@ -740,11 +748,10 @@ function jointNodes(
   root: TransformNode,
   cls: StoryClass,
   listed: BackstageItem['joints'],
-  { bones, madeAs }: BoneTable,
+  { bones: table, madeAs }: BoneTable,
 ): ReadonlyMap<JointName, TransformNode> {
-  const nodes = new Map<string, TransformNode>();
-  for (const node of root.getDescendants(false))
-    if (node instanceof TransformNode) nodes.set(node.name, node);
+  const all = root.getDescendants(false).filter((n) => n instanceof TransformNode);
+  const nodes = new Map<string, TransformNode>(all.map((node) => [node.name, node]));
   const out = new Map<JointName, TransformNode>();
   const used = new Set<TransformNode>();
   const take = (joint: string, node: TransformNode | undefined) => {
@@ -754,14 +761,23 @@ function jointNodes(
   };
   const skeleton = skeletonOf(cls);
   if (skeleton) {
-    for (const { id } of jointsOf(skeleton)) if (bones.has(id)) take(id, nodes.get(id));
-    const made = new Map([...nodes].map(([name, node]) => [madeAs.get(name) ?? name, node]));
+    for (const { id } of jointsOf(skeleton)) if (table.has(id)) take(id, nodes.get(id));
+    // A bone the skin follows wins over anything else of its name, capitals aside: the horse has a
+    // bone `tail` and a mesh `Tail`, and turning a skinned mesh does nothing (issue 1441).
+    const bones = new Set<TransformNode | null>();
+    for (const { skeleton: skin } of root.getChildMeshes())
+      for (const bone of skin?.bones ?? []) bones.add(bone.getTransformNode());
+    const taken = new Set(all.filter((n) => bones.has(n)).map((n) => normalizeBoneName(n.name)));
+    const named = new Map<string, TransformNode>();
+    for (const node of all)
+      if (bones.has(node) || !taken.has(normalizeBoneName(node.name))) named.set(node.name, node);
+    const made = new Map([...named].map(([name, node]) => [madeAs.get(name) ?? name, node]));
     for (const [joint, bone] of Object.entries(mapSkeleton([...made.keys()], skeleton).bones))
       take(joint, made.get(bone));
     // Only what the manifest lists: renamed, Seed-san's hair mesh would pass for a hair joint.
     if (madeAs.size > 0 && listed !== 'prop-only')
-      for (const [joint, bone] of Object.entries(mapSkeleton([...nodes.keys()], skeleton).bones))
-        if ((listed as readonly string[]).includes(joint)) take(joint, nodes.get(bone));
+      for (const [joint, bone] of Object.entries(mapSkeleton([...named.keys()], skeleton).bones))
+        if ((listed as readonly string[]).includes(joint)) take(joint, named.get(bone));
   }
   // A prop's moving parts are its own joints, under their own names.
   if (listed !== 'prop-only') for (const joint of listed) take(joint, nodes.get(joint));

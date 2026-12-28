@@ -12,7 +12,7 @@
 export type { SketchMaterial, SketchMesh, SketchNode, SketchSurface } from './mesh.ts';
 export { renderSketch, viewOf } from './render.ts';
 export type { Sketch, SketchMetrics, SketchOptions, View } from './render.ts';
-export { POSES, POSE_TARGETS, canPose, poseMesh } from './pose.ts';
+export { POSES, POSE_TARGETS, canPose, headStart, poseMesh } from './pose.ts';
 export type { Pose } from './pose.ts';
 export { meshFromDocument, meshFromGlb } from './gltf.ts';
 export { meshFromModel, readModel } from './vrm.ts';

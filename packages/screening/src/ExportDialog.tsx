@@ -1,4 +1,5 @@
 import {
+  BYLINE_MAX,
   creditsLength,
   estimateBytes,
   fitsResolution,
@@ -203,6 +204,7 @@ export function ExportDialog(props: ExportDialogProps) {
           label={words.t('export.byline')}
           placeholder={words.t('export.bylinePlaceholder')}
           value={byline}
+          maxLength={BYLINE_MAX}
           onChange={setByline}
           isDisabled={running || !titleCard}
         />

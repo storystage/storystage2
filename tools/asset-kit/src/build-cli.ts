@@ -7,6 +7,7 @@ import { buildKit, filesIn, packKit, pluginProblems } from './build.ts';
 const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const lock = JSON.parse(readFileSync(root('backstage.lock.json'), 'utf8')) as {
+  repository: string;
   commit: string;
   manifestSha256: string;
 };
@@ -19,7 +20,11 @@ if (sha256 !== lock.manifestSha256) {
 }
 rmSync(dist, { recursive: true, force: true });
 const folder = `${dist}/storystage-asset-kit`;
-const built = await buildKit(folder, { folder: root('.backstage'), commit: lock.commit });
+const built = await buildKit(folder, {
+  folder: root('.backstage'),
+  commit: lock.commit,
+  repository: lock.repository,
+});
 const problems = pluginProblems(folder);
 if (problems.length) {
   console.error(problems.join('\n'));

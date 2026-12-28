@@ -61,7 +61,7 @@ export interface ArchiveProblem {
 
 const MESSAGES: Readonly<Record<ArchiveProblemCode, string>> = {
   tooBig: 'This file is too big to open.',
-  notAnArchive: "This isn't a file StoryStage can open.",
+  notAnArchive: 'This isn’t a file StoryStage can open.',
   unsupported: 'This file was packed in a way StoryStage can’t open.',
   encrypted: 'This file is locked with a password, so StoryStage can’t open it.',
   tooManyEntries: 'This file has too many parts to open.',

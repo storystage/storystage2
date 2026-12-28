@@ -24,10 +24,12 @@ const TERRAIN = Array.from({ length: 13 }, (_, i) =>
 const TEAPOT = alice('Teapot', 'Prop/Teapot', 'DEFAULT');
 
 async function opened(canAdd = true) {
+  const FILM = {};
   const onUse = vi.fn<(item: BackstageItem) => void>();
-  const rail = (catalogue: readonly BackstageItem[]) => (
+  const rail = (catalogue: readonly BackstageItem[], film: object = FILM) => (
     <ThemeRoot theme="dark">
       <BackstageRail
+        film={film}
         catalogue={catalogue}
         thumbnail={(id) => `/${id}.webp`}
         onUse={onUse}
@@ -38,9 +40,48 @@ async function opened(canAdd = true) {
   const { rerender } = render(rail([...DRAGON, ...TERRAIN, TEAPOT]));
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Props' }));
-  const show = (catalogue: readonly BackstageItem[]) => rerender(rail(catalogue));
+  const show = (catalogue: readonly BackstageItem[], film?: object) =>
+    rerender(rail(catalogue, film));
   return { onUse, user, show, list: screen.getByRole('grid', { name: 'Props' }) };
 }
+
+describe('the picture of a model the class imported', () => {
+  const row = () => screen.getByRole('row', { name: 'Teapot' });
+  const railOf = (readThumbnail: (id: BackstageItem['id']) => Promise<string | null>) => (
+    <ThemeRoot theme="dark">
+      <BackstageRail
+        film={{}}
+        catalogue={[TEAPOT]}
+        thumbnail={() => null}
+        readThumbnail={readThumbnail}
+        onUse={() => {}}
+        canAdd
+      />
+    </ThemeRoot>
+  );
+
+  it('is read as its card is shown, and an icon stands in until then', async () => {
+    let arrive: (url: string | null) => void = () => {};
+    const read = vi.fn(() => new Promise<string | null>((resolve) => (arrive = resolve)));
+    render(railOf(read));
+    expect(read).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Props' }));
+    expect(read.mock.calls).toEqual([[TEAPOT.id]]);
+    expect(row().querySelector('img')).toBeNull();
+    arrive('blob:teapot');
+    await waitFor(() =>
+      expect(row().querySelector('img')?.getAttribute('src')).toBe('blob:teapot'),
+    );
+  });
+
+  it('stays an icon if it can’t be read', async () => {
+    render(railOf(async () => null));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Props' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(row().querySelector('img')).toBeNull();
+    expect(row().querySelector('.pr-backstage-thumb svg')).not.toBeNull();
+  });
+});
 
 describe('a model’s looks (0096)', () => {
   it('shows each model once, and Looks only where there’s a choice', async () => {
@@ -76,7 +117,55 @@ describe('a model’s looks (0096)', () => {
     await user.click(rows[1]!);
     expect(onUse.mock.calls).toEqual([[DRAGON[1]]]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Dragon'));
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Dragon, green'),
+    );
+  });
+
+  it('shows the look picked last on the card, which Add then adds, for this film', async () => {
+    const { list, onUse, user, show } = await opened();
+    const picture = (row: number) =>
+      within(list).getAllByRole('row')[row]!.querySelector('img')?.getAttribute('src');
+    const pick = async (look: string) => {
+      await user.click(within(list).getByRole('button', { name: '3 looks for Dragon' }));
+      const looks = screen.getByRole('dialog', { name: 'Dragon: 3 looks' });
+      await user.click(
+        within(looks).getByRole('row', { name: `Add Dragon, ${look} to the scene` }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    expect(picture(0)).toBe('/alice/Prop/dragon-blue.webp');
+    await pick('green');
+    expect(picture(0)).toBe('/alice/Prop/dragon-green.webp');
+    // Focus is on the same card, under its new name; the other cards are as they were.
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Dragon, green'),
+    );
+    expect(picture(1)).toBe('/alice/Prop/terrain-hill-1.webp');
+    onUse.mockClear();
+    await user.click(within(list).getByRole('button', { name: 'Add Dragon, green to the scene' }));
+    expect(onUse.mock.calls).toEqual([[DRAGON[1]]]);
+
+    // A search it doesn't match shows one that does, and then it's back.
+    const find = screen.getByRole('searchbox', { name: 'Search Backstage' });
+    await user.type(find, 'tutu');
+    await waitFor(() => expect(picture(0)).toBe('/alice/Prop/dragon-tutu-blue.webp'));
+    await user.clear(find);
+    await waitFor(() => expect(picture(0)).toBe('/alice/Prop/dragon-green.webp'));
+    // The panel closed and opened, on this tab or the Storyboard's.
+    await user.click(screen.getByRole('button', { name: 'Props' }));
+    await user.click(screen.getByRole('button', { name: 'Props' }));
+    expect(screen.getByRole('button', { name: 'Add Dragon, green to the scene' })).toBeTruthy();
+    // Picked again, the usual look has the model's own name.
+    await user.click(screen.getByRole('button', { name: '3 looks for Dragon' }));
+    await user.click(screen.getByRole('row', { name: 'Add Dragon, blue to the scene' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: '3 looks for Dragon' }));
+    await user.click(screen.getByRole('row', { name: 'Add Dragon, green to the scene' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Another film starts with the usual looks.
+    show([...DRAGON, TEAPOT], {});
+    expect(screen.getByRole('button', { name: 'Add Dragon to the scene' })).toBeTruthy();
   });
 
   it('goes to a card still in the list when the model’s own has gone meanwhile', async () => {

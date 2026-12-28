@@ -49,7 +49,7 @@ export const underTheWaves: StarterSpec = {
         call('camera', 'frameShot', ['closeUp', 'shark'], {}, 'f1-1'),
         call('shark', 'say', ['Where is my kelp forest?'], {}, 'f1-1'),
         call('narwhal', 'turnToFace', ['shark'], {}, 'f1-2'),
-        call('narwhal', 'moveToward', ['shark', 5], { duration: 3 }, 'f1-2'),
+        call('narwhal', 'moveToward', ['shark', 3.7], { duration: 3 }, 'f1-2'),
         call('shark', 'turnToFace', ['narwhal'], {}, 'f1-2'),
         call('camera', 'frameShot', ['twoShot', 'narwhal, shark'], {}, 'f1-2'),
         call('narwhal', 'say', ["I'm a long way from my icy home too."], {}, 'f1-2'),
@@ -141,7 +141,7 @@ export const underTheWaves: StarterSpec = {
         { name: 'kelp4', model: KELP, class: 'Prop', at: [-0.6, 0, 9], turn: 180, scale: 1.3 },
         { name: 'starfish', model: STARFISH, class: 'Swimmer', at: [0.9, 0, 4.6], turn: 180 },
         { name: 'shark', model: SHARK, class: 'Swimmer', at: [-2.5, 1, 2.5], turn: 120 },
-        { name: 'narwhal', model: NARWHAL, class: 'Swimmer', at: [-1.8, 1.3, 1.4], turn: 160 },
+        { name: 'narwhal', model: NARWHAL, class: 'Swimmer', at: [-3.9, 1.3, 1.9], turn: 160 },
       ],
       start: [
         call('shark', 'turnToFace', ['kelp'], {}, 'f3-1'),

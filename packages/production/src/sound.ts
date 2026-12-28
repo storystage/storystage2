@@ -88,16 +88,16 @@ export async function keptSoundName(clipFile: string, bytes: Uint8Array): Promis
 /** What `importSound` says, in plain words for the learner. */
 export const SOUND_REFUSALS = {
   tooBig: 'That sound file is over 25 MB. Choose a smaller one.',
-  notSound: "That file isn't an MP3, WAV or M4A sound.",
-  wontPlay: "That sound file won't play on this device.",
+  notSound: 'That file isn’t an MP3, WAV or M4A sound.',
+  wontPlay: 'That sound file won’t play on this device.',
   tooLong: 'That sound is over 10 minutes long. Choose a shorter one.',
-  filmFull: "This film has all the imported sound it can hold. Remove a sound you don't use first.",
+  filmFull: 'This film has all the imported sound it can hold. Remove a sound you don’t use first.',
 } as const;
 
 /** In plain words, for the sound import's licence step (spec 03, section 1.7; 07-ux, S5). */
 export const SOUND_LICENCE_PROBLEMS: Readonly<Record<LicenceProblem, string>> = {
-  needsSource: "Paste the address of the sound's own page, where you found it.",
-  badSource: "That doesn't look like a web page's address. It should start with https://.",
+  needsSource: 'Paste the address of the sound’s own page, where you found it.',
+  badSource: 'That doesn’t look like a web page’s address. It should start with https://.',
   needsMaker:
     'This licence asks you to name who made the sound. Their name is usually on its page.',
   needsName: 'Give the sound a name first.',

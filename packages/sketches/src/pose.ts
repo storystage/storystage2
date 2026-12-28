@@ -103,6 +103,22 @@ function jointNodes(mesh: SketchMesh): Map<string, number> | null {
 
 export const canPose = (mesh: SketchMesh): boolean => jointNodes(mesh) !== null;
 
+/**
+ * Where a character's head starts, as a share of its height: about 0.87 for a grown-up, and far less
+ * for a cartoon with a big head. Null without a skeleton.
+ */
+export function headStart(mesh: SketchMesh): number | null {
+  const head = jointNodes(mesh)?.get('head');
+  if (head === undefined) return null;
+  let [low, high] = [Infinity, -Infinity];
+  for (let i = 1; i < mesh.positions.length; i += 3) {
+    low = Math.min(low, mesh.positions[i]!);
+    high = Math.max(high, mesh.positions[i]!);
+  }
+  const at = transformPoint(restWorld(mesh)[head]!, [0, 0, 0])[1];
+  return high > low ? (at - low) / (high - low) : null;
+}
+
 function restWorld(mesh: SketchMesh): Mat4[] {
   const world: Mat4[] = [];
   mesh.nodes!.forEach((n, i) => {

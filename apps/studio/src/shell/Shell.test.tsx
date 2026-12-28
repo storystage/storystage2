@@ -84,7 +84,7 @@ describe('Shell', () => {
   it('has the note for narrow windows ready (decision 0033)', () => {
     renderShell();
     expect(screen.getByRole('note').textContent).toBe(
-      'Turn your iPad sideways, or make the window wider.',
+      'Turn your tablet sideways, or make the window larger. If you’ve zoomed in, zoom out a little. This app will not work on a mobile phone.',
     );
   });
 });

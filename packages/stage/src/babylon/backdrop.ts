@@ -258,6 +258,10 @@ function addGround(
     const most = scene.getEngine().getCaps().maxAnisotropy || 1;
     texture.anisotropicFilteringLevel = Math.min(ANISOTROPY, most);
   }
+  // Drawn as if a hair lower, so what lies flat on the ground (a path, a page, a pond) shows whole:
+  // at the very same height, whichever came out nearer won, and that changed with the camera.
+  material.zOffset = 1;
+  material.zOffsetUnits = 4;
   floor.material = material;
   floor.isPickable = false;
   if (!room)

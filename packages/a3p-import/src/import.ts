@@ -8,7 +8,7 @@
  * for it (WP10.8). The production always passes `checkReferences`, so it can be saved and opened.
  */
 import { validateProgram } from '@storystage/ast';
-import { ALICE_GROUNDS } from '@storystage/backstage';
+import { ALICE_GROUNDS, ALICE_LIGHTING, ALICE_SKIES } from '@storystage/backstage';
 import {
   checkReferences,
   filmKindFor,
@@ -23,7 +23,7 @@ import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
-import { importSetUp, type AliceSwap, type WorldOptions } from './world.ts';
+import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
 
 export interface ImportOptions extends WorldOptions, ReadA3pOptions {
   /** The file's name: the production's title is it without `.a3p` or `.a3w` (spec 19, 8). */
@@ -204,7 +204,12 @@ export function importDecodedWorld(
   /** What an `.a3w` carries besides: its models, packed for the film, and its sounds. */
   carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
 ): Extract<ImportResult, { ok: true }> {
-  const world = importSetUp(alice, { grounds: ALICE_GROUNDS, ...lookups(options) });
+  const world = importSetUp(alice, {
+    grounds: ALICE_GROUNDS,
+    skies: ALICE_SKIES,
+    lighting: ALICE_LIGHTING,
+    ...lookups(options),
+  });
   const built = buildProgram(alice, world, carried);
   const scene = sceneId('s1');
 
@@ -243,7 +248,11 @@ export function importDecodedWorld(
   if (problems.length > 0)
     throw new Error(`An imported world fails checkReferences: ${problems[0]}`);
 
-  const gaps = [...world.gaps, ...built.gaps];
+  const noted = new Set([...built.noted].map((s) => world.asCodeGaps.get(s)));
+  const gaps = [
+    ...world.gaps.map((g) => (noted.has(g) ? { ...g, why: WHY_NOTE } : g)),
+    ...built.gaps,
+  ];
   const counts = Object.fromEntries(
     KINDS.map((k) => [k, gaps.filter((g) => g.kind === k).length]),
   ) as Record<GapKind, number>;

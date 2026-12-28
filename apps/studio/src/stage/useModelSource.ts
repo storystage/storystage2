@@ -60,8 +60,13 @@ export interface ModelSourceHandle {
    * Backstage's on this device, each once. Empty until they open; a new list when one does.
    */
   readonly catalogue: readonly BackstageItem[];
-  /** An item's thumbnail picture, as a URL, or `null`. */
+  /** An item's thumbnail picture, as a URL, or `null`. A class model's is `null` until it's read. */
   thumbnail(id: BackstageId): string | null;
+  /**
+   * Reads a class model's thumbnail, and not the model, for its card in Backstage: its URL, or
+   * `null` if there's none.
+   */
+  readThumbnail?(id: BackstageId): Promise<string | null>;
   /**
    * An item's own sketch for the Storyboard (WP10.9), as a URL, or `null`: from `facing`, in
    * `pose` or standing. A class model's is `null` until it's prepared.
@@ -84,6 +89,15 @@ export interface ModelSourceHandle {
    * yet: the credits wait for both (WP11.8). Over once each is open, or can't be.
    */
   readonly opening?: boolean;
+}
+
+/** The App's own handle, which can also be told that the class's models have changed. */
+export interface AppModelSource extends ModelSourceHandle {
+  /**
+   * Lists the class's models again, as Settings closes: one imported joins the catalogue, and one
+   * moved to the bin leaves it. A film open now still finds a model it uses.
+   */
+  relistClass(): Promise<void>;
 }
 
 /** Every shipped model's credit by section, then every shelf sound's by kind. */
@@ -128,13 +142,15 @@ export function useModelSource(
   production: Production,
   files: ProductionFiles,
   options: ModelSourceOptions = {},
-): ModelSourceHandle {
+): AppModelSource {
   const { fetch, startWorker = startImportWorker, shelfKept = SHELF_KEPT_BYTES } = options;
   const shipped = useRef<Backstage | null>(null);
   const film = useRef<Backstage | null>(null);
   const classView = useRef<ClassBackstageView | null>(null);
+  /** The class's Backstage once it opens, or `null` if it can't. */
+  const classOpened = useRef<Promise<ClassBackstageView | null>>(Promise.resolve(null));
   const [refused, setRefused] = useState<readonly RefusedModel[]>(NOTHING_REFUSED);
-  // Listed again whenever a Backstage opens.
+  // Listed again whenever a Backstage opens, or the class's models may have changed.
   const [catalogue, setCatalogue] = useState<readonly BackstageItem[]>(NO_ITEMS);
   const [shelf, setShelf] = useState<readonly ShelfSound[]>(NO_SOUNDS);
   const [credits, setCredits] = useState<ShippedCredits>(NO_CREDITS);
@@ -160,7 +176,10 @@ export function useModelSource(
           seen.add(item.id);
           items.push(item);
         }
-    setCatalogue(items);
+    // The same models: the same list, so nothing is drawn again for it.
+    setCatalogue((was) =>
+      was.length === items.length && was.every((item, i) => item === items[i]) ? was : items,
+    );
   }, []);
 
   useEffect(() => {
@@ -202,16 +221,21 @@ export function useModelSource(
     } catch {
       return; // No class open on this device.
     }
-    openClassBackstage(store).then(
+    classOpened.current = openClassBackstage(store).then(
       (v) => {
-        if (!live) return v.dispose();
+        if (!live) {
+          v.dispose();
+          return null;
+        }
         view = v;
         classView.current = v;
         listCatalogue();
         setClassOpening(false);
+        return v;
       },
       () => {
         if (live) setClassOpening(false);
+        return null;
       },
     );
     return () => {
@@ -296,6 +320,7 @@ export function useModelSource(
         classView.current?.backstage.item(id),
       thumbnail: (id: BackstageId) =>
         shipped.current?.thumbnail(id) ?? classView.current?.backstage.thumbnail(id) ?? null,
+      readThumbnail: async (id: BackstageId) => (await classView.current?.picture(id)) ?? null,
       sketch: (id: BackstageId, facing: Facing, pose: string | null) =>
         shipped.current?.sketch(id, facing, pose) ??
         film.current?.sketch(id, facing, pose) ??
@@ -304,6 +329,12 @@ export function useModelSource(
       prepare: async (ids: readonly string[]) => {
         await checkFilm();
         await classView.current?.prepare(ids);
+      },
+      relistClass: async () => {
+        const view = await classOpened.current;
+        await view?.relist();
+        // Unless the App has closed, or opened another, meanwhile.
+        if (view && view === classView.current) listCatalogue();
       },
       shelfBytes: (id: string): Promise<Uint8Array | null> => {
         const files = shelfFiles.current;
@@ -344,7 +375,7 @@ export function useModelSource(
         return entry.read;
       },
     }),
-    [checkFilm, fetch, shelfKept],
+    [checkFilm, fetch, listCatalogue, shelfKept],
   );
   return useMemo(
     () => ({ ...handle, refused, catalogue, shelf, credits, opening }),

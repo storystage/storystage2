@@ -531,6 +531,20 @@ study/...                                      the study's own files (spec 14 se
 
 **Removing a pupil can be undone** until the bin is emptied. `removePupil` keeps their record in `binned-pupils.json` before changing the class list, `restorePupil(id)` puts them back with the same id, name and picture, and then `restore(id, key)` brings back each film. The record sits beside the bin, not in it, because a store lists the bin's folders. `emptyBin` clears both.
 
+**A film that can't be read is kept until the bin is emptied.** `list()` and `bin()` leave it out, but nothing else deletes it. It has a `meta.json` with something in it that can't be read, or one that can't be read just now, as when another program holds it; or its `meta.json` is empty or missing and it has two versions or more, or an original, which only a film that had a record can have. Otherwise that's a first save that never finished. A film that can't be read goes to the bin with its pupil, comes back with them, and moves with the device's other films. `removePupil` moves these first: if one won't move, or anything after it fails, they stay in the pupil's folder and the pupil stays in the class. `emptyBin` deletes them with everything else there, because emptying the bin is the teacher's word that it should go. It deletes each film's `meta.json` last, so if another program holds a file, `emptyBin` fails and the film is still in the list.
+
+**These films can be counted** (issue 1496, S1 and S5, 27 Dec 2026), so no box tells a teacher there are none. `PupilFolder.unread()` gives those in a pupil's folder or the device's, and `ClassFolders.unreadInBin()` those in the bin, each with its versions' times, taken from their files' names. Each has a state:
+
+| State | What it means | What a box should say |
+|---|---|---|
+| `damaged` | Its record can't be read | StoryStage can't open it |
+| `held` | It, or its folder, can't be read just now | It's probably fine: close other programs and try again |
+| `newer` | Its layout is after this build's, in a shape this build can't list | It isn't damaged: it should open once StoryStage is updated |
+
+- **Never "none" by mistake.** One film that can't be looked at is `held`. If the pupil's folder or the bin can't be listed, the call fails, and the box says it couldn't check. Emptying the bin stops there; removing a pupil may go on, as their films only go to the bin.
+- **Checked again as the bin is emptied.** The box gives `emptyBin` the films it showed. `emptyBin` looks again once the changes in progress are done, so a film on its way to the bin is there by then. If it finds one the teacher wasn't shown, it deletes nothing and fails with `BinChangedError`, and the box is shown again. If it can't look, it fails and deletes nothing.
+- **It doesn't hold up a save.** The calls don't wait for changes in progress. Only a film they'd call unreadable is looked at again after those, so one that was being moved isn't counted. Records are read ten at a time.
+
 **The study's own store** is `ClassFolders.study()`, a `FileStore` over the `study/` folder (spec 14 section 6.7, S6's ask): the same store and the same safe parts, with every path put inside `study/` (`storeWithin`), so nothing through it reaches a pupil's folder, and `list([])` lists `study/` itself. It's beside the pupil folders, never in one, so Collect, Hand back and a production never carry it, and removing a pupil or emptying the bin leaves it. What it keeps of a pupil is pseudonymous and limited: no names anywhere, and a pupil id only in the teacher's ticks, which drop a removed pupil's id (spec 14 section 6.2). The session logs hold no pupil id at all, so a pupil who withdraws has their sessions deleted by code, from the school's private list, in Settings' Study card (spec 14 section 6.8). `packages/study` alone writes there: `sessions/<code>.json`, the teacher's ticks and the study's settings. In the Tauri apps it is `<local app data>/classes/study/`, through the same five commands: nothing new for the native layer.
 
 `current` and each backup are `{ "file", "savedAt", "bytes", "kept" }`: `bytes` is the version file's own size, and `kept` lists the kept files it uses, `[{ "file", "bytes" }]`. A missing `kept` means none. A production's size, in `ProductionInfo.bytes` and `BackupInfo.bytes`, is the whole film's, the version and its kept files, worked out from `meta.json`.
@@ -548,6 +562,8 @@ Pupil ids and keys are random (`pupil-` or `production-`, then 12 letters and di
 3. Files the new `meta.json` doesn't list are deleted: versions, and kept files no listed version uses. It reads `meta.json` again first and keeps what that lists too, so a save another window made between steps 2 and 3 keeps its version and its sounds (S8's review of spec 03 1.4.1). If `meta.json` can't be read then, nothing is deleted.
 
 A crash before step 2 leaves the last whole version and stray files, which the next save deletes, or adds again with the same bytes if it needs them. A first save that crashes there leaves a folder with no `meta.json`. It isn't listed, and opening the pupil's folder removes it once its version files are a minute old, with any kept files beside them, so a save still going on in another window is left alone. Reads wait for saves in progress, so a read never finds a file a save has just tidied away. A crash after step 2 leaves the new version. So a production is never half-written (threat PS4). A store's `write` is itself atomic: a temporary file then a rename on the native side, and `createWritable`, which commits on close, in the browser.
+
+In the browser a new file is made empty and filled as it's closed, so a page that closes during a file's very first write leaves it empty; a later write that's cut off leaves the file as it was. An empty `class.json`, `binned-pupils.json` or Backstage `retired.json` is therefore a list not made yet, not a damaged one. The exception is `class.json` where `pupils` or `bin` has a pupil's folder: there was a class, so it's `unreadable`, and the device isn't opened as one with no class. Every other empty file is treated as before.
 
 ### 6.4 The native store's commands
 
@@ -636,7 +652,7 @@ backstage/retired.json             ids emptied from the bin
 - **Ids are never reused,** live, binned or emptied from the bin, because productions carry imported models by id (decision 0049). The ids emptied are written to `retired.json` before the bin is emptied.
 - **Paths** are the import's own, plain and relative: `/` between parts, none empty, `.` or `..`, no backslash, at most 255 characters. On disk each file has a name made here, so a path never reaches the file system.
 - **Limits:** `FILE_LIMIT` for each file (`too_big`), `BACKSTAGE_RECORD_LIMIT` (1 MiB) for a record (`too_big`), and `CLASS_BACKSTAGE_LIMIT` (2 GiB) for every item's files together, the bin's included (`full`). Records don't count towards it.
-- Changes run through the pupil folders' queue, one at a time.
+- Changes run through the pupil folders' queue, one at a time. Reading a model's file waits in it too, so it looks first in the folder where the model last was, and lists every model only if it isn't there.
 
 ### 6.7 Closing the window
 

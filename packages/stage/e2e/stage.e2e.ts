@@ -601,6 +601,71 @@ test('takes clicks and keys on the live canvas, and lets Tab move on', async ({ 
   expect(problems).toEqual([]);
 });
 
+test('moves something small on the view with the mouse or a finger, and never by its handles (S5)', async ({
+  page,
+}) => {
+  const problems = await open(page);
+  const still = { rotation: { x: 0, y: 0, z: 0, w: 1 }, scale: { x: 1, y: 1, z: 1 } };
+  // A box 10 cm across, 6 m off: smaller than the resize knob.
+  await call(page, 'sceneView', {
+    backdrop: {},
+    objects: [
+      {
+        id: 'cup',
+        model: { standIn: 'cup' },
+        class: 'Prop',
+        transform: { ...still, position: { x: 0, y: 1, z: 0 }, scale: { x: 0.1, y: 0.1, z: 0.1 } },
+      },
+    ],
+    camera: { transform: { ...still, position: { x: 0, y: 2, z: -6 } } },
+    markers: [],
+  });
+  const view = <T>(name: string, ...args: unknown[]) =>
+    page.evaluate(
+      ([name, args]) => {
+        type Calls = Record<string, (...args: unknown[]) => unknown>;
+        const { sceneView } = window as unknown as { sceneView: Calls };
+        return sceneView[name as string]!(...(args as unknown[]));
+      },
+      [name, args] as const,
+    ) as Promise<T>;
+  await expect.poll(() => view<number>('frames')).toBeGreaterThan(5);
+  const box = (await page.locator('#stage').boundingBox())!;
+  type Placed = { position: { x: number }; rotation: { y: number }; scale: { x: number } };
+  const cup = () => view<Placed>('transform', 'cup');
+  const middle = async () => {
+    const { x } = (await cup()).position;
+    const p = (await view<{ x: number; y: number }>('onView', x, 1.05, 0))!;
+    return { x: box.x + p.x, y: box.y + p.y };
+  };
+
+  const m = await middle();
+  await page.mouse.move(m.x, m.y - 3);
+  await page.mouse.down();
+  await page.mouse.move(m.x - 40, m.y - 3, { steps: 4 });
+  await page.mouse.up();
+  const byMouse = await cup();
+  expect(byMouse.position.x).toBeGreaterThan(0.2);
+  expect(byMouse).toMatchObject({ rotation: { y: 0 }, scale: { x: 0.1 } });
+
+  // A finger 18 pixels off its middle, which would be too far for a mouse.
+  const f = await middle();
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y: f.y }],
+    });
+  await touch('touchStart', f.x + 18);
+  for (let i = 1; i <= 4; i++) await touch('touchMove', f.x + 18 + i * 10);
+  await touch('touchEnd', f.x + 58);
+  const byFinger = await cup();
+  expect(byFinger.position.x).toBeLessThan(byMouse.position.x - 0.2);
+  expect(byFinger).toMatchObject({ rotation: { y: 0 }, scale: { x: 0.1 } });
+  await view('stop');
+  expect(problems).toEqual([]);
+});
+
 test('draws the scene view on the live canvas, and moves things with the mouse (07-ux 7.2)', async ({
   page,
 }, info) => {
@@ -721,6 +786,137 @@ test('draws the scene view on the live canvas, and moves things with the mouse (
   expect(await amberOnPage('scene-view-marker-near.png')).toBeGreaterThan(300);
   await view('stop');
   expect(problems).toEqual([]);
+});
+
+/** The scene with things to move, live, and the page's own calls to it. */
+async function thingsToMove(page: Page) {
+  const problems = await open(page);
+  await call(page, 'viewerMoves');
+  const ask = <T>(name: string, ...args: unknown[]) =>
+    page.evaluate(
+      ([name, args]) => {
+        type Calls = Record<string, (...args: unknown[]) => unknown>;
+        const { viewerMoves } = window as unknown as { viewerMoves: Calls };
+        return viewerMoves[name as string]!(...(args as unknown[]));
+      },
+      [name, args] as const,
+    ) as Promise<T>;
+  await expect.poll(() => ask<number>('frames')).toBeGreaterThan(5);
+  /** Waits for two more frames, so what the pointer did has happened. */
+  const drawn = async () => {
+    const now = await ask<number>('frames');
+    await expect.poll(() => ask<number>('frames')).toBeGreaterThan(now + 1);
+  };
+  const canvas = page.locator('#stage');
+  /** Where an object's middle is on the page. */
+  const middle = async (id: string) => {
+    const box = (await canvas.boundingBox())!;
+    const at = (await ask<{ x: number; y: number }>('middle', id))!;
+    return { x: box.x + at.x, y: box.y + at.y };
+  };
+  const cursor = () => canvas.evaluate((c) => getComputedStyle(c).cursor);
+  const kinds = async () => (await ask<{ kind: string }[]>('heard')).map((e) => e.kind);
+  return { problems, ask, drawn, canvas, middle, cursor, kinds };
+}
+
+test('lets the viewer drag things with a mouse, and a click is still a click (spec 23)', async ({
+  page,
+}, info) => {
+  const { problems, ask, drawn, canvas, middle, cursor, kinds } = await thingsToMove(page);
+  await page.mouse.move(5, 5);
+  await drawn();
+  expect(await cursor()).toBe('auto');
+  // Beside the key, which is only a few pixels across: an open hand, and then a closed one.
+  const key = await middle('key');
+  await page.mouse.move(key.x + 15, key.y + 8);
+  await expect.poll(cursor).toBe('grab');
+  await page.mouse.down();
+  expect(await cursor()).toBe('grabbing');
+  const chest = await middle('chest');
+  await page.mouse.move(chest.x + 15, chest.y + 8, { steps: 12 });
+  await drawn();
+  const now = await middle('key');
+  expect(Math.hypot(now.x - chest.x, now.y - chest.y)).toBeLessThan(1);
+  await canvas.screenshot({ path: info.outputPath('dragging.png') });
+  await page.mouse.up();
+  await drawn();
+  // The browser calls that a click too. The film doesn't hear one.
+  expect(await kinds()).toEqual(['drag', 'dropped']);
+  expect(await ask('heard')).toMatchObject([
+    { object: 'key' },
+    { object: 'key', onto: expect.arrayContaining(['chest']) },
+  ]);
+  expect(await ask('over')).toEqual(['key', 'chest']);
+
+  // A press that hardly moves is a click on what's there, and the canvas has the keys.
+  await page.mouse.move(chest.x, chest.y + 25);
+  await page.mouse.down();
+  await page.mouse.move(chest.x + 3, chest.y + 25);
+  await page.mouse.up();
+  await page.keyboard.press('a');
+  expect(await kinds()).toEqual(['drag', 'dropped', 'click', 'key']);
+
+  // Ctrl turns it, and no menu opens; leaving the window lets go, which isn't a drop.
+  const before = await ask<{ rotation: { y: number } }>('place', 'chest');
+  await page.keyboard.down('Control');
+  await page.mouse.move(chest.x + 30, chest.y + 25);
+  await page.mouse.down();
+  await page.mouse.move(chest.x + 130, chest.y + 25, { steps: 5 });
+  await drawn();
+  const turned = await ask<{ rotation: { y: number } }>('place', 'chest');
+  expect(Math.abs(turned.rotation.y - before.rotation.y)).toBeGreaterThan(0.3);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(await cursor()).not.toBe('grabbing');
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  // The film heard Ctrl itself, and no click.
+  expect((await kinds()).slice(4)).toEqual(['key', 'drag']);
+  await ask('stop');
+  expect(problems).toEqual([]);
+});
+
+test('lets the viewer drag things with a finger, and the page still scrolls from the rest (spec 23)', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 800, height: 600 },
+  });
+  const page = await context.newPage();
+  const { problems, ask, drawn, middle, kinds } = await thingsToMove(page);
+  const cdp = await context.newCDPSession(page);
+  const swipe = async (from: { x: number; y: number }, x: number, y: number) => {
+    const at = (i: number) => [{ x: from.x + (x * i) / 10, y: from.y + (y * i) / 10 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i) });
+      await page.waitForTimeout(20);
+    }
+    await drawn();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await drawn();
+  };
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  // Up the page from the key, where a swipe would scroll it.
+  const key = await middle('key');
+  await swipe({ x: key.x + 10, y: key.y }, 0, -100);
+  expect(await scrolled()).toBe(0);
+  const now = await middle('key');
+  expect(Math.abs(now.y - (key.y - 100))).toBeLessThan(2);
+  expect((await kinds()).filter((k) => k !== 'dropped')).toEqual(['drag']);
+  // A tap is a click, even on something that can be moved.
+  const chest = await middle('chest');
+  await page.touchscreen.tap(chest.x, chest.y);
+  await expect.poll(async () => (await kinds()).at(-1)).toBe('click');
+  // The same swipe from the ground scrolls the page, and moves nothing.
+  await swipe({ x: chest.x + 200, y: chest.y + 100 }, 0, -100);
+  await expect.poll(scrolled).toBeGreaterThan(50);
+  expect((await kinds()).filter((k) => k === 'drag')).toHaveLength(1);
+  // A hand never shows for a finger.
+  expect(await ask('over')).not.toContain('chest');
+  await ask('stop');
+  expect(problems).toEqual([]);
+  await context.close();
 });
 
 test('the Room’s floor doesn’t cover what stands on it, from a new scene’s camera', async ({
@@ -902,6 +1098,19 @@ test('the back of a two-sided surface is lit as its front would be there', async
   // which is turned from the light here.
   expect(apart(await call<Sides>(page, 'twoSidedPanel', true))).toBeGreaterThan(10);
   expect(problems).toEqual([]);
+});
+
+test('a stage closed while it loads, or asked to load once closed, says nothing', async ({
+  page,
+}) => {
+  // "Cannot read properties of null (reading 'program')", or 'setVector2' with WebGPU, uncaught
+  // (found by S2, S4 and S6).
+  const problems = await open(page);
+  for (const after of [false, true]) {
+    const settled = await call<number>(page, 'closedEarly', after);
+    expect.soft({ after, settled, problems }).toEqual({ after, settled: 3, problems: [] });
+    problems.length = 0;
+  }
 });
 
 test("a cut-out's first faded draws in the live loop are already blended", async ({ page }) => {

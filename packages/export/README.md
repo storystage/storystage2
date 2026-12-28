@@ -26,6 +26,6 @@ Then open `http://localhost:4194/`. `?seconds=4` makes only the film's first fou
 
 Spec 08, sections 5 to 7. All pure, so they're tested without a stage or an encoder.
 
-- `titleCard(production, byline)` and `bylineFor(names)`: the 4-second card.
+- `titleCard(production, byline)` and `bylineFor(names)`: the 4-second card. `card.ts` breaks and sizes its words to fit any picture.
 - `captionsFor(lines, script, { offset })` turns the measuring run's lines into captions. `captionsAt(captions, t)` gives what shows on the picture, and `webVtt` and `srt` give the two files.
 - `filmCredits(production, find, { notices, headings })` gives the credit roll's blocks, in order. `find` looks up a shipped model's Backstage record; imported models come from the production's file.

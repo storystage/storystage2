@@ -99,7 +99,7 @@ export const balloonOrBoat: StarterSpec = {
           class: 'Transport',
           at: [3.3, 0, 7],
           turn: 180,
-          scale: 0.36,
+          scale: 0.45,
         },
         { name: 'boat', model: BOAT, class: 'Transport', at: [-3.3, 0, 7], turn: 130, scale: 0.65 },
         {
@@ -108,7 +108,7 @@ export const balloonOrBoat: StarterSpec = {
           class: 'Quadruped',
           at: [0, 0.665, 6.5],
           turn: 180,
-          scale: 2,
+          scale: 1.7,
         },
         // Tilted and part-buried so its flat top is level under Rabbit's paws.
         {
@@ -176,8 +176,17 @@ export const balloonOrBoat: StarterSpec = {
       arcPart: 'middle',
       objects: [
         island,
-        { name: 'balloon', model: BALLOON, class: 'Transport', at: [0, 1, 4], scale: 0.36 },
-        { name: 'rabbit', model: RABBIT, class: 'Quadruped', at: [0, 1.15, 4], scale: 2 },
+        { name: 'balloon', model: BALLOON, class: 'Transport', at: [0, 1, 4], scale: 0.45 },
+        // Reared up in the middle of the basket, back paws on its floor, to look over its side. Flat on
+        // the floor, a rabbit this size is longer than the basket is wide.
+        {
+          name: 'rabbit',
+          model: RABBIT,
+          class: 'Quadruped',
+          at: [-0.05, 1.38, 4.08],
+          tilt: -35,
+          scale: 1.7,
+        },
         {
           name: 'seagull',
           model: SEAGULL,
@@ -237,7 +246,7 @@ export const balloonOrBoat: StarterSpec = {
       objects: [
         island,
         { name: 'boat', model: BOAT, class: 'Transport', at: [0, -0.2, 4], scale: 0.65 },
-        { name: 'rabbit', model: RABBIT, class: 'Quadruped', at: [0.3, 0.4, 4.95], scale: 2 },
+        { name: 'rabbit', model: RABBIT, class: 'Quadruped', at: [0.3, 0.305, 4.885], scale: 1.7 },
         { name: 'whale', model: WHALE, class: 'Swimmer', at: [3, -9, 10.2], turn: -65, scale: 1.5 },
       ],
       start: [
@@ -316,7 +325,7 @@ export const balloonOrBoat: StarterSpec = {
           class: 'Quadruped',
           at: [-1.3, 0, 6.3],
           turn: 160,
-          scale: 2,
+          scale: 1.7,
         },
         { name: 'palm', model: PALM, class: 'Prop', at: [3.5, 0, 10], turn: 180, scale: 0.7 },
         { name: 'palm2', model: PALM, class: 'Prop', at: [-4.5, 0, 10.5], turn: 60, scale: 0.8 },

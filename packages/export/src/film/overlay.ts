@@ -7,7 +7,10 @@
 import { micros, type Micros } from '@storystage/story-api';
 import { captionsAt, type Caption, type CaptionText } from './captions.ts';
 import type { CreditBlock } from './credits.ts';
+import { layCard } from './card.ts';
+import { CAPTION_FONT, TITLE_FONT } from './fonts.ts';
 import type { TitleCard } from './titles.ts';
+import { breakWord, directionOf, roomOf, wrapWords } from './wrap.ts';
 
 /** About 3 seconds a screenful (spec 08, section 7). */
 export const CREDIT_SCREEN_SECONDS = 3;
@@ -15,9 +18,11 @@ export const CREDIT_SCREEN_SECONDS = 3;
 export const CREDIT_ROWS_PER_SCREEN = 12;
 /**
  * The most characters in a credit row: a longer line wraps between words onto more rows. At the
- * roll's size, 4% of the picture's height, about 70 letters fill 90% of a 16:9 picture's width,
- * at any resolution; 60 leaves room for wide ones, and drawing squeezes any row that's still too
- * wide (S1, 3 Dec: Sketchfab credits ran off both edges).
+ * roll's size, 4% of a 16:9 picture's height, about 70 letters fill 90% of its width, at any
+ * resolution; 60 leaves room for wide ones, and drawing squeezes any row that's still too wide
+ * (S1, 3 Dec: Sketchfab credits ran off both edges). A picture taller for its width has smaller
+ * letters, so they fill its width no more. Chinese letters and emoji count as two, and a word
+ * longer than a row is broken (the owner, 27 Dec).
  */
 export const CREDIT_LINE_CHARS = 60;
 /** The title card fades in from black and out into the film over this long. */
@@ -51,39 +56,6 @@ type Row =
   | { readonly kind: 'heading' | 'line' | 'licence'; readonly text: string }
   | { readonly kind: 'gap' };
 
-/**
- * `text` in lines, broken between words, each as long as `fits` allows, with where each starts
- * in `text`; a word too long for a line alone is a line of its own.
- */
-function wrapWords(
-  text: string,
-  fits: (line: string, start: number) => boolean,
-): { line: string; start: number }[] {
-  const lines: { line: string; start: number }[] = [];
-  let line = '';
-  let start = 0;
-  let at = 0;
-  for (const word of text.split(' ')) {
-    const here = at;
-    at += word.length + 1;
-    if (word === '') continue;
-    if (line === '') {
-      line = word;
-      start = here;
-      continue;
-    }
-    const longer = `${line} ${word}`;
-    if (fits(longer, start)) line = longer;
-    else {
-      lines.push({ line, start });
-      line = word;
-      start = here;
-    }
-  }
-  if (line !== '') lines.push({ line, start });
-  return lines;
-}
-
 /** A caption's words, and where a thought's own words start: what the picture shows of it. */
 const shown = (c: Caption): CaptionText =>
   c.thoughtFrom === undefined ? { text: c.text } : { text: c.text, thoughtFrom: c.thoughtFrom };
@@ -100,7 +72,9 @@ function rows(blocks: readonly CreditBlock[]): Row[] {
     if (block.heading !== null) out.push({ kind: 'heading', text: block.heading });
     for (const line of block.lines) {
       const text = line.imported ? `${line.text} · Imported` : line.text;
-      for (const { line: part } of wrapWords(text, (t) => t.length <= CREDIT_LINE_CHARS))
+      const fits = (t: string) => roomOf(t) <= CREDIT_LINE_CHARS;
+      const words = text.split(' ').flatMap((word) => breakWord(word, fits));
+      for (const { line: part } of wrapWords(words.join(' '), fits))
         out.push({ kind: 'line', text: part });
       if (line.licence)
         out.push({
@@ -167,13 +141,13 @@ export interface Canvas2D {
   textAlign: CanvasTextAlign;
   textBaseline: CanvasTextBaseline;
   globalAlpha: number;
+  /** Which way words are read. Not every canvas has it. */
+  direction?: CanvasDirection;
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number, maxWidth?: number): void;
   measureText(text: string): { readonly width: number };
 }
 
-const CAPTION_FONT = "'Atkinson Hyperlegible', sans-serif";
-const TITLE_FONT = "'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif";
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 /**
@@ -225,24 +199,25 @@ export function drawPart(
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.direction = 'ltr';
   switch (part.kind) {
     case 'title': {
       ctx.fillStyle = BLACK;
       ctx.fillRect(0, 0, width, height);
       ctx.globalAlpha = part.opacity;
       ctx.fillStyle = WHITE;
-      ctx.font = `800 ${Math.round(height * 0.09)}px ${TITLE_FONT}`;
-      ctx.fillText(part.card.title, width / 2, height * (part.card.byline ? 0.45 : 0.5));
-      if (part.card.byline) {
-        ctx.font = `${Math.round(height * 0.045)}px ${CAPTION_FONT}`;
-        ctx.fillText(part.card.byline, width / 2, height * 0.58);
+      for (const line of layCard(ctx, part.card, size)) {
+        ctx.font = line.font;
+        ctx.direction = directionOf(line.of);
+        ctx.fillText(line.text, line.x, line.y, line.maxWidth);
       }
+      ctx.direction = 'ltr';
       ctx.globalAlpha = 1;
       return;
     }
     case 'film': {
-      // Sized to the picture's height; stacked from the bottom, earliest above.
-      const px = Math.round(height * 0.045);
+      // Sized to the picture's shorter side; stacked from the bottom, earliest above.
+      const px = Math.round(Math.min(width, height) * 0.045);
       const lineHeight = Math.round(px * 1.6);
       const upright = `${px}px ${CAPTION_FONT}`;
       // A thought's own words are in italics (the owner's choice of 4 Dec 2026, D's wording).
@@ -300,18 +275,22 @@ export function drawPart(
       const all = rows(part.blocks);
       const row = height / CREDIT_ROWS_PER_SCREEN;
       const travel = height + all.length * row;
+      // By its height, or by its width where it's taller for it than 16:9.
+      const side = Math.min(height, (width * 9) / 16);
       const top = height - part.progress * travel;
       all.forEach((r, i) => {
         const y = top + (i + 0.5) * row;
         if (r.kind === 'gap' || y < -row || y > height + row) return;
         const px = Math.round(
-          height * (r.kind === 'heading' ? 0.05 : r.kind === 'licence' ? 0.03 : 0.04),
+          side * (r.kind === 'heading' ? 0.05 : r.kind === 'licence' ? 0.03 : 0.04),
         );
         ctx.font = `${r.kind === 'heading' ? '700 ' : ''}${px}px ${CAPTION_FONT}`;
         ctx.fillStyle = WHITE;
         // A row still too wide is squeezed to fit, never cut off.
+        ctx.direction = directionOf(r.text);
         ctx.fillText(r.text, width / 2, y, width * 0.9);
       });
+      ctx.direction = 'ltr';
       return;
     }
   }

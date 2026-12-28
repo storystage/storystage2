@@ -282,6 +282,43 @@ describe('long lines wrap to the picture (S1, 3 Dec)', () => {
   });
 });
 
+describe('credits and captions fit any shape of picture (the owner, 27 Dec)', () => {
+  const credits = (text: string, size = { width: 1280, height: 720 }) => {
+    const r = recorder();
+    const cast: CreditBlock[] = [{ heading: null, lines: [{ text }] }];
+    drawPart(r.ctx, { kind: 'credits', blocks: cast, progress: 0.5 }, size);
+    return r.text;
+  };
+  const px = (font: string) => Number(/(\d+)px/.exec(font)![1]);
+
+  it('breaks a credit that is one very long word, instead of squeezing it', () => {
+    const word = 'x'.repeat(150);
+    const lines = credits(word).map((t) => t.text);
+    expect(lines).toHaveLength(3);
+    expect(lines.every((l) => l.length <= CREDIT_LINE_CHARS)).toBe(true);
+    expect(lines.join('')).toBe(word);
+  });
+
+  it('gives letters twice as wide, as Chinese has, half as many to a row', () => {
+    const lines = credits('猫'.repeat(70)).map((t) => t.text);
+    expect(lines.map((l) => l.length)).toEqual([30, 30, 10]);
+  });
+
+  it('sizes the letters by the width of an upright picture', () => {
+    expect(px(credits('Ana')[0]!.font)).toBe(29);
+    // 60 letters of about half their height, in 90% of the picture.
+    const upright = px(credits('Ana', { width: 1080, height: 1920 })[0]!.font);
+    expect(upright * 0.6 * CREDIT_LINE_CHARS).toBeLessThanOrEqual(1080 * 0.9);
+    const { ctx, text } = recorder();
+    drawPart(
+      ctx,
+      { kind: 'film', at: 0, captions: [{ text: 'PIP: Hello.' }] },
+      { width: 1080, height: 1920 },
+    );
+    expect(px(text[0]!.font)).toBe(Math.round(1080 * 0.045));
+  });
+});
+
 describe('loadOverlayFonts', () => {
   it('loads the captions’ upright and italic faces and the title’s, before the first frame', async () => {
     const load = vi.fn(() => Promise.resolve([]));

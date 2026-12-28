@@ -41,9 +41,10 @@ export interface NavigationArea {
 export interface Navigation {
   /**
    * The corners of the shortest way from `from` to `to` round the obstacles, both ends
-   * included, each on the ground. Null if there's no way, or either end is off the ground.
+   * included, each on the ground. Null if there's no way, or either end is off the ground: a way
+   * that ends `within` metres of `to`, half a metre if it isn't given, gets there.
    */
-  path(from: Vec3, to: Vec3): Vec3[] | null;
+  path(from: Vec3, to: Vec3, within?: number): Vec3[] | null;
   /**
    * The way towards `to` as far as the walkable area goes, then straight on to it: for walking
    * out of the picture, or to somewhere there's no way to. Both ends are included.
@@ -140,12 +141,12 @@ function make(
   if (!success || !navMesh) return null;
   const query = new NavMeshQuery(navMesh);
   return {
-    path(from, to) {
+    path(from, to, within = walker.radius * 2) {
       const found = query.computePath(from, to);
       if (!found.success || found.path.length === 0) return null;
       const end = found.path[found.path.length - 1]!;
       // Detour stops at the nearest reachable point; a way that doesn't get there isn't one.
-      if (Math.hypot(end.x - to.x, end.z - to.z) > walker.radius * 2) return null;
+      if (Math.hypot(end.x - to.x, end.z - to.z) > within) return null;
       return found.path.map(({ x, y, z }) => ({ x, y, z }));
     },
     toward(from, to) {

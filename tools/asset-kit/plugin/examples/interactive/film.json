@@ -1,0 +1,238 @@
+{
+  "title": "The Sleeping Cave",
+  "kind": "interactive",
+  "arc": "free",
+  "logline": "A rabbit wizard finds a sleeping bear, and you decide what he does next.",
+  "synopsis": "Chester tiptoes into a cave of crystals and finds a big brown bear asleep beside a golden stone. Wake it gently, and he makes a friend. Look closer at the stone, and he has to run.",
+  "script": "The Sleeping Cave.fountain",
+  "cast": [
+    {
+      "name": "Chester",
+      "model": "osa/chester",
+      "voice": { "preset": "small-animal", "speed": 0.95 },
+      "others": ["osa/mr-squirrel"],
+      "why": "A small wizard with a face that moves."
+    },
+    { "name": "Bear", "model": "poly-google/brown-bear", "height": 1 }
+  ],
+  "scenes": [
+    {
+      "name": "cave",
+      "ground": "rockyBrown",
+      "sky": "night",
+      "fog": 0.12,
+      "set": {
+        "entrance": { "model": "sketchfab/cave-entrance", "at": [0, 6] },
+        "wall 1": { "model": "sketchfab/cliff", "at": [0, 13], "turn": 0 },
+        "wall 2": { "model": "sketchfab/cliff-ledge", "at": [-11, 10], "turn": -35 },
+        "wall 3": { "model": "sketchfab/cliff", "at": [11, 10], "turn": 35 },
+        "golden stone": {
+          "model": "polypizza/gold-geode",
+          "at": [2.4, 1.6],
+          "turn": -25,
+          "height": 0.7
+        },
+        "blue crystals": { "model": "polypizza/blue-crystals", "at": [-2.6, 2.6], "height": 1.4 },
+        "purple crystals": {
+          "model": "polypizza/purple-crystals",
+          "at": [3.8, 3.2],
+          "height": 1.7
+        },
+        "stone 1": { "model": "sketchfab/stalagmite-tall", "at": [-4.2, 3.6] },
+        "stone 2": { "model": "sketchfab/stalagmite-wide", "at": [5, 2] }
+      },
+      "frames": [
+        {
+          "name": "1.1",
+          "shot": "wide",
+          "on": ["Chester"],
+          "seconds": 6,
+          "lines": [1],
+          "places": {
+            "Chester": { "at": [-1.1, 1.4], "turn": 40 },
+            "Bear": { "at": [1.0, 1.8], "turn": -50, "up": -0.37 }
+          },
+          "camera": { "width": 8, "aim": [0.3, 2, 1.1], "above": 6 },
+          "caption": "Chester creeps in. A bear is asleep by a golden stone.",
+          "action": "Chester sneaks in from the left. The crystals pulse with light.",
+          "cameraMove": "Drifts in through the mist.",
+          "effects": "Sparkles, glowing crystals, mist",
+          "sound": "Quiet cave music"
+        },
+        {
+          "name": "1.2",
+          "shot": "medium",
+          "on": ["Chester", "Bear"],
+          "seconds": 6,
+          "lines": [2],
+          "places": { "Chester": { "at": [-0.7, 1.2], "turn": 20 } },
+          "camera": { "width": 5.6, "aim": [0.8, 1.7, 0.75], "above": 5 },
+          "caption": "\"What would you do?\" The film waits for the viewer.",
+          "action": "Chester looks at the bear, then at us, and shrugs.",
+          "cameraMove": "A slow push in, then holds on both choices.",
+          "effects": "Light on the bear and the stone",
+          "sound": "Music"
+        }
+      ],
+      "viewer": [
+        {
+          "name": "wake",
+          "does": "Clicks the bear to wake it gently",
+          "event": { "click": ["Bear"] },
+          "kind": "choice",
+          "goes": "friends",
+          "from": "script"
+        },
+        {
+          "name": "peek",
+          "does": "Clicks the golden stone to look closer",
+          "event": { "click": ["golden stone"] },
+          "kind": "choice",
+          "goes": "sneeze",
+          "from": "script"
+        },
+        {
+          "name": "chime",
+          "does": "Clicks the crystals to make them ring",
+          "event": { "click": ["blue crystals", "purple crystals"] },
+          "kind": "extra",
+          "from": "suggested"
+        }
+      ]
+    },
+    {
+      "name": "friends",
+      "ground": "rockyBrown",
+      "sky": "night",
+      "fog": 0.05,
+      "set": {
+        "entrance": { "model": "sketchfab/cave-entrance", "at": [0, 6] },
+        "wall 1": { "model": "sketchfab/cliff", "at": [0, 13], "turn": 0 },
+        "wall 2": { "model": "sketchfab/cliff-ledge", "at": [-11, 10], "turn": -35 },
+        "wall 3": { "model": "sketchfab/cliff", "at": [11, 10], "turn": 35 },
+        "golden stone": {
+          "model": "polypizza/gold-geode",
+          "at": [2.4, 1.6],
+          "turn": -25,
+          "height": 0.7
+        },
+        "blue crystals": { "model": "polypizza/blue-crystals", "at": [-2.6, 2.6], "height": 1.4 },
+        "purple crystals": { "model": "polypizza/purple-crystals", "at": [3.8, 3.2], "height": 1.7 }
+      },
+      "frames": [
+        {
+          "name": "2.1",
+          "shot": "medium",
+          "on": ["Bear"],
+          "seconds": 5,
+          "lines": [1, 2],
+          "places": {
+            "Chester": { "at": [-0.6, 1.3], "turn": "Bear" },
+            "Bear": { "at": [0.9, 1.6], "turn": -35 }
+          },
+          "camera": { "width": 3.6, "aim": [0.3, 1.5, 0.65] },
+          "caption": "The bear lifts its head. It's lonely!",
+          "action": "The bear lifts its head, gets up and nods.",
+          "cameraMove": "Pushes in.",
+          "effects": "Warm light grows",
+          "sound": "Soft music"
+        },
+        {
+          "name": "2.2",
+          "shot": "wide",
+          "on": ["Chester", "Bear"],
+          "seconds": 6,
+          "lines": [3],
+          "places": {
+            "Chester": { "at": [-0.6, 1.3], "turn": 10 },
+            "Bear": { "at": [0.9, 1.4], "turn": -10 }
+          },
+          "camera": { "width": 6.5, "aim": [0.2, 1.4, 0.9], "above": 6 },
+          "caption": "They dance. They are friends.",
+          "action": "Chester jumps. The bear spins round.",
+          "cameraMove": "Circles round them.",
+          "effects": "Sparkles everywhere, warm colours",
+          "sound": "Bright chimes"
+        }
+      ],
+      "viewer": [
+        {
+          "name": "again",
+          "does": "Clicks anywhere on the pair to play again",
+          "event": { "click": ["Chester", "Bear"] },
+          "kind": "choice",
+          "goes": "cave",
+          "from": "suggested"
+        }
+      ],
+      "next": "end"
+    },
+    {
+      "name": "sneeze",
+      "ground": "rockyBrown",
+      "sky": "night",
+      "fog": 0.12,
+      "set": {
+        "entrance": { "model": "sketchfab/cave-entrance", "at": [0, 6] },
+        "wall 1": { "model": "sketchfab/cliff", "at": [0, 13], "turn": 0 },
+        "wall 2": { "model": "sketchfab/cliff-ledge", "at": [-11, 10], "turn": -35 },
+        "wall 3": { "model": "sketchfab/cliff", "at": [11, 10], "turn": 35 },
+        "golden stone": {
+          "model": "polypizza/gold-geode",
+          "at": [2.2, 1.4],
+          "turn": -25,
+          "height": 0.9
+        },
+        "blue crystals": { "model": "polypizza/blue-crystals", "at": [-2.6, 2.6], "height": 1.4 },
+        "purple crystals": { "model": "polypizza/purple-crystals", "at": [3.8, 3.2], "height": 1.7 }
+      },
+      "frames": [
+        {
+          "name": "3.1",
+          "shot": "closeUp",
+          "on": ["Chester"],
+          "seconds": 6,
+          "lines": [1, 2],
+          "places": {
+            "Chester": { "at": [1.1, 1.0], "turn": 35 },
+            "Bear": { "at": [-0.6, 3], "turn": -50, "up": -0.37 }
+          },
+          "camera": { "round": 10 },
+          "caption": "Golden light! And one enormous sneeze.",
+          "action": "Chester leans in to the stone, then sneezes.",
+          "cameraMove": "Pushes in, then shakes with the sneeze.",
+          "effects": "Golden light, sparkles, a shake",
+          "sound": "Coins, a thump"
+        },
+        {
+          "name": "3.2",
+          "shot": "wide",
+          "on": ["Chester", "Bear"],
+          "seconds": 4,
+          "lines": [3],
+          "places": {
+            "Chester": { "at": [-2.2, 0.8], "turn": -80 },
+            "Bear": { "at": [0.2, 1.2], "turn": -70 }
+          },
+          "camera": { "width": 7, "aim": [-0.6, 1.2, 0.9], "above": 5 },
+          "caption": "The bear wakes, and Chester runs!",
+          "action": "Chester runs left. The bear bounds after him.",
+          "cameraMove": "Slides after them.",
+          "effects": "Dust, cool colours",
+          "sound": "Running feet"
+        }
+      ],
+      "viewer": [
+        {
+          "name": "retry",
+          "does": "Clicks the golden stone to try again",
+          "event": { "click": ["golden stone"] },
+          "kind": "choice",
+          "goes": "cave",
+          "from": "suggested"
+        }
+      ],
+      "next": "end"
+    }
+  ]
+}

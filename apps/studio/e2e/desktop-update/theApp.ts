@@ -13,6 +13,8 @@ const PROGRAM = 'storystage-desktop.exe';
 /** Where the app keeps its films and what it knows of updates (spec 05 sections 4.1 and 6.4). */
 export const DATA = join(process.env.LOCALAPPDATA ?? '', 'org.storystage.storystage2');
 const FILMS = join(DATA, 'classes');
+/** The films of a computer with no class list. */
+export const DEVICE = join(FILMS, 'pupils', 'device');
 const PACKAGE = join(DATA, 'update-download');
 
 export function run(program: string, args: string[], fine = [0]): string {

@@ -12,6 +12,7 @@ import {
   lineId,
   sceneId,
   withFilmKind,
+  withMarkerFields,
   type Frame,
   type Production,
   type SceneId,
@@ -24,16 +25,19 @@ import {
   type Timers,
   type ToRuntime,
 } from '@storystage/runtime';
+import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import {
   IDENTITY,
   STORY_LIBRARY,
   micros,
+  backstageId,
   objectId,
   type Quat,
   type StandIn,
+  type Transform,
 } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkFilm, checkFrame, checkScene, sameOrNew, traceScene } from './runner.ts';
 import { scriptWords } from './script-words.ts';
 import { ownSpans } from './spans.ts';
@@ -280,7 +284,7 @@ describe('the automatic check (WP11 done-when)', () => {
         id: 'silentSound:sound1a',
         kind: 'missing',
         outcome: 'note',
-        words: "A sound played here isn't in this film, so it's silent",
+        words: 'A sound played here isn’t in this film, so it’s silent',
         node: 'sound1a',
       },
     ]);
@@ -289,7 +293,7 @@ describe('the automatic check (WP11 done-when)', () => {
 
   it('flags a missing character', async () => {
     expect(await flagsFor(film({ noFox: true }))).toMatchObject([
-      { kind: 'onScreen', words: "Fox isn't on screen at the end of this frame", sketch: 'k2' },
+      { kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame', sketch: 'k2' },
     ]);
   });
 
@@ -315,6 +319,85 @@ describe('the automatic check (WP11 done-when)', () => {
     expect(await flagsFor(film({ body: [say('Here is the key.', 6), foxLeaves] }))).toMatchObject([
       { kind: 'offCamera', words: 'Fox walks off camera during this frame' },
     ]);
+  });
+
+  it("doesn't say one walks off that faded out where it was (S3, 26 Dec)", async () => {
+    const fades: Statement = {
+      ...foxLeaves,
+      callee: { kind: 'story', name: 'setOpacity' },
+      args: { opacity: { id: nodeId('scene1k'), kind: 'number', value: 0 } },
+    } as Statement;
+    expect(
+      await flagsFor(film({ body: [fades, say('Here is the key.', 6)], planned: 7 })),
+    ).toMatchObject([{ kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame' }]);
+  });
+
+  it("doesn't note a placed light, which can't be seen (S3, 26 Dec)", async () => {
+    const extras = async (objectClass: 'Light' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const [penguin] = scene!.setup.objects;
+      const lantern = {
+        ...penguin!,
+        id: objectId('lantern'),
+        model: backstageId('storystage/Light/lantern'),
+        class: objectClass,
+        // Up in the air, as a new light is put: it has no height of its own.
+        transform: { ...IDENTITY, position: { x: 0, y: 1.6, z: 0 } },
+      };
+      const objects = [...scene!.setup.objects, lantern];
+      const lit = { ...p, scenes: [{ ...scene!, setup: { ...scene!.setup, objects } }, ...scenes] };
+      const results = await checkScene({
+        production: lit,
+        stage: new FakeStage(),
+        startWorker: workers().start,
+        scene: S1,
+      });
+      return results
+        .get(F1)!
+        .items.filter((i) => i.id === 'extra:lantern')
+        .map((i) => i.words);
+    };
+    expect(await extras('Prop')).toEqual(['Lantern is on screen, but not in your sketch']);
+    expect(await extras('Light')).toEqual([]);
+  });
+
+  it('judges a wide shot by people and animals, not things (S3, 26 Dec)', async () => {
+    const close = (foxClass: 'Quadruped' | 'Prop') => {
+      const p = film();
+      const [scene, ...scenes] = p.scenes;
+      const { camera, objects } = scene!.setup;
+      // The fox right in front of the camera; the penguin where it was.
+      const near = {
+        ...camera.transform.position,
+        x: -0.2,
+        y: 1.1,
+        z: camera.transform.position.z + 1.2,
+      };
+      return {
+        ...p,
+        scenes: [
+          {
+            ...scene!,
+            setup: {
+              ...scene!.setup,
+              objects: objects.map((o) =>
+                o.id === 'fox'
+                  ? { ...o, class: foxClass, transform: { ...o.transform, position: near } }
+                  : o,
+              ),
+            },
+          },
+          ...scenes,
+        ],
+        frames: p.frames.map((f) => (f.id === F1 ? { ...f, shot: 'wide' as const } : f)),
+      };
+    };
+    const shots = async (p: Production) => (await flagsFor(p)).filter((i) => i.kind === 'shot');
+    expect(await shots(close('Quadruped'))).toMatchObject([
+      { words: 'The wide shot is too close to Fox' },
+    ]);
+    expect(await shots(close('Prop'))).toEqual([]);
   });
 });
 
@@ -410,7 +493,7 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
     expect(items).toMatchObject([
       {
         outcome: 'flag',
-        words: "Penguin's words aren't the same as line 1.2 in the script",
+        words: 'Penguin’s words aren’t the same as line 1.2 in the script',
         node: 'speakab',
         line: 'l2',
       },
@@ -422,7 +505,7 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
     expect(items).toMatchObject([
       {
         outcome: 'note',
-        words: "Penguin says a line that's no longer in the script",
+        words: 'Penguin says a line that’s no longer in the script',
         node: 'speakab',
       },
     ]);
@@ -440,7 +523,7 @@ describe('speak lines against the script (spec 06 section 4.1)', () => {
       {
         id: 'speak:speakab',
         outcome: 'note',
-        words: "Penguin says words that aren't in the script",
+        words: 'Penguin says words that aren’t in the script',
       },
       {
         id: 'speak:speakbb',
@@ -555,6 +638,66 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
     expect(run.length).toBeGreaterThanOrEqual(micros(6));
   });
 
+  it('goes to a marker, and to a place beside one, by its field (format 1.20.0)', async () => {
+    const p = film();
+    const at = { position: { x: 3, y: 1, z: 2 }, rotation: FACING_CAMERA, scale: IDENTITY.scale };
+    const scenes = p.scenes.map((s) =>
+      s.id === S1
+        ? { ...s, setup: { ...s.setup, markers: [{ id: 'marker1', transform: at }] } }
+        : s,
+    );
+    const marked = withMarkerFields(p.program, scenes);
+    const type = marked.program.types[0]!;
+    const ref = (n: string, name: string) => ({
+      id: nodeId(`mark${n}r`),
+      kind: 'fieldRef' as const,
+      target: { id: nodeId(`mark${n}s`), kind: 'this' as const },
+      field: type.fields.find((f) => f.name === name)!.id,
+    });
+    const goes = (n: string, who: string, name: string, args = {}): Statement => ({
+      id: nodeId(`mark${n}b`),
+      kind: 'call',
+      target: ref(`${n}a`, who),
+      callee: { kind: 'story', name },
+      args: { ...args, target: ref(`${n}t`, 'marker1') },
+      details: {},
+    });
+    const above = {
+      id: nodeId('markabove'),
+      kind: 'enum',
+      type: 'SpatialRelation',
+      value: 'above',
+    };
+    const body = [
+      goes('1', 'camera', 'moveAndOrientTo'),
+      goes('2', 'penguin', 'moveTo'),
+      goes('3', 'fox', 'place', { spatialRelation: above }),
+    ];
+    const run = await trace({
+      ...p,
+      scenes: marked.scenes,
+      program: {
+        ...marked.program,
+        types: marked.program.types.map((t) =>
+          t === type
+            ? { ...t, methods: t.methods.map((m, i) => (i === 0 ? { ...m, body } : m)) }
+            : t,
+        ),
+      },
+    });
+    expect(run.error).toBeNull();
+    const end = run.samples.at(-1)!;
+    const close = (got: Transform['position'] | undefined, x: number, y: number, z: number) => {
+      expect(got?.x).toBeCloseTo(x);
+      expect(got?.y).toBeCloseTo(y);
+      expect(got?.z).toBeCloseTo(z);
+    };
+    close(end.camera.position, 3, 1, 2);
+    expect(Math.abs(end.camera.rotation.y)).toBeCloseTo(1);
+    close(end.characters.get('penguin')?.transform.position, 3, 1, 2);
+    close(end.characters.get('fox')?.transform.position, 3, 1, 2);
+  });
+
   it('plays a click in at its time, as the learner’s would be', async () => {
     const clicked = await trace(woof(), 1);
     const said = clicked.said.find((s) => s.text === 'Woof');
@@ -630,7 +773,7 @@ describe('traceScene, the run without the comparison (spec 14, 6.4)', () => {
       onPlayed: (scene) => void played.push(scene.scene),
       scene: S1,
     });
-    expect(JSON.stringify(results.get(F1))).toContain("StoryStage can't do this block yet");
+    expect(JSON.stringify(results.get(F1))).toContain('StoryStage can’t do this block yet');
     expect(played).toEqual([]);
   });
 
@@ -672,7 +815,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     const items = [...results.values()].flatMap((r) => r.items);
     expect(items).toContainEqual(
       expect.objectContaining({
-        words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+        words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
       }),
     );
     // On one frame, at the block, so Look at goes to it.
@@ -682,5 +825,117 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     // The count never passes the frames there are.
     expect(progress.every(([done, total]) => done <= total)).toBe(true);
     expect(progress.at(-1)).toEqual([results.size, results.size]);
+  });
+});
+
+/** `CHECK_KINDS` as version 0.1.1 has it: it drops a frame's result with any other. */
+const KINDS_OF_0_1_1 = [
+  ...['onScreen', 'offCamera', 'position', 'order', 'facing'],
+  ...['shot', 'line', 'length', 'problem', 'missing'],
+];
+
+describe('two characters in each other (the owner, 27 Dec 2026)', () => {
+  const deep = (depth: number, share: number, x = 0) => ({
+    ...{ a: null, b: null, depth, share },
+    point: { x, y: 0.5, z: 0 },
+  });
+  /** A stage that says the two are this deep in each other wherever they are. */
+  function stageSaying(overlap: ReturnType<typeof deep> | null) {
+    const stage = new FakeStage();
+    const asked = vi.spyOn(stage as Stage, 'overlap').mockReturnValue(overlap);
+    return { stage, asked };
+  }
+  async function noted(production: Production, stage: FakeStage) {
+    await settle();
+    const { items } = await checkFrame({
+      ...{ production, stage, startWorker: workers().start, frame: F1 },
+    });
+    return items.filter((i) => i.id.startsWith('overlap:'));
+  }
+  const together = { penguinX: 0.1, foxX: 0 };
+
+  it('is a note on the frame, saved as a position', async () => {
+    const { stage } = stageSaying(deep(0.2, 3));
+    expect(await noted(film(together), stage)).toEqual([
+      {
+        id: 'overlap:penguin+fox',
+        kind: 'position',
+        outcome: 'note',
+        words: 'Penguin and Fox are partly inside each other at the end of this frame',
+      },
+    ]);
+  });
+
+  it('is left out for light contact, a hug, and what is out of the picture', async () => {
+    for (const [depth, share, x] of [
+      [0.04, 9, 0],
+      [0.35, 0.84, 0],
+      [0.07, 1.46, 0],
+      [0.2, 3, 50],
+    ] as const)
+      expect(await noted(film(together), stageSaying(deep(depth, share, x)).stage)).toEqual([]);
+    expect(await noted(film(together), stageSaying(deep(0.17, 1.48)).stage)).toHaveLength(1);
+    expect(await noted(film(together), stageSaying(deep(0.05, 5.6)).stage)).toHaveLength(1);
+  });
+
+  it('asks only about two whose boxes touch, and each by itself first', async () => {
+    const apart = stageSaying(deep(0.2, 3));
+    await noted(film(), apart.stage);
+    expect(apart.asked).not.toHaveBeenCalled();
+    const near = stageSaying(null);
+    await noted(film(together), near.stage);
+    expect(near.asked.mock.calls).toEqual([
+      ['penguin', 'penguin'],
+      ['fox', 'fox'],
+      ['penguin', 'fox'],
+    ]);
+  });
+
+  it('leaves out someone riding, and things', async () => {
+    const riding = stageSaying(deep(0.2, 3));
+    const { answer } = riding.stage;
+    vi.spyOn(riding.stage, 'answer').mockImplementation((q) =>
+      q.kind === 'vehicle' && q.object === 'penguin'
+        ? { kind: 'vehicle', value: objectId('fox') }
+        : answer.call(riding.stage, q),
+    );
+    expect(await noted(film(together), riding.stage)).toEqual([]);
+    const p = film(together);
+    const [scene, ...rest] = p.scenes;
+    const objects = scene!.setup.objects.map((o) => ({ ...o, class: 'Prop' as const }));
+    const things = { ...p, scenes: [{ ...scene!, setup: { ...scene!.setup, objects } }, ...rest] };
+    expect(await noted(things, stageSaying(deep(0.2, 3)).stage)).toEqual([]);
+  });
+
+  it('links to the block that last moved either, and changes nothing else', async () => {
+    const nudge = {
+      ...foxLeaves,
+      args: {
+        direction: { id: nodeId('scene1k'), kind: 'enum', type: 'MoveDirection', value: 'left' },
+        amount: { id: nodeId('scene1m2'), kind: 'number', value: 0.1 },
+      },
+    } as Statement;
+    const production = film({ ...together, body: [say('Here is the key.', 6), nudge], planned: 7 });
+    const { stage } = stageSaying(deep(0.2, 3));
+    expect(await noted(production, stage)).toMatchObject([{ node: 'scene1g' }]);
+    const run = { production, startWorker: workers().start, frame: F1 };
+    const withNote = await checkFrame({ ...run, stage });
+    const without = await checkFrame({ ...run, stage: new FakeStage() });
+    expect(withNote.items.filter((i) => !i.id.startsWith('overlap:'))).toEqual(without.items);
+  });
+
+  it('saves only what version 0.1.1 keeps when it opens the film', async () => {
+    const production = film(together);
+    await settle();
+    const results = await checkFilm({
+      ...{ production, stage: stageSaying(deep(0.2, 3)).stage, startWorker: workers().start },
+    });
+    for (const { items } of results.values())
+      for (const item of items) {
+        // What 0.1.1 lets a frame's result hold (`checkedFrame` in its production package).
+        expect(KINDS_OF_0_1_1).toContain(item.kind);
+        expect(['passed', 'flag', 'note']).toContain(item.outcome);
+        expect(item.id.length).toBeLessThanOrEqual(200);
+      }
   });
 });

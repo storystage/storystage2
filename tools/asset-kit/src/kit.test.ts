@@ -60,7 +60,11 @@ beforeAll(async () => {
   writeFileSync(join(at, 'backstage/backstage.json'), JSON.stringify(BACKSTAGE));
   writeFileSync(join(at, 'backstage/picture.webp'), webp(256, 256));
   writeFileSync(join(at, 'backstage/front.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
-  built = await buildKit(plugin, { folder: join(at, 'backstage'), commit: 'abcdef0123' });
+  built = await buildKit(plugin, {
+    folder: join(at, 'backstage'),
+    repository: 'storystage/backstage-assets',
+    commit: 'abcdef0123',
+  });
   for (const [name, bytes] of Object.entries(DOCS)) writeFileSync(file(`${name}.docx`), bytes);
   const crayon = drawing();
   writeFileSync(file('crayon.jpg'), jpeg(crayon));

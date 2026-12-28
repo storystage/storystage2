@@ -69,6 +69,63 @@ describe('models', () => {
     expect(body(ann)).toBeDefined();
   });
 
+  it('say how far one is in another, by the body, as they are now', async () => {
+    const { stage, root } = await loaded({ ...setup, objects: [place(ann, 0), place(bob, 3)] });
+    // The tiny model is flat, with too few points for a shape: each gets a head and a long arm.
+    const rods = vi.spyOn(ObjectView.prototype, 'rods').mockImplementation(function (
+      this: ObjectView,
+    ) {
+      const { x } = root(this === views()[0] ? ann : bob).position;
+      const at = { x, y: 1, z: 0 };
+      const size = { thick: 0.2, skin: 0.3 };
+      return [
+        { joint: head, from: at, to: at, ...size },
+        { joint: jointName('leftHand'), from: at, to: { ...at, x: x + 9 }, ...size },
+      ];
+    });
+    const views = () => [
+      ...(stage as unknown as { views: Map<ObjectId, ObjectView> }).views.values(),
+    ];
+    try {
+      // Ann's arm goes right through Bob, which isn't one body in another.
+      expect(stage.overlap(ann, bob)).toBeNull();
+      const to = (at: number, x: number) =>
+        cmd(at, 1, { object: bob, kind: 'moveTo', target: { x, y: 0, z: 0 } });
+      stage.schedule([to(0, 0.3), to(1, 3)]);
+      stage.seek(micros(1));
+      expect(stage.overlap(ann, bob)).toMatchObject({ a: head, b: head });
+      expect(stage.overlap(ann, bob)!.depth).toBeCloseTo(0.1, 6);
+      expect(stage.overlap(ann, bob)!.share).toBeCloseTo(0.5, 6);
+      // Worked out once for a moment, however often it's asked.
+      expect(rods).toHaveBeenCalledTimes(4);
+      stage.seek(micros(2));
+      expect(stage.overlap(ann, bob)).toBeNull();
+      // Faded out, one can't be seen to be in the other.
+      const fade = cmd(3, 1, { object: bob, kind: 'opacity', to: 0 });
+      stage.schedule([to(2, 0.3), fade]);
+      stage.seek(micros(3.5));
+      expect(stage.overlap(ann, bob)).not.toBeNull();
+      stage.seek(micros(4));
+      expect(stage.overlap(ann, bob)).toBeNull();
+      expect(stage.overlap(bob, ann)).toBeNull();
+    } finally {
+      rods.mockRestore();
+    }
+    expect(stage.overlap(ann, objectId('nobody'))).toBeNull();
+  });
+
+  it("work out one's shape at a time, asked about it and itself (S2's check)", async () => {
+    const { stage } = await loaded({ ...setup, objects: [place(ann, 0), place(bob, 0)] });
+    const rods = vi.spyOn(ObjectView.prototype, 'rods');
+    try {
+      const { views } = stage as unknown as { views: Map<ObjectId, ObjectView> };
+      stage.overlap(ann, ann);
+      expect(rods.mock.contexts).toEqual([views.get(ann)]);
+    } finally {
+      rods.mockRestore();
+    }
+  });
+
   it('that Backstage does not have, or that will not load, show as stand-ins (spec 03, 1.3)', async () => {
     const ghost = backstageId('test/Biped/ghost');
     const missing = new BabylonStage(headlessEngine(), { models: source });
@@ -199,6 +256,85 @@ describe('models', () => {
       objects: [{ ...posed(ann, -2), joints: { [head]: turn } }, posed(bob, 2, ghost)],
     });
     expect(stage.missing()).toEqual([{ kind: 'model', object: bob, model: ghost }]);
+  });
+
+  it('show the same picture played to and gone to, as walks and clips fade in and out (S2, 27 Dec)', async () => {
+    // As Backstage's wolf: no walk of its own, so its legs are walked in code, but an idle that
+    // moves them. Where the idle fades in, what's left of the code's last picture must not show.
+    const animal = backstageId('test/Quadruped/wolf');
+    const legs = ['frontLeft', 'frontRight', 'backLeft', 'backRight'];
+    const upper = (leg: string) => leg + (leg.startsWith('front') ? 'Shoulder' : 'Hip');
+    const file = tinySkeletonUrl(
+      [
+        { name: 'ground' },
+        { name: 'spineBase', parent: 'ground', at: [0, 1, 0] },
+        { name: 'head', parent: 'spineBase', at: [0, 0.2, 0.6] },
+        ...legs.flatMap((leg) => [
+          {
+            name: upper(leg),
+            parent: 'spineBase',
+            at: [
+              leg.endsWith('Left') ? 0.2 : -0.2,
+              0,
+              leg.startsWith('front') ? 0.4 : -0.4,
+            ] as const,
+          },
+          { name: `${leg}Knee`, parent: upper(leg), at: [0, -0.5, 0] as const },
+        ]),
+      ],
+      {
+        clips: [
+          { name: 'iddle', bone: 'backLeftHip', axis: [1, 0, 0], turns: 0.02 },
+          { name: 'nod', bone: 'head', axis: [1, 0, 0], turns: 0.02 },
+        ],
+      },
+    );
+    const joints = ['spineBase', 'head', ...legs.flatMap((l) => [upper(l), `${l}Knee`])];
+    const spot = objectId('spot');
+    const scene: SceneSetup = {
+      ...SETUP,
+      objects: [{ ...place(ann, 0, animal), class: 'Quadruped' as const }],
+      markers: [{ id: spot, transform: { ...IDENTITY, position: { x: 0, y: 0, z: 2 } } }],
+    };
+    const axis = { x: 0, y: 1, z: 0 };
+    const told = [
+      cmd(0.2, 0.3, { object: ann, kind: 'joint', joint: head, axis, turns: 0.1 }),
+      cmd(1, 2, { object: ann, kind: 'walk', to: spot, gait: 'walk' }),
+      cmd(3.5, 1, { object: ann, kind: 'clip', clip: 'nod' }),
+    ];
+    const stage = async () => {
+      const made = new BabylonStage(headlessEngine(), {
+        models: {
+          find: (id) => (id === animal ? { url: file, joints: joints.map(jointName) } : null),
+        },
+      });
+      await made.load(scene);
+      made.schedule(told);
+      const root = (made as unknown as { scene: Scene }).scene.getTransformNodeByName(ann)!;
+      const nodes = root.getDescendants(false).filter((n) => joints.includes(n.name));
+      return (at: number) => {
+        made.seek(micros(at));
+        return nodes.flatMap((n) => {
+          const m = (n as TransformNode).computeWorldMatrix(true);
+          return [...m.toArray()];
+        });
+      };
+    };
+    const played = await stage();
+    const goneTo = await stage();
+    let walked = 0;
+    const still = goneTo(0);
+    for (let i = 0; i <= 150; i++) {
+      const at = i / 30;
+      const picture = played(at);
+      // Gone to from the start each time, where nothing of the walk or the clip is left.
+      goneTo(0);
+      const fresh = goneTo(at);
+      const off = Math.max(...picture.map((x, k) => Math.abs(x - fresh[k]!)));
+      expect(off, `at ${at.toFixed(2)} s`).toBeLessThan(1e-6);
+      walked = Math.max(walked, ...picture.map((x, k) => Math.abs(x - still[k]!)));
+    }
+    expect(walked).toBeGreaterThan(1);
   });
 
   it('are found through a manifest', () => {
@@ -365,6 +501,19 @@ describe('a mesh on several nodes', () => {
   });
 });
 
+describe('somebody who sits or kneels', () => {
+  it("is drawn whole, though Babylon.js thinks they're where they stood", async () => {
+    const scene = new Scene(headlessEngine());
+    const library = new ModelLibrary(scene, { find: () => ({ url: tinyHumanUrl(), joints: [] }) });
+    const { view } = await library.place(ann, robot, 'Biped');
+    const skinned = view.meshes.filter((m) => m.skeleton);
+    expect(skinned.length).toBeGreaterThan(0);
+    for (const mesh of skinned) expect(mesh.alwaysSelectAsActiveMesh).toBe(true);
+    for (const mesh of view.meshes)
+      if (!mesh.skeleton) expect(mesh.alwaysSelectAsActiveMesh).toBe(false);
+  });
+});
+
 describe("a VRM's own bone table", () => {
   const placed = async (url: string) => {
     const library = new ModelLibrary(new Scene(headlessEngine()), {
@@ -427,6 +576,29 @@ describe("a VRM's own bone table", () => {
       extensions: { VRM: { humanoid: { humanBones } } },
     });
     expect([...(await placed(url)).jointPlaces.keys()]).toEqual(['hips']);
+  });
+});
+
+describe('a bone and a mesh of the same name', () => {
+  it.each(['Tail', 'tail', 'TAIL'])(
+    'takes the bone for the joint, not %s (issue 1441)',
+    async (meshName) => {
+      const url = tinySkeletonUrl([{ name: 'tail', at: [0, 3, 0] }], { meshName });
+      const library = new ModelLibrary(new Scene(headlessEngine()), {
+        find: () => ({ url, joints: [jointName('tail')] }),
+      });
+      const { shape } = await library.place(ann, robot, 'Quadruped');
+      expect(shape.jointPlaces.get(jointName('tail'))!.y).toBeCloseTo(3, 5);
+    },
+  );
+
+  it('still takes a mesh for a joint that has no bone', async () => {
+    const url = tinySkeletonUrl([{ name: 'hips', at: [0, 1, 0] }], { meshName: 'Tail' });
+    const library = new ModelLibrary(new Scene(headlessEngine()), {
+      find: () => ({ url, joints: [jointName('tail')] }),
+    });
+    const { shape } = await library.place(ann, robot, 'Quadruped');
+    expect(shape.jointPlaces.has(jointName('tail'))).toBe(true);
   });
 });
 

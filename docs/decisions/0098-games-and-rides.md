@@ -1,6 +1,6 @@
 # 0098 Games and rides: memory, tracks and controls, after the pilot starts
 
-- **Status:** settled
+- **Status:** settled. Point 2 changed on 27 Dec 2026: building starts once the first update (0.1.2) is out, for the bigger release after it, and no longer waits for the pilot. The tilt trial (point 4) is in 1.2 ([0105](0105-release-plan-of-27-december.md))
 - **Decided:** 25 Dec 2026, by the owner
 - **Source:** the owner's answers to S1's nine cards on 25 Dec 2026, on the planning note `games-rides-WP27-handover.md` (in the owner's working folder, not the repository)
 

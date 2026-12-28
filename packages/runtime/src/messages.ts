@@ -91,6 +91,8 @@ export type FromRuntime =
   /**
    * Stage commands, in `seq` order. `until` is how far the worker has run: every command
    * starting at or before `until` has been sent. `sentAt` is on the shared clock (milliseconds).
+   * An advance can send several: those made before an `ask` come before it, so the stage's answer
+   * knows of them, with `until` just before the moment asked about.
    */
   | {
       readonly type: 'commands';

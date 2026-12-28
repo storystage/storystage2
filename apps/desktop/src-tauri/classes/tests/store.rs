@@ -128,6 +128,26 @@ fn moves_a_folder_but_never_onto_something() {
     store.r#move(&path(&["pupils", "nobody"]), &path(&["bin", "nobody"])).unwrap();
 }
 
+/// Another program holding a film's file: the store says so, and nothing is moved or half-gone.
+#[cfg(windows)]
+#[test]
+fn a_held_file_is_locked_and_its_folder_stays() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let film = path(&["pupils", "ava", "film"]);
+    let meta = path(&["pupils", "ava", "film", "meta.json"]);
+    store.write(&meta, b"{}").unwrap();
+    let on_disk = scratch.0.join("classes/pupils/ava/film/meta.json");
+    let held = fs::OpenOptions::new().read(true).share_mode(0).open(on_disk).unwrap();
+    assert_eq!(store.read(&meta), Err(Code::Locked));
+    assert!(store.r#move(&film, &path(&["bin", "ava", "film"])).is_err());
+    assert!(store.remove(&film).is_err());
+    drop(held);
+    assert_eq!(store.read(&meta), Ok(Some(b"{}".to_vec())));
+    assert_eq!(store.list(&path(&["bin", "ava"])), Ok(Vec::new()));
+}
+
 #[test]
 fn a_file_where_a_folder_should_be_is_unreadable() {
     let scratch = Scratch::new();

@@ -98,6 +98,8 @@ describe('ExportDialog', () => {
     const { rerender } = render(<ExportDialog {...props} />);
     const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Under the title' });
     expect(box().value).toBe('A film by Ana');
+    // As long as the title card always has room for (the owner, 27 Dec).
+    expect(box().maxLength).toBe(120);
     rerender(<ExportDialog {...props} production={by('Ana', 'Sam')} />);
     expect(box().value).toBe('A film by Ana and Sam');
     await userEvent.clear(box());
@@ -362,8 +364,8 @@ describe('ExportDialog', () => {
   });
 
   it('says what went wrong, and offers to try again', () => {
-    setup({ job: { kind: 'failed', words: "This device can't make video files." } });
-    expect(screen.getByRole('alert').textContent).toBe("This device can't make video files.");
+    setup({ job: { kind: 'failed', words: 'This device can’t make video files.' } });
+    expect(screen.getByRole('alert').textContent).toBe('This device can’t make video files.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 

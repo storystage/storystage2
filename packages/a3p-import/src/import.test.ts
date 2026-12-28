@@ -23,6 +23,7 @@ import {
 import type { AliceNode } from './decode.ts';
 import { importAliceWorld, importDecodedWorld } from './import.ts';
 import { aliceArchive } from './testing.ts';
+import { WHY_NOTE } from './world.ts';
 
 // Spec 19, sections 7 and 8: the production and the report.
 
@@ -133,6 +134,26 @@ describe('importDecodedWorld', () => {
     const { report } = importDecodedWorld(alice);
     expect(report.counts).toMatchObject({ model: 2, block: 1, setUp: 0 });
     expect(report.gaps.map((g) => g.kind).sort()).toEqual(['block', 'model', 'model']);
+  });
+
+  it('says which of the set-up’s calls are blocks at the start, and which only notes', () => {
+    const { production, report } = importDecodedWorld(
+      world(
+        [camera, cat],
+        [
+          statement(invoke(on(cat), javaMethod('SJointedModel', 'straightenOutJoints'), [])),
+          statement(invoke(on(cat), javaMethod('SMarker', 'setColorId'), [])),
+        ],
+      ),
+    );
+    const start = production.program.types
+      .flatMap((c) => c.methods)
+      .find((m) => m.name === 'myFirstMethod')!;
+    expect(start.body.map((s) => s.kind)).toEqual(['call', 'comment']);
+    expect(report.gaps.filter((g) => g.kind === 'setUp').map((g) => g.why)).toEqual([
+      'The scene’s set-up can’t hold it, so it’s a block at the start of the scene instead.',
+      WHY_NOTE,
+    ]);
   });
 
   it('gives a production that saves and opens again', () => {

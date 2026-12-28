@@ -11,13 +11,21 @@ import {
 } from '@storystage/production';
 import type { Micros } from '@storystage/story-api';
 import { Button, Icon, NeutralNote } from '@storystage/ui';
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   Button as AriaButton,
   GridList,
   GridListItem,
   useDragAndDrop,
 } from 'react-aria-components';
+import { useFullScreen } from './full-screen.ts';
 import type { Showing } from './live-film.ts';
 import {
   clock,
@@ -30,6 +38,7 @@ import {
   timeLabel,
   type Segment,
 } from './rough-cut.ts';
+import type { Starting } from './screening-player.ts';
 import { words } from './strings.ts';
 
 /** The studio's shared place: the current scene and frame (spec 08, section 2). */
@@ -54,6 +63,11 @@ export interface RoughCutProps {
   /** The film's time now. */
   readonly time: Micros;
   readonly playing: boolean;
+  /**
+   * Play has been pressed and the film is on its way (`ScreeningState.starting`): the button is
+   * already **Pause**, which stops it from starting, and a note says how the voices are getting on.
+   */
+  readonly starting?: Starting | null;
   /**
    * The scene and frame on the stage, when the film can wait for the viewer, whose clicks may lead
    * where the bar doesn't go (`ScreeningState.showing`). Without it, the time says them.
@@ -88,6 +102,8 @@ function timeAtClick(e: MouseEvent<HTMLElement>, length: Micros): Micros {
 export function RoughCut(props: RoughCutProps) {
   const { production: p, time } = props;
   const ready = props.timeline !== null;
+  const going = props.playing || !!props.starting;
+  const voices = props.starting?.voices ?? null;
   const timeline = props.timeline ?? MEASURING;
   const all = segments(p, timeline);
   const there = sceneAt(all, time);
@@ -99,6 +115,8 @@ export function RoughCut(props: RoughCutProps) {
   const number = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
   const label = number > 0 ? frameLabel({ number }, frame) : null;
   const playerRef = useRef<HTMLDivElement>(null);
+  const leaveRef = useRef<HTMLDivElement>(null);
+  const fullScreen = useFullScreen(playerRef, leaveRef);
 
   const place: Place | null = scene ? { scene, frame: frame?.id ?? null } : null;
   const placeKey = place ? `${place.scene}/${place.frame ?? ''}` : '';
@@ -116,10 +134,6 @@ export function RoughCut(props: RoughCutProps) {
     if (to === null) return;
     e.preventDefault();
     props.onSeek(to);
-  };
-
-  const fullScreen = () => {
-    void playerRef.current?.requestFullscreen?.().catch(() => undefined);
   };
 
   return (
@@ -155,6 +169,13 @@ export function RoughCut(props: RoughCutProps) {
             ))}
           </div>
         )}
+        {fullScreen.filled && (
+          <div className="sr-leave" ref={leaveRef}>
+            <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
+              {words.t('roughCut.leaveFullScreen')}
+            </Button>
+          </div>
+        )}
       </div>
 
       {!ready && (
@@ -168,13 +189,13 @@ export function RoughCut(props: RoughCutProps) {
           <div className="sr-controls">
             <Button
               variant="primary"
-              icon={props.playing ? 'pause' : 'play_arrow'}
+              icon={going ? 'pause' : 'play_arrow'}
               onPress={props.onPlayPause}
             >
-              {props.playing ? words.t('roughCut.pause') : words.t('roughCut.play')}
+              {going ? words.t('roughCut.pause') : words.t('roughCut.play')}
             </Button>
             <span className="sr-time">{timeLabel(time, timeline)}</span>
-            <Button variant="secondary" icon="fullscreen" onPress={fullScreen}>
+            <Button variant="secondary" icon="fullscreen" onPress={fullScreen.open}>
               {words.t('roughCut.fullScreen')}
             </Button>
           </div>
@@ -212,8 +233,22 @@ export function RoughCut(props: RoughCutProps) {
 
           {/* Always there, so a screen reader hears it when it's filled. */}
           <div role="status">
+            {voices && <MakingVoices left={voices.of - voices.made} />}
             {props.waiting && scene && <NeutralNote>{words.t(waitingFor(p, scene))}</NeutralNote>}
           </div>
+          {voices && (
+            <div
+              className="sr-export-bar"
+              role="progressbar"
+              aria-label={words.t('roughCut.voicesMade')}
+              aria-valuemin={0}
+              aria-valuemax={voices.of}
+              aria-valuenow={voices.made}
+              aria-valuetext={words.t('roughCut.voicesCount', { ...voices })}
+            >
+              <span style={{ width: `${(100 * voices.made) / voices.of}%` }} />
+            </div>
+          )}
 
           {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
           {timeline.missing.map(({ scene, missing }) => {
@@ -301,6 +336,19 @@ export function RoughCut(props: RoughCutProps) {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The note while speak lines are made (D's words, 28 Dec 2026). With only a line or two `left` as
+ * it first shows, it doesn't speak of minutes. It keeps its words, so they're read out once.
+ */
+function MakingVoices({ left }: { readonly left: number }) {
+  const [soon] = useState(left <= 2);
+  return (
+    <NeutralNote>
+      {words.t(soon ? 'roughCut.makingLastVoices' : 'roughCut.makingVoices')}
+    </NeutralNote>
   );
 }
 

@@ -13,6 +13,7 @@
  *   gigabytes in all. So its records are listed at once, but a model's files are read only when
  *   `prepare` is asked for its id: the stage's mount prepares the ids a film uses before it loads
  *   them. Until then, `find`, `thumbnail` and `sketch` give `null`, as for a model that isn't there.
+ *   `picture` reads a model's thumbnail alone, for its card in Backstage.
  *
  * `dispose` revokes every URL made. Call it when the film closes, or the class Backstage changes.
  */
@@ -59,7 +60,7 @@ function overBytes(
   items: readonly BackstageItem[],
   bytesOf: (item: BackstageItem, path: string) => Uint8Array | undefined,
   urls: ObjectUrls,
-): DisposableBackstage & { add(item: BackstageItem): void } {
+): DisposableBackstage & { list(items: readonly BackstageItem[]): void } {
   const byId = new Map(items.map((i) => [i.id, i]));
   const made = new Map<string, string>();
   let disposed = false;
@@ -79,7 +80,7 @@ function overBytes(
     made.set(key, url);
     return url;
   };
-  // Kept as one list, which `add` grows in place, so `items` always shows every model.
+  // Kept as one list, which `list` changes in place, so `items` always shows what's listed now.
   const list: BackstageItem[] = [...byId.values()];
   const backstage: Backstage = {
     items: list,
@@ -108,10 +109,10 @@ function overBytes(
   };
   return {
     backstage,
-    add(item) {
-      if (byId.has(item.id)) return;
-      byId.set(item.id, item);
-      list.push(item);
+    // One no longer listed is still found, for a film that uses it.
+    list(items) {
+      for (const item of items) byId.set(item.id, item);
+      list.splice(0, list.length, ...items);
     },
     dispose() {
       disposed = true;
@@ -190,6 +191,17 @@ export interface ClassBackstageView extends DisposableBackstage {
    * those models stay not found.
    */
   prepare(ids: readonly string[]): Promise<void>;
+  /**
+   * A model's thumbnail as a URL, read if it hasn't been, or `null` if there's none or it can't be
+   * read. The model itself isn't read, so a card can show its picture before any film uses it.
+   */
+  picture(id: Id): Promise<string | null>;
+  /**
+   * Lists the store again: a model added since is in `items`, and one removed isn't. A removed one
+   * is still found by its id, so a film open now keeps it. If the store can't be read, `items`
+   * stays as it was. Never rejects.
+   */
+  relist(): Promise<void>;
 }
 
 /**
@@ -200,18 +212,18 @@ export async function openClassBackstage(
   store: ClassModelStore,
   urls: ObjectUrls = browserUrls,
 ): Promise<ClassBackstageView> {
-  /** The store's valid imported records that aren't known yet. */
-  const fresh = async (known: ReadonlyMap<Id, BackstageItem>): Promise<BackstageItem[]> => {
-    const found: BackstageItem[] = [];
-    for (const stored of await store.list()) {
-      const item = importedRecord(stored.record);
-      if (!item || item.id !== stored.id || known.has(item.id)) continue;
-      if (found.some((f) => f.id === item.id)) continue;
-      found.push(item);
+  const byId = new Map<Id, BackstageItem>();
+  /** The store's valid imported records now, each once. One known already keeps its record. */
+  const stored = async (): Promise<BackstageItem[]> => {
+    const now = new Map<Id, BackstageItem>();
+    for (const { id, record } of await store.list()) {
+      const item = byId.get(id as Id) ?? importedRecord(record);
+      if (item && item.id === id && !now.has(item.id)) now.set(item.id, item);
     }
-    return found;
+    for (const [id, item] of now) byId.set(id, item);
+    return [...now.values()];
   };
-  const items = await fresh(new Map());
+  const items = await stored();
   // Files read and not yet made into a URL. Once a URL is made, the Blob holds the only copy, so
   // the bytes are let go: each prepared model is held once, not twice (S2's review).
   const read = new Map<string, Uint8Array>();
@@ -228,7 +240,6 @@ export async function openClassBackstage(
     },
     urls,
   );
-  const byId = new Map(items.map((i) => [i.id, i]));
   // A model imported since the view was made (Settings, while the Screening tab stays mounted):
   // `prepare` lists the store again when it's asked for a class id it doesn't know (S2, S5).
   let listing: Promise<void> | null = null;
@@ -236,20 +247,47 @@ export async function openClassBackstage(
   // that carries some doesn't make every `prepare` list again (S2's review).
   let notFound = new Set<string>();
   const relist = () =>
-    (listing ??= fresh(byId)
-      .then((found) => {
-        if (disposed) return;
-        for (const item of found) {
-          byId.set(item.id, item);
-          view.add(item);
-        }
+    (listing ??= stored()
+      .then((now) => {
+        if (!disposed) view.list(now);
       })
       .catch(() => undefined)
       .finally(() => {
         listing = null;
       }));
+  /** Reads one of a model's files, once however often it's asked for. */
+  const readFile = (item: BackstageItem, path: string): Promise<void> => {
+    const key = `${item.id}\n${path}`;
+    let pending = reading.get(key);
+    if (!pending) {
+      pending = store.read(item.id, path).then(
+        (bytes) => {
+          // A view disposed while this read was under way keeps nothing.
+          if (!disposed) read.set(key, bytes);
+        },
+        () => {
+          // Unreadable: the model stays not found, and shows as a stand-in. Asked for again, it
+          // may be read then.
+          reading.delete(key);
+        },
+      );
+      reading.set(key, pending);
+    }
+    return pending;
+  };
   return {
     backstage: view.backstage,
+    async picture(id) {
+      const item = byId.get(id);
+      if (!item || disposed) return null;
+      await readFile(item, item.files.thumbnail);
+      return view.backstage.thumbnail(id);
+    },
+    relist: async () => {
+      // One under way may have read the store before the change that this is asked for.
+      await listing;
+      if (!disposed) await relist();
+    },
     dispose() {
       disposed = true;
       read.clear();
@@ -272,25 +310,7 @@ export async function openClassBackstage(
             item.files.thumbnail,
             ...item.sketches.map((s) => s.file),
           ];
-          return [...new Set(paths)].map((path) => {
-            const key = `${item.id}\n${path}`;
-            let pending = reading.get(key);
-            if (!pending) {
-              pending = store.read(item.id, path).then(
-                (bytes) => {
-                  // A view disposed while this read was under way keeps nothing.
-                  if (!disposed) read.set(key, bytes);
-                },
-                () => {
-                  // Unreadable: the model stays not found, and shows as a stand-in. A later
-                  // `prepare` may try again.
-                  reading.delete(key);
-                },
-              );
-              reading.set(key, pending);
-            }
-            return pending;
-          });
+          return [...new Set(paths)].map((path) => readFile(item, path));
         }),
       );
     },

@@ -194,6 +194,20 @@ body,
 .studio-panels[hidden] {
   display: none;
 }
+
+/* In a stage's place, where it can't be drawn (#1385). */
+.studio-cant-show {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 16px;
+}
+.studio-cant-show-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 /* Over the working area, inside the frame: below the 64 px header and the 3 px amber border. */
 .studio-overlay {
   --ss-surface: var(--ss-panel-2);
@@ -231,7 +245,9 @@ body,
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* Zoomed in with large text it can be taller than the window: it scrolls, from its top. */
+    justify-content: safe center;
+    overflow-y: auto;
     gap: 16px;
     height: 100%;
     padding: 16px;

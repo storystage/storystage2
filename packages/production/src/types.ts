@@ -38,9 +38,10 @@ import {
   type ShotType,
   type StandIn,
 } from '@storystage/story-api';
+import { isMarkerField } from './markers.ts';
 import { SOUND_LIMITS, SOUND_TYPES } from './sound.ts';
 
-export const FORMAT_VERSION = '1.19.0';
+export const FORMAT_VERSION = '1.20.0';
 
 export type SceneId = string & { readonly __sceneId: true };
 export type FrameId = string & { readonly __frameId: true };
@@ -465,7 +466,11 @@ export function storyAncestor(
   return at.kind === 'story' ? { type: at.name, class: classOfType(at.name) } : undefined;
 }
 
-/** The scene's objects and its fields with no value of their own have to match. */
+/**
+ * The scene's objects and its fields with no value of their own have to match, but for its camera
+ * and its markers. A marker's field (format 1.20.0) has to have its marker. A marker may have no
+ * field: then no block can name it, so nothing is wrong.
+ */
 function checkObjects(
   scene: Scene,
   type: TypeDecl,
@@ -496,8 +501,17 @@ function checkObjects(
           : `Scene ${scene.id}: ${object.id} is a ${object.class} in the set-up and a ${ancestor.type} in code.`,
       );
   }
-  for (const name of fields.keys())
-    problems.push(`Scene ${scene.id} has a field ${name}, but no object in its set-up.`);
+  const markers = new Set<string>();
+  for (const { id } of scene.setup.markers) {
+    if (markers.has(id)) problems.push(`Scene ${scene.id} has two markers called ${id}.`);
+    markers.add(id);
+  }
+  for (const [name, field] of fields) {
+    if (!isMarkerField(field))
+      problems.push(`Scene ${scene.id} has a field ${name}, but no object in its set-up.`);
+    else if (!markers.has(name))
+      problems.push(`Scene ${scene.id} has a marker ${name} in code, but not in its set-up.`);
+  }
 }
 
 /**

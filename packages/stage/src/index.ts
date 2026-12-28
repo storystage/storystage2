@@ -12,6 +12,7 @@ export type {
   EditTarget,
   EditableStage,
   FrameImage,
+  Movable,
   ObjectChange,
   Picked,
   PoseEvent,
@@ -19,7 +20,12 @@ export type {
   Speech,
   Stage,
   ViewStep,
+  ViewerMoves,
+  ViewerStep,
+  Way as WayFrom,
+  Whereabouts,
 } from './contract.ts';
+export type { Overlap } from './rods.ts';
 /** Each way of going's walk and run clips (Story API 0.14.0), for tools that show them. */
 export { WAYS, type Way } from './actions.ts';
 /** The most placed lights a scene draws: the first ones in its set-up (WP26.5). */
@@ -32,4 +38,5 @@ export {
   inRoom,
   isRoom,
   type BackdropTemplate,
+  ROOM,
 } from './backdrops.ts';

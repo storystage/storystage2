@@ -24,7 +24,7 @@ test('a part Blocks can’t show says so, and the rest of the film goes on', asy
   await openFilm(page, brokenFilm(), 'Blocks');
   await tab(page, 'nod').click();
   await expect(message(page)).toHaveText(
-    /^Blocks can’t show this part of your code, so none of this film’s code can be changed for now\. Your film is safe, and nothing is lost\. You can still see this part in Tiles\.\s*See it in Tiles$/,
+    /^Blocks can’t show this part of your code\. You can still change the rest\. Your film is safe, and nothing is lost\. You can still see this part in Tiles\.\s*See it in Tiles$/,
   );
   // A screen reader hears it.
   await expect(page.locator('p[data-live-announcer]')).toHaveText(/^Blocks can’t show this part/);
@@ -66,8 +66,8 @@ test('a part Blocks can’t show says so, and the rest of the film goes on', asy
 test('it can be seen in Tiles, by keyboard, and shows in Blocks once it’s put right', async ({
   page,
 }) => {
-  // One such block only: with two, Tiles can't take either away yet (S6, for the first update).
-  await openFilm(page, brokenFilm('storystage', { sceneTwo: false }), 'Blocks');
+  // Scene 2 holds another, which stops nothing here (7.20).
+  await openFilm(page, brokenFilm(), 'Blocks');
   await tab(page, 'nod').click();
   const see = page.getByRole('button', { name: 'See it in Tiles' });
   await see.focus();
@@ -111,7 +111,69 @@ test('a film from Alice says how to put it right', async ({ page }) => {
   await openFilm(page, brokenFilm('alice'), 'Blocks');
   await tab(page, 'nod').click();
   await expect(message(page)).toContainText(
-    'This film came from Alice. To put this right, open the Alice world again from the Film menu.',
+    'If you can’t put it right yourself, open the Alice world again from the Film menu.',
   );
   await none(page);
+});
+
+test('a stage that can’t be shown leaves the rest of the studio going', async ({ page }) => {
+  // The Screening room's own code never arrives, so it can't be drawn.
+  await page.route(/ScreeningTab/, (route) => route.abort());
+  await openFilm(page, demoProduction().program, 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const said = page.locator('.studio-cant-show');
+  await expect(said.getByRole('alert')).toHaveText(
+    'Something went wrong, so the Screening room can’t be shown. Your film is still open. Try again, or carry on in the Storyboard.',
+  );
+  await none(page);
+  await page.getByRole('button', { name: 'Try again' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(said.getByRole('alert')).toContainText('The Screening room still can’t be shown.');
+  await none(page);
+  await said.getByRole('button', { name: 'Report a problem' }).click();
+  const make = page.locator('.st-problem').getByRole('button').first();
+  await expect(make).toBeFocused();
+  await expect(make).toBeInViewport();
+
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await expect(page.locator('.sb-header')).toBeVisible();
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  await expect(blocks(page)).toBeVisible(LOADING);
+});
+
+test('Undo that doesn’t help takes nothing for good, and the film is saved from another stage', async ({
+  page,
+}) => {
+  await page.route(/ScreeningTab/, (route) => route.abort());
+  await page.goto('/');
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await title.fill('Owl Night');
+  await title.press('Tab');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const said = page.locator('.studio-cant-show');
+  await expect(said.getByRole('alert')).toBeVisible();
+
+  // The title wasn't what broke it: Undo tries the stage again, and Redo gives the title back.
+  await said.getByRole('button', { name: /^Undo/ }).click();
+  await expect(said.getByRole('alert')).toHaveText(
+    /^That didn’t help: .* Use Redo to get your change back\./,
+  );
+  await said.getByRole('button', { name: /^Redo/ }).click();
+  await expect(said.getByRole('alert')).toHaveText(
+    /^The Screening room still can’t be shown\. You or your teacher can tell us/,
+  );
+
+  // However often it breaks, another stage opens, and its changes are saved.
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('tab', { name: 'Storyboard' }).click();
+  await expect(title).toHaveValue('Owl Night');
+  await title.fill('Owl Night Two');
+  await title.press('Tab');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  await expect(said.getByRole('alert')).toBeVisible();
+  // Saved while the broken stage is the one showing.
+  await expect(page.getByText(/^Saved/).first()).toBeVisible();
+  await page.waitForTimeout(2000);
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Owl Night Two/ })).toBeVisible();
 });

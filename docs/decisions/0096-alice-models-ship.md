@@ -15,6 +15,8 @@ The owner, 24 Dec 2026: "I have verbal agreement, that as long as Alice/ Carnegi
 3. **Work with these models can be shared outside school:** films, AR, and the exports to Unreal, Unity and Godot. **This wasn't discussed with Carnegie Mellon University (CMU).** The owner chose "Not discussed, go ahead", so it's their decision and their risk, not part of the agreement. It includes models that came in from an `.a3w`.
 4. **Every one carries its credit,** in the film's credits and in Backstage. That is the condition of the agreement. D sets the wording.
 
+**Which look a card adds** (the owner, 27 Dec 2026, [0105](0105-release-plan-of-27-december.md)): Backstage shows an Alice model once, with its other looks behind **Looks**. **Add** gives the look in the picture, the one the learner picked. This replaces the owner's choice of 24 Dec.
+
 ## Why
 
 An `.a3p` only names its models, so without them an old Alice world opens with labelled stand-ins. With them, it looks as it did in Alice.

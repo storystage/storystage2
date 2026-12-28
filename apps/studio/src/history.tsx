@@ -4,6 +4,7 @@
  * undo and redo outside text fields and with nothing over the tab, and the buttons do the same.
  * Each says what it undid.
  */
+import type { Production } from '@storystage/production';
 import { Button } from '@storystage/ui';
 import { useEffect } from 'react';
 import { words } from './strings.ts';
@@ -87,4 +88,30 @@ export function HistoryButtons({ history }: { history: History }) {
       </Button>
     </>
   );
+}
+
+/** Undo and Redo, keys and all, where a stage that has its own can't be shown (7.20). */
+export function StageHistory({
+  studio,
+  announce,
+  onStep,
+}: {
+  studio: Studio;
+  announce: (text: string) => void;
+  /** One change undone (1) or redone (-1), and the film after it. */
+  onStep: (by: 1 | -1, film: Production) => void;
+}) {
+  // Told of each, by button or by key, so the message can say how to get a change back.
+  const told: Studio = {
+    ...studio,
+    undo() {
+      studio.undo();
+      onStep(1, studio.session.production());
+    },
+    redo() {
+      studio.redo();
+      onStep(-1, studio.session.production());
+    },
+  };
+  return <HistoryButtons history={useHistory(told, announce)} />;
 }

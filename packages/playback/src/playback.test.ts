@@ -1,5 +1,6 @@
 import {
   nodeId,
+  type Args,
   type Expression,
   type ListenerDecl,
   type NodeId,
@@ -22,11 +23,15 @@ import {
 } from '@storystage/runtime';
 import { FakeStage, type FakeStageOptions } from '@storystage/stage/testing';
 import {
+  CAMERA,
+  IDENTITY,
+  SCENE,
   STORY_LIBRARY,
+  StageError,
   micros,
   objectId,
   type StageCommand,
-  StageError,
+  type StageQuery,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { LiveClock } from './clock.ts';
@@ -83,10 +88,13 @@ const settle = async () => {
 };
 
 /** A runtime worker over in-memory ports. `tap` sees what the driver sends it. */
-function runtime(tap: (m: ToRuntime) => void = () => undefined) {
+function runtime(
+  tap: (m: ToRuntime) => void = () => undefined,
+  blocks: Parameters<typeof serve>[1] = STORY_LIBRARY,
+) {
   const { main, worker } = inMemoryPorts();
   const timers: Timers = { now: () => 0, every: () => () => undefined };
-  serve(worker, STORY_LIBRARY, timers);
+  serve(worker, blocks, timers);
   const port: Port<ToRuntime, FromRuntime> = {
     post: (m) => {
       tap(m);
@@ -109,6 +117,7 @@ async function play(
     seconds?: number;
     disabled?: readonly NodeId[];
     shelf?: PlaybackOptions['shelf'];
+    viewer?: boolean;
     port?: Port<ToRuntime, FromRuntime>;
     at?: (t: number, playback: Playback, stage: FakeStage) => void | Promise<void>;
     refuses?: FakeStageOptions['refuses'];
@@ -125,6 +134,7 @@ async function play(
     ...(options.from === undefined ? {} : { from: sceneId(options.from) }),
     ...(options.disabled === undefined ? {} : { disabled: options.disabled }),
     ...(options.shelf === undefined ? {} : { shelf: options.shelf }),
+    ...(options.viewer === undefined ? {} : { viewer: options.viewer }),
   });
   const events: PlaybackEvent[] = [];
   playback.on((e) => events.push(e));
@@ -286,6 +296,144 @@ describe('Rehearse', () => {
 });
 
 describe('the runtime’s messages', () => {
+  it('times a walk from where an instant move put the walker (S4, 26 Dec)', async () => {
+    const call = (name: string, args: Args, details: Args = {}): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: the(PENGUIN),
+      callee: { kind: 'story', name },
+      args,
+      details,
+    });
+    const number = (value: number): Expression => ({ id: id(), kind: 'number', value });
+    const move = () =>
+      call(
+        'move',
+        {
+          direction: { id: id(), kind: 'enum', type: 'MoveDirection', value: 'left' },
+          amount: number(20),
+        },
+        { duration: number(0) },
+      );
+    const walk = () => call('walkTo', { target: the(FOX) });
+    const walkTime = async (body: readonly Statement[]) => {
+      const { stage, events } = await play(withSceneOne(body), { mode: 'rehearse' });
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+      const walks = stage.calls
+        .filter((c) => c.method === 'schedule')
+        .flatMap((c) => c.args[0] as StageCommand[])
+        .filter((c) => c.kind === 'walk');
+      expect(walks).toHaveLength(1);
+      return walks[0]!.duration;
+    };
+    const delay = (seconds: number) => call('delay', { duration: number(seconds) });
+    // Long after the move, in a step of its own.
+    const apart = await walkTime([move(), delay(1), walk()]);
+    expect(await walkTime([move(), walk()])).toBe(apart);
+    // Within the runtime's lookahead, so still in the same step.
+    expect(await walkTime([move(), delay(0.05), walk()])).toBe(apart);
+    // From where it stood before the move, it's another time.
+    expect(await walkTime([walk()])).not.toBe(apart);
+  });
+
+  describe('answers a question asked straight after an instant change with the change made', () => {
+    const penguin = objectId('penguin');
+    const fox = objectId('fox');
+    const lamp = objectId('lamp');
+    type Change = StageCommand extends infer C
+      ? C extends unknown
+        ? Omit<C, 'seq' | 'start' | 'duration' | 'style'>
+        : never
+      : never;
+    type Query = StageQuery extends infer Q ? (Q extends unknown ? Omit<Q, 'at'> : never) : never;
+    const toFox: Change = { kind: 'moveTo', object: penguin, target: fox };
+    /** For each kind of question, a change that its answer depends on. */
+    const cases: Record<
+      // A model's joints never change.
+      Exclude<StageQuery['kind'], 'jointChain'>,
+      { readonly change: Change; readonly query: Query }
+    > = {
+      transform: { change: toFox, query: { kind: 'transform', object: penguin } },
+      distance: { change: toFox, query: { kind: 'distance', from: penguin, to: fox } },
+      isColliding: { change: toFox, query: { kind: 'isColliding', a: penguin, b: fox } },
+      isVisible: {
+        change: { kind: 'opacity', object: penguin, to: 0 },
+        query: { kind: 'isVisible', object: penguin },
+      },
+      size: {
+        change: { kind: 'resize', object: penguin, factor: { x: 2, y: 2, z: 2 } },
+        query: { kind: 'size', object: penguin },
+      },
+      look: {
+        change: { kind: 'paint', object: penguin, paint: '#ff0000' },
+        query: { kind: 'look', object: penguin },
+      },
+      vehicle: {
+        change: { kind: 'vehicle', object: penguin, vehicle: fox },
+        query: { kind: 'vehicle', object: penguin },
+      },
+      sceneLook: {
+        change: { kind: 'atmosphere', object: SCENE, colour: '#ff0000' },
+        query: { kind: 'sceneLook' },
+      },
+      lamp: {
+        change: { kind: 'lamp', object: lamp, reach: 7 },
+        query: { kind: 'lamp', object: lamp },
+      },
+      lens: {
+        change: { kind: 'lens', object: CAMERA, verticalAngle: 0.05 },
+        query: { kind: 'lens' },
+      },
+      naturalDuration: {
+        change: { kind: 'moveTo', object: penguin, target: { x: 20, y: 0, z: 0 } },
+        query: {
+          kind: 'naturalDuration',
+          action: { kind: 'walk', object: penguin, to: fox, gait: 'walk' },
+        },
+      },
+    };
+
+    /** The stage's answer in a film that makes the change (or doesn't), waits, then asks. */
+    const answer = async (change: Change | null, query: Query, wait: number) => {
+      const answers: unknown[] = [];
+      const port = runtime(undefined, {
+        ...STORY_LIBRARY,
+        // Stands in for a block that changes something and one that asks, one after the other.
+        *say(_call, context) {
+          if (change)
+            context.emit({ ...change, duration: 0, style: 'beginAndEndGently' } as Parameters<
+              typeof context.emit
+            >[0]);
+          yield { kind: 'sleep', duration: micros(wait) };
+          answers.push(yield { kind: 'ask', query: { ...query, at: context.now } as StageQuery });
+          return null;
+        },
+      });
+      const p = withSceneOne([say('ask')]);
+      const [first, ...rest] = p.scenes;
+      const light = {
+        id: lamp,
+        model: { standIn: 'lamp' },
+        class: 'Light',
+        transform: IDENTITY,
+      } as const;
+      const setup = { ...first!.setup, objects: [...first!.setup.objects, light] };
+      const production = { ...p, scenes: [{ ...first!, setup }, ...rest] };
+      const { events } = await play(production, { mode: 'rehearse', port });
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+      expect(answers).toHaveLength(1);
+      return answers[0];
+    };
+
+    it.each(Object.entries(cases))('%s', async (_, { change, query }) => {
+      const right = await answer(change, query, 1);
+      expect(await answer(null, query, 1)).not.toEqual(right);
+      expect(await answer(change, query, 0)).toEqual(right);
+      // Within the runtime's lookahead, so still in the same step.
+      expect(await answer(change, query, 0.05)).toEqual(right);
+    });
+  });
+
   it('answers the runtime’s questions from the stage', async () => {
     const distance: Expression = {
       id: id(),
@@ -362,6 +510,100 @@ describe('the runtime’s messages', () => {
     expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
   });
 
+  describe('things the viewer moves (spec 23)', () => {
+    const penguin = objectId('penguin');
+    const fox = objectId('fox');
+    /** A scene that waits, so it's still playing when things are moved. */
+    const waiting = () => withSceneOne([say('waiting')], [listener('clickOnScreen', [])]);
+    /** Tries to pick the penguin up, and says whether it could. */
+    const pick = (stage: FakeStage) => {
+      stage.watch([{ kind: 'viewerMove', objects: [penguin] }]);
+      return stage.viewer.pickUp(penguin);
+    };
+
+    it('hears of a move as the viewer taking part, and sends the program only what is dropped', async () => {
+      const sent: string[] = [];
+      const port = runtime((m) => {
+        if (m.type === 'event') sent.push(m.event.kind);
+      });
+      const { events } = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 2,
+        viewer: true,
+        port,
+        at: (t, _, stage) => {
+          if (t !== micros(1)) return;
+          expect(pick(stage)).toBe(true);
+          stage.viewer.step('up');
+          stage.viewer.step('up');
+          expect(stage.viewer.putTouching(fox)).toBe(true);
+          stage.viewer.putDown();
+        },
+      });
+      expect(sent.filter((kind) => kind === 'drag' || kind === 'dropped')).toEqual(['dropped']);
+      const [at] = events.flatMap((e) => (e.kind === 'viewer' ? [e.at] : []));
+      expect(events.filter((e) => e.kind === 'viewer')).toHaveLength(1);
+      expect(at).toBeGreaterThan(micros(0.9));
+      expect(at).toBeLessThanOrEqual(micros(1));
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+    });
+
+    it('lets go on a pause, and nothing can be moved until Play', async () => {
+      const { events } = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 1,
+        viewer: true,
+        at: (t, playback, stage) => {
+          if (t !== micros(0.5)) return;
+          expect(pick(stage)).toBe(true);
+          stage.viewer.step('up');
+          playback.paused = true;
+          expect(stage.viewer.held()).toBeNull();
+          expect(pick(stage)).toBe(false);
+          playback.paused = false;
+          expect(pick(stage)).toBe(true);
+        },
+      });
+      expect(events.some((e) => e.kind === 'viewer')).toBe(true);
+    });
+
+    it('moves nothing in a run with no viewer, or once play is over', async () => {
+      const unwatched = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 1,
+        at: (_, __, stage) => expect(pick(stage)).toBe(false),
+      });
+      expect(unwatched.events.some((e) => e.kind === 'viewer')).toBe(false);
+      const ended = await play(withSceneOne([say('done')]), { mode: 'rehearse', viewer: true });
+      expect(ended.playback.ended()).toBe(true);
+      expect(pick(ended.stage)).toBe(false);
+      const stopped = await play(waiting(), { mode: 'rehearse', seconds: 1, viewer: true });
+      expect(pick(stopped.stage)).toBe(true);
+      await stopped.playback.stop();
+      expect(pick(stopped.stage)).toBe(false);
+      const left = await play(waiting(), { mode: 'rehearse', seconds: 1, viewer: true });
+      left.playback.dispose();
+      expect(pick(left.stage)).toBe(false);
+    });
+
+    it('started paused, waits for Play', async () => {
+      const stage = new FakeStage();
+      const playback = new Playback({
+        production: waiting(),
+        stage,
+        port: runtime(),
+        mode: 'rehearse',
+        seed: 1,
+        viewer: true,
+      });
+      playback.paused = true;
+      await playback.start();
+      expect(pick(stage)).toBe(false);
+      playback.paused = false;
+      expect(pick(stage)).toBe(true);
+    });
+  });
+
   it('in a linear film, a click does nothing, and the scene ends by itself (0097)', async () => {
     const click = listener('clickOnScreen', [say('ouch')]);
     const film = withFilmKind(withSceneOne([say('waiting')], [click]), 'linear');
@@ -406,7 +648,7 @@ describe('the runtime’s messages', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'bad_value', node: bad.id },
-      words: "This block got something it can't use. Check what you've put in its spaces.",
+      words: 'This block got something it can’t use. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
   });
@@ -434,7 +676,7 @@ describe('the runtime’s messages', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'stage', stageCode: 'bad_argument', node: null },
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
     });
     expect(playback.ended()).toBe(true);
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
@@ -1009,7 +1251,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'stage', stageCode: 'bad_argument' },
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
     // What came before it played; nothing after it did.

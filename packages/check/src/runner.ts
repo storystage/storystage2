@@ -3,7 +3,8 @@
  * caller's hidden stage, in fixed steps, deterministic and with the runtime's `trace`, as a
  * rehearsal of that scene (a scene that waits on the viewer goes on after 5 seconds, as the export
  * does). At every step it notes where each character is, and the camera; afterwards it works out
- * each frame's span, takes the state at the frame's end, and compares (`compareFrame`).
+ * each frame's span, takes the state at the frame's end, and compares (`compareFrame`). Then it goes
+ * back to each frame's end once, for who's in whom there (`overlapsAt`).
  *
  * The caller makes, prepares and disposes of the hidden stage; the runner never disposes of it.
  * No picture is taken, and nothing is sent anywhere.
@@ -37,6 +38,7 @@ import {
   type StageEvent,
   type StageQuery,
   type StageQueryResult,
+  type StoryClass,
   type Transform,
   type Vec3,
 } from '@storystage/story-api';
@@ -48,6 +50,7 @@ import {
   type Spoken,
 } from './compare.ts';
 import { figureOnPicture } from './geometry.ts';
+import { isMove, lastMover, overlapsAt, type Move, type Overlapping } from './overlaps.ts';
 import { frameSpans, type FrameSpan } from './spans.ts';
 import { basisFor } from './status.ts';
 
@@ -116,6 +119,8 @@ export interface SceneRun {
    */
   readonly unplayed: readonly StageEvent[];
   readonly heights: ReadonlyMap<string, number>;
+  /** Every command that moved something, for the block an overlap is linked to. */
+  readonly moves: readonly Move[];
 }
 
 /** The stage's answer, if it's of this kind; `null` for an object it doesn't know. */
@@ -165,6 +170,7 @@ async function runScene(
   let error: SceneRun['error'] = null;
   let missing: readonly Missing[] = [];
   const silent: SilentSound[] = [];
+  const moves: Move[] = [];
   let now: Micros = 0;
   let own: Micros | null = null;
   playback.on((e) => {
@@ -177,6 +183,7 @@ async function runScene(
         break;
       case 'commands':
         for (const c of e.commands) {
+          if (isMove(c)) moves.push({ kind: c.kind, object: c.object, start: c.start });
           if (c.kind === 'sound' && c.missing)
             silent.push({
               node: (c.node ?? null) as NodeId | null,
@@ -263,9 +270,12 @@ async function runScene(
     missing,
     silent,
     heights,
+    moves,
     unplayed: waiting,
   };
 }
+
+const apart = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** The sample at or just before `t`. */
 function sampleAt(samples: readonly Sample[], t: Micros): Sample | null {
@@ -276,6 +286,11 @@ function sampleAt(samples: readonly Sample[], t: Micros): Sample | null {
   }
   return found;
 }
+
+/** The classes of people and animals; anything else in a set-up is a thing (`Seen.thing`). */
+const ALIVE: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
+/** Moved less than this, in metres, an object stayed where it was. */
+const STILL = 0.05;
 
 /** A character's name for the learner: its object id, with dashes as spaces, first letter up. */
 const nameOf = (id: string) => {
@@ -342,8 +357,14 @@ function stoppedIn(
   return (within ?? before ?? frames[0]!).id;
 }
 
-/** Compares every frame of one scene with what its run did. */
-function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, CheckResult> {
+const nextTurn = () => new Promise<void>((done) => setTimeout(done));
+
+/** Compares every frame of one scene with what its run did, on the stage it was just played on. */
+async function judge(
+  run: CheckRun,
+  scene: SceneId,
+  done: SceneRun,
+): Promise<Map<FrameId, CheckResult>> {
   const { production } = run;
   const sceneNumber = production.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
   const frames = production.frames
@@ -367,6 +388,7 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
   const lines = numberedLines(production);
   const results = new Map<FrameId, CheckResult>();
   const stopped = stoppedIn(frames, spans, done.error?.at);
+  const fitted = new Set<string>();
 
   for (const frame of frames) {
     const span: FrameSpan = spans.get(frame.id)!;
@@ -389,6 +411,11 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
             figureOnPicture(s.camera, s.lens, c.transform.position, height).onScreen
           );
         });
+        const from = during.find((s) => s.characters.has(o.id))?.characters.get(o.id)?.transform;
+        const still = during.every((s) => {
+          const now = s.characters.get(o.id)?.transform;
+          return !from || !now || apart(from.position, now.position) < STILL;
+        });
         return [
           {
             object: o.id,
@@ -398,9 +425,30 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
             height,
             showing: at.showing,
             seenDuring,
+            still,
+            thing: !ALIVE.includes(o.class),
+            light: o.class === 'Light',
           },
         ];
       });
+      const overlapping: Overlapping[] = [];
+      // A frame with no time of its own ends where another does, which says it.
+      if (span.end > span.start) {
+        const pairs = await overlapsAt({
+          stage: run.stage,
+          at: end.at,
+          camera: end.camera,
+          lens: end.lens,
+          characters: characters.filter((c) => c.showing && !c.thing).map((c) => c.object),
+          pause: nextTurn,
+          fitted,
+        });
+        run.signal?.throwIfAborted();
+        for (const [a, b] of pairs) {
+          const node = lastMover(production, done.blocks, done.moves, [a, b], end.at);
+          overlapping.push({ a, b, node });
+        }
+      }
       items = compareFrame({
         frame,
         sceneNumber,
@@ -420,6 +468,7 @@ function judge(run: CheckRun, scene: SceneId, done: SceneRun): Map<FrameId, Chec
         ...(stopped ? { stoppedHere: stopped === frame.id } : {}),
         missing: done.missing,
         silent: done.silent,
+        overlapping,
         cast: card?.cast ?? [],
       });
     }
@@ -449,7 +498,7 @@ export async function checkScene(
   const frames = run.production.frames.filter((f) => f.scene === run.scene).length;
   run.onProgress?.(0, frames);
   const done = await runScene(run, run.scene);
-  const results = judge(run, run.scene, done);
+  const results = await judge(run, run.scene, done);
   run.onProgress?.(frames, frames);
   return results;
 }
@@ -473,7 +522,7 @@ export async function checkFilm(run: CheckRun): Promise<Map<FrameId, CheckResult
   let done = 0;
   run.onProgress?.(0, total);
   for (const scene of order) {
-    const results = judge(run, scene, await runScene(run, scene));
+    const results = await judge(run, scene, await runScene(run, scene));
     for (const [id, result] of results) all.set(id, result);
     done += results.size;
     run.onProgress?.(done, total);

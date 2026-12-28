@@ -18,11 +18,17 @@ import { UtilityLayerRenderer } from '@babylonjs/core/Rendering/utilityLayerRend
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { LightKind, Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Colour } from '../backdrops.ts';
-import { MARKER_BOX, boxPoints } from '../editing.ts';
-import { ringPoints, type HandlePlaces, type Viewing } from '../handles.ts';
+import { MARKER_BOX, MARKER_NOSE, boxPoints } from '../editing.ts';
+import {
+  KNOB_SIZE,
+  metresPerPixel,
+  ringPoints,
+  type HandlePlaces,
+  type Viewing,
+} from '../handles.ts';
 import type { Box } from '../hull.ts';
 import { LAMP_BOX } from '../lamps.ts';
-import { dot, rotate, sub, v } from '../math.ts';
+import { v } from '../math.ts';
 import { color3 } from './materials.ts';
 
 /** The studio's amber (`@storystage/ui`'s `amber`), for what's chosen. */
@@ -36,9 +42,6 @@ const DARK = Color3.FromHexString('#7A7672');
 /** Widths on the view, in CSS pixels. */
 const LINE = 2.5;
 const RING = 3.5;
-const KNOB = 14;
-/** A marker's nose: which way it faces. */
-const NOSE = 0.12;
 
 /** What to draw. */
 export interface EditDrawing {
@@ -166,7 +169,7 @@ export class EditView {
     this.ring.setEnabled(true);
     if (knob) {
       this.knob.position.copyFrom(toVector(knob));
-      this.knob.scaling.setAll(KNOB * pixel(knob));
+      this.knob.scaling.setAll(KNOB_SIZE * pixel(knob));
     }
   }
 
@@ -191,7 +194,7 @@ export class EditView {
       for (const edge of ball.getChildMeshes()) edge.setEnabled(!!at);
       if (!at || !drawing) return;
       ball.position.copyFrom(toVector(at));
-      ball.scaling.setAll(KNOB * metresPerPixel(drawing.view, at));
+      ball.scaling.setAll(KNOB_SIZE * metresPerPixel(drawing.view, at));
     });
   }
 
@@ -244,9 +247,9 @@ export class EditView {
     const wanted = drawing?.markers ?? [];
     while (this.markers.length < wanted.length) {
       const body = CreateBox('marker', { size: MARKER_BOX.max.x - MARKER_BOX.min.x }, this.scene);
-      const nose = CreateBox('marker nose', { size: NOSE }, this.scene);
+      const nose = CreateBox('marker nose', { size: MARKER_NOSE }, this.scene);
       nose.parent = body;
-      nose.position.z = MARKER_BOX.max.z + NOSE / 2;
+      nose.position.z = MARKER_BOX.max.z + MARKER_NOSE / 2;
       body.rotationQuaternion = Quaternion.Identity();
       this.markers.push(body);
     }
@@ -271,13 +274,6 @@ function glow(name: string, colour: Color3, scene: Scene): StandardMaterial {
   m.specularColor = Color3.Black();
   m.fogEnabled = false;
   return m;
-}
-
-/** How many metres one CSS pixel of the view is, at a point's distance. */
-function metresPerPixel(view: Viewing, p: Vec3): number {
-  const forward = rotate(view.pose.rotation, v(0, 0, 1));
-  const depth = Math.max(dot(sub(p, view.pose.position), forward), 0.125);
-  return (2 * depth * Math.tan(view.lens * Math.PI)) / view.height;
 }
 
 /** Stretches a cylinder of height 1 standing on +Y from `a` to `b`, `width` across. */

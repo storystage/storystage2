@@ -750,7 +750,7 @@
   outline: none;
 }
 
-/* Why a question went back, for a few seconds: over the method's title, so nothing moves, and
+/* Why a question went back or a change wasn't made, for a few seconds: over the method's title, so nothing moves, and
    kept at the top of the view when the code is scrolled. */
 .tl-drop-note-place {
   position: sticky;

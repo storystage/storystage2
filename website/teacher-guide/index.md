@@ -13,7 +13,7 @@ For teachers, club leaders and teaching assistants using StoryStage with learner
 ## Start here
 
 1. **Try it yourself first.** Open the browser version, or the app, start a **New film**, and follow the first guided film in **Learn** (about 15 minutes). Then open one of the seven [story starters](12-story-starters.md) and see how it's made.
-2. **Choose a use case.** Eight ready-made lesson sequences, for ages 6 to 13, are in [The curriculum](08-curriculum.md). For ages 6 to 11, the [teacher pack](../teacher-pack/index.md) puts them in order from Year 1 to Year 6, with printable sheets.
+2. **Choose a use case.** Nine ready-made lesson sequences, for ages 6 to 13, are in [The curriculum](08-curriculum.md). For ages 6 to 11, the [teacher pack](../teacher-pack/index.md) puts them in order from Year 1 to Year 6, with printable sheets.
 3. **Set up the class.** Add your pupils, so each has their own folder, and agree with your IT manager which code editor pupils see first and how much of the Prompter they get. [Class set-up](06-class-set-up.md)
 4. **Teach storyboard first.** Every film starts on paper, or rather on the Storyboard, and the code waits until it's planned. [Storyboard first](02-storyboard-first.md)
 5. **Screen the films together.** The Screening room is where learners check their work and give each other feedback. [The Screening room](04-screening-room.md)
@@ -25,7 +25,7 @@ For teachers, club leaders and teaching assistants using StoryStage with learner
 | [1. The three tabs](01-three-tabs.md) | Storyboard, Production stage (posing, the view buttons, Code and Sound), Screening room, and Learn |
 | [2. Storyboard first](02-storyboard-first.md) | Why a scene's code waits for its storyboard, and how sketches and stand-ins work |
 | [3. The code editors](03-code-editors.md) | Blocks and Tiles, actions with inputs and characters' own actions, copy and paste, the text view, and Rehearse |
-| [4. The Screening room](04-screening-room.md) | The rough cut, the automatic check, exporting a film with its soundtrack, and projection shows |
+| [4. The Screening room](04-screening-room.md) | The rough cut, the automatic check, and exporting a film with its soundtrack |
 | [5. The Prompter](05-the-prompter.md) | What the AI helper does and doesn't do, its modes, and the four levels |
 | [6. Class set-up](06-class-set-up.md) | Pupils and folders, class models, collecting work, the school lock, the study, and marking |
 | [7. Backstage and licences](07-backstage-and-licences.md) | The models, imports, teachers' search, stand-ins and credits |

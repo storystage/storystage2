@@ -9,6 +9,8 @@
  * - **Feet planted:** a leg's turn follows the ground covered, not the clock, so a foot on the
  *   ground stays where it is while the body goes over it (the owner's choice for animals, 19 Nov).
  *   It's down about two thirds of a walk and under half a run (`ON_THE_GROUND`).
+ * - **Under the body:** a front leg that rests with its foot well ahead of its shoulder, as the
+ *   wolf's does, swings from nearer straight down, or it would step out in front in the air.
  * - **Its own pace:** how fast an animal walks comes from how long its legs are, as it does in
  *   life, so a giraffe strides and a cat pads (a Froude number: speed² = F × g × leg length).
  * - **Wings** beat while it moves, faster for smaller wings, if it has no legs to walk on.
@@ -32,6 +34,10 @@ const PHASE: Record<Moving, Record<string, number>> = {
 };
 /** How far a knee bends to lift its foot, at the top of a step, in turns. */
 const LIFT = 0.06;
+/** How far ahead of its shoulder a front foot may rest, and its leg still swing from there, in turns. */
+const NATURAL_LEAN = 0.02;
+/** Further ahead than this, in turns, a front leg sprawls (a lizard's), and isn't brought under. */
+const SPRAWLS = 0.125;
 /** How far a wing beats up and down from rest, in turns. */
 const WING_BEAT = 0.1;
 /** How far back a bird's legs trail as it flies, in turns. */
@@ -49,6 +55,8 @@ export interface CodedLeg {
   readonly knee: JointName;
   /** Below the knee: a front leg's ankle, a back leg's hock, a bird's ankle. */
   readonly lower: JointName | null;
+  /** How far back a front leg turns as it walks, to bring its foot under it, in turns. */
+  readonly under: number;
   /** From its shoulder or hip to the ground, in metres at scale 1. */
   readonly length: number;
 }
@@ -84,6 +92,8 @@ export function codedGait(
     const below = at(lower);
     const hangs = !!below && top.y - below.y > Math.max(1e-3, Math.abs(top.z - below.z));
     if (!(top.y - bend.y > 1e-3) && !hangs) return [];
+    const foot = front ? at(`${name}Foot`) : null;
+    const lean = foot ? Math.atan2(foot.z - top.z, top.y - foot.y) / (2 * Math.PI) : 0;
     return [
       {
         phase: { walk: PHASE.walk[name]!, run: PHASE.run[name]! },
@@ -91,6 +101,7 @@ export function codedGait(
         upper: upper as JointName,
         knee: `${name}Knee` as JointName,
         lower: below ? (lower as JointName) : null,
+        under: lean < SPRAWLS ? Math.max(0, lean - NATURAL_LEAN) : 0,
         length: top.y - box.min.y,
       },
     ];
@@ -202,10 +213,11 @@ export function codedTurns(
       const swing = Math.asin(reach) / (2 * Math.PI);
       const { forward: ahead, lift } = legAt(cycles - leg.phase[moving], onGround);
       // A turn about the sideways axis takes a foot back; forward is the other way.
-      add(sideways, leg.upper, -swing * ahead * weight);
+      add(sideways, leg.upper, (leg.under - swing * ahead) * weight);
       // A front leg's knee folds forward and its paw back; a back leg's knee back, its foot forward.
+      // A front leg with no ankle has only its knee to fold, which takes the paw back.
       const bend = LIFT * lift * weight;
-      add(sideways, leg.knee, leg.front ? -bend : bend);
+      add(sideways, leg.knee, leg.front && leg.lower ? -bend : bend);
       if (leg.lower) add(sideways, leg.lower, leg.front ? 1.5 * bend : -bend);
     }
     // A bird with legs walks on them, its wings still.

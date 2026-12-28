@@ -15,6 +15,7 @@ import {
   micros,
   objectId,
   type StageEvent,
+  type StageQuery,
   type StageQueryResult,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
@@ -351,6 +352,142 @@ describe('asking the stage', () => {
     await w.send({ type: 'answer', id: ask!.id, result: { kind: 'distance', value: 2.5 } });
     expect(said(w.heard)).toEqual(['0:cat 2.5', '1:cat b']);
     expect(of_(w.heard, 'commands').at(-1)?.until).toBe(micros(1));
+  });
+
+  describe('after commands made in the same moment (S4, 26 Dec)', () => {
+    const aMove = (): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: of(CAT),
+      callee: { kind: 'story', name: 'move' },
+      args: { amount: num(5) },
+      details: {},
+    });
+    const move = aMove();
+    /** What went to the stage, in order: each message's commands ("say, translate"), and "ask". */
+    const kinds = (heard: readonly FromRuntime[]): string[] =>
+      heard.flatMap((m) => {
+        if (m.type === 'commands') return [m.commands.map((c) => c.kind).join(', ')];
+        return m.type === 'ask' ? ['ask'] : [];
+      });
+
+    it('sends them first, once, so the answer knows of them', async () => {
+      const w = await started(program([say(of(CAT), text('a')), move, say(of(CAT), distance)]));
+      await w.send({ type: 'advance', until: micros(3) });
+      expect(kinds(w.heard)).toEqual(['say, translate', 'ask']);
+      // Not all of this moment is sent yet, so nobody waiting for it may go on.
+      expect(of_(w.heard, 'commands')[0]!.until).toBeLessThan(micros(1));
+      const [ask] = of_(w.heard, 'ask');
+      await w.send({ type: 'answer', id: ask!.id, result: { kind: 'distance', value: 2.5 } });
+      expect(kinds(w.heard)).toEqual(['say, translate', 'ask', 'say']);
+      expect(of_(w.heard, 'commands').at(-1)!.until).toBe(micros(3));
+    });
+
+    const cat = objectId('cat');
+    const dog = objectId('dog');
+    /** Every kind of question: the type makes a new one join this list. */
+    const QUERIES: {
+      readonly [K in StageQuery['kind']]: (at: number) => StageQuery & { kind: K };
+    } = {
+      transform: (at) => ({ kind: 'transform', object: cat, at }),
+      distance: (at) => ({ kind: 'distance', from: cat, to: dog, at }),
+      isColliding: (at) => ({ kind: 'isColliding', a: cat, b: dog, at }),
+      isVisible: (at) => ({ kind: 'isVisible', object: cat, at }),
+      size: (at) => ({ kind: 'size', object: cat, at }),
+      look: (at) => ({ kind: 'look', object: cat, at }),
+      vehicle: (at) => ({ kind: 'vehicle', object: cat, at }),
+      sceneLook: (at) => ({ kind: 'sceneLook', at }),
+      lamp: (at) => ({ kind: 'lamp', object: cat, at }),
+      lens: (at) => ({ kind: 'lens', at }),
+      naturalDuration: (at) => ({
+        kind: 'naturalDuration',
+        action: { kind: 'walk', object: cat, to: dog, gait: 'walk' },
+        at,
+      }),
+      jointChain: (at) => ({ kind: 'jointChain', object: cat, chain: 'tail', at }),
+    };
+    const LIVE: RunMode = { kind: 'live', t0: 0, lookahead: micros(0.1), speed: 1 };
+
+    describe.each([
+      ['fixed', FIXED],
+      ['live', LIVE],
+    ] as const)('%s', (_, mode) => {
+      it.each(Object.keys(QUERIES) as StageQuery['kind'][])(
+        'posts each command once, in order, before a %s question',
+        async (kind) => {
+          const w = worker({
+            ...library,
+            *turn(_call, context) {
+              yield { kind: 'ask', query: QUERIES[kind](context.now) };
+              return null;
+            },
+          });
+          const ask = (): Statement => ({
+            id: id(),
+            kind: 'call',
+            target: of(CAT),
+            callee: { kind: 'story', name: 'turn' },
+            args: {},
+            details: {},
+          });
+          await w.settle();
+          await w.send(
+            load(program([aMove(), ask(), aMove(), aMove(), ask(), say(of(CAT), text('a'))])),
+          );
+          await w.send({ type: 'start', mode });
+          if (mode.kind === 'fixed') await w.send({ type: 'advance', until: micros(0.1) });
+          for (let n = 0; n < 2; n++) {
+            const asked = of_(w.heard, 'ask');
+            expect(asked.map((m) => m.query.kind)).toEqual(Array(n + 1).fill(kind));
+            // The runtime only hands the answer on, so any will do.
+            const result = { kind: 'distance', value: 0 } as StageQueryResult;
+            await w.send({ type: 'answer', id: asked[n]!.id, result });
+          }
+          expect(kinds(w.heard)).toEqual([
+            'translate',
+            'ask',
+            'translate, translate',
+            'ask',
+            'say',
+          ]);
+          expect(of_(w.heard, 'commands').flatMap((m) => m.commands.map((c) => c.seq))).toEqual([
+            0, 1, 2, 3,
+          ]);
+          // `until` is a promise: nothing sent later starts at or before it.
+          const sent = of_(w.heard, 'commands');
+          sent.forEach((m, i) =>
+            sent
+              .slice(i + 1)
+              .forEach((later) =>
+                later.commands.forEach((c) => expect(c.start).toBeGreaterThan(m.until)),
+              ),
+          );
+          expect(sent.at(-1)!.until).toBe(micros(0.1));
+        },
+      );
+    });
+
+    it('sends which blocks started before their commands, in a traced run', async () => {
+      const w = await started(program([move, say(of(CAT), distance)]), { ...FIXED, trace: true });
+      await w.send({ type: 'advance', until: micros(1) });
+      const types = w.heard.map((m) => m.type).filter((t) => t !== 'ready' && t !== 'loaded');
+      expect(types.slice(-3)).toEqual(['ran', 'commands', 'ask']);
+      expect(of_(w.heard, 'ran')[0]!.blocks[0]).toEqual({ node: move.id, at: 0 });
+    });
+
+    it('ignores an answer that comes after stop, as when the stage refused one of them', async () => {
+      const w = await started(program([move, say(of(CAT), distance)]));
+      await w.send({ type: 'advance', until: micros(1) });
+      const [ask] = of_(w.heard, 'ask');
+      await w.send({ type: 'stop' });
+      await w.send({ type: 'answer', id: ask!.id, result: { kind: 'distance', value: 2.5 } });
+      expect(w.heard.at(-1)).toEqual({ type: 'stopped' });
+      // And the worker plays the next scene.
+      await w.send(load(program([say(of(CAT), text('next'))])));
+      await w.send({ type: 'start', mode: FIXED });
+      await w.send({ type: 'advance', until: 0 });
+      expect(said(w.heard)).toEqual(['0:cat next']);
+    });
   });
 
   it('turns a stage error into a run error at the block', async () => {

@@ -124,6 +124,55 @@ describe('a walk in code', () => {
     }
   });
 
+  describe('a front leg that rests with its foot ahead of its shoulder', () => {
+    /** The cat, its front feet this far ahead of its shoulders and 2 cm up. */
+    const leaning = (ahead: number, ankles = true) => {
+      const { joints, jointPlaces, box } = cat();
+      const places = new Map(jointPlaces);
+      for (const side of ['Left', 'Right'] as const) {
+        places.set(j(`front${side}Foot`), v(side === 'Left' ? 0.05 : -0.05, 0.02, 0.15 + ahead));
+        if (!ankles) places.delete(j(`front${side}Ankle`));
+      }
+      const named = [...new Set([...joints, ...places.keys()])].filter((n) => places.has(n));
+      return codedGait(named, places, box)!;
+    };
+    const turnsAt = (gait: ReturnType<typeof leaning>, cycles: number, weight = 1) =>
+      codedTurns(gait, [{ moving: 'walk', cycles, weight }]);
+
+    it('steps under the body, not out in front of it (the wolf)', () => {
+      // 23.5 degrees ahead, as the wolf's.
+      const gait = leaning(0.18 * Math.tan((23.5 * Math.PI) / 180));
+      const lean = 23.5 / 360;
+      const furthest = (sign: 1 | -1) =>
+        Math.max(
+          ...Array.from({ length: 40 }, (_, i) => {
+            const turn = sideways(turnsAt(gait, i / 40).get(j('frontLeftShoulder')));
+            return sign * (lean - turn);
+          }),
+        );
+      // Its foot goes behind its shoulder as well as ahead: from about 16 degrees to about 30.
+      expect(furthest(-1) * 360).toBeCloseTo(15.8, 0);
+      expect(furthest(1) * 360).toBeCloseTo(30.2, 0);
+      // Standing still, it rests as it was made.
+      expect(sideways(turnsAt(gait, 0.3, 0).get(j('frontLeftShoulder')))).toBe(0);
+    });
+
+    it('is left as it is when its foot is nearly under it, or it sprawls', () => {
+      const plain = turnsAt(gaitOf(cat()), 0.3).get(j('frontLeftShoulder'));
+      expect(turnsAt(leaning(0.02), 0.3).get(j('frontLeftShoulder'))).toEqual(plain);
+      expect(turnsAt(leaning(0.4), 0.3).get(j('frontLeftShoulder'))).toEqual(plain);
+    });
+
+    it('folds its paw back from the knee when it has no ankle', () => {
+      // The top of the front left foot's step: down at 0.25, off the ground 0.65 later.
+      const top = 0.25 + 0.65 + 0.35 / 2;
+      expect(sideways(turnsAt(leaning(0), top).get(j('frontLeftKnee')))).toBeLessThan(-0.05);
+      expect(sideways(turnsAt(leaning(0, false), top).get(j('frontLeftKnee')))).toBeGreaterThan(
+        0.05,
+      );
+    });
+  });
+
   it('lifts a foot only while it swings forward', () => {
     expect(legAt(0.3, 0.65)).toEqual({ forward: 1 - 0.6 / 0.65, lift: 0 });
     const swing = legAt(0.825, 0.65);

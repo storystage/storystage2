@@ -15,6 +15,8 @@ import { ARMS_HELD } from '../humanoid/body.ts';
 const J = (name: string) => name as JointName;
 /** The body the arms hang beside: what these bones carry, skirts and capes included. */
 const TRUNK = new Set(['hips', 'spine', 'chest', 'upperChest'].map(J));
+/** A part of a wing, as makers name them: `leftWingShoulder`, `bn_wing_L_01`. Not a `swing`. */
+const WING = /(?<!s)wing/i;
 /** The lowest an arm is let hang, from level: nearly straight down. */
 const LOWEST = (80 * Math.PI) / 180;
 const STEP = Math.PI / 180;
@@ -29,11 +31,16 @@ export function armHang(
   places: ReadonlyMap<JointName, Vec3>,
 ): number | undefined {
   const jointOf = new Map<Node, JointName>([...joints].map(([j, n]) => [n, j]));
-  /** The joint a node moves with: its own, or the nearest one above it. */
+  /**
+   * The joint a node moves with: its own, or the nearest one above it. None for wings on the
+   * back, which hang off the trunk but aren't in the arms' way. (A creature whose wings are its
+   * arms has them as its arm joints, which come first.)
+   */
   const carrier = (node: Node | null): JointName | undefined => {
     for (let n = node; n; n = n.parent) {
       const j = jointOf.get(n);
       if (j) return j;
+      if (WING.test(n.name)) return undefined;
     }
     return undefined;
   };

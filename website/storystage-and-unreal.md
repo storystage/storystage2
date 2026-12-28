@@ -78,7 +78,7 @@ Five lenses, each a question a teacher might ask:
 
 | | StoryStage | Unreal Engine 5: Blueprints and C++ | Verse: UEFN now, UE6 next |
 |---|---|---|---|
-| **Devices** | Windows, iPad, Chromebooks that run Android apps, and a browser on anything else | Windows, Mac or Linux. Epic recommends 32 GB of memory and a graphics card with 8 GB | A Windows PC |
+| **Devices** | An app for Windows, and a browser on other computers and large tablets. Apps for Chromebooks and iPads are to come | Windows, Mac or Linux. Epic recommends 32 GB of memory and a graphics card with 8 GB | A Windows PC |
 | **Accounts** | None | An Epic account for the launcher | An Epic account. Publishing in Fortnite is for people aged 18 and over |
 | **Cost** | Free. Only the Prompter costs anything | Free to learn and teach with | Free |
 

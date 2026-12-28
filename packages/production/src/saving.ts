@@ -84,16 +84,16 @@ export type SaveProblemCode =
   | 'refused';
 
 const MESSAGES: Readonly<Record<SaveProblemCode, string>> = {
-  full: "There's no room left on this device to save your film. Ask your teacher.",
-  unreadable: "StoryStage couldn't save your film. Try again, or ask your teacher.",
+  full: 'There’s no room left on this device to save your film. Ask your teacher.',
+  unreadable: 'StoryStage couldn’t save your film. Try again, or ask your teacher.',
   locked: 'Another program has your film open. Close it, and try again.',
-  not_found: "Your film's folder is missing. Ask your teacher.",
-  invalid: "Your film's name can't be used. Try a shorter one.",
-  too_big: "Your film is too big to save. Try removing a recording or a model you don't use.",
+  not_found: 'Your film’s folder is missing. Ask your teacher.',
+  invalid: 'Your film’s name can’t be used. Try a shorter one.',
+  too_big: 'Your film is too big to save. Try removing a recording or a model you don’t use.',
   cancelled: 'Nothing was saved.',
-  internal: "StoryStage couldn't save your film. Try again, or ask your teacher.",
+  internal: 'StoryStage couldn’t save your film. Try again, or ask your teacher.',
   readOnly: 'This film opened read-only, so it can’t be saved. Save a copy to keep your changes.',
-  refused: "Something in this film is broken, so it couldn't be saved. Ask your teacher.",
+  refused: 'Something in this film is broken, so it couldn’t be saved. Ask your teacher.',
 };
 
 export interface SaveProblem {
@@ -276,7 +276,7 @@ export type OpenedFromFolder =
     })
   | { readonly status: 'unavailable'; readonly problem: SaveProblem };
 
-const DAMAGED_SOUNDS = "This file can't be opened: part of it is damaged.";
+const DAMAGED_SOUNDS = 'This file can’t be opened: part of it is damaged.';
 
 type BrokenFromFolder = Extract<OpenedFromFolder, { status: 'broken' }>;
 

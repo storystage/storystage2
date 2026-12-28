@@ -99,6 +99,32 @@ describe('checkPlan (spec 04, section 6.3)', () => {
     expect(checkPlan([step({ details: [{ name: 'duration', value: '2' }] })], world)).toEqual([]);
   });
 
+  it("refuses a value the build can't use, before the learner agrees to it (6.3)", () => {
+    const move = (values: Record<string, string>) =>
+      checkPlan(
+        [
+          step({
+            action: 'move',
+            target: '',
+            details: Object.entries({ direction: 'forward', amount: '1', ...values }).map(
+              ([name, value]) => ({ name, value }),
+            ),
+          }),
+        ],
+        world,
+      )[0]?.message ?? null;
+    expect(move({})).toBeNull();
+    expect(
+      move({ amount: '-0.5', duration: '2', animationStyle: 'beginGentlyAndEndAbruptly' }),
+    ).toBeNull();
+    expect(move({ asSeenBy: 'cat' })).toBeNull();
+    expect(move({ amount: 'score' })).toBe("A move block's amount can't be score.");
+    expect(move({ amount: '1 metre' })).toBe("A move block's amount can't be 1 metre.");
+    expect(move({ direction: 'sideways' })).toBe("A move block's direction can't be sideways.");
+    expect(move({ duration: 'slow' })).toMatch(/^A move block's .+ can't be slow\.$/);
+    expect(move({ asSeenBy: 'dragon' })).toMatch(/^A move block's .+ can't be dragon\.$/);
+  });
+
   it('wants every setting the block needs, each with a value; the target and line fill theirs', () => {
     const cat = step({ actor: 'cat', action: 'move', target: '' });
     expect(checkPlan([cat], world)[0]?.message).toBe('A move block needs a value for direction.');

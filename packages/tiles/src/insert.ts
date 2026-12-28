@@ -14,7 +14,7 @@ import type {
   Statement,
   TypeRef,
 } from '@storystage/ast';
-import { findEvent } from '@storystage/story-api';
+import { canAct, findEvent } from '@storystage/story-api';
 import {
   canDrop,
   describer,
@@ -163,7 +163,8 @@ function targetsOf(program: Program, type: NodeId): readonly Target[] {
     },
   ];
   for (const field of decl.fields) {
-    if (!describe.types.classOf(field.type)) continue;
+    const cls = describe.types.classOf(field.type);
+    if (!cls || !canAct(cls)) continue;
     list.push({
       key: field.id,
       words: field.name,

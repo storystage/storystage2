@@ -36,6 +36,10 @@ export interface ProgramTypes {
   /** The Story API's name for a type: a learner's class is the story class it builds on. */
   storyName(type: TypeRef): TypeName | null;
   classOf(type: Known): ApiClass | null;
+  /**
+   * Whether a value goes where `wanted` is. A marker goes only where a `Marker` is wanted, or it
+   * could act under another name; a Story API block's own inputs ask `takesMarker` as well.
+   */
   typeFits(value: Known, wanted: TypeRef): boolean;
   /** A value's type, inside the type `self` (what `this` is). */
   typeOf(e: Expression, self: TypeRef): Known;
@@ -96,6 +100,7 @@ function typesOf(program: Program): ProgramTypes {
     if (wanted.kind === 'user')
       return value.kind === 'user' && parentsOf(value.type).some((t) => t.id === wanted.type);
     const given = storyName(value);
+    if (given === 'Marker' && isStoryType(wanted.name)) return wanted.name === 'Marker';
     return given === null || !isStoryType(wanted.name) || fits(given, wanted.name as TypeName);
   }
 

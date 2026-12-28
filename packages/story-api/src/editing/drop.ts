@@ -6,7 +6,7 @@
  * `checkProgram`. It refuses only for a problem the drop itself would make, so something wrong
  * elsewhere in a program never stops a learner putting a block down.
  */
-import { applyAll, childrenOf, EditRefused, isStatement } from '@storystage/ast';
+import { addedProblems, applyAll, childrenOf, EditRefused, isStatement } from '@storystage/ast';
 import type {
   AstNode,
   EditOperation,
@@ -17,7 +17,7 @@ import type {
   StatementSlot,
 } from '@storystage/ast';
 import { checkProgram, type ProgramCheckOptions } from '../catalog/program-check.ts';
-import { indexOf, perProgram } from './cache.ts';
+import { indexOf } from './cache.ts';
 import { labelFor } from './labels.ts';
 import { word, type WordsOptions } from './words.ts';
 
@@ -177,16 +177,6 @@ function editFor(program: Program, place: Place, candidate: Candidate, options: 
   return { ...edit, label: labelFor(program, { ...edit, label: '' }, options) };
 }
 
-const key = (p: { readonly node: NodeId | null; readonly message: string }) =>
-  `${p.node}|${p.message}`;
-
-/** The problems a program already has, worked out once for each program checked without options. */
-const problemsIn = perProgram((program) => new Set(checkProgram(program).map(key)));
-
-/** Any option given at all, so one added later can never be served from the cache. */
-const hasOptions = (options: ProgramCheckOptions) =>
-  Object.values(options).some((v) => v !== undefined);
-
 /** The method or event handler a node is in, or `null` for one outside them (a field's value). */
 /** What holds a value outside a statement: these are checked as a whole, with their values. */
 const HOLDERS: ReadonlySet<string> = new Set(['field', 'parameter', 'listener', 'method']);
@@ -237,15 +227,11 @@ export function canDrop(
   }
   // Only where the edit can make a problem: a full check of a method of 500 statements on every
   // edit, and on every place a move passes, was much of an edit's time with the CPU slowed (3h).
-  // The problems it had already are looked for in the same nodes: the check after can only find
-  // problems there, so a whole check of each new program, once an edit had made it, was wasted.
+  // The problems it had already are looked for in the same nodes, and only if there's one after.
   const only = touched(program, place, candidate);
-  const before = only
-    ? new Set(checkProgram(program, options, only).map(key))
-    : hasOptions(options)
-      ? new Set(checkProgram(program, options).map(key))
-      : problemsIn(program);
-  const made = checkProgram(after, options, only).find((p) => !before.has(key(p)));
+  const found = checkProgram(after, options, only);
+  const [made] =
+    found.length === 0 ? [] : addedProblems(checkProgram(program, options, only), found);
   if (made) return refuse(made.reason ?? word('drop.blocksOnly'));
   return { ok: true, edits: [edit], label: edit.label, program: after };
 }

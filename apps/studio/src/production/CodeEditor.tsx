@@ -1,13 +1,19 @@
 import {
   indexProgram,
   type Expression,
+  type FieldDecl,
   type ListenerDecl,
   type MethodDecl,
   type NodeId,
   type TypeRef,
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import { isInteractive, type Production, type SceneId } from '@storystage/production';
+import {
+  isInteractive,
+  isMarkerField,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
@@ -44,6 +50,7 @@ import {
   type Key,
 } from 'react-aria-components';
 import { useReportEditor } from '../learn/signals.ts';
+import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
 import type { Highlights } from './BlocksPanel.tsx';
 import { CantShow, CodeGuard, type CantShowProps } from './CantShow.tsx';
@@ -66,6 +73,7 @@ import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariab
 import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
+import { paletteFold, usePaletteFold } from './folds.ts';
 import { useHandoff } from './handoff.ts';
 import { shownSoundWords, type SoundFilm, type SoundWords } from '../sound/codeWords.ts';
 import { devicePlayer } from '../sound/player.ts';
@@ -192,7 +200,7 @@ const isCamera = (f: { readonly type: TypeRef }) =>
  * keeps every set-up object's start in the scene's set-up, not the code (spec 03). A scene
  * variable always has one (7.18), and has no blocks of its own to offer in "Blocks for".
  */
-const isObjectField = (f: { readonly initial: unknown }) => f.initial === null;
+const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f);
 
 /**
  * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
@@ -288,6 +296,7 @@ export function CodeEditor({
   }
   const [object, setObject] = useState<Key>(SCENE);
   const [tab, setTab] = useState<PaletteTab>('actions');
+  const [rolled, roll] = usePaletteFold();
   // The scene variable dialog (7.18), opened by New's Scene variable… or the variables' menu.
   const [variableDialog, setVariableDialog] = useState<VariableDialog | null>(null);
   // Show as text, beside the code, in the wording chosen (07-ux 7.3), kept on this device.
@@ -312,7 +321,7 @@ export function CodeEditor({
       ]
     : [
         { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
-        // The scene's objects and its camera, not its variables.
+        // The scene's objects and its camera, not its variables, nor its markers, which do nothing.
         ...(type?.fields ?? []).filter(isObjectField).map((f) => ({
           id: f.id as string,
           name: f.name,
@@ -351,6 +360,7 @@ export function CodeEditor({
   const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
     <CantShow
       what={what}
+      others={methods.length > 1}
       alice={p.manifest.origin === 'alice'}
       takeFocus={takeFocus}
       onSeeInTiles={() => {
@@ -394,7 +404,11 @@ export function CodeEditor({
         <Select
           className="pr-picker"
           selectedKey={picked}
-          onSelectionChange={(key) => key !== null && setObject(key)}
+          onSelectionChange={(key) => {
+            if (key === null) return;
+            setObject(key);
+            paletteFold.open('blocks');
+          }}
         >
           <Label className="pr-picker-label">{words.t('production.blocksFor')}</Label>
           <AriaButton className="pr-picker-button">
@@ -416,8 +430,19 @@ export function CodeEditor({
           label={words.t('production.paletteTab')}
           options={PALETTE_TABS.map((t) => ({ id: t, label: STORY[`tab.${t}`] ?? t }))}
           value={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            setTab(next);
+            paletteFold.open('blocks');
+          }}
         />
+        {shown === 'blocks' && (
+          <FoldButton
+            rolled={rolled}
+            onRoll={roll}
+            rollName={words.t('production.palette.rollUp')}
+            unfoldName={words.t('production.palette.unfold')}
+          />
+        )}
         <div className="pr-text-choice">
           <Toggle isSelected={text.shown} onChange={(shown) => setText({ ...text, shown })}>
             {words.t('production.showAsText')}

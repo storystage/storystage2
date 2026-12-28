@@ -141,6 +141,7 @@ const NOT_YET: ScreeningState = {
   timeline: null,
   time: 0,
   playing: false,
+  starting: null,
   showing: null,
   waiting: false,
   changed: false,
@@ -400,6 +401,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
     return () => host?.removeEventListener('click', clicked, true);
   }, [waitingIn]);
 
+  // Playing, or on its way to: what Pause stops, and what gives nothing else the film's worker.
+  const going = state.playing || state.starting !== null;
+
   // Compare (11.2): the frame chosen with its arrows, or else the frame playing now.
   const drawFrame = useMemo(() => frameDrawer(production), [production]);
   const picked = chosen && production.frames.some((f) => f.id === chosen) ? chosen : null;
@@ -421,7 +425,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     movedSince.current = false;
     byButton.current = false;
     // A still moves the film to its frame, so the film stops there rather than jumping on.
-    if (state.playing) slot.get()?.pause();
+    if (going) slot.get()?.pause();
   };
   // The chosen frame's still, once the film is ready: chosen before then, or before the film
   // changed, it's drawn when the new one is (S5's find). A slower answer for an earlier frame is
@@ -613,7 +617,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     makeStage: make,
     startWorker,
     seed: SEED,
-    busy: !active || state.playing || check.running !== null || exportState.kind === 'running',
+    busy: !active || going || check.running !== null || exportState.kind === 'running',
   });
   const runFilmCheck = () => check.run({ kind: 'film' });
   const flagged = filmFlags(production);
@@ -695,11 +699,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           timeline={state.timeline}
           time={state.time}
           playing={state.playing}
+          starting={state.starting}
           showing={state.showing}
           waiting={state.waiting}
           onPlayPause={() => {
             const player = slot.get();
-            if (state.playing) player?.pause();
+            if (going) player?.pause();
             else {
               // Playing again: Compare follows the film rather than the frame chosen. The film
               // plays from that frame's start, not its end, where its still left the film.

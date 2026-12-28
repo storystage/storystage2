@@ -57,7 +57,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 3. **`Text` the class isn't `Text` the type.** `Text` is the type of words (`01-ast.md`), so a variable holding a piece of 3D text has the type `TextModel`. The class keeps its name in `STORY_CLASSES`, in Backstage and in `on`. **S2:** a type reference to one is `{kind: 'story', name: 'TextModel'}`.
 4. **A joint turns but doesn't move** (decision 0051). Alice's `SJoint` is movable, and her scene editor can save a moved joint. Here `Joint` extends `Turnable`, so `turn`, `roll` and `pointAt` work and `move` doesn't, because the shared animations, gestures and the stage's `joint` command all work by rotation. Adding `move` later breaks nothing; removing it after the open specification (4.8) would. The `.a3p` import reports a moved joint, including one in a world's set-up. A joint also has `getWidth`, `getHeight` and `getDepth`.
 5. **Shapes are Props.** Alice's box, sphere, cone, cylinder, disc, torus and axes become built-in Props in Backstage, so they can appear on a storyboard (rule 5). **S4:** they need Backstage entries (WP3.4).
-6. **Markers** are the camera and object markers of `SceneSetup`. A program can move to them and turn to face them. All of Alice's marker classes and her `STarget` are one `Marker`.
+6. **Markers** are the camera and object markers of `SceneSetup`. A program can move to them and turn to face them, each by the scene's field of its name and of type `Marker` (`03-production-format.md` section 2, format 1.20.0). Nothing moves a marker while a film plays, and it never acts (section 2a). All of Alice's marker classes and her `STarget` are one `Marker`.
 7. **Props and transports** extend `JointedModel` as they do in Alice. They have no joint set of their own, but their moving parts (a propeller, an axle) are the model's own joints (`17-backstage.md`, 2a rule 6).
 8. **A learner's own class** extends a concrete class and has all of its blocks (`01-ast.md`).
 9. **`Light` is StoryStage's own** (`21-stage-effects.md`, section 5): a light the learner places. It moves, turns and rides on things, and its three values are its own blocks. It isn't a `Model`, as it's never seen: it has no size, paint or opacity, says nothing and makes no effect.
@@ -132,6 +132,19 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 3. **Relative to what.** `move`, `turn` and `roll` use the object's own axes unless `asSeenBy` says otherwise. `moveToward` and `moveAwayFrom` go in a straight line, worked out when they start.
 4. **Limits** are in brackets after a parameter: `portion` is 0 to 1, `positive` is above zero, and `positiveOrZero` is zero or more. The rules are Alice's, and `inRange` checks them. Fog follows the contract's 0 to 1, which Alice doesn't check, and `delay` takes no negative time. A value out of range stops the program with a plain-words error at that block (WP6.3).
 5. **`delay`** is on `Thing`, as in Alice, and the runtime handles it without the stage.
+
+### 2a. What a marker can do
+
+A marker is a place to go to or face. It never acts, it's never asked a question, and it's never a vehicle (agreed by S1, S6 and S7, 26 December 2026; issue 1393).
+
+1. **Never what acts, or is asked:** no block or question runs on a marker, though the catalogue gives `Marker` `move`, `turn`, `place` and the rest from `MovableTurnable`. That includes `moveWithArrowKeys` and, when it's built, `letViewerMove` (spec 23).
+2. **A target for:** `turnToFace`, `pointAt`, `orientTo`, `moveToward`, `moveAwayFrom`, `moveTo`, `moveAndOrientTo`, `place`, `walkTo`, `runTo`, `lookAt`, `reachFor`, `touch` and `focusOn`.
+3. **The other thing in two questions:** `getDistanceTo` and `isFacing`. The `isAbove`, `isBehind` and `getDistanceAbove` family needs the other thing's size, so the stage would stop the film.
+4. **For `asSeenBy` and `upAsSeenBy`:** yes.
+5. **Nowhere else:** not `setVehicle`, `sitOn`, `pickUp`, `putDown`, `moveAndOrientToAGoodVantagePointOf` or `frameShot`; not `isCollidingWith`; not in an event, or in a list of things.
+6. **A learner's own input or variable** takes a marker only if its type is `Marker`. Otherwise a marker could act under another name.
+
+**Where it lives:** `canAct(cls)` and `takesMarker(name, param)` (`src/catalog/markers.ts`), and rule 6 in `typeFits`. The program check refuses the rest in plain words, the editors' menus don't offer it, and the Alice import and the Prompter ask the same two.
 
 ## 3. Functions
 
@@ -301,8 +314,11 @@ An event kind is the `event` of a `listener` in the AST.
 3. **`timer` always has a number of seconds.** Alice's "as often as possible" can't work with the time-slice budget (WP6.3).
 4. **`multipleEventPolicy`** says what happens if the event fires again while its handler is running. The default, as in Alice, is to ignore it.
 5. **`viewEnter` and `viewExit`** fire when a model comes into or leaves the camera's view. They're additions to workplan 6.2 (decision 0051). Like `isVisible`, they use the stage's view test, and their cost isn't measured yet, so rule 6 applies.
+   - A model counts as in view if any of it could be, by a ball round it as it stands. So the event can fire a little early.
+   - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
+   - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**Planned for release 1.1 (WP27, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 
@@ -423,7 +439,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 1. **Alice's hidden blocks return.** `walkTo`, `touch` and `reachFor` exist in Alice, hidden and unfinished, and aren't on her palette. They're added here as new blocks, so they aren't listed as Alice's.
 2. **`Biped` first, then every animal gets about** (the owner, 25 Dec 2026).
    - The character actions need a walk cycle, IK and the shared animation library, which are authored against humanoid bones (4.6). So sitting, reaching, moves, gestures and faces stay with `Biped`.
-   - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. An animal with wings and legs walks on the ground and flies when it starts well above it, a four-legged dragon included (the owner, 25 Dec 2026, #1341). The frog hops. A model with none of these glides.
+   - `walkTo`, `runTo`, `enterFrom` and `exitTo` are also on `Quadruped`, `Flyer`, `Swimmer` and `Slitherer`. They send the same stage commands. The stage uses the model's own walk, or works out its steps from its joints. A bee flies and a fish swims, at the height it started from. An animal with wings and legs walks on the ground and flies when it starts well above it, a four-legged dragon included (the owner, 25 Dec 2026, #1341). It flies on `moveTo`, `move` and the other moves too, if it's that high up or the move takes it up or down by more than its legs are long (issue 1477). The frog hops. A model with none of these glides.
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
    - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
@@ -462,7 +478,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 2. **Click positions** are fractions of the picture, from its left and bottom edges, as Alice's `getScreenDistanceFromLeft` and `getScreenDistanceFromBottom` are. Viewing angles are in turns, as Alice's are.
 3. **Watching.** The stage reports collisions and keys by itself. It fires `proximityEnter`, `proximityExit`, `viewEnter` and `viewExit` only for what `Stage.watch` asks: the distances come from the listeners, and view tests cost something on every frame (decision 0051). **S2:** the runtime sends its listeners' watches with a message of its own.
 4. **Actions take their own time.** A character action has no `duration` detail. The block asks the stage `naturalDuration` (a walk by the length of its way, a clip by its length on that model), sends the command with that duration, and waits for it.
-5. **Walking goes round things** where they are when the walk starts, with a navigation mesh (WP5.8). Walking to a thing stops in front of it, facing it; walking to an edge ends out of the picture, as the camera sees it when the walk starts.
+5. **Walking goes round things** where they are when the walk starts, with a navigation mesh (WP5.8). Animals do too, in any scene, with room for their own width; a bird up in the air and a fish go straight. Walking to a thing stops in front of it, facing it; walking to an edge ends out of the picture, as the camera sees it when the walk starts.
 6. **Faces are the model's own.** `expression` uses a VRM model's presets (VRM 0.x and 1.0). A model without that face shows no change, by the owner's decision of 8 Nov 2026.
 7. **Joints in a program** are values of their own, `{kind: 'joint', object, joint}`, the same in the Story API's `Value` and the runtime's. `getJoint` makes one from the object it's called on; `getJointChain` asks the stage `jointChain` for the model's joints in that chain, from the root out. On a joint, `turn`, `roll` and `pointAt` send the stage's `joint` command, in the joint's own axes, and anything that takes a target takes a joint; any other block given a joint is a `bad_value` fault (decision 0051: joints turn only).
 8. **A scene change ends the scene.** `goToScene(scene)` ends this scene and goes to the scene you choose; the film carries on from there. `crossfade(scene)` ends this scene and crossfades into the scene you choose. `fadeToBlack` fades to black and ends the scene; the next scene fades in. A transition's `duration` is the whole of it: a 1 s fade is half a second out, then half a second in. The runtime stops every strand at once (spec 18, 3.1), and the production's player makes the transition (spec 03, 3.1), which the stage draws: a fade to black with its `fade` command, and a crossfade with `load`'s `crossfade` option, the old scene fading out over the new one (`Stage.load`, WP8.3). A scene id is text, so `checkProgram` asks the production with `sceneExists` and names a scene that's gone.

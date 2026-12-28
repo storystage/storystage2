@@ -13,12 +13,16 @@ import { describe, expect, it } from 'vitest';
 import { BACKDROP_TEMPLATES, resolveBackdrop } from '../backdrops.ts';
 import { SETUP, cmd, describeStageContract } from '../testing/conformance.ts';
 import { describeEditableStageContract } from '../testing/editing-conformance.ts';
+import { describeViewerDragContract } from '../testing/viewer-drag-conformance.ts';
+import { describeViewerMovesContract } from '../testing/viewer-moves-conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
 import { buildBackdrop } from './backdrop.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
 
 describeStageContract('BabylonStage', () => new BabylonStage(headlessEngine()));
+describeViewerMovesContract('BabylonStage', () => new BabylonStage(headlessEngine()));
+describeViewerDragContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 describeEditableStageContract('BabylonStage', () => new BabylonStage(headlessEngine()));
 
 const cat = objectId('cat');
@@ -215,6 +219,15 @@ describe('the backdrop', () => {
     const names = (id: string) => backdropScene(id).meshes.map((m) => m.name);
     expect(names('grass')).toEqual(['ground']);
     expect(names('room')).toEqual(['ground', 'wall', 'wall', 'wall', 'wall', 'ceiling']);
+  });
+
+  it('draws the ground a hair lower than it is, so what lies flat on it shows whole', () => {
+    for (const id of ['grass', 'room', 'seaSurface']) {
+      const floor = backdropScene(id).getMeshByName('ground')!;
+      expect(floor.position.y).toBe(0);
+      expect(floor.material!.zOffset).toBeGreaterThan(0);
+      expect(floor.material!.zOffsetUnits).toBeGreaterThan(0);
+    }
   });
 
   it('ends the room’s surfaces past its walls, not level with a new scene’s camera', () => {
