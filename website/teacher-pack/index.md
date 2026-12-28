@@ -61,6 +61,7 @@ _The slides are new, made before the use cases are reviewed with teachers. They 
 | 7 The same scene, staged two ways | 11–13 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-07-two-stagings.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-07-two-stagings.pdf) |
 | 8 Credit where it's due | 8–13 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-08-credits-and-copyright.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-08-credits-and-copyright.pdf) |
 | 9 A scene that answers back | 9–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-09-scene-answers-back.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-09-scene-answers-back.pdf) |
+| Extra lesson: Mark the spot | 7–11 | [PowerPoint](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-10-mark-the-spot.pptx) · [PDF](https://storystage.org/wp-content/uploads/2026/12/StoryStage-slides-10-mark-the-spot.pdf) |
 
 ## Class films
 
@@ -81,6 +82,8 @@ _The films are new, made before the use cases are reviewed with teachers. They w
 | 9 A scene that answers back | [Answer-back demo](https://storystage.org/wp-content/uploads/2026/12/answer-back-demo.storystage) | Lesson 1's demonstration: click a character and it replies |
 | 9 A scene that answers back | [The Gate, count bug](https://storystage.org/wp-content/uploads/2026/12/the-gate-local-count.storystage) | Lesson 3's bug: the count starts again each time, so it always says 1 |
 | 9 A scene that answers back | [The Gate, finished](https://storystage.org/wp-content/uploads/2026/12/the-gate.storystage) | The finished game: your answer |
+
+**To make an example film of your own,** try the [StoryStage asset kit](https://storystage.org/resources/#asset-kit), a free add-on for Claude, Anthropic's AI assistant. It turns your script into a film to watch, or a story to play, with a storyboard for you to approve first. It's for adults, and you need a Claude account.
 
 ## Copying and adapting
 

@@ -52,6 +52,7 @@ import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
 import type { Box } from './hull.ts';
+import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
 import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
 import {
   applyAction,
@@ -144,6 +145,18 @@ export interface Shape {
    * its mesh (`babylon/arm-room.ts`). Without it, its arms are held as KayKit's clips hold them.
    */
   readonly armHang?: number;
+  /**
+   * How high the top of it is at each of `seatPlaces` at scale 1, or null for a gap: where its
+   * seat is (`sitting.ts`). Worked out when it's first asked for. Without it, sitting on it goes
+   * by a guess.
+   */
+  readonly tops?: () => readonly (number | null)[];
+  /**
+   * For a humanoid: the points each thigh moves, as it rests at scale 1, for how far their
+   * underside is below its hips as it sits. Worked out when it's first asked for. Without it, the
+   * middle of its hips goes on the seat.
+   */
+  readonly thighs?: () => ReadonlyMap<JointName | null, readonly Vec3[]>;
   /**
    * Its body as rods, as it rests at scale 1 (`rods.ts`): what a reaching hand stops at. Worked out
    * when it's first asked for. Without it, a hand goes where it's told.
@@ -453,6 +466,9 @@ export class Timeline {
   private makeNavigation: NavigationMaker | null = null;
   private walkable = new Map<string, Navigation | null>();
   private bodies = new Map<ObjectId, Body | null>();
+  /** Each thing's seat, and each sitter's thighs, once they've been asked for. */
+  private readonly seats = new WeakMap<Shape, Seat | null>();
+  private readonly sitters = new WeakMap<Shape, Thighs | null>();
   /** Each animal's walk in code, if it has legs or wings and no walk clip (`coded-gait.ts`). */
   private codedGaits = new Map<ObjectId, CodedGait | null>();
   /** The scene's lights that shine: the first `LAMPS_MOST` in the set-up. */
@@ -510,6 +526,8 @@ export class Timeline {
       targetPose: (state, target) => this.targetPose(state as SceneState, target),
       box: (state, target) => this.subject(state as SceneState, [target]),
       ownBox: (object) => this.shapes.get(object)?.box ?? null,
+      seat: (object) => this.seatIn(object),
+      thighs: (object) => this.thighsIn(object),
       lens: (state) => (state as SceneState).get(CAMERA)?.lens ?? this.baseLens,
       classOf: (object) => this.classes.get(object) ?? null,
       obstacles: (state) => this.areaOf(state as SceneState).obstacles,
@@ -521,6 +539,34 @@ export class Timeline {
       isObject: (target) => typeof target === 'string' && this.start.has(target),
       mover: (object) => Math.max(0, this.movers.indexOf(object)),
     };
+  }
+
+  /** A thing's seat, in its own axes at scale 1, or null if its top isn't where to sit. */
+  private seatIn(object: ObjectId): Seat | null {
+    const shape = this.shapes.get(object);
+    if (!shape) return null;
+    let seat = this.seats.get(shape);
+    if (seat === undefined) {
+      seat = shape.tops
+        ? seatOf(this.classes.get(object)!, shape.box, shape.tops())
+        : standInSeat(shape.box);
+      this.seats.set(shape, seat);
+    }
+    return seat;
+  }
+
+  /** Where somebody's thighs are as they sit, at scale 1. */
+  private thighsIn(object: ObjectId): Thighs | null {
+    const shape = this.shapes.get(object);
+    const body = this.bodies.get(object);
+    const sat = this.library?.get('sitDown')?.keys.at(-1)?.pose;
+    if (!shape?.thighs || !body || !sat) return null;
+    let thighs = this.sitters.get(shape);
+    if (thighs === undefined) {
+      thighs = thighsOf(body, sat, shape.jointPlaces, shape.thighs());
+      this.sitters.set(shape, thighs);
+    }
+    return thighs;
   }
 
   /**
@@ -852,6 +898,12 @@ export class Timeline {
   /** Throws a `StageError` and adds none of them if any one is invalid. */
   schedule(commands: readonly StageCommand[]): void {
     for (const c of commands) this.validate(c);
+    // Read now, not in the middle of the film as they first sit down.
+    for (const c of commands)
+      if (c.kind === 'posture' && c.posture === 'sit' && c.on) {
+        if (typeof c.on === 'string') this.seatIn(c.on as ObjectId);
+        this.thighsIn(c.object);
+      }
     this.add(structuredClone(commands));
   }
 
@@ -2675,6 +2727,7 @@ function bodyHash(b: BodyState, n: (x: number) => string): string {
     b.rest,
     b.restSince,
     b.seated ? 'seated' : '',
+    ...(b.footing ? [`feet:${n(b.footing.height)}x${n(b.footing.amount)}`] : []),
     b.layers.map((l) => `${l.clip}@${n(l.time)}x${n(l.weight)}`).join(','),
     b.reach ? `reach:${target(b.reach.target)}:${b.reach.hand ?? ''}:${n(b.reach.weight)}` : '',
     b.holding.map((h) => h.object).join(','),
