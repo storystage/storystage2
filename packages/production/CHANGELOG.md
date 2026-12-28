@@ -14,7 +14,7 @@ Not released yet. One version for everything the next release adds to a film. An
 
 What it adds:
 
-- Nothing yet.
+- **Two events for moving things** (workplan 7.19, spec 23; Story API 0.20.0): `letViewerMove`, "let the viewer move …", and `droppedOn`, "when … is dropped on …". Both wait for the viewer, so only an interactive film runs them.
 
 ## 1.20.0
 
