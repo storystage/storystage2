@@ -1,11 +1,14 @@
 //! The pupil folders' native store (spec 05 section 6.4): five commands over
 //! `storystage_classes::Store`, in `<local app data>/classes/`. The rules are in the crate; this
-//! file finds the folder and talks to the webview. Bytes cross as raw bodies, never JSON.
+//! file finds the folder and talks to the webview. Bytes cross as raw bodies,
+//! or as text on Android (bodies.rs).
 
+use storystage_classes::bodies::Parts;
 use storystage_classes::{Code, Store};
-use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::ipc::{Request, Response};
 use tauri::{AppHandle, Manager, State};
 
+use crate::bodies;
 use crate::writing::Writing;
 
 /// The header that carries a write's path, as safe parts joined by `/`. A safe part has no `/`.
@@ -34,15 +37,16 @@ pub fn classes_read(classes: State<'_, Classes>, path: Vec<String>) -> Result<Re
     }
 }
 
-/// The bytes are the raw body, and the path is in `PATH_HEADER`.
+/// The bytes are the body, and the path is in `PATH_HEADER`.
 #[tauri::command]
 pub async fn classes_write(
     request: Request<'_>,
     classes: State<'_, Classes>,
     writing: State<'_, Writing>,
+    parts: State<'_, Parts>,
 ) -> Result<(), &'static str> {
     let _writing = writing.start()?;
-    let InvokeBody::Raw(bytes) = request.body() else { return Err(Code::Internal.name()) };
+    let bytes = bodies::bytes(&request, &parts)?;
     let path: Vec<String> = request
         .headers()
         .get(PATH_HEADER)
@@ -51,7 +55,7 @@ pub async fn classes_write(
         .split('/')
         .map(str::to_owned)
         .collect();
-    classes.store()?.write(&path, bytes).map_err(Code::name)
+    classes.store()?.write(&path, &bytes).map_err(Code::name)
 }
 
 #[tauri::command(async)]

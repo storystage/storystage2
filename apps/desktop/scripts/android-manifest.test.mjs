@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { editManifest, manifestForStores } from './android-manifest.mjs';
+import { NO_BACKUP_RULES, editManifest, manifestForStores } from './android-manifest.mjs';
 
 // As Tauri 2.12's template makes it.
 const MANIFEST = `<?xml version="1.0" encoding="utf-8"?>
@@ -12,7 +12,9 @@ const MANIFEST = `<?xml version="1.0" encoding="utf-8"?>
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <application android:icon="@mipmap/ic_launcher">
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name">
     </application>
 </manifest>
 `;
@@ -48,6 +50,7 @@ describe('manifestForStores', () => {
     expect(out.indexOf('<supports-screens')).toBeLessThan(out.indexOf('<application'));
     const rest = out
       .replace(/ {4}<!-- Made by[\s\S]*?xlargeScreens="true" \/>\n/, '')
+      .replace(/ {8}android:allowBackup[^\n]*\n {8}android:dataExtractionRules[^\n]*\n/, '')
       .replace(/ {8}<!-- No emoji font[\s\S]*?<\/provider>\n/, '');
     expect(rest).toBe(MANIFEST);
   });
@@ -65,6 +68,29 @@ describe('manifestForStores', () => {
     );
     expect(out.indexOf(found)).toBeGreaterThan(out.indexOf('<application'));
     expect(out.indexOf(found)).toBeLessThan(out.indexOf('</application>'));
+  });
+
+  test('lets Android copy nothing off the device', () => {
+    const [application] = manifestForStores(MANIFEST).match(/<application[^>]*>/);
+    expect(application).toContain('android:allowBackup="false"');
+    expect(application).toContain('android:dataExtractionRules="@xml/no_backup"');
+    // Android looks in each place by itself, for a backup and for a move to a new device.
+    for (const kind of ['cloud-backup', 'device-transfer']) {
+      const [, rules] = NO_BACKUP_RULES.match(new RegExp(`<${kind}>([^]*)</${kind}>`));
+      const places = [...rules.matchAll(/<exclude domain="(\w+)" path="\." \/>/g)];
+      expect(places.map(([, place]) => place)).toEqual([
+        'root',
+        'file',
+        'database',
+        'sharedpref',
+        'external',
+        'device_root',
+        'device_file',
+        'device_database',
+        'device_sharedpref',
+      ]);
+      expect(rules).not.toContain('<include');
+    }
   });
 
   test('running it again changes nothing', () => {
@@ -89,6 +115,11 @@ describe('manifestForStores', () => {
       '        <provider android:name="androidx.startup.InitializationProvider" />\n    </application>',
     );
     expect(() => manifestForStores(withStartup)).toThrow(/application/);
+    const withBackup = MANIFEST.replace(
+      '    <application\n',
+      '    <application\n        android:allowBackup="true"\n',
+    );
+    expect(() => manifestForStores(withBackup)).toThrow(/backup/);
   });
 });
 
@@ -101,6 +132,7 @@ test('editManifest changes the generated project in place', () => {
   editManifest(android);
   const out = readFileSync(join(main, 'AndroidManifest.xml'), 'utf8');
   expect(out).toBe(manifestForStores(MANIFEST));
+  expect(readFileSync(join(main, 'res', 'xml', 'no_backup.xml'), 'utf8')).toBe(NO_BACKUP_RULES);
   editManifest(android);
   expect(readFileSync(join(main, 'AndroidManifest.xml'), 'utf8')).toBe(out);
 });

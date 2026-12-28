@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { nodeId, type EditOperation } from '@storystage/ast';
-import { IDENTITY, objectId } from '@storystage/story-api';
+import {
+  aiChanges,
+  indexProgram,
+  markAll,
+  nodeId,
+  walk,
+  type EditOperation,
+} from '@storystage/ast';
+import { IDENTITY, backstageId, objectId } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
 import { withMarkerFields } from './markers.ts';
+import { addObject, objectUses, removeObject, setObject } from './objects.ts';
 import { addScene, deleteScene, duplicateScene, moveScene, renameScene } from './scenes.ts';
 import { ProductionSession, type CheckResult, type ProductionChange } from './session.ts';
 import {
@@ -515,5 +523,107 @@ describe('ProductionSession.keepPlans: Plan only’s plan, outside undo', () => 
     expect(planOf(s)).toBe(kept);
     s.keepPlans(new Map([[f1, plan([1, 2])]]));
     expect(seen).toEqual(['Keep the plan', 'Keep the plan']);
+  });
+});
+
+describe('made with AI (spec 01, section 4.7)', () => {
+  const marked = (): Production => {
+    const p = exampleProduction();
+    return { ...p, program: markAll(p.program, new Set(p.scenes.map((x) => x.method))) };
+  };
+  /** Each mark in the program, by its node. */
+  const marks = (p: Production) => {
+    const found = new Map<string, string>();
+    for (const type of p.program.types)
+      walk(type, (node) => {
+        if ('ai' in node && node.ai) found.set(node.id, node.ai);
+      });
+    return found;
+  };
+
+  it('says a block was changed in the step that changed it, and undo and redo follow', () => {
+    const start = marked();
+    const s = new ProductionSession<Source>(start);
+    const heard: ProductionChange<Source>[] = [];
+    s.subscribe((change) => heard.push(change));
+    s.apply([setText('Hello')], 'Say Hello', 'code');
+    const after = s.production();
+    expect(marks(after)).toEqual(new Map([...marks(start), ['scene1b', 'changed']]));
+    expect(s.history()).toHaveLength(1);
+    // Everyone who follows the program hears of the mark with the change, last.
+    expect(heard[0]!.edits.map((e) => e.kind)).toEqual(['setArgument', 'setAi']);
+    s.undo();
+    expect(JSON.stringify(s.program())).toBe(JSON.stringify(start.program));
+    s.redo();
+    expect(JSON.stringify(s.program())).toBe(JSON.stringify(after.program));
+  });
+
+  it('changes no mark in a refused step, or in a film AI had no part in', () => {
+    const start = marked();
+    const refusing = new ProductionSession<Source>(start);
+    const gone: EditOperation = { kind: 'remove', label: 'Remove', node: nodeId('nobody') };
+    expect(refusing.apply([setText('Hello'), gone], 'Two', 'code').ok).toBe(false);
+    expect(refusing.production()).toBe(start);
+    const plain = session();
+    plain.apply([setText('Hello')], 'Say Hello', 'code');
+    expect(marks(plain.production()).size).toBe(0);
+  });
+
+  it('needs nothing from the steps on scenes and objects, which change no block', () => {
+    const start = marked();
+    const added = addObject(
+      start,
+      s1,
+      { name: 'crate', class: 'Prop', model: backstageId('kenney/crate'), transform: IDENTITY },
+      'Add crate',
+      seeded(),
+    );
+    if (!added.ok) throw new Error(added.refusal.code);
+    const withCrate = added.step.production;
+    expect(objectUses(withCrate, s1, 'crate')).toEqual([]);
+    const copy = { heading: 'INT. COPY - DAY', label: 'Copy' };
+    const steps = {
+      addObject: [start, added],
+      removeObject: [withCrate, removeObject(withCrate, s1, 'crate', 'Remove')],
+      setObject: [start, setObject(start, s1, 'penguin', { opacity: 0.5 }, 'Fade')],
+      addScene: [start, addScene(start, { heading: 'EXT. HILL - DAY', label: 'Add' }, seeded())],
+      moveScene: [start, moveScene(start, s1, 1, 'Move')],
+      renameScene: [start, renameScene(start, s1, 'INT. CAVE - DAY', 'Rename')],
+      duplicateScene: [start, duplicateScene(start, s1, copy, seeded())],
+      deleteScene: [start, deleteScene(start, s1, 'Delete')],
+    } as const;
+    for (const [name, [from, r]] of Object.entries(steps)) {
+      if (!r.ok) throw new Error(`${name}: ${r.refusal.code}`);
+      const { production, edits } = r.step;
+      expect(aiChanges(from.program, production.program, edits), name).toEqual([]);
+      const was = marks(from);
+      for (const [id, mark] of marks(production))
+        if (was.has(id)) expect(mark, name).toBe(was.get(id));
+    }
+  });
+
+  it('gives a copied scene the marks of the scene it copies, and takes away only a removed one’s', () => {
+    const start = marked();
+    const before = marks(start);
+    const copied = duplicateScene(
+      start,
+      s1,
+      { heading: 'INT. COPY - DAY', label: 'Copy' },
+      seeded(),
+    );
+    if (!copied.ok) throw new Error(copied.refusal.code);
+    const { program } = copied.step.production;
+    let pairs = 0;
+    for (const { node } of indexProgram(program).values()) {
+      if (!node.copiedFrom) continue;
+      const from = before.get(node.copiedFrom);
+      expect(marks(copied.step.production).get(node.id)).toBe(from);
+      if (from) pairs++;
+    }
+    expect(pairs).toBeGreaterThan(0);
+
+    const removed = deleteScene(start, s1, 'Delete');
+    if (!removed.ok) throw new Error(removed.refusal.code);
+    for (const [id, mark] of marks(removed.step.production)) expect(mark, id).toBe(before.get(id));
   });
 });

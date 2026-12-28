@@ -101,6 +101,7 @@ export function countingFor(classes: ClassFolders, invoke: Invoke): ClassFolders
       return opened;
     },
     deviceFilms: () => classes.deviceFilms(),
+    unreadDeviceFilms: () => classes.unreadDeviceFilms(),
     moveDeviceFilms: (to) => classes.moveDeviceFilms(to),
     async openDevice() {
       const opened = await classes.openDevice();

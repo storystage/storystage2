@@ -1,7 +1,9 @@
 import {
   exampleProduction,
   withMix,
+  withSceneCues,
   withSceneMusic,
+  withSceneStop,
   withSound,
   type MusicCue,
   type SceneId,
@@ -243,6 +245,34 @@ describe('mixFilm', () => {
     expect(mix.samples[at(15)]).toBeCloseTo(0.15, 3);
   });
 
+  it('plays background sounds at the Sound FX volume, lowered under a voiced line', () => {
+    const p = withMix(
+      withSceneCues(p0, s1, 'background', [cue({ carriesOn: true, volume: 0.5 })]),
+      {
+        speech: 0,
+        music: 0,
+        effects: 0.8,
+      },
+    );
+    const stopped = withSceneStop(p, s2, 'background', { at: 2, fadeOut: 1 });
+    const mix = mixFilm({
+      ...base,
+      production: stopped,
+      lines: [line(5, 1)],
+      files: files().files,
+      voices,
+    });
+    expect(mix.heard).toBe(true);
+    // Half a second into the loop's part, which starts 2 seconds into the file.
+    expect(mix.samples[at(0.5)]).toBeCloseTo(0.025 * 0.5 * 0.8, 4);
+    // 5.5 s is 2 s into the second time round: 0.04, at 0.4 of itself.
+    expect(mix.samples[at(5.5)]).toBeCloseTo(0.04 * 0.5 * 0.8 * 0.4, 4);
+    // It carries on over the cut, fades from 11 to 12, and is silent after.
+    expect(mix.samples[at(10.9)]).toBeGreaterThan(0);
+    expect(mix.samples[at(11.5)]).toBeCloseTo((0.02 + 0.01) * 0.5 * 0.8 * 0.5, 3);
+    expect(mix.samples.slice(at(12) + 1).every((v) => v === 0)).toBe(true);
+  });
+
   it('keeps it within ±1 where tracks pile up', () => {
     const loud: FilmSounds = {
       prepare: async () => undefined,
@@ -320,6 +350,22 @@ describe('hasSound', () => {
 });
 
 describe('playedSounds', () => {
+  it('gives a background sound under effects, in the order played', () => {
+    const p = withSceneCues(full, s2, 'background', [cue({ sound: 'kenney/fx/rain' })]);
+    const late = { ...knock(15, 1, s2) };
+    expect(playedSounds(p, [late], scenes)).toEqual({
+      music: [],
+      effects: ['kenney/fx/rain', 'sn1'],
+    });
+    expect(soundsToPrepare(p, [], scenes)).toEqual(['kenney/fx/rain']);
+    expect(hasSound(p, { lines: [], sounds: [], scenes })).toBe(true);
+    // Stopped as its only later scene starts, one never heard isn't credited or read.
+    const silent = withSceneCues(full, s1, 'background', [
+      cue({ sound: 'kenney/fx/rain', start: 99, carriesOn: true }),
+    ]);
+    expect(playedSounds(silent, [], scenes)).toEqual({ music: [], effects: [] });
+  });
+
   it('gives each sound once, under music if a cue plays it, else under effects', () => {
     const p = withSceneMusic(full, s2, [cue({ sound: 'kenney/music/theme' })]);
     const both = withSceneMusic(full, s1, [cue()]);
