@@ -735,7 +735,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   // Camera looks (spec 21, section 6). To focus doesn't turn the camera.
   focusOn: procedure((call) => {
     const target = thing(call.args.target, 'target');
-    if (target === CAMERA) throw new StoryFault("The camera can't focus on itself.");
+    if (target === CAMERA) throw new StoryFault('The camera can’t focus on itself.');
     return {
       object: CAMERA,
       kind: 'focus',
