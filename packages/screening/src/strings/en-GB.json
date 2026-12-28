@@ -21,6 +21,8 @@
   "roughCut.waiting.both": "This scene is waiting for the viewer. Click or tap something in the picture, or press a key.",
   "roughCut.waiting.controls": "This scene is waiting for the viewer. Use the controls under the picture.",
   "roughCut.waiting.controlsAndClicks": "This scene is waiting for the viewer. Click or tap something in the picture, or use the controls under it.",
+  "roughCut.waiting.controlsAndKeys": "This scene is waiting for the viewer. Use the controls under the picture, or press a key.",
+  "roughCut.waiting.everything": "This scene is waiting for the viewer. Click or tap something in the picture, use the controls under it, or press a key.",
   "roughCut.waiting.keysClickFirst": "This scene is waiting for the viewer. Click the picture first, then press a key.",
   "roughCut.waiting.bothClickFirst": "This scene is waiting for the viewer. Click or tap something in the picture. To use a key, click the picture first.",
   "roughCut.order": "Running order",

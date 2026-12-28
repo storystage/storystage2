@@ -13,6 +13,7 @@ import {
   isInteractive,
   isMarkerField,
   rideOf,
+  controlKeys,
   sceneKeys,
   type Production,
   type SceneId,
@@ -368,6 +369,11 @@ export function CodeEditor({
       : buttons === 0 && used.anyKey
         ? words.t('keys.none')
         : null;
+  // A keyboard has the joystick's arrow buttons then, by Tab: every scene can be played with one.
+  const noKeysToSteer =
+    m.kind === 'listener' &&
+    m.event === 'steerWithJoystick' &&
+    controlKeys(p, scene).steer.size === 0;
   // A rider that's moved leaves its vehicle behind, which can be meant (D).
   const moves =
     m.kind !== 'listener'
@@ -625,6 +631,11 @@ export function CodeEditor({
         {needsKeyboard && (
           <div className="fk-note">
             <NeutralNote>{needsKeyboard}</NeutralNote>
+          </div>
+        )}
+        {noKeysToSteer && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.noneToSteer')}</NeutralNote>
           </div>
         )}
         {ride && moves && (
