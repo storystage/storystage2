@@ -407,6 +407,42 @@ describe('films StoryStage can’t open', () => {
     expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
   });
 
+  // S1's ask: without the list, `emptyBin` checks nothing and deletes films nobody was told of.
+  it('always tells the bin which films it showed: none, some, and after it asked again', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    const emptyBin = vi.fn(classes.emptyBin);
+    const binKite = async () =>
+      (await classes.folder(ids[0]!)).remove(await saveFilm(classes, ids[0]!, 'Kite'));
+    const press = async (box: HTMLElement) =>
+      userEvent.click(within(box).getByRole('button', { name: 'Empty the bin' }));
+    await binKite();
+    await show({ ...classes, emptyBin });
+
+    // Only films it can open, then one it can't that turns up as the button is pressed.
+    const box = await emptyBox();
+    await film('bin', ids[0]!, 'damaged');
+    await press(box);
+    expect(emptyBin).toHaveBeenLastCalledWith([]);
+    await screen.findByText(/has just found more films/);
+    await press(screen.getByRole('dialog', { name: 'Empty the bin?' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(emptyBin).toHaveBeenCalledTimes(2);
+    expect(emptyBin.mock.lastCall![0]).toMatchObject([{ pupil: ids[0]!, state: 'damaged' }]);
+  });
+
+  it('tells the bin of the films it can’t open that the box showed first time', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'damaged');
+    await film('bin', ids[0]!, 'newer');
+    const emptyBin = vi.fn(classes.emptyBin);
+    await show({ ...classes, emptyBin });
+    const box = await emptyBox();
+    await userEvent.click(within(box).getByRole('button', { name: 'Empty the bin' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(emptyBin.mock.calls).toHaveLength(1);
+    expect(emptyBin.mock.lastCall![0]!.map(({ key }) => key)).toHaveLength(2);
+  });
+
   it('counts a film another program has let go of since the page was opened', async () => {
     const { classes, ids, film, letGo } = await classWith('Sam');
     await film('bin', ids[0]!, 'held');
