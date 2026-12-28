@@ -643,7 +643,7 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     expect((within(editor).getByLabelText('Who') as HTMLSelectElement).value).toBe('penguin');
     await user.selectOptions(within(editor).getByLabelText('And what it meets'), 'fox');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
-    expect(panel.state.plan!.problems[0]!.message).toMatch(/needs a value for distance/);
+    expect(panel.state.plan!.problems[0]!.message).toMatch(/needs a number for distance/);
     editor = await open();
     await user.type(within(editor).getByLabelText('distance'), '2');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
