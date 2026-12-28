@@ -240,7 +240,7 @@ describe('the plan check on decisions', () => {
   it('leaves a question to the viewer unoffered, as it isn’t built (3.1)', () => {
     expect(
       first(iff(1, { action: 'getBooleanFromUser', target: '' }), block('a'))?.message,
-    ).toMatch(/ask the viewer a question/);
+    ).toMatch(/can’t build a question to the viewer yet/);
   });
 });
 
