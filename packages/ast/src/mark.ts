@@ -56,10 +56,14 @@ export const markAll = (program: Program, except: ReadonlySet<NodeId> = new Set(
     node.ai === 'made' || except.has(node.id) ? node : { ...node, ai: 'made' },
   );
 
-/** The program with `key` off every node that can have the mark: the same object if none has it. */
-const leavingOut = (program: Program, key: 'ai' | 'shown'): Program =>
+/** The program with `key` off the nodes `which` says: the same object if none has it. */
+const leavingOut = (
+  program: Program,
+  key: 'ai' | 'shown',
+  which: (node: FieldDecl) => boolean = () => true,
+): Program =>
   mapMarkable(program, (node) => {
-    if ((node as FieldDecl)[key] === undefined) return node;
+    if ((node as FieldDecl)[key] === undefined || !which(node as FieldDecl)) return node;
     const plain = { ...node } as { -readonly [K in keyof FieldDecl]: FieldDecl[K] };
     delete plain[key];
     return plain as AstNode as Markable;
@@ -68,11 +72,17 @@ const leavingOut = (program: Program, key: 'ai' | 'shown'): Program =>
 /** The program with no marks: what it does, whoever made it. The same object if it has none. */
 export const withoutMarks = (program: Program): Program => leavingOut(program, 'ai');
 
+/** Whether a variable's start value is written out, not worked out. */
+const written = ({ initial }: FieldDecl): boolean =>
+  !initial || ('value' in initial && typeof initial.value !== 'object');
+
 /**
  * The program with none of its variables shown to the viewer, for what looks only at the story:
- * the score isn't part of its picture (spec 22, section 2.1).
+ * the score isn't part of its picture (spec 22, section 2.1). One whose start value is worked out
+ * keeps it: showing it works that out as the scene starts, not when it's first used, so it can
+ * change the story (S6).
  */
-export const withoutShown = (program: Program): Program => leavingOut(program, 'shown');
+export const withoutShown = (program: Program): Program => leavingOut(program, 'shown', written);
 
 // ---- What counts as a change -----------------------------------------------------------------
 
