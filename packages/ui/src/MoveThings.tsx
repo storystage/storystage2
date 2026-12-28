@@ -63,7 +63,7 @@ export interface MoveThingsProps {
 
 /** With more than this, a list with a box to find one by typing, in place of a button for each. */
 const MANY = 8;
-/** Held for this long, a button repeats; then this often. */
+/** Held for this long, a button repeats its small steps; then this often. */
 const HOLD_MS = 400;
 const REPEAT_MS = 150;
 /** Where a thing is gets said once the presses have stopped for this long. */
@@ -404,6 +404,8 @@ export function MoveThings(props: MoveThingsProps) {
 
   const step = (which: MoveStep, isBig: boolean, again: boolean): boolean => {
     if (!chosen || !active) return false;
+    // A big step is a metre: held, it would go too fast to stop where it's wanted (S3).
+    if (isBig && again) return false;
     if (!again) toldStopped.current = false;
     const result = props.onStep(chosen.id, which, isBig);
     if (result === 'lost') return false;
@@ -413,7 +415,7 @@ export function MoveThings(props: MoveThingsProps) {
       if (!toldStopped.current) say(messages.t('move.stopped', { name: chosen.name }));
       toldStopped.current = true;
     }
-    return result === 'moved';
+    return result === 'moved' && !isBig;
   };
 
   const putTo = (other: MoveThing) => {

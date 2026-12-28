@@ -69,7 +69,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **The page doesn't jump.** If any scene in the run has something to move, the button's row has its space from the start of the run. In a scene with nothing to move, the button is off.
 - **Focus isn't lost.** On a pause the strip's buttons stay, switched off in a way that keeps focus. If the scene ends with focus in the strip, it goes to the play control.
 - **Done ends the move,** and so does choosing another object.
-- **Buttons are 44 px,** and repeat while held, but nothing needs holding.
+- **Buttons are 44 px,** and repeat while held, but nothing needs holding. **A big step is one for each press,** held or not: it's a metre, so repeating it would go too fast to stop (S3).
 - **A screen reader** hears:
     - at the start of the scene, that things can be moved, and which: "You can move things in this scene: Old brass key, Treasure chest." With more than eight, it hears how many. It's said once for each scene in a run, and it's also the **Move things** button's description, so it can be heard again if the film's own voices cover it;
     - where the object is, once the presses have stopped for about a second ("Old brass key is to the left of Treasure chest"), and again at Done, but not each step;

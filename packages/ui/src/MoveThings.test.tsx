@@ -190,6 +190,24 @@ describe('moving', () => {
     expect(onStep).toHaveBeenCalledTimes(6);
   });
 
+  it('takes one big step for each press, held or not', () => {
+    const { onStep } = strip();
+    open('Old brass key');
+    press('Big steps');
+    onStep.mockClear();
+    const left = button('Slide left');
+    fireEvent.pointerDown(left, { button: 0 });
+    act(() => vi.advanceTimersByTime(3000));
+    fireEvent.pointerUp(left);
+    expect(onStep).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(moving(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(moving(), { key: 'ArrowLeft', repeat: true });
+    expect(onStep).toHaveBeenCalledTimes(2);
+    press('Big steps');
+    fireEvent.keyDown(moving(), { key: 'ArrowLeft', shiftKey: true, repeat: true });
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
   it('says where it is once the presses have stopped, not at each', () => {
     strip();
     open('Old brass key');
