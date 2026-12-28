@@ -482,19 +482,19 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
   await page.getByRole('button', { name: 'Remove byTheDoor from the scene' }).click();
   await expect(page.getByText('byTheDoor stays: one block in the code uses it.')).toBeVisible();
 
-  // It plays.
+  // It plays. Rehearse to here leaves the block marked. A whole rehearsal marks it for a moment,
+  // which a machine that froze for the 3 s scene never saw (27 Dec 2026). By its id, as a block's
+  // text has every block below it too.
   const view = page.getByRole('region', { name: 'Scene view' });
-  // Watched from before the press: the scene takes 3 s, and can be over on a busy machine before a
-  // watch begun after it (27 Dec 2026).
-  const turned = page.waitForFunction(
-    () =>
-      document
-        .querySelector('.pr-workspace .ss-highlight-rehearse')
-        ?.textContent?.includes('byTheDoor'),
-    null,
-    { polling: 'raf', timeout: 45_000 },
+  const turned = page.locator(
+    '.pr-workspace .blocklyBlockCanvas:not(.blocklyFlyout *) .ss_story_turnToFace',
   );
-  await Promise.all([turned, view.getByRole('button', { name: 'Rehearse', exact: true }).click()]);
+  await turned.click({ position: { x: 8, y: 8 } });
+  await view.getByRole('button', { name: 'Rehearse to here' }).click();
+  await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const marked = page.locator('.pr-workspace .ss-highlight-rehearse');
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toHaveAttribute('data-id', (await turned.getAttribute('data-id'))!);
   await view.getByRole('button', { name: 'Stop' }).click();
   await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
