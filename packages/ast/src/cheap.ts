@@ -173,7 +173,9 @@ export function rulesStillHold(edit: EditOperation, index: Index): boolean {
     }
     case 'setEnabled':
     case 'setComment':
-      // No rule reads whether a statement is switched off, or a comment's words.
+    case 'setAi':
+      // No rule reads whether a statement is switched off, or a comment's words. The one about
+      // marks is about which nodes can have one, which `setAi` has already looked at.
       return true;
     default:
       return false;
