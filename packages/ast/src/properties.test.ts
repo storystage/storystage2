@@ -21,7 +21,7 @@ import { isMarkable, markAll, type Markable } from './mark.ts';
 import type { AstNode, Declaration, Expression, Program, Statement, TypeRef } from './nodes.ts';
 import { isStatement, EXPRESSION_KINDS } from './nodes.ts';
 import { serializeProgram } from './serialize.ts';
-import { sampleProgram } from './testing.ts';
+import { filmProgram, sampleProgram } from './testing.ts';
 import { validateProgram } from './validate.ts';
 import { indexProgram, shapeOf, walkProgram } from './walk.ts';
 
@@ -54,7 +54,7 @@ function expression(
 ): Expression {
   const id = mint();
   const inner = () => expression(pick, mint, nodes, depth + 1);
-  switch (depth > 2 ? pick(4) : pick(10)) {
+  switch (depth > 2 ? pick(4) : pick(11)) {
     case 0:
       return { id, kind: 'number', value: pick(100) / 4 };
     case 1:
@@ -84,6 +84,12 @@ function expression(
       return { id, kind: 'arithmetic', op: 'add', left: inner(), right: inner() };
     case 7:
       return { id, kind: 'not', value: inner() };
+    case 9: {
+      const fields = nodes.filter((n) => n.kind === 'field');
+      return fields.length === 0
+        ? { id, kind: 'none' }
+        : { id, kind: 'filmRef', field: one(pick, fields).id };
+    }
     case 8:
       return { id, kind: 'arrayOf', of: NUMBER, items: [inner(), inner()] };
     default:
@@ -268,6 +274,11 @@ function editFrom(program: Program, numbers: readonly number[], kind?: number): 
       const parents = nodes.filter((n) =>
         node.kind === 'parameter' ? n.kind === 'method' : n.kind === 'type',
       );
+      // A field can be the film's own, which needs a written value to begin with.
+      if (node.kind === 'field' && pick(2) === 0) {
+        const initial = { id: mint(), kind: 'number', value: pick(9) } as const;
+        return { kind: 'declare', label, parent: null, index: 0, node: { ...node, initial } };
+      }
       const parent =
         node.kind === 'type' ? null : parents.length > 0 ? one(pick, parents).id : null;
       return { kind: 'declare', label, parent, index: pick(2), node };
@@ -344,6 +355,8 @@ const starts = fc.constantFrom<() => Program>(
   sampleProgram,
   () => newProgram(),
   () => markAll(sampleProgram()),
+  filmProgram,
+  () => markAll(filmProgram()),
 );
 
 describe('any sequence of edits', () => {

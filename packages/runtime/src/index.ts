@@ -8,6 +8,7 @@
  */
 export * from './interpreter.ts';
 export * from './messages.ts';
+export * from './questions.ts';
 export * from './scheduler.ts';
 export * from './serve.ts';
 export * from './story.ts';

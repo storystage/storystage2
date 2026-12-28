@@ -55,8 +55,8 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Questions | size | `getWidth`, `getHeight`, `getDepth` |
     | Questions | appearance | `getPaint`, `getBackPaint`, `getOpacity`, `getValue` |
     | Questions | where things are | `getDistanceTo`, `isFacing`, `isCollidingWith`, `getVehicle`, and `isAbove` and its family |
-    | Questions | ask the audience | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`. Not offered until something runs them (spec 02, section 3) |
-    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0) |
+    | Questions | ask the audience | `getChoiceFromUser`, `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`. Not offered until something runs them (spec 02, section 3) |
+    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0). Not offered any more: only films that have it use it. Chance is on no object now (section 2.3, item 9) |
     | Questions | sky and light | `getAtmosphereColor`, `getFromAboveLightColor`, `getFromBelowLightColor`, `getFogDensity` |
     | Questions | light | `getBrightness`, `getColor`, `getReach` |
     | Questions | camera | `getVerticalViewingAngle` |
@@ -103,6 +103,10 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **When it moves:** only while its choice has the focus, which the pointer takes with it, or is held down by a finger. Otherwise it's the still, as a whole menu of moving pictures is too much for some learners (WCAG 2.2.2). With reduced motion it's always the still.
    - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. So does a paint's, as its choices are of two types, the colours and "original colours" (24 Dec 2026), and Blockly's drop-down lists one type. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
 8. **A typed number is checked against its place's limit,** the same in both editors (`rangeAt`, `answer`): opacity takes 0 to 1, a duration 0 or more, a size more than 0. Tiles checks it as "Other number…" is answered. In Blocks, where a number is typed in its own box, one that won't do shows Blockly's warning mark; leaving the box puts the number back and says why, with the shared refusal (S5, 28 Dec 2026, after S6 found that Blocks didn't check). A number a film already holds past its limit is left as it is, so Blockly's own `min` and `max` aren't used: they'd change it as the film opens.
+9. **Chance** (the owner's choice of 27 Dec 2026; spec 22, section 7.3). A number's menu has a group **random** after maths: "random whole number from ??? to ???", "random number with decimals from ??? to ???" (not where a whole number must go) and "random item from ???". Any other value's menu ends with "random item from ???" by itself, as a group of one would only be another step. The palette has the group for every object, after maths.
+   - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 1" and "item 2". The program check refuses taking the last one out.
+   - **Not in an event's heading,** which is set once, **nor for a sound, a scene or an animation.** Which sounds a film needs, and which scenes it can go to, are read from the blocks themselves.
+   - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Tiles has this; Blocks has it only in an event's heading so far (S5).
 
 ### 2.4 Labels
 

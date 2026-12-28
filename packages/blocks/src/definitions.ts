@@ -10,7 +10,7 @@ import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
 import { NoteField } from './noteField.ts';
-import { NumberField } from './numberField.ts';
+import { NumberField, WordsField } from './numberField.ts';
 import { ChoiceField } from './pictures.ts';
 import { jointChoices, soundChoices, soundPicker } from './sounds.ts';
 import {
@@ -133,8 +133,7 @@ function build(block: StoryBlock, shape: Shape) {
       }
       case 'text': {
         // A note is as long as it likes; a value stays a chip on one line.
-        const f =
-          block.type === nodeType('comment') ? new NoteField('') : new Blockly.FieldTextInput('');
+        const f = block.type === nodeType('comment') ? new NoteField('') : new WordsField('');
         f.name = part.field;
         pending.push(f);
         break;

@@ -5,6 +5,7 @@
 import { DETAILS } from './details.ts';
 import { ENTRIES } from './entries.ts';
 import { EVENTS } from './events.ts';
+import { isViewerQuestion } from './interactive.ts';
 import { BASIC_TYPES, CLASS_PARENTS, ENUMS, REFERENCE_TYPES, TEXT_REFERENCES } from './types.ts';
 import type {
   ApiClass,
@@ -47,9 +48,19 @@ export function entriesOf(cls: ApiClass): readonly ApiEntry[] {
 /**
  * Whether anything runs the block. One that waits for something nobody has built (`needs:`) stays
  * in the catalogue, so a film or an Alice world that has it opens, but nothing offers it: it would
- * stop the film (S1, 25 Dec 2026). Today that's the four questions to the audience, until WP27.6.
+ * stop the film (S1, 25 Dec 2026). Today that's
+ * `goAlong`, until the stage has it (WP27.3).
  */
 export const isBuilt = (entry: ApiEntry): boolean => !entry.runs.startsWith('needs:');
+
+/**
+ * The events the editors and the Prompter offer, by the same rule. Every scene's own script already
+ * runs when the scene starts, so that one isn't offered either. Today the two for the joystick wait
+ * for the runtime and the stage (WP27.4).
+ */
+export const OFFERED_EVENTS: readonly EventDef[] = EVENTS.filter(
+  (e) => e.name !== 'sceneStart' && !e.from.startsWith('needs:'),
+);
 
 function listEntries(cls: ApiClass): readonly ApiEntry[] {
   const seen = new Set<string>();
@@ -222,7 +233,8 @@ function eventSettings(event: EventDef): string {
 
 /**
  * Every block that something runs, as compact text for the system prompt. It must stay under
- * 40,000 tokens.
+ * 40,000 tokens. The questions to the viewer stay out until the Prompter can plan one (spec 04,
+ * section 6.13): their words are the learner's, and a linear film has nobody to ask.
  */
 export function catalogText(): string {
   const lines: string[] = [
@@ -230,7 +242,7 @@ export function catalogText(): string {
     'A class has its own blocks and those of the classes it extends.',
   ];
   for (const cls of API_CLASSES) {
-    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e));
+    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e) && !isViewerQuestion(e.name));
     const parent = CLASS_PARENTS[cls];
     lines.push('', parent ? `class ${cls} extends ${parent}` : `class ${cls}`);
     lines.push(...own.map(entryLine));
@@ -241,6 +253,7 @@ export function catalogText(): string {
     'Each line is an event: what it needs, then its optional settings, each marked ?, then what it gives.',
   );
   for (const event of EVENTS) {
+    if (event.from.startsWith('needs:')) continue;
     const gives = event.gives.length > 0 ? ` gives ${signature(event.gives)}` : '';
     const inside = [signature(event.args), eventSettings(event)].filter(Boolean).join('; ');
     lines.push(`  ${event.name}(${inside})${gives}`);

@@ -33,7 +33,7 @@ import {
   type StageCommand,
   type StageQuery,
 } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
@@ -835,6 +835,154 @@ describe('fastForward', () => {
   });
 });
 
+// ---- Questions (spec 22, section 7) -------------------------------------------------------------
+
+const ask = (message: string, name = 'getStringFromUser'): Expression => ({
+  id: id(),
+  kind: 'functionCall',
+  target: the(PENGUIN),
+  callee: { kind: 'story', name },
+  args: { message: text(message) },
+  details: {},
+});
+const questions = (events: readonly PlaybackEvent[]) =>
+  events.flatMap((e) =>
+    e.kind === 'question' ? [`${e.at / 1e6} ${e.question?.message ?? 'none'}`] : [],
+  );
+
+describe('a question to the viewer', () => {
+  const film = () => withSceneOne([say('one'), say(ask('Your name?')), say('three')]);
+
+  it('holds the picture at its moment until it’s answered, however late the clock', async () => {
+    const seen: (number | null)[] = [];
+    const { events, stage, playback } = await play(film(), {
+      viewer: true,
+      seconds: 3,
+      at: (t, p, s) => {
+        if (t === micros(2.5)) seen.push(s.time(), p.heldAt(), p.ended() ? 1 : 0);
+      },
+    });
+    expect(questions(events)).toEqual(['1 Your name?']);
+    expect(seen).toEqual([micros(1), micros(1), 0]);
+    expect(stage.time()).toBe(micros(1));
+    expect(said(stage)).toEqual(['one']);
+    expect(playback.question()).toMatchObject({ kind: 'words', message: 'Your name?' });
+  });
+
+  it('goes on from there with the answer', async () => {
+    const { stage, playback, events } = await play(film(), { viewer: true, seconds: 2 });
+    const { id: asked } = playback.question()!;
+    expect(playback.answer(asked + 1, 'Ada')).toBe(false);
+    expect(playback.answer(asked, 3)).toBe(false);
+    expect(playback.question()).not.toBeNull();
+    expect(playback.answer(asked, 'Ada')).toBe(true);
+    expect(playback.answer(asked, 'Bob')).toBe(false);
+    expect(playback.heldAt()).toBeNull();
+    for (let t = 1; t <= 2.5; t += 0.1) await playback.frame(micros(t));
+    expect(said(stage).slice(0, 3)).toEqual(['one', 'Ada', 'three']);
+    expect(questions(events)).toEqual(['1 Your name?', '1 none']);
+    // The film isn't as it was measured from here.
+    expect(events.filter((e) => e.kind === 'viewer')).toMatchObject([{ at: micros(1) }]);
+  });
+
+  it('lets nothing else be clicked, pressed or moved meanwhile', async () => {
+    const sent: ToRuntime[] = [];
+    const { playback, stage } = await play(film(), {
+      viewer: true,
+      seconds: 2,
+      port: runtime((m) => sent.push(m)),
+    });
+    const allow = vi.spyOn(stage.viewer, 'allow');
+    playback.paused = false;
+    expect(allow).toHaveBeenLastCalledWith(false);
+    playback.event({ kind: 'click', object: null, x: 0, y: 0, at: 0 });
+    playback.event({ kind: 'key', key: 'a', at: 0 });
+    expect(sent.filter((m) => m.type === 'event')).toEqual([]);
+    playback.answer(playback.question()!.id, 'Ada');
+    expect(allow).toHaveBeenLastCalledWith(true);
+    playback.event({ kind: 'key', key: 'a', at: 0 });
+    expect(sent.filter((m) => m.type === 'event')).toHaveLength(1);
+  });
+
+  it('is gone when the film is stopped', async () => {
+    const { playback, events } = await play(film(), { viewer: true, seconds: 2 });
+    await playback.stop();
+    expect(playback.question()).toBeNull();
+    expect(questions(events)).toEqual(['1 Your name?', '1 none']);
+  });
+
+  it('gets its empty answer with nobody watching, or in a linear film', async () => {
+    for (const [production, viewer] of [
+      [film(), false],
+      [withFilmKind(film(), 'linear'), true],
+    ] as const) {
+      const { events, stage } = await play(production, { viewer });
+      expect(questions(events)).toEqual([]);
+      expect(said(stage).slice(0, 3)).toEqual(['one', '', 'three']);
+      expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    }
+  });
+
+  it('is asked again by a loop at the same moment, as a new question', async () => {
+    const quiz: Statement = {
+      id: id(),
+      kind: 'while',
+      condition: {
+        id: id(),
+        kind: 'compare',
+        op: 'notEqual',
+        left: ask('Capital of France?'),
+        right: text('Paris'),
+      },
+      body: [],
+    };
+    const ids: number[] = [];
+    const { stage } = await play(withSceneOne([quiz, say('Yes!')]), {
+      viewer: true,
+      seconds: 1,
+      at: (_, p) => {
+        const q = p.question();
+        if (!q) return;
+        ids.push(q.id);
+        p.answer(q.id, ids.length === 3 ? 'Paris' : 'Rome');
+      },
+    });
+    expect(new Set(ids).size).toBe(3);
+    expect(said(stage)).toContain('Yes!');
+  });
+
+  describe('run ahead of', () => {
+    async function watched(production: Production) {
+      await settle();
+      const stage = new FakeStage();
+      const port = runtime();
+      const options = { production, stage, port, seed: 1, trace: true, viewer: true } as const;
+      const playback = new Playback({ ...options, mode: 'rehearse' });
+      await playback.start();
+      return { playback, stage };
+    }
+
+    it('to a time after it, gets its empty answer; one at that time is asked', async () => {
+      const production = withSceneOne([say(ask('First?')), say(ask('Second?'))]);
+      const { playback, stage } = await watched(production);
+      expect(await fastForward(playback, 0, micros(0.95))).toMatchObject({ at: micros(0.95) });
+      expect(playback.question()).toBeNull();
+      await playback.frame(micros(1.1));
+      expect(playback.question()?.message).toBe('Second?');
+      expect(stage.time()).toBe(micros(1));
+    });
+
+    it('to a block, is answered on the way, and asked at the block itself', async () => {
+      const here = say(ask('Second?'));
+      const production = withSceneOne([say(ask('First?')), here, say('three')]);
+      const { playback } = await watched(production);
+      const result = await fastForward(playback, 0, { node: here.id });
+      expect(result).toEqual({ at: micros(1), reached: true });
+      expect(playback.question()?.message).toBe('Second?');
+    });
+  });
+});
+
 describe('LiveClock', () => {
   it('counts from play, holds on pause, and keeps its place through a change of speed', () => {
     let wall = 1000;
@@ -1046,6 +1194,28 @@ describe('measure', () => {
       ...(limit === undefined ? {} : { limit: micros(limit) }),
     });
   };
+
+  it('gives questions the empty answers, and ends a scene whose loop would ask for ever', async () => {
+    const quiz: Statement = {
+      id: id(),
+      kind: 'while',
+      condition: {
+        id: id(),
+        kind: 'compare',
+        op: 'notEqual',
+        left: ask('Capital of France?'),
+        right: text('Paris'),
+      },
+      body: [say('Try again.')],
+    };
+    const timeline = await measured(withSceneOne([quiz, say('Yes!')]));
+    expect(timeline.end.kind).not.toBe('error');
+    expect(timeline.lines.filter((l) => l.scene === 's1').map((l) => l.text)).toEqual([
+      'Try again.',
+    ]);
+    expect(timeline.scenes).toHaveLength(3);
+    expect(timeline.scenes[0]!.length).toBeLessThan(micros(3));
+  });
 
   it('gives each scene its start and length, end to end, and the whole length', async () => {
     const timeline = await measured(exampleProduction());

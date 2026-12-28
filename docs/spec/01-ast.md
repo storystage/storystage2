@@ -26,6 +26,7 @@ A program is a tree of **nodes**. Every node has an `id` (section 3), a `kind`, 
 |---|---|---|
 | `schemaVersion` | string | Semantic version of this format (section 7) |
 | `types` | list of `type` | The whole program |
+| `variables` | list of `field` | The film's own variables (section 1.1). Left out when there are none, never empty |
 
 A production has one program. Each scene is one `type` extending `Scene`, whose script method `Scene.method` points at (`03-production-format.md`). A learner's own class, such as a `Cat` with a `hop` procedure, is a `type` extending a Story API class, and every scene can use it.
 
@@ -53,7 +54,7 @@ A scene object is a `field` with `initial: null`. Its name is the `ObjectId` the
 | `eachTogether` | `item`, `items`, `body` | As `forEach`, all at once |
 | `if` | `condition`, `then`, `else` | Alice's `else if` chains import as nested `if`s |
 | `local` | `name`, `type`, `value`, `constant` | `value` is required (no empty slots). `constant: true` may be left out |
-| `assign` | `target`, `value` | `target` is a `variableRef` to a non-constant, a `fieldRef` or an `arrayItem` |
+| `assign` | `target`, `value` | `target` is a `variableRef` to a non-constant, a `fieldRef`, a `filmRef` or an `arrayItem` |
 | `comment` | `text` | |
 | `call` | `target`, `callee`, `args`, `details` | A procedure call |
 | `return` | `value` | An expression or `null`. Added to the workplan's list: functions need it (WP6.1) |
@@ -72,22 +73,37 @@ A scene object is a `field` with `initial: null`. Its name is the `ObjectId` the
 | `none` | | |
 | `this` | | The object the method belongs to |
 | `fieldRef` | `target`, `field` | `target` is an expression; `field` the field's id |
+| `filmRef` | `field` | One of the film's own variables, by its id. It has no target |
 | `variableRef` | `variable` | The id of a `local`, `parameter` or `loopItem` in scope |
 | `functionCall` | `target`, `callee`, `args`, `details` | |
 | `arithmetic` | `op`, `left`, `right` | `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `compare` | `op`, `left`, `right` | `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual` |
+| `compare` | `op`, `left`, `right` | `equal`, `sameWord`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`. `sameWord` is "=, ignoring capitals", and both its sides are words (`22-games-and-rides.md` section 7.2) |
 | `logic` | `op`, `left`, `right` | `and`, `or` |
 | `not` | `value` | |
 | `join` | `left`, `right` | Joins text |
 | `arrayOf` | `of`, `items` | `of` is a type reference, `items` a list of expressions |
 | `arrayItem` | `array`, `index` | |
 | `arrayLength` | `array` | |
+| `randomNumber` | `gives`, `from`, `to` | `gives` is `WholeNumber` (both ends counted) or `Number` (any number between them). Chance is on no object (`22-games-and-rides.md` section 7.3) |
+| `randomItem` | `list` | One thing from a list, of the list's type. The program check refuses a list written there with nothing in it |
 
 **Parts that aren't nodes** (no id; they can't be selected or edited on their own):
 
 - **Type reference:** `{kind: 'story', name}` for a Story API or basic type (`Number`, `WholeNumber`, `Text`, `Boolean`, `Biped`, `MoveDirection`; a variable holding 3D text is a `TextModel`); `{kind: 'user', type}` for a `type` in this program, by id; `{kind: 'array', of}` for a list.
 - **Callee:** `{kind: 'story', name}` (`move`) or `{kind: 'user', method}`, by id.
 - **Arguments:** `args` and `details` are objects from parameter name to expression. For a Story API callee the key is the parameter's name; for a user callee it's the parameter's id. `details` holds Alice's optional keyword arguments (`duration`, `animationStyle`, `asSeenBy`).
+
+### 1.1 The film's own variables
+
+From program 1.1.0 (workplan 27.1, [spec 22](22-games-and-rides.md) section 2). A scene variable is a `field` of its scene, and starts again with it. A film variable is a `field` the program itself holds, in `variables`. Any scene, and any class of the learner's, reads and sets it, and it lasts from one scene to the next (`18-runtime.md` section 3.1).
+
+- **What it holds:** a `Number`, `WholeNumber`, `Text` or `Boolean`. Not an object, which belongs to a scene, nor a list.
+- **What it begins with** is always there, and is one written value of its type: `number` or `wholeNumber` for a `Number`, and otherwise the literal of the same kind. A sum or a random value can't be one, so the start is known without running anything (`filmValues`).
+- **Using one** is a `filmRef`, not a `fieldRef`, so no code can take one for a scene's object. A `filmRef` to a scene's field, or a `fieldRef` to a film variable, is a `missing_reference`.
+- **Names** are unique among the film's variables. Whether one may match a scene's object or variable is the editors' to say.
+- **Edits** are a scene variable's: `declare` with no `parent`, `rename`, `setArgument` on `initial`, and `remove`. A `retype` whose start no longer fits is refused, so an editor changes both by removing one and declaring another.
+- **The mark** (section 4.7) goes on it as on a scene variable.
+- **In the text view** they're a class of their own, first: `class Film:`, and `Film.score` reads or sets one.
 
 ## 2. JSON schema
 
@@ -302,7 +318,7 @@ class Scene1(Scene):
 
 ## 7. Versions
 
-`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7). **The promise (WP2.6):**
+`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7), and the other things `packages/ast/CHANGELOG.md` lists for it. **The promise (WP2.6):**
 
 - **Semantic versions.** A patch changes no meaning; a minor adds something an older reader can skip; a major changes something it can't.
 - **Migrating keeps the original.** `openProgram` never changes what it's given. It returns the migrated program and the original, and WP8 keeps the original file beside the new one.

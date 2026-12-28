@@ -250,7 +250,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | Event | Its buttons |
 | --- | --- |
 | "When a key is pressed", with keys named | Those keys |
-| "When a key is pressed", for any key | None: it names no key |
+| "When a key is pressed", for any key | The keys that its own code asks about, as in "if key = W". None, if it asks about none |
 | "When an arrow key is pressed" | The arrows it names, or all four |
 | "Move … with the arrow keys" | All four arrows |
 | "When a number key is pressed" | The numbers it names, or all ten |
@@ -261,25 +261,94 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
 
+**An event for any key** (S6, 28 Dec, from trying S5's buttons on real worlds): six of the 54 Alice worlds checked, starters included, use keys. Five of those have "when a key is pressed" with no keys listed, and ask "if key = W" inside. So the first version of the table gave three of them no buttons at all, and two of them no W, A, S and D. A key that the event hands on to a procedure of the learner's own isn't followed there, nor is one kept in a variable first.
+
 **What the worlds need:** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
 
-**On the screen (S5, planned for the same smallest picture; nothing drawn or tried yet):**
+**On the screen (S5; drawings approved by the owner on 28 Dec 2026, and built in the studio):**
 - **Under the picture, not on it,** as spec 23's strip is. On it, fingers would hide the thing being steered.
 - **The arrows as a cross, and up to ten other keys** in two rows of five, 48 px each. Ten numbers go 1 to 5, then 6 to 0. If a scene has more than ten keys besides the arrows, the first ten that its events name get buttons, and the maker sees the line above.
-- **When they show:** at once where touch is the main way to point. Elsewhere, a "Show buttons" button beside Play shows them, and they stay on for that film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
+- **When they show:** at once where touch is the main way to point. Elsewhere, "Show buttons", in the row under the picture, shows them. That row is in full screen too, where Play isn't. What the viewer chooses lasts until StoryStage closes, so nobody who needs it chooses it again for each scene or film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
 - **One strip at a time.** Opening "Move things" (spec 23) takes the keys' place, and "Done" brings them back.
+- **"Press again to stop"** keeps a key down after one press, until another press, or that key on a keyboard. It's only for a key that goes on doing something while it's held (`fireMultiple`, or "Move … with the arrow keys"). The others stay ordinary presses, so a jump never needs two.
+- **Held, a button repeats** after half a second and then about 30 times a second, as Windows has a keyboard do to begin with.
 - **A key is let go whenever the press can't go on:** a finger slides off, the film pauses, a question opens, or the window loses focus. Otherwise a character would walk for ever.
 - **A key's button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event. The joystick's two buttons can be:
 
 **Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
 - **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
 - **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
-- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." Neither editor shows a hint for a detail today, so S5 and S6 settle where it goes.
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." The hint is a note under the code while the button's event is open, where the notes about keys and questions are, so it's the same in both editors (S5).
 - **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
 - **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
 - **A screen reader hears the maker's words alone,** without "Button 1" before them.
 - **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
 - **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
+
+### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1, S3 and S6 agree, S2 still to answer)
+
+**Two new events.** A scene has a joystick, or a button, because an event in it uses one. Nothing else turns them on.
+
+| Event | Takes | Details | Gives | Reads |
+| --- | --- | --- | --- | --- |
+| `steerWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | steer Fox with the joystick |
+| `buttonPress` | `button: JoystickButton`, which is `button1` or `button2`: a fixed choice, so it's known before the scene starts | `buttonWords` ("words on the button"), `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
+
+- **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. Left out, `speed` is a person's or animal's own walk, and 2 metres a second for anything else. It's worked out as the scene starts, as a timer's seconds are, so changing a variable later doesn't change it (S6).
+- **It goes on the level, and turns about the scene's own upright.** So a camera that looks down a little doesn't sink as it goes forwards or lean as it turns (S3).
+- **People and animals walk with their own steps,** and run when they're faster than their walk. They have no steps while they turn on the spot. A vehicle takes its riders with it, so the maker chooses the vehicle and not the rider. A note under the code says so to one who chooses the rider: "Ava rides on car. If you steer Ava, car stays where it is. To move both, steer car." It isn't a problem to put right, as somebody may be walking about on a ship's deck. "Move … with the arrow keys" has the same note, with "move" (D).
+- **Nothing stops it at a wall,** as nothing stops the arrow keys.
+- **`moveWithArrowKeys` stays as it is, a fixed step for each press.** People still slide with it.
+- **Both are the viewer's own events** (`VIEWER_EVENTS`): a linear film refuses them, and what may be saved (section 3) counts them as the viewer's doing.
+- **`heldKeyPolicy` starts as `fireOnceOnPress`** for a button, not `fireMultiple`, so holding Jump jumps once. A maker can change it.
+- **One joystick in a scene.** Two events may steer two things with it, and then both move.
+- **No event for "the joystick moved".** It would run many times a second, which decision 0051 kept out for the same reason. A game that needs a direction has "when an arrow key is pressed".
+
+**One program, three ways to play it:**
+
+| | On the screen | On a keyboard | On a gamepad |
+| --- | --- | --- | --- |
+| Joystick | The joystick, or arrow buttons instead | The arrows, or W, A, S and D | The left stick, or the direction pad |
+| Button 1 | Its button | Space, or 1 | The lowest of the four buttons on the right (A, or a cross) |
+| Button 2 | Its button | Enter, or 2 | The one to its right (B, or a circle) |
+
+- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none. So "press any key to start" still leaves the joystick its keys, and both happen (S6).
+- **Space and Enter keep their own work** when the focus is on a control of StoryStage's. 1 and 2 still reach the film then, as numbers do now.
+- **A gamepad works with these events only,** in the first version. It doesn't press a film's keys.
+
+**What the viewer has under the picture** (drawings approved by the owner, 28 Dec 2026; words by D):
+- **The joystick on the left and its buttons on the right,** in the one strip of section 5.1, shown and hidden with it. A scene that also names keys has their buttons too.
+- **"Use arrow buttons instead"** changes the joystick for a cross of four, and "Press again to stop" then works for them: forwards and left can stay on together, to go round a corner. Pressing one again stops that one, and forwards and backwards take each other's place, as left and right do. So nobody has to drag or hold. The choice lasts as long as the others in 5.1.
+- **For a screen reader and a switch, the arrow buttons are the way in:** the joystick itself is a drag, so it's hidden from a screen reader, and "Use arrow buttons instead" is a button beside it.
+- **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
+
+**A gamepad:**
+- **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
+- **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
+- **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere.
+- **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
+- **Nothing about the gamepad is kept or sent,** its name included.
+
+**How it reaches the film:**
+- Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'button' | 'buttonRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
+- **`steer` is sent only when it changes,** in steps of a tenth, and at most 10 times a second, as each change adds to what the stage works out for every frame after it (S3). The last one, 0 and 0, is always sent, even when the film is paused, as a key's release is.
+- **The runtime sends the stage one command for each change** (S3's design, if S2 agrees): `{ kind: 'steer', object, forwards, across, speed }`, with no length. It holds until that object's next one, and 0 and 0 stops it at once. The stage works out the curve exactly, so the same pushes at the same times always give the same film.
+- **An export, a check and a linear film have no viewer,** so nothing is steered and no button is pressed.
+
+**Who does what, once agreed:**
+
+| Who | What |
+| --- | --- |
+| S6 | Both events, the button's name and its limit in the Story API, the words, Tiles, and what the check says |
+| S2 | The two stage events, `Playback.event` and sending the stage each change |
+| S3 | The stage's `steer` command, and walking with it, after `goAlong` |
+| S5 | The joystick, its buttons, the gamepad and the keyboard in the studio, and Blocks |
+| S7 | The Prompter plans both events |
+| D | The words that are new here: how the two events read, and the line when no keys are free |
+
+**To settle:**
+1. S2: whether one command to the stage suits the runtime.
+2. S5: whether a gamepad works in the Windows app and in the iPad app, tried early on real ones. The website's security settings don't block one. In an iPad app, WebKit reports one only while the web view has the focus (its "first responder"; [WebKit bug 269292](https://bugs.webkit.org/show_bug.cgi?id=269292), fixed in 2024), so S8's app must see to that.
 
 ## 6. The tilt trial (27.5, S8)
 
@@ -321,21 +390,29 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - **It can be saved with a player's progress,** as its place in the list, which typed words never are (section 3).
 - **The menus offer the choices themselves.** Where an answer is compared with words, and its choices are fixed, Blocks and Tiles offer those choices, so a typing slip can't make an "if" that's never true (S7). The program check doesn't refuse other words: it runs at every edit, so it could lock a film while its choices are being changed. The Prompter's own check of a plan does refuse them.
 
-**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words. It can't see a list worked out while the film plays. There, the film stops with a message if the list is empty or has an empty choice, and a repeated choice is shown once (S2).
+**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words. It can't see a list worked out while the film plays. There, a repeated choice is shown once (S2), and one choice alone will do. The film stops with a message if the list is empty, or has an empty choice, one that's too long or more than six. `choicesToShow` says which.
 
 **The block's words (D):** "ask to choose: {message} from {choices}".
 
-**On the screen (S5; nothing drawn or tried yet), for all five questions where it applies:**
+**On the screen (S5; the owner approved the drawings on 28 Dec 2026), for all five questions where it applies:**
 - **2 to 6 choices,** in two columns, of 40 characters each at most. With text at 150%, the box scrolls.
-- **Inside the picture's own box,** not a dialog over the page, which nobody would see in full screen.
+- **Inside the player, in the row under the picture,** not a dialog over the page, which nobody would see in full screen. The picture gets smaller to make room, and nothing covers it. On a phone held sideways, which only the Player can be on, the box is beside the picture (to build with the Player). It takes the place of any buttons that are there.
 - **A key already held doesn't answer.** Someone pressing Space to jump as the question opens would choose without reading it. So the focus starts on the question, and a key counts only once it has been let go and pressed again.
+
+**As built (28 Dec 2026; S5), the question box:** `QuestionBox` in `packages/ui`, one for every kind of question, in the Screening room and Rehearse now, and for the Player and a trail's question later. Give it the question's `id` as its key.
+- **The focus** starts on the question's words. Somebody typing elsewhere, as in Blocks beside Rehearse, isn't pulled away. When it closes, the focus goes back where it was.
+- **Typing** on the question goes into the answer, so nobody has to find the box first. Enter answers.
+- **An answer that won't do** is kept, with why under it (D): "Type your answer first.", "That isn’t a number. Type digits, like 2 or 0.5." or "That needs a whole number, like 3." A comma counts as a decimal point. An answer in words may be empty, as in Alice.
+- **There's no way past it** but an answer, or the player's own Pause and Stop.
+- **Where a question is made,** under the code: "Ask about the story, not the player. Don’t ask for a name, an age or anything private." (D). In a linear film it also says "Nobody can answer in a linear film, so each answer counts as no, 0 or empty.", with **Make this film interactive**.
+- **Still to come:** the limits on choices, said beside the block, with "ask to choose" itself.
 
 ### 7.2 "=, ignoring capitals" (S6's design; S2 runs it)
 
 A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compares words exactly. Alice has a comparison that forgives capitals, but an imported world's becomes "is equal to", and the import's report says so.
 
 - **A seventh comparison,** beside "=", for words on both sides. It gives true or false, so "not" gives its opposite.
-- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do."
+- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do." **This help isn't shown yet** (28 Dec 2026): neither editor has a place for help on a comparison.
 - **It ignores** capitals, and spaces at either end. Capitals are compared in the same way on every device, whatever its language: Turkish, for one, has its own small i (S2).
 - **It treats as the same** a curly and a straight apostrophe, and one space or several, the non-breaking space included. A tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong.
 - **"é" is always the same "é".** It can be stored in two ways that look alike but don't compare as equal, so both sides are put into one form first (Unicode's NFC). S2 tried it: "café" typed both ways matches, and "cafe" still doesn't.

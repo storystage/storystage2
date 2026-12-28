@@ -11,9 +11,9 @@ import { useEffect, useRef, type RefObject } from 'react';
 const PASSED = /^(?:[a-z0-9]|Arrow(?:Left|Right|Up|Down))$/i;
 /**
  * The buttons that play a film or a scene: the Screening room's, with the one that leaves the player
- * filling the window, and the scene view's.
+ * filling the window, the scene view's, and the buttons for the scene's own keys.
  */
-const CONTROLS = '.sr-controls, .sr-leave, .pr-scene-controls';
+const CONTROLS = '.sr-controls, .sr-leave, .pr-scene-controls, .ss-keys';
 
 export interface ViewerKeys {
   /** What holds the stage's canvas. */
@@ -25,8 +25,9 @@ export interface ViewerKeys {
 }
 
 export function useViewerKeys({ host, production, scene, playing }: ViewerKeys): void {
-  const listens =
-    playing && scene !== null && viewerActs(production.program, production, scene).keys;
+  // The arrows and letters steer a joystick too, and 1 and 2 press its buttons (spec 22, 5.2).
+  const acts = scene === null ? null : viewerActs(production.program, production, scene);
+  const listens = playing && acts !== null && (acts.keys || acts.joystick);
   const on = useRef(listens);
   useEffect(() => {
     on.current = listens;
@@ -58,8 +59,9 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
         from === document.body ||
         (from instanceof HTMLButtonElement && from.closest(CONTROLS) !== null);
       if (!idle) return;
-      down.add(key);
       send();
+      // Afterwards, as a button for the same key that was kept on lets go of it first (spec 22, 5.1).
+      down.add(key);
       // The arrows would scroll the page as well.
       if (e.key.startsWith('Arrow')) e.preventDefault();
     };

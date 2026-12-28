@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.20.0, a draft for comment.** 131 blocks, 16 events, 26 details and 25 value types.
+**Version 0.20.0, a draft for comment.** 133 blocks, 18 events, 31 details and 27 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -76,6 +76,7 @@ Alice's forward is -Z, but a glTF model faces +Z, so some of these axes have the
 | `Flyer` | `JointedModel` | concrete | flyer | `SFlyer` |
 | `Swimmer` | `JointedModel` | concrete | swimmer | `SSwimmer` |
 | `Slitherer` | `JointedModel` | concrete | slitherer | `SSlitherer` |
+| `Track` | — | concrete | track | — |
 <!-- /reference:classes -->
 
 Alice's shapes (box, sphere, cone and the others) are Props here. A joint can turn but not move.
@@ -110,6 +111,8 @@ Alice's shapes (box, sphere, cone and the others) are Props here. A joint can tu
 | `JointChain` | `neck`, `tail` | storystage |
 | `Way` | `usual`, `briskly`, `slowly`, `sneaking`, `crawling`, `backwards`, `sidewaysLeft`, `sidewaysRight` | storystage |
 | `BodyMove` | `jump`, `longJump`, `dodgeForward`, `dodgeBackward`, `dodgeLeft`, `dodgeRight`, `pushUps`, `sitUps`, `chop`, `dig`, `hammer`, `pickaxe`, `saw`, `workA`, `workB`, `workC`, `fishingCast`, `fishingWait`, `fishingBite`, `fishingTug`, `fishingReel`, `fishingStruggle`, `fishingCatch`, `appearFromAir`, `appearFromGround`, `throw`, `useItem`, `holdA`, `holdB`, `holdC` | storystage |
+| `TrackDirection` | `forwards`, `backwards` | storystage |
+| `JoystickButton` | `button1`, `button2` | storystage |
 | `ParticleEffect` | `smoke`, `sparkles`, `snow`, `embers`, `splash`, `bubbles` | storystage |
 | `Weather` | `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles` | storystage |
 | `ColorLook` | `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` | storystage |
@@ -147,6 +150,11 @@ A whole number fits where a number is wanted, a colour or a model's original col
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `blur` | `Number` | `0.5` | portion | how blurry the rest is |
+| `speed` | `Number` | its own walk, or 2 metres a second for anything that has none | positive | how fast |
+| `trackDirection` | `TrackDirection` | `forwards` | — | which way |
+| `laps` | `Number` | `1` | positive | how many times round |
+| `faceAlong` | `Boolean` | `true` | — | face along the track |
+| `buttonWords` | `Text` | its number | — | words on the button |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /reference:details -->
@@ -155,7 +163,7 @@ A whole number fits where a number is wanted, a colour or a model's original col
 
 ### 6.1 From Alice
 
-StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`. Its editors don't offer them, and a film that has one stops when it gets there.
+Four of these ask the viewer: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`. The film waits there for an answer. With nobody to ask, as in an exported film, they give `false`, empty text or `0`.
 
 <!-- reference:alice-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
@@ -242,9 +250,13 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 
 ### 6.2 Added by StoryStage
 
+`getChoiceFromUser` asks the viewer too, and gives empty text with nobody to ask. StoryStage can't run `goAlong` yet, so its editors don't offer it, and a film that has it stops when it gets there.
+
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Thing` | `getChoiceFromUser` | function | `message: Text`, `choices: Text[]` | `Text` | — | ask to choose: {message} from {choices} |
+| `MovableTurnable` | `goAlong` | procedure | `track: Track` | — | `speed`, `duration` (left out: worked out from the speed), `trackDirection`, `laps`, `faceAlong`, `animationStyle` (left out: the same speed from start to finish) | go along {track} |
 | `Scene` | `setWeather` | procedure | `weather: Weather` | — | `duration`, `animationStyle`, `heaviness` | change the weather to {weather} |
 | `Scene` | `goToScene` | procedure | `scene: SceneId` | — | — | go to {scene} |
 | `Scene` | `fadeToBlack` | procedure | — | — | `duration` | fade to black |
@@ -318,6 +330,8 @@ Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bon
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | move {object} with the arrow keys |
+| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | steer {object} with the joystick |
+| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | when {button} is pressed |
 | `letViewerMove` | `objects: Model[]` | — | — | let the viewer move {objects} |
 | `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | every {seconds} seconds |

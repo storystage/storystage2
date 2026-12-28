@@ -6,6 +6,7 @@
 export * from './build.ts';
 export * from './copy.ts';
 export * from './edits.ts';
+export * from './film-variables.ts';
 export * from './ids.ts';
 export * from './mark.ts';
 export * from './nodes.ts';

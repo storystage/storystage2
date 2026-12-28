@@ -50,9 +50,16 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { playedProgram, type FrameId, type Production, type SceneId } from '@storystage/production';
+import {
+  filmHasKeys,
+  playedProgram,
+  sceneAsks,
+  type FrameId,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
@@ -66,6 +73,7 @@ import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
+import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
 import { inWindowsApp } from '../startHost.ts';
@@ -147,6 +155,7 @@ const NOT_YET: ScreeningState = {
   showing: null,
   waiting: false,
   changed: false,
+  question: null,
   error: null,
   captions: [],
 };
@@ -162,13 +171,15 @@ function measuredSounds(
   files: SoundSource,
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
-  const waits = new Set(timeline.scenes.filter((s) => s.waits).map((s) => s.scene));
+  const waits = new Set(
+    timeline.scenes.filter((s) => s.waits || sceneAsks(p, s.scene)).map((s) => s.scene),
+  );
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths.get(scene) ?? 0,
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
-    // waits has no length to fade by.
+    // waits or asks has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
@@ -387,6 +398,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
     scene: state.showing?.scene ?? null,
     playing: state.playing,
   });
+
+  const hasKeys = useMemo(() => filmHasKeys(production), [production]);
 
   // The scene has come to wait for its viewer; and for Learn's fifth film, they've clicked it.
   // Paused, a click does nothing in the film, so it isn't an answer.
@@ -746,6 +759,33 @@ export function ScreeningTab(props: ScreeningTabProps) {
             void slot.get()?.seek(t);
           }}
           player={<div ref={canvasRef} className="sr-canvas" />}
+          {...(state.question || hasKeys
+            ? {
+                below: (
+                  <>
+                    {state.question && (
+                      <QuestionBox
+                        key={state.question.id}
+                        {...state.question}
+                        onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
+                      />
+                    )}
+                    <SceneKeyButtons
+                      host={canvasRef}
+                      production={production}
+                      // Before Play, the first scene's, so the page doesn't move as it starts.
+                      scene={
+                        state.showing?.scene ?? production.manifest.runningOrder[0]?.scene ?? null
+                      }
+                      playing={state.playing}
+                      away={state.question !== null}
+                      onControl={(act) => slot.get()?.control(act)}
+                      onPause={() => slot.get()?.pause()}
+                    />
+                  </>
+                ),
+              }
+            : {})}
           captions={state.captions}
           error={state.error}
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}

@@ -29,7 +29,7 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 - **A field with a value** is worked out the first time it's read, on each object separately.
 - **`and` and `or` stop early,** as in Alice.
 - **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
-- **A block nothing runs yet** is a `not_built` fault at that block: today, the four questions to the audience (spec 02, section 3).
+- **A block nothing runs yet** is a `not_built` fault at that block. None is left today.
 
 ## 3. Calls
 
@@ -46,12 +46,32 @@ Agreed with S4 on 8 Nov 2026. The player's side, which decides what plays next a
 - **`goToScene(scene)`, `crossfade(scene; duration)` and `fadeToBlack(; duration)`** each end the run at once: every strand stops, including blocks alongside in a do together, and no more of the scene's code runs. A block in a listener does the same, which is how a story branches.
 - **The worker** sends the commands so far, then `sceneChange` with the scene time and a `RuntimeSceneEnding`. Nothing follows it: no `finished`, no `stopped`. `RuntimeSceneEnding` is the production's `SceneEnding` without `finished`, declared here because the runtime can't depend on `production`.
 - **Defaults and faults.** `duration` defaults to 1 second. An unknown scene, a scene that isn't text, or a negative duration is a `bad_value` fault at that block.
-- **The next scene** comes in a new `load`, which the same worker accepts after a scene change, a stop or a fault. It starts afresh, at scene time 0. Nothing carries over between scenes: each is its own type.
+- **The next scene** comes in a new `load`, which the same worker accepts after a scene change, a stop or a fault. It starts afresh, at scene time 0. Nothing carries over between scenes but the film's own variables.
 - **A scene that ends by itself** is the player's to see, from `finished`. The runtime sends nothing more. `finished` has two times: `at`, the end of the step the scene's script finished in, which the scene's ending goes by, and `done`, the exact moment, for how long the scene is (spec 03, rule 11).
+
+**The film's own variables** (`01-ast.md` section 1.1; protocol 5):
+
+- **They go in with the scene:** `load` has `variables`, what each holds as the scene begins, by id. One that isn't there, or holds another kind of value, has its start value.
+- **They come back as they change:** `variables` gives each change with the scene time it happened, before the `commands` of the same step and before a `sceneChange`. Only the last value of each at one moment is sent, so a loop that counts to 1,000 sends one.
+- **What counts is what the scene had done when it ended,** to the exact time (`ProductionPlayer.endedAt`), whichever picture noticed. The worker runs ahead of the picture, so a timer that went off after that end, or during a fade, is left out. The film is then the same at any picture rate.
+- **They're kept** when the story goes back to an earlier scene. Only playing the film from its beginning starts them again.
 
 The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're the runtime's now, so S6 can mark them `runs: 'runtime'`.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** the values of film variables are handed on to the next scene's worker; control events; and a program that waits for the player's answer to a question.
+### 3.2 Questions to the viewer (WP27.6)
+
+"Ask yes or no", "ask for words", "ask for a number", "ask for a whole number" and "ask to choose" (`questions.ts`; [spec 22](22-games-and-rides.md) section 7; protocol 6).
+
+- **A question stops everything, and scene time with it:** every strand and timer. The worker sends all that came before that moment, in `commands` with `until` just short of it, then `question`, with an `id`, what's asked and the exact time. It runs nothing more until `reply` with that `id`. Live, scene time then goes on from the question's moment, however long the answer took.
+- **`Question`** has its `kind` (`yesOrNo`, `words`, `number`, `wholeNumber` or `choice`), the maker's `message` and, for `choice`, the `choices`: a repeated one is sent once.
+- **An answer that doesn't fit is ignored,** and the question stays: a number that isn't finite, one that isn't whole for `wholeNumber`, words that aren't one of the choices. No words at all is a fair answer to `words`.
+- **Two at one moment** come one after the other, each with its own `id`.
+- **A choice with nothing to choose,** or with a choice that has no words, is a `bad_choices` fault at the question, whoever is there.
+- **Whether anyone can answer** is what the main thread last said in `viewer`, whatever is loaded. Until it says so, nobody can. With `from`, nobody can until that block starts, which is for Rehearse to here.
+- **When nobody can,** a question gives its empty answer at once: no, no words, or 0. A `while` loop that comes round to the same question again waits there for good, as a scene does for a click that never comes: "while the answer isn't Paris, ask" would otherwise never end. That goes for a question in a method the loop calls, too. "For each" and "count" loops carry on.
+- **`finished`** is sent once the scene's script has ended, or waits so with all it started ended or waiting too. So the scene ends as any other does.
+
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** control events.
 
 ## 4. Limits
 
@@ -104,7 +124,9 @@ It's sent even when it's empty, so the main thread can always hand it on. A dist
 | Every statement and expression kind, values, calls, limits, determinism, highlighting | `interpreter.test.ts`: small programs, each run and checked | Unit (the semantics suite) |
 | `STORY_LIBRARY` fits, runs, and its refusals are bad values at the block (section 3) | `story-faults.test.ts` | Unit |
 | The worker's protocol, both modes, pause, speed, every event kind, `heldKeyPolicy`, the `watch` message (section 5) and `trace` | `serve.test.ts`, over `inMemoryPorts` | Unit |
+| The film's own variables: into a scene, out of it as they change, and on to the next at any picture rate (section 3.1) | `serve.test.ts`; `playback`'s `film-variables.test.ts` | Unit |
 | Ending a scene: the message, stopping every strand, defaults, faults, and loading the next scene into the same worker (section 3.1) | `serve.test.ts`, "ending a scene" | Unit |
 | The TR1 evaluation programs in StoryStage 2 AST (the WP6 done-when): the 21 rows of `docs/eval/requests.jsonl` that build code, and the `penguin-animated` start. Each passes its row's code checks, is valid, and runs on `STORY_LIBRARY` sending the commands it should, `anim-06`'s head turn included | `tr1.test.ts` | Unit |
+| Questions to the viewer: holding, answers, loops, and nobody there (section 3.2) | `questions.test.ts`, over `inMemoryPorts`; `playback.test.ts` | Unit |
 | Joints: `getJoint` and `getJointChain` through `serve`, on the Story API's blocks | `joints.test.ts` | Unit |
 | Fast-forward to a block (WP6.4) | With WP7.4, which drives it through fixed-step `advance` | Unit |

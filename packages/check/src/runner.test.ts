@@ -4,7 +4,7 @@
  * is flagged: a missing character, a mirrored position, an unsaid line, a frame twice its planned
  * length, and a character off camera.
  */
-import { applyEdit, nodeId, type Statement } from '@storystage/ast';
+import { applyEdit, nodeId, type Expression, type Statement } from '@storystage/ast';
 import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
 import {
   exampleProduction,
@@ -34,11 +34,19 @@ import {
   backstageId,
   objectId,
   type Quat,
+  type StageCommand,
   type StandIn,
   type Transform,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
-import { checkFilm, checkFrame, checkScene, sameOrNew, traceScene } from './runner.ts';
+import {
+  checkFilm,
+  checkFrame,
+  checkScene,
+  sameOrNew,
+  traceScene,
+  type CheckRun,
+} from './runner.ts';
 import { scriptWords } from './script-words.ts';
 import { ownSpans } from './spans.ts';
 import { checkState } from './status.ts';
@@ -937,5 +945,87 @@ describe('two characters in each other (the owner, 27 Dec 2026)', () => {
         expect(['passed', 'flag', 'note']).toContain(item.outcome);
         expect(item.id.length).toBeLessThanOrEqual(200);
       }
+  });
+});
+
+describe('a scene that uses the film’s variables (spec 22, section 2)', () => {
+  const COINS = nodeId('coinsv');
+  const coins = (id: string): Expression => ({ id: nodeId(id), kind: 'filmRef', field: COINS });
+  const whole = (id: string, value: number): Expression => ({
+    id: nodeId(id),
+    kind: 'wholeNumber',
+    value,
+  });
+  /** Scene 1 sets coins to 3; scene 2's fox says them; scene 3 doesn't use them. */
+  function counting(): Production {
+    const p = exampleProduction();
+    const [one, two] = p.scenes.map((s) => s.method);
+    const set: Statement = {
+      id: nodeId('setcns'),
+      kind: 'assign',
+      target: coins('coinsa'),
+      value: whole('threea', 3),
+    };
+    const words: Expression = {
+      id: nodeId('joined'),
+      kind: 'join',
+      left: coins('coinsb'),
+      right: { id: nodeId('nowrds'), kind: 'text', value: '' },
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => {
+        if (m.id === one) return { ...m, body: [...m.body, set] };
+        if (m.id !== two) return m;
+        const said = m.body.map((s) =>
+          s.kind === 'call' && s.args.text ? { ...s, args: { text: words } } : s,
+        );
+        return { ...m, body: said };
+      }),
+    }));
+    const variables = [
+      {
+        id: COINS,
+        kind: 'field',
+        name: 'coins',
+        type: { kind: 'story', name: 'WholeNumber' },
+        initial: whole('zeroaa', 0),
+      } as const,
+    ];
+    return { ...p, program: { ...p.program, types, variables } };
+  }
+  /** What the scenes checked said, and how many workers it took. */
+  async function said(check: (run: CheckRun) => Promise<unknown>) {
+    await settle();
+    const w = workers();
+    const stage = new FakeStage();
+    await check({ production: counting(), stage, startWorker: w.start });
+    expect(w.counts().ended).toBe(w.counts().started);
+    const words = stage.calls
+      .filter((c) => c.method === 'schedule')
+      .flatMap((c) => c.args[0] as StageCommand[])
+      .flatMap((c) => (c.kind === 'say' && /^\d+$/.test(c.text) ? [c.text] : []));
+    // Running through to a scene plays its first moment too, so words can come twice.
+    return { words: [...new Set(words)], workers: w.counts().started };
+  }
+
+  it('is played with what the scenes before it leave, in the film and by itself', async () => {
+    expect(await said((run) => checkFilm(run))).toEqual({ words: ['3'], workers: 4 });
+    expect(await said((run) => checkScene({ ...run, scene: sceneId('s2') }))).toEqual({
+      words: ['3'],
+      workers: 2,
+    });
+  });
+
+  it('costs a scene that doesn’t use them nothing', async () => {
+    const { workers: used } = await said((run) => checkScene({ ...run, scene: sceneId('s3') }));
+    expect(used).toBe(1);
+  });
+
+  it('is played with the start values, or those given, where only the scene is traced', async () => {
+    const scene = sceneId('s2');
+    expect((await said((run) => traceScene({ ...run, scene }))).words).toEqual(['0']);
+    const variables = { [COINS]: 8 };
+    expect((await said((run) => traceScene({ ...run, scene, variables }))).words).toEqual(['8']);
   });
 });

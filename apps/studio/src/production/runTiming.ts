@@ -104,7 +104,10 @@ export class TimingRecorder {
   private lastRan = 0;
   /** When the scene's own blocks were done, on its clock. */
   private own: number | null = null;
-  /** When the viewer first clicked or pressed a key in a scene that waits, on its clock. */
+  /**
+   * When the viewer first clicked or pressed a key in a scene that waits, or the scene first asked
+   * them something, on its clock.
+   */
   private touched = Infinity;
   /** Each block's first start, on the scene's clock. */
   private readonly firstRan = new Map<NodeId, number>();
@@ -201,6 +204,11 @@ export class TimingRecorder {
         break;
       case 'viewer':
         if (event.scene === this.scene && this.waits)
+          this.touched = Math.min(this.touched, event.at - this.sceneStart);
+        break;
+      case 'question':
+        // How long it is from here depends on the answer, whether or not the scene waits as well.
+        if (event.scene === this.scene && event.question)
           this.touched = Math.min(this.touched, event.at - this.sceneStart);
         break;
       case 'error':

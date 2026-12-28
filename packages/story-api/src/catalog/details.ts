@@ -50,6 +50,25 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
   heaviness: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
   // Spec 21, section 6: how far `focusOn` blurs the rest.
   blur: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
+  // Spec 24: how `goAlong` goes. Its speed or how long it takes, never both.
+  speed: {
+    type: 'Number',
+    default: null,
+    defaultMeans: 'its own walk, or 2 metres a second for anything that has none',
+    range: 'positive',
+    storystage: true,
+    notWith: 'duration',
+  },
+  trackDirection: { type: 'TrackDirection', default: 'forwards', storystage: true },
+  laps: { type: 'Number', default: 1, range: 'positive', storystage: true },
+  faceAlong: { type: 'Boolean', default: true, storystage: true },
+  // Spec 22, section 5.2: written words only, as the button is there before the scene runs.
+  buttonWords: {
+    type: 'Text',
+    default: null,
+    defaultMeans: 'its number',
+    storystage: true,
+  },
   setOfVisuals: { type: 'Thing[]', default: null, defaultMeans: 'every object' },
   // Spec 06, 4.1: the script line a speak line came from, as the production's `LineId`.
   line: {
@@ -59,6 +78,10 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
     fromScript: true,
   },
 };
+
+/** The detail among `given` that a block can't have as well as `name`, if there is one. */
+export const clashOf = (name: string, given: readonly string[]): string | undefined =>
+  given.find((g) => g !== name && (DETAILS[g]?.notWith === name || DETAILS[name]?.notWith === g));
 
 /** Alice accepts these but ignores them, so they aren't offered: `member.detail`. */
 export const IGNORED_DETAILS: readonly string[] = [

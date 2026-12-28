@@ -4,12 +4,15 @@
  * The rules it follows are in `docs/spec/18-runtime.md`.
  */
 import {
+  filmValues,
   indexProgram,
+  isFilmValue,
   type Args,
   type AstNode,
   type Call,
   type Expression,
   type FieldDecl,
+  type FilmValue,
   type FunctionCall,
   type ListenerDecl,
   type Location,
@@ -19,7 +22,8 @@ import {
   type Statement,
   type TypeRef,
 } from '@storystage/ast';
-import { StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
+import { sameWords, StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
+import { emptyAnswer, isQuestion, questionOf, type Answer } from './questions.ts';
 import { RuntimeFault, type Scheduler, type Task, type Thread } from './scheduler.ts';
 import {
   JOINT_LIBRARY,
@@ -58,8 +62,24 @@ export interface InterpreterOptions {
   readonly scenes?: readonly string[];
   /** Each sound's used length, in seconds, for `playAudio` (decision 0076). */
   readonly sounds?: Readonly<Record<string, number>>;
+  /** What the film's own variables hold as the scene begins, by id. */
+  readonly variables?: Readonly<Record<string, FilmValue>>;
+  /** One of the film's variables has been set, now. */
+  readonly onVariable?: (variable: NodeId, value: FilmValue) => void;
   /** Called as each block (a call statement) starts, at the scene time it starts. */
   readonly onBlock?: (node: NodeId, at: Micros) => void;
+  /** Whether somebody can answer a question now. Without it, nobody ever can. */
+  readonly viewer?: () => boolean;
+}
+
+/**
+ * A `while` loop going round, for the questions in it when nobody can answer: which it asked on an
+ * earlier turn, and which on this one. `outer` is the loop it's in, through any calls.
+ */
+interface Loop {
+  readonly outer: Loop | null;
+  readonly earlier: Set<NodeId>;
+  readonly turn: Set<NodeId>;
 }
 
 /** Variables, with an enclosing frame for each-in-together's own copy of its item. */
@@ -70,16 +90,24 @@ class Frame {
   private readonly outer: Frame | null;
   /** The frame of the call this belongs to, which a `return` ends. */
   readonly call: Frame;
+  /** The innermost `while` loop going round. */
+  readonly loop: Loop | null;
 
-  constructor(self: Value, depth: number, outer: Frame | null = null) {
+  constructor(
+    self: Value,
+    depth: number,
+    outer: Frame | null = null,
+    loop: Loop | null = outer?.loop ?? null,
+  ) {
     this.self = self;
     this.depth = depth;
     this.outer = outer;
     this.call = outer ? outer.call : this;
+    this.loop = loop;
   }
 
-  inner(): Frame {
-    return new Frame(this.self, this.depth, this);
+  inner(loop: Loop | null = this.loop): Frame {
+    return new Frame(this.self, this.depth, this, loop);
   }
 
   declare(id: NodeId, value: Value): void {
@@ -129,6 +157,11 @@ function numberOf(value: Value, node: NodeId): number {
   return value;
 }
 
+function wordsOf(value: Value, node: NodeId): string {
+  if (typeof value !== 'string') throw bad(node, 'Expected words.');
+  return value;
+}
+
 function checked(value: number, node: NodeId): number {
   if (!Number.isFinite(value)) throw bad(node, 'The number is too big, or isn’t a number.');
   return value;
@@ -141,9 +174,13 @@ export class Interpreter {
   private readonly emitCommand: (command: StageCommand) => void;
   private readonly onBlock: ((node: NodeId, at: Micros) => void) | undefined;
   private readonly disabled: ReadonlySet<NodeId>;
+  private readonly viewer: () => boolean;
   private readonly random: () => number;
   /** Each sound's used length, from the load (decision 0076). */
   private readonly sounds: Readonly<Record<string, number>> | undefined;
+  /** What each of the film's own variables holds, by its id. */
+  private readonly film: Map<string, FilmValue>;
+  private readonly onVariable: InterpreterOptions['onVariable'];
   /** Fields with a value of their own, by object and field. */
   private readonly fields = new Map<string, Value>();
   private seq = 0;
@@ -162,8 +199,11 @@ export class Interpreter {
     this.emitCommand = options.emit;
     this.onBlock = options.onBlock;
     this.disabled = new Set(options.disabled);
+    this.viewer = options.viewer ?? (() => false);
     this.random = seededRandom(options.seed);
     this.sounds = options.sounds;
+    this.film = new Map(Object.entries(filmValues(program, options.variables)));
+    this.onVariable = options.onVariable;
   }
 
   /** The scene's value: the object its methods and listeners run on. */
@@ -297,10 +337,14 @@ export class Interpreter {
       }
       case 'while': {
         const guard = this.loopGuard(s.id);
+        const loop: Loop = { outer: frame.loop, earlier: new Set(), turn: new Set() };
+        const inner = frame.inner(loop);
         for (;;) {
           guard();
-          if (!(yield* this.condition(s.condition, frame))) return;
-          yield* this.block(s.body, frame);
+          for (const asked of loop.turn) loop.earlier.add(asked);
+          loop.turn.clear();
+          if (!(yield* this.condition(s.condition, inner))) return;
+          yield* this.block(s.body, inner);
         }
       }
       case 'forEach': {
@@ -363,6 +407,11 @@ export class Interpreter {
         this.fields.set(`${object.id}/${target.field}`, value);
         return;
       }
+      case 'filmRef':
+        if (!isFilmValue(value)) throw bad(node, 'A film variable can’t hold that.');
+        this.film.set(target.field, value);
+        this.onVariable?.(target.field, value);
+        return;
       case 'arrayItem': {
         const list = yield* this.value(target.array, frame);
         const index = yield* this.value(target.index, frame);
@@ -410,11 +459,29 @@ export class Interpreter {
       return yield* this.callMethod(method, target, node.args, frame, node.id);
     }
     const { name } = node.callee;
+    if (isQuestion(name)) {
+      const args = yield* this.values(node.args, frame);
+      return yield* this.question({ node: node.id, target, name, args, details: {} }, frame.loop);
+    }
     if (!Object.hasOwn(this.library, name))
       throw new RuntimeFault('not_built', node.id, `Nothing runs ${name} yet.`);
     const args = yield* this.values(node.args, frame);
     const details = yield* this.values(node.details, frame);
     return yield* this.story({ node: node.id, target, name, args, details });
+  }
+
+  /**
+   * Asks the viewer, and waits. Where nobody can answer, the answer is empty; but a question that a
+   * `while` loop comes round to again waits for good, as a scene does for a click that never comes:
+   * "while the answer isn't Paris, ask" would never end (spec 18, section 3.2).
+   */
+  private *question(call: StoryCall, innermost: Loop | null): Task<Value> {
+    const question = questionOf(call);
+    if (this.viewer()) return (yield { kind: 'question', question, node: call.node }) as Answer;
+    for (let loop = innermost; loop; loop = loop.outer)
+      if (loop.earlier.has(call.node)) yield { kind: 'never' };
+    for (let loop = innermost; loop; loop = loop.outer) loop.turn.add(call.node);
+    return emptyAnswer(question.kind);
   }
 
   /** A Story API block. Its own refusals (`StoryFault`) are bad values at the block (WP6.3). */
@@ -436,7 +503,7 @@ export class Interpreter {
   ): Task<Value> {
     if (caller.depth >= LIMITS.callDepth)
       throw new RuntimeFault('recursion_limit', node, `${method.name} calls itself too deeply.`);
-    const frame = new Frame(self, caller.depth + 1);
+    const frame = new Frame(self, caller.depth + 1, null, caller.loop);
     for (const p of method.params)
       frame.declare(
         p.id,
@@ -490,6 +557,8 @@ export class Interpreter {
           this.declaration(e.field, 'field'),
           e.id,
         );
+      case 'filmRef':
+        return this.film.get(e.field)!;
       case 'functionCall':
         return yield* this.call(e, frame);
       case 'arithmetic': {
@@ -504,6 +573,7 @@ export class Interpreter {
         const right = yield* this.value(e.right, frame);
         if (e.op === 'equal') return sameValue(left, right);
         if (e.op === 'notEqual') return !sameValue(left, right);
+        if (e.op === 'sameWord') return sameWords(wordsOf(left, e.id), wordsOf(right, e.id));
         return ORDER[e.op](numberOf(left, e.id), numberOf(right, e.id));
       }
       case 'logic': {
@@ -537,6 +607,10 @@ export class Interpreter {
         if (!Array.isArray(list)) throw bad(e.id, 'Expected a list.');
         return list.length;
       }
+      case 'randomNumber':
+      case 'randomItem':
+        // Each has its own line of numbers for each strand (spec 22, section 7.3): S2's part.
+        throw bad(e.id, 'Random values can’t be worked out yet.');
     }
   }
 }

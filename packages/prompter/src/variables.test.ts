@@ -332,6 +332,7 @@ describe('a question that compares', () => {
     ],
     [iff('{secret}', { is: 'equal', value: '1' }, { target: 'fox' }), /needs no block/],
     [iff('{reply}', { is: 'less', value: 'Yes' }), /can’t be less or more/],
+    [iff('{secret}', { is: 'sameWord', value: '3' }), /^secret is a number, so it has no capitals/],
     [iff('{reply}', { is: 'equal', value: '{secret}' }), /so they’re never equal\.$/],
     [iff('{found}', { is: 'equal', value: 'true' }), /^found is true or false, so there’s nothing/],
     [iff('{found}', { is: 'true', value: '1' }), /needs no value\.$/],
@@ -402,6 +403,10 @@ describe('the words of the new steps', () => {
     [[iff('{guess}', { is: 'equal', value: '{secret}' })], 'If guess is equal to secret:'],
     [[otherwise('{guess}', { is: 'less', value: '3' })], 'Otherwise, if guess is less than 3:'],
     [[reply, iff('{reply}', { is: 'equal', value: 'Yes' })], 'If reply is equal to “Yes”:'],
+    [
+      [reply, iff('{reply}', { is: 'sameWord', value: 'Yes' })],
+      'If reply is equal to “Yes”, ignoring capitals:',
+    ],
     [[iff('{found}', { is: 'false' })], 'If found is false:'],
     [
       [iff('penguin', { is: 'less', value: '2' }, { action: 'getDistanceTo', target: 'fox' })],
@@ -538,6 +543,25 @@ describe('ticking the learner’s own', () => {
     });
     expect(with_((c) => not(c, 'lessOrEqual'))).toEqual(all);
     expect(with_((c) => not(c, 'greater'))).toEqual([true, false, false]);
+  });
+
+  it('builds and reads "ignoring capitals", which has no opposite', () => {
+    const plan = [reply, iff('{reply}', { is: 'sameWord', value: '{reply}' }), say('Higher!')];
+    const t = built(plan);
+    const with_ = (change: (c: Expression) => Expression) => {
+      const scene = structuredClone(t.scene()) as ReturnType<typeof t.scene>;
+      const made = lastOf(scene.methods[0]!.body) as { condition: Expression };
+      made.condition = change(made.condition);
+      return ticks(scene, plan);
+    };
+    expect(with_((c) => c)).toEqual([true, true, true]);
+    expect(lastOf(t.scene().methods[0]!.body)).toMatchObject({ condition: { op: 'sameWord' } });
+    const not = (value: Expression): Expression => ({
+      id: 'notnode' as NodeId,
+      kind: 'not',
+      value,
+    });
+    expect(with_(not)).toEqual([true, false, false]);
   });
 
   it('wants the variable to be the same kind, starting the same', () => {

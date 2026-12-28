@@ -18,6 +18,13 @@
       "items": {
         "$ref": "#/$defs/type"
       }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/field"
+      },
+      "description": "The film's own variables, left out when there are none. Each is a Number, WholeNumber, Text or Boolean, and starts with one written value."
     }
   },
   "$defs": {
@@ -922,6 +929,9 @@
           "$ref": "#/$defs/fieldRef"
         },
         {
+          "$ref": "#/$defs/filmRef"
+        },
+        {
           "$ref": "#/$defs/variableRef"
         },
         {
@@ -950,6 +960,12 @@
         },
         {
           "$ref": "#/$defs/arrayLength"
+        },
+        {
+          "$ref": "#/$defs/randomNumber"
+        },
+        {
+          "$ref": "#/$defs/randomItem"
         }
       ]
     },
@@ -1137,6 +1153,29 @@
         }
       }
     },
+    "filmRef": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "field"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "filmRef"
+        },
+        "copiedFrom": {
+          "$ref": "#/$defs/id"
+        },
+        "field": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
     "variableRef": {
       "type": "object",
       "required": [
@@ -1255,6 +1294,7 @@
         "op": {
           "enum": [
             "equal",
+            "sameWord",
             "notEqual",
             "less",
             "lessOrEqual",
@@ -1430,6 +1470,63 @@
           "$ref": "#/$defs/id"
         },
         "array": {
+          "$ref": "#/$defs/expression"
+        }
+      }
+    },
+    "randomNumber": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "gives",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "randomNumber"
+        },
+        "copiedFrom": {
+          "$ref": "#/$defs/id"
+        },
+        "gives": {
+          "enum": [
+            "WholeNumber",
+            "Number"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/expression"
+        },
+        "to": {
+          "$ref": "#/$defs/expression"
+        }
+      }
+    },
+    "randomItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "list"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "randomItem"
+        },
+        "copiedFrom": {
+          "$ref": "#/$defs/id"
+        },
+        "list": {
           "$ref": "#/$defs/expression"
         }
       }

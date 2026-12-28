@@ -1,5 +1,5 @@
 import { nodeId, type Expression, type Statement } from '@storystage/ast';
-import { exampleProduction, type Production } from '@storystage/production';
+import { exampleProduction, withFilmKind, type Production } from '@storystage/production';
 import {
   inMemoryPorts,
   serve,
@@ -9,7 +9,7 @@ import {
   type ToRuntime,
 } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY, micros, StageError } from '@storystage/story-api';
+import { STORY_LIBRARY, micros, StageError, type StageCommand } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { Timeline } from '@storystage/playback';
 import { sceneId } from '@storystage/production';
@@ -151,6 +151,53 @@ describe('ScreeningPlayer', () => {
     expect(player.state.time).toBe(s2.start + micros(0.2));
     const loads = shown.calls.filter((c) => c.method === 'load');
     expect(loads.length).toBeGreaterThan(0);
+  });
+
+  it('jumps to a scene with what the film’s variables hold there, as playing to it does', async () => {
+    const COINS = nodeId('coinsv');
+    const coins = (id: string): Expression => ({ id: nodeId(id), kind: 'filmRef', field: COINS });
+    const whole = (id: string, value: number): Expression => ({
+      id: nodeId(id),
+      kind: 'wholeNumber',
+      value,
+    });
+    const p = exampleProduction();
+    const [one, two] = p.scenes.map((s) => s.method);
+    const words: Expression = {
+      id: nodeId('joined'),
+      kind: 'join',
+      left: coins('coinsb'),
+      right: { id: nodeId('nowrds'), kind: 'text', value: '' },
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => {
+        const set = {
+          id: nodeId('setcns'),
+          kind: 'assign',
+          target: coins('coinsa'),
+          value: whole('threea', 3),
+        } as const;
+        if (m.id === one) return { ...m, body: [...m.body, set] };
+        if (m.id !== two) return m;
+        const body = m.body.map((s) =>
+          s.kind === 'call' && s.args.text ? { ...s, args: { text: words } } : s,
+        );
+        return { ...m, body };
+      }),
+    }));
+    const start = whole('zeroaa', 0);
+    const type = { kind: 'story', name: 'WholeNumber' } as const;
+    const variables = [{ id: COINS, kind: 'field', name: 'coins', type, initial: start } as const];
+    await settle();
+    const { player, shown } = setup({ ...p, program: { ...p.program, types, variables } });
+    const timeline = (await player.prepare())!;
+    await player.seek(timeline.scenes[1]!.start + micros(0.2));
+    const said = shown.calls
+      .filter((c) => c.method === 'schedule')
+      .flatMap((c) => c.args[0] as StageCommand[])
+      .flatMap((c) => (c.kind === 'say' ? [c.text] : []));
+    expect(said).toEqual(['3']);
   });
 
   it('stops at the end of the film', async () => {
@@ -821,5 +868,139 @@ describe('A press on Play, while the film gets ready (S4’s find, 27 Dec 2026)'
     shown.load = () => Promise.reject(new Error('no'));
     await player.play().catch(() => undefined);
     expect(player.state).toMatchObject({ playing: false, starting: null });
+  });
+});
+
+describe('A question to the viewer (spec 22, section 7)', () => {
+  const PENGUIN = nodeId('scene1p');
+  let made = 0;
+  const id = () => nodeId(`qs${(made++).toString(36).padStart(4, '0')}`);
+  const the = (field: typeof PENGUIN): Expression => ({
+    id: id(),
+    kind: 'fieldRef',
+    target: { id: id(), kind: 'this' },
+    field,
+  });
+  const words = (value: string): Expression => ({ id: id(), kind: 'text', value });
+  const say = (text: Expression): Statement => ({
+    id: id(),
+    kind: 'call',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'say' },
+    args: { text },
+    details: {},
+  });
+  const ask = (): Expression => ({
+    id: id(),
+    kind: 'functionCall',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'getStringFromUser' },
+    args: { message: words('Your name?') },
+    details: {},
+  });
+  /** Scene 1 says one, asks for a name and says it, then says three: a second each. */
+  const asking = (): Production => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const body = [say(words('one')), say(ask()), say(words('three'))];
+    const method = { ...first!.methods[0]!, body };
+    return withFilmKind(
+      { ...p, program: { ...p.program, types: [{ ...first!, methods: [method] }, ...rest] } },
+      'interactive',
+    );
+  };
+  const quiet = () => {
+    const calls: string[] = [];
+    const note =
+      (name: string) =>
+      (...args: unknown[]) =>
+        void calls.push(name === 'play' ? `play ${String(args[0])}` : name);
+    const sounds = {
+      prepare: () => Promise.resolve(),
+      scene: note('scene'),
+      play: note('play'),
+      commands: note('commands'),
+      speech: note('speech'),
+      pause: note('pause'),
+      end: note('end'),
+      dispose: note('dispose'),
+    } as unknown as ScreeningSounds;
+    return { calls, sounds };
+  };
+
+  async function playing(more: Partial<ScreeningPlayerOptions> = {}) {
+    await settle();
+    const s = setup(asking(), more);
+    await s.player.prepare();
+    await s.player.play();
+    return s;
+  }
+
+  it('holds the film, still playing, and goes on from there with the answer', async () => {
+    const { player, shown, after } = await playing();
+    await after(500);
+    expect(player.state.question).toBeNull();
+    await after(900);
+    expect(player.state).toMatchObject({
+      playing: true,
+      time: micros(1),
+      question: { kind: 'words', message: 'Your name?' },
+    });
+    await after(60_000);
+    expect(player.state.time).toBe(micros(1));
+    expect(shown.time()).toBe(micros(1));
+    const { id: asked } = player.state.question!;
+    expect(player.answer(asked, 7)).toBe(false);
+    expect(player.state.question).not.toBeNull();
+    expect(player.answer(asked, 'Ada')).toBe(true);
+    expect(player.state.question).toBeNull();
+    await after(200);
+    expect(player.state.time).toBe(micros(1.2));
+    expect(player.state.captions).toEqual([{ text: 'PENGUIN: Ada' }]);
+    // The answer has made the scene its own.
+    expect(player.state.changed).toBe(true);
+  });
+
+  it('is quiet meanwhile, and heard again from the same moment', async () => {
+    const { calls, sounds } = quiet();
+    const { player, after } = await playing({ sounds: () => sounds });
+    calls.length = 0;
+    await after(1500);
+    expect(calls.at(-1)).toBe('pause');
+    player.answer(player.state.question!.id, 'Ada');
+    expect(calls).toContain('play 1');
+  });
+
+  it('can be paused, and answered while it is', async () => {
+    const { player, after } = await playing();
+    await after(1500);
+    const { id: asked } = player.state.question!;
+    player.pause();
+    expect(player.state).toMatchObject({ playing: false, question: { id: asked } });
+    await player.play();
+    await after(1000);
+    expect(player.state).toMatchObject({ playing: true, time: micros(1) });
+    player.pause();
+    expect(player.answer(asked, 'Ada')).toBe(true);
+    await after(1000);
+    expect(player.state).toMatchObject({ playing: false, time: micros(1), question: null });
+    await player.play();
+    await after(100);
+    expect(player.state.time).toBe(micros(1.1));
+  });
+
+  it('is dropped by a move elsewhere, and asked again if the film gets there again', async () => {
+    const { player, after } = await playing();
+    await after(1500);
+    const before = player.state.question!.id;
+    await player.seek(micros(1.5));
+    expect(player.state).toMatchObject({ question: null, time: micros(1.5), playing: true });
+    // It plays on: the way there gave the empty answer, as measured.
+    await after(200);
+    expect(player.state.time).toBe(micros(1.7));
+    await player.seek(micros(0.5));
+    await after(1000);
+    expect(player.state.question?.message).toBe('Your name?');
+    expect(player.answer(before + 1000, 'Ada')).toBe(false);
   });
 });

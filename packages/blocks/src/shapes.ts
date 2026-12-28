@@ -7,7 +7,13 @@
  * classes has the same parameters on both) and one for each node kind of spec 01 section 1.
  * Words come from the Story API's strings and this package's own, never from code.
  */
-import { ARITHMETIC_OPS, COMPARE_OPS, LOGIC_OPS, type Statement } from '@storystage/ast';
+import {
+  ARITHMETIC_OPS,
+  COMPARE_OPS,
+  LOGIC_OPS,
+  RANDOM_NUMBERS,
+  type Statement,
+} from '@storystage/ast';
 import {
   DETAILS,
   ENTRIES,
@@ -203,24 +209,26 @@ export function listenerShape(
   const template = STORY[`listener.${event}`] ?? STORY[`event.${event}`] ?? event;
   // A detail with a phrase of its own goes in it: "when {keys} is pressed" (24 Nov 2026).
   const named = details.filter((d) => phrase?.includes(`{${d}}`));
-  const opening: Part[] =
-    phrase && named.length > 0
-      ? partsFrom(phrase, (name) =>
-          named.includes(name)
-            ? { kind: 'value', input: detailInput(name), check: detailCheck(name) }
-            : { kind: 'words', text: `{${name}}` },
-        )
-      : [{ kind: 'words', text: template }];
+  // So does what the event needs: "every {seconds} seconds".
+  const args = new Map(
+    (def?.args ?? []).map((a): [string, Part] => [
+      a.name,
+      { kind: 'value', input: argInput(a.name), check: inputCheck(a.type) },
+    ]),
+  );
+  const opening = partsFrom(phrase && named.length > 0 ? phrase : template, (name) => {
+    const arg = args.get(name);
+    if (!arg) return { kind: 'value', input: detailInput(name), check: detailCheck(name) };
+    args.delete(name);
+    return arg;
+  });
   return {
     type: LISTENER,
     role: 'header',
     parts: [
       ...opening,
-      ...(def?.args ?? []).map((a): Part => ({
-        kind: 'value',
-        input: argInput(a.name),
-        check: inputCheck(a.type),
-      })),
+      // Any its words leave out.
+      ...args.values(),
       ...details.filter((d) => !named.includes(d)).flatMap(detailParts),
       { kind: 'statements', input: 'BODY' },
     ],
@@ -359,6 +367,8 @@ export function expressionShape(
       return v(null, [{ kind: 'words', text: word('block.this') }]);
     case 'fieldRef':
       return v(null, row('block.fieldRef', { target: value('TARGET') }));
+    case 'filmRef':
+      return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'variableRef':
       return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'arithmetic':
@@ -406,6 +416,13 @@ export function expressionShape(
       );
     case 'arrayLength':
       return v('WholeNumber', row('block.arrayLength', { array: value('ARRAY') }));
+    case 'randomNumber':
+      return v(null, [
+        { kind: 'choice', field: 'OP', options: options(RANDOM_NUMBERS) },
+        ...row('block.randomNumber', { from: value('FROM'), to: value('TO') }),
+      ]);
+    case 'randomItem':
+      return v(null, row('block.randomItem', { list: value('LIST') }));
     default:
       throw new Error(`No block for an expression of kind ${kind}`);
   }
@@ -496,6 +513,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'arithmetic',
   'compare',
@@ -505,4 +523,6 @@ export const EXPRESSION_KINDS = [
   'arrayOf',
   'arrayItem',
   'arrayLength',
+  'randomNumber',
+  'randomItem',
 ] as const;

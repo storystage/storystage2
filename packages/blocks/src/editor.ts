@@ -69,12 +69,13 @@ import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
 import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
-import { limitsFor, numberProblem } from './numberField.ts';
+import { limitsFor, valueProblem } from './numberField.ts';
 import { picturedChoice, picturesFor } from './pictures.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
 import { RENDERER, registerRenderer, storyTheme } from './renderer.ts';
 import {
   BlocksMismatch,
+  expressionOf,
   fromBlocks,
   toBlocks,
   type BlockState,
@@ -394,9 +395,11 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let hintTurn = 0;
   /**
    * A question being dragged from the palette, and how many values in the method it fits (null
-   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4).
+   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4). Its
+   * `block` is as it left the palette: dropped on an empty value, Blockly puts that value inside it,
+   * in the place of its "this penguin".
    */
-  let question: { id: string; fits: number | null } | null = null;
+  let question: { id: string; block: BlockState; fits: number | null } | null = null;
   /** Whether a drag is under way: marks worked out after it ended aren't drawn (S6's review). */
   let dragging = false;
   /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
@@ -412,11 +415,13 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (!ws || !host || owner === null || tab !== 'questions') return;
     const block = ws.getBlockById(id);
     if (!block?.outputConnection || indexProgram(host.program()).has(id as NodeId)) return;
-    question = { id, fits: null };
+    const saved = Blockly.serialization.blocks.save(block) as BlockState | null;
+    if (!saved) return;
+    question = { id, block: saved, fits: null };
     setTimeout(() => {
       if (question?.id !== id || !dragging) return;
       const places = fitsFor(block);
-      question = { id, fits: places.length };
+      question = { ...question, fits: places.length };
       for (const at of places) {
         const value = ws?.getBlockById(at.node)?.getInput(inputOfPlace(at))?.connection;
         const held = value?.targetBlock();
@@ -750,7 +755,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     // A block from the palette, landed in the method. (A value it took the place of is left
     // loose on the workspace by Blockly; the drop's edits take it out.)
     const program = host.program();
-    const fresh = freshIn(program, read);
+    const asked = question;
+    const fresh = freshIn(program, read).map((f) =>
+      f.node.id === asked?.id ? { ...f, node: expressionOf(asked.block) } : f,
+    );
     // A palette block holding blocks the program has (a drag begun before the drop was a step,
     // landed in it; S6's find): never made a step, which would copy them. They go back.
     if (fresh.some((f) => holdsKnown(program, f))) return putBack();
@@ -1262,7 +1270,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       soundsFor(ws, options);
       picturesFor(ws, choosePictured);
       limitsFor(ws, {
-        problem: (block, typed) => host && numberProblem(host.program(), block.id as NodeId, typed),
+        problem: (block, typed) => host && valueProblem(host.program(), block.id as NodeId, typed),
         refuse,
       });
       for (const id of BLOCKLY_MENU)

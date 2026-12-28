@@ -9,17 +9,24 @@
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import {
+  hasControls,
+  sceneControls,
+  sceneKeys,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Segmented } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
+import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
@@ -313,6 +320,11 @@ export default function SceneView(props: SceneViewProps) {
 
   useViewerKeys({ host: canvasRef, production, scene, playing: state.status === 'playing' });
 
+  const hasKeys = useMemo(() => {
+    const { arrows, others } = sceneKeys(production, scene);
+    return arrows.length + others.length > 0 || hasControls(sceneControls(production, scene));
+  }, [production, scene]);
+
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
   const editable = editableOf(stage);
   const idle = state.status === 'idle';
@@ -560,6 +572,28 @@ export default function SceneView(props: SceneViewProps) {
           </div>
         )}
       </DropZone>
+      {state.question && (
+        <QuestionBox
+          key={state.question.id}
+          {...state.question}
+          onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
+        />
+      )}
+      {hasKeys &&
+        (idle ? (
+          // The space for its button, so the Code editor doesn't move as a run starts.
+          <div className="ss-keys-room" />
+        ) : (
+          <SceneKeyButtons
+            host={canvasRef}
+            production={production}
+            scene={scene}
+            playing={state.status === 'playing'}
+            away={state.question !== null}
+            onControl={(act) => rehearsal()?.control(act)}
+            onPause={() => rehearsal()?.pause()}
+          />
+        ))}
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.

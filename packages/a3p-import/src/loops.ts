@@ -39,6 +39,7 @@ const ENDS_SCENE: ReadonlySet<string> = new Set(['goToScene', 'crossfade', 'fade
 
 /** Questions with another answer each time, or that wait for the viewer's. */
 const NEW_ANSWER = /^getRandom|FromUser$/;
+const isChance = (e: AstNode) => e.kind === 'randomNumber' || e.kind === 'randomItem';
 
 type AnyCall = Extract<Statement, { kind: 'call' }> | FunctionCall;
 
@@ -184,7 +185,9 @@ export function endlessLoops(
     if (known !== undefined) return known;
     step();
     const answer =
-      (e.kind === 'functionCall' && takesTime(e)) || childrenOf(e).some((c) => waits(c.node));
+      isChance(e) ||
+      (e.kind === 'functionCall' && takesTime(e)) ||
+      childrenOf(e).some((c) => waits(c.node));
     waiting.set(e, answer);
     return answer;
   }
@@ -242,6 +245,7 @@ export function endlessLoops(
       const left = [value];
       for (let e = left.pop(); e; e = left.pop()) {
         step();
+        if (isChance(e)) return true;
         if (e.kind === 'variableRef' && set.has(e.variable)) return true;
         if (e.kind === 'fieldRef' && set.has(e.field)) return true;
         if (e.kind === 'functionCall') {

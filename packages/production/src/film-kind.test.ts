@@ -1,15 +1,17 @@
-import { indexProgram, nodeId, validateRules, walkProgram } from '@storystage/ast';
+import { nodeId, validateRules } from '@storystage/ast';
 import type { Expression, ListenerDecl, MethodDecl, Program, Statement } from '@storystage/ast';
 import { VIEWER_EVENTS, VIEWER_QUESTIONS } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import {
+  asksIn,
+  asksViewer,
   filmKindFor,
-  hasInteractiveBlocks,
   isInteractive,
   isInteractiveBlock,
   playedProgram,
+  sceneAsks,
   withFilmKind,
 } from './film-kind.ts';
 import { openProduction, saveProduction } from './file.ts';
@@ -94,6 +96,11 @@ describe('a film made before 1.19.0 (decision 0097, point 11)', () => {
     expect(film.production.manifest.filmKind).toBe('interactive');
   });
 
+  it.each([...VIEWER_QUESTIONS])('finds %s in the code that asks it, however deep', (name) => {
+    expect(asksIn(asking(question(name)).program.types[0]!)).toBe(true);
+    expect(asksIn(listener('clickOnScreen'))).toBe(false);
+  });
+
   it.each([...VIEWER_QUESTIONS])('is interactive with %s, inside another block', (name) => {
     const film = opened(before(asking(question(name))));
     expect(film.production.manifest.filmKind).toBe('interactive');
@@ -174,6 +181,55 @@ describe('the kind in a film file', () => {
   });
 });
 
+describe('asksViewer', () => {
+  it('is whether an interactive film asks its viewer anything', () => {
+    const film = asking(question('getStringFromUser'));
+    expect(asksViewer(withFilmKind(film, 'interactive'))).toBe(true);
+    expect(asksViewer(withFilmKind(film, 'linear'))).toBe(false);
+    expect(asksViewer(withFilmKind(listening(listener('clickOnScreen')), 'interactive'))).toBe(
+      false,
+    );
+  });
+});
+
+describe('sceneAsks', () => {
+  const [s1, s2] = p.scenes.map((s) => s.id);
+  const all = (film: Production) => [sceneAsks(film, s1!), sceneAsks(film, s2!)];
+
+  it('is the scene whose own code asks', () => {
+    const film = asking(question('getStringFromUser'));
+    expect(all(withFilmKind(film, 'interactive'))).toEqual([true, false]);
+    expect(all(withFilmKind(film, 'linear'))).toEqual([false, false]);
+  });
+
+  it('counts a method the scene calls, and not one nothing calls', () => {
+    const [main, ...rest] = scene1!.methods;
+    const helper: MethodDecl = {
+      id: nodeId('kindhelp'),
+      kind: 'method',
+      name: 'askThem',
+      returns: null,
+      params: [],
+      body: [asks(question('getBooleanFromUser'))],
+    };
+    const call: Statement = {
+      id: nodeId('kindcall'),
+      kind: 'call',
+      target: self('kindself'),
+      callee: { kind: 'user', method: helper.id },
+      args: {},
+      details: {},
+    };
+    const film = (body: readonly Statement[]) =>
+      withFilmKind(
+        withTypes([{ ...scene1!, methods: [{ ...main!, body }, ...rest, helper] }, ...others]),
+        'interactive',
+      );
+    expect(all(film(main!.body))).toEqual([false, false]);
+    expect(all(film([...main!.body, call]))).toEqual([true, false]);
+  });
+});
+
 describe('playedProgram', () => {
   const click = listening(listener('clickOnScreen'));
 
@@ -192,28 +248,9 @@ describe('playedProgram', () => {
     }
   });
 
-  it.each([
-    ['getBooleanFromUser', { kind: 'boolean', value: false }],
-    ['getStringFromUser', { kind: 'text', value: '' }],
-    ['getDoubleFromUser', { kind: 'number', value: 0 }],
-    ['getIntegerFromUser', { kind: 'wholeNumber', value: 0 }],
-  ] as const)('answers %s for nobody in a linear film', (name, answer) => {
-    const film = withFilmKind(asking(question(name)), 'linear');
-    const played = playedProgram(film);
-    expect(hasInteractiveBlocks(played)).toBe(false);
-    expect(validateRules(played)).toEqual([]);
-    // At the question's own id, and every other block as it was.
-    expect(indexProgram(played).get(nodeId('kindask'))!.node).toEqual({
-      id: 'kindask',
-      ...answer,
-    });
-    const inQuestion = new Set(['kindask', 'kindthis', 'kindmsg']);
-    const ids = (program: Program) => {
-      const found: string[] = [];
-      walkProgram(program, (n) => void (inQuestion.has(n.id) || found.push(n.id)));
-      return found;
-    };
-    expect(ids(played)).toEqual(ids(film.program));
+  it('leaves a linear film’s questions, which the runtime gives empty answers', () => {
+    const film = withFilmKind(asking(question('getStringFromUser')), 'linear');
+    expect(playedProgram(film)).toEqual(film.program);
   });
 
   it("doesn't change the film, so its blocks work again when it's switched back", () => {

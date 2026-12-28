@@ -128,7 +128,7 @@ describe('calls (spec 19, 5.1)', () => {
     ]);
   });
 
-  it('keep a question to the audience, and say it doesn’t work yet', () => {
+  it('keep a question to the audience, which the film asks its viewer', () => {
     const { built, body } = build([
       statement(
         invoke(on(cat), javaMethod('SModel', 'say'), [
@@ -139,7 +139,7 @@ describe('calls (spec 19, 5.1)', () => {
     expect(body[0]).toMatchObject({
       args: { text: { kind: 'functionCall', callee: { name: 'getStringFromUser' } } },
     });
-    expect(built.gaps).toMatchObject([{ kind: 'block', why: /don’t work in StoryStage yet/ }]);
+    expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
 
@@ -724,7 +724,7 @@ describe('events (spec 19, section 6)', () => {
     );
 
   it('give a timer a time where Alice’s goes off as often as it can, as ours stops the film', () => {
-    const timer = (seconds: number) => {
+    const timer = (seconds: number | object) => {
       const lambda = n('LambdaExpression', {
         value: n('UserLambda', {
           requiredParameters: [],
@@ -732,7 +732,10 @@ describe('events (spec 19, section 6)', () => {
         }),
       });
       const add = statement(
-        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(seconds)]),
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [
+          lambda,
+          typeof seconds === 'number' ? num(seconds) : (seconds as ReturnType<typeof num>),
+        ]),
       );
       const init = method('initializeEventListeners', [add], { level: 'MANAGED' });
       const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
@@ -745,6 +748,12 @@ describe('events (spec 19, section 6)', () => {
       gaps: [{ kind: 'value', what: 'add time listener, seconds' }],
     });
     expect(timer(2)).toMatchObject({ args: { seconds: { value: 2 } }, gaps: [] });
+    // Nor can it ask the viewer: nobody can answer before the scene starts (spec 02, section 3).
+    const asks = invoke(on(cat), javaMethod('SThing', 'getDoubleFromUser'), [text('How often?')]);
+    expect(timer(asks)).toMatchObject({
+      args: { seconds: { kind: 'none' } },
+      gaps: [{ kind: 'value', what: 'timer, seconds', why: /needs choosing again/ }],
+    });
   });
 
   it('keep a scene-start listener that does more, without its call to the script', () => {
@@ -849,15 +858,13 @@ describe('random numbers (spec 19, 5.3)', () => {
     });
     return [n('LocalDeclarationStatement', { local, initializer: value, isEnabled: true })];
   };
-  const random = (a: unknown, b: unknown) => ({
-    kind: 'functionCall',
-    target: { kind: 'this' },
-    callee: { kind: 'story', name: 'getRandomWholeNumber' },
-    args: { a, b },
+  const random = (from: unknown, to: unknown, gives = 'WholeNumber') => ({
+    ...{ kind: 'randomNumber', gives },
+    ...{ from, to },
   });
   const number = (value: number) => ({ kind: 'wholeNumber', value });
 
-  it('are the scene’s, with both ends in, whatever Alice’s had', () => {
+  it('have both ends in, whatever Alice’s had', () => {
     const { built, body } = build([
       ...using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))),
       ...using(pick('nextIntegerFromAToBExclusive', whole(1), whole(6))),
@@ -877,25 +884,35 @@ describe('random numbers (spec 19, 5.3)', () => {
     expect(valid(built)).toEqual([]);
   });
 
-  it('in an object’s own procedure are reported, as only the scene has the block', () => {
+  it('work in an object’s own procedure, as they’re on no object', () => {
     const own = userType('Seagull', javaType('SFlyer'), {
       methods: [method('hop', using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))))],
     });
     const alice = world([camera, field('seagull', own)], [], [method('myFirstMethod', [])]);
     const built = buildProgram(alice, importSetUp(alice));
-    expect(built.program.types[1]!.methods[0]!.body.map((s) => s.kind)).toEqual(['comment']);
-    expect(built.gaps).toContainEqual(
-      expect.objectContaining({ what: 'a random number', where: 'Seagull.hop' }),
-    );
+    expect(built.program.types[1]!.methods[0]!.body).toMatchObject([
+      { kind: 'local', value: random(number(1), number(6)) },
+    ]);
+    expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
 
-  it('that aren’t whole are reported', () => {
-    const { built, body } = build(using(pick('nextDoubleInRange', num(0), num(1))));
+  it('can have decimals', () => {
+    const { built, body } = build(
+      using(pick('nextDoubleInRange', num(0), num(1)), 'java.lang.Double'),
+    );
+    const end = (value: number) => ({ kind: 'number', value });
+    expect(body).toMatchObject([{ kind: 'local', value: random(end(0), end(1), 'Number') }]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('that StoryStage has nothing like are reported', () => {
+    const { built, body } = build(using(pick('nextGaussian'), 'java.lang.Double'));
     expect(body.map((s) => s.kind)).toEqual(['comment']);
     expect(built.gaps[0]).toMatchObject({
       what: 'a random number',
-      why: 'StoryStage’s random numbers are whole numbers only.',
+      why: 'StoryStage has no random number like it.',
     });
   });
 });
@@ -1136,11 +1153,12 @@ describe('comparing words (spec 19, 5.3)', () => {
     expect(valid(built)).toEqual([]);
   });
 
-  it('says so where Alice took capital and small letters as the same', () => {
+  it('is “=, ignoring capitals” where Alice took capital and small letters as the same', () => {
     const { built, body } = asking('equalsIgnoreCase');
-    expect(body[1]).toMatchObject(compared);
-    expect(built.gaps).toHaveLength(1);
-    expect(built.gaps[0]).toMatchObject({ kind: 'value', where: 'Scene.myFirstMethod' });
+    const { condition } = compared;
+    expect(body[1]).toMatchObject({ ...compared, condition: { ...condition, op: 'sameWord' } });
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
   });
 });
 
