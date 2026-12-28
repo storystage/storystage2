@@ -291,8 +291,8 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 
 | Event | Takes | Details | Gives | Reads |
 | --- | --- | --- | --- | --- |
-| `moveWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | move Fox with the joystick |
-| `buttonPress` | `button`: `button1` or `button2`, a fixed choice, so it's known before the scene starts | `buttonWords` ("words on the button"), `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
+| `steerWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | steer Fox with the joystick |
+| `buttonPress` | `button: JoystickButton`, which is `button1` or `button2`: a fixed choice, so it's known before the scene starts | `buttonWords` ("words on the button"), `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
 
 - **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. Left out, `speed` is a person's or animal's own walk, and 2 metres a second for anything else. It's worked out as the scene starts, as a timer's seconds are, so changing a variable later doesn't change it (S6).
 - **It goes on the level, and turns about the scene's own upright.** So a camera that looks down a little doesn't sink as it goes forwards or lean as it turns (S3).
@@ -323,14 +323,14 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
 
 **A gamepad:**
-- **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed.
+- **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
 - **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
 - **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere.
 - **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
 - **Nothing about the gamepad is kept or sent,** its name included.
 
 **How it reaches the film:**
-- Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'control' | 'controlRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
+- Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'button' | 'buttonRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
 - **`steer` is sent only when it changes,** in steps of a tenth, and at most 10 times a second, as each change adds to what the stage works out for every frame after it (S3). The last one, 0 and 0, is always sent, even when the film is paused, as a key's release is.
 - **The runtime sends the stage one command for each change** (S3's design, if S2 agrees): `{ kind: 'steer', object, forwards, across, speed }`, with no length. It holds until that object's next one, and 0 and 0 stops it at once. The stage works out the curve exactly, so the same pushes at the same times always give the same film.
 - **An export, a check and a linear film have no viewer,** so nothing is steered and no button is pressed.
