@@ -51,6 +51,9 @@
       "../../../.speech/": "speech/"
     },
     "windows": {
+      "wix": {
+        "template": "windows/main.wxs"
+      },
       "nsis": {
         "languages": ["English"],
         "customLanguageFiles": { "English": "windows/English.nsh" }

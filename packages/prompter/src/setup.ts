@@ -27,15 +27,15 @@ export type KeyStatus = 'present' | 'absent';
 export const KEY_OUTCOME_WORDS: Readonly<Record<KeyOutcome, string | null>> = {
   saved: 'Key works. Checked just now.',
   cancelled: null,
-  notAccepted: "That key wasn't accepted.",
-  noClaudeAccess: "That key works but can't use Claude models.",
-  unreachable: "Couldn't reach Anthropic: check the internet connection or school proxy.",
-  storeUnavailable: "This device can't keep the key safely, so the Prompter stays off.",
+  notAccepted: 'That key wasn’t accepted.',
+  noClaudeAccess: 'That key works but can’t use Claude models.',
+  unreachable: 'Couldn’t reach Anthropic: check the internet connection or school proxy.',
+  storeUnavailable: 'This device can’t keep the key safely, so the Prompter stays off.',
   refusedByPolicy: 'Turned off by your school',
 };
 
 /** When a command fails: the native layer is missing, or says something unexpected. */
-export const SETUP_FAILED_WORDS = "That didn't work. Try again.";
+export const SETUP_FAILED_WORDS = 'That didn’t work. Try again.';
 
 /** The native layer's key commands. */
 export interface PrompterKey {

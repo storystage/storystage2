@@ -523,18 +523,18 @@ describe('outcomeMessage (spec 04, section 7)', () => {
       'openSetup',
     );
     expect(outcomeMessage({ ...base, status: 'cut_short' })).toEqual({
-      text: "The Prompter couldn't finish this step.",
+      text: 'The Prompter couldn’t finish this step.',
     });
     expect(outcomeMessage({ ...base, status: 'cut_short', changes: 2 })?.action).toBe('undo');
   });
 
   it('names a plan step the build stopped at, and keeps the general words for a tool', () => {
     expect(outcomeMessage({ ...base, status: 'step_failed', failedStep: 2, changes: 1 })).toEqual({
-      text: "The Prompter couldn't finish step 2 of the plan.",
+      text: 'The Prompter couldn’t finish step 2 of the plan.',
       action: 'undo',
     });
     expect(outcomeMessage({ ...base, status: 'step_failed', failedStep: 'code_frame' })).toEqual({
-      text: "The Prompter couldn't finish this step.",
+      text: 'The Prompter couldn’t finish this step.',
     });
   });
 
