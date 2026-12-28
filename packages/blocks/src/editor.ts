@@ -69,7 +69,7 @@ import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
 import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
-import { limitsFor, numberProblem } from './numberField.ts';
+import { limitsFor, valueProblem } from './numberField.ts';
 import { picturedChoice, picturesFor } from './pictures.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
 import { RENDERER, registerRenderer, storyTheme } from './renderer.ts';
@@ -1270,7 +1270,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       soundsFor(ws, options);
       picturesFor(ws, choosePictured);
       limitsFor(ws, {
-        problem: (block, typed) => host && numberProblem(host.program(), block.id as NodeId, typed),
+        problem: (block, typed) => host && valueProblem(host.program(), block.id as NodeId, typed),
         refuse,
       });
       for (const id of BLOCKLY_MENU)

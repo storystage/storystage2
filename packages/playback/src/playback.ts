@@ -174,7 +174,30 @@ export interface PlaybackOptions {
 }
 
 /** The stage's events that are the viewer taking part. A drop follows its `drag`. */
-const VIEWER_ACTS: readonly StageEvent['kind'][] = ['click', 'key', 'keyRelease', 'drag'];
+const VIEWER_ACTS: readonly StageEvent['kind'][] = [
+  'click',
+  'key',
+  'keyRelease',
+  'drag',
+  'steer',
+  'button',
+  'buttonRelease',
+];
+
+/**
+ * What the viewer does with the joystick and its two buttons (spec 22, section 5.2). It comes from
+ * the page and not from the stage, as nothing in the picture is pressed.
+ */
+export type ViewerControl =
+  | { readonly kind: 'steer'; readonly across: number; readonly forwards: number }
+  | { readonly kind: 'button' | 'buttonRelease'; readonly button: 1 | 2 };
+
+/** A press does nothing while the film is paused or at a question. Letting go always counts. */
+const isPress = (event: StageEvent): boolean =>
+  event.kind === 'click' ||
+  event.kind === 'key' ||
+  event.kind === 'button' ||
+  (event.kind === 'steer' && (event.across !== 0 || event.forwards !== 0));
 
 /** What `advance` is waiting for. */
 interface Waiting {
@@ -389,11 +412,16 @@ export class Playback {
     });
   }
 
+  /** The joystick or one of its buttons, now. */
+  control(act: ViewerControl): void {
+    this.event({ ...act, at: Math.max(0, this.film - this.sceneStart) });
+  }
+
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
     const held = this.paused || this.asked?.open === true;
-    if (held && (event.kind === 'click' || event.kind === 'key')) return;
+    if (held && isPress(event)) return;
     // The program hears only what something is dropped on, never that it's being moved (spec 23).
     if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
     if (VIEWER_ACTS.includes(event.kind))

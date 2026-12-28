@@ -369,10 +369,15 @@ export function CodeEditor({
         ? words.t('keys.none')
         : null;
   // A rider that's moved leaves its vehicle behind, which can be meant (D).
-  const ride =
-    m.kind === 'listener' && m.event === 'moveWithArrowKeys'
-      ? rideOf(p, scene, m.args.object)
-      : null;
+  const moves =
+    m.kind !== 'listener'
+      ? null
+      : m.event === 'moveWithArrowKeys'
+        ? 'riding.arrowKeys'
+        : m.event === 'steerWithJoystick'
+          ? 'riding.joystick'
+          : null;
+  const ride = moves && m.kind === 'listener' ? rideOf(p, scene, m.args.object) : null;
   const drawn = () => {
     cantShow.current = null;
   };
@@ -622,9 +627,15 @@ export function CodeEditor({
             <NeutralNote>{needsKeyboard}</NeutralNote>
           </div>
         )}
-        {ride && (
+        {ride && moves && (
           <div className="fk-note">
-            <NeutralNote>{words.t('riding.arrowKeys', ride)}</NeutralNote>
+            <NeutralNote>{words.t(moves, ride)}</NeutralNote>
+          </div>
+        )}
+        {/* How to name the joystick's button, for both editors: neither has room for a hint. */}
+        {m.kind === 'listener' && m.event === 'buttonPress' && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.buttonWords')}</NeutralNote>
           </div>
         )}
         {/* Under the code, so a question put in doesn't move the blocks as it lands. */}

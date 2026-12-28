@@ -9,7 +9,13 @@
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
-import { sceneKeys, type Production, type SceneId } from '@storystage/production';
+import {
+  hasControls,
+  sceneControls,
+  sceneKeys,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
@@ -316,7 +322,7 @@ export default function SceneView(props: SceneViewProps) {
 
   const hasKeys = useMemo(() => {
     const { arrows, others } = sceneKeys(production, scene);
-    return arrows.length + others.length > 0;
+    return arrows.length + others.length > 0 || hasControls(sceneControls(production, scene));
   }, [production, scene]);
 
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
@@ -584,6 +590,8 @@ export default function SceneView(props: SceneViewProps) {
             scene={scene}
             playing={state.status === 'playing'}
             away={state.question !== null}
+            onControl={(act) => rehearsal()?.control(act)}
+            onPause={() => rehearsal()?.pause()}
           />
         ))}
       {/*

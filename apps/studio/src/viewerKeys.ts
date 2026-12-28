@@ -25,8 +25,9 @@ export interface ViewerKeys {
 }
 
 export function useViewerKeys({ host, production, scene, playing }: ViewerKeys): void {
-  const listens =
-    playing && scene !== null && viewerActs(production.program, production, scene).keys;
+  // The arrows and letters steer a joystick too, and 1 and 2 press its buttons (spec 22, 5.2).
+  const acts = scene === null ? null : viewerActs(production.program, production, scene);
+  const listens = playing && acts !== null && (acts.keys || acts.joystick);
   const on = useRef(listens);
   useEffect(() => {
     on.current = listens;

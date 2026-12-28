@@ -2,7 +2,14 @@ import { nodeId, type Expression, type ListenerDecl } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { exampleProduction } from './example.ts';
 import { withFilmKind } from './film-kind.ts';
-import { controlKeys, filmHasKeys, MOST_KEY_BUTTONS, sceneKeys } from './scene-keys.ts';
+import {
+  controlKeys,
+  filmHasKeys,
+  hasControls,
+  MOST_KEY_BUTTONS,
+  sceneControls,
+  sceneKeys,
+} from './scene-keys.ts';
 import type { FilmKind, Production, SceneId } from './types.ts';
 
 let n = 0;
@@ -190,5 +197,37 @@ describe('the keys that work the joystick and its buttons (spec 22, 5.2)', () =>
       'up left down right w a s d',
       'space digit1 enter digit2',
     ]);
+  });
+});
+
+describe('the joystick and buttons a scene has (spec 22, 5.2)', () => {
+  const press = (button: string, words?: string, held?: string): ListenerDecl => ({
+    ...on('buttonPress', {
+      ...(words ? { buttonWords: { id: id(), kind: 'text', value: words } } : {}),
+      ...(held ? { heldKeyPolicy: named('HeldKeyPolicy', held) } : {}),
+    }),
+    args: { button: named('JoystickButton', button) },
+  });
+  const controls = (...listeners: ListenerDecl[]) => sceneControls(film(listeners), scene);
+
+  it('has what its events use, with the maker’s words, and holds only where they say', () => {
+    expect(controls(on('keyPress'))).toEqual({ joystick: false, buttons: [] });
+    expect(controls(on('steerWithJoystick'))).toEqual({ joystick: true, buttons: [] });
+    expect(
+      controls(press('button2', 'Jump'), press('button1'), press('button1', '', 'fireMultiple')),
+    ).toEqual({
+      joystick: false,
+      buttons: [
+        { button: 1, words: null, repeats: true },
+        { button: 2, words: 'Jump', repeats: false },
+      ],
+    });
+  });
+
+  it('gives the film its row under the picture, but not in a linear film', () => {
+    expect(filmHasKeys(film([on('steerWithJoystick')]))).toBe(true);
+    const linear = film([on('steerWithJoystick'), press('button1')], 'linear');
+    expect(filmHasKeys(linear)).toBe(false);
+    expect(hasControls(sceneControls(linear, scene))).toBe(false);
   });
 });

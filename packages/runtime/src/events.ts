@@ -221,6 +221,11 @@ export class EventRouter {
       case 'drag':
         // No block listens for it: the player needs it, as the viewer taking part.
         break;
+      case 'steer':
+      case 'button':
+      case 'buttonRelease':
+        // Their events aren't run yet (spec 22, section 5.2; S2).
+        break;
     }
   }
 

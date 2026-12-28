@@ -28,6 +28,7 @@ import {
   type PlaybackOptions,
   type RuntimeWorker,
   type Timeline,
+  type ViewerControl,
 } from '@storystage/playback';
 import { asksViewer, type Production, type SceneId } from '@storystage/production';
 import type { Answer } from '@storystage/runtime';
@@ -311,6 +312,11 @@ export class ScreeningPlayer {
    */
   answer(id: number, value: Answer): boolean {
     return this.playback?.answer(id, value) ?? false;
+  }
+
+  /** What the viewer does with the joystick and its two buttons (spec 22, section 5.2). */
+  control(act: ViewerControl): void {
+    this.playback?.control(act);
   }
 
   /** The film isn't starting any more: it was stopped first, or couldn't. */

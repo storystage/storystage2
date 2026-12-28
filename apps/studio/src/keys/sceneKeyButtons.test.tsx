@@ -1,0 +1,187 @@
+import { nodeId, type Expression, type ListenerDecl } from '@storystage/ast';
+import type { ViewerControl } from '@storystage/playback';
+import { exampleProduction, withFilmKind, type Production } from '@storystage/production';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SceneKeyButtons } from './SceneKeyButtons.tsx';
+
+let n = 0;
+const id = () => nodeId(`joystk${++n}`);
+const named = (type: string, value: string): Expression => ({
+  id: id(),
+  kind: 'enum',
+  type,
+  value,
+});
+const on = (
+  event: string,
+  args: ListenerDecl['args'] = {},
+  details: ListenerDecl['details'] = {},
+): ListenerDecl => ({ id: id(), kind: 'listener', event, args, details, params: [], body: [] });
+const press = (button: string, words?: string) =>
+  on(
+    'buttonPress',
+    { button: named('JoystickButton', button) },
+    words ? { buttonWords: { id: id(), kind: 'text', value: words } } : {},
+  );
+
+const example = exampleProduction();
+const scene = example.manifest.runningOrder[0]!.scene;
+function film(...listeners: ListenerDecl[]): Production {
+  const p = withFilmKind(example, 'interactive');
+  const method = p.scenes.find((s) => s.id === scene)!.method;
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: p.program.types.map((t) =>
+        t.methods.some((m) => m.id === method) ? { ...t, listeners } : { ...t, listeners: [] },
+      ),
+    },
+  };
+}
+
+const sent: string[] = [];
+const paused = vi.fn();
+const heard = (e: ViewerControl) =>
+  sent.push(e.kind === 'steer' ? `steer ${e.across} ${e.forwards}` : `${e.kind} ${e.button}`);
+
+function Player({
+  p,
+  playing = true,
+  away = false,
+}: {
+  p: Production;
+  playing?: boolean;
+  away?: boolean;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <div ref={host}>
+        <canvas data-testid="picture" tabIndex={0} />
+      </div>
+      <SceneKeyButtons
+        host={host}
+        production={p}
+        scene={scene}
+        playing={playing}
+        away={away}
+        onControl={heard}
+        onPause={paused}
+      />
+    </>
+  );
+}
+const picture = () => screen.getByTestId('picture');
+const all = [on('steerWithJoystick'), press('button1', 'Jump'), press('button2')];
+
+/** A gamepad the test can press, and the frames it's looked at in. */
+let pads: (Gamepad | null)[] = [];
+let frames: FrameRequestCallback[] = [];
+const pad = (axes: number[], ...down: number[]) =>
+  ({
+    index: 0,
+    connected: true,
+    mapping: 'standard',
+    axes,
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })),
+  }) as unknown as Gamepad;
+const tell = (type: string, gamepad: Gamepad) =>
+  act(() => void window.dispatchEvent(Object.assign(new Event(type), { gamepad })));
+const frame = (next: Gamepad) => {
+  pads = [next];
+  act(() => frames.splice(0).forEach((f) => f(0)));
+};
+
+describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => {
+  beforeEach(() => {
+    sent.length = 0;
+    paused.mockClear();
+    pads = [];
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'getGamepads');
+  });
+
+  it('works them with arrow buttons and the buttons, which have the maker’s words', async () => {
+    render(<Player p={film(...all)} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show buttons' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use arrow buttons instead' }));
+    const up = screen.getByRole('button', { name: 'Up arrow' });
+    fireEvent.pointerDown(up, { button: 0 });
+    fireEvent.pointerUp(up);
+    const jump = screen.getByRole('button', { name: 'Jump' });
+    fireEvent.pointerDown(jump, { button: 0 });
+    fireEvent.pointerUp(jump);
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0', 'button 1', 'buttonRelease 1']);
+    expect(screen.getByRole('button', { name: 'Button 2' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Use the joystick' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hide buttons' }));
+  });
+
+  it('works them from a keyboard with the row hidden, and lets go when the film pauses', () => {
+    const { rerender } = render(<Player p={film(...all)} />);
+    fireEvent.keyDown(picture(), { key: 'w' });
+    fireEvent.keyDown(picture(), { key: ' ' });
+    fireEvent.keyDown(picture(), { key: '1' });
+    fireEvent.keyUp(picture(), { key: ' ' });
+    // 1 still has it down.
+    expect(sent).toEqual(['steer 0 1', 'button 1']);
+    rerender(<Player p={film(...all)} playing={false} />);
+    expect(sent.slice(2)).toEqual(['steer 0 0', 'buttonRelease 1']);
+    fireEvent.keyDown(picture(), { key: 'w' });
+    expect(sent).toHaveLength(4);
+  });
+
+  it('leaves an event its own key, and does nothing for a control the scene hasn’t', () => {
+    const w = on(
+      'keyPress',
+      {},
+      {
+        keys: {
+          id: id(),
+          kind: 'arrayOf',
+          of: { kind: 'story', name: 'Key' },
+          items: [named('Key', 'w')],
+        },
+      },
+    );
+    render(<Player p={film(on('steerWithJoystick'), w)} />);
+    for (const key of ['w', 'd', ' ']) fireEvent.keyDown(picture(), { key });
+    expect(sent).toEqual([]);
+    fireEvent.keyDown(picture(), { key: 'ArrowRight' });
+    expect(sent).toEqual(['steer 1 0']);
+  });
+
+  it('works them from a gamepad, says when it’s ready, and pauses the film if it goes', () => {
+    const p = film(...all);
+    const { rerender } = render(<Player p={p} />);
+    pads = [pad([0, 0])];
+    tell('gamepadconnected', pads[0]!);
+    expect(screen.getByText('Gamepad ready.')).toBeTruthy();
+    frame(pad([1, 0], 0));
+    expect(sent).toEqual(['steer 1 0', 'button 1']);
+    // A question holds the film: nothing stays down, and nothing more is heard.
+    rerender(<Player p={p} away />);
+    expect(sent.slice(2)).toEqual(['steer 0 0', 'buttonRelease 1']);
+    frame(pad([1, 0], 0));
+    expect(sent).toHaveLength(4);
+
+    rerender(<Player p={p} />);
+    tell('gamepaddisconnected', pads[0]!);
+    expect(paused).toHaveBeenCalledTimes(1);
+    rerender(<Player p={p} playing={false} />);
+    const lost = 'The gamepad has disconnected, so the film is paused.';
+    expect(screen.getByText(lost)).toBeTruthy();
+    rerender(<Player p={p} />);
+    expect(screen.queryByText(lost)).toBeNull();
+  });
+});

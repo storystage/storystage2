@@ -336,3 +336,134 @@ test('the maker who moves a rider with the arrow keys hears that its vehicle sta
   await page.getByRole('tab', { name: /arrow keys/ }).click();
   await expect(note).toBeVisible();
 });
+
+/** A scene with a joystick and both its buttons, one of them named, and an event for E. */
+const joystickGame = () =>
+  film((say) => [
+    {
+      id: id(),
+      kind: 'listener',
+      event: 'steerWithJoystick',
+      args: { object: (say('') as Extract<Statement, { kind: 'call' }>).target },
+      details: {},
+      params: [],
+      body: [],
+    },
+    ...['button1', 'button2'].map((button): ListenerDecl => ({
+      id: id(),
+      kind: 'listener',
+      event: 'buttonPress',
+      args: { button: choice('JoystickButton', button) },
+      details: button === 'button1' ? { buttonWords: words('Pick up') } : {},
+      params: [],
+      body: [say('Got it!')],
+    })),
+    onKeys(['e'], 'fireOnceOnPress', [say('Hop!')]),
+  ]);
+
+test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec 22, 5.2)', async ({
+  page,
+}) => {
+  // What the film's worker is told of them, and a gamepad the test can press.
+  await page.addInitScript(() => {
+    const told: string[] = [];
+    const pad = {
+      index: 0,
+      id: 'Pretend gamepad',
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+    };
+    let there = false;
+    Object.assign(window, {
+      told,
+      pad,
+      plug: (on: boolean) => {
+        there = on;
+        const type = on ? 'gamepadconnected' : 'gamepaddisconnected';
+        window.dispatchEvent(Object.assign(new Event(type), { gamepad: pad }));
+      },
+    });
+    navigator.getGamepads = () => (there ? [pad] : []) as unknown as Gamepad[];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<typeof post>) {
+      const e = (args[0] as { event?: Record<string, unknown> } | null)?.event;
+      if (e?.kind === 'steer') told.push(`steer ${e.across} ${e.forwards}`);
+      if (e?.kind === 'button' || e?.kind === 'buttonRelease') told.push(`${e.kind} ${e.button}`);
+      return post.apply(this, args);
+    } as typeof post;
+  });
+  interface Tried {
+    told: string[];
+    pad: { axes: number[]; buttons: { pressed: boolean }[] };
+    plug(on: boolean): void;
+  }
+  const told = () => page.evaluate(() => (window as unknown as Tried).told.splice(0));
+
+  await openFilm(page, joystickGame(), 'Blocks');
+  // The maker is told what the words on a button are for, beside its event.
+  const hint = page.getByText(/^Words on the button: one or two short words/);
+  await expect(hint).toHaveCount(0);
+  await page.getByRole('tab', { name: /button 1/i }).click();
+  await expect(hint).toBeVisible();
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await expect(button('Play')).toBeEnabled({ timeout: 60_000 });
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible();
+
+  // Straight after Play, with the row hidden: the letters steer, and 1 is button 1.
+  await page.keyboard.down('w');
+  await page.keyboard.up('w');
+  await page.keyboard.press('1');
+  await expect.poll(told).toEqual(['steer 0 1', 'steer 0 0', 'button 1', 'buttonRelease 1']);
+
+  await button('Show buttons').click();
+  await expect(button('Pick up')).toBeVisible();
+  await expect(button('Button 2')).toBeVisible();
+  await expect(button('E key')).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('.ss-keys').analyze()).violations).toEqual([]);
+
+  // Dragged all the way right, then let go away from it.
+  const stick = (await page.locator('.ss-joystick').boundingBox())!;
+  const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y);
+  await expect.poll(async () => (await told()).at(-1)).toBe('steer 1 0');
+  await page.mouse.up();
+  await expect.poll(told).toEqual(['steer 0 0']);
+  await button('Pick up').click();
+  expect(await told()).toEqual(['button 1', 'buttonRelease 1']);
+
+  // Kept on, a corner takes no holding, and a pause lets go of it all.
+  await button('Use arrow buttons instead').click();
+  await room.getByText('Press again to stop', { exact: true }).click();
+  await button('Up arrow').click();
+  await button('Left arrow').click();
+  await expect.poll(async () => (await told()).at(-1)).toBe('steer -1 1');
+  await button('Pause').click();
+  await expect.poll(told).toEqual(['steer 0 0']);
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible();
+
+  await page.evaluate(() => (window as unknown as Tried).plug(true));
+  await expect(page.getByText('Gamepad ready.')).toBeVisible();
+  await page.evaluate(() => {
+    const { pad } = window as unknown as Tried;
+    pad.axes[1] = -1;
+    pad.buttons[1]!.pressed = true;
+  });
+  await expect.poll(told).toEqual(['steer 0 1', 'button 2']);
+  await page.evaluate(() => (window as unknown as Tried).plug(false));
+  await expect(
+    page.getByText('The gamepad has disconnected, so the film is paused.'),
+  ).toBeVisible();
+  await expect(button('Play')).toBeVisible();
+  expect((await told()).filter((t) => !t.startsWith('button 2'))).toEqual([
+    'steer 0 0',
+    'buttonRelease 2',
+  ]);
+});

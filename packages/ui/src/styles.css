@@ -826,6 +826,14 @@
 .ss-keys-room {
   min-height: 44px;
 }
+/* What it says of a gamepad: no room while there's nothing to say. */
+.ss-keys-news {
+  margin: 0;
+  color: var(--ss-text);
+}
+.ss-keys-news:not(:empty) {
+  padding: 6px 0;
+}
 .ss-keys-row {
   display: flex;
   align-items: center;
