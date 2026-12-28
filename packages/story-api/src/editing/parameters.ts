@@ -19,6 +19,7 @@ import {
   type TypeRef,
 } from '@storystage/ast';
 import { indexOf } from './cache.ts';
+import { isFilmVariableName, nameShapeProblem, type ParameterProblem } from './name-rules.ts';
 import { isSceneScriptIn } from './scene-script.ts';
 import { fill, splitWords, word } from './words.ts';
 
@@ -27,10 +28,7 @@ export const PARAMETER_TYPES: readonly TypeRef[] = ['Number', 'WholeNumber', 'Te
   (name) => ({ kind: 'story', name }) as const,
 );
 
-const NAME = /^\p{L}[\p{L}\p{N}_]*$/u;
-const MAX_NAME = 60;
-
-export type ParameterProblem = 'empty' | 'shape' | 'long' | 'taken';
+export type { ParameterProblem };
 
 interface Found {
   readonly method: MethodDecl;
@@ -75,16 +73,19 @@ function namesIn(method: MethodDecl, except?: NodeId): string[] {
   return names;
 }
 
-/** Why `name` can't be an input of `method`, or `null` if it can. `except`: one being renamed. */
+/**
+ * Why `name` can't be an input of `method`, or `null` if it can: one of the film's variables may not
+ * have it either (S6 and S7, 28 Dec 2026). `except`: one being renamed.
+ */
 export function parameterNameProblem(
   program: Program,
   method: NodeId,
   name: string,
   except?: NodeId,
 ): ParameterProblem | null {
-  if (name === '') return 'empty';
-  if (name.length > MAX_NAME) return 'long';
-  if (!NAME.test(name)) return 'shape';
+  const shape = nameShapeProblem(name);
+  if (shape !== null) return shape;
+  if (isFilmVariableName(program, name)) return 'taken';
   const found = methodOf(program, method);
   if (found && namesIn(found.method, except).includes(name)) return 'taken';
   return null;

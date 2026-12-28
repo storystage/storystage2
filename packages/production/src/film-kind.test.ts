@@ -7,11 +7,13 @@ import { exampleProduction } from './example.ts';
 import {
   asksIn,
   asksViewer,
+  hasChances,
   filmKindFor,
   isInteractive,
   isInteractiveBlock,
   playedProgram,
   sceneAsks,
+  sceneVaries,
   withFilmKind,
 } from './film-kind.ts';
 import { openProduction, saveProduction } from './file.ts';
@@ -227,6 +229,39 @@ describe('sceneAsks', () => {
       );
     expect(all(film(main!.body))).toEqual([false, false]);
     expect(all(film([...main!.body, call]))).toEqual([true, false]);
+  });
+});
+
+describe('hasChances', () => {
+  const random: Expression = {
+    id: nodeId('kindrand'),
+    kind: 'randomItem',
+    list: {
+      id: nodeId('kindlist'),
+      kind: 'arrayOf',
+      of: { kind: 'story', name: 'Text' },
+      items: [],
+    },
+  };
+  const old: Expression = {
+    id: nodeId('kindold'),
+    kind: 'functionCall',
+    target: self('kindself'),
+    callee: { kind: 'story', name: 'getRandomWholeNumber' },
+    args: {},
+    details: {},
+  };
+
+  it.each([
+    ['a random item', random],
+    ['today’s random block', old],
+  ])('counts %s, in an interactive film only', (_, value) => {
+    const film = asking(value);
+    expect(hasChances(withFilmKind(film, 'interactive'))).toBe(true);
+    expect(hasChances(withFilmKind(film, 'linear'))).toBe(false);
+    const [s1, s2] = p.scenes.map((s) => s.id);
+    const varies = (scene: typeof s1) => sceneVaries(withFilmKind(film, 'interactive'), scene!);
+    expect([varies(s1), varies(s2)]).toEqual([true, false]);
   });
 });
 

@@ -936,6 +936,46 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     return s;
   }
 
+  it('gives the variables on the screen, and has them right after a jump', async () => {
+    await settle();
+    const p = asking();
+    const points = {
+      id: nodeId('pointsv'),
+      kind: 'field' as const,
+      name: 'points',
+      type: { kind: 'story' as const, name: 'Number' as const },
+      initial: { id: nodeId('points0'), kind: 'number' as const, value: 0 },
+      shown: 'Points',
+    };
+    const [first, ...rest] = p.program.types;
+    const [method] = first!.methods;
+    const add: Statement = {
+      id: id(),
+      kind: 'assign',
+      target: { ...the(PENGUIN), field: points.id } as Expression,
+      value: { id: id(), kind: 'number', value: 3 },
+    };
+    const type = {
+      ...first!,
+      fields: [...first!.fields, points],
+      methods: [{ ...method!, body: [say(words('one')), add, say(words('two'))] }],
+    };
+    const film = { ...p, program: { ...p.program, types: [type, ...rest] } };
+    const { player, after } = setup(film);
+    const now = () => player.state.shown.map((v) => `${v.words} ${v.value}`);
+    await player.prepare();
+    expect(now()).toEqual([]);
+    await player.play();
+    await after(500);
+    expect(now()).toEqual(['Points 0']);
+    await after(600);
+    expect(now()).toEqual(['Points 3']);
+    await player.seek(micros(0.5));
+    expect(now()).toEqual(['Points 0']);
+    await player.seek(micros(1.5));
+    expect(now()).toEqual(['Points 3']);
+  });
+
   it('holds the film, still playing, and goes on from there with the answer', async () => {
     const { player, shown, after } = await playing();
     await after(500);
@@ -1002,5 +1042,88 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     await after(1000);
     expect(player.state.question?.message).toBe('Your name?');
     expect(player.answer(before + 1000, 'Ada')).toBe(false);
+  });
+});
+
+describe('A film with chances (spec 22, section 7.3)', () => {
+  let made = 0;
+  const id = () => nodeId(`qc${(made++).toString(36).padStart(4, '0')}`);
+  const PENGUIN = nodeId('scene1p');
+  /** Scene 1 says a random number, twice. */
+  const film = (kind: 'interactive' | 'linear'): Production => {
+    const p = exampleProduction();
+    const say = (): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: { id: id(), kind: 'fieldRef', target: { id: id(), kind: 'this' }, field: PENGUIN },
+      callee: { kind: 'story', name: 'say' },
+      args: {
+        text: {
+          id: id(),
+          kind: 'join',
+          left: { id: id(), kind: 'text', value: '' },
+          right: {
+            id: id(),
+            kind: 'randomNumber',
+            gives: 'WholeNumber',
+            from: { id: id(), kind: 'wholeNumber', value: 1 },
+            to: { id: id(), kind: 'wholeNumber', value: 1_000_000 },
+          },
+        },
+      },
+      details: {},
+    });
+    const [first, ...rest] = p.program.types;
+    const method = { ...first!.methods[0]!, body: [say(), say()] };
+    return withFilmKind(
+      { ...p, program: { ...p.program, types: [{ ...first!, methods: [method] }, ...rest] } },
+      kind,
+    );
+  };
+  const start = async (kind: 'interactive' | 'linear') => {
+    await settle();
+    let seed = 100;
+    const s = setup(film(kind), { newSeed: () => ++seed });
+    const timeline = (await s.player.prepare())!;
+    const measured = timeline.lines.filter((l) => l.scene === 's1').map((l) => l.text);
+    const caption = () => s.player.state.captions[0]?.text.replace('PENGUIN: ', '');
+    return { ...s, measured, caption, seeds: () => seed - 100 };
+  };
+
+  it('has new ones each time it’s played from the beginning', async () => {
+    const { player, after, measured, caption } = await start('interactive');
+    const seen: (string | undefined)[] = [];
+    for (let i = 0; i < 2; i++) {
+      await player.play(0);
+      await after(500);
+      seen.push(caption());
+      expect(player.state.changed).toBe(true);
+      player.pause();
+    }
+    expect(seen[0]).toMatch(/^\d+$/);
+    expect(new Set([...seen, measured[0]]).size).toBe(3);
+  });
+
+  it('keeps them through a pause, and has the measured film’s after a jump', async () => {
+    const { player, after, measured, caption, seeds } = await start('interactive');
+    await player.play();
+    await after(300);
+    const mine = caption();
+    player.pause();
+    await player.play();
+    await after(100);
+    expect(caption()).toBe(mine);
+    expect(seeds()).toBe(1);
+    await player.seek(micros(1.5));
+    expect(caption()).toBe(measured[1]);
+    expect(player.state.changed).toBe(false);
+  });
+
+  it('never changes in a linear film', async () => {
+    const { player, after, measured, caption, seeds } = await start('linear');
+    await player.play();
+    await after(500);
+    expect(caption()).toBe(measured[0]);
+    expect(seeds()).toBe(0);
   });
 });

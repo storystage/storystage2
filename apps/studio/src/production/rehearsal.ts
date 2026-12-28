@@ -12,6 +12,7 @@ import {
   Playback,
   fastForward,
   type AskedQuestion,
+  type ShownVariable,
   type Missing,
   type PlaybackEvent,
   type RuntimeWorker,
@@ -48,6 +49,8 @@ export interface RehearsalState {
    * `playing`, until `answer`.
    */
   readonly question: AskedQuestion | null;
+  /** The variables on the screen now (spec 22, 2.1). None once the scene is stopped. */
+  readonly shown: readonly ShownVariable[];
   /** What the scene names that this device couldn't find: shown as stand-ins. */
   readonly missing: readonly Missing[];
   /** "Rehearse to here" went to a block that never ran. */
@@ -91,6 +94,7 @@ export const IDLE: RehearsalState = {
   error: null,
   next: null,
   question: null,
+  shown: [],
   missing: [],
   notReached: false,
   ran: new Set(),
@@ -541,6 +545,9 @@ export class Rehearsal {
           this.options.speaker?.stop();
           this.sounds?.pause();
         } else if (this.current.status === 'playing') this.go();
+        break;
+      case 'shown':
+        this.set({ shown: event.shown });
         break;
       case 'missing':
         this.set({ missing: event.missing });

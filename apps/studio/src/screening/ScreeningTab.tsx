@@ -55,7 +55,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import {
   filmHasKeys,
   playedProgram,
-  sceneAsks,
+  sceneVaries,
   type FrameId,
   type Production,
   type SceneId,
@@ -156,6 +156,7 @@ const NOT_YET: ScreeningState = {
   waiting: false,
   changed: false,
   question: null,
+  shown: [],
   error: null,
   captions: [],
 };
@@ -172,14 +173,14 @@ function measuredSounds(
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
   const waits = new Set(
-    timeline.scenes.filter((s) => s.waits || sceneAsks(p, s.scene)).map((s) => s.scene),
+    timeline.scenes.filter((s) => s.waits || sceneVaries(p, s.scene)).map((s) => s.scene),
   );
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths.get(scene) ?? 0,
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
-    // waits or asks has no length to fade by.
+    // waits, asks or goes by chance has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);

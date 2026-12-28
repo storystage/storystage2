@@ -48,29 +48,45 @@ export const filmKindFor = (program: Program): FilmKind =>
  */
 export const isInteractive = (p: Production): boolean => p.manifest.filmKind === 'interactive';
 
-/** Whether a program asks its viewer anything, a learner's own classes included. */
-const asking = new WeakMap<Program, boolean>();
+/** Whether a block is chance: a random number or item, today's block of the scene included. */
+const isChance = (node: AstNode): boolean =>
+  node.kind === 'randomNumber' ||
+  node.kind === 'randomItem' ||
+  (node.kind === 'functionCall' &&
+    node.callee.kind === 'story' &&
+    node.callee.name === 'getRandomWholeNumber');
+
+const isQuestion = (node: AstNode): boolean => questionOf(node) !== null;
+
+/** Whether any block of an interactive film is one of these, a learner's own classes included. */
+function anywhere(is: (node: AstNode) => boolean): (p: Production) => boolean {
+  const kept = new WeakMap<Program, boolean>();
+  return (p) => {
+    if (!isInteractive(p)) return false;
+    let found = kept.get(p.program);
+    if (found === undefined) {
+      let any = false;
+      walkProgram(p.program, (node) => (any ||= is(node)));
+      kept.set(p.program, (found = any));
+    }
+    return found;
+  };
+}
 
 /**
  * Whether the film asks its viewer questions, so what happens in it depends on the answers. A scene
  * that only asks isn't one that waits for the viewer (`waitsForViewer`): it still ends by itself.
  */
-export function asksViewer(p: Production): boolean {
-  if (!isInteractive(p)) return false;
-  const kept = asking.get(p.program);
-  if (kept !== undefined) return kept;
-  let found = false;
-  walkProgram(p.program, (node) => (found ||= questionOf(node) !== null));
-  asking.set(p.program, found);
-  return found;
-}
+export const asksViewer = anywhere(isQuestion);
 
 /**
- * Whether `scene` may ask its viewer something: its own code does, or a method that code calls,
- * however deep. An export's window says so, and a scene that asks has no fixed length live.
+ * Whether the film leaves something to chance, and is interactive: its chances are new each time
+ * it's played from the beginning (spec 22, section 7.3). A linear film's never change.
  */
-export function sceneAsks(p: Production, scene: SceneId): boolean {
-  if (!asksViewer(p)) return false;
+export const hasChances = anywhere(isChance);
+
+/** Whether `scene` runs one of these: in its own code, or a method that code calls, however deep. */
+function sceneRuns(p: Production, scene: SceneId, is: (node: AstNode) => boolean): boolean {
   const { types } = p.program;
   const entry = p.scenes.find((s) => s.id === scene)?.method;
   const own = types.find((t) => t.methods.some((m) => m.id === entry));
@@ -81,18 +97,25 @@ export function sceneAsks(p: Production, scene: SceneId): boolean {
   const waiting: AstNode[] = [methods.get(entry!)!, ...own.listeners];
   let found = false;
   while (!found && waiting.length > 0) {
-    const visit = (node: AstNode) => {
-      found ||= questionOf(node) !== null;
+    walk(waiting.pop()!, (node) => {
+      found ||= is(node);
       if (node.kind !== 'call' && node.kind !== 'functionCall') return;
       if (node.callee.kind !== 'user' || seen.has(node.callee.method)) return;
       seen.add(node.callee.method);
       const method = methods.get(node.callee.method);
       if (method) waiting.push(method);
-    };
-    walk(waiting.pop()!, visit);
+    });
   }
   return found;
 }
+
+/** Whether `scene` may ask its viewer something. An export's window says so. */
+export const sceneAsks = (p: Production, scene: SceneId): boolean =>
+  asksViewer(p) && sceneRuns(p, scene, isQuestion);
+
+/** Whether `scene` may run for another time than it was measured: by an answer, or by chance. */
+export const sceneVaries = (p: Production, scene: SceneId): boolean =>
+  sceneAsks(p, scene) || (hasChances(p) && sceneRuns(p, scene, isChance));
 
 /** The production as a film of kind `filmKind`. A pure change: its blocks stay as they are. */
 export const withFilmKind = (p: Production, filmKind: FilmKind): Production => ({

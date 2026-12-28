@@ -35,7 +35,7 @@ A production has one program. Each scene is one `type` extending `Scene`, whose 
 | Kind | Fields | Notes |
 |---|---|---|
 | `type` | `name`, `extends`, `fields`, `methods`, `listeners` | `extends` is a type reference |
-| `field` | `name`, `type`, `initial` | `initial` is an expression, or `null` for a scene object, whose start is in the scene's set-up (`SceneObjectSetup`) |
+| `field` | `name`, `type`, `initial` | `initial` is an expression, or `null` for a scene object, whose start is in the scene's set-up (`SceneObjectSetup`). A variable may have `shown`: the words the viewer sees beside its value as an interactive film plays (spec 22, section 2.1). Left out when it isn't shown |
 | `method` | `name`, `returns`, `params`, `body` | `returns` is a type reference (a function) or `null` (a procedure) |
 | `parameter` | `name`, `type`, `default` | Belongs to a method or a listener. `default` is an expression or `null` |
 | `listener` | `event`, `args`, `details`, `params`, `body` | `event` is an event kind from the Story API. `args` holds what the event needs (`seconds`, `setA`), `details` its optional settings (`multipleEventPolicy`, `setOfVisuals`). `params` are the values the event gives its handler (`02-story-api.md` section 6) |
@@ -123,7 +123,7 @@ The schema is `PROGRAM_SCHEMA` in `packages/ast/src/schema.ts` (JSON Schema 2020
    - a call to a user method has an argument for every parameter with no default, none for a parameter the method doesn't have, and no details, which only the Story API has;
    - a `functionCall` to a user method calls a function, not a procedure;
    - a method's `parameter` may have a `default`; a listener's may not, since the event supplies it;
-   - a `field` with no starting value, which is a scene object, has no `ai` (section 4.7).
+   - a `field` with no starting value, which is a scene object, has no `ai` (section 4.7) and no `shown`.
 
 **Why not Ajv in the app.** Ajv compiles a schema by generating code, which a strict content security policy forbids, and `ast` has no dependencies. `validateSchema` is a small interpreter of the keywords `PROGRAM_SCHEMA` uses. The tests run Ajv over the same schema and generated programs, so the schema stays a real one and the two agree.
 
@@ -156,6 +156,7 @@ Edit operations are the only way to change a program. They are plain JSON, so th
 | `setEnabled` | `node`, `enabled` | Switches a statement off or on. Added to the workplan's six: it changes the saved program (`toggleEnabled`, WP7.6) | `setEnabled` |
 | `setComment` | `node`, `text` | Changes a comment's text. Added for the same reason | `setComment` |
 | `setAi` | `node`, `ai` | Marks a statement, `method`, `listener` or scene variable as made with AI (`made`), or changed since (`changed`), or takes the mark off (`null`). The sessions add these themselves after a change (section 4.7) | `setAi` |
+| `setShown` | `node`, `words` | Shows a scene or film variable to the viewer with these words, or stops showing it (`null`). A rename leaves the words alone. Which types can be shown, and that the words aren't blank, are the Story API's check | `setShown` |
 | `retype` | `node`, `type` | Gives a `field` another type: a character's objects becoming the learner's class for its model, so it can be taught moves (decision 0074, 21 Nov; S6, reviewed by S1 for S2). The type must be one the program has; whether every use still fits is the Story API's check, which every session runs after each edit | `retype` |
 
 `index` may equal the list's length, to add at the end. Moving declarations isn't offered: nothing depends on their order.
@@ -229,7 +230,7 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 | A statement | Yes, each one | Its target, values, details and operators, at any depth; a note's words; the name and type of a variable or loop item it makes |
 | A `method` (procedures, functions and class moves alike) | Yes | Its name, its inputs, what it returns |
 | A `listener` | Yes | Its event's values and details, such as the key |
-| A `field` that is a scene variable (`initial` isn't `null`) | Yes | Its name, type and starting value |
+| A `field` that is a scene variable (`initial` isn't `null`) | Yes | Its name, type, starting value and the words shown |
 | A `field` that is a scene object, a `type`, a `parameter`, a loop item, a value | No: refused (below) | An input counts as its method's content, and a value as its statement's |
 | A scene's script method (`myFirstMethod`) | Never set | Every scene has one, whoever makes the film. What's in it is marked |
 

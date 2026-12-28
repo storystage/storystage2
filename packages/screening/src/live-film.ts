@@ -48,14 +48,21 @@ export class LiveFilm {
   private ran: { readonly node: NodeId; readonly at: Micros }[] = [];
   private ownEnd: Micros | null = null;
   private sounded = 0;
-  /** The viewer has clicked or pressed a key in this scene, so it may not be as it was measured. */
-  touched = false;
+  /** Its chances aren't the measured film's. */
+  private readonly chances: boolean;
+  /**
+   * This scene may not be as it was measured: the viewer has clicked, pressed a key or answered, or
+   * the film's chances are new.
+   */
+  touched: boolean;
   /** Every line and sound since the run began, on the live clock, cut where its scene ended. */
   lines: readonly MeasuredLine[] = [];
   sounds: readonly LiveSound[] = [];
 
   /** A run from `segment`'s start, on a clock that says the bar's time there. */
-  constructor(production: Production, all: readonly Segment[], segment: Segment) {
+  constructor(production: Production, all: readonly Segment[], segment: Segment, chances = false) {
+    this.chances = chances;
+    this.touched = chances;
     this.production = production;
     this.all = all;
     this.offset = segment.start;
@@ -142,7 +149,7 @@ export class LiveFilm {
     this.sounds = cut(this.sounds);
     this.ran = [];
     this.ownEnd = null;
-    this.touched = false;
+    this.touched = this.chances;
     // The next time the film plays it, or its first: a click can go back.
     const from = before.segment ? this.all.indexOf(before.segment) : -1;
     const segment =
