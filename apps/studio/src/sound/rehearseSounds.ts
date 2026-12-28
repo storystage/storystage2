@@ -5,7 +5,13 @@
  * a player that reads the film's sounds and the scenes' lengths from their last whole Rehearse.
  */
 import type { NodeId } from '@storystage/ast';
-import type { Production, SceneId, SoundClip, SoundMix } from '@storystage/production';
+import {
+  sceneAsks,
+  type Production,
+  type SceneId,
+  type SoundClip,
+  type SoundMix,
+} from '@storystage/production';
 import {
   createSoundOut,
   LiveSounds,
@@ -90,10 +96,13 @@ export function lengthsOf(p: Production, timings: RunTimings) {
     /** As the Sound view draws it, so a cue carried from it is heard as it's drawn. */
     lengthOf: (scene: SceneId): number =>
       timingOf(timings, p, scene)?.timing.length ?? sceneSeconds(p, scene),
-    /** A run of the code as it is now: a cue fades out by then. `null` for none. */
+    /**
+     * A run of the code as it is now: a cue fades out by then. `null` for none, or where the next
+     * run's answers may make it another length.
+     */
     runLength: (scene: SceneId): number | null => {
       const kept = timingOf(timings, p, scene);
-      return kept && !kept.changed ? kept.timing.length : null;
+      return kept && !kept.changed && !sceneAsks(p, scene) ? kept.timing.length : null;
     },
   };
 }

@@ -14,6 +14,8 @@ export const ERROR_WORDS: Readonly<Record<Exclude<RuntimeErrorCode, 'stage'>, st
   time_slice:
     'Too much is happening at the same moment, so StoryStage stopped it. Let some of it take time.',
   bad_value: 'This block got something it can’t use. Check what you’ve put in its spaces.',
+  bad_choices:
+    'This question needs at least one choice, and every choice needs some words. Check its list.',
   not_built: 'StoryStage can’t do this block yet. Take it out, or put something else in its place.',
   protocol: 'Something went wrong inside StoryStage. Press Play to try again.',
   internal: 'Something went wrong inside StoryStage. Press Play to try again.',

@@ -11,12 +11,14 @@ import {
   LiveClock,
   Playback,
   fastForward,
+  type AskedQuestion,
   type Missing,
   type PlaybackEvent,
   type RuntimeWorker,
   type ShelfLength,
 } from '@storystage/playback';
 import { waitsForViewer, type Production, type SceneId } from '@storystage/production';
+import type { Answer } from '@storystage/runtime';
 import type { LiveSounds } from '@storystage/sound';
 import type { Stage } from '@storystage/stage';
 import type { PlayedScene } from '../lengths/sceneLengths.ts';
@@ -40,6 +42,11 @@ export interface RehearsalState {
   readonly error: { readonly node: NodeId | null; readonly words: string } | null;
   /** The run reached a block that goes to another scene: that scene's heading. */
   readonly next: string | null;
+  /**
+   * What the scene asks the viewer now (spec 22, section 7). The run is held there, still
+   * `playing`, until `answer`.
+   */
+  readonly question: AskedQuestion | null;
   /** What the scene names that this device couldn't find: shown as stand-ins. */
   readonly missing: readonly Missing[];
   /** "Rehearse to here" went to a block that never ran. */
@@ -82,6 +89,7 @@ export const IDLE: RehearsalState = {
   running: [],
   error: null,
   next: null,
+  question: null,
   missing: [],
   notReached: false,
   ran: new Set(),
@@ -207,9 +215,23 @@ export class Rehearsal {
     this.options.wake?.();
     const run = await this.begin();
     if (run === null) return;
+    this.go();
+    this.set({ status: 'playing' });
+  }
+
+  /** The clock and what's heard go on from the picture, unless a question holds them. */
+  private go(): void {
+    if (this.current.question) return;
     this.clock.play();
     this.playSounds();
-    this.set({ status: 'playing' });
+  }
+
+  /**
+   * The learner's answer to the question with this `id`, and the run goes on, or will on Play.
+   * `false`, and it goes on asking, if the answer doesn't fit or that isn't what's asked now.
+   */
+  answer(id: number, value: Answer): boolean {
+    return this.playback?.answer(id, value) ?? false;
   }
 
   /**
@@ -254,22 +276,22 @@ export class Rehearsal {
     if (this.current.status !== 'paused') return;
     // Safari may have suspended the audio since (a call, Siri): Play is the next press.
     this.options.wake?.();
-    this.clock.play();
     if (this.playback) this.playback.paused = false;
-    this.playSounds();
+    this.go();
     this.set({ status: 'playing', notReached: false });
   }
 
   setSpeed(speed: number): void {
     this.clock.setSpeed(speed);
     // Music and sounds keep pace with the picture (the owner's choice, 27 Nov); paused, from Play.
-    if (this.current.status === 'playing') this.playSounds();
+    if (this.current.status === 'playing' && !this.current.question) this.playSounds();
     this.set({ speed });
   }
 
   /** Moves the picture on: call it every frame. Does nothing unless a run is playing. */
   async tick(): Promise<void> {
     if (this.current.status !== 'playing' || this.busy || !this.playback) return;
+    if (this.current.question) return;
     this.busy = true;
     const run = this.run;
     try {
@@ -453,6 +475,7 @@ export class Rehearsal {
     this.run++;
     this.busy = false;
     this.clock.pause();
+    if (this.current.question) this.set({ question: null });
   }
 
   private event(event: PlaybackEvent): void {
@@ -503,6 +526,15 @@ export class Rehearsal {
         break;
       case 'next':
         this.set({ next: event.heading, reachedEnd: true });
+        break;
+      case 'question':
+        this.set({ question: event.question });
+        if (event.question) {
+          this.clock.pause();
+          this.clock.setTime(event.at);
+          this.options.speaker?.stop();
+          this.sounds?.pause();
+        } else if (this.current.status === 'playing') this.go();
         break;
       case 'missing':
         this.set({ missing: event.missing });

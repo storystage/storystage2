@@ -24,9 +24,10 @@ import type {
   StageQueryResult,
   Watch,
 } from '@storystage/story-api';
+import type { Answer, Question } from './questions.ts';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 5;
+export const RUNTIME_PROTOCOL = 6;
 
 export type RunMode =
   /**
@@ -85,7 +86,15 @@ export type ToRuntime =
       readonly type: 'answer';
       readonly id: number;
       readonly result: StageQueryResult | { readonly kind: 'error'; readonly code: StageErrorCode };
-    };
+    }
+  /**
+   * Whether somebody can answer the program's questions from now on, whatever is loaded: until this
+   * says so, nobody can, and each gets its empty answer. With `from`, nobody can until that block
+   * starts, which is how Rehearse to here stops at a question and passes the ones before it.
+   */
+  | { readonly type: 'viewer'; readonly there: boolean; readonly from?: NodeId }
+  /** The viewer's answer to the `question` with the same `id`. One that doesn't fit is ignored. */
+  | { readonly type: 'reply'; readonly id: number; readonly value: Answer };
 
 /** Worker to main thread. */
 export type FromRuntime =
@@ -107,6 +116,18 @@ export type FromRuntime =
     }
   /** A function needs the scene; the worker waits for `answer` with the same `id`. */
   | { readonly type: 'ask'; readonly id: number; readonly query: StageQuery }
+  /**
+   * The program asks the viewer something at scene time `at`, and nothing more runs until `reply`,
+   * so don't send `advance`: everything before that moment has been sent. The page plays up to it,
+   * and holds the scene's clock there until there's an answer (spec 18, section 3.2).
+   */
+  | {
+      readonly type: 'question';
+      readonly id: number;
+      readonly question: Question;
+      readonly node: NodeId;
+      readonly at: Micros;
+    }
   /** The blocks running now, for highlighting during Rehearse (WP7.9). Sent when it changes. */
   | { readonly type: 'highlight'; readonly running: readonly NodeId[]; readonly at: Micros }
   /**
@@ -127,7 +148,8 @@ export type FromRuntime =
   | { readonly type: 'variables'; readonly changes: readonly VariableChange[] }
   | { readonly type: 'error'; readonly error: RuntimeError }
   /**
-   * The entry method has finished. Event handlers can still run until `stop`. `at` is the end of
+   * The entry method has finished, or waits for good for an answer nobody can give, with all it
+   * started finished or waiting so too. Event handlers can still run until `stop`. `at` is the end of
    * the step it finished in, which the scene's ending goes by; `done` is the exact moment, for how
    * long the scene is (0097), so that doesn't depend on the picture rate.
    */
@@ -172,6 +194,7 @@ export const RUNTIME_ERROR_CODES = [
   'time_slice',
   'stage',
   'bad_value',
+  'bad_choices',
   'protocol',
   'not_built',
   'internal',
@@ -199,12 +222,15 @@ const TO_TYPES = new Set<string>([
   'stop',
   'event',
   'answer',
+  'viewer',
+  'reply',
 ]);
 const FROM_TYPES = new Set<string>([
   'ready',
   'loaded',
   'commands',
   'ask',
+  'question',
   'highlight',
   'ran',
   'variables',

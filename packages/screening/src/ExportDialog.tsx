@@ -10,7 +10,7 @@ import {
   type Resolution,
 } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
-import { plannedLength, type Production } from '@storystage/production';
+import { plannedLength, sceneAsks, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
 import { useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
@@ -199,6 +199,13 @@ export function ExportDialog(props: ExportDialogProps) {
             </NeutralNote>
           );
         })}
+        {[...new Set(order)]
+          .filter((scene) => sceneAsks(p, scene))
+          .map((scene) => (
+            <NeutralNote key={`asks ${scene}`}>
+              {words.t('export.asks', { n: order.indexOf(scene) + 1 })}
+            </NeutralNote>
+          ))}
         {cutAt >= 0 && (
           <NeutralNote>
             {words.t(cutAt < order.length - 1 ? 'export.tooLongMissing' : 'export.tooLong', {

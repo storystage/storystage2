@@ -11,6 +11,7 @@
 import { filmValues, type FilmValues, type NodeId } from '@storystage/ast';
 import {
   ProductionPlayer,
+  isInteractive,
   playedProgram,
   type PlayerAction,
   type Production,
@@ -19,8 +20,11 @@ import {
 } from '@storystage/production';
 import {
   RUNTIME_PROTOCOL,
+  fitsQuestion,
+  type Answer,
   type FromRuntime,
   type Port,
+  type Question,
   type RuntimeError,
   type ToRuntime,
   type VariableChange,
@@ -38,6 +42,13 @@ import {
   type StageCommand,
   type StageEvent,
 } from '@storystage/story-api';
+
+/** A question the film is asking now. `id` is new each time, even for the same block asked again. */
+export interface AskedQuestion extends Question {
+  readonly id: number;
+  /** The block that asks it. */
+  readonly node: NodeId;
+}
 
 /** What happens while playing. Subscribe with `on`. Times are the film's. */
 export type PlaybackEvent =
@@ -79,6 +90,16 @@ export type PlaybackEvent =
    * waiting for it.
    */
   | { readonly kind: 'viewer'; readonly scene: SceneId; readonly at: Micros }
+  /**
+   * The picture has come to a question at `at`, and stays there until `answer`: hold the clock at `at`,
+   * and what's heard with it. `null` once it's answered, or gone with its scene.
+   */
+  | {
+      readonly kind: 'question';
+      readonly scene: SceneId;
+      readonly question: AskedQuestion | null;
+      readonly at: Micros;
+    }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
       readonly kind: 'crossfade';
@@ -136,8 +157,9 @@ export interface PlaybackOptions {
    */
   readonly viewerWait?: Micros;
   /**
-   * Someone is watching who can move the things its program lets them (spec 23): Rehearse, the
-   * Screening room. Unset, nothing can be moved, as in an export or a check.
+   * Someone is watching, who can answer the film's questions (spec 22, section 7) and move the things
+   * its program lets them (spec 23): Rehearse, the Screening room. Unset, nothing can be moved and
+   * each question gets its empty answer, as in an export or a check.
    */
   readonly viewer?: boolean;
   /** With `viewerWait`: clicks are played in, so a scene isn't held to its length. */
@@ -181,6 +203,11 @@ export class Playback {
   private filmAtStart: FilmValues;
   private filmChanges: VariableChange[] = [];
   private waiting: Waiting | null = null;
+  /** The question the worker has stopped at, on the scene's clock; `open` once the picture is there. */
+  private asked: { readonly question: AskedQuestion; readonly at: Micros; open: boolean } | null =
+    null;
+  /** While running ahead with nobody there: up to when, if that's a time (`alone`). */
+  private aloneTo: Micros | null = null;
   /**
    * Whether the scene's code is still running in the worker. A stop, a scene change or an
    * error ends it, and a stopped run never answers `advance`, so the picture carries on alone
@@ -224,7 +251,8 @@ export class Playback {
 
   /** Whether the viewer can move things now. The stage keeps the last answer, a load included. */
   private allowMoves(): void {
-    const playing = this.scene !== null && !this.over && !this.isPaused;
+    const playing =
+      this.scene !== null && !this.over && !this.isPaused && this.asked?.open !== true;
     this.options.stage.viewer.allow(this.options.viewer === true && playing);
   }
 
@@ -253,8 +281,62 @@ export class Playback {
     return values;
   }
 
+  /** The question on the screen, if there is one. */
+  question(): AskedQuestion | null {
+    return this.asked?.open ? this.asked.question : null;
+  }
+
+  /** The film time play is held at by a question, or `null`. */
+  heldAt(): Micros | null {
+    return this.asked?.open ? this.sceneStart + this.asked.at : null;
+  }
+
+  /**
+   * The viewer's answer. Play goes on from `heldAt` at the next `frame`. `false`, and nothing changes,
+   * if that question isn't being asked now or the answer doesn't fit it.
+   */
+  answer(id: number, value: Answer): boolean {
+    const { asked, scene } = this;
+    if (this.over || scene === null || !asked?.open || asked.question.id !== id) return false;
+    if (!fitsQuestion(asked.question, value)) return false;
+    this.options.port.post({ type: 'reply', id, value });
+    this.emit({ kind: 'viewer', scene, at: this.sceneStart + asked.at });
+    this.noQuestion();
+    return true;
+  }
+
+  /** The question is answered, or its scene or the film is over. */
+  private noQuestion(): void {
+    const { asked, scene } = this;
+    this.asked = null;
+    if (!asked?.open || scene === null) return;
+    this.allowMoves();
+    this.emit({ kind: 'question', scene, question: null, at: this.sceneStart + asked.at });
+  }
+
+  /**
+   * Running ahead without drawing (`fastForward`): nobody can answer up to film time `to`, or until
+   * block `to.node` starts, so each question on the way gets its empty answer. `null` when that's
+   * over. A film nobody is watching is always so.
+   */
+  alone(to: Micros | { readonly node: NodeId } | null): void {
+    if (!this.asks) return;
+    this.aloneTo = typeof to === 'number' ? to : null;
+    this.options.port.post(
+      to === null
+        ? { type: 'viewer', there: true }
+        : { type: 'viewer', there: false, ...(typeof to === 'number' ? {} : { from: to.node }) },
+    );
+  }
+
+  /** Whether anybody can answer the film's questions. */
+  private get asks(): boolean {
+    return this.options.viewer === true && isInteractive(this.options.production);
+  }
+
   /** Loads the first scene, at film time 0. */
   async start(): Promise<void> {
+    if (this.asks) this.options.port.post({ type: 'viewer', there: true });
     await this.perform(this.player.start());
   }
 
@@ -262,29 +344,56 @@ export class Playback {
    * Moves the film to time `t`: runs the runtime to the scene's time plus the lookahead, then
    * the stage to the scene's time, then lets the player act. Call it every frame live, or once
    * per frame when exporting. If a scene ends here, the next one starts at `t` and is drawn too.
+   * At a question, the picture stops there however late `t` is (`heldAt`).
    */
   async frame(t: Micros): Promise<void> {
     this.film = t;
     for (let loads = 0; loads < 8 && !this.over && this.scene !== null; loads++) {
-      const sceneTime = Math.max(0, t - this.sceneStart);
-      if (this.running) {
-        const until = sceneTime + this.lookahead;
+      let sceneTime = Math.max(0, t - this.sceneStart);
+      // Past a question the worker runs nothing, and says nothing, until there's an answer.
+      if (this.running && !this.asked) {
+        let until = sceneTime + this.lookahead;
+        // Somebody will be there after that, so a question then is theirs.
+        if (this.aloneTo !== null)
+          until = Math.min(until, Math.max(sceneTime, this.aloneTo - this.sceneStart));
         await this.advance(Math.min(until, this.player.runsTo() ?? until));
       }
       if (this.over) return;
+      if (this.asked && this.asked.at < sceneTime) {
+        sceneTime = this.asked.at;
+        this.film = this.sceneStart + sceneTime;
+      }
       this.options.stage.seek(sceneTime);
       const before = this.scene;
       const startedAt = this.sceneStart;
       await this.perform(this.player.now(sceneTime));
       // A new scene started at `t`: draw its first moment in this frame as well.
-      if (this.scene === before && this.sceneStart === startedAt) return;
+      if (this.scene === before && this.sceneStart === startedAt) {
+        this.openQuestion(sceneTime);
+        return;
+      }
     }
+  }
+
+  /** The picture is at `sceneTime`: a question there is asked now. */
+  private openQuestion(sceneTime: Micros): void {
+    const { asked, scene } = this;
+    if (!asked || asked.open || scene === null || this.over || sceneTime < asked.at) return;
+    asked.open = true;
+    this.allowMoves();
+    this.emit({
+      kind: 'question',
+      scene,
+      question: asked.question,
+      at: this.sceneStart + asked.at,
+    });
   }
 
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
-    if (this.paused && (event.kind === 'click' || event.kind === 'key')) return;
+    const held = this.paused || this.asked?.open === true;
+    if (held && (event.kind === 'click' || event.kind === 'key')) return;
     // The program hears only what something is dropped on, never that it's being moved (spec 23).
     if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
     if (VIEWER_ACTS.includes(event.kind))
@@ -297,6 +406,7 @@ export class Playback {
    */
   async stop(): Promise<void> {
     if (this.over) return;
+    this.noQuestion();
     this.over = true;
     this.running = false;
     this.allowMoves();
@@ -317,6 +427,7 @@ export class Playback {
   dispose(): void {
     for (const stop of this.stopListening.splice(0)) stop();
     this.listeners.clear();
+    this.asked = null;
     if (!this.over) {
       this.over = true;
       this.allowMoves();
@@ -327,6 +438,7 @@ export class Playback {
 
   /** Play is over: says so once, whichever way it ended. */
   private finish(stopped: boolean): void {
+    this.noQuestion();
     this.over = true;
     if (this.saidEnded) return;
     this.saidEnded = true;
@@ -372,8 +484,14 @@ export class Playback {
         if (this.waiting && message.until >= this.waiting.until) this.release();
         break;
       case 'ask':
-        this.answer(message);
+        this.tellStage(message);
         break;
+      case 'question': {
+        const { id, node, at, question } = message;
+        this.asked = { question: { ...question, id, node }, at, open: false };
+        this.release();
+        break;
+      }
       case 'variables':
         this.filmChanges.push(...message.changes);
         break;
@@ -468,7 +586,7 @@ export class Playback {
     return there.length === 1 ? there[0]!.node : null;
   }
 
-  private answer(message: FromRuntime & { type: 'ask' }): void {
+  private tellStage(message: FromRuntime & { type: 'ask' }): void {
     let reply: ToRuntime;
     try {
       reply = { type: 'answer', id: message.id, result: this.options.stage.answer(message.query) };
@@ -514,6 +632,7 @@ export class Playback {
           });
           break;
         case 'stop':
+          this.noQuestion();
           this.running = false;
           this.options.port.post({ type: 'stop' });
           this.release();
@@ -537,6 +656,7 @@ export class Playback {
   private async load(action: PlayerAction & { kind: 'load' }): Promise<void> {
     const { stage, port, production } = this.options;
     this.awaitingLoaded = true;
+    this.noQuestion();
     const fade = action.transition?.kind === 'crossfade' ? action.transition.duration : null;
     try {
       await stage.load(action.setup, fade === null ? undefined : { crossfade: fade });

@@ -1,5 +1,6 @@
 import type { Timeline } from '@storystage/playback';
-import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import { nodeId, type Statement } from '@storystage/ast';
+import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
 import { micros } from '@storystage/story-api';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -196,6 +197,34 @@ describe('ExportDialog', () => {
         /Scene 2 waits for a click or a key.*ends 5 seconds after its blocks finish/,
       ),
     ).toBeTruthy();
+  });
+
+  it('says first which scene asks the viewer something, in an interactive film', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const [main, ...others] = first!.methods;
+    const ask: Statement = {
+      id: nodeId('askvar'),
+      kind: 'local',
+      name: 'answer',
+      type: { kind: 'story', name: 'Text' },
+      value: {
+        id: nodeId('askfun'),
+        kind: 'functionCall',
+        target: { id: nodeId('askself'), kind: 'this' },
+        callee: { kind: 'story', name: 'getStringFromUser' },
+        args: { message: { id: nodeId('askmsg'), kind: 'text', value: 'Who?' } },
+        details: {},
+      },
+    };
+    const types = [{ ...first!, methods: [{ ...main!, body: [ask] }, ...others] }, ...rest];
+    const film = { ...p, program: { ...p.program, types } };
+    setup({ production: withFilmKind(film, 'interactive') });
+    expect(screen.getAllByText(/asks the viewer a question/)).toHaveLength(1);
+    expect(screen.getByText(/^Scene 1 asks.*as if the answer was no, 0 or nothing/)).toBeTruthy();
+    cleanup();
+    setup({ production: withFilmKind(film, 'linear') });
+    expect(screen.queryByText(/asks the viewer a question/)).toBeNull();
   });
 
   it('says first which scene the film stops in, where it reaches the limit (#1293)', () => {
