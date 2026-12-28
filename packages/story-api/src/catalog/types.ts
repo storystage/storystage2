@@ -309,10 +309,10 @@ export interface EventDef {
   /** What the handler receives. */
   readonly gives: readonly EventValue[];
   readonly details: readonly string[];
+  /** What a detail left out means here, where it isn't what `DETAILS` says (`eventDefault`). */
+  readonly defaults?: Readonly<Record<string, string>>;
   /** The keys its `keys` detail takes, when not every `Key` (spec 02, section 6a, rule 2). */
   readonly keys?: readonly string[];
-  /** What one of its details is when it isn't given, where that isn't the detail's own default. */
-  readonly defaults?: Readonly<Record<string, string>>;
   /** The stage event that fires it, or what the contract doesn't have yet. */
   readonly from: StageEvent['kind'] | 'runtime' | `needs:${string}`;
   /** It does what it says by itself: blocks inside it never run, so none can be put there. */

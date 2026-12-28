@@ -319,7 +319,7 @@ Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bon
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | move {object} with the arrow keys |
 | `letViewerMove` | `objects: Model[]` | — | — | let the viewer move {objects} |
-| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` | when {objects} is dropped on {onto} |
+| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | every {seconds} seconds |
 | `collisionStart` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | when {setA} touches {setB} |
 | `collisionEnd` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | when {setA} stops touching {setB} |
@@ -329,7 +329,7 @@ Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bon
 | `viewExit` | `set: Model[]` | `model: Model` | `multipleEventPolicy` | when {set} leaves shot |
 <!-- /reference:events -->
 
-A handler receives what the event gives by name, rather than an event object. `timer` always has a number of seconds. `multipleEventPolicy` says what happens if the event fires again while its handler is running; the default is to ignore it, or for `droppedOn`, to run it again afterwards.
+A handler receives what the event gives by name, rather than an event object. `timer` always has a number of seconds. `multipleEventPolicy` says what happens if the event fires again while its handler is running; the default is to ignore it.
 
 ## 8. Programs
 

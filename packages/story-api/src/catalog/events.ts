@@ -123,7 +123,7 @@ export const EVENTS: readonly EventDef[] = [
       { name: 'target', type: 'Model', alice: [] },
     ],
     details: POLICY,
-    // Things may be dropped faster than the blocks run, and each drop counts (S1, 28 Dec 2026).
+    // Nothing dropped while the last one's blocks run is lost (S1, 28 Dec 2026; spec 23, section 9).
     defaults: { multipleEventPolicy: 'enqueue' },
     from: 'dropped',
     alice: [],
