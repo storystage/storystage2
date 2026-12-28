@@ -333,3 +333,51 @@ test('an Alice world opens as a new film, with what didn’t come across', async
   await page.getByRole('menuitem', { name: 'My films' }).click();
   await expect(page.getByRole('row', { name: /small/ })).toBeVisible();
 });
+
+test('a film whose record is damaged can be looked at, and kept as a new film', async ({
+  page,
+}) => {
+  await startWithClass(page, ['Sam']);
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('The Lost Kite');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  // The record cut off part-way, as a failing disk leaves it (issue 1496).
+  await page.goto('/?example');
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const pupils = await (await root.getDirectoryHandle('classes')).getDirectoryHandle('pupils');
+    const sam = await pupils.getDirectoryHandle('sam');
+    for await (const key of (sam as unknown as { keys(): AsyncIterable<string> }).keys()) {
+      const film = await sam.getDirectoryHandle(key);
+      const writable = await (await film.getFileHandle('meta.json')).createWritable();
+      await writable.write('{"layout":1,"na');
+      await writable.close();
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await expect(page.getByRole('heading', { name: 'Sam’s films' })).toBeVisible();
+  await page.getByRole('row', { name: 'A film StoryStage can’t open' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'StoryStage can’t open this film' }),
+  ).toBeFocused();
+  expect(await seriousIssues(page)).toEqual([]);
+
+  await page
+    .getByRole('button', { name: /^Look at the version saved/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: 'The Lost Kite' })).toBeFocused();
+  await expect(page.getByText(/goes to the bin/)).toBeInViewport();
+  expect(await seriousIssues(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Keep this version' }).click();
+  await expect(page.getByRole('button', { name: 'Film: The Lost Kite · Sam' })).toBeVisible();
+  await expect(page.getByText(/^This is your new film/)).toBeVisible();
+
+  // Next time it's an ordinary film, and the damaged one isn't there.
+  await page.reload();
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await expect(page.getByRole('row')).toHaveCount(2);
+  await page.getByRole('row', { name: /The Lost Kite/ }).click();
+  await expect(page.getByRole('button', { name: 'Film: The Lost Kite · Sam' })).toBeVisible();
+});

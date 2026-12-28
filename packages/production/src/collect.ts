@@ -30,6 +30,13 @@ export interface CollectFolder extends SaveFolder {
 /** Why a film can't be opened: the host's `UnreadState`. */
 export type UnopenedState = 'damaged' | 'held' | 'newer';
 
+/** The host's codes for a listed film that can't be read, and what that makes it. */
+const LEFT: Readonly<Record<string, UnopenedState | undefined>> = {
+  locked: 'held',
+  not_found: 'damaged',
+  unreadable: 'damaged',
+};
+
 /** The class, as Collect and Hand back need it. The host's `ClassFolders` fits. */
 export interface CollectClass {
   pupils(): Promise<readonly { readonly id: string; readonly name: string }[]>;
@@ -119,8 +126,18 @@ export async function collectClass(
       for (const film of films) unread.delete(film.key);
       for (const state of unread.values()) unopened.push({ pupil: owner, state });
       for (const { key, name } of films) {
+        let bytes: Uint8Array;
+        try {
+          bytes = await readWholeFilm(pupil, key);
+        } catch (error) {
+          // Listed, but its film can't be read: left behind, and the rest are still collected.
+          const state = LEFT[(error as { code?: unknown } | null)?.code as string];
+          if (!state) throw error;
+          unopened.push({ pupil: owner, state });
+          continue;
+        }
         const file = unique(plainName(name, 'My film'), taken, EXTENSION);
-        files.push({ folder, file, bytes: await readWholeFilm(pupil, key) });
+        files.push({ folder, file, bytes });
       }
     }
     return { ok: true, count: await picker.collect(files), unopened, unchecked };

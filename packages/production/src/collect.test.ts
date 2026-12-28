@@ -216,6 +216,48 @@ describe('collectClass', () => {
     });
   });
 
+  // Issue 1496, step 2: one film that couldn't be read stopped the whole class's.
+  it.each([
+    ['locked', 'held'],
+    ['unreadable', 'damaged'],
+    ['not_found', 'damaged'],
+  ] as const)(
+    'leaves a listed film whose reading is %s, and collects the rest',
+    async (code, state) => {
+      const { classes } = fakeClass([
+        { id: 'a', name: 'Amara', films: ['The Ice', 'Space'] },
+        { id: 'b', name: 'Kai', films: ['Kite'] },
+      ]);
+      const wrapped = (code: string): CollectClass => ({
+        ...classes,
+        async folder(id) {
+          const folder = await classes.folder(id);
+          const [first] = await folder.list();
+          return {
+            ...folder,
+            read: (key) =>
+              id === 'a' && key === first!.key
+                ? Promise.reject(Object.assign(new Error(code), { code }))
+                : folder.read(key),
+          };
+        },
+      });
+      const { picker, collected } = fakePicker();
+      expect(await collectClass(wrapped(code), picker)).toEqual({
+        ok: true,
+        count: 2,
+        unopened: [{ pupil: 'Amara', state }],
+        unchecked: false,
+      });
+      expect(collected.map((f) => f.folder)).toEqual(['Amara', 'Kai']);
+      // Anything else still stops it, as nothing says what went wrong.
+      expect(await collectClass(wrapped('internal'), picker)).toEqual({
+        ok: false,
+        code: 'internal',
+      });
+    },
+  );
+
   it("gives the host's error code back", async () => {
     const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['x'] }]);
     const picker: CollectPicker = {

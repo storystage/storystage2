@@ -7,6 +7,7 @@ import {
   type ProductionInfo,
   type Pupil,
   type PupilFolder,
+  type UnreadProduction,
 } from '@storystage/host';
 import {
   ProductionSaver,
@@ -33,6 +34,7 @@ import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/alice
 import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
+import { UnopenedFilm } from './lesson/UnopenedFilm.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
 import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
@@ -66,6 +68,7 @@ import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
 import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
+import { lookForFilms, type Unopened } from './settings/unopened.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
 import { Shell, type Overlay } from './shell/Shell.tsx';
@@ -92,7 +95,12 @@ type Phase =
   | { readonly kind: 'starting' }
   | { readonly kind: 'names'; readonly pupils: readonly Pupil[]; readonly problem?: string }
   | { readonly kind: 'unavailable'; readonly message: string }
-  | { readonly kind: 'films'; readonly films: readonly ProductionInfo[] }
+  | {
+      readonly kind: 'films';
+      readonly films: readonly ProductionInfo[];
+      readonly unopened: Unopened;
+    }
+  | { readonly kind: 'unopened'; readonly film: UnreadProduction }
   | {
       readonly kind: 'problem';
       readonly key: string;
@@ -536,11 +544,17 @@ export function App({
     await opened(into, result, null, true);
   };
 
+  /** A folder's films, with those StoryStage can't open (issue 1496). */
+  const listFilms = (into: PupilFolder) =>
+    lookForFilms(
+      () => into.unread(),
+      () => into.list(),
+    );
   const showFilms = async (into: PupilFolder) => {
     setFolder(into);
-    const films = await into.list();
-    if (films.length === 0) newFilm(into);
-    else setPhase({ kind: 'films', films });
+    const found = await listFilms(into);
+    if (found.films.length === 0 && found.unopened?.length === 0) newFilm(into);
+    else setPhase({ kind: 'films', ...found });
   };
 
   const backToNames = async () => {
@@ -773,7 +787,9 @@ export function App({
             <FilmList
               pupilName={folder.pupil.name || null}
               films={phase.films}
+              unopened={phase.unopened}
               onNew={() => askNewFilm(folder)}
+              onUnopened={(film) => setPhase({ kind: 'unopened', film })}
               onOpen={(key) =>
                 void openFromFolder(folder, key).then((r) =>
                   opened(folder, unavailableAsBroken(r), key),
@@ -794,7 +810,7 @@ export function App({
                       await folder.remove(key);
                       // The film just left, saved as it was, is closed too: nothing saves it back.
                       if (film?.saver.key === key) setFilm(null);
-                      setPhase({ kind: 'films', films: await folder.list() });
+                      setPhase({ kind: 'films', ...(await listFilms(folder)) });
                     }
               }
             >
@@ -806,6 +822,20 @@ export function App({
                 />
               )}
             </FilmList>
+          )}
+          {phase.kind === 'unopened' && folder && (
+            <UnopenedFilm
+              folder={folder}
+              film={phase.film}
+              onKept={({ production, files }, { saver }, message) =>
+                begin(production, saver, files, null, message)
+              }
+              onBack={() =>
+                void showFilms(folder).catch((error: unknown) =>
+                  setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                )
+              }
+            />
           )}
           {phase.kind === 'problem' && folder && (
             <OpenProblem

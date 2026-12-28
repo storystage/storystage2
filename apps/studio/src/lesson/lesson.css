@@ -73,6 +73,21 @@
   max-width: 60ch;
   text-align: center;
 }
+.ls-title:focus {
+  outline: none;
+}
+/* A version of a film StoryStage can't open: its scenes, and what to do with it. */
+.ls-scenes {
+  margin: 0;
+  padding-inline-start: 1.6em;
+  font-size: calc(16px * var(--ss-text-size, 1));
+}
+.ls-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
 .ls-backups {
   display: flex;
   flex-direction: column;
@@ -122,6 +137,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* What it says is all there is to know it by, so it's never cut short. */
+.ls-film[data-unopened] .ls-film-name {
+  white-space: normal;
 }
 .ls-film-when {
   flex-basis: 100%;
