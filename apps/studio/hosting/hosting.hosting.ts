@@ -139,7 +139,8 @@ test('the AAC encoder starts in the page, under its security policy (11.5, 0094)
 /**
  * A film's and a class's own models, under the policy. The browser tests run without it, and in
  * the released 0.1.3 it stopped every one of these (S4, 28 Dec 2026): the import worker made code
- * from text, and the stage reads a model from the page's own memory, at a `blob:` address.
+ * from text, and the stage read a model from the page's own memory at a `blob:` address, which
+ * the policy refuses. The stage now has a model's bytes, with no address (the owner kept the rule).
  */
 test.describe('models that aren’t Backstage’s', () => {
   /** Bigger than the import keeps, so it makes them smaller, and see-through in places. */
@@ -213,13 +214,31 @@ test.describe('models that aren’t Backstage’s', () => {
     const [download] = await Promise.all([page.waitForEvent('download'), press()]);
     return { name: download.suggestedFilename(), buffer: readFileSync(await download.path()) };
   }
-  /** Goes to the Production stage; the stage has read a model of the film's own by the end. */
+  /**
+   * How much of the stage has the teal end of `bigPicture` on it. Nothing else there is that
+   * colour: a model that isn't found is a grey outline with its name.
+   */
+  async function crateSeen(page: Page): Promise<number> {
+    const png = (await page.locator('canvas:visible').first().screenshot()).toString('base64');
+    return page.evaluate(async (text) => {
+      const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const drawn = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!;
+      drawn.drawImage(picture, 0, 0);
+      const { data } = drawn.getImageData(0, 0, picture.width, picture.height);
+      let seen = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i]! < 40 && data[i + 1]! > 50 && data[i + 2]! > 50) seen++;
+      return seen;
+    }, png);
+  }
+  const showsCrate = (page: Page) =>
+    expect.poll(() => crateSeen(page), { timeout: 60_000 }).toBeGreaterThan(200);
+  /** Goes to the Production stage, which shows the crate with its own picture. */
   async function onStage(page: Page, add?: () => Promise<void>) {
-    const read = page.waitForRequest((r) => r.url().startsWith('blob:'), { timeout: 60_000 });
     await page.getByRole('tab', { name: /Production stage/ }).click();
     await add?.();
-    expect((await (await read).response())?.ok()).toBe(true);
-    await expect(page.getByText(/shown as outlines/)).toHaveCount(0);
+    await showsCrate(page);
   }
 
   test('one is imported and shown, and travels in a film and in a model pack', async ({
@@ -276,6 +295,8 @@ test.describe('models that aren’t Backstage’s', () => {
     await chooser.setFiles({ ...film, mimeType: 'application/octet-stream' });
     await expect(second.page.getByRole('button', { name: /^Film: The lost crate/ })).toBeVisible();
     await onStage(second.page);
+    await second.page.getByRole('tab', { name: /Screening room/ }).click();
+    await showsCrate(second.page);
     expect(second.refused).toEqual([]);
     await second.page.context().close();
 
@@ -300,7 +321,9 @@ test.describe('models that aren’t Backstage’s', () => {
     const world = playerArchive({
       scene: {
         fields: '  Crate u_crate <- new Crate(resource: CrateResource.DEFAULT);',
-        setUp: '    this.u_crate.setVehicle(vehicle: this);',
+        // In front of the camera, which is where the scene's own middle is.
+        setUp: `    this.u_crate.setVehicle(vehicle: this);
+    this.u_crate.setPositionRelativeToVehicle(position: new Position(x: 0.0, y: -0.5, z: -4.0));`,
       },
       classes: {
         Prop: modelClass('Prop', 'SProp'),

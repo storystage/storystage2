@@ -50,20 +50,22 @@ describe('filmBackstage (decision 0049)', () => {
     ['models/prop-crate/thumbnail.webp', bytes(3)],
   ]);
 
-  it('gives the stage blob: URLs for a film’s packed models, made once, on first use', () => {
+  it('gives the stage a film’s own bytes for its packed models, and blob: URLs for pictures only', () => {
     const { urls, made } = fakeUrls();
     const { backstage } = filmBackstage([{ folder: 'prop-crate', item: crate }], files, {
       checked: ['prop-crate'],
       urls,
     });
     expect(made).toEqual([]);
-    expect(backstage.find(crate.id)).toEqual({ url: 'blob:test/1', joints: 'prop-only' });
-    expect(backstage.find(crate.id)!.url).toBe('blob:test/1');
-    expect(backstage.thumbnail(crate.id)).toBe('blob:test/2');
-    expect(made.map((m) => [m.type, m.size])).toEqual([
-      ['model/gltf-binary', 10],
-      ['image/webp', 3],
-    ]);
+    const model = files.get('models/prop-crate/model.glb')!;
+    expect(backstage.find(crate.id)).toEqual({ url: '', bytes: model, joints: 'prop-only' });
+    // The same bytes each time, not a copy of them.
+    expect(backstage.find(crate.id)!.bytes).toBe(model);
+    // The app's security policy refuses to read from a blob: address, so a model never has one.
+    expect(made).toEqual([]);
+    expect(backstage.thumbnail(crate.id)).toBe('blob:test/1');
+    expect(backstage.thumbnail(crate.id)).toBe('blob:test/1');
+    expect(made.map((m) => [m.type, m.size])).toEqual([['image/webp', 3]]);
     expect(backstage.items.map((i) => i.id)).toEqual([crate.id]);
     expect(backstage.credits()[0]!.lines[0]!.text).toBe('crate, made by our class');
   });
@@ -103,7 +105,7 @@ describe('filmBackstage (decision 0049)', () => {
     film.backstage.find(crate.id);
     film.backstage.thumbnail(crate.id);
     film.dispose();
-    expect(revoked).toEqual(['blob:test/1', 'blob:test/2']);
+    expect(revoked).toEqual(['blob:test/1']);
     expect(film.backstage.find(crate.id)).toBeNull();
   });
 
@@ -143,7 +145,7 @@ describe('openClassBackstage (decision 0066)', () => {
 
   it('lists the records at once, and reads a model’s files only when it’s prepared', async () => {
     const { store: s, reads } = store();
-    const { urls } = fakeUrls();
+    const { urls, made } = fakeUrls();
     const view = await openClassBackstage(s, urls);
     // A record whose id doesn't match its entry is left out.
     expect(view.backstage.items.map((i) => i.id)).toEqual(['class/Prop/crate', 'class/Prop/duck']);
@@ -151,10 +153,16 @@ describe('openClassBackstage (decision 0066)', () => {
     expect(reads).toEqual([]);
     await view.prepare(['class/Prop/crate', 'class/Prop/nowhere']);
     expect(reads.sort()).toEqual(['class/Prop/crate model.glb', 'class/Prop/crate thumbnail.webp']);
-    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])?.url).toMatch(/^blob:/);
+    const { bytes: model } = view.backstage.find('class/Prop/crate' as BackstageItem['id'])!;
+    expect(model).toEqual(bytes(4));
     expect(view.backstage.find('class/Prop/duck' as BackstageItem['id'])).toBeNull();
     await view.prepare(['class/Prop/crate']);
     expect(reads).toHaveLength(2); // read once
+    // Kept for the next stage that asks, until the view goes.
+    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])?.bytes).toBe(model);
+    expect(made).toEqual([]);
+    view.dispose();
+    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])).toBeNull();
   });
 
   it('reads a model once when two prepares overlap, as a load and a preload can (S2)', async () => {
@@ -162,7 +170,7 @@ describe('openClassBackstage (decision 0066)', () => {
     const view = await openClassBackstage(s, fakeUrls().urls);
     await Promise.all([view.prepare(['class/Prop/crate']), view.prepare(['class/Prop/crate'])]);
     expect(reads).toHaveLength(2); // the model and its thumbnail, once each
-    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])?.url).toMatch(/^blob:/);
+    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])?.bytes).toEqual(bytes(4));
   });
 
   it('reads nothing once disposed, and keeps nothing from a read under way', async () => {
@@ -188,7 +196,7 @@ describe('openClassBackstage (decision 0066)', () => {
     };
     const view = await openClassBackstage(s, fakeUrls().urls);
     await view.prepare(['class/Prop/crate']);
-    const crateUrl = view.backstage.find('class/Prop/crate' as BackstageItem['id'])!.url;
+    const crate = view.backstage.find('class/Prop/crate' as BackstageItem['id'])!.bytes;
     expect(lists).toBe(1);
     // A teacher imports a duck in Settings while the tab stays mounted.
     stored.push({ id: 'class/Prop/duck', record: record('class/Prop/duck') });
@@ -197,13 +205,13 @@ describe('openClassBackstage (decision 0066)', () => {
     await view.prepare(['class/Prop/duck']);
     expect(lists).toBe(2);
     expect(view.backstage.items.map((i) => i.id)).toEqual(['class/Prop/crate', 'class/Prop/duck']);
-    expect(view.backstage.find('class/Prop/duck' as BackstageItem['id'])?.url).toMatch(/^blob:/);
+    expect(view.backstage.find('class/Prop/duck' as BackstageItem['id'])?.bytes).toEqual(bytes(4));
     // A class id the store doesn't have (a film's own packed model) lists once, not every time.
     await view.prepare(['class/Prop/only-in-a-film']);
     await view.prepare(['class/Prop/only-in-a-film']);
     expect(lists).toBe(3);
-    // The URL already made is kept.
-    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])!.url).toBe(crateUrl);
+    // The one already read is kept.
+    expect(view.backstage.find('class/Prop/crate' as BackstageItem['id'])!.bytes).toBe(crate);
   });
 
   it('lists the store again when asked, and still finds a model that has gone (S8, 27 Dec)', async () => {
@@ -222,7 +230,7 @@ describe('openClassBackstage (decision 0066)', () => {
     const { items, item, find } = view.backstage;
     const shown = () => items.map((i) => i.id);
     await view.prepare([crate.id]);
-    const url = find(crate.id as BackstageItem['id'])!.url;
+    const model = find(crate.id as BackstageItem['id'])!.bytes;
     stored = [crate, duck];
     await view.relist();
     expect(shown()).toEqual([crate.id, duck.id]);
@@ -231,7 +239,7 @@ describe('openClassBackstage (decision 0066)', () => {
     await view.relist();
     expect(shown()).toEqual([duck.id]);
     expect(item(crate.id as BackstageItem['id'])?.displayName).toBe('crate');
-    expect(find(crate.id as BackstageItem['id'])!.url).toBe(url);
+    expect(find(crate.id as BackstageItem['id'])!.bytes).toBe(model);
     // Back from the bin, as it was.
     stored = [crate, duck];
     await view.relist();
@@ -269,7 +277,7 @@ describe('openClassBackstage (decision 0066)', () => {
     ]);
     expect(view.backstage.sketch(drawn.id, 'front')).toMatch(/^blob:/);
     expect(view.backstage.sketch(drawn.id, 'side')).toBeNull();
-    expect(view.backstage.find(drawn.id)?.url).toMatch(/^blob:/);
+    expect(view.backstage.find(drawn.id)?.bytes).toEqual(bytes(4));
   });
 
   it('leaves a model it can’t read not found, so it shows as a stand-in', async () => {
@@ -301,11 +309,11 @@ describe('openClassBackstage (decision 0066)', () => {
     const all = combineBackstages(shipped, film.backstage, cls.backstage);
     expect(all.find('kaykit/Prop/crate' as BackstageItem['id'])?.url).toBe('/b/model.glb');
     // The film's copy answers, with no read from the class.
-    expect(all.find('class/Prop/crate' as BackstageItem['id'])?.url).toBe('blob:test/1');
+    expect(all.find('class/Prop/crate' as BackstageItem['id'])?.bytes).toEqual(bytes(2));
     expect(reads).toEqual([]);
     // A class model the film doesn't carry needs preparing.
     expect(all.find('class/Prop/duck' as BackstageItem['id'])).toBeNull();
     await cls.prepare(['class/Prop/duck']);
-    expect(all.find('class/Prop/duck' as BackstageItem['id'])?.url).toMatch(/^blob:/);
+    expect(all.find('class/Prop/duck' as BackstageItem['id'])?.bytes).toEqual(bytes(4));
   });
 });

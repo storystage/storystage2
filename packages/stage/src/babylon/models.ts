@@ -59,8 +59,13 @@ import { ObjectView, type WingFrames } from './view.ts';
 registerBuiltInLoaders();
 
 export interface ModelFile {
-  /** Where its glTF file is. */
+  /** Where its glTF file is. Empty for one that comes as its `bytes`. */
   readonly url: string;
+  /**
+   * The file itself, for a model with no address: a film's own, or a class's. The app's security
+   * policy refuses to read one from a `blob:` address (spec 15). The stage never writes to them.
+   */
+  readonly bytes?: Uint8Array;
   /** Its joints, from its Backstage entry. */
   readonly joints: BackstageItem['joints'];
   /**
@@ -95,6 +100,25 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       };
     },
   };
+}
+
+/** What each model given as bytes is called, for as long as something holds those bytes. */
+const names = new WeakMap<Uint8Array, string>();
+let named = 0;
+
+/**
+ * What to load a model from: its address, or the stage's own copy of its bytes. Babylon.js keeps a
+ * model's corners where they are in the bytes it's given, and a film is saved from these, so it
+ * mustn't have them. The copy is also never shared memory, which text can't be read from.
+ *
+ * Its name does what an address does: the next scene's copy of the model finds the pictures this
+ * one's has read already, and shares them. Babylon.js would make up a new name each time.
+ */
+function sourceOf({ url, bytes }: ModelFile): string | Uint8Array {
+  if (!bytes) return url;
+  const name = names.get(bytes) ?? `model-in-memory-${++named}.glb`;
+  names.set(bytes, name);
+  return Object.assign(bytes.slice(), { name });
 }
 
 const noModel = (id: BackstageId) =>
@@ -189,7 +213,7 @@ export class ModelLibrary {
           },
         },
       };
-      const container = await LoadAssetContainerAsync(file.url, this.scene, options);
+      const container = await LoadAssetContainerAsync(sourceOf(file), this.scene, options);
       return { file, container, json, table };
     } catch {
       throw noModel(id);
