@@ -80,7 +80,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 - **"Track" is the word learners see** (D, 28 Dec). The app never uses it for sound, where they see Speech, Music and Sound FX. The teacher guide's one "three tracks" changes when this comes out.
 - **A new track is named as a marker is:** `track1`, then `track2`.
 - **The Alice import needs nothing,** as Alice has no such thing.
-- **The detail is called `trackDirection`** in code, not `direction` as in section 3, as every block's details share one list and `direction` already names an input of "move" and "turn".
+- **The detail is called `trackDirection`** in code, not `direction`, as every block's details share one list and `direction` already names an input of "move" and "turn".
 - **Until the stage has it, the block is there but not offered** (`runs: 'needs:goAlong'`, `isBuilt`). A film with one opens and passes the check, and stops there if it's played.
 - **The command, for S3 to add with the stage's part** (`stage-commands.ts`):
 
