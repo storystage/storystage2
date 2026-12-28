@@ -102,7 +102,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **A choice is saved as its place in the maker's list,** never as its words. A number, or a yes or no, is saved only where 3.1 allows it. The runtime holds to that, as the storage can't tell.
 - **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
-- **While it's off,** nothing is read or written.
+- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy from the school that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
 
 **The threats it must meet,** as rows for spec 15 (S8):
 
@@ -113,13 +113,14 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 | Typed words, names or numbers get in | The file has no place for text, checked on writing and on reading. The rule in 3.1 keeps typed numbers out |
 | It leaves the device | Never in the film's file, an export, "Collect", a study log, the Prompter's data or the diagnostic bundle, with a test for each |
 | It fills the disk or slows play | One small file for each film, and limited writes |
-| Saving goes on after the school turns it off | The policy is checked at each read and write |
+| Saving goes on after the school turns it off, or what was saved stays | The policy is checked at each read and write, and a school's "off" deletes what's there |
 | It outlives the film | Removed with the film when the bin is emptied, and at once by "Start again" |
 
 **Settled by S1, 28 Dec 2026:** saved progress starts again whenever the film's fingerprint differs, not only when it no longer fits.
 
-**To settle:**
-- **for the owner, with the DPIA:** whether a school's own "off" also deletes what's already saved. D and S1 suggest that it does, and says so. A policy that can't be read must never delete anything (S8).
+**Settled by the owner, 28 Dec 2026:**
+- **The DPIA's section on saved progress (D) is approved,** so this section can be built.
+- **A school's "off" also deletes what's already saved.** Only a setting from the school deletes anything. An "off" in a file that a learner made stops saving, and deletes nothing (S1).
 
 ### 3.1 Which variables may be saved (S8's conditions, S6's rule)
 
@@ -205,7 +206,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **To settle:** when it's built, whether **any** test of an answer in something that repeats should count, unless the question is asked again each time round. S1 prefers this simpler rule (28 Dec), so the build starts from it. Working out whether a test can change is the hardest part to get right. S2 looks first for a game worth keeping that needs the finer rule. Two to weigh: "how hard?" asked once, with a bonus for level 3 in every round, and "when the door is clicked: if code = 1234, add 1 to doors".
 
-S2 has run seventeen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those seventeen, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. D's text for the DPIA and the teachers' guide is drafted. **The owner has to approve the DPIA's section on saved progress before any of that is built** (D).
+S2 has run seventeen programs that show how a typed number gets through without the rule. The rule itself has only been reasoned through. When it's built, its tests are those seventeen, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, and the four games it should keep. The owner approved the DPIA's section on saved progress on 28 Dec 2026, so it can be built.
 
 ## 4. Tracks (27.3, S3)
 
@@ -223,7 +224,7 @@ S2 has run seventeen programs that show how a typed number gets through without 
 
 **Later steps, not in 27.3,** with S3's estimates: linked carriages (1 week), stations (0.5), banked turns (1), speeding up downhill (1, worked out from the track's height, without physics), points that choose the route (1.5), and snapping to the ends of Alice's pieces (0.5, mostly S5's).
 
-**Settled by S1, 28 Dec 2026:** something that isn't on the track travels to its start first. S3's full design is in a spec of its own, 24, still a draft (#1552).
+**Settled by S1, 28 Dec 2026:** something that isn't on the track travels to its start first. S3's full design is in a spec of its own, [24](24-tracks.md).
 
 ## 5. Controls (27.4, S5)
 
@@ -255,7 +256,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | "When a number key is pressed" | The numbers it names, or all ten |
 
 - **A button is its key.** It goes in by the same way as a key press, so holding, letting go and pressing twice do just what they do on a keyboard (`heldKeyPolicy`, `multipleEventPolicy`).
-- **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key, and reachable by keyboard and screen reader.
+- **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key or by its maker (the end of this section), and reachable by keyboard and screen reader.
 - **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
 - **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
@@ -268,7 +269,17 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **When they show:** at once where touch is the main way to point. Elsewhere, a "Show buttons" button beside Play shows them, and they stay on for that film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
 - **One strip at a time.** Opening "Move things" (spec 23) takes the keys' place, and "Done" brings them back.
 - **A key is let go whenever the press can't go on:** a finger slides off, the film pauses, a question opens, or the window loses focus. Otherwise a character would walk for ever.
-- **A button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event.
+- **A key's button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event. The joystick's two buttons can be:
+
+**Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
+- **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
+- **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." Neither editor shows a hint for a detail today, so S5 and S6 settle where it goes.
+- **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
+- **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
+- **A screen reader hears the maker's words alone,** without "Button 1" before them.
+- **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
+- **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
 
 ## 6. The tilt trial (27.5, S8)
 
