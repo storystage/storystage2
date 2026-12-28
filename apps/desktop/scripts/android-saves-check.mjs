@@ -106,14 +106,15 @@ const bigFile = (page) =>
   });
 
 /**
- * Whether Android closed the app because Google Play services restarted, as they do to update
+ * How often Android has closed the app because Google Play services restarted, as they do to update
  * themselves on a new emulator. Android's web view asks them for a font as it opens (spec 05
  * section 4.5), which ties the app to them for a moment. It says nothing about saving.
  */
 const closedWithPlayServices = () =>
-  /Killing \d+:org\.storystage\.storystage2\/.*depends on provider com\.google\.android\.gms/.test(
-    adb('logcat', '-d', '-s', 'ActivityManager'),
-  );
+  adb('logcat', '-d', '-s', 'ActivityManager')
+    .split('\n')
+    .filter((line) => line.includes(`:${ID}/`) && line.includes('com.google.android.gms'))
+    .filter((line) => /Killing \d+:.*depends on provider/.test(line)).length;
 
 let page;
 async function check() {
@@ -137,12 +138,12 @@ async function check() {
 }
 
 for (let tries = 1; ; tries++) {
+  const before = closedWithPlayServices();
   try {
-    adb('logcat', '-c');
     await check();
     break;
   } catch (error) {
-    if (tries < 3 && !failed && closedWithPlayServices()) {
+    if (tries < 3 && !failed && closedWithPlayServices() > before) {
       console.log('Google Play services restarted and took the app with them, so: again.');
       continue;
     }
