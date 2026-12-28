@@ -86,6 +86,8 @@ const withPicture = (picture: ChoicePicture | null | undefined) => (picture ? { 
 
 /** Alice's common numbers, and the one each starts on. */
 const NUMBERS = [0.25, 0.5, 1, 2, 5, 10];
+/** Where only 0 to 1 works, such as opacity: a number past it stops the film. */
+const PORTIONS = [0, 0.25, 0.5, 0.75, 1];
 const WHOLE_NUMBERS = [1, 2, 3, 5, 10];
 const SUGGESTED_VALUES: Readonly<Record<string, string>> = {
   MoveDirection: 'forward',
@@ -285,8 +287,7 @@ function takenIn(program: Program, node: AstNode, place: ValuePlace): readonly E
   if (node.kind !== 'arrayOf' || place.slot !== 'items') return [];
   const index = indexOf(program);
   const at = index.get(node.id);
-  if (at?.slot !== 'details' || index.get(at.parent ?? ('' as NodeId))?.node.kind !== 'listener')
-    return [];
+  if (index.get(at?.parent ?? ('' as NodeId))?.node.kind !== 'listener') return [];
   return node.items.filter((_, i) => String(i) !== place.param);
 }
 
@@ -440,8 +441,9 @@ export function cascadeFor(
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';
       const start = whole ? 1 : suggestedNumber();
+      const numbers = rangeAt(program, place) === 'portion' ? PORTIONS : NUMBERS;
       return [
-        ...(whole ? WHOLE_NUMBERS : NUMBERS).map((n): Choice => ({
+        ...(whole ? WHOLE_NUMBERS : numbers).map((n): Choice => ({
           words: String(n),
           value: { id: mint(), kind: whole ? 'wholeNumber' : 'number', value: n },
           ...(n === start ? { suggested: true as const } : {}),
@@ -538,8 +540,9 @@ export function cascadeFor(
 
   if (wanted.kind === 'array') {
     // A listener's keys or objects: each is offered, making a list of one, and "or ▾" adds more
-    // (`addItemPlace`; the owner, 24 Nov 2026). An empty list would never run.
-    if (node.kind === 'listener' && place.slot === 'details' && place.param) {
+    // (`addItemPlace`; the owner, 24 Nov 2026). An empty list would never run. It's the same for
+    // what an event needs as for its details: what the viewer moves (spec 23), what touches what.
+    if (node.kind === 'listener' && place.param) {
       const keys = place.param === 'keys' ? findEvent(node.event)?.keys : undefined;
       const asList = (c: Choice): Choice => ({
         ...c,

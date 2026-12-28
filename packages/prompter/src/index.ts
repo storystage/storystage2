@@ -13,6 +13,7 @@
 export * from './backstage-data.ts';
 export * from './context.ts';
 export * from './data.ts';
+export * from './decisions.ts';
 export * from './levels.ts';
 export * from './models.ts';
 export * from './outcomes.ts';

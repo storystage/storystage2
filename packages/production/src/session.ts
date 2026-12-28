@@ -34,6 +34,7 @@ import {
 } from '@storystage/ast';
 import type { ObjectId, SceneSetup } from '@storystage/story-api';
 import { isMarkerField } from './markers.ts';
+import { isTrackField } from './tracks.ts';
 import { isFramePlan } from './plan.ts';
 import type { SceneStep } from './scenes.ts';
 import {
@@ -407,8 +408,8 @@ const run = (program: Program, edits: readonly EditOperation[]): Program =>
 /**
  * The set-ups after `edits`, which ran on `program`: a field holding a scene object that is
  * renamed renames the object, and any vehicle pointing at it; one that is removed takes its
- * object out of the set-up, and whatever rode on it now rides on the scene. A marker's field does
- * the same for its marker. `renamed` lists the objects renamed, old name to new, for their voices
+ * object out of the set-up, and whatever rode on it now rides on the scene. A marker's or a
+ * track's field does the same for its marker or track. `renamed` lists the objects renamed, old name to new, for their voices
  * to follow.
  */
 function keepSetupsInStep(
@@ -417,14 +418,17 @@ function keepSetupsInStep(
   edits: readonly EditOperation[],
 ): { scenes: readonly Scene[]; renamed: [string, string][] } {
   const index = indexProgram(program);
-  /** The scene whose type holds this field, the field's name, and whether it's a marker's. */
-  const sceneOfField = (field: string): { scene: Scene; name: string; marker: boolean } | null => {
+  /** The scene whose type holds this field, the field's name, and what it holds. */
+  const sceneOfField = (
+    field: string,
+  ): { scene: Scene; name: string; holds: 'marker' | 'track' | 'object' } | null => {
     const at = index.get(field as never);
     if (!at || at.node.kind !== 'field') return null;
     for (const scene of scenes) {
       const method = index.get(scene.method);
-      if (method?.parent === at.parent)
-        return { scene, name: at.node.name, marker: isMarkerField(at.node) };
+      if (method?.parent !== at.parent) continue;
+      const holds = isMarkerField(at.node) ? 'marker' : isTrackField(at.node) ? 'track' : 'object';
+      return { scene, name: at.node.name, holds };
     }
     return null;
   };
@@ -439,14 +443,20 @@ function keepSetupsInStep(
     const owner = sceneOfField(edit.node);
     if (!owner) continue;
     const setup = setupOf(owner.scene);
-    if (owner.marker) {
-      update(owner.scene, {
-        ...setup,
-        markers:
-          edit.kind === 'rename'
-            ? setup.markers.map((m) => (m.id === owner.name ? { ...m, id: edit.name } : m))
-            : setup.markers.filter((m) => m.id !== owner.name),
-      });
+    /** A list of markers or of tracks, after this edit. */
+    const after = <T extends { readonly id: string }>(list: readonly T[]): readonly T[] =>
+      edit.kind === 'rename'
+        ? list.map((x) => (x.id === owner.name ? { ...x, id: edit.name } : x))
+        : list.filter((x) => x.id !== owner.name);
+    if (owner.holds === 'marker') {
+      update(owner.scene, { ...setup, markers: after(setup.markers) });
+      continue;
+    }
+    if (owner.holds === 'track') {
+      const { tracks = [], ...rest } = setup;
+      const left = after(tracks);
+      // Left out when there are none.
+      update(owner.scene, left.length > 0 ? { ...rest, tracks: left } : rest);
       continue;
     }
     if (!setup.objects.some((o) => o.id === owner.name)) continue;

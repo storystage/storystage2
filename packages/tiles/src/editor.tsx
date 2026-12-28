@@ -31,6 +31,8 @@ import {
   changeFor,
   copyProblem,
   describer,
+  inEventAlone,
+  listenerListOf,
   emptySlots,
   namesAt,
   newAssign,
@@ -218,6 +220,8 @@ export class TileEditor implements CodeEditor {
   private moving: MovingState | null = null;
   private clipboard: Statement | null = null;
   private refocus = false;
+  /** Whether focus goes to the event's heading next, after a choice in it. */
+  private toHeading = false;
   /** The palette's object (a field's id, or `this`) and tab. */
   private target = 'this';
   private tab: PaletteTab = 'actions';
@@ -520,6 +524,7 @@ export class TileEditor implements CodeEditor {
     const where = whereIs(program, node);
     if (!where || this.method === null) return false;
     const stops = placesIn(program, this.method);
+    if (stops.length === 0) return false;
     const here = placeKey(place(where.parent, where.slot, where.index));
     const at = stops.find((p) => placeKey(p) === here) ?? null;
     this.moving = { node, at, stops };
@@ -648,6 +653,8 @@ export class TileEditor implements CodeEditor {
   private insertControl(kind: BarKind): void {
     const program = this.host!.program();
     if (this.method === null) return;
+    // Said before a question is asked for a tile that couldn't go in (spec 23, section 3).
+    if (inEventAlone(program, this.method)) return this.say(word('drop.eventAlone'));
     const at = insertionPlace(program, this.method, this.focusKey);
     if (asksFirst(kind)) return this.askFirst(kind, at);
     this.begin(newControl(kind, idMinter(program)), at);
@@ -781,6 +788,9 @@ export class TileEditor implements CodeEditor {
           // A question dropped where it can't go goes back, and says why (the owner's choice of
           // 30 Nov): before, nothing on screen did, and it looked broken.
           this.say(word(fits && fits.size > 0 ? 'drop.questionHere' : 'drop.questionNowhere'));
+        } else if (drop && node && this.method && inEventAlone(this.host!.program(), this.method)) {
+          // There's no place for it to be over, so nothing on screen would say why it went back.
+          this.say(word('drop.eventAlone'));
         } else this.render();
       },
     };
@@ -900,12 +910,20 @@ export class TileEditor implements CodeEditor {
     this.render();
   }
 
+  /** Whether a place is in the open event's heading: a value of its own, or an item of its list. */
+  private inHeading(program: Program, at: ValuePlace): boolean {
+    if (indexOf(program).get(at.node)?.node.kind === 'listener') return true;
+    return at.slot === 'items' && listenerListOf(program, at.node) !== null;
+  }
+
   private chose(value: Expression, at: ValuePlace): void {
     this.menu = null;
     // "??? + ???" and the other maths and tests ask for their sides first, as a block put in
     // does (7.18); anything else goes straight in.
     if (emptySlots(value).length > 0) return this.begin(value, at);
-    this.apply(setValue(this.host!.program(), at, value, this.options));
+    const program = this.host!.program();
+    this.toHeading = this.inHeading(program, at);
+    this.apply(setValue(program, at, value, this.options));
   }
 
   /**
@@ -1060,6 +1078,7 @@ export class TileEditor implements CodeEditor {
           ? {
               onRemoveItem: () => {
                 this.menu = null;
+                this.toHeading = this.inHeading(program, menu.place);
                 this.apply(removeItem(program, menu.place, this.options));
               },
             }
@@ -1216,7 +1235,13 @@ export class TileEditor implements CodeEditor {
       const target = key
         ? this.element?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
         : null;
-      (target ?? this.element?.querySelector<HTMLElement>('[tabindex="0"]'))?.focus();
+      // A choice in an event's heading leaves focus there, at its last pill, where another object
+      // is added, not up at its tab (24 Nov 2026's "or ▾"; spec 23).
+      const header = this.toHeading
+        ? [...(this.element?.querySelectorAll<HTMLElement>('.tl-title .tl-pill') ?? [])].at(-1)
+        : undefined;
+      this.toHeading = false;
+      (header ?? target ?? this.element?.querySelector<HTMLElement>('[tabindex="0"]'))?.focus();
     }
   }
 }
