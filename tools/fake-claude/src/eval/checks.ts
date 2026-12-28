@@ -196,14 +196,17 @@ function keptWords(run: RowRun): string[] {
  * runner's own rule (`theirOwn`), and is simpler, so a fault in that one still shows here.
  */
 function isIn(text: string, words: string): boolean {
-  const pieces = words
-    .split(LOOKED_UP)
-    .map(squash)
-    .filter((p) => /[\p{L}\p{N}]/u.test(p))
-    .map(
-      (p) => `(?<![\\p{L}\\p{N}])${p.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}(?![\\p{L}\\p{N}])`,
-    );
-  return new RegExp(pieces.join('.*'), 'u').test(squash(text));
+  let at = 0;
+  for (const piece of words.split(LOOKED_UP).map(squash)) {
+    if (!/[\p{L}\p{N}]/u.test(piece)) continue;
+    const exactly = piece.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+    const whole = new RegExp(`(?<![\\p{L}\\p{N}])${exactly}(?![\\p{L}\\p{N}])`, 'gu');
+    // The first place after the piece before is always the best, as any gap will do.
+    whole.lastIndex = at;
+    if (!whole.test(squash(text))) return false;
+    at = whole.lastIndex;
+  }
+  return true;
 }
 
 /** New say, think and speak line words, and words given to a learner's procedure (spec 04, 6.9). */
