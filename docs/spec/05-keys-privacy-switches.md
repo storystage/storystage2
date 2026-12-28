@@ -615,7 +615,7 @@ In the Tauri desktop apps (`tauriPicker`), the system's dialog is opened by the 
 - A piece is at most 8 MB (`FILM_WRITE_LIMIT`). It may go back over what's written, but one that starts past the end is `invalid`, so a film never has a hole in it. Past `FILM_DISK_LIMIT`, one byte under 4 GB, is `too_big`: a USB stick's FAT32 takes no more.
 - The captions are only `.vtt` and `.srt`, each once.
 
-*In Chrome and Edge* (`browser-film.ts`) the person picks a folder, straight from their press, and nothing is awaited before it. Nothing of theirs is replaced: where the folder has a film or captions of that name, this one is "Our film (2)". The browser writes to a file of its own beside it and puts that in place at the end. `free` is `null`, as nothing says. `discard` takes away only what this film made.
+*In Chrome and Edge* (`browser-film.ts`) the person picks a folder, straight from their press, and nothing is awaited before it. Nothing of theirs is replaced: where the folder has a film or captions of that name, this one is "Our film (2)". The browser writes to a file of its own beside it (`Our film.mp4.crswap`) and puts that in place at the end. Until then the folder also has an empty file with the film's name, which `discard` takes away; if the browser is closed part-way, nothing of ours runs, so that empty file may stay. `free` is `null`, as nothing says. `discard` takes away only what this film made.
 
 *In the Windows and Mac apps* (**not built yet**; for S1's second security read) the Save window comes first, as for `picker_save_film`:
 
