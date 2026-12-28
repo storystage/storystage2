@@ -365,7 +365,7 @@
   "sound.volumes.title": "Volumes",
   "sound.volumes.film": "For the whole film",
   "sound.volumes.percent": "{track} as a percentage",
-  "sound.volumes.ducking": "Music is quieter under speech in an exported film.",
+  "sound.volumes.ducking": "Music is quieter under speech.",
   "sound.track.speech": "Speech",
   "sound.track.music": "Music",
   "sound.track.effects": "Sound FX",

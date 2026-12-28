@@ -303,7 +303,7 @@ test('Repeat… says what it changed where a screen reader can hear it, past its
   await expect(editor).toBeVisible();
   const region = page.locator('.pr > p[aria-live="polite"]');
   await expect(region).toContainText('Step 2 added.');
-  await expect(region).toContainText("so now it doesn't.");
+  await expect(region).toContainText('so now it doesn’t.');
   // The dialog makes the page behind it inert, which silences a live region inside it.
   expect(await region.evaluate((p) => p.closest('[inert], [aria-hidden="true"]') === null)).toBe(
     true,

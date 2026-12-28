@@ -1,6 +1,6 @@
 /**
  * Saving an exported film: the MP4 and its two caption files, named after the title (spec 08
- * section 4; decision 0028). In the apps, the host saves the three together (`saveFilm`): one
+ * section 4; decision 0028), or the MP4 alone when the film has no captions. In the apps, the host saves the three together (`saveFilm`): one
  * system dialog, captions beside the film, or one zip on Android. The browser version, and iPad
  * for now, save them here instead: into a folder the learner picks, where the browser can
  * (Chrome, Edge), or else as one `.zip`, so a browser's "allow multiple downloads?" can never lose
@@ -12,7 +12,7 @@
  * that too (the owner's choice, 5 December; S5's review).
  */
 import { FileError, type FilmFile, type HostInterface } from '@storystage/host';
-import type { FilmExport } from '@storystage/export';
+import { hasCaptions, type FilmExport } from '@storystage/export';
 import { writeArchive } from '@storystage/production';
 
 /** The parts of the browser's folder picker this uses. */
@@ -29,19 +29,23 @@ export interface FolderPage {
 
 const utf8 = new TextEncoder();
 
-/** The three files of an exported film: the video first, as the host's `saveFilm` asks. */
+/** An exported film's files: the video first, as the host's `saveFilm` asks, then any captions. */
 export function filmFiles(film: FilmExport): FilmFile[] {
   return [
     { file: `${film.name}.mp4`, bytes: new Uint8Array(film.mp4) },
-    { file: `${film.name}.vtt`, bytes: utf8.encode(film.vtt) },
-    { file: `${film.name}.srt`, bytes: utf8.encode(film.srt) },
+    ...(hasCaptions(film)
+      ? [
+          { file: `${film.name}.vtt`, bytes: utf8.encode(film.vtt) },
+          { file: `${film.name}.srt`, bytes: utf8.encode(film.srt) },
+        ]
+      : []),
   ];
 }
 
 /** The learner closed the picker: the job keeps the film, to save again. */
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
-/** All three into a folder the learner picks. */
+/** All of them into a folder the learner picks. */
 async function intoFolder(page: Required<FolderPage>, files: readonly FilmFile[]): Promise<void> {
   let folder;
   try {
@@ -58,15 +62,21 @@ async function intoFolder(page: Required<FolderPage>, files: readonly FilmFile[]
   }
 }
 
-/** One download: the three files in a `.zip`, by the repo's one archive writer (spec 03 section 1). */
-function asZip(name: string, files: readonly FilmFile[]): void {
-  const zip = writeArchive(files.map((f) => ({ name: f.file, bytes: f.bytes })));
+/**
+ * One download: the files in a `.zip`, by the repo's one archive writer (spec 03 section 1), or the
+ * film by itself when that's all there is.
+ */
+function asDownload(name: string, files: readonly FilmFile[]): void {
+  const alone = files.length === 1 ? files[0]! : null;
+  const bytes = alone
+    ? alone.bytes
+    : writeArchive(files.map((f) => ({ name: f.file, bytes: f.bytes })));
   const url = URL.createObjectURL(
-    new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/zip' }),
+    new Blob([bytes as Uint8Array<ArrayBuffer>], { type: alone ? 'video/mp4' : 'application/zip' }),
   );
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${name}.zip`;
+  a.download = alone ? alone.file : `${name}.zip`;
   a.click();
   // Long enough for the browser to start the download.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -89,5 +99,5 @@ export async function saveFilm(
   const files = filmFiles(film);
   if (host.picker.saveFilm) return host.picker.saveFilm(film.name, files);
   if (page.showDirectoryPicker) return intoFolder(page as Required<FolderPage>, files);
-  asZip(film.name, files);
+  asDownload(film.name, files);
 }
