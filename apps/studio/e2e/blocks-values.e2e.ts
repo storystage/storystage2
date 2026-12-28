@@ -323,7 +323,9 @@ test('true and false can be read on their white chips, and changed there', async
   const choices = page.locator(
     '.pr-workspace .ss-family-value > .blocklyDropdownField > .blocklyDropdownText',
   );
-  await expect(choices.first()).toHaveText(/true/);
+  await expect(blocksChip(page, TRUTH)).toHaveText('true');
+  const falses = choices.filter({ hasText: /^false$/ });
+  const before = await falses.count();
   const seen = await choices.evaluateAll((all) =>
     all.map((text) => {
       const block = text.parentElement!.parentElement!;
@@ -340,5 +342,7 @@ test('true and false can be read on their white chips, and changed there', async
   const truth = blocksChip(page, TRUTH);
   await truth.click();
   await page.locator('.blocklyDropDownDiv .blocklyMenuItem', { hasText: 'false' }).click();
-  await expect(choices.first()).toHaveText(/false/);
+  // Counted, as Blockly moves the block that's chosen to the end of the page's order.
+  await expect(falses).toHaveCount(before + 1);
+  await expect(undoButton(page)).toContainText('Change true to false');
 });
