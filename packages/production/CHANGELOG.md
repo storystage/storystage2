@@ -14,7 +14,7 @@ Not released yet. One version for everything the next release adds to a film. An
 
 What it adds:
 
-- Nothing yet.
+- **"Made with AI"** (S2; `01-ast.md` section 4.7): a block, a procedure, an event or a scene variable can say that AI made it, and that it's been changed since. The program inside goes to 1.1.0. Nothing sets the mark yet.
 
 ## 1.20.0
 

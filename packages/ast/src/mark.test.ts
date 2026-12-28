@@ -5,15 +5,7 @@ import { copyNode } from './copy.ts';
 import { applyEdit, applyStep, EditRefused, type EditOperation } from './edits.ts';
 import { nodeId, type NodeId } from './ids.ts';
 import { aiChanges, isMarkable, markAll, withoutMarks } from './mark.ts';
-import type {
-  AiMark,
-  AstNode,
-  Call,
-  Expression,
-  MethodDecl,
-  Program,
-  Statement,
-} from './nodes.ts';
+import type { AiMark, AstNode, Call, Expression, MethodDecl, Program, Statement } from './nodes.ts';
 import { serializeProgram } from './serialize.ts';
 import { EditSession } from './session.ts';
 import { ids, sampleProgram } from './testing.ts';
