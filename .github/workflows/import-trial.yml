@@ -26,6 +26,11 @@ jobs:
           Start-Process $exe -ArgumentList '/S' -Wait
           $app = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter storystage-desktop.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$app) { throw 'Not installed.' }
+          foreach ($hive in 'HKLM:', 'HKCU:') {
+            $key = "$hive\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $key -Force | Out-Null
+            Set-ItemProperty $key 'storystage-desktop.exe' '--remote-debugging-port=9223'
+          }
           "STORYSTAGE_APP=$($app.FullName)" >> $env:GITHUB_ENV
           "OUT=$env:GITHUB_WORKSPACE\out" >> $env:GITHUB_ENV
       - run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts import.app.ts --retries=0 --reporter=list
@@ -35,13 +40,19 @@ jobs:
           name: pictures-windows-public
           path: out
           retention-days: 7
-  windows-fixed:
-    name: The app with S4's fix, on Windows
+  windows-code:
+    name: The code of 0.1.2, on Windows
     runs-on: windows-latest
     timeout-minutes: 60
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 3e3deab7
+      - name: The trial's test, on 0.1.2's own code
+        run: |
+          git fetch --depth 1 origin s8/import-trial
+          git checkout FETCH_HEAD -- apps/studio/e2e/desktop/import.app.ts packages/sketches/src/testing.ts
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
@@ -71,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-windows-fixed
+          name: pictures-windows-code
           path: out
           retention-days: 7
   android:

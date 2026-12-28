@@ -79,8 +79,38 @@ async function start(): Promise<Page> {
       w.refused.push(`${e.violatedDirective} ${e.blockedURI}`),
     );
   });
+  await page.evaluate(() => {
+    type Call = (cmd: string, ...rest: unknown[]) => Promise<unknown>;
+    const inside = (window as unknown as { __TAURI_INTERNALS__: { invoke: Call } })
+      .__TAURI_INTERNALS__;
+    const invoke = inside.invoke;
+    const w = window as unknown as { calls: string[] };
+    w.calls = [];
+    const wrapped: Call = (cmd, ...rest) =>
+      invoke(cmd, ...rest).then(
+        (reply) => (w.calls.push(`${cmd} ok`), reply),
+        (reason: unknown) => {
+          w.calls.push(`${cmd} REFUSED ${JSON.stringify(reason)}`);
+          throw reason;
+        },
+      );
+    try {
+      inside.invoke = wrapped;
+    } catch (e) {
+      w.calls.push(`could not listen: ${e}`);
+    }
+    if (inside.invoke !== wrapped) w.calls.push('not listening');
+  });
   say(`page ${page.url()}`);
   return page;
+}
+
+/** How often each native call was answered, and how. */
+async function calls(page: Page, when: string) {
+  const all = await page.evaluate(() => (window as unknown as { calls: string[] }).calls);
+  const counted = new Map<string, number>();
+  for (const call of all) counted.set(call, (counted.get(call) ?? 0) + 1);
+  say(`${when}, native calls: ${[...counted].map(([c, n]) => `${c} x${n}`).join('; ')}`);
 }
 
 async function stop() {
@@ -122,6 +152,21 @@ test('models that are not Backstage\u2019s', async () => {
   let page = await start();
   const shot = (n: string) =>
     page.screenshot({ path: join(OUT, `${n}.png`) }).catch(() => undefined);
+  if (ANDROID) {
+    await page.getByRole('row', { name: 'Sam' }).click();
+    await page.getByRole('textbox', { name: 'Logline', exact: true }).fill('MADE-UP-LOGLINE');
+    await wait(15_000);
+    await calls(page, 'after changing a film');
+    await shot('film');
+    say(
+      `the header says: ${(await page.locator('header').first().innerText()).replaceAll('\n', ' ')}`,
+    );
+    say(
+      `films on the device: ${adb('shell', `run-as ${ID} find classes -type f`).replaceAll('\n', ' ')}`,
+    );
+    await stop();
+    page = await start();
+  }
   let imported = false;
   try {
     await page.getByRole('button', { name: 'Settings' }).click();
@@ -149,6 +194,7 @@ test('models that are not Backstage\u2019s', async () => {
     }
   } catch (e) {
     say(`import STOPPED: ${String(e).slice(0, 500)}`);
+    await calls(page, 'as the import stopped');
     await shot('import-stopped');
   }
   expect(imported).toBe(true);
