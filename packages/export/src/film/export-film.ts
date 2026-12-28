@@ -19,6 +19,7 @@ import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, FilmTarget, Frame } from '../encoder/backend.ts';
 import { ExportError, exportMp4, probeExport, type AudioPieces } from '../encoder/export-mp4.ts';
+import { stayAwake } from './awake.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
 import {
   filmCredits,
@@ -261,12 +262,15 @@ export function exportFilm(
 ): Promise<FilmExport>;
 export function exportFilm(options: ExportFilmOptions): Promise<FilmMade>;
 export async function exportFilm(options: ExportFilmOptions): Promise<FilmMade> {
+  const sleep = stayAwake();
   try {
     return await makeFilm(options);
   } catch (e) {
     // Whatever stopped it, even before a frame was drawn.
     await options.file?.discard().catch(() => undefined);
     throw e;
+  } finally {
+    sleep();
   }
 }
 
