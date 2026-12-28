@@ -9,9 +9,9 @@ import { sampleProgram } from '@storystage/ast/testing';
 import * as Blockly from 'blockly/core';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineBlocks, shapeOf } from './definitions.ts';
-import { addItemAsk, takeOutItem } from './listItems.ts';
+import { addItemAsk, addItemWords, chooseNeeded, takeOutItem } from './listItems.ts';
 import { fromBlocks, toBlocks, type WorkspaceState } from './mapping.ts';
-import { LISTENER, nodeType } from './shapes.ts';
+import { LISTENER, listenerShape, nodeType } from './shapes.ts';
 
 // A listener's keys or objects, one at a time (the owner, 24 Nov 2026; spec 14, 2.3 item 5):
 // the listener reads with its own phrase ("when W or up arrow is pressed"), "or ▾" after the last
@@ -127,5 +127,139 @@ describe('a listener’s keys in Blocks, one at a time', () => {
   it('offers no “take out” for a value that isn’t a listener’s key or object', () => {
     const { program } = listening('keyPress', [key('keyw01', 'w')]);
     expect(takeOutItem(program, LIST)).toBeNull();
+  });
+});
+
+describe('an event’s own lists in Blocks (spec 23)', () => {
+  const object = (id: string, field: string): Expression => ({
+    id: nodeId(id),
+    kind: 'fieldRef',
+    target: { id: nodeId(`${id}t`), kind: 'this' },
+    field: nodeId(field),
+  });
+  const LISTENER_ID = nodeId('movel1');
+  /** The sample, with an event on its first scene that needs lists of objects. */
+  function needing(
+    event: string,
+    lists: Readonly<Record<string, readonly Expression[]>>,
+    body: ListenerDecl['body'] = [],
+  ): { program: Program; listener: ListenerDecl } {
+    const p = sampleProgram();
+    const listener: ListenerDecl = {
+      id: LISTENER_ID,
+      kind: 'listener',
+      event,
+      args: Object.fromEntries(
+        Object.entries(lists).map(([name, items]) => [
+          name,
+          {
+            id: nodeId(`list${name}`),
+            kind: 'arrayOf' as const,
+            of: { kind: 'story' as const, name: 'Model' as const },
+            items,
+          },
+        ]),
+      ),
+      details: {},
+      params: [],
+      body,
+    };
+    const program = applyEdits(p, [
+      { kind: 'declare', parent: p.types[0]!.id, index: 0, node: listener, label: '' },
+    ]);
+    return { program, listener };
+  }
+  const [one, two] = sampleProgram().types[0]!.fields.map((f) => f.id);
+  const header = (program: Program, listener: ListenerDecl) =>
+    toBlocks(program, listener).blocks.blocks[0]!;
+  const partsOf = (type: string, state: { extraState?: Parameters<typeof shapeOf>[1] }) =>
+    words(shapeOf(type, state.extraState).parts);
+
+  it('reads “let the viewer move” with its objects in it, “and” between them, and no place for blocks', () => {
+    const { program, listener } = needing('letViewerMove', {
+      objects: [object('obj001', one!), object('obj002', two!)],
+    });
+    const state = header(program, listener);
+    expect(partsOf(LISTENER, state)).toEqual(['let the viewer move', '[ARG_objects]']);
+    expect(partsOf(nodeType('arrayOf'), state.inputs!['ARG_objects']!.block!)).toEqual([
+      '[ITEM_0]',
+      'and',
+      '[ITEM_1]',
+    ]);
+    expect(addItemWords(program, nodeId('listobjects'))).toEqual({
+      shows: 'and ▾',
+      name: 'and, add another to what the viewer moves',
+    });
+  });
+
+  it('keeps the place for blocks in one that has some, so they can be taken out', () => {
+    const note = { id: nodeId('insid1'), kind: 'comment' as const, text: 'An older film’s.' };
+    const { program, listener } = needing('letViewerMove', { objects: [object('obj001', one!)] }, [
+      note,
+    ]);
+    expect(partsOf(LISTENER, header(program, listener))).toContain('statements');
+  });
+
+  it('reads “when … is dropped on …” in its own order, “or” between, and keeps it all', () => {
+    const { program, listener } = needing('droppedOn', {
+      objects: [object('obj001', one!)],
+      onto: [object('obj002', two!), object('obj003', one!)],
+    });
+    const state = toBlocks(program, listener);
+    const head = state.blocks.blocks[0]!;
+    expect(partsOf(LISTENER, head)).toEqual([
+      'when',
+      '[ARG_objects]',
+      'is dropped on',
+      '[ARG_onto]',
+      'statements',
+    ]);
+    expect(partsOf(nodeType('arrayOf'), head.inputs!['ARG_onto']!.block!)).toEqual([
+      '[ITEM_0]',
+      'or',
+      '[ITEM_1]',
+    ]);
+    ws = new Blockly.Workspace();
+    Blockly.serialization.workspaces.load(state, ws);
+    const saved = Blockly.serialization.workspaces.save(ws) as WorkspaceState;
+    expect(fromBlocks(saved).args).toEqual(listener.args);
+  });
+
+  it('asks for what hasn’t been chosen, by name, and says so with “???”', () => {
+    const { program, listener } = needing('letViewerMove', { objects: [] });
+    const none = { id: nodeId('none01'), kind: 'none' as const };
+    const p = applyEdits(program, [
+      {
+        kind: 'setArgument',
+        node: listener.id,
+        slot: 'args',
+        param: 'objects',
+        value: none,
+        label: '',
+      },
+    ]);
+    const now = p.types[0]!.listeners.find((l) => l.id === listener.id)!;
+    const chip = header(p, now).inputs!['ARG_objects']!.block!;
+    expect(partsOf(nodeType('none'), chip)).toEqual(['???']);
+    expect(chooseNeeded(p, none.id)).toEqual({
+      place: { kind: 'value', node: listener.id, slot: 'args', param: 'objects' },
+      label: 'what the viewer moves',
+      name: 'choose what the viewer moves',
+    });
+    expect(chooseNeeded(p, one!)).toBeNull();
+  });
+
+  it('never shows the name of a place in an event’s words, such as {seconds}', () => {
+    for (const event of ['timer', 'collisionStart', 'proximityEnter', 'viewEnter', 'droppedOn']) {
+      const parts = listenerShape(event).parts;
+      expect(JSON.stringify(parts), event).not.toMatch(/"text":"[^"]*\{/);
+      expect(parts.filter((x) => x.kind === 'value').length, event).toBeGreaterThan(0);
+    }
+    expect(words(listenerShape('timer').parts)).toEqual([
+      'every',
+      '[ARG_seconds]',
+      'seconds',
+      'statements',
+    ]);
   });
 });
