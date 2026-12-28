@@ -105,5 +105,19 @@
   "move.is.above": "{name} is above {other}.",
   "move.is.below": "{name} is below {other}.",
   "move.touching": "It’s touching {others}.",
-  "move.alone": "There’s nothing else near {name}."
+  "move.alone": "There’s nothing else near {name}.",
+  "place.askDevice": "Somebody has played this before on this device. Carry on from their place, or start again? Starting again clears it.",
+  "place.askBrowser": "Somebody has played this before in this browser. Carry on from their place, or start again? Starting again clears it.",
+  "place.carryOn": "Carry on",
+  "place.startAgain": "Start again",
+  "place.back": "Back",
+  "place.sureSaved": "Start again from the beginning? This clears the saved place.",
+  "place.sure": "Start again from the beginning?",
+  "place.keepPlaying": "Keep playing",
+  "place.savedDevice": "This device remembers your place in this story. Choose Start again to clear it.",
+  "place.savedBrowser": "This browser remembers your place in this story, but the browser may clear it. Anyone who uses this browser can see it. Choose Start again to clear it.",
+  "place.changed": "This film has changed since it was last played, so it starts from the beginning.",
+  "place.off": "Your school has turned off saving, so this story starts from the beginning each time.",
+  "place.notSaved": "Your place couldn’t be saved. You can keep playing.",
+  "place.ok": "OK"
 }
