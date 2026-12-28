@@ -75,6 +75,11 @@ export interface ModelFile {
   readonly gait?: BackstageItem['gait'];
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
+  /**
+   * The parts of it that are in somebody's way, as boxes in its file's own metres, if that isn't
+   * its whole box: a door frame's posts and top, so people walk between them.
+   */
+  readonly solid?: readonly Box[];
   /** For a placed light: what it gives out. Its file isn't read, as a light isn't seen. */
   readonly light?: LightLook;
 }
@@ -291,6 +296,7 @@ export class ModelLibrary {
       shape: {
         joints: file.joints === 'prop-only' ? [] : file.joints,
         box,
+        ...(file.solid ? { solid: file.solid } : {}),
         jointPlaces,
         jointTurns: view.jointTurns(),
         jointParents: parentsOf(joints),

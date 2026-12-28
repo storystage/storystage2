@@ -19,6 +19,7 @@ export * from './objects.ts';
 export * from './markers.ts';
 export { jointBlocksTheOtherWay } from './older-joints.ts';
 export * from './turned-round.ts';
+export * from './tracks.ts';
 export * from './aim.ts';
 export * from './archive.ts';
 export * from './session.ts';
