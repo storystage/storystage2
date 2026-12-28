@@ -20,12 +20,13 @@ export function MoveBadges({ viewer, playing, open, chosen }: MoveBadgesProps) {
   const [ids, setIds] = useState<readonly string[]>([]);
   const on = useRef(new Map<string, HTMLElement>());
   const place = useRef<() => void>(() => {});
+  /** What the mouse is over: the stage only says when that changes. */
+  const hover = useRef<string | null>(null);
 
   useEffect(() => {
-    let hover: string | null = null;
     let last: readonly Movable[] = viewer.movable();
     place.current = () => {
-      const shown = badged(last, { playing, open, chosen, hover });
+      const shown = badged(last, { playing, open, chosen, hover: hover.current });
       setIds((was) =>
         was.length === shown.length && was.every((id, i) => id === shown[i]!.object)
           ? was
@@ -39,19 +40,22 @@ export function MoveBadges({ viewer, playing, open, chosen }: MoveBadgesProps) {
       }
     };
     place.current();
-    const unframe = viewer.onFrame((movable) => {
+    return viewer.onFrame((movable) => {
       last = movable;
       place.current();
     });
-    const unhover = viewer.onHover((object) => {
-      hover = object;
+  }, [viewer, playing, open, chosen]);
+
+  useEffect(() => {
+    const stop = viewer.onHover((object) => {
+      hover.current = object;
       place.current();
     });
     return () => {
-      unframe();
-      unhover();
+      hover.current = null;
+      stop();
     };
-  }, [viewer, playing, open, chosen]);
+  }, [viewer]);
 
   // A badge that has just come is put in its place before it's seen.
   useLayoutEffect(() => place.current(), [ids]);
