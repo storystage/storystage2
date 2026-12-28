@@ -147,7 +147,11 @@ async function session(call: 'End' | 'Ask' | 'RestartManager'): Promise<() => Pr
     shell.stdin.write('\n');
     await ended;
     expect(said).toContain('answer: ');
-    return said.slice(said.indexOf('answer: ') + 8).trim();
+    // One line: PowerShell adds words of its own after it.
+    return said
+      .slice(said.indexOf('answer: ') + 8)
+      .split(/\r?\n/)[0]!
+      .trim();
   };
 }
 
@@ -265,7 +269,7 @@ test('A sign-out that is called off leaves the app open, and it still closes', a
   const words = `Changed before a sign-out called off ${Date.now()}`;
   const ask = await session('Ask');
   await logline.fill(words);
-  expect(await ask()).toMatch(/^yes after \d+ ms, because: $/);
+  expect(await ask()).toMatch(/^yes after \d+ ms, because:$/);
   expect(onDisk(words)).toBe(true);
   expect(closed()).toBe(false);
   const more = `And changed after it ${Date.now()}`;
