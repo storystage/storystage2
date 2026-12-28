@@ -69,6 +69,92 @@ async function closer(way: Way): Promise<() => Promise<void>> {
   };
 }
 
+/**
+ * Ends the session as Windows does, but for this app alone: a real sign-out would end the test too.
+ * Every window the app has is asked, then told. `restartManager` is Windows' own code for it, which
+ * installers use.
+ */
+const SESSION = `
+  $ErrorActionPreference = 'Stop'
+  Add-Type -TypeDefinition '
+    using System; using System.Collections.Generic; using System.Diagnostics; using System.Text;
+    using System.Runtime.InteropServices;
+    public static class S {
+      delegate bool Each(IntPtr h, IntPtr p);
+      [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr p);
+      [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+      [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+      [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool ShutdownBlockReasonQuery(IntPtr h, StringBuilder b, ref uint n);
+      [StructLayout(LayoutKind.Sequential)] struct Unique { public uint Id; public uint Low; public uint High; }
+      [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint s, int f, StringBuilder key);
+      [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint s, uint files, string[] f, uint apps, [In] Unique[] a, uint services, string[] v);
+      [DllImport("rstrtmgr.dll")] static extern int RmShutdown(uint s, uint f, IntPtr progress);
+      [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint s);
+      public static List<IntPtr> Of(uint id) {
+        var all = new List<IntPtr>();
+        EnumWindows((h, p) => { uint o; GetWindowThreadProcessId(h, out o); if (o == id) all.Add(h); return true; }, IntPtr.Zero);
+        return all;
+      }
+      static bool Tell(IntPtr h, uint m, bool w, out long r) {
+        IntPtr got;
+        var ok = SendMessageTimeout(h, m, (IntPtr)(w ? 1 : 0), (IntPtr)0x80000000L, 0, 20000, out got) != IntPtr.Zero;
+        r = got.ToInt64();
+        return ok;
+      }
+      public static string End(uint id) {
+        var windows = Of(id); long r; var may = true; var clock = Stopwatch.StartNew();
+        foreach (var h in windows) if (Tell(h, 0x0011, false, out r) && r == 0) may = false;
+        var took = clock.ElapsedMilliseconds;
+        foreach (var h in windows) Tell(h, 0x0016, may, out r);
+        return (may ? "yes" : "no") + " after " + took + " ms";
+      }
+      public static string Ask(uint id) {
+        long r; var no = false; var clock = Stopwatch.StartNew(); var why = "";
+        foreach (var h in Of(id)) {
+          if (Tell(h, 0x0011, false, out r) && r == 0) no = true;
+          uint n = 256; var b = new StringBuilder(256);
+          if (ShutdownBlockReasonQuery(h, b, ref n)) why += b;
+        }
+        return (no ? "no" : "yes") + " after " + clock.ElapsedMilliseconds + " ms, because: " + why;
+      }
+      public static string RestartManager(int id) {
+        var t = Process.GetProcessById(id).StartTime.ToFileTimeUtc(); uint s;
+        var a = new[] { new Unique { Id = (uint)id, Low = (uint)(t & 0xFFFFFFFF), High = (uint)(t >> 32) } };
+        var c = RmStartSession(out s, 0, new StringBuilder(64)); if (c != 0) return "start " + c;
+        c = RmRegisterResources(s, 0, null, 1, a, 0, null); if (c != 0) return "register " + c;
+        c = RmShutdown(s, 0, IntPtr.Zero); RmEndSession(s);
+        return c == 0 ? "yes" : "no: " + c;
+      }
+    }'
+`;
+
+/** Gets ready to end the session, and gives the function that does it and says how it went. */
+async function session(call: 'End' | 'Ask' | 'RestartManager'): Promise<() => Promise<string>> {
+  const script = `${SESSION}
+    $ProgressPreference = 'SilentlyContinue'
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+    [Console]::Out.WriteLine('ready')
+    [Console]::In.ReadLine() | Out-Null
+    [Console]::Out.WriteLine('answer: ' + [S]::${call}(${app!.pid}))`;
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  const shell = spawn('powershell', ['-NoProfile', '-EncodedCommand', encoded]);
+  let said = '';
+  shell.stdout.on('data', (d) => (said += d));
+  shell.stderr.on('data', (d) => (said += d));
+  const ended = new Promise((done) => shell.on('exit', done));
+  await expect.poll(() => said, { timeout: 60_000 }).toContain('ready');
+  return async () => {
+    shell.stdin.write('\n');
+    await ended;
+    expect(said).toContain('answer: ');
+    // One line: PowerShell adds words of its own after it.
+    return said
+      .slice(said.indexOf('answer: ') + 8)
+      .split(/\r?\n/)[0]!
+      .trim();
+  };
+}
+
 const closed = () => app!.exitCode !== null || app!.signalCode !== null;
 
 /** Lets the films' folder be written to, or refuses it, as a full disk or a lost folder would. */
@@ -161,6 +247,70 @@ for (const way of Object.keys(WAYS) as Way[]) {
     expect(onDisk(words)).toBe(true);
   });
 }
+
+for (const [how, call] of [
+  ['Windows signing out', 'End'],
+  ['an installer, through Restart Manager', 'RestartManager'],
+] as const) {
+  test(`Ended by ${how} straight after a change, the app has saved it`, async () => {
+    const { logline } = await openFilm();
+    const words = `Changed then ended by ${call} ${Date.now()}`;
+    const end = await session(call);
+    await logline.fill(words);
+    expect(onDisk(words)).toBe(false);
+    expect(await end()).toMatch(/^yes/);
+    await expect.poll(closed, { timeout: 30_000 }).toBe(true);
+    expect(onDisk(words)).toBe(true);
+  });
+}
+
+test('A sign-out that is called off leaves the app open, and it still closes', async () => {
+  const { logline } = await openFilm();
+  const words = `Changed before a sign-out called off ${Date.now()}`;
+  const ask = await session('Ask');
+  await logline.fill(words);
+  expect(await ask()).toMatch(/^yes after \d+ ms, because:$/);
+  expect(onDisk(words)).toBe(true);
+  expect(closed()).toBe(false);
+  const more = `And changed after it ${Date.now()}`;
+  const close = await closer('the X');
+  await logline.fill(more);
+  await close();
+  await expect.poll(closed, { timeout: 30_000 }).toBe(true);
+  expect(onDisk(more)).toBe(true);
+});
+
+/** Windows' answer to a sign-out it was refused: how long it took, and what Windows shows. */
+function refused(answer: string) {
+  const [, ms, why] = /^no after (\d+) ms, because: (.+)$/.exec(answer) ?? [];
+  expect(why, answer).toBe('You have a film that isn’t saved yet.');
+  expect(Number(ms), answer).toBeLessThan(5_000);
+}
+
+test('When a save has failed, a sign-out is told why, and the app asks', async () => {
+  const { page, logline } = await openFilm();
+  allowSaving(false);
+  const words = `Never saved, then signed out ${Date.now()}`;
+  await logline.fill(words);
+  await expect(page.getByText(/couldn.t save your film/).first()).toBeVisible({ timeout: 30_000 });
+  refused(await (await session('Ask'))());
+  expect(closed()).toBe(false);
+  const question = page.getByRole('dialog', { name: 'Your film isn’t saved' });
+  await question.getByRole('button', { name: 'Go back to my film' }).click();
+  await expect(logline).toHaveValue(words);
+});
+
+test('When the page has stopped, a sign-out is still answered in time', async () => {
+  const { page } = await openFilm();
+  const ask = await session('Ask');
+  page
+    .evaluate(() => {
+      for (;;);
+    })
+    .catch(() => {});
+  await new Promise((r) => setTimeout(r, 500));
+  refused(await ask());
+});
 
 // AUTOSAVE_AFTER_MS in useSaving.ts is 1,500. Whether a close lands before, during or after the save
 // is chance, so this tries both sides of it.
