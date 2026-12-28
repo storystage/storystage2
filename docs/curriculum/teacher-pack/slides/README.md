@@ -15,6 +15,7 @@ They were made before the use cases' review with teachers (16.6), at the owner's
 | 7 The same scene, staged two ways | [07-two-stagings.pptx](07-two-stagings.pptx) | [PDF](07-two-stagings.pdf) |
 | 8 Credit where it's due | [08-credits-and-copyright.pptx](08-credits-and-copyright.pptx) | [PDF](08-credits-and-copyright.pdf) |
 | 9 A scene that answers back | [09-scene-answers-back.pptx](09-scene-answers-back.pptx) | [PDF](09-scene-answers-back.pdf) |
+| Extra lesson: Mark the spot (markers, 16.13) | [10-mark-the-spot.pptx](10-mark-the-spot.pptx) | [PDF](10-mark-the-spot.pdf) |
 
 **Teachers** may change the PowerPoint files as they like: they are CC BY 4.0, like the rest of the pack. The PDFs are for schools without PowerPoint, and show no notes.
 
@@ -53,6 +54,8 @@ picture: storyboard-frame.png
 
 > The speaker notes: what the teacher says or does.
 ```
+
+A lesson that isn't a use case has a `label:` line too, such as `label: Extra lesson`, which its title slide shows instead of "Use case 10". Its `case:` is the number its file starts with.
 
 Each `## kind | title` starts a slide:
 

@@ -28,7 +28,7 @@ For teachers, club leaders and teaching assistants using StoryStage with learner
 | [4. The Screening room](04-screening-room.md) | The rough cut, the automatic check, and exporting a film with its soundtrack |
 | [5. The Prompter](05-the-prompter.md) | What the AI helper does and doesn't do, its modes, and the four levels |
 | [6. Class set-up](06-class-set-up.md) | Pupils and folders, class models, collecting work, the school lock, the study, and marking |
-| [7. Backstage and licences](07-backstage-and-licences.md) | The models, imports, teachers' search, stand-ins and credits |
+| [7. Backstage and licences](07-backstage-and-licences.md) | The models, imports, teachers' search, stand-ins and credits; and the [asset kit](https://storystage.org/resources/#asset-kit), a free add-on for Claude that helps you make an example film or story, and get your own files ready |
 | [8. The curriculum](08-curriculum.md) | Where StoryStage fits in each UK nation's curriculum, the story templates and the use cases |
 | [9. Accessibility](09-accessibility.md) | Keyboard, text size, captions, talk to type and themes |
 | [10. Questions teachers ask](10-questions.md) | Cost, accounts, offline use, homework, music, and more |

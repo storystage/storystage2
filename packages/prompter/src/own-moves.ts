@@ -105,8 +105,8 @@ export function unplannable(code: PlanCode, move: OwnMove): string | null {
   const { method, inputs } = move;
   const { name } = method;
   if (isSceneScript(code.program, method.id))
-    return "When the scene starts can't be used as a block.";
-  if (method.returns !== null) return `${name} gives an answer, so a step can't use it.`;
+    return 'When the scene starts can’t be used as a block.';
+  if (method.returns !== null) return `${name} gives an answer, so a step can’t use it.`;
   if (inputs.some((i) => i.kind === 'other'))
     return `${name} needs an input you can fill only in the Code editor.`;
   if (
