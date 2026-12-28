@@ -733,6 +733,92 @@ def tuck_legs(body, rig, hem):
     print(f"tucked the legs in under the hem: {tucked} vertices", flush=True)
 
 
+def keep_hips(body, rig, outfit):
+    """The outfit hides the body from the shoulders to partway down the thighs. Its hips and thighs
+    are kept, for the shorts under a short skirt (`add_shorts`), before MPFB2 takes them away."""
+    import bmesh
+
+    masks = [m for m in body.modifiers if m.type == "MASK" and outfit in m.vertex_group]
+    if len(masks) != 1 or not masks[0].invert_vertex_group:
+        found = [(m.vertex_group, m.invert_vertex_group) for m in body.modifiers if m.type == "MASK"]
+        raise RuntimeError(f"No one mask hides the body under {outfit}, of {found}")
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    bm.verts.ensure_lookup_table()
+    top = bone_z(rig, body, "pelvis") + 0.02
+    keep = [
+        v.index
+        for v in bm.verts
+        if v.co.z < top and bone[v].startswith(("pelvis", "thigh", "calf", "spine"))
+    ]
+    bm.free()
+    body.vertex_groups[masks[0].vertex_group].remove(keep)
+    print(f"kept the hips under {outfit}: {len(keep)} vertices", flush=True)
+
+
+def skirt_colour(outfit, rig, above):
+    """The skirt's own colour, a little darker, from its painted picture: the middle value of the
+    points on it below the hips."""
+    import bmesh
+
+    hips = bone_z(rig, outfit, "thigh_l")
+    bm = bmesh.new()
+    bm.from_mesh(outfit.data)
+    skirt = {v for v in skirt_piece(bm, bone_z(rig, outfit, "pelvis")) if above < v.co.z < hips}
+    uv = bm.loops.layers.uv.active
+    at = [tuple(l[uv].uv) for v in skirt for l in v.link_loops]
+    bm.free()
+    image = next(n.image for m in outfit.data.materials for n in base_colour_images(m))
+    width, height = image.size
+    pixels = np.empty(width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(height, width, 4)
+    seen = [pixels[int(v % 1 * height) % height, int(u % 1 * width) % width, :3] for u, v in at]
+    return tuple(float(c) * 0.75 for c in np.median(np.array(seen), axis=0))
+
+
+def add_shorts(body, rig, down_to, rgb):
+    """Plain shorts in the skirt's colour under a short skirt, a little above its hem: no skirt
+    covers somebody in every pose, such as sitting on the floor with their knees apart (S4's
+    pictures, 28 Dec 2026). They're the body's own surface, as `add_under_top`'s top is, cut level,
+    and pulled in at the hips so they don't come through the cloth."""
+    import bmesh
+
+    hip = bone_z(rig, body, "thigh_l")
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    below = ("pelvis", "thigh", "calf", "spine")
+    faces = [
+        f for f in bm.faces
+        if all(bone[v].startswith(below) for v in f.verts) and any(v.co.z > down_to for v in f.verts)
+    ]
+    parts = {*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)}
+    bmesh.ops.bisect_plane(
+        bm, geom=list(parts), dist=1e-5, plane_co=(0, 0, down_to), plane_no=(0, 0, 1)
+    )
+    bone = main_bones(body, rig, bm)
+    top = bone_z(rig, body, "pelvis") + 0.03
+    body.data.materials.append(plain_material("shorts", rgb))
+    index = len(body.data.materials) - 1
+    covered = set()
+    for f in bm.faces:
+        if down_to < f.calc_center_median().z < top and all(bone[v].startswith(below) for v in f.verts):
+            f.material_index = index
+            covered.add(f)
+    hips = {v for f in covered for v in f.verts if v.co.z >= hip or bone[v].startswith(("pelvis", "spine"))}
+    if not hips:
+        raise RuntimeError("No hips and thighs to put shorts on")
+    bm.normal_update()
+    for v, by in [(v, v.normal * 0.018) for v in hips]:
+        v.co -= by
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    print(f"shorts: {len(covered)} faces from {down_to:.3f} up, {rgb}", flush=True)
+
+
 def add_under_top(body, rig, rgb):
     """A plain top under the blouse, whose neck opens low on a child (the sisters' trial, 23 Dec
     2026): the body's own surface inside the neckline, up to a level just under the neck."""
@@ -1256,6 +1342,8 @@ def make_person(info, models):
 
     ObjectService.select_object(basemesh)
     TargetService.bake_targets(basemesh)
+    if extra.get("straightHem") and not extra.get("longSkirt"):
+        keep_hips(basemesh, rig, extra["outfit"])
     ExportService.bake_modifiers_remove_helpers(basemesh, bake_masks=True, remove_helpers=True)
 
     if extra["hairLength"] < 1:
@@ -1276,6 +1364,7 @@ def make_person(info, models):
     # A piece's object may be named after its file or by the name inside it, which can differ.
     named = lambda name: next((p for p in parts if name and name in p.name + p.data.name), None)
     outfit = named(extra["outfit"]) or (named("mage_robe") if extra.get("robe") else None)
+    shorts_to = None
     # The skirt is shaped first, so a pattern painted on it afterwards isn't stretched.
     if extra.get("straightHem"):
         if outfit is None:
@@ -1292,8 +1381,8 @@ def make_person(info, models):
         else:
             close_slit(outfit, rig)
             hem = drape_skirt(outfit, rig)
-            hide_legs(basemesh, rig, hem + 0.03)
             tuck_legs(basemesh, rig, hem)
+            shorts_to = hem + 0.03
     if extra.get("underTop"):
         add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):
@@ -1322,6 +1411,9 @@ def make_person(info, models):
                 outfit,
             ),
         )
+
+    if shorts_to is not None:
+        add_shorts(basemesh, rig, shorts_to, skirt_colour(outfit, rig, shorts_to))
 
     # Pieces no community pack has, made here from the person's own head (owner, 16 Nov 2026).
     if extra.get("headwear"):
