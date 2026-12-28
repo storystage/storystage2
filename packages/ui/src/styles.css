@@ -860,6 +860,37 @@
 .ss-key[data-place='right'] {
   grid-area: 2 / 3;
 }
+/* The joystick: a pad with a knob that follows the finger. */
+.ss-joystick {
+  position: relative;
+  flex: none;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--ss-panel-3);
+  box-shadow: inset 0 0 0 2px var(--ss-line-2);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ss-joystick > i {
+  position: absolute;
+  top: 34px;
+  left: 34px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--ss-text);
+}
+.ss-joystick[data-off] {
+  background: var(--ss-unavailable-bg);
+  cursor: default;
+}
+.ss-joystick[data-off] > i {
+  background: var(--ss-unavailable-text);
+}
 /* Up to ten, in rows of five where there's room for them. */
 .ss-keys-others {
   display: flex;
@@ -895,6 +926,12 @@
 }
 .ss-key[data-place] {
   padding: 0;
+}
+/* The joystick's own two buttons, for a thumb. */
+.ss-key[data-control] {
+  min-width: 76px;
+  min-height: 64px;
+  border-radius: 32px;
 }
 .ss-key:active:not([aria-disabled]),
 .ss-key[data-on] {

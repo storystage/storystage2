@@ -53,6 +53,7 @@ export {
 } from './Choice.tsx';
 export {
   KeyButtons,
+  STEER_KEYS,
   type KeyButton,
   type KeyButtonsChoice,
   type KeyButtonsProps,

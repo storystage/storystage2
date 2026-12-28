@@ -3,12 +3,16 @@
  * picture, for a viewer with no keyboard or who can't use one. Each is its key: held, it does what
  * a held key does, and a key is let go whenever the press can't go on. Nobody has to hold one:
  * "Press again to stop" keeps it down until it's pressed again.
+ *
+ * The joystick and its two buttons (section 5.2) share the strip. The joystick has to be dragged, so
+ * four arrow buttons can take its place.
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { Toggle } from './Choice.tsx';
 import { Icon } from './Icon.tsx';
 import type { IconName } from './icons.generated.ts';
+import { Joystick } from './Joystick.tsx';
 import { messages } from './messages.ts';
 
 export interface KeyButton {
@@ -18,12 +22,16 @@ export interface KeyButton {
   readonly label: string;
   /** It goes on doing something for as long as it's held. */
   readonly repeats: boolean;
+  /** One of the joystick's two buttons: `label` is its whole name, and it's larger. */
+  readonly control?: boolean;
 }
 
 /** What the viewer has chosen, kept by the screen for as long as the film is open. */
 export interface KeyButtonsChoice {
   readonly shown: boolean;
   readonly stay: boolean;
+  /** Arrow buttons in the joystick's place. */
+  readonly arrows?: boolean;
 }
 
 export interface KeyButtonsProps {
@@ -36,6 +44,11 @@ export interface KeyButtonsProps {
   /** The key is pressed, and again for as long as it's held, as a keyboard sends it. */
   onDown(key: string): void;
   onUp(key: string): void;
+  /**
+   * The scene has a joystick, and this is where it's pushed (`JoystickProps.onPush`). Its arrow
+   * buttons are sent as keys, `STEER_KEYS`.
+   */
+  onPush?: ((across: number, forwards: number) => void) | undefined;
   /**
    * Tells the strip of each key pressed on a real keyboard: one that's kept on goes off. Gives
    * back what stops it.
@@ -62,9 +75,30 @@ const ARROW_NAME = {
   right: 'keys.right',
 } as const;
 
+/** The joystick's arrow buttons, by the arrow each shows. */
+export const STEER_KEYS = {
+  up: 'steer.up',
+  left: 'steer.left',
+  down: 'steer.down',
+  right: 'steer.right',
+} as const;
+const STEER: readonly KeyButton[] = Object.values(STEER_KEYS).map((key) => ({
+  key,
+  label: '',
+  repeats: true,
+}));
+
+/** The arrow a button shows, of a key or of the joystick; `null` for any other. */
+const arrowOf = (key: string) => {
+  const name = key.replace(/^steer\./, '');
+  return isArrow(name) ? name : null;
+};
 const isArrow = (key: string): key is keyof typeof ARROW_NAME => Object.hasOwn(ARROW_NAME, key);
-const nameOf = ({ key, label }: KeyButton) =>
-  isArrow(key) ? messages.t(ARROW_NAME[key]) : messages.t('keys.key', { key: label });
+const nameOf = ({ key, label, control }: KeyButton) => {
+  const arrow = arrowOf(key);
+  if (arrow) return messages.t(ARROW_NAME[arrow]);
+  return control ? label : messages.t('keys.key', { key: label });
+};
 
 /** The keys down now, each repeating until it's let go. */
 function useHeld(onDown: (key: string) => void, onUp: (key: string) => void) {
@@ -95,7 +129,9 @@ function useHeld(onDown: (key: string) => void, onUp: (key: string) => void) {
 }
 
 export function KeyButtons(props: KeyButtonsProps) {
-  const { keys, active, choice, onChoice, onKeyboard } = props;
+  const { active, choice, onChoice, onPush, onKeyboard } = props;
+  const steers = onPush !== undefined;
+  const keys = steers && choice.arrows ? [...STEER, ...props.keys] : props.keys;
   const { down, up, held } = useHeld(props.onDown, props.onUp);
   /** Those kept on, for how they look; and what a screen reader hears as one goes on or off. */
   const [on, setOn] = useState<ReadonlySet<string>>(new Set());
@@ -151,7 +187,8 @@ export function KeyButtons(props: KeyButtonsProps) {
     <OneKey
       key={k.key}
       name={nameOf(k)}
-      place={isArrow(k.key) ? k.key : null}
+      place={arrowOf(k.key)}
+      control={k.control === true}
       off={!active}
       on={choice.stay && k.repeats ? on.has(k.key) : null}
       onToggle={() => {
@@ -165,16 +202,24 @@ export function KeyButtons(props: KeyButtonsProps) {
       onDown={() => down(k.key)}
       onUp={() => up(k.key)}
     >
-      {isArrow(k.key) ? <Icon name={ARROWS[k.key]!} size={24} /> : k.label}
+      {arrowOf(k.key) ? <Icon name={ARROWS[arrowOf(k.key)!]!} size={24} /> : k.label}
     </OneKey>
   );
   const arrows = keys.filter((k) => isArrow(k.key));
-  const others = keys.filter((k) => !isArrow(k.key));
+  const others = keys.filter((k) => arrowOf(k.key) === null);
 
   return (
     <div role="group" aria-label={messages.t('keys.name')} className="ss-keys">
       {choice.shown && (
         <div className="ss-keys-row">
+          {steers &&
+            (choice.arrows ? (
+              <div role="group" aria-label={messages.t('keys.joystick')} className="ss-keys-arrows">
+                {STEER.map(button)}
+              </div>
+            ) : (
+              <Joystick active={active} onPush={onPush} />
+            ))}
           {arrows.length > 0 && <div className="ss-keys-arrows">{arrows.map(button)}</div>}
           {others.length > 0 && <div className="ss-keys-others">{others.map(button)}</div>}
         </div>
@@ -197,6 +242,18 @@ export function KeyButtons(props: KeyButtonsProps) {
             </span>
           </>
         )}
+        {choice.shown && steers && (
+          <Button
+            key="arrows"
+            variant="quiet"
+            onPress={() => {
+              stop.current(held());
+              onChoice({ ...choice, arrows: !choice.arrows });
+            }}
+          >
+            {messages.t(choice.arrows ? 'keys.useJoystick' : 'keys.useArrows')}
+          </Button>
+        )}
         {/* One button, so the focus stays on it. */}
         <Button
           key="show"
@@ -218,6 +275,7 @@ function OneKey(p: {
   children: ReactNode;
   name: string;
   place: string | null;
+  control: boolean;
   off: boolean;
   on: boolean | null;
   onToggle(): void;
@@ -238,6 +296,7 @@ function OneKey(p: {
       type="button"
       className="ss-key"
       data-place={p.place ?? undefined}
+      data-control={p.control || undefined}
       data-on={p.on || undefined}
       aria-label={p.name}
       title={p.place ? p.name : undefined}
