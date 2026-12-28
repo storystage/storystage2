@@ -1245,6 +1245,7 @@ Nothing is built here until 27.6 is. Then:
     - **Yes or no** for a true-or-false question, or **Comparison** and **Value** for the rest;
     - **Value** is typed, or a name picked from a list, so nobody types braces;
     - **Steps inside**, as for a repeat;
+    - **A variable's new name** goes into every step that uses it (S7, 28 Dec 2026), but not into an event's own value of the same name. A name it can't have is refused, with why, and the rest of the change is kept: "There’s already something called score in this scene. Choose another name. It’s still called “guesses”."
     - an "Otherwise, if" has one more question, "No question: just “Otherwise”", which makes it a plain one;
     - a `set` step asks which of its forms, then its one or two values.
 - **S7 gives the panel** the questions each actor can be asked, as `stepBlocks` gives blocks, and the names in scope at a step.

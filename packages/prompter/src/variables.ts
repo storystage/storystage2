@@ -16,6 +16,7 @@ import {
 import { sceneVariableNameProblem, word } from '@storystage/story-api/editing';
 import {
   bracedName,
+  inBraces,
   canBeSaid,
   canStandFor,
   isNumeric,
@@ -177,6 +178,37 @@ const namesIn = (step: PlanStep): string[] =>
   [step.actor, step.target, ...step.details.map((d) => d.value)].flatMap((v) =>
     [...v.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!),
   );
+
+/**
+ * The steps with a variable's new name wherever they used the old one, and which steps changed.
+ * Inside an event that gives a value of the same name, the braces mean that value, so they stay.
+ */
+export function renameInSteps(
+  steps: readonly PlanStep[],
+  from: string,
+  to: string,
+): { steps: PlanStep[]; changed: number[] } {
+  const swap = (v: string) => v.replaceAll(inBraces(from), () => inBraces(to));
+  const changed: number[] = [];
+  let hidden = false;
+  const renamed = steps.map((s, i) => {
+    if (s.kind === 'when') hidden = (findEvent(s.action)?.gives ?? []).some((g) => g.name === from);
+    const action = s.kind === 'set' && s.action === from ? to : s.action;
+    const next = hidden
+      ? { ...s, action }
+      : {
+          ...s,
+          action,
+          actor: swap(s.actor),
+          target: swap(s.target),
+          details: s.details.map((d) => ({ ...d, value: swap(d.value) })),
+        };
+    if (JSON.stringify(next) === JSON.stringify(s)) return s;
+    changed.push(i);
+    return next;
+  });
+  return { steps: renamed, changed };
+}
 
 /**
  * One name, one thing (S6's rule): why a variable's name and an event's are the same, by step
