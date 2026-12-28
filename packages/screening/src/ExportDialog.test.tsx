@@ -237,7 +237,7 @@ describe('ExportDialog', () => {
       setup({ timeline: long() });
       expect(notes()).toMatch(stops);
       expect(notes()).toContain(
-        'On this device, a film can be up to 10 minutes long. For up to 15 minutes, export it from the Windows app, or from Chrome or Edge on a computer.',
+        'To export up to 15 minutes, use the Windows app, or Chrome or Edge on a computer.',
       );
       // Nothing in it goes on for ever.
       expect(notes()).not.toContain('loop');
@@ -257,9 +257,7 @@ describe('ExportDialog', () => {
       expect(notes()).not.toMatch(/minutes/);
       await userEvent.click(screen.getByRole('radio', { name: '1080p' }));
       expect(notes()).toMatch(stops);
-      expect(notes()).toContain(
-        'In 1080p, a film can be up to 10 minutes long on this device. Choose 720p for up to 15 minutes.',
-      );
+      expect(notes()).toContain('To export up to 15 minutes, choose 720p.');
     });
 
     it('stops one that never ends at 15 minutes, with nowhere longer to go', () => {
@@ -267,7 +265,13 @@ describe('ExportDialog', () => {
       setup({ timeline: film, device: { toDisk: true } });
       expect(notes()).toContain('Scene 3 would still be playing after 15 minutes');
       expect(notes()).toContain('look for a loop that never ends');
-      expect(notes()).not.toContain('On this device');
+      expect(notes()).not.toContain('To export up to');
+      cleanup();
+      // Nor on a device that stops at 10: somewhere else, it would only stop at 15.
+      setup({ timeline: film });
+      expect(notes()).toContain('Scene 2 would still be playing after 10 minutes');
+      expect(notes()).toContain('look for a loop that never ends');
+      expect(notes()).not.toContain('To export up to');
       cleanup();
       setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
       expect(notes()).toContain('The film is longer than 15 minutes, so it stops there.');

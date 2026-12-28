@@ -7,12 +7,10 @@
  * its voices and models are fetched.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 import { APP, APP_WORDS } from './app-words.ts';
-import { UNSEEN } from './browser.ts';
+import { browserFolder, closeBrowser, UNSEEN } from './browser.ts';
 import { MARK_EVERY_PICTURE } from './review-mark.ts';
 
 const W = APP_WORDS;
@@ -121,7 +119,7 @@ interface Answer {
 /** A browser spoken to over its own two pipes, so no port is opened on this computer. */
 class Browser {
   private readonly child;
-  private readonly profile = mkdtempSync(join(tmpdir(), 'storystage-browser-'));
+  private readonly folder: string;
   private readonly waiting = new Map<
     number,
     { done: (r: Record<string, unknown>) => void; fail: (e: Error) => void }
@@ -130,13 +128,14 @@ class Browser {
   private session: string | undefined;
   private stopped: Error | null = null;
 
-  constructor(path: string) {
+  constructor(path: string, folder: string) {
+    this.folder = folder;
     this.child = spawn(
       path,
       [
         ...UNSEEN,
         '--remote-debugging-pipe',
-        `--user-data-dir=${this.profile}`,
+        `--user-data-dir=${folder}`,
         // A page nobody is looking at still has to draw at full speed.
         '--disable-background-timer-throttling',
         '--disable-backgrounding-occluded-windows',
@@ -284,21 +283,9 @@ class Browser {
     writeFileSync(path, Buffer.from(data as string, 'base64'));
   }
 
-  async close() {
-    if (this.child.exitCode === null && this.child.pid)
-      await new Promise<void>((gone) => {
-        const enough = setTimeout(gone, 5000);
-        this.child.once('exit', () => {
-          clearTimeout(enough);
-          gone();
-        });
-        this.child.kill();
-      });
-    try {
-      rmSync(this.profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-    } catch {
-      /* Windows clears its own temporary folder. */
-    }
+  /** Closes it and clears its folder; gives the folder back if it's still there. */
+  async close(): Promise<string | null> {
+    return (await closeBrowser(this.child, this.folder)) ? null : this.folder;
   }
 }
 
@@ -314,7 +301,7 @@ export async function makeVideo(o: {
   readonly app?: string;
   readonly say: (words: string) => void;
 }): Promise<Video> {
-  const b = new Browser(o.browser);
+  const b = new Browser(o.browser, await browserFolder());
   try {
     await b.open(o.app ?? APP);
     await b.until(`!!${find('button', starts(W.filmMenu))}`, 120, 'StoryStage’s web app to open');
@@ -437,6 +424,7 @@ export async function makeVideo(o: {
     if (process.env.DEBUG) await b.photo(process.env.DEBUG).catch(() => undefined);
     throw e;
   } finally {
-    await b.close();
+    const left = await b.close();
+    if (left) o.say(`A temporary folder couldn’t be cleared. You can delete it yourself: ${left}`);
   }
 }

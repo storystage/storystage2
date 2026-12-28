@@ -1,4 +1,6 @@
+import { withSceneCues, withSceneStop } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
+import { heardMusic } from './music.ts';
 import { musicPlays, type MusicPlay } from './plays.ts';
 import { cue, p0, s1, s2, s3, withCues } from './testing.ts';
 
@@ -166,5 +168,190 @@ describe('musicPlays', () => {
     expect(gone).toMatchObject({ sound: 'kenney/gone', end: Infinity, from: 0.5, to: 1 });
     expect(gone!.gain).toEqual([[0, 1]]);
     expect(musicPlays(p0, [], none)).toEqual([]);
+  });
+});
+
+// Three scenes of 12, 8 and 10 seconds, one after another.
+const film3 = [
+  { scene: s1, start: 0, length: 12 },
+  { scene: s2, start: 12, length: 8 },
+  { scene: s3, start: 20, length: 10 },
+];
+const rainOn = (more = {}) => withCues(s1, [cue(2, { loop: true, carriesOn: true, ...more })]);
+
+describe('musicPlays: "Stop here" (workplan 11.13)', () => {
+  it('ends what carries on at the stop, over the stop’s fade, and in the scenes after', () => {
+    const p = withSceneStop(rainOn({ fadeOut: 4 }), s2, 'music', { at: 5, fadeOut: 2 });
+    const plays = musicPlays(p, film3, none);
+    expect(plays).toHaveLength(1);
+    expect(plays[0]!.end).toBe(17);
+    expect(plays[0]!.gain).toEqual([
+      [2, 1],
+      [15, 1],
+      [17, 0],
+    ]);
+  });
+
+  it('starts a fade longer than the stop’s time at the scene’s start', () => {
+    const p = withSceneStop(rainOn(), s2, 'music', { at: 1, fadeOut: 3 });
+    expect(musicPlays(p, film3, none)[0]!.gain).toEqual([
+      [2, 1],
+      [12, 1],
+      [13, 0],
+    ]);
+  });
+
+  it('stops without a click where there’s no fade', () => {
+    const p = withSceneStop(rainOn(), s2, 'music', { at: 5, fadeOut: 0 });
+    expect(musicPlays(p, film3, none)[0]!.gain).toEqual([
+      [2, 1],
+      [16.99, 1],
+      [17, 0],
+    ]);
+  });
+
+  it('at 0, fades out at the end of the scene before, over the stop’s own fade', () => {
+    const p = withSceneStop(rainOn({ fadeOut: 4 }), s3, 'music', { at: 0, fadeOut: 1 });
+    const [rain] = musicPlays(p, film3, none);
+    expect(rain!.end).toBe(20);
+    expect(rain!.gain.slice(-2)).toEqual([
+      [19, 1],
+      [20, 0],
+    ]);
+    // Rehearsing the scene before it alone, live: by its last whole run's end.
+    const [alone] = musicPlays(
+      p,
+      [{ scene: s2, start: 0, length: Infinity, expected: 8 }],
+      () => 12,
+    );
+    expect(alone).toMatchObject({ start: 0, end: Infinity });
+    expect(alone!.gain.slice(-2)).toEqual([
+      [7, 1],
+      [8, 0],
+    ]);
+    // And the scene itself has nothing.
+    expect(musicPlays(p, [film3[2]!], () => 10)).toEqual([]);
+  });
+
+  it('at 0, stops at the cut when the film jumps there from another scene', () => {
+    // Scene 3 is silent, and scene 1 goes straight to it, so nothing faded at scene 1's end.
+    const p = withSceneStop(rainOn(), s3, 'music', { at: 0, fadeOut: 1 });
+    const jump = [film3[0]!, { scene: s3, start: 12, length: 10 }];
+    const [rain] = musicPlays(p, jump, none);
+    expect(rain!.end).toBe(12);
+    expect(rain!.gain.slice(-2)).toEqual([
+      [11.99, 1],
+      [12, 0],
+    ]);
+  });
+
+  it('counts a stop after the scene’s end at the end', () => {
+    const p = withSceneStop(rainOn(), s2, 'music', { at: 30, fadeOut: 1 });
+    const [rain] = musicPlays(p, film3, none);
+    expect(rain!.end).toBe(20);
+    expect(rain!.gain.at(-1)).toEqual([20, 0]);
+  });
+
+  it('works on what’s carried into a scene rehearsed alone', () => {
+    const p = withSceneStop(rainOn(), s2, 'music', { at: 5, fadeOut: 2 });
+    const [rain] = musicPlays(p, [{ scene: s2, start: 0, length: Infinity }], () => 12);
+    expect(rain).toMatchObject({ scene: s1, start: 0, end: 5 });
+    expect(rain!.gain).toEqual([
+      [0, 1],
+      [3, 1],
+      [5, 0],
+    ]);
+  });
+
+  it('does nothing after the scene’s own cue has taken over, or to that cue', () => {
+    const p = withCues(s2, [cue(1, { loop: true, carriesOn: true })], rainOn());
+    const stopped = withSceneStop(p, s2, 'music', { at: 5, fadeOut: 2 });
+    expect(musicPlays(stopped, film3, none)).toEqual(musicPlays(p, film3, none));
+  });
+
+  it('comes before a cue of the scene’s own that starts later, or at the same moment', () => {
+    for (const start of [5, 7]) {
+      const p = withSceneStop(withCues(s2, [cue(start)], rainOn()), s2, 'music', {
+        at: 5,
+        fadeOut: 2,
+      });
+      const [rain, own] = musicPlays(p, film3, none);
+      expect(rain!.end).toBe(17);
+      expect(rain!.gain.at(-2)).toEqual([15, 1]);
+      // It comes in at its full loudness: nothing to crossfade with.
+      expect(own!.gain[0]).toEqual([12 + start, 1]);
+    }
+  });
+});
+
+describe('musicPlays: background sounds (workplan 11.13)', () => {
+  it('plays their line by itself, by the same rules, and never fades the music', () => {
+    const music = withCues(s1, [cue(0), cue(5)]);
+    const p = withSceneStop(
+      withSceneCues(music, s1, 'background', [cue(2, { loop: true, carriesOn: true })]),
+      s2,
+      'background',
+      { at: 4, fadeOut: 1 },
+    );
+    expect(musicPlays(p, film3, none)).toEqual(musicPlays(music, film3, none));
+    const [rain, ...rest] = musicPlays(p, film3, none, 'background');
+    expect(rest).toEqual([]);
+    expect(rain).toMatchObject({ scene: s1, index: 0, start: 2, end: 16, loop: true });
+    // And its stop doesn't stop music that carries on.
+    const both = withSceneCues(p, s1, 'music', [cue(1, { loop: true, carriesOn: true })]);
+    expect(musicPlays(both, film3, none)[0]!.end).toBe(30);
+  });
+});
+
+describe('musicPlays and the Sound view (heardMusic)', () => {
+  // Every mix of these over three scenes, on either line: what's drawn is what plays.
+  const cues = [
+    [],
+    [cue(1, { loop: true, carriesOn: true, fadeOut: 3 })],
+    [cue(3)],
+    [cue(0, { loop: true, fadeOut: 1 }), cue(6, { loop: true, carriesOn: true })],
+  ];
+  const stops = [null, { at: 0, fadeOut: 1 }, { at: 3, fadeOut: 0.5 }, { at: 40, fadeOut: 2 }];
+
+  it.each(['music', 'background'] as const)('agree on where %s stops and fades', (line) => {
+    let compared = 0;
+    for (const a of cues)
+      for (const b of cues)
+        for (const c of cues)
+          for (const second of stops)
+            for (const third of stops) {
+              let p = p0;
+              for (const [scene, own] of [
+                [s1, a],
+                [s2, b],
+                [s3, c],
+              ] as const)
+                p = withSceneCues(p, scene, line, own);
+              p = withSceneStop(withSceneStop(p, s2, line, second), s3, line, third);
+              const plays = musicPlays(p, film3, none, line);
+              for (const { scene, start, length } of film3) {
+                const heard = heardMusic(p, scene, { seconds: length, from: 'run' }, line);
+                const drawn = heard.cues.map((h) => ({ ...h, from: scene }));
+                const { carried } = heard;
+                const all = carried
+                  ? [...drawn, { ...carried, from: carried.scene, index: -1, start: 0 }]
+                  : drawn;
+                for (const h of all) {
+                  const own = plays.filter((x) => x.scene === h.from);
+                  const play = h.index < 0 ? own.at(-1) : own.find((x) => x.index === h.index);
+                  const end = Math.min(play?.end ?? start, start + length);
+                  expect(Math.max(0, end - start)).toBeCloseTo(h.end, 6);
+                  if (h.fadeOut) {
+                    const [from, to] = h.fadeOut;
+                    if (from > h.start)
+                      expect(levelAt(play!, start + from)).toBeCloseTo(h.cue.volume, 6);
+                    expect(levelAt(play!, start + to)).toBeCloseTo(0, 6);
+                    expect(levelAt(play!, start + (from + to) / 2)).toBeCloseTo(0.5, 6);
+                  }
+                  compared++;
+                }
+              }
+            }
+    expect(compared).toBeGreaterThan(1000);
   });
 });

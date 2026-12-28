@@ -548,6 +548,46 @@ describe('the runtime’s messages', () => {
       expect(events.filter((e) => e.kind === 'error')).toEqual([]);
     });
 
+    it('by the program’s own blocks: only what’s listed moves, and a drop runs its block', async () => {
+      const objects = (...fields: NodeId[]): Expression => ({
+        id: id(),
+        kind: 'arrayOf',
+        of: { kind: 'story', name: 'Model' },
+        items: fields.map(the),
+      });
+      const film = withSceneOne(
+        [],
+        [
+          listener('letViewerMove', [], { objects: objects(PENGUIN) }),
+          listener('droppedOn', [say('Got you!')], {
+            objects: objects(PENGUIN),
+            onto: objects(FOX),
+          }),
+        ],
+      );
+      const run = (viewer: boolean) =>
+        play(film, {
+          mode: 'rehearse',
+          seconds: 4,
+          viewer,
+          at: (t, _, stage) => {
+            if (t !== micros(1)) return;
+            expect(stage.viewer.pickUp(fox)).toBe(false);
+            expect(stage.viewer.pickUp(penguin)).toBe(viewer);
+            if (!viewer) return;
+            expect(stage.viewer.putTouching(fox)).toBe(true);
+            // Held on it isn't dropped on it.
+            expect(said(stage)).toEqual([]);
+            stage.viewer.putDown();
+          },
+        });
+      const watched = await run(true);
+      expect(said(watched.stage)).toEqual(['Got you!']);
+      expect(watched.events.filter((e) => e.kind === 'error')).toEqual([]);
+      expect(watched.playback.ended()).toBe(false);
+      expect(said((await run(false)).stage)).toEqual([]);
+    });
+
     it('lets go on a pause, and nothing can be moved until Play', async () => {
       const { events } = await play(waiting(), {
         mode: 'rehearse',

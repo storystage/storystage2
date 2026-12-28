@@ -219,13 +219,16 @@ export function ExportDialog(props: ExportDialogProps) {
           <NeutralNote>
             {words.t('export.tooLong', { n: cutAt + 1, minutes: minutes(limit) })}
             {cutAt < order.length - 1 && <> {words.t('export.tooLongMissing')}</>}
-            {never && <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>}
-            {limit < most && (
+            {/* One that never ends stops at any limit, so nowhere else would help it (D). It can't be told
+                from one longer than the longest, as measuring stops there. */}
+            {never ? (
+              <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>
+            ) : (
               <>
                 {' '}
                 {words.t(
                   longestFilm(device) > limit ? 'export.longerAt720p' : 'export.longerElsewhere',
-                  { minutes: minutes(limit), most: minutes(most) },
+                  { most: minutes(most) },
                 )}
               </>
             )}
