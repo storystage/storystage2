@@ -63,6 +63,7 @@ async function start(): Promise<Page> {
       const page = browser.contexts()[0]?.pages()[0];
       if (page) {
         await expect.poll(() => page.url(), { timeout: 60_000 }).toMatch(/^https?:\/\//);
+        page.setDefaultTimeout(30_000);
         return page;
       }
       await browser.close();
@@ -134,6 +135,12 @@ test.beforeAll(() => {
 });
 
 test.afterEach(async () => {
+  const info = test.info();
+  // The report can't see a page this file opened by itself.
+  if (info.status !== info.expectedStatus) {
+    const page = browser?.contexts()[0]?.pages()[0];
+    console.log(await page?.locator('body').ariaSnapshot({ timeout: 5_000 }).catch(String));
+  }
   await stop();
   for (const undo of after.reverse()) await undo();
   after = [];
@@ -164,7 +171,7 @@ test('A film another program holds is busy, not damaged, and opens once it’s l
 test('A damaged film’s version that another program holds can be tried again, or another chosen', async () => {
   const title = `Damaged ${Date.now()}`;
   const folder = await makeFilm(title);
-  // An hour-older copy of its newest version, and a record cut off part-way.
+  // A copy of its newest version, two hours older, and a record cut off part-way.
   const versions = readdirSync(folder)
     .filter((name) => /^v-.*\.storystage$/.test(name))
     .sort();
