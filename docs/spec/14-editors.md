@@ -295,7 +295,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 ### 3j. The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec); nothing is shown yet.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+**Designed on 26 Dec 2026 by S6. S2's part, S4's, `aiWords` (S6), and Blocks with the list of scene variables (S5) are built (28 Dec); Tiles isn't yet, and nothing gives a film its first mark.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
 
 1. **Two marks, never both on one block.**
 
@@ -332,7 +332,9 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 At 100% text the badge is 35 px wide, 56 px with a pencil and 146 px with the words. The pencil measured was a font character, so S5 measures the drawn one when Blocks is built. The last row assumes that Android enlarges the blocks' own words, which nobody has checked. A 1366 px window at 200% zoom shows the "too narrow" note, so there are no blocks to see. In Tiles every badge fitted at every size tried, on a second line where it had to.
 
-**Not tried yet:** a real tablet, a screen reader, the light theme, notes, the badge beside a procedure's title, and the pencil in Tiles. The pencil must stay clear at 150% and 200% text, in both themes and on a switched-off block.
+**As built in Blocks** (S5, 28 Dec): the badge is 35 px wide, and 59 px with the drawn pencil, 3 px more than the font character. Looked at in Edge in both themes, on a block, a note, a switched-off block and beside the scene's title. On a switched-off block the badge was the block's usual white, which can't be seen on the light theme's panel. "add detail ▾" already had that fault there, and a typed value's words had it in the dark theme, so all three now take the quiet colour of the block's other words. The app's text size doesn't change the blocks, so it doesn't change the badge.
+
+**Not tried yet:** a real tablet, a screen reader, the page zoomed to 150% and 200%, and the pencil in Tiles.
 
 **Who builds what,** after the installer, in this order:
 
