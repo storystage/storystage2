@@ -517,7 +517,7 @@ describe('statements', () => {
       'A question needs at least two choices. Add another one first.',
     ]);
     expect(check([ask(list(text('Left'), text('left')))])).toEqual([
-      'Two of the choices are the same. Change one of them.',
+      'Two of the choices read the same. Capitals don’t count. Change one of them.',
     ]);
     expect(check([ask(text('Left'))])).toHaveLength(1);
   });
