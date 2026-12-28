@@ -134,6 +134,74 @@ test('the AAC encoder starts in the page, under its security policy (11.5, 0094)
   expect(reply).toEqual({ success: true });
 });
 
+test('a model the class imports is checked, and shows on the stage (S4, 28 Dec 2026)', async ({
+  page,
+}) => {
+  // The browser tests run without the policy, which stopped both steps in the released app.
+  test.setTimeout(150_000);
+  const refused: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /Content Security Policy/i.test(message.text()))
+      refused.push(message.text());
+  });
+  const { box, glbFromMesh } = await import('@storystage/sketches/testing');
+  const glb = await glbFromMesh(box([0, 0, 0], [1, 1, 1]));
+
+  // A class of one pupil, where the browser version keeps it.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/?example');
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const classes = await root.getDirectoryHandle('classes', { create: true });
+    const file = await (
+      await classes.getFileHandle('class.json', { create: true })
+    ).createWritable();
+    await file.write(
+      JSON.stringify({ version: 1, pupils: [{ id: 'sam', name: 'Sam', picture: null }] }),
+    );
+    await file.close();
+  });
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const models = page.getByRole('region', { name: 'Class models' });
+  await models.getByRole('button', { name: 'Import a model…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import a model' });
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'wooden_crate.glb',
+    mimeType: 'model/gltf-binary',
+    buffer: Buffer.from(glb),
+  });
+  await dialog.getByText('A prop', { exact: true }).click();
+  await dialog.getByText('Made it myself', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Check model' }).click();
+  await expect(dialog.getByRole('heading', { name: 'What Backstage did' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await dialog.getByRole('button', { name: 'Add to class models' }).click();
+  await expect(models.getByText('Wooden crate', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back to the names' }).click();
+  await page.getByRole('row', { name: 'Sam' }).click();
+  for (const name of ['Title', 'Logline', 'Synopsis'])
+    await page.getByRole('textbox', { name, exact: true }).fill('The lost crate');
+  await page.getByRole('button', { name: 'Add a scene' }).click();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await page.getByRole('button', { name: 'Props', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search Backstage' }).fill('wooden crate');
+  // The stage reads the model from the page's own memory, at a `blob:` address.
+  const read = page.waitForRequest((r) => r.url().startsWith('blob:'), { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Add Wooden crate to the scene' }).click();
+  await expect(
+    page
+      .getByRole('listbox', { name: 'Objects in this scene' })
+      .getByRole('option', { name: /^woodenCrate/ }),
+  ).toBeVisible();
+  const reply = await (await read).response();
+  expect(refused).toEqual([]);
+  expect(reply?.ok()).toBe(true);
+});
+
 test('the files Vite names by their content are kept for a year', async ({ request }) => {
   const page = await (await request.get('/')).text();
   const script = /src="(\/assets\/[^"]+\.js)"/.exec(page)?.[1];
