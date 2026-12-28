@@ -129,7 +129,13 @@ function directions({ points, looped }: TrackLine): Vec3[] {
   });
 }
 
-function sidesOf(track: TrackLine): Side[] {
+const same = (a: Side['b'], b: Side['b']) => a.every((p, i) => p.x === b[i]!.x && p.z === b[i]!.z);
+
+/**
+ * The curve from each point to the next. `before` has the same track's sides before one point
+ * moved: those that it left alone needn't be measured again, so a drag stays quick.
+ */
+function sidesOf(track: TrackLine, before: readonly Side[] = []): Side[] {
   const { points, looped } = track;
   const n = points.length;
   const ways = directions(track);
@@ -141,8 +147,10 @@ function sidesOf(track: TrackLine): Side[] {
     const turn = Math.acos(clamp(s.x * t.x + s.z * t.z, -1, 1));
     const handle = length(sub(q, p)) / (3 * Math.cos(turn / 4) ** 2);
     const b: Side['b'] = [p, add(p, scale(s, handle)), sub(q, scale(t, handle)), q];
+    const known = before[i];
     let flat = 0;
-    for (let k = 0; k < 8; k++) flat += flatBetween(b, k / 8, (k + 1) / 8);
+    if (known && same(known.b, b)) flat = known.flat;
+    else for (let k = 0; k < 8; k++) flat += flatBetween(b, k / 8, (k + 1) / 8);
     return {
       b,
       // One point over another has no length from above. The file check refuses that.
@@ -158,10 +166,10 @@ function sidesOf(track: TrackLine): Side[] {
   const steep = sides.map((s) => (s.y1 - s.y0) / s.flat);
   for (const [i, side] of sides.entries()) {
     const last = sides.length - 1;
-    const before = looped ? steep[i === 0 ? last : i - 1]! : (steep[i - 1] ?? steep[i]!);
-    const after = looped ? steep[i === last ? 0 : i + 1]! : (steep[i + 1] ?? steep[i]!);
-    side.s0 = between(before, steep[i]!);
-    side.s1 = between(steep[i]!, after);
+    const back = looped ? steep[i === 0 ? last : i - 1]! : (steep[i - 1] ?? steep[i]!);
+    const on = looped ? steep[i === last ? 0 : i + 1]! : (steep[i + 1] ?? steep[i]!);
+    side.s0 = between(back, steep[i]!);
+    side.s1 = between(steep[i]!, on);
   }
   return sides;
 }
@@ -287,8 +295,8 @@ interface Measured {
   readonly metres: number;
 }
 
-const measure = (track: TrackLine): Measured => ({
-  slope: Math.max(...sidesOf(track).map(steepest)),
+const measure = (track: TrackLine, before?: readonly Side[]): Measured => ({
+  slope: Math.max(...sidesOf(track, before).map(steepest)),
   gap: Math.min(...gaps(track)),
   metres: straightLength(track),
 });
@@ -318,9 +326,10 @@ const withPoint = (track: TrackLine, index: number, position: Vec3): TrackLine =
 export function moveTrackPoint(track: TrackLine, index: number, to: Vec3, others = 0): TrackChange {
   const from = track.points[index]?.position;
   if (!from) return { track, stopped: null };
-  const was = measure(track);
+  const sides = sidesOf(track);
+  const was = measure(track, sides);
   const on = (part: number) => withPoint(track, index, add(from, scale(sub(to, from), part)));
-  const stops = (part: number) => broken(was, measure(on(part)), others);
+  const stops = (part: number) => broken(was, measure(on(part), sides), others);
   let stopped = stops(1);
   // The place itself, whatever is on the way there.
   if (!stopped) return { track: withPoint(track, index, to), stopped: null };
