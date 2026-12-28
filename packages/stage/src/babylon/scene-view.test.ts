@@ -11,19 +11,21 @@ import {
   objectId,
   type SceneSetup,
   type Transform,
+  type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditEvent, EditTarget, Picked } from '../contract.ts';
 import { BACKDROP_TEMPLATES } from '../backdrops.ts';
 import { toView } from '../editing.ts';
 import { handlePlaces } from '../handles.ts';
-import { heading, v } from '../math.ts';
+import { add, heading, scale, sub, v } from '../math.ts';
 import { SETUP } from '../testing/conformance.ts';
 import { STAND_IN_BOX } from '../timeline.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
 
 const cat = objectId('cat');
+const dog = objectId('dog');
 const CAT = { x: 437, y: 327 };
 const at = (x: number, y: number, z: number): Transform => ({ ...IDENTITY, position: v(x, y, z) });
 
@@ -123,6 +125,36 @@ describe("the Babylon.js stage's scene view", () => {
     expect(await drag({ marker: 'far' }, f.x + 24, f.y)).toBe('turned');
   });
 
+  it('takes hold of a marker behind or inside an object, wherever it shows (S5)', async () => {
+    const markers = [
+      { id: 'mark', transform: at(-1, 0.7, 0) },
+      { id: 'near', transform: at(-0.83, 0.92, -1) },
+    ];
+    const press = async (target: EditTarget | null, where: Vec3, across: number, all = markers) => {
+      const { stage, edits, taps } = await editing({ ...SETUP, markers: all });
+      stage.choose(target);
+      const { x, y } = onView(stage, where);
+      stage.pointerDown(x, y);
+      if (across) stage.pointerMove(x + across, y);
+      stage.pointerUp(x + across, y);
+      stage.dispose();
+      return { moved: edits.at(-1)?.target ?? null, tapped: taps.at(-1)?.target ?? null };
+    };
+    const mark = v(-1, 0.7, 0);
+    const only = markers.slice(0, 1);
+    // A tap where the marker shows chooses it, whether or not the cat is chosen already.
+    expect((await press(null, mark, 0, only)).tapped).toEqual({ marker: 'mark' });
+    expect((await press({ object: cat }, mark, 0, only)).tapped).toEqual({ marker: 'mark' });
+    // A tap on the cat, clear of the marker, chooses the cat.
+    expect((await press(null, v(-1, 0.96, -0.25), 0, only)).tapped).toEqual({ object: cat });
+    // A drag moves whichever of them is chosen.
+    expect((await press({ marker: 'mark' }, mark, -40, only)).moved).toEqual({ marker: 'mark' });
+    expect((await press({ object: cat }, mark, -40, only)).moved).toEqual({ object: cat });
+    // The chosen marker is held even where another is in front. A tap takes the one in front.
+    expect((await press({ marker: 'mark' }, mark, -40)).moved).toEqual({ marker: 'mark' });
+    expect((await press({ marker: 'mark' }, mark, 0)).tapped).toEqual({ marker: 'near' });
+  });
+
   it('lifts it with Shift', async () => {
     const { stage, edits } = await editing();
     stage.choose({ object: cat });
@@ -172,6 +204,45 @@ describe("the Babylon.js stage's scene view", () => {
     stage.pointerUp(320, 5);
     expect(taps.map((p) => p.target)).toEqual([{ object: cat }, { object: cat }, null]);
     expect(edits).toEqual([]);
+  });
+
+  it('takes a tap on the ring or the knob for what else is there (S5)', async () => {
+    const tapped = async (where: 'ring' | 'knob', there?: 'marker' | 'object') => {
+      const view = {
+        pose: SETUP.camera.transform,
+        lens: 0.5 / (2 * Math.PI),
+        width: 640,
+        height: 360,
+      };
+      const places = handlePlaces(STAND_IN_BOX, SETUP.objects[0]!.transform, true, view);
+      const spot = where === 'ring' ? v(-1, 0, -places.ring.radius) : places.knob!;
+      // In front of the handle, on the way it's looked at.
+      const from = view.pose.position;
+      const { x, y, z } = add(from, scale(sub(spot, from), 0.85));
+      const { stage, edits, taps } = await editing({
+        ...SETUP,
+        objects: [
+          ...SETUP.objects,
+          ...(there === 'object'
+            ? [{ ...SETUP.objects[0]!, id: dog, transform: at(x, y - 0.5, z) }]
+            : []),
+        ],
+        markers: there === 'marker' ? [{ id: 'mark', transform: at(x, y, z) }] : [],
+      });
+      stage.choose({ object: cat });
+      const p = onView(stage, spot);
+      stage.pointerDown(p.x, p.y);
+      stage.pointerUp(p.x + 1, p.y);
+      expect(edits).toEqual([]);
+      stage.dispose();
+      return taps.map((t) => t.target);
+    };
+    for (const where of ['ring', 'knob'] as const) {
+      expect(await tapped(where, 'marker'), where).toEqual([{ marker: 'mark' }]);
+      expect(await tapped(where, 'object'), where).toEqual([{ object: dog }]);
+      // Over bare ground or the sky it stays chosen, and the ring over its own object says nothing.
+      expect(await tapped(where), where).toEqual([]);
+    }
   });
 
   it("puts an object handle's drag back on Esc, and reports nothing more (5.9)", async () => {
