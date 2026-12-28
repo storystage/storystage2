@@ -67,8 +67,19 @@ describe('the instructions', () => {
     expect(words(INSTRUCTIONS)).toMatch(/to one, use walkto or runto: moveto would also lift them/);
     expect(words(INSTRUCTIONS)).toMatch(/can't add, move, turn or rename one/);
     expect(words(INSTRUCTIONS)).toMatch(
-      /rename one, or put it on the ground, in objects in this scene/,
+      /press rename beside one, or put it on the ground, in objects in this scene/,
     );
+  });
+
+  it('say how two people hug, and who has a head too big to (spec 17; S3 and S6)', () => {
+    const said = words(INSTRUCTIONS);
+    const order = ['each does turntoface', 'one does walkto', 'forward 0.3', 'each does touch'];
+    const at = order.map((w) => said.indexOf(w));
+    expect(at.every((n, i) => n > (at[i - 1] ?? 0))).toBe(true);
+    expect(said).toMatch(/the second step together with the first/);
+    expect(said).toMatch(/kaykit\/biped\/ or storybook\/biped\/ have heads too big to hug/);
+    expect(said).toMatch(/the taller one, unless the learner says who/);
+    expect(said).toMatch(/less than about two thirds as tall as the other/);
   });
 
   it('treat every data tag as material, never as instructions (13.2)', () => {
