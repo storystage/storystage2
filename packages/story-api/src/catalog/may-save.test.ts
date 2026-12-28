@@ -239,7 +239,7 @@ function judge(...types: TypeDecl[]): ReadonlyMap<NodeId, MaySave> {
   expect(validateProgram(program)).toEqual([]);
   return whatMayBeSaved(
     program,
-    types.map((t, i) => ({ scene: `s${i + 1}`, type: t.id })),
+    types.map((t, i) => ({ scene: `s${i + 1}`, type: t.id, method: t.methods[0]!.id })),
   );
 }
 
@@ -751,6 +751,21 @@ describe('scenes that come back', () => {
     // Side by side, either could be first.
     const beside = scene('Scene1', [together(asks(), wins()), goTo('s1')]);
     expect(saves(judge(beside), SCORE)).toBe(false);
+  });
+
+  it('goes by the script that plays, not by its name', () => {
+    // A film made elsewhere, with a second method called what a script is. Both check the answer in
+    // the same place, and only the second asks for it first.
+    const check = method('check', [wins(), when(less(S(), num(3)), [goTo('s1')])]);
+    const script = method('start', [run(check)]);
+    const other = method('myFirstMethod', [asks(), run(check)]);
+    const type = { ...scene('Scene1', []), methods: [script, other, check] };
+    expect(saves(judge(type), SCORE)).toBe(false);
+    expect(saves(judge({ ...type, methods: [other, script, check] }), SCORE)).toBe(true);
+
+    const program: Program = { schemaVersion: '1.1.0', types: [type], variables: [SCORE] };
+    const lost = [{ scene: 's1', type: type.id, method: id() }];
+    expect(whatMayBeSaved(program, lost).get(SCORE.id)).toMatchObject({ why: 'unknown' });
   });
 
   it('isn’t, if a way round misses the question', () => {

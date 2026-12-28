@@ -210,7 +210,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 - StoryStage is **built not to save** typed **numbers**, but a determined maker could get round it;
 - what the film did because of an answer, or of what somebody clicked, can be saved, and that can show what was typed or meant.
 
-**Where it lives (S6, built):** `whatMayBeSaved(program, scenes)` in `@storystage/story-api/may-save`, which the runtime uses as it saves, and the dialog as it tells the maker. `scenes` is the running order, as the check has to know which scenes the film can come back to. It gives the reason and the blocks as well as the answer, and `notSavedWords` in `/editing` gives D's line for the reason. For words, it gives all those the variable can hold, in the order that their places are counted.
+**Where it lives (S6, built):** `whatMayBeSaved(program, scenes)` in `@storystage/story-api/may-save`, which the runtime uses as it saves, and the dialog as it tells the maker. `scenes` is the running order, as the check has to know which scenes the film can come back to, each with its type and its script, which it goes by and not by a name (28 Dec). It gives the reason and the blocks as well as the answer, and `notSavedWords` in `/editing` gives D's line for the reason. For words, it gives all those the variable can hold, in the order that their places are counted.
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 

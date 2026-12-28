@@ -32,10 +32,14 @@ import { findEvent } from './catalog.ts';
 import { ENTRIES } from './entries.ts';
 import { isViewerEvent, isViewerQuestion, type ViewerQuestion } from './interactive.ts';
 
-/** A scene as the film plays it: the id that "go to scene" uses, and its type in the program. */
+/** A scene as the film plays it. */
 export interface PlayedScene {
+  /** The id that "go to scene" uses. */
   readonly scene: string;
+  /** Its type in the program. */
   readonly type: NodeId;
+  /** Its script: the method of that type that runs as the scene starts, whatever its name. */
+  readonly method: NodeId;
 }
 
 /**
@@ -123,7 +127,6 @@ const SPEAKING: ReadonlySet<string> = new Set(['say', 'think']);
 const RANDOM = 'getRandomWholeNumber';
 /** These name a part of somebody, and read nothing. */
 const NAMING: ReadonlySet<string> = new Set(['getJoint', 'getJointChain']);
-const MAIN = 'myFirstMethod';
 
 const PROCEDURES: ReadonlySet<string> = new Set(
   ENTRIES.filter((e) => e.kind === 'procedure').map((e) => e.name),
@@ -579,9 +582,9 @@ class Judge {
 
   /** The scenes that the film can come back to, as their places in the running order. */
   private sceneRounds(): number[] {
-    this.scenes.forEach(({ type: id }, i) => {
+    this.scenes.forEach(({ type: id, method }, i) => {
       const type = this.nodes.get(id);
-      if (type?.kind !== 'type') {
+      if (type?.kind !== 'type' || !type.methods.some((m) => m.id === method)) {
         // Not a scene this program has: `unknown`, as what it does can't be read.
         this.unknown.add(id);
         return;
@@ -684,7 +687,7 @@ class Judge {
   /** Whether scene `at` always runs `setting`, before `test` or else before it can end. */
   private asksFirst(at: number, setting: AstNode, test: AstNode | null = null): boolean {
     const { type } = this.rounds[at]!;
-    const main = type.methods.find((m) => m.name === MAIN);
+    const main = type.methods.find((m) => m.id === this.scenes[at]!.method);
     if (!main) return false;
     const ran = [...this.always(main.body, main.id)];
     const asked = ran.indexOf(setting);
