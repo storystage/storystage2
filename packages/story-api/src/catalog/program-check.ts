@@ -37,7 +37,7 @@ import {
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
 import { canAct, takesMarker } from './markers.ts';
-import { SHOWN_LIMIT } from './shown.ts';
+import { shownProblem } from './shown.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';
 import words from '../strings/en-GB.json' with { type: 'json' };
 
@@ -285,14 +285,9 @@ function findProblems(
 
   /** A score the viewer sees (spec 22, section 2.1): a scene's or the film's, and one value. */
   const shown = (node: FieldDecl, seen: string, self: TypeRef) => {
-    const problem =
-      !isFilmVariableType(node.type) || classOf(self) !== 'Scene'
-        ? 'cantShow'
-        : seen.trim() === ''
-          ? 'emptyShown'
-          : [...seen.trim()].length > SHOWN_LIMIT
-            ? 'longShown'
-            : null;
+    const wrong =
+      !isFilmVariableType(node.type) || classOf(self) !== 'Scene' ? 'cant' : shownProblem(seen);
+    const problem = wrong && (wrong === 'cant' ? 'cantShow' : (`${wrong}Shown` as const));
     if (problem) add(node.id, problem, `${node.name}: ${problem}.`, node.name, node.name);
   };
 

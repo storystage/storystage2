@@ -15,7 +15,7 @@ import {
   type Program,
   type TypeRef,
 } from '@storystage/ast';
-import { SHOWN_LIMIT } from '../catalog/shown.ts';
+import { shownProblem, type ShownProblem } from '../catalog/shown.ts';
 import { indexOf, typesOf } from './cache.ts';
 import {
   isFilmVariableName,
@@ -104,13 +104,7 @@ export function viewerWords(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export type ShownProblem = 'empty' | 'long';
-
-/** Why the viewer can't be shown `words` beside a value, or `null` if they can. */
-export function shownProblem(words: string): ShownProblem | null {
-  if (words.trim() === '') return 'empty';
-  return [...words.trim()].length > SHOWN_LIMIT ? 'long' : null;
-}
+export { shownProblem, type ShownProblem };
 
 /** The words for a problem with what the viewer sees beside the variable `name`. */
 export const shownProblemWords = (problem: ShownProblem, name: string): string =>
