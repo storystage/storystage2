@@ -17,6 +17,8 @@ import {
   type Section,
   SECTIONS,
   skeletonOf,
+  solidProblem,
+  type SolidPart,
 } from '@storystage/backstage';
 import { groundLook } from '@storystage/stage';
 import { STORY_CLASSES, backstageId, type LightLook, type StoryClass } from '@storystage/story-api';
@@ -178,6 +180,11 @@ export interface SourceItem {
    * same place. glTF only.
    */
   readonly hinged?: true;
+  /**
+   * The parts that are in somebody's way, for a thing people walk through (a door frame): copied to
+   * the manifest. In metres, as the model ships. The build stops if one is outside the model.
+   */
+  readonly solid?: readonly SolidPart[];
   /**
    * What to make of a fetched flame (`flames.ts`; the owner's choices of 22 Dec 2026): `light`, the
    * flame lit in its own colours, or `dragon`, a dragon built from its tongues. With `glows`.
@@ -377,6 +384,12 @@ export function validateSources(json: unknown): Result {
       if (item.hinged !== true) e('hinged is true, or left out.');
       if (backdrop || item.wings !== undefined)
         e('hinged is for a thing that stands on the ground.');
+    }
+    if (item.solid !== undefined) {
+      const problem = solidProblem(item.solid);
+      if (problem) e(problem);
+      if (backdrop || item.wings !== undefined || item.light !== undefined)
+        e('solid is for a thing that stands on the ground.');
     }
     if (item.glows !== undefined) {
       if (item.glows !== true) e('glows must be true, or left out.');

@@ -101,6 +101,7 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
         ...(item.gait ? { gait: item.gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
         ...(item.light ? { light: item.light } : {}),
+        ...(item.solid ? { solid: item.solid } : {}),
       };
     },
   };

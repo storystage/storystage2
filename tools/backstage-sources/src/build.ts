@@ -82,6 +82,7 @@ import { coverTextures } from './cover.ts';
 import { dragonOf, lightFlame } from './flames.ts';
 import { glowProblem, isGlowing } from './glow.ts';
 import { coverHiddenSkin } from './hidden-skin.ts';
+import { solidOutside } from './solid.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
 import {
@@ -290,6 +291,8 @@ export async function buildSources(
     const dark = glowing ? glowProblem(doc) : null;
     if (dark) throw new Error(`${item.id}: ${dark}`);
     const mesh = await meshFromModel(bytes);
+    const outside = item.solid ? solidOutside(item.solid, mesh.positions) : null;
+    if (outside) throw new Error(`${item.id}: ${outside}`);
     const skeleton = skeletonOf(item.class);
     const skinned = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
     // The joints its source list names, too, wherever they are: a model whose parts hang on its
@@ -341,6 +344,7 @@ export async function buildSources(
       ...(item.gait ? { gait: item.gait } : {}),
       ...(glowing ? { glows: true as const } : {}),
       ...(item.light ? { light: item.light } : {}),
+      ...(item.solid ? { solid: item.solid } : {}),
       files: { model, thumbnail },
       ...(vrm ? { vrm } : {}),
       joints:

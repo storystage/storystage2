@@ -261,6 +261,8 @@ describe('validateSources', () => {
     expect(check({ bothSides: true }).ok).toBe(true);
     expect(check({ turnInsideOut: true }).ok).toBe(true);
     expect(check({ hinged: true }).ok).toBe(true);
+    const post = { min: { x: 0, y: 0, z: 0 }, max: { x: 0.1, y: 2, z: 0.1 } };
+    expect(check({ solid: [post] }).ok).toBe(true);
     expect(check({ fetch: { made: 'rope-snare' } }).ok).toBe(true);
     for (const [over, why] of [
       [{ cut: 0 }, /cut must be more than 0/],
@@ -270,6 +272,7 @@ describe('validateSources', () => {
       [{ bothSides: false }, /bothSides is true/],
       [{ turnInsideOut: 'yes' }, /turnInsideOut is true/],
       [{ hinged: false }, /hinged is true/],
+      [{ solid: [{ min: post.min }] }, /solid must be 1 to 8 boxes/],
       [{ texture: 1024 }, /texture must be 256 or 512/],
       [{ fetch: { made: 'river-bank' } }, /pictures/],
     ] as const) {
