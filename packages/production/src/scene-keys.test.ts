@@ -2,7 +2,7 @@ import { nodeId, type Expression, type ListenerDecl } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { exampleProduction } from './example.ts';
 import { withFilmKind } from './film-kind.ts';
-import { filmHasKeys, MOST_KEY_BUTTONS, sceneKeys } from './scene-keys.ts';
+import { controlKeys, filmHasKeys, MOST_KEY_BUTTONS, sceneKeys } from './scene-keys.ts';
 import type { FilmKind, Production, SceneId } from './types.ts';
 
 let n = 0;
@@ -148,5 +148,47 @@ describe('the keys a scene uses (spec 22, 5.1)', () => {
     expect(filmHasKeys(film(listeners))).toBe(true);
     expect(filmHasKeys(film([on('keyPress')]))).toBe(false);
     expect(sceneKeys(film(listeners), 'nowhere' as SceneId).arrows).toEqual([]);
+  });
+});
+
+describe('the keys that work the joystick and its buttons (spec 22, 5.2)', () => {
+  const free = (...listeners: ListenerDecl[]) => {
+    const { steer, buttons } = controlKeys(film(listeners), scene);
+    return [[...steer.keys()].join(' '), [...buttons.keys()].join(' ')];
+  };
+
+  it('has the arrows and W, A, S and D, and two keys for each button', () => {
+    const { steer, buttons } = controlKeys(film([]), scene);
+    expect(steer.get('w')).toBe('up');
+    expect(steer.get('right')).toBe('right');
+    expect([...buttons]).toEqual([
+      ['space', 1],
+      ['digit1', 1],
+      ['enter', 2],
+      ['digit2', 2],
+    ]);
+  });
+
+  it('leaves an event the keys it names, and never has part of a set', () => {
+    expect(free(on('keyPress', { keys: list('a', 'space') }))).toEqual([
+      'up left down right',
+      'digit1 enter digit2',
+    ]);
+    expect(free(on('moveWithArrowKeys'), on('numberKeyPress'))).toEqual(['w a s d', 'space enter']);
+    expect(
+      free(on('arrowKeyPress', { keys: list('up') }), on('keyPress', { keys: list('s') }))[0],
+    ).toBe('');
+  });
+
+  it('counts a key that has no button of its own', () => {
+    const many = list(...'bcefghijkl', 'w');
+    expect(free(on('keyPress', { keys: many }))[0]).toBe('up left down right');
+  });
+
+  it('loses none to an event for any key that asks about none', () => {
+    expect(free(on('keyPress'))).toEqual([
+      'up left down right w a s d',
+      'space digit1 enter digit2',
+    ]);
   });
 });

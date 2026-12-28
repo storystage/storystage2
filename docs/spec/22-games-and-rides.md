@@ -278,25 +278,25 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 **Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
 - **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
 - **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
-- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." Neither editor shows a hint for a detail today, so S5 and S6 settle where it goes.
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." The hint is a note under the code while the button's event is open, where the notes about keys and questions are, so it's the same in both editors (S5).
 - **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
 - **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
 - **A screen reader hears the maker's words alone,** without "Button 1" before them.
 - **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
 - **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
 
-### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1 agrees, S2 and S6 still to answer)
+### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1, S3 and S6 agree, S2 still to answer)
 
 **Two new events.** A scene has a joystick, or a button, because an event in it uses one. Nothing else turns them on.
 
 | Event | Takes | Details | Gives | Reads |
 | --- | --- | --- | --- | --- |
-| `steerWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | steer Fox with the joystick |
-| `controlButtonPress` | `button`: button 1 or button 2 | "words on the button", `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
+| `moveWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | move Fox with the joystick |
+| `buttonPress` | `button`: `button1` or `button2`, a fixed choice, so it's known before the scene starts | `buttonWords` ("words on the button"), `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
 
-- **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. Left out, `speed` is a person's or animal's own walk, and 2 metres a second for anything else.
+- **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. Left out, `speed` is a person's or animal's own walk, and 2 metres a second for anything else. It's worked out as the scene starts, as a timer's seconds are, so changing a variable later doesn't change it (S6).
 - **It goes on the level, and turns about the scene's own upright.** So a camera that looks down a little doesn't sink as it goes forwards or lean as it turns (S3).
-- **People and animals walk with their own steps,** and run when they're faster than their walk. They have no steps while they turn on the spot. A vehicle takes its riders with it, so the maker chooses the vehicle and not the rider.
+- **People and animals walk with their own steps,** and run when they're faster than their walk. They have no steps while they turn on the spot. A vehicle takes its riders with it, so the maker chooses the vehicle and not the rider. A note under the code says so to one who chooses the rider: "Ava rides on car. If you steer Ava, car stays where it is. To move both, steer car." It isn't a problem to put right, as somebody may be walking about on a ship's deck. "Move … with the arrow keys" has the same note, with "move" (D).
 - **Nothing stops it at a wall,** as nothing stops the arrow keys.
 - **`moveWithArrowKeys` stays as it is, a fixed step for each press.** People still slide with it.
 - **Both are the viewer's own events** (`VIEWER_EVENTS`): a linear film refuses them, and what may be saved (section 3) counts them as the viewer's doing.
@@ -312,7 +312,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | Button 1 | Its button | Space, or 1 | The lowest of the four buttons on the right (A, or a cross) |
 | Button 2 | Its button | Enter, or 2 | The one to its right (B, or a circle) |
 
-- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none.
+- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none. So "press any key to start" still leaves the joystick its keys, and both happen (S6).
 - **Space and Enter keep their own work** when the focus is on a control of StoryStage's. 1 and 2 still reach the film then, as numbers do now.
 - **A gamepad works with these events only,** in the first version. It doesn't press a film's keys.
 
@@ -348,8 +348,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 
 **To settle:**
 1. S2: whether one command to the stage suits the runtime.
-2. S6: the events' names.
-3. S5: whether a gamepad works in the Windows app and in the iPad app, tried early on real ones. The website's security settings don't block one. In an iPad app, WebKit reports one only while the web view has the focus (its "first responder"; [WebKit bug 269292](https://bugs.webkit.org/show_bug.cgi?id=269292), fixed in 2024), so S8's app must see to that.
+2. S5: whether a gamepad works in the Windows app and in the iPad app, tried early on real ones. The website's security settings don't block one. In an iPad app, WebKit reports one only while the web view has the focus (its "first responder"; [WebKit bug 269292](https://bugs.webkit.org/show_bug.cgi?id=269292), fixed in 2024), so S8's app must see to that.
 
 ## 6. The tilt trial (27.5, S8)
 

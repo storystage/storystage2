@@ -17,6 +17,8 @@ export interface SceneKeys {
   readonly others: readonly string[];
   /** How many keys its events name, with and without a button. */
   readonly named: number;
+  /** Every one of those, in the order its events name them. */
+  readonly all: readonly string[];
   /** An event for any key, whose code asks about none: it gives no button. */
   readonly anyKey: boolean;
   /** Those that go on doing something for as long as they're held. */
@@ -24,7 +26,14 @@ export interface SceneKeys {
 }
 
 const ARROWS = ['up', 'left', 'down', 'right'];
-const NONE: SceneKeys = { arrows: [], others: [], named: 0, anyKey: false, repeats: new Set() };
+const NONE: SceneKeys = {
+  arrows: [],
+  others: [],
+  named: 0,
+  all: [],
+  anyKey: false,
+  repeats: new Set(),
+};
 
 /** Where a number goes in its rows: 1 to 9, then 0. Anything else stays before them all. */
 const place = (key: string) => {
@@ -103,8 +112,46 @@ export function sceneKeys(p: Production, scene: SceneId): SceneKeys {
     arrows: ARROWS.filter((k) => named.has(k)),
     others: shown,
     named: named.size,
+    all: [...named],
     anyKey,
     repeats,
+  };
+}
+
+type Direction = 'up' | 'left' | 'down' | 'right';
+
+/** What a keyboard's keys do for the joystick and its two buttons (spec 22, section 5.2). */
+export interface ControlKeys {
+  readonly steer: ReadonlyMap<string, Direction>;
+  readonly buttons: ReadonlyMap<string, 1 | 2>;
+}
+
+const STEER_SETS: readonly (readonly (readonly [string, Direction])[])[] = [
+  ARROWS.map((k) => [k, k as Direction]),
+  [
+    ['w', 'up'],
+    ['a', 'left'],
+    ['s', 'down'],
+    ['d', 'right'],
+  ],
+];
+const BUTTON_KEYS: readonly (readonly [string, 1 | 2])[] = [
+  ['space', 1],
+  ['digit1', 1],
+  ['enter', 2],
+  ['digit2', 2],
+];
+
+/**
+ * The keys that push the scene's joystick and press its buttons. One that an event names is that
+ * event's alone, and four directions count only while all four are free.
+ */
+export function controlKeys(p: Production, scene: SceneId): ControlKeys {
+  const taken = new Set(sceneKeys(p, scene).all);
+  const free = ([key]: readonly [string, unknown]) => !taken.has(key);
+  return {
+    steer: new Map(STEER_SETS.filter((set) => set.every(free)).flat()),
+    buttons: new Map(BUTTON_KEYS.filter(free)),
   };
 }
 

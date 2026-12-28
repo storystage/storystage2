@@ -12,6 +12,7 @@ import {
   asksIn,
   isInteractive,
   isMarkerField,
+  rideOf,
   sceneKeys,
   type Production,
   type SceneId,
@@ -367,6 +368,11 @@ export function CodeEditor({
       : buttons === 0 && used.anyKey
         ? words.t('keys.none')
         : null;
+  // A rider that's moved leaves its vehicle behind, which can be meant (D).
+  const ride =
+    m.kind === 'listener' && m.event === 'moveWithArrowKeys'
+      ? rideOf(p, scene, m.args.object)
+      : null;
   const drawn = () => {
     cantShow.current = null;
   };
@@ -614,6 +620,11 @@ export function CodeEditor({
         {needsKeyboard && (
           <div className="fk-note">
             <NeutralNote>{needsKeyboard}</NeutralNote>
+          </div>
+        )}
+        {ride && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('riding.arrowKeys', ride)}</NeutralNote>
           </div>
         )}
         {/* Under the code, so a question put in doesn't move the blocks as it lands. */}

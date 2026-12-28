@@ -289,3 +289,50 @@ test('an event for any key names none, so there’s no button, and the maker hea
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show buttons' })).toHaveCount(0);
 });
+
+test('the maker who moves a rider with the arrow keys hears that its vehicle stays', async ({
+  page,
+}) => {
+  const p = demoProduction();
+  const type = p.program.types.find((t) => t.methods.some((m) => m.id === p.scenes[0]!.method))!;
+  const penguin = type.fields.find((f) => f.name === 'penguin')!.id;
+  const other = p.scenes[0]!.setup.objects.find((o) => (o.id as string) !== 'penguin')!.id;
+  const listeners: ListenerDecl[] = [
+    {
+      id: id(),
+      kind: 'listener',
+      event: 'moveWithArrowKeys',
+      args: { object: { id: id(), kind: 'fieldRef', target: self(), field: penguin } },
+      details: {},
+      params: [],
+      body: [],
+    },
+  ];
+  const riding = {
+    ...p,
+    program: {
+      ...p.program,
+      types: p.program.types.map((t) => (t.id === type.id ? { ...t, listeners } : t)),
+    },
+    scenes: p.scenes.map((s, i) =>
+      i > 0
+        ? s
+        : {
+            ...s,
+            setup: {
+              ...s.setup,
+              objects: s.setup.objects.map((o) =>
+                (o.id as string) === 'penguin' ? { ...o, vehicle: other } : o,
+              ),
+            },
+          },
+    ),
+  };
+  await openFilm(page, saveProduction(withFilmKind(riding, 'interactive')), 'Blocks');
+  const note = page.getByText(
+    `penguin rides on ${other}. If you move penguin, ${other} stays where it is. To move both, move ${other}.`,
+  );
+  await expect(note).toHaveCount(0);
+  await page.getByRole('tab', { name: /arrow keys/ }).click();
+  await expect(note).toBeVisible();
+});
