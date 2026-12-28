@@ -318,6 +318,21 @@ describe('Done', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it('waits for Play, by Esc or by closing the strip, as nothing can be dropped on a pause', () => {
+    const { again, onDone, onShow } = strip();
+    open('Old brass key');
+    again({ active: false });
+    fireEvent.keyDown(moving(), { key: 'Escape' });
+    press('Move things');
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onShow).toHaveBeenLastCalledWith({ open: false, chosen: null });
+    // It's still chosen when the strip is opened again.
+    press('Move things');
+    again({ active: true });
+    fireEvent.keyDown(moving(), { key: 'Escape' });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('lets go when the strip is closed', () => {
     const { onDone, onShow } = strip();
     open('Old brass key');
