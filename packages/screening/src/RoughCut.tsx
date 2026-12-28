@@ -364,7 +364,9 @@ function MakingVoices({ left }: { readonly left: number }) {
 
 /** The note for a scene that's waiting, by what it listens for (D's words, 25 Dec 2026). */
 function waitingFor(p: Production, scene: SceneId) {
-  const { clicks, keys, clickFirst } = viewerActs(p.program, p, scene);
+  const { clicks, keys, joystick, clickFirst } = viewerActs(p.program, p, scene);
+  // Its keys have buttons there too.
+  if (joystick) return clicks ? 'roughCut.waiting.controlsAndClicks' : 'roughCut.waiting.controls';
   if (!keys) return 'roughCut.waiting.clicks';
   if (clicks) return clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both';
   return clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys';
