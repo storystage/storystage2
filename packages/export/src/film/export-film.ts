@@ -122,6 +122,8 @@ export interface FilmMade {
   readonly name: string;
   /** The film was longer than the limit, so it stops there. */
   readonly capped: boolean;
+  /** The limit it was held to. */
+  readonly limit?: Micros;
   readonly seconds: number;
   /**
    * The speak lines' sound, for the dialog's note; `null` when the film has none. `silent`
@@ -220,7 +222,7 @@ export function measureForExport(
     terminate: worker.terminate,
     seed: options.seed,
     viewerWait: VIEWER_WAIT,
-    limit: options.limit ?? longestFilm(options.file !== undefined),
+    limit: filmLimit(options),
     ...(options.shelf ? { shelf: options.shelf } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   });
@@ -253,6 +255,10 @@ const NOT_DRAWN_IN_4K =
 const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||
   (e instanceof ExportError && e.code === 'cancelled');
+
+/** Where the film stops: the caller's limit, or what's right for where it's written. */
+const filmLimit = ({ limit, file }: Pick<ExportFilmOptions, 'limit' | 'file'>): Micros =>
+  limit ?? longestFilm({ toDisk: file !== undefined });
 
 /** Whether an exported film has captions, so its caption files are worth saving. */
 export const hasCaptions = (film: Pick<FilmMade, 'srt'>): boolean => film.srt !== '';
@@ -430,6 +436,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExpo
       srt: srt(plan.captions),
       name: fileName(production.manifest.title),
       capped: timeline.end.kind === 'cap',
+      limit: filmLimit(options),
       seconds,
       sound,
     };

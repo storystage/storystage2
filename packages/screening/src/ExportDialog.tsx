@@ -5,8 +5,10 @@ import {
   estimateBytes,
   fitsResolution,
   hasSound,
+  longestFilm,
   offeredByline,
   type CreditBlock,
+  type FilmDevice,
   type Resolution,
 } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
@@ -44,6 +46,11 @@ export interface ExportDialogProps {
    * so before a film with sound is exported. Left out, or `null`, while it isn't known.
    */
   readonly canSound?: boolean | null;
+  /**
+   * What decides how long a film this device can export (`longestFilm`). By default it holds the film
+   * in memory, so 10 minutes: where that's not enough, the dialog says so, and where to go instead.
+   */
+  readonly device?: FilmDevice;
   /** Why the film can't leave the school (non-commercial or unchecked models), in plain words. */
   readonly refusals: readonly string[];
   readonly job: ExportJobState;
@@ -73,6 +80,9 @@ export interface ExportDialogProps {
    */
   readonly voices?: ReactNode;
 }
+
+const HELD: FilmDevice = { toDisk: false };
+const minutes = (length: number) => length / 60_000_000;
 
 const STEPS = ['frames', 'credits', 'saving'] as const;
 /** A film with speak lines prepares their voices first (section 4). */
@@ -124,11 +134,17 @@ export function ExportDialog(props: ExportDialogProps) {
   const willBeSilent = props.canSound === false && timeline !== null && hasSound(p, timeline);
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
-  // The scene still playing when the film reached its limit, by its place in the running order.
-  const last = timeline?.end.kind === 'cap' ? timeline.scenes.at(-1) : undefined;
+  const device = props.device ?? HELD;
+  const limit = longestFilm(device, resolution);
+  const most = longestFilm({ toDisk: true });
+  const never = timeline?.end.kind === 'cap';
+  const cut = timeline !== null && (never || timeline.length > limit);
+  // The scene still playing when the film reaches its limit, by its place in the running order.
+  const last = cut ? timeline.scenes.filter((s) => s.start < limit).at(-1) : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds =
-    ((timeline?.length ?? 0) + (props.credits ? creditsLength(props.credits) : 0)) / 1_000_000 +
+    (Math.min(timeline?.length ?? 0, limit) + (props.credits ? creditsLength(props.credits) : 0)) /
+      1_000_000 +
     (titleCard ? 4 : 0);
   const fits = fitsResolution(seconds, resolution);
   const canStart = timeline !== null && props.refusals.length === 0 && !running && fits;
@@ -201,9 +217,18 @@ export function ExportDialog(props: ExportDialogProps) {
         })}
         {cutAt >= 0 && (
           <NeutralNote>
-            {words.t(cutAt < order.length - 1 ? 'export.tooLongMissing' : 'export.tooLong', {
-              n: cutAt + 1,
-            })}
+            {words.t('export.tooLong', { n: cutAt + 1, minutes: minutes(limit) })}
+            {cutAt < order.length - 1 && <> {words.t('export.tooLongMissing')}</>}
+            {never && <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>}
+            {limit < most && (
+              <>
+                {' '}
+                {words.t(
+                  longestFilm(device) > limit ? 'export.longerAt720p' : 'export.longerElsewhere',
+                  { minutes: minutes(limit), most: minutes(most) },
+                )}
+              </>
+            )}
           </NeutralNote>
         )}
 
@@ -290,7 +315,9 @@ export function ExportDialog(props: ExportDialogProps) {
                 name: job.name,
               })}
             </span>
-            {job.capped && <> {words.t('export.capped')}</>}
+            {job.capped && (
+              <> {words.t('export.capped', { minutes: minutes(job.limit ?? longestFilm(HELD)) })}</>
+            )}
             {job.sound?.unencoded ? (
               <>
                 {' '}

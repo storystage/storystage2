@@ -1,6 +1,6 @@
 import type { NodeId } from '@storystage/ast';
 import type { CaptionText } from '@storystage/export';
-import type { Timeline } from '@storystage/playback';
+import { FILM_CAP, type Timeline } from '@storystage/playback';
 import {
   moveScene,
   viewerActs,
@@ -250,7 +250,9 @@ export function RoughCut(props: RoughCutProps) {
             </div>
           )}
 
-          {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
+          {timeline.end.kind === 'cap' && (
+            <NeutralNote>{words.t('roughCut.cap', { minutes: FILM_CAP / 60_000_000 })}</NeutralNote>
+          )}
           {timeline.missing.map(({ scene, missing }) => {
             const n = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
             // Measuring plays only the running order, so this is a guard, not a case.

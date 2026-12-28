@@ -10,8 +10,11 @@ import type { RuntimeError } from '@storystage/runtime';
 import { micros, type Micros, type StageCommand } from '@storystage/story-api';
 import { Playback, type Missing, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
 
-/** The longest film (spec 08, section 4): 10 minutes. */
-export const FILM_CAP = micros(600);
+/**
+ * The longest film anywhere (spec 08, section 4): 15 minutes (the owner's choice, 26 Dec 2026). How
+ * long a film a device can export is `longestFilm` in `@storystage/export`: this, or 10 minutes.
+ */
+export const FILM_CAP = micros(900);
 
 export interface MeasuredScene {
   readonly scene: SceneId;

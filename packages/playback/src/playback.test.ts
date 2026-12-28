@@ -1224,7 +1224,7 @@ describe('measure', () => {
     expect(timeline.length).toBe(micros(1.5));
     const last = timeline.scenes.at(-1)!;
     expect(last.start + last.length).toBe(micros(1.5));
-    expect(FILM_CAP).toBe(micros(600));
+    expect(FILM_CAP).toBe(micros(900));
   });
 });
 
