@@ -15,7 +15,7 @@ import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
 import { Button, NeutralNote, Segmented } from '@storystage/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { movedCloser } from '../learn/closer.ts';
@@ -182,6 +182,8 @@ export default function SceneView(props: SceneViewProps) {
   });
   // Counts each time the set-up has been shown, so what asks the stage about it asks again.
   const [shown, setShown] = useState(0);
+  // The scene it was last shown for: while another loads, the stage still has this one.
+  const [shownScene, setShownScene] = useState<SceneId | null>(null);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -260,16 +262,21 @@ export default function SceneView(props: SceneViewProps) {
       );
     slot.set(rehearsal);
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
+    // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
+    let gone = false;
     void models
       .prepare(setup ? setupModels(setup) : [])
-      .then(() => rehearsal.showSetup())
+      .then(() => (gone ? undefined : rehearsal.showSetup()))
       .then(() => {
+        if (gone) return;
         setShown((n) => n + 1);
+        setShownScene(scene);
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
       })
       .catch((e: unknown) => {
+        if (gone) return;
         logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
       });
@@ -280,6 +287,7 @@ export default function SceneView(props: SceneViewProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => {
+      gone = true;
       changed.current = { scene, running: rehearsal.active, production };
       cancelAnimationFrame(frame);
       if (slot.get() === rehearsal) slot.set(null);
@@ -418,69 +426,90 @@ export default function SceneView(props: SceneViewProps) {
   };
   const running = state.status === 'playing' || state.status === 'paused';
   // The stage is there before its set-up is: until then there's no camera to look with or move.
-  const ready = editable !== null && shown > 0;
+  const ready = editable !== null && shownScene === scene;
   const unavailable = props.unavailable ?? (stage ? null : words.t('production.sceneView.loading'));
+
+  const speed = {
+    label: words.t('production.rehearse.speed'),
+    options: SPEEDS.map((s) => ({ id: String(s), label: words.t(SPEED_WORD[s]) })),
+    value: String(state.speed),
+  };
 
   return (
     <section className="pr-scene" aria-label={words.t('production.sceneView')}>
       <div className="pr-scene-band">
         <h2 className="pr-scene-title">{props.title}</h2>
-        <div className="pr-scene-controls">
-          {state.status === 'idle' && (
-            <>
-              <Button
-                variant="primary"
-                icon="play_arrow"
-                iconFilled
-                isDisabled={unavailable !== null}
-                onPress={() => {
-                  setHint(null);
-                  quiet();
-                  screenSignals.rehearsed(props.scene);
-                  void rehearsal()?.start();
-                }}
-              >
-                {words.t('production.rehearse')}
-              </Button>
-              <Button
-                variant="secondary"
-                icon="flag"
-                isDisabled={unavailable !== null}
-                onPress={toHere}
-              >
-                {words.t('production.rehearse.toHere')}
-              </Button>
-            </>
-          )}
-          {running && (
-            <>
-              {state.status === 'playing' ? (
-                <Button variant="secondary" icon="pause" onPress={() => rehearsal()?.pause()}>
-                  {words.t('production.rehearse.pause')}
-                </Button>
-              ) : (
-                <Button variant="secondary" icon="play_arrow" onPress={() => rehearsal()?.play()}>
-                  {words.t('production.rehearse.play')}
-                </Button>
-              )}
-              <Segmented
-                label={words.t('production.rehearse.speed')}
-                options={SPEEDS.map((s) => ({ id: String(s), label: words.t(SPEED_WORD[s]) }))}
-                value={String(state.speed)}
-                onChange={(s) => rehearsal()?.setSpeed(Number(s))}
-              />
-            </>
-          )}
-          {(running || state.status === 'ended') && (
-            <Button variant="secondary" icon="replay" onPress={() => void rehearsal()?.start()}>
+        <div className="pr-scene-swap">
+          <Room>
+            <Button variant="primary" icon="play_arrow" iconFilled>
+              {words.t('production.rehearse')}
+            </Button>
+            <Button variant="secondary" icon="flag">
+              {words.t('production.rehearse.toHere')}
+            </Button>
+          </Room>
+          <Room>
+            <Button variant="secondary" icon="pause">
+              {words.t('production.rehearse.pause')}
+            </Button>
+            <Button variant="secondary" icon="replay">
               {words.t('production.rehearse.restart')}
             </Button>
-          )}
-          {state.status !== 'idle' && (
-            <Button variant="stop" icon="stop" onPress={() => void rehearsal()?.stop()}>
+            <Button variant="stop" icon="stop">
               {words.t('production.rehearse.stop')}
             </Button>
-          )}
+          </Room>
+          <div className="pr-scene-controls">
+            {state.status === 'idle' && (
+              <>
+                <Button
+                  variant="primary"
+                  icon="play_arrow"
+                  iconFilled
+                  isDisabled={unavailable !== null}
+                  onPress={() => {
+                    setHint(null);
+                    quiet();
+                    screenSignals.rehearsed(props.scene);
+                    void rehearsal()?.start();
+                  }}
+                >
+                  {words.t('production.rehearse')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  icon="flag"
+                  isDisabled={unavailable !== null}
+                  onPress={toHere}
+                >
+                  {words.t('production.rehearse.toHere')}
+                </Button>
+              </>
+            )}
+            {running && (
+              <>
+                {state.status === 'playing' ? (
+                  <Button variant="secondary" icon="pause" onPress={() => rehearsal()?.pause()}>
+                    {words.t('production.rehearse.pause')}
+                  </Button>
+                ) : (
+                  <Button variant="secondary" icon="play_arrow" onPress={() => rehearsal()?.play()}>
+                    {words.t('production.rehearse.play')}
+                  </Button>
+                )}
+              </>
+            )}
+            {(running || state.status === 'ended') && (
+              <Button variant="secondary" icon="replay" onPress={() => void rehearsal()?.start()}>
+                {words.t('production.rehearse.restart')}
+              </Button>
+            )}
+            {state.status !== 'idle' && (
+              <Button variant="stop" icon="stop" onPress={() => void rehearsal()?.stop()}>
+                {words.t('production.rehearse.stop')}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
       {state.status === 'idle' && props.unavailable && (
@@ -559,17 +588,31 @@ export default function SceneView(props: SceneViewProps) {
             {words.t('production.view.moveCamera')}
           </Button>
         )}
-        {/* There from the start, and off until the set-up is shown: coming then, it moved the page. */}
-        {idle && canEdit && props.onAddMarker && (
-          <Button
-            variant="secondary"
-            icon="keep"
-            isDisabled={!ready}
-            onPress={() => editable && props.onAddMarker?.(editable.viewTransform())}
-          >
-            {words.t('production.view.addMarker')}
-          </Button>
-        )}
+        {/*
+         * Speed while a scene plays, and while none does, Add a marker here: there from the start,
+         * and off until the set-up is shown. Coming then, it moved the page.
+         */}
+        <div className="pr-scene-swap">
+          <Room>
+            <Button variant="secondary" icon="keep">
+              {words.t('production.view.addMarker')}
+            </Button>
+          </Room>
+          <Room>
+            <Segmented {...speed} onChange={() => {}} />
+          </Room>
+          {idle && canEdit && props.onAddMarker && (
+            <Button
+              variant="secondary"
+              icon="keep"
+              isDisabled={!ready}
+              onPress={() => editable && props.onAddMarker?.(editable.viewTransform())}
+            >
+              {words.t('production.view.addMarker')}
+            </Button>
+          )}
+          {!idle && <Segmented {...speed} onChange={(s) => rehearsal()?.setSpeed(Number(s))} />}
+        </div>
         {props.onSetUp && (
           <Button variant="secondary" icon="groups" isDisabled={!idle} onPress={props.onSetUp}>
             {words.t('production.fromStoryboard.button')}
@@ -633,6 +676,19 @@ export default function SceneView(props: SceneViewProps) {
         <NeutralNote>{words.t('production.rehearse.missing')}</NeutralNote>
       )}
     </section>
+  );
+}
+
+/**
+ * Room for controls that come and go: the same ones, unseen and out of reach. Without it the row
+ * they're in changed its number of lines as a scene started to play and as it ended, and moved
+ * the picture and the code (27 Dec 2026).
+ */
+function Room({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="pr-scene-controls" style={{ visibility: 'hidden' }} aria-hidden="true" inert>
+      {children}
+    </div>
   );
 }
 

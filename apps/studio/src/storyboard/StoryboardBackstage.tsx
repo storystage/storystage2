@@ -13,14 +13,14 @@ import { Button } from '@storystage/ui';
 import { useMemo, useState } from 'react';
 import { Input, Label, TextField } from 'react-aria-components';
 import { BackstageRail } from '../production/BackstageRail.tsx';
+import type { Thumbnails } from '../production/BackstageThumb.tsx';
 import { words } from '../strings.ts';
 import { STAND_IN_NAME_LIMIT, standInName } from './cast.ts';
 
-export interface StoryboardBackstageProps {
+export interface StoryboardBackstageProps extends Thumbnails {
   /** The open film's session, which keeps the looks picked in it. */
   readonly film: object;
   readonly catalogue: readonly BackstageItem[];
-  thumbnail(id: BackstageItem['id']): string | null;
   /** The scene's number, for the buttons' names; null with no scene to add to. */
   readonly scene: number | null;
   /** The frame a backdrop's sketch goes on: "1.1", or null. */
@@ -38,6 +38,7 @@ export function StoryboardBackstage({
   film,
   catalogue,
   thumbnail,
+  readThumbnail,
   scene,
   frame,
   readOnly,
@@ -117,6 +118,7 @@ export function StoryboardBackstage({
       film={film}
       catalogue={seen}
       thumbnail={thumbnail}
+      readThumbnail={readThumbnail}
       canAdd={canAdd}
       draggable={false}
       footer={footer}

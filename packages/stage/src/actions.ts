@@ -37,6 +37,7 @@ import {
   conjugate,
   heading,
   IDENTITY_Q,
+  length,
   mul,
   rotate,
   scale,
@@ -44,6 +45,8 @@ import {
   v,
 } from './math.ts';
 import { WALKER, type Navigation } from './navigation.ts';
+import { armRound, type Hug } from './hug.ts';
+import { stopAt, type HandSize, type Rod } from './rods.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
 const UP = v(0, 1, 0);
@@ -83,6 +86,8 @@ const FADE = 0.2;
 const SURPRISE_LIFT = 0.025;
 /** How far a head turns to look, in turns. */
 const LOOK_LIMIT = 0.2;
+/** How near its shoulder an arm easily brings its hand, in its lengths. Nearer, it lets go. */
+const EASY = 0.35;
 
 export type Rest = 'stand' | 'sit' | 'sitFloor' | 'lie';
 
@@ -183,6 +188,17 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
+  /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
+  rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /**
+   * Who `object` is hugging, if it reaches for somebody close who reaches for it too (`hug.ts`).
+   * Null if it isn't.
+   */
+  hug(state: unknown, object: ObjectId, target: Target, t: Micros): Hug | null;
+  /** How big a character's hand is, at scale 1. Nothing if its model can't say. */
+  handSize(object: ObjectId, hand: Hand): HandSize;
+  /** An object's place among those of the scene that can walk, in the set-up's order, from 0. */
+  mover(object: ObjectId): number;
 }
 
 export type Action =
@@ -202,6 +218,13 @@ export type Action =
       /** A humanoid's walk and run from the shared library, by its way of going (`WAYS`). */
       clips: { readonly walk: string; readonly run: string };
       body: boolean;
+      /**
+       * How far into a walk's steps it begins, from 0 to 0.5, by its place among those that can walk:
+       * several who set off together aren't in step (S4, 27 Dec).
+       */
+      ownStep: number;
+      /** How long a clip is, in seconds, to begin part-way through it. */
+      lengths: { readonly walk: number; readonly run: number };
       /**
        * An animal's own clips, as it isn't a humanoid; null if it has none. A clip with a speed
        * keeps pace with the ground covered; one without plays at its own pace.
@@ -534,6 +557,9 @@ function walkAction(
   const flight =
     wings && here.position.y - world.ground() > wings.legLength * height ? wings : null;
   const ownWalk = body ? null : world.gait(object, 'walk');
+  const ownRun = body ? null : world.gait(object, 'run');
+  const length = (clip: string) =>
+    (body ? humanClip(world, object, clip)?.duration : world.ownClip(object, clip)) ?? 0;
   const coded = body || ownWalk ? null : world.coded(object);
   const stride = (gait: 'walk' | 'run') => {
     const s = coded && codedStride(coded, gait);
@@ -552,14 +578,19 @@ function walkAction(
     gait,
     clips: { walk: how.walk, run: how.run },
     body: body !== null,
-    own: ownWalk ? { walk: ownWalk, run: world.gait(object, 'run') } : null,
+    ownStep: ownStep(world.mover(object)),
+    lengths: {
+      walk: length(ownWalk?.clip ?? how.walk),
+      run: length((ownRun ?? ownWalk)?.clip ?? how.run),
+    },
+    own: ownWalk ? { walk: ownWalk, run: ownRun } : null,
     hop: hopSize(world, state, object, body, height),
     coded: coded
       ? {
           gait: coded,
           walkStride: stride('walk'),
           runStride: stride('run'),
-          ownRun: world.gait(object, 'run'),
+          ownRun,
         }
       : null,
     height,
@@ -612,9 +643,13 @@ export function resolveAction(
     case 'posture':
       return postureAction(world, c, state, here, was, body, size, ground);
     case 'reach': {
-      const hand = body
+      const near = body
         ? body.nearerHand(toModel(here, size, pointOf(world, state, c.target, here.position)))
         : null;
+      // With its free hand, or what it holds would be left in the air.
+      const full = (h: Hand) => was.holding.some((held) => (held.hand ?? 'right') === h);
+      const other = near === 'left' ? 'right' : 'left';
+      const hand = near && full(near) && !full(other) ? other : near;
       return {
         kind: 'reach',
         target: c.target,
@@ -968,16 +1003,16 @@ export function applyAction(
           return;
         }
         if (a.own) {
-          ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a.height);
+          ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a);
           return;
         }
         if (a.coded) {
-          codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a.height);
+          codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a);
           return;
         }
         body.layers.push({
           clip: a.clips.walk,
-          time: d / a.walkSpeed,
+          time: a.ownStep * a.lengths.walk + d / a.walkSpeed,
           weight: moving * (1 - run),
           whole: true,
           own: false,
@@ -985,7 +1020,7 @@ export function applyAction(
         if (run > 0)
           body.layers.push({
             clip: a.clips.run,
-            time: d / a.runSpeed,
+            time: a.ownStep * a.lengths.run + d / a.runSpeed,
             weight: moving * run,
             whole: true,
             own: false,
@@ -1170,6 +1205,17 @@ export const WAYS: Readonly<
 const wayOf = (c: { readonly way?: Way }): Way => c.way ?? 'usual';
 
 /**
+ * How far through a step somebody begins, from 0 to 0.5, by their place among those in the scene who
+ * can walk. Half a step on, the other foot is forward, which looks the same from the side, so
+ * they're shared over half of one. Each lands as far as it can from those before, by the golden
+ * ratio: chance, by their ids, put two of any four together more often than not (S4, 27 Dec 2026). The
+ * first begins at 0, as everybody did, so a film with one walker looks as it did.
+ */
+export const ownStep = (place: number): number => (place * 0.309017) % 0.5;
+
+type Stepping = Pick<Extract<Action, { kind: 'walk' }>, 'height' | 'ownStep' | 'lengths'>;
+
+/**
  * An animal's own walk, and run, at a moment of a walk: a clip with a speed keeps pace with the
  * ground covered (`d` metres), one without plays at its own pace. Without a run of its own it
  * runs with its walk, which then keeps pace with the faster ground.
@@ -1178,18 +1224,19 @@ function ownGaitLayers(
   layers: Layer[],
   own: { walk: Gait; run: Gait | null },
   at: { d: number; elapsed: number; run: number; moving: number },
-  height: number,
+  { height, ownStep, lengths }: Stepping,
 ): void {
   // By the clip's own pace, so the feet stay planted however fast the animal goes.
-  const time = (gait: Gait) => (gait.speed ? at.d / (gait.speed * height) : at.elapsed);
+  const time = (gait: Gait, of: 'walk' | 'run') =>
+    ownStep * lengths[of] + (gait.speed ? at.d / (gait.speed * height) : at.elapsed);
   const layer = (gait: Gait, time: number, weight: number) =>
     layers.push({ clip: gait.clip, time, weight, whole: true, own: true });
   if (!own.run) {
-    layer(own.walk, time(own.walk), at.moving);
+    layer(own.walk, time(own.walk, 'walk'), at.moving);
     return;
   }
-  layer(own.walk, time(own.walk), at.moving * (1 - at.run));
-  if (at.run > 0) layer(own.run, time(own.run), at.moving * at.run);
+  layer(own.walk, time(own.walk, 'walk'), at.moving * (1 - at.run));
+  if (at.run > 0) layer(own.run, time(own.run, 'run'), at.moving * at.run);
 }
 
 /**
@@ -1205,9 +1252,10 @@ function codedLayers(
     ownRun: Gait | null;
   },
   at: { d: number; elapsed: number; run: number; moving: number },
-  height: number,
+  { height, ownStep, lengths }: Stepping,
 ): void {
-  const cycles = (stride: number | null) => (stride ? at.d / stride : at.elapsed * coded.gait.beat);
+  const cycles = (stride: number | null) =>
+    ownStep + (stride ? at.d / stride : at.elapsed * coded.gait.beat);
   const layer = (moving: 'walk' | 'run', time: number, weight: number) =>
     layers.push({ clip: moving, time, weight, whole: true, own: false, coded: true });
   layer('walk', cycles(coded.walkStride), at.moving * (1 - at.run));
@@ -1218,12 +1266,104 @@ function codedLayers(
   if (own)
     layers.push({
       clip: own.clip,
-      time: own.speed ? at.d / (own.speed * height) : at.elapsed,
+      time: ownStep * lengths.run + (own.speed ? at.d / (own.speed * height) : at.elapsed),
       weight: at.moving * at.run,
       whole: true,
       own: true,
     });
   else layer('run', cycles(coded.runStride), at.moving * at.run);
+}
+
+interface Reaching {
+  readonly state: unknown;
+  readonly object: ObjectId;
+  readonly scale: Vec3;
+  readonly shape: Body;
+  /** Its pose before it reaches. */
+  readonly pose: HumanPose;
+  readonly hand: Hand;
+  readonly target: Target | Vec3;
+  /** Where the target is in the scene. */
+  readonly point: Vec3;
+  /** From the model's axes to the scene. */
+  readonly scene: (p: Vec3) => Vec3;
+  readonly t: Micros;
+}
+
+/**
+ * Where a hand reaching for somebody stops: at their body, instead of going in (the owner's choice,
+ * 27 Dec). As they come so near that the arm can't fold up between them, it lets go of its reach.
+ */
+function handTo(
+  world: World,
+  { state, object, scale: s, shape, pose, hand, target, point, scene, t }: Reaching,
+): { point: Vec3; weight: number; on?: { into: Vec3; flat: number } } {
+  const aim = { point, weight: 1 };
+  if (typeof target === 'object' && 'x' in target) return aim;
+  // A hand to one's own face, or back.
+  if ((typeof target === 'string' ? target : target.object) === object) return aim;
+  const body = world.rods(state, target, t);
+  if (body.length === 0) return aim;
+  const size = Math.cbrt(s.x * s.y * s.z);
+  const from = scene(shape.shoulder(pose, hand));
+  const way = sub(point, from);
+  const own = world.handSize(object, hand);
+  const stop = stopAt(from, point, body, {
+    thick: own.thick * size,
+    long: own.long * size,
+  });
+  if (!stop) return aim;
+  const { free, flat, into } = stop;
+  const room = (free * length(way)) / (shape.armLength(hand) * size);
+  const open = Math.min(1, room / EASY);
+  const weight = open * open * (3 - 2 * open);
+  return { point: add(from, scale(way, free)), weight, on: { into, flat } };
+}
+
+/**
+ * Somebody's pose with both arms round who they're hugging, or `apart`, reaching with one hand, if
+ * they aren't. In between as they come together. A hand that holds something stays with it.
+ */
+function hugged(
+  world: World,
+  { state, object, scale: s, shape, pose, scene, t }: Omit<Reaching, 'hand' | 'target' | 'point'>,
+  { reach, holding }: BodyState,
+  apart: HumanPose,
+): HumanPose {
+  if (!reach || 'x' in Object(reach.target)) return apart;
+  const hug = world.hug(state, object, reach.target as Target, t);
+  if (!hug) return apart;
+  const here = world.pose(state, object);
+  const size = Math.cbrt(s.x * s.y * s.z);
+  // Level, and to their left.
+  const left = v(hug.ahead.z, 0, -hug.ahead.x);
+  const arms = (['left', 'right'] as const)
+    .filter((hand) => !holding.some((h) => (h.hand ?? 'right') === hand))
+    .map((hand) => {
+      const side = hand === 'left' ? 1 : -1;
+      const own = world.handSize(object, hand);
+      const thick = own.thick * size;
+      const round = armRound(hug, {
+        shoulder: scene(shape.shoulder(pose, hand)),
+        long: shape.armLength(hand) * size,
+        hand: { thick, long: own.long * size },
+        ...{ out: scale(left, side), lift: side * thick },
+      });
+      return { hand, round };
+    });
+  // Both arms or neither: one round and one in front is no hug.
+  const weight = reach.weight * hug.weight * Math.min(1, ...arms.map((a) => a.round?.weight ?? 0));
+  if (weight <= 0 || arms.length === 0) return apart;
+  let round = apart;
+  for (const { hand, round: arm } of arms) {
+    const { point, into, pole } = arm!.slid(scene(shape.hand(apart, hand)), weight);
+    round = shape.reach(round, hand, toModel(here, s, point), 1, {
+      into: rotate(conjugate(here.rotation), into),
+      ...{ flat: Math.min(1, 2 * weight), pole: toModel(here, s, pole) },
+    });
+  }
+  // The hands are already part way, so the elbows and wrists soon follow.
+  return overlay(apart, round, Math.min(1, 3 * weight), true);
 }
 
 /** A humanoid's pose at a moment, from what its body is doing. */
@@ -1295,7 +1435,17 @@ export function bodyPose(
     const hand0 = b.reach.hand ?? 'right';
     const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)));
     const hand = b.reach.hand ?? shape.nearerHand(model(point));
-    pose = shape.reach(pose, hand, model(point), b.reach.weight);
+    const to = handTo(world, {
+      ...{ state, object, scale: s.scale, shape, pose, hand, point, scene, t },
+      target: b.reach.target,
+    });
+    // A direction, in the model's axes.
+    const on = to.on && {
+      ...to.on,
+      into: rotate(conjugate(here.rotation), to.on.into),
+    };
+    const apart = shape.reach(pose, hand, model(to.point), b.reach.weight * to.weight, on);
+    pose = hugged(world, { state, object, scale: s.scale, shape, pose, scene, t }, b, apart);
     reaching.add(hand);
   }
   for (const held of b.holding) {

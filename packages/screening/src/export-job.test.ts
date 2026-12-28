@@ -121,7 +121,7 @@ describe('ExportJob', () => {
     expect(job.state).toEqual({
       kind: 'failed',
       words:
-        "This device can't make video files. Try exporting the film on another computer or tablet.",
+        'This device can’t make video files. Try exporting the film on another computer or tablet.',
     });
   });
 

@@ -10,7 +10,14 @@ import {
 import { micros } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { SpokenLine } from './captions.ts';
-import { hasSound, mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
+import {
+  hasSound,
+  mixFilm as mixer,
+  playedSounds,
+  soundsToPrepare,
+  type FilmSounds,
+  type MixInput,
+} from './mix.ts';
 import { FADE, TRACK_RATE, type FilmVoices } from './soundtrack.ts';
 
 // The film's three tracks (spec 08 section 4; decision 0076): speak lines, Sound FX and music, at
@@ -86,9 +93,45 @@ const cue = (more: Partial<MusicCue> = {}): MusicCue => ({
   ...more,
 });
 const at = (seconds: number) => Math.round(seconds * TRACK_RATE);
+/** The whole film's mix, as one piece. */
+const mixFilm = (input: MixInput) => {
+  const mix = mixer(input);
+  return { ...mix, samples: mix.piece(0, mix.length) };
+};
 const base = { lines: [], sounds: [], scenes, offset: 0, total: micros(20) };
 
 describe('mixFilm', () => {
+  it('is the same in pieces of any size as whole, across lines, effects, loops and fades', () => {
+    const p = withSceneMusic(
+      withSceneMusic(p0, s1, [
+        cue({ start: 0.5, from: 0.3, to: 1.7, fadeIn: 0.4, fadeOut: 0.6, volume: 0.8 }),
+        cue({ start: 6, loop: false, fadeOut: 0.5, carriesOn: true }),
+      ]),
+      s2,
+      [cue({ start: 3 })],
+    );
+    const mix = mixer({
+      ...base,
+      production: p,
+      lines: [line(1, 2), line(2.5, 1), line(12, 3)],
+      sounds: [knock(0.9, 3.5), knock(2, 1.2345), knock(18.5, 3.5, s2)],
+      files: files(44_100).files,
+      voices: { ...voices, sampleRate: 24_000 },
+      offset: micros(1.5),
+      total: micros(23.4567),
+    });
+    const whole = mix.piece(0, mix.length);
+    const pieces = new Float32Array(mix.length);
+    for (let from = 0, n = 0; from < mix.length; n++) {
+      const count = Math.min([48_000, 1, 7919, 20_001][n % 4]!, mix.length - from);
+      pieces.set(mix.piece(from, count), from);
+      from += count;
+    }
+    expect(Buffer.from(pieces.buffer).equals(Buffer.from(whole.buffer))).toBe(true);
+    // One from the middle, on its own.
+    expect(mix.piece(100_000, 50)).toEqual(whole.slice(100_000, 100_050));
+  });
+
   it('plays a Sound FX clip from its trim at its start, after the title card, at any rate', () => {
     const mix = mixFilm({
       ...base,

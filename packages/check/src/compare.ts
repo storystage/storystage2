@@ -15,11 +15,21 @@ import type {
 } from '@storystage/production';
 import type { BackstageId, Micros, StandIn, Transform } from '@storystage/story-api';
 import { facing, figureOnPicture, heightOnPicture, type OnPicture, type View } from './geometry.ts';
+import type { Overlapping } from './overlaps.ts';
 import type { FrameSpan } from './spans.ts';
 import { plural, t } from './strings.ts';
 
 /** Flags first, then notes, then passed items, so every view lists them the same way. */
 export const ITEM_ORDER: readonly CheckOutcome[] = ['flag', 'note', 'passed'];
+
+/**
+ * How the id of a note about two characters in each other starts. Saved films hold it, and only it
+ * tells the note from other positions, so it mustn't change.
+ */
+const OVERLAP = 'overlap:';
+/** It's that note, which the Screening room lists with the flags. */
+export const isOverlap = (item: Pick<CheckItem, 'id' | 'outcome'>): boolean =>
+  item.outcome === 'note' && item.id.startsWith(OVERLAP);
 
 // ---- What the runner gives for a frame -------------------------------------------------------
 
@@ -112,6 +122,8 @@ export interface FrameRun {
    * frame run built before decision 0076 (staging's tests, say) still compares, with none.
    */
   readonly silent?: readonly SilentSound[];
+  /** Who's in whom at the frame's end (`overlapsAt`), deepest first. */
+  readonly overlapping?: readonly Overlapping[];
   /** The scene card's cast: a sketch of one of them is a character, even with no object for it. */
   readonly cast: readonly (BackstageId | StandIn)[];
 }
@@ -516,6 +528,18 @@ export function compareFrame(run: FrameRun): CheckItem[] {
           words: plural('length.passed', Math.round(lasts)),
         },
   );
+
+  // Two characters in each other. Saved as a position: with a kind of its own, a StoryStage before
+  // this one would drop the frame's whole result when it opens the film.
+  const nameFor = (id: string) => run.characters.find((c) => c.object === id)?.name ?? id;
+  for (const { a, b, node } of run.overlapping ?? [])
+    add({
+      id: `${OVERLAP}${a}+${b}`,
+      kind: 'position',
+      outcome: 'note',
+      words: t('overlap.note', { name: nameFor(a), other: nameFor(b) }),
+      ...(node ? { node } : {}),
+    });
 
   // Problems while it runs.
   if (
