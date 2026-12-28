@@ -23,6 +23,7 @@ import {
   type ToRuntime,
   type VariableChange,
 } from './messages.ts';
+import { strandOf } from './chance.ts';
 import { fitsQuestion, type Question } from './questions.ts';
 import { RuntimeFault, Scheduler, type Thread } from './scheduler.ts';
 import type { StoryLibrary } from './story.ts';
@@ -241,6 +242,7 @@ export function serve(
       emit: (command) => out.push(command),
       disabled: message.disabled,
       seed: message.seed,
+      ...(message.chance === undefined ? {} : { chance: message.chance }),
       scenes: message.scenes,
       ...(sounds === undefined ? {} : { sounds }),
       ...(variables === undefined ? {} : { variables }),
@@ -280,6 +282,7 @@ export function serve(
         yield* interpreter.runMethod(entry);
         entryDone = scheduler.now;
       })(),
+      strandOf(entry),
     );
     if (mode.kind === 'live') {
       pace = { t0: mode.t0, speed: mode.speed, lookahead: mode.lookahead };

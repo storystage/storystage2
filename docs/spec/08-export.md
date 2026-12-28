@@ -63,6 +63,7 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 **Rules.**
 
 - **One worker, scene after scene.** The driver reuses one runtime worker: a new `load` resets it (spec 18 section 3.1).
+- **Chance** (spec 18 section 3.3). An interactive film with a random block has a new seed each time the Screening room plays it from the beginning, and is followed live. A jump, the check, Rehearse, measuring and the export keep the fixed seed, so two exports are the same, and playing a film never changes its export.
 - **Questions to the viewer** (spec 18 section 3.2; spec 22 section 7). With `viewer: true`, in an interactive film, the driver stops the picture at a question's exact moment, however late the clock, and says so with `question`; the host holds its clock and what's heard there. `answer(id, value)` goes on from it, and counts as the viewer taking part (`viewer`). Meanwhile a click or a key does nothing, and nothing can be moved.
     - **`ScreeningPlayer` and `Rehearsal`** both have `state.question` and `answer(id, value)`, for one question box (S5). The film is still `playing` meanwhile: Pause, Stop and a jump work, and a question answered while paused goes on at Play. A film that asks is followed live, as one that waits for the viewer is.
     - **With nobody there,** in an export, a linear film, the check and measuring, each gets its empty answer. Running ahead does too, up to the time or the block it's going to. The export's window names each scene that asks.

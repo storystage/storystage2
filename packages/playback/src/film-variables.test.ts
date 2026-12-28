@@ -111,10 +111,10 @@ async function play(
   options: Partial<PlaybackOptions> & {
     fps?: number;
     seconds?: number;
-    before?: (t: number, p: Playback) => void;
+    each?: (t: number, p: Playback) => void;
   } = {},
 ) {
-  const { fps = 30, seconds = 20, before, ...more } = options;
+  const { fps = 30, seconds = 20, each, ...more } = options;
   await settle();
   const playback = new Playback({
     production,
@@ -132,7 +132,7 @@ async function play(
   });
   await playback.start();
   for (let frame = 1; frame <= seconds * fps && !playback.ended(); frame++) {
-    before?.(frame / fps, playback);
+    each?.(frame / fps, playback);
     await playback.frame(micros(frame / fps));
   }
   expect(errors).toEqual([]);
@@ -203,7 +203,7 @@ describe('film variables', () => {
     });
     const { starts } = await play(p, {
       seconds: 3,
-      before: (t, playback) => {
+      each: (t, playback) => {
         if (Math.abs(t - 1) < 0.001) playback.event({ kind: 'key', key: 'a', at: micros(1) });
         if (Math.abs(t - 2) < 0.001)
           playback.event({ kind: 'click', object: null, x: 0.5, y: 0.5, at: micros(2) });

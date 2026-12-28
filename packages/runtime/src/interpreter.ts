@@ -24,6 +24,7 @@ import {
 } from '@storystage/ast';
 import { sameWords, StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
 import { emptyAnswer, isQuestion, questionOf, type Answer } from './questions.ts';
+import { chanceOf, seededRandom, strandOf, within, type ChanceSeed } from './chance.ts';
 import { RuntimeFault, type Scheduler, type Task, type Thread } from './scheduler.ts';
 import {
   JOINT_LIBRARY,
@@ -58,6 +59,8 @@ export interface InterpreterOptions {
   /** Blocks switched off for this rehearsal (WP6.4), as well as those off in the program. */
   readonly disabled: readonly NodeId[];
   readonly seed: number;
+  /** For chance (`randomNumber`, `randomItem`): `seed` on a first visit, unless the film says. */
+  readonly chance?: ChanceSeed;
   /** The production's scene ids, for the blocks that end a scene. */
   readonly scenes?: readonly string[];
   /** Each sound's used length, in seconds, for `playAudio` (decision 0076). */
@@ -139,17 +142,6 @@ class ReturnSignal {
   }
 }
 
-/** Mulberry32: small, and the same on every device. */
-function seededRandom(seed: number): () => number {
-  let state = seed | 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const bad = (node: NodeId, detail: string) => new RuntimeFault('bad_value', node, detail);
 
 function numberOf(value: Value, node: NodeId): number {
@@ -175,6 +167,7 @@ export class Interpreter {
   private readonly onBlock: ((node: NodeId, at: Micros) => void) | undefined;
   private readonly disabled: ReadonlySet<NodeId>;
   private readonly viewer: () => boolean;
+  private readonly chance: ChanceSeed;
   private readonly random: () => number;
   /** Each sound's used length, from the load (decision 0076). */
   private readonly sounds: Readonly<Record<string, number>> | undefined;
@@ -201,6 +194,7 @@ export class Interpreter {
     this.disabled = new Set(options.disabled);
     this.viewer = options.viewer ?? (() => false);
     this.random = seededRandom(options.seed);
+    this.chance = options.chance ?? { seed: options.seed, visit: 1 };
     this.sounds = options.sounds;
     this.film = new Map(Object.entries(filmValues(program, options.variables)));
     this.onVariable = options.onVariable;
@@ -304,8 +298,15 @@ export class Interpreter {
     for (const s of body) yield* this.statement(s, frame);
   }
 
-  private *together(tasks: readonly Task<unknown>[]): Task<void> {
-    yield { kind: 'join', threads: tasks.map((t) => this.scheduler.spawn(t)) };
+  private *together(block: NodeId, tasks: readonly Task<unknown>[]): Task<void> {
+    const { strand } = this.thread;
+    const threads = tasks.map((t, i) => this.scheduler.spawn(t, within(strand, block, i)));
+    yield { kind: 'join', threads };
+  }
+
+  /** One of a random block's numbers, from its own line for this strand. */
+  private byChance(node: NodeId): number {
+    return chanceOf(this.chance, node, this.thread.strand);
   }
 
   private *listOf(items: Expression, frame: Frame, node: NodeId): Task<Value[]> {
@@ -322,7 +323,10 @@ export class Interpreter {
         yield* this.block(s.body, frame);
         return;
       case 'doTogether':
-        yield* this.together(s.body.map((child) => this.statement(child, frame)));
+        yield* this.together(
+          s.id,
+          s.body.map((child) => this.statement(child, frame)),
+        );
         return;
       case 'count': {
         const times = yield* this.value(s.times, frame);
@@ -360,6 +364,7 @@ export class Interpreter {
       case 'eachTogether': {
         const items = yield* this.listOf(s.items, frame, s.id);
         yield* this.together(
+          s.id,
           items.map((item) => {
             const inner = frame.inner();
             inner.declare(s.item.id, item);
@@ -531,7 +536,12 @@ export class Interpreter {
     if (this.fields.has(key)) return this.fields.get(key)!;
     // A field with no value of its own is an object in the scene's set-up.
     if (field.initial === null) return this.objectOf(field.type, field.name);
+    // By chance, it's the same whichever strand reads it first.
+    const { thread } = this;
+    const { strand } = thread;
+    thread.strand = strandOf(key);
     const value = yield* this.value(field.initial, new Frame(object, 0));
+    thread.strand = strand;
     this.fields.set(key, value);
     return value;
   }
@@ -607,10 +617,22 @@ export class Interpreter {
         if (!Array.isArray(list)) throw bad(e.id, 'Expected a list.');
         return list.length;
       }
-      case 'randomNumber':
-      case 'randomItem':
-        // Each has its own line of numbers for each strand (spec 22, section 7.3): S2's part.
-        throw bad(e.id, 'Random values can’t be worked out yet.');
+      case 'randomNumber': {
+        const from = numberOf(yield* this.value(e.from, frame), e.id);
+        const to = numberOf(yield* this.value(e.to, frame), e.id);
+        const low = Math.min(from, to);
+        const high = Math.max(from, to);
+        if (e.gives === 'Number')
+          return checked(low + this.byChance(e.id) * checked(high - low, e.id), e.id);
+        if (!Number.isInteger(low) || !Number.isInteger(high))
+          throw bad(e.id, 'A random whole number needs whole numbers at both ends.');
+        return low + Math.floor(this.byChance(e.id) * checked(high - low + 1, e.id));
+      }
+      case 'randomItem': {
+        const list = yield* this.listOf(e.list, frame, e.id);
+        if (list.length === 0) throw bad(e.id, 'The list has nothing in it to choose from.');
+        return list[Math.floor(this.byChance(e.id) * list.length)]!;
+      }
     }
   }
 }

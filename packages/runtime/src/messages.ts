@@ -24,10 +24,11 @@ import type {
   StageQueryResult,
   Watch,
 } from '@storystage/story-api';
+import type { ChanceSeed } from './chance.ts';
 import type { Answer, Question } from './questions.ts';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 6;
+export const RUNTIME_PROTOCOL = 7;
 
 export type RunMode =
   /**
@@ -72,6 +73,11 @@ export type ToRuntime =
        * 3.1): what the scene before left them with. One not in it has its start value. Protocol 5.
        */
       readonly variables?: Readonly<Record<string, FilmValue>>;
+      /**
+       * For chance on no object (spec 18, section 3.3): the run's own seed, the same in every scene,
+       * and which time the film has come to this one. Without it, `seed` on a first visit. Protocol 7.
+       */
+      readonly chance?: ChanceSeed;
     }
   | { readonly type: 'start'; readonly mode: RunMode }
   /** Fixed-step mode: run everything due up to and including `until`, then send `commands`. */

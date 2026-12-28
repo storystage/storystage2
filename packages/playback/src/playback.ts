@@ -139,6 +139,8 @@ export interface PlaybackOptions {
   readonly seed: number;
   /** The scene to start with: Rehearse's scene, or the Screening room's "play from here". */
   readonly from?: SceneId;
+  /** With `from`: the scenes the film had played before it, for its chances (`PlayerOptions`). */
+  readonly before?: readonly SceneId[];
   /**
    * What the film's own variables hold as play begins, by id: a scene started part-way through the
    * film, or values the learner chose to rehearse with. One not in it has its start value.
@@ -225,6 +227,7 @@ export class Playback {
       mode: options.mode,
       seed: options.seed,
       ...(options.from === undefined ? {} : { from: options.from }),
+      ...(options.before === undefined ? {} : { before: options.before }),
       ...(options.viewerWait === undefined ? {} : { viewerWait: options.viewerWait }),
       ...(options.watched === undefined ? {} : { watched: options.watched }),
     });
@@ -690,6 +693,7 @@ export class Playback {
       scene: action.setup,
       entry: action.entry,
       seed: action.seed,
+      chance: action.chance,
       disabled: this.options.disabled ?? [],
       scenes: action.scenes,
       sounds: soundLengths(production, this.options.shelf),
