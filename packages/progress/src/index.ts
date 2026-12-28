@@ -71,7 +71,7 @@ export async function filmPlaces(production: Film): Promise<FilmPlaces> {
   });
   const typed = scenes.flatMap(({ id, method }) => {
     const type = method && typeOf.get(method);
-    return type ? [{ scene: id as string, type }] : [];
+    return method && type ? [{ scene: id as string, type, method }] : [];
   });
   // A scene the check wasn't told of could be one that comes back, so then nothing is saved.
   const may: ReadonlyMap<NodeId, MaySave> =
