@@ -19,6 +19,7 @@ import type {
 import { checkProgram, type ProgramCheckOptions } from '../catalog/program-check.ts';
 import { indexOf } from './cache.ts';
 import { labelFor } from './labels.ts';
+import { inEventAlone } from './never-runs.ts';
 import { word, type WordsOptions } from './words.ts';
 
 /**
@@ -217,6 +218,9 @@ export function canDrop(
 ): DropResult {
   const edit = editFor(program, place, candidate, options);
   if (typeof edit === 'string') return refuse(edit);
+  // It would never run there (spec 23, section 3). Taking one out, or moving it away, is allowed.
+  if (place.kind === 'statement' && inEventAlone(program, place.parent))
+    return refuse(word('drop.eventAlone'));
 
   let after: Program;
   try {

@@ -2,7 +2,7 @@ import { applyAll, type Expression, type ListenerDecl, type Program } from '@sto
 import { describe, expect, it } from 'vitest';
 import { checkProgram } from '../catalog/program-check.ts';
 import { cascadeFor } from './cascade.ts';
-import { addItemPlace, itemChange, listDetailOf } from './lists.ts';
+import { addItemPlace, itemChange, listenerListOf } from './lists.ts';
 import { choice, field, ID, mint, scene } from './testing.ts';
 import { describer } from './words.ts';
 
@@ -163,8 +163,13 @@ describe('changing and taking out one', () => {
     const chosen = keys('up');
     const l = listening('arrowKeyPress', { keys: chosen });
     const p = withListener(l);
-    expect(listDetailOf(p, chosen.id)).toMatchObject({ detail: 'keys', listener: { id: l.id } });
-    expect(listDetailOf(p, l.id)).toBeNull();
+    expect(listenerListOf(p, chosen.id)).toMatchObject({
+      slot: 'details',
+      name: 'keys',
+      words: 'which keys',
+      listener: { id: l.id },
+    });
+    expect(listenerListOf(p, l.id)).toBeNull();
   });
 });
 

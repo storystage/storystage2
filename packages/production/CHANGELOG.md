@@ -2,6 +2,37 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.22.0
+
+28 December 2026 (issues 1441 and 1488; S6 and S3, with S4). An older file opens, is migrated, and keeps its original.
+
+- **Joints turn the right way on models that face away:** 95 of Backstage's avatars, Alice's 189 characters, and imported models of the same kinds. "Turn forward" and "turn backward", and "roll left" and "roll right", went the wrong way on their joints.
+- **Migrating keeps an older film looking as it did.** On those models' joints, the two words change places in `turn` and `roll`, switched-off blocks included, and saved poses are turned to match. Where the way of a `roll` is worked out as the film plays, its amount changes sign.
+- **What can't be changed is left, and said:** a joint whose model's file can't be read, one block that turns joints of both kinds of model, and a `turn` whose way is worked out.
+- **Blocks aimed at a joint, and `place`, changed in every film** (issue 1488), so nothing is done to them, but an older film says which of its scenes may look different.
+- **`mayLookDifferent`** on the opened film holds all of that, each thing once for each reason. It's left out when nothing may look different.
+- **A frame's saved check** goes stale in a scene whose film was changed this way, so it's checked again.
+- **A build before 1.22.0** opens the film to look at, not to edit, and bends those joints the wrong way.
+
+## 1.21.0
+
+Not released yet. One version for everything the next release adds to a film. An older file opens, is migrated, and keeps its original.
+
+- **Until the release is out,** a change that only adds something goes in here, with a line below, and doesn't raise the version. Once it's out, 1.21.0 is closed.
+- **A change to what older films already hold** gets a version of its own, with its migration. A film saved as 1.21.0 before that change was merged would otherwise never be changed.
+- **Migrating** changes nothing but the version.
+- **A build before 1.21.0** opens the film to look at, not to edit. If the film uses something the build doesn't know in its code, it may not open, and the message says to update.
+- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at.
+
+What it adds:
+
+- **Two events for moving things** (workplan 7.19, spec 23; Story API 0.20.0): `letViewerMove`, "let the viewer move …", and `droppedOn`, "when … is dropped on …". Both wait for the viewer, so only an interactive film runs them.
+- **"Made with AI"** (S2; `01-ast.md` section 4.7): a block, a procedure, an event or a scene variable can say that AI made it, and that it's been changed since. The program inside goes to 1.1.0. Nothing sets the mark yet.
+- **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
+- **A scene's tracks** (workplan 27.3, spec 24 section 4; S4): `SceneSetup.tracks`, left out when there are none. Each is `{ id, points, looped, rails }`, with `rails`, `{ gauge }` in metres, left out for a hidden line. Each is also a field of the scene's type, of type `Track`. A track with no field, or a field with no track, is refused, and so is a track that can't be drawn (`TRACK_LIMITS`).
+- **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
+- **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
+
 ## 1.20.0
 
 26 December 2026 (workplan 7.21, issue 1393). An older file opens, is migrated, and keeps its original.

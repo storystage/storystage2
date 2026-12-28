@@ -43,11 +43,13 @@ import {
   rotate,
   scale,
   sub,
+  times,
   v,
 } from './math.ts';
 import { WALKER, type Navigation } from './navigation.ts';
 import { armRound, type Hug } from './hug.ts';
 import { stopAt, type HandSize, type Rod } from './rods.ts';
+import { forwardOnSeat, guessedSeat, NO_THIGHS, type Seat, type Thighs } from './sitting.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
 const UP = v(0, 1, 0);
@@ -110,6 +112,11 @@ export interface BodyState {
   restSince: Micros;
   /** On something: its hips are on a seat, not its feet on the ground. */
   seated: boolean;
+  /**
+   * On something their legs can't hang in front of, such as the middle of a bed: how high above
+   * their own origin their feet go, in the scene, and how far they've got there, from 0 to 1.
+   */
+  footing: { height: number; amount: number } | null;
   layers: Layer[];
   reach: { target: Target | Vec3; hand: Hand | null; weight: number } | null;
   holding: { object: ObjectId; hand: Hand | null }[];
@@ -124,6 +131,7 @@ export const freshBody = (): BodyState => ({
   rest: 'stand',
   restSince: 0,
   seated: false,
+  footing: null,
   layers: [],
   reach: null,
   holding: [],
@@ -185,6 +193,10 @@ export interface World {
   targetNow(state: unknown, target: Target, t: Micros, but?: LeftOut): Pose;
   /** The box round a target in the scene's axes. */
   box(state: unknown, target: Target, t: Micros): Box;
+  /** Its seat, in its own axes at scale 1, or null if its top isn't where to sit. */
+  seat(object: ObjectId): Seat | null;
+  /** Where somebody's thighs are as they sit, at scale 1, or null if they've no skin to go by. */
+  thighs(object: ObjectId): Thighs | null;
   /** The object's box at scale 1, in its own axes. */
   ownBox(object: ObjectId): Box | null;
   lens(state: unknown): number;
@@ -266,6 +278,8 @@ export type Action =
       rest: Rest;
       seatedDuring: boolean;
       seatedAfter: boolean;
+      /** Where the feet go once seated, if not on the ground (`BodyState.footing`). */
+      footing: number | null;
       delta: Vec3;
       turns: number;
     }
@@ -819,10 +833,26 @@ function carryPose(
   return { position: sub(at, offset), rotation: turn };
 }
 
+/** The middle of a thing's seat, in the scene, and how far in front of that it ends, if it does. */
+function seatFor(world: World, state: Parameters<World['scale']>[0], on: Target, t: Micros) {
+  const box = world.box(state, on, t);
+  const middle = centre(box);
+  const thing = world.isObject(on) ? (on as ObjectId) : null;
+  const own = thing && world.ownBox(thing);
+  const seat = own && world.seat(thing);
+  if (!seat || !own)
+    return { at: v(middle.x, guessedSeat(box), middle.z), edge: null, found: false };
+  const { position, rotation } = world.pose(state, thing!);
+  const size = world.scale(state, thing!);
+  const { y } = add(position, rotate(rotation, times({ ...centre(own), y: seat.height }, size)));
+  const edge = seat.edge === null ? null : seat.edge * size.z;
+  return { at: { ...middle, y }, edge, found: true };
+}
+
 function postureAction(
   world: World,
   c: Extract<ActionCommand, { kind: 'posture' }>,
-  state: unknown,
+  state: Parameters<World['scale']>[0],
   here: Pose,
   was: BodyState,
   body: Body | null,
@@ -842,19 +872,14 @@ function postureAction(
       rest,
       seatedDuring: false,
       seatedAfter: false,
+      footing: null,
       ...still,
       ...extra,
     }) as Action;
   switch (c.posture) {
     case 'sit': {
       if (!c.on) return clipped('sitDownOnFloor', 'sitFloor');
-      const box = world.box(state, c.on, c.start);
-      const tall = box.max.y - box.min.y;
-      const seat = v(
-        (box.min.x + box.max.x) / 2,
-        box.min.y + (tall > 0.7 ? 0.45 * tall : tall),
-        (box.min.z + box.max.z) / 2,
-      );
+      const seat = seatFor(world, state, c.on, c.start);
       const facing = world.isObject(c.on)
         ? heading(world.targetNow(state, c.on, c.start).rotation)
         : heading(here.rotation);
@@ -862,14 +887,24 @@ function postureAction(
       const end = world.library?.get('sitDown');
       const hips = body && end ? end.keys[end.keys.length - 1]!.pose.hips : v(0, 0, 0);
       const h = body ? body.hipsHeight : 0;
-      // The hips land on the seat.
-      const inModel = v(hips.x * h * size.x, (h + hips.y * h) * size.y, hips.z * h * size.z);
-      const root = sub(seat, rotate(turn, inModel));
+      // The underside of the thighs lands on the seat, with the middle of the hips above it.
+      const { under, thigh } = (seat.found && body && world.thighs(c.object)) || NO_THIGHS;
+      const inModel = v(
+        hips.x * h * size.x,
+        (h + hips.y * h - under) * size.y,
+        hips.z * h * size.z,
+      );
+      // Somebody small, or on a table, sits further forward, so their legs hang in front of it: as
+      // far as their knees, or for somebody very round, as far as they stick out in front.
+      const front = world.ownBox(c.object)?.max.z ?? 0;
+      const forward = seat.found ? forwardOnSeat(seat.edge, Math.max(thigh, front) * size.z) : 0;
+      const root = add(seat.at, rotate(turn, sub(v(0, 0, forward ?? 0), inModel)));
       return clipped('sitDown', 'sit', {
         delta: sub(root, here.position),
         turns: shortest(facing - heading(here.rotation)),
         seatedDuring: true,
         seatedAfter: true,
+        footing: forward === null ? seat.at.y - root.y : null,
       });
     }
     case 'lie':
@@ -901,6 +936,10 @@ const flying = (flight: Flight, pace: { walkSpeed: number; runSpeed: number }) =
   walkSpeed: Math.max(PLAIN_WALK, pace.walkSpeed),
   runSpeed: Math.max(PLAIN_RUN, pace.runSpeed),
 });
+
+/** Where somebody's feet go as they sit down, `amount` of the way there. */
+const footing = (a: Action & { kind: 'posture' }, amount: number): BodyState['footing'] =>
+  a.footing === null ? null : { height: a.footing, amount };
 
 /** How long an action takes at its own pace, in seconds. */
 export function naturalLength(a: Action): number {
@@ -1080,6 +1119,8 @@ export function applyAction(
       body.reach = null;
       if (going) {
         body.seated = a.seatedDuring;
+        if (a.seatedAfter) body.footing = footing(a, p);
+        else if (body.footing) body.footing = { ...body.footing, amount: 1 - p };
         const fade = body.rest === 'stand' ? FROM_STANDING : FROM_REST;
         if (a.clip)
           body.layers.push({
@@ -1094,6 +1135,7 @@ export function applyAction(
         if (a.clip || body.rest !== a.rest) body.restSince = c.start + c.duration;
         body.rest = a.rest;
         body.seated = a.seatedAfter;
+        body.footing = footing(a, 1);
       }
       return;
     }
@@ -1474,6 +1516,15 @@ export function bodyPose(
   if (!b.seated && !airborne) pose = shape.ground(pose);
   const here = world.pose(state, object);
   const model = (p: Vec3) => toModel(here, s.scale, p);
+  // On a low seat the knees come up, or the feet would be in the ground. On one a little too high,
+  // the shins go down as far as they can.
+  if (b.seated) {
+    const { height, amount } = b.footing ?? { height: 0, amount: 0 };
+    const ground = world.ground();
+    const y = ground + (here.position.y + height - ground) * amount;
+    const floor = model({ ...here.position, y }).y;
+    pose = shape.feetDown(shape.feetUp(pose, floor), floor);
+  }
   const scene = (p: Vec3) =>
     add(here.position, rotate(here.rotation, v(p.x * s.scale.x, p.y * s.scale.y, p.z * s.scale.z)));
   const reaching = new Set<Hand>();

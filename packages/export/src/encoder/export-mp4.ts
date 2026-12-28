@@ -16,6 +16,17 @@ import type {
 } from './backend.ts';
 import { mediabunnyBackend } from './mediabunny-backend.ts';
 
+/** A soundtrack made as it's encoded, so a long film's is never all in memory (11.11). */
+export interface AudioPieces {
+  /** How many channels. */
+  readonly channels: number;
+  readonly sampleRate: number;
+  /** How long it is, in samples of one channel. */
+  readonly length: number;
+  /** `count` samples from `from`, one array per channel. Called once per piece, in order. */
+  piece(from: number, count: number): readonly Float32Array[];
+}
+
 export interface ExportOptions {
   /** Default 1280 × 720 (WP11.3). */
   readonly width?: number;
@@ -26,8 +37,9 @@ export interface ExportOptions {
   readonly seconds: number;
   /** Draws frame `index`, at `time` seconds, and returns it. Called once per frame, in order. */
   readonly renderFrame: (index: number, time: number) => Frame | Promise<Frame>;
-  /** The whole soundtrack, one Float32Array per channel (narration, recorded lines). */
-  readonly audio?: { readonly channels: readonly Float32Array[]; readonly sampleRate: number };
+  /** The soundtrack: whole, one Float32Array per channel, or made in pieces. */
+  readonly audio?:
+    { readonly channels: readonly Float32Array[]; readonly sampleRate: number } | AudioPieces;
   /** Audio codecs to try, in order. Default AAC only; see the header. */
   readonly audioCodecs?: readonly AudioCodecChoice[];
   readonly onProgress?: (progress: {
@@ -67,9 +79,9 @@ export type ExportErrorCode = (typeof EXPORT_ERROR_CODES)[number];
 /** What the learner or teacher is told, in plain words. */
 const MESSAGES: Record<ExportErrorCode, string> = {
   no_video_encoder:
-    "This device can't make video files. Try exporting the film on another computer or tablet.",
+    'This device can’t make video files. Try exporting the film on another computer or tablet.',
   no_audio_encoder:
-    "This device can't make the film's sound. Try exporting on another computer or tablet.",
+    'This device can’t make the film’s sound. Try exporting on another computer or tablet.',
   bad_frame: 'Something went wrong drawing the film, so it was not saved. Try again.',
   cancelled: 'Export stopped. Nothing was saved.',
   encode_failed: 'Something went wrong making the video file, so it was not saved. Try again.',
@@ -110,6 +122,17 @@ export async function probeExport(
 }
 
 const AUDIO_CHUNK_SECONDS = 1;
+
+const inPieces = (audio: NonNullable<ExportOptions['audio']>): AudioPieces => {
+  if ('piece' in audio) return audio;
+  const { channels, sampleRate } = audio;
+  return {
+    channels: channels.length,
+    sampleRate,
+    length: channels[0]?.length ?? 0,
+    piece: (from, count) => channels.map((c) => c.subarray(from, from + count)),
+  };
+};
 /** Room for the MP4's own tables, beside the picture and sound: about 1 MB for 10 minutes. */
 const TABLES = 2 * 1024 * 1024;
 
@@ -120,7 +143,7 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
   const fps = options.fps ?? 30;
   const frames = Math.round(options.seconds * fps);
   const backend = options.backend ?? mediabunnyBackend;
-  const audio = options.audio ?? null;
+  const audio = options.audio ? inPieces(options.audio) : null;
   const cancelled = () => options.signal?.aborted === true;
   if (cancelled()) throw new ExportError('cancelled');
 
@@ -129,7 +152,7 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
     height,
     backend,
     ...(options.audioCodecs ? { audioCodecs: options.audioCodecs } : {}),
-    ...(audio ? { audio: { channels: audio.channels.length, sampleRate: audio.sampleRate } } : {}),
+    ...(audio ? { audio: { channels: audio.channels, sampleRate: audio.sampleRate } } : {}),
   });
   if (!probe.video)
     throw new ExportError('no_video_encoder', `H.264 at ${width}×${height} is not available`);
@@ -151,7 +174,7 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
         audio && probe.audioCodec
           ? {
               codec: probe.audioCodec,
-              channels: audio.channels.length,
+              channels: audio.channels,
               sampleRate: audio.sampleRate,
             }
           : null,
@@ -171,21 +194,25 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
   const tooBig = () => (session.bytes?.() ?? 0) + TABLES > most;
 
   try {
-    if (audio) {
+    // The sound goes in just ahead of the picture it's heard with, a second at a time.
+    let sounded = 0;
+    const soundUpTo = async (seconds: number) => {
+      if (!audio) return;
       const step = AUDIO_CHUNK_SECONDS * audio.sampleRate;
-      const length = audio.channels[0]?.length ?? 0;
-      for (let at = 0; at < length; at += step) {
-        if (cancelled()) return await stop(new ExportError('cancelled'));
+      while (sounded < audio.length && sounded / audio.sampleRate <= seconds) {
+        const count = Math.min(step, audio.length - sounded);
         const chunk: AudioChunk = {
-          channels: audio.channels.map((c) => c.subarray(at, Math.min(length, at + step))),
+          channels: audio.piece(sounded, count),
           sampleRate: audio.sampleRate,
-          start: at / audio.sampleRate,
+          start: sounded / audio.sampleRate,
         };
+        sounded += count;
         await session.addAudio(chunk);
       }
-    }
+    };
     for (let i = 0; i < frames; i++) {
       if (cancelled()) return await stop(new ExportError('cancelled'));
+      await soundUpTo(i / fps);
       const frame = await options.renderFrame(i, i / fps);
       if (
         frame.kind === 'rgba' &&
@@ -203,6 +230,7 @@ export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
       if (tooBig()) return await stop(new ExportError('too_big', `after ${i + 1} of ${frames}`));
       options.onProgress?.({ frame: i + 1, frames, fraction: (i + 1) / frames });
     }
+    await soundUpTo(Infinity);
     if (cancelled()) return await stop(new ExportError('cancelled'));
     const bytes = await session.finish();
     ended = true;

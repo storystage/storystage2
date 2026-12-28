@@ -17,3 +17,5 @@ CLAUDE.md
 .claude/
 # Films as an older StoryStage left them.
 apps/studio/e2e/made-in-*/
+# Tauri's template, kept as they wrote it but for our marked parts (scripts/msi-template.test.mjs).
+apps/desktop/src-tauri/windows/main.wxs

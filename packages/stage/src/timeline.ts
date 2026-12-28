@@ -52,7 +52,15 @@ import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
 import type { Box } from './hull.ts';
-import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
+import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
+import {
+  grownTurned,
+  turnedBox,
+  type Navigation,
+  type NavigationArea,
+  type NavigationMaker,
+  type Obstacle,
+} from './navigation.ts';
 import {
   applyAction,
   bodyPose,
@@ -126,6 +134,11 @@ export interface Shape {
   readonly joints: readonly JointName[];
   /** Its box at scale 1, around its own origin. */
   readonly box: Box;
+  /**
+   * The parts of it that are in somebody's way, in its own space at scale 1, if that isn't its
+   * whole box: a door frame's posts, so people walk between them. They turn as it turns.
+   */
+  readonly solid?: readonly Box[];
   /** Where each joint rests, in the object's own space at scale 1. */
   readonly jointPlaces: ReadonlyMap<JointName, Vec3>;
   /** Which way each joint faces at rest, in the model's axes; as the model faces, if not given. */
@@ -147,6 +160,18 @@ export interface Shape {
    * its mesh (`babylon/arm-room.ts`). Without it, its arms are held as KayKit's clips hold them.
    */
   readonly armHang?: number;
+  /**
+   * How high the top of it is at each of `seatPlaces` at scale 1, or null for a gap: where its
+   * seat is (`sitting.ts`). Worked out when it's first asked for. Without it, sitting on it goes
+   * by a guess.
+   */
+  readonly tops?: () => readonly (number | null)[];
+  /**
+   * For a humanoid: the points each thigh moves, as it rests at scale 1, for how far their
+   * underside is below its hips as it sits. Worked out when it's first asked for. Without it, the
+   * middle of its hips goes on the seat.
+   */
+  readonly thighs?: () => ReadonlyMap<JointName | null, readonly Vec3[]>;
   /**
    * Its body as rods, as it rests at scale 1 (`rods.ts`): what a reaching hand stops at. Worked out
    * when it's first asked for. Without it, a hand goes where it's told.
@@ -182,7 +207,7 @@ export function standInBox(size?: Vec3): Box {
   if (!size) return STAND_IN_BOX;
   const fits = (n: number) => Number.isFinite(n) && n > 0 && n <= 1000;
   if (!fits(size.x) || !fits(size.y) || !fits(size.z))
-    throw bad("A stand-in's size is more than 0 and at most 1,000 metres each way.");
+    throw bad('A stand-in’s size is more than 0 and at most 1,000 metres each way.');
   return { min: v(-size.x / 2, 0, -size.z / 2), max: v(size.x / 2, size.y, size.z / 2) };
 }
 
@@ -377,7 +402,7 @@ const unknown = (id: ObjectId) =>
 const bad = (message: string) => new StageError('bad_argument', message);
 const badPaint = (paint: string) => bad(`There is no paint called ${paint}.`);
 /** For what the contract has and this stage doesn't do yet. */
-const notYet = (what: string) => bad(`The stage can't do ${what} yet.`);
+const notYet = (what: string) => bad(`The stage can’t do ${what} yet.`);
 
 /** Where an object is in the scene: its own pose, carried by its vehicles. */
 function scenePose(state: SceneState, id: ObjectId): Pose {
@@ -461,6 +486,9 @@ export class Timeline {
   private makeNavigation: NavigationMaker | null = null;
   private walkable = new Map<string, Navigation | null>();
   private bodies = new Map<ObjectId, Body | null>();
+  /** Each thing's seat, and each sitter's thighs, once they've been asked for. */
+  private readonly seats = new WeakMap<Shape, Seat | null>();
+  private readonly sitters = new WeakMap<Shape, Thighs | null>();
   /** Each animal's walk in code, if it has legs or wings and no walk clip (`coded-gait.ts`). */
   private codedGaits = new Map<ObjectId, CodedGait | null>();
   /** The scene's lights that shine: the first `LAMPS_MOST` in the set-up. */
@@ -522,6 +550,8 @@ export class Timeline {
           return { ...this.targetPose(state as SceneState, of), position };
         }),
       ownBox: (object) => this.shapes.get(object)?.box ?? null,
+      seat: (object) => this.seatIn(object),
+      thighs: (object) => this.thighsIn(object),
       lens: (state) => (state as SceneState).get(CAMERA)?.lens ?? this.baseLens,
       classOf: (object) => this.classes.get(object) ?? null,
       obstacles: (state) => this.areaOf(state as SceneState).obstacles,
@@ -533,6 +563,34 @@ export class Timeline {
       isObject: (target) => typeof target === 'string' && this.start.has(target),
       mover: (object) => Math.max(0, this.movers.indexOf(object)),
     };
+  }
+
+  /** A thing's seat, in its own axes at scale 1, or null if its top isn't where to sit. */
+  private seatIn(object: ObjectId): Seat | null {
+    const shape = this.shapes.get(object);
+    if (!shape) return null;
+    let seat = this.seats.get(shape);
+    if (seat === undefined) {
+      seat = shape.tops
+        ? seatOf(this.classes.get(object)!, shape.box, shape.tops())
+        : standInSeat(shape.box);
+      this.seats.set(shape, seat);
+    }
+    return seat;
+  }
+
+  /** Where somebody's thighs are as they sit, at scale 1. */
+  private thighsIn(object: ObjectId): Thighs | null {
+    const shape = this.shapes.get(object);
+    const body = this.bodies.get(object);
+    const sat = this.library?.get('sitDown')?.keys.at(-1)?.pose;
+    if (!shape?.thighs || !body || !sat) return null;
+    let thighs = this.sitters.get(shape);
+    if (thighs === undefined) {
+      thighs = thighsOf(body, sat, shape.jointPlaces, shape.thighs());
+      this.sitters.set(shape, thighs);
+    }
+    return thighs;
   }
 
   /**
@@ -676,7 +734,10 @@ export class Timeline {
     const area = roomier(this.areaOf(state), extra);
     const key = area.obstacles
       .map((b) =>
-        [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((n) => n.toFixed(2)).join(','),
+        (b.corners ?? [b.min, b.max])
+          .flatMap((p) => [p.x, p.y, p.z])
+          .map((n) => n.toFixed(2))
+          .join(','),
       )
       .join(';');
     if (!this.walkable.has(key)) this.walkable.set(key, this.makeNavigation(area));
@@ -866,6 +927,12 @@ export class Timeline {
   /** Throws a `StageError` and adds none of them if any one is invalid. */
   schedule(commands: readonly StageCommand[]): void {
     for (const c of commands) this.validate(c);
+    // Read now, not in the middle of the film as they first sit down.
+    for (const c of commands)
+      if (c.kind === 'posture' && c.posture === 'sit' && c.on) {
+        if (typeof c.on === 'string') this.seatIn(c.on as ObjectId);
+        this.thighsIn(c.object);
+      }
     this.add(structuredClone(commands));
   }
 
@@ -993,12 +1060,17 @@ export class Timeline {
 
   /** The same, from where things are in `state`. A thing being carried isn't in the way. */
   private areaOf(state: SceneState): NavigationArea {
-    const obstacles: Box[] = [];
+    const obstacles: Obstacle[] = [];
     const include: Vec3[] = [];
     for (const [id, cls] of this.classes) {
-      include.push(scenePose(state, id).position);
-      if (!ACTORS.includes(cls) && !this.isLight(id) && state.get(id)!.vehicle === null)
-        obstacles.push(this.subject(state, [id]));
+      const { position, rotation } = scenePose(state, id);
+      include.push(position);
+      if (ACTORS.includes(cls) || this.isLight(id) || state.get(id)!.vehicle !== null) continue;
+      const solid = this.shapes.get(id)?.solid;
+      const size = state.get(id)!.scale;
+      const inScene = (p: Vec3) => add(position, rotate(rotation, times(p, size)));
+      if (solid) obstacles.push(...solid.map((part) => turnedBox(part, inScene)));
+      else obstacles.push(this.subject(state, [id]));
     }
     return this.floor ? { obstacles, include, bounds: this.floor } : { obstacles, include };
   }
@@ -2155,7 +2227,7 @@ export class Timeline {
     const exists = (id: ObjectId) => {
       this.require(this.start, id);
     };
-    if (!(c.seq < OWN_SEQ)) throw bad("That number is kept for the stage's own moves.");
+    if (!(c.seq < OWN_SEQ)) throw bad('That number is kept for the stage’s own moves.');
     const inSpace = (space: Space) => {
       if (typeof space === 'object') this.checkTarget(space.asSeenBy);
     };
@@ -2163,9 +2235,9 @@ export class Timeline {
     // Anything can play a sound, the scene too, as in Alice (`playAudio` is on `SThing`).
     const sceneToo = c.kind === 'sound' && c.object === SCENE;
     if (!sceneToo && (isSky ? c.object !== SCENE : c.object === SCENE))
-      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can't do that.`);
+      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can’t do that.`);
     if (!isSky && !sceneToo) exists(c.object);
-    if (c.kind === 'effect' && c.object === CAMERA) throw bad("The camera can't do that.");
+    if (c.kind === 'effect' && c.object === CAMERA) throw bad('The camera can’t do that.');
     if (c.kind === 'lens' && c.object !== CAMERA) throw bad('Only the camera has a lens.');
     if (CAMERA_KINDS.includes(c.kind) && c.object !== CAMERA)
       throw bad('Only the camera can do that.');
@@ -2181,7 +2253,7 @@ export class Timeline {
     };
     const path = (pathStyle: string | undefined) => {
       if (pathStyle !== undefined && pathStyle !== 'beeLine' && pathStyle !== 'smooth')
-        throw bad(`There's no path called ${pathStyle}.`);
+        throw bad(`There’s no path called ${pathStyle}.`);
     };
     const colour = (paint: string) => {
       if (!paintColour(paint)) throw badPaint(paint);
@@ -2190,7 +2262,7 @@ export class Timeline {
       if (this.classes.get(c.object) !== cls) throw bad(`Only ${what} has that.`);
     };
     if (isAction(c)) {
-      if (c.object === CAMERA) throw bad("The camera can't do that.");
+      if (c.object === CAMERA) throw bad('The camera can’t do that.');
       switch (c.kind) {
         case 'walk':
           if (typeof c.to !== 'object' || !('edge' in c.to)) this.checkTarget(c.to);
@@ -2204,7 +2276,7 @@ export class Timeline {
         case 'pickUp':
         case 'putDown':
           exists(c.target);
-          if (c.target === c.object || c.target === CAMERA) throw bad("It can't hold that.");
+          if (c.target === c.object || c.target === CAMERA) throw bad('It can’t hold that.');
           break;
         case 'clip':
           // The shared clips are humanoid ones; anything else plays only its own.
@@ -2270,7 +2342,7 @@ export class Timeline {
         break;
       case 'pose':
         if (!['straight', 'wingsSpread', 'wingsFolded'].includes(c.pose))
-          throw bad(`There's no pose called ${c.pose}.`);
+          throw bad(`There’s no pose called ${c.pose}.`);
         break;
       case 'opacity':
         if (!(c.to >= 0 && c.to <= 1)) throw bad('Opacity goes from 0 to 1.');
@@ -2278,7 +2350,7 @@ export class Timeline {
       case 'vehicle':
         if (c.vehicle !== null) {
           exists(c.vehicle);
-          if (c.vehicle === c.object) throw bad(`${c.object} can't ride on itself.`);
+          if (c.vehicle === c.object) throw bad(`${c.object} can’t ride on itself.`);
         }
         break;
       case 'shot': {
@@ -2317,9 +2389,9 @@ export class Timeline {
         if (!(c.to >= 0 && c.to <= 1)) throw bad('A fade goes from 0 to 1.');
         break;
       case 'effect':
-        if (!EFFECTS.includes(c.effect)) throw bad(`There's no effect called ${c.effect}.`);
+        if (!EFFECTS.includes(c.effect)) throw bad(`There’s no effect called ${c.effect}.`);
         if (c.joint !== undefined) this.checkTarget({ object: c.object, joint: c.joint });
-        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad("An effect's size is above 0.");
+        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad('An effect’s size is above 0.');
         if (c.colour !== undefined) colour(c.colour);
         break;
       case 'lamp':
@@ -2327,16 +2399,16 @@ export class Timeline {
         checkLamp(c);
         break;
       case 'weather':
-        if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
+        if (!WEATHERS.includes(c.weather)) throw bad(`There’s no weather called ${c.weather}.`);
         if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
         break;
       case 'focus':
         if (c.target !== null) this.checkTarget(c.target);
-        if (c.target === CAMERA) throw bad("The camera can't focus on itself.");
+        if (c.target === CAMERA) throw bad('The camera can’t focus on itself.');
         if (!(c.blur >= 0 && c.blur <= 1)) throw bad('A blur goes from 0 to 1.');
         break;
       case 'colourLook':
-        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There's no colour look called ${c.look}.`);
+        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There’s no colour look called ${c.look}.`);
         break;
       case 'darkCorners':
       case 'sunFlare':
@@ -2358,7 +2430,7 @@ type SceneLooks = Sky & {
   readonly sunFlare: number;
 } & Looks;
 
-const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
+const notLight = (object: ObjectId) => bad(`${object} isn’t a light.`);
 
 /** The area with everything in the way, and a room's walls, `extra` metres nearer. */
 function roomier(area: NavigationArea, extra: number): NavigationArea {
@@ -2369,7 +2441,9 @@ function roomier(area: NavigationArea, extra: number): NavigationArea {
   });
   return {
     ...area,
-    obstacles: area.obstacles.map((b) => grown(b, extra)),
+    obstacles: area.obstacles.map((b) =>
+      b.corners ? grownTurned(b.corners, extra) : grown(b, extra),
+    ),
     ...(area.bounds ? { bounds: grown(area.bounds, -extra) } : {}),
   };
 }
@@ -2475,7 +2549,7 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
 function poseTurn(q: Quat): Quat {
   const n = Math.hypot(q.x, q.y, q.z, q.w);
   if (![q.x, q.y, q.z, q.w].every(Number.isFinite) || !(Math.abs(n - 1) <= 1e-3))
-    throw bad("A joint's turn must be a unit quaternion.");
+    throw bad('A joint’s turn must be a unit quaternion.');
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
 }
 
@@ -2540,7 +2614,7 @@ function startingState(
     const light = given ? lampOf(given, o?.light) : null;
     const vehicle = o?.vehicle ?? null;
     if (vehicle !== null) {
-      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn't in the scene.`);
+      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn’t in the scene.`);
       for (let ride: ObjectId | null = vehicle; ride !== null; ride = vehicles.get(ride) ?? null)
         if (ride === id) throw bad(`${id} ends up riding on itself.`);
     }
@@ -2785,6 +2859,7 @@ function bodyHash(b: BodyState, n: (x: number) => string): string {
     b.rest,
     b.restSince,
     b.seated ? 'seated' : '',
+    ...(b.footing ? [`feet:${n(b.footing.height)}x${n(b.footing.amount)}`] : []),
     b.layers.map((l) => `${l.clip}@${n(l.time)}x${n(l.weight)}`).join(','),
     b.reach ? `reach:${target(b.reach.target)}:${b.reach.hand ?? ''}:${n(b.reach.weight)}` : '',
     b.holding.map((h) => h.object).join(','),

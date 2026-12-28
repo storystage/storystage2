@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { storedClassFolders } from './class-folders.ts';
-import { FileError } from './files.ts';
+import { BinChangedError, FileError } from './files.ts';
 import { checkPath, isSafePart, type FileStore } from './store.ts';
 import { memoryStore } from './testing/memory-files.ts';
 
@@ -185,7 +185,7 @@ describe('a film that can’t be read is kept until the bin is emptied (spec 05 
 
       await folders.removePupil(ava.id);
       if (how === 'held') letGo();
-      await folders.emptyBin();
+      await folders.emptyBin(await folders.unreadInBin());
       expect([...store.files.keys()].filter((name) => name.startsWith('bin'))).toEqual([]);
       expect(where(key)).toEqual({ places: [], versions: [] });
     });
@@ -227,18 +227,21 @@ describe('a film that can’t be read is kept until the bin is emptied (spec 05 
       (name) => name.includes(key) && name.endsWith('.storystage'),
     );
     hold(version ?? '');
-    await expect(folders.emptyBin()).rejects.toMatchObject({ code: 'locked' });
+    await expect(folders.emptyBin(await folders.unreadInBin())).rejects.toMatchObject({
+      code: 'locked',
+    });
     expect((await folders.bin()).map((film) => film.name)).toContain('Damaged');
     expect((await folders.binnedPupils()).map(({ pupil }) => pupil.name)).toEqual(['Ava']);
     letGo();
-    await folders.emptyBin();
+    await folders.emptyBin(await folders.unreadInBin());
     expect([...store.files.keys()].filter((name) => name.startsWith('bin'))).toEqual([]);
   });
 
   it('goes with the device’s other films to a pupil', async () => {
     const { folders, ava, own, damage, where } = await setUp('cut short');
     await damage('device', own.key);
-    expect(await folders.moveDeviceFilms(ava.id)).toBe(0);
+    // Counted, so the teacher isn't told that nothing moved.
+    expect(await folders.moveDeviceFilms(ava.id)).toBe(1);
     expect(where(own.key)).toEqual({ places: [`pupils/${ava.id}`], versions: ['device'] });
   });
 
@@ -660,5 +663,79 @@ describe('safe path parts (spec 05 section 6.1)', () => {
 
   it('refuses an empty path', () => {
     expect(() => checkPath([])).toThrow(FileError);
+  });
+});
+
+describe('counting films that can’t be read doesn’t hold up a save, or guess (issue 1496)', () => {
+  /** A store whose writes, or moves part-way, wait while their gate is shut. */
+  const setUp = async () => {
+    const inner = memoryStore();
+    const gates = { write: Promise.resolve(), move: Promise.resolve() };
+    let halfMoved = () => {};
+    const store: FileStore = {
+      ...inner,
+      write: async (path, data) => {
+        await gates.write;
+        return inner.write(path, data);
+      },
+      // The browser copies a folder file by file: for a moment its record isn't there yet.
+      move: async (from, to) => {
+        const meta = await inner.read([...from, 'meta.json']);
+        await inner.remove([...from, 'meta.json']);
+        await inner.move(from, to);
+        halfMoved();
+        await gates.move;
+        if (meta) await inner.write([...to, 'meta.json'], meta);
+      },
+    };
+    const folders = storedClassFolders(store);
+    const folder = await folders.open((await folders.addPupil('Ava')).id);
+    const { key } = await folder.write(null, 'Film', bytes('one'));
+    await folder.write(key, 'Film', bytes('two'));
+    const shut = (gate: keyof typeof gates) => {
+      let open = () => {};
+      gates[gate] = new Promise((resolve) => (open = resolve));
+      return () => open();
+    };
+    const partWay = new Promise<void>((resolve) => (halfMoved = resolve));
+    return { store: inner, folders, folder, key, shut, partWay };
+  };
+
+  it('answers while a save is still going on', async () => {
+    const { folder, key, shut } = await setUp();
+    const open = shut('write');
+    const saving = folder.write(key, 'Film', bytes('three'));
+    expect(await folder.unread()).toEqual([]);
+    open();
+    await saving;
+  });
+
+  it('doesn’t empty the bin of a film that was on its way there (S4’s review)', async () => {
+    const { store, folders, folder, key, shut, partWay } = await setUp();
+    await store.write(['pupils', folder.pupil.id, key, 'meta.json'], bytes('{'));
+    const open = shut('move');
+    const removing = folders.removePupil(folder.pupil.id);
+    // Asked before the film arrives, so the teacher is told of none.
+    expect(await folders.unreadInBin()).toEqual([]);
+    const emptying = folders.emptyBin([]);
+    await partWay;
+    open();
+    await removing;
+    await expect(emptying).rejects.toBeInstanceOf(BinChangedError);
+    expect(await folders.unreadInBin()).toMatchObject([{ key }]);
+  });
+
+  it('waits for a film that’s being moved, rather than call it damaged', async () => {
+    const { folders, folder, key, shut, partWay } = await setUp();
+    const open = shut('move');
+    const removing = folder.remove(key);
+    await partWay;
+    const counting = folders.unreadInBin();
+    // Time for its first look, which finds the half-moved film.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open();
+    await removing;
+    expect(await counting).toEqual([]);
+    expect((await folders.bin()).map((film) => film.name)).toEqual(['Film']);
   });
 });

@@ -69,6 +69,37 @@ export interface BinnedProduction extends ProductionInfo {
   readonly binnedAt: string;
 }
 
+/**
+ * Why a film is there but not in the list (spec 05 section 6.2): `damaged`, its record can't be
+ * read; `held`, it can't be read just now, as when another program holds it, so it's probably
+ * fine; `newer`, a newer StoryStage saved it in a way this one can't read, so it isn't damaged.
+ */
+export type UnreadState = 'damaged' | 'held' | 'newer';
+
+/** One version of a film whose record can't be read, known only by its file's name. */
+export interface UnreadVersion {
+  readonly id: string;
+  /** When it was saved, as an ISO date and time. */
+  readonly savedAt: string;
+}
+
+/** A film that's there, but that `list()` or `bin()` leaves out because it can't be read. */
+export interface UnreadProduction {
+  readonly pupil: PupilId;
+  readonly key: ProductionKey;
+  readonly state: UnreadState;
+  /** Newest first. Empty if its folder can't be looked in just now. */
+  readonly versions: readonly UnreadVersion[];
+  /**
+   * It has the untouched original of a migrated production: `readUnread` gives it by
+   * `UNREAD_ORIGINAL`. Nothing says when it was saved, so offer it last, with no date.
+   */
+  readonly original: boolean;
+}
+
+/** What `PupilFolder.readUnread` calls a film's original. */
+export const UNREAD_ORIGINAL = 'original.storystage';
+
 /** A pupil removed from the class, kept until the bin is emptied. */
 export interface BinnedPupil {
   readonly pupil: Pupil;
@@ -118,6 +149,17 @@ export class FileError extends Error {
   }
 }
 
+/**
+ * `emptyBin` deleted nothing: the bin has a film that can't be read which the teacher wasn't
+ * shown. Ask `unreadInBin()` again and show them what it gives.
+ */
+export class BinChangedError extends Error {
+  constructor() {
+    super('Files: the bin has changed');
+    this.name = 'BinChangedError';
+  }
+}
+
 export interface WriteOptions {
   /**
    * Whether the version being replaced becomes a backup. `true` (the default) for the first save
@@ -149,6 +191,23 @@ export interface WriteOptions {
 export interface PupilFolder {
   readonly pupil: Pupil;
   list(): Promise<readonly ProductionInfo[]>;
+  /**
+   * The films in this folder that `list()` leaves out because they can't be read (spec 05 section
+   * 6.2). A first save that never finished isn't one. A film that can't be looked at counts as
+   * `held`; if the folder itself can't be looked in, it rejects, so say it couldn't be checked,
+   * never that there are none.
+   */
+  unread(): Promise<readonly UnreadProduction[]>;
+  /**
+   * One version of a `damaged` film in `unread()`, by its id there, or its original
+   * (`UNREAD_ORIGINAL`): to open it, and save it as a new film. Its bytes go through
+   * `openFromFolder`'s checks, as any version's do. `locked` if the film can't be read just now:
+   * stop there and say so, as an older version isn't the answer. `invalid` for a film that isn't
+   * damaged, or an id that isn't a version's; `not_found` for one that's gone.
+   */
+  readUnread(key: ProductionKey, version: string): Promise<Uint8Array>;
+  /** One kept file of a `damaged` film, failing as `readUnread` and `readKept` do. */
+  readUnreadKept(key: ProductionKey, name: string): Promise<Uint8Array>;
   read(key: ProductionKey): Promise<Uint8Array>;
   /**
    * Saves a production. `key` is `null` for a new one, which gets a key. The write is atomic: a
@@ -185,7 +244,11 @@ export interface PupilFolder {
   /** Keeps the untouched original of a migrated production (spec 03 1.2). The first one stays. */
   keepOriginal(key: ProductionKey, bytes: Uint8Array): Promise<void>;
   readOriginal(key: ProductionKey): Promise<Uint8Array | null>;
-  /** Moves a production, its backups and its original to the class's bin. */
+  /**
+   * Moves a production, its backups and its original to the class's bin. A `damaged` one goes as it
+   * is. One that can't be read just now is `locked`, and one only a newer StoryStage can read is
+   * `unreadable`: both stay.
+   */
   remove(key: ProductionKey): Promise<void>;
 }
 
@@ -287,9 +350,11 @@ export interface ClassFolders {
    * since gained a class list, so Pupils and folders can offer to move them (07-ux section 9.4).
    */
   deviceFilms(): Promise<readonly ProductionInfo[]>;
+  /** The films in the device's own folder that `deviceFilms()` leaves out (`PupilFolder.unread`). */
+  unreadDeviceFilms(): Promise<readonly UnreadProduction[]>;
   /**
    * Moves every film in the device's own folder, with its backups and original, into a pupil's
-   * folder. Gives how many moved. `not_found` for a pupil who isn't in the class. For the teacher
+   * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't in the class. For the teacher
    * or the adult at home: the studio checks who may.
    */
   moveDeviceFilms(to: PupilId): Promise<number>;
@@ -300,8 +365,13 @@ export interface ClassFolders {
   /** For the teacher only (threat PS1): what pupils have deleted. */
   bin(): Promise<readonly BinnedProduction[]>;
   /**
+   * The films in the bin that `bin()` leaves out because they can't be read, as
+   * `PupilFolder.unread()` gives a pupil's. `emptyBin` deletes these too, so give it these.
+   */
+  unreadInBin(): Promise<readonly UnreadProduction[]>;
+  /**
    * Back from the bin. `not_found` while its pupil is out of the class list: `restorePupil`
-   * first.
+   * first. A film that can't be read comes back as it is.
    */
   restore(pupil: PupilId, key: ProductionKey): Promise<void>;
   /** For the teacher only: pupils removed from the class, newest first, until the bin is emptied. */
@@ -312,8 +382,13 @@ export interface ClassFolders {
    * until each is restored.
    */
   restorePupil(id: PupilId): Promise<Pupil>;
-  /** Empties the bin: removed pupils' films, and their records. */
-  emptyBin(): Promise<void>;
+  /**
+   * Empties the bin: removed pupils' films, and their records. `shown` is what the teacher was
+   * told of from `unreadInBin()`. Once the changes in progress are done, it looks again, and if
+   * there's any other film that can't be read it deletes nothing and fails with `BinChangedError`;
+   * if it can't look, it fails and deletes nothing.
+   */
+  emptyBin(shown: readonly Pick<UnreadProduction, 'pupil' | 'key'>[]): Promise<void>;
   /**
    * The class Backstage on this device (decision 0066). Removing a pupil sends their own items
    * to its bin, with their productions.

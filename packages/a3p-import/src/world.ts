@@ -394,7 +394,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (!apiClass || !(STORY_CLASSES as readonly string[]).includes(apiClass)) {
       gap({
         kind: 'class',
-        what: `${words(name)}, Alice's ${aliceClass ?? 'unknown thing'}`,
+        what: `${words(name)}, Alice’s ${aliceClass ?? 'unknown thing'}`,
         where,
         why: 'StoryStage has no kind of object like it, so it was left out.',
       });
@@ -623,7 +623,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     asCode.push(statement);
     const kept: ImportGap = {
       kind: 'setUp',
-      what: `${onField ? words(onField) : onScene ? 'the scene' : 'a joint or part'}: Alice's ${name}`,
+      what: `${onField ? words(onField) : onScene ? 'the scene' : 'a joint or part'}: Alice’s ${name}`,
       where,
       why: 'The scene’s set-up can’t hold it, so it’s a block at the start of the scene instead.',
     };

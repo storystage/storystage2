@@ -57,6 +57,8 @@ import {
   type FaceTexture,
 } from './faces.ts';
 import { ModelRods } from './rods.ts';
+import { ModelTops } from './tops.ts';
+import { seatPlaces } from '../sitting.ts';
 import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
@@ -73,6 +75,11 @@ export interface ModelFile {
   readonly gait?: BackstageItem['gait'];
   /** Whether it lights itself and has a soft glow round it (manifest 2.5.0, `glow.ts`). */
   readonly glows?: true;
+  /**
+   * The parts of it that are in somebody's way, as boxes in its file's own metres, if that isn't
+   * its whole box: a door frame's posts and top, so people walk between them.
+   */
+  readonly solid?: readonly Box[];
   /** For a placed light: what it gives out. Its file isn't read, as a light isn't seen. */
   readonly light?: LightLook;
 }
@@ -95,6 +102,7 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
         ...(item.gait ? { gait: item.gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
         ...(item.light ? { light: item.light } : {}),
+        ...(item.solid ? { solid: item.solid } : {}),
       };
     },
   };
@@ -223,10 +231,11 @@ export class ModelLibrary {
   private setUp(
     object: ObjectId,
     cls: StoryClass,
-    { file, json, table, rods: known }: LoadedModel,
+    model: LoadedModel,
     copy: InstantiatedEntries,
     root: TransformNode,
   ): PlacedModel {
+    const { file, json, table, rods: known } = model;
     root.rotationQuaternion = Quaternion.Identity();
     // VRM 0.x avatars face -Z (spec 17, section 3); everything on the stage faces +Z.
     const facing = json.extensions?.VRM ? new TransformNode(`${object} facing`, this.scene) : root;
@@ -250,6 +259,7 @@ export class ModelLibrary {
     );
     const rods = known.get(cls) ?? new ModelRods(root, meshes, joints, box);
     known.set(cls, rods);
+    const tops = (model.tops ??= new ModelTops(meshes, seatPlaces(box)));
     const view = new ObjectView({
       root,
       meshes,
@@ -287,12 +297,15 @@ export class ModelLibrary {
       shape: {
         joints: file.joints === 'prop-only' ? [] : file.joints,
         box,
+        ...(file.solid ? { solid: file.solid } : {}),
         jointPlaces,
         jointTurns: view.jointTurns(),
         jointParents: parentsOf(joints),
         rods: () => rods.rods(),
         jointBoxes: () => rods.boxes(),
         clips,
+        tops: () => tops.heights(),
+        ...(human ? { thighs: () => rods.thighs() } : {}),
         ...(gaits ? { gaits } : {}),
         ...(ownWalk ? { ownWalk: { walk: ownWalk, run: ownRun } } : {}),
         ...(wings ? { wings } : {}),
@@ -649,6 +662,8 @@ interface LoadedModel {
   readonly table: BoneTable;
   /** Its rods for each class it's been placed as, shared by its copies (`rods.ts`). */
   readonly rods: Map<StoryClass, ModelRods>;
+  /** What's on top of it, to sit on, once one has been placed; shared by its copies (`tops.ts`). */
+  tops?: ModelTops;
 }
 
 export interface PlacedModel {

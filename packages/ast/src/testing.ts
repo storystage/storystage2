@@ -5,6 +5,7 @@
  */
 import { nodeId } from './ids.ts';
 import type { Expression, Program, Statement } from './nodes.ts';
+import { SCHEMA_VERSION } from './version.ts';
 
 export const ids = {
   scene: nodeId('scene1'),
@@ -77,7 +78,7 @@ export function sampleProgram(): Program {
     items: [catRef()],
   });
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: SCHEMA_VERSION,
     types: [
       {
         id: ids.scene,
