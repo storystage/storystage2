@@ -109,7 +109,10 @@ export interface ExportFilmOptions extends CreditOptions {
 
 export interface FilmExport {
   readonly mp4: ArrayBuffer;
-  /** The captions, WebVTT (`.vtt`) and SRT (`.srt`), to save beside the film. */
+  /**
+   * The captions, WebVTT (`.vtt`) and SRT (`.srt`), to save beside the film. With no captions
+   * there's nothing to save: `srt` is empty (`hasCaptions`).
+   */
   readonly vtt: string;
   readonly srt: string;
   /** For the file names: the title, with what a file name can't have taken out. */
@@ -242,6 +245,9 @@ const NOT_DRAWN_IN_4K =
 const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||
   (e instanceof ExportError && e.code === 'cancelled');
+
+/** Whether an exported film has captions, so its caption files are worth saving. */
+export const hasCaptions = (film: Pick<FilmExport, 'srt'>): boolean => film.srt !== '';
 
 export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
