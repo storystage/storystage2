@@ -277,7 +277,8 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
 - **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
 - **A screen reader hears the maker's words alone,** without "Button 1" before them.
-- **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own.
+- **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
+- **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
 
 ## 6. The tilt trial (27.5, S8)
 
