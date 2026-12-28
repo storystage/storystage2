@@ -3,6 +3,8 @@
 # Its report has words and numbers only. For pictures, run the tool on your own computer.
 name: Compare films
 on:
+  push:
+    branches: [s8/compare-films-run]
   workflow_dispatch:
     inputs:
       before:
@@ -49,11 +51,11 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.before }}
+          ref: ${{ inputs.before || 'ae34c946b560f3b5e5c2c812156efbd9cdefb955' }}
           path: before
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.after }}
+          ref: ${{ inputs.after || 'main' }}
           path: after
       - name: Install both versions, with their models
         run: |
