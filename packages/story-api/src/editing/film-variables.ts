@@ -26,6 +26,9 @@ import {
 import { startingValue, type AddedSceneVariable } from './scene-variables.ts';
 import { fill, word } from './words.ts';
 
+// For a name made elsewhere, such as a new method's in the studio (S5).
+export { isFilmVariableName };
+
 /** The film's variables, in the order they were made. */
 export const filmVariablesOf = (program: Program): readonly FieldDecl[] => program.variables ?? [];
 

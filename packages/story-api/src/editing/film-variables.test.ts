@@ -18,6 +18,7 @@ import {
   canShow,
   filmVariableNameProblem,
   filmVariablesOf,
+  isFilmVariableName,
   showVariable,
   shownProblem,
   shownProblemWords,
@@ -121,6 +122,9 @@ describe('names, across the film and its scenes (S6 and S7, 28 Dec 2026)', () =>
     const sample = filmProgram();
     expect(parameterNameProblem(sample, ids.hop, 'coins')).toBe('taken');
     expect(addParameter(sample, ids.hop, 'Coins', WHOLE)).toBeNull();
+    // What S5 asks of a new method's name.
+    expect(isFilmVariableName(program, 'COINS')).toBe(true);
+    expect(isFilmVariableName(program, 'score')).toBe(false);
     // Its own, with other capitals, is only a rename.
     expect(filmVariableNameProblem(program, 'Coins', id)).toBeNull();
     expect(renameSceneVariable(program, id, 'Coins')).toHaveLength(1);
