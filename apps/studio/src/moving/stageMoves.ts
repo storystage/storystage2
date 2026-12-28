@@ -1,0 +1,96 @@
+/**
+ * Moving things while a film plays (spec 23): what the Move things strip and the badges need from
+ * the stage, for Rehearse and the Screening room alike. The strip knows nothing of the stage.
+ */
+import type { Movable, ViewerMoves } from '@storystage/stage';
+import { objectId } from '@storystage/story-api';
+import type { MoveThing, MoveThingsProps } from '@storystage/ui';
+
+export type StageMoves = Pick<
+  MoveThingsProps,
+  'onStep' | 'others' | 'onMoveTo' | 'onPutBack' | 'onDone' | 'where'
+>;
+
+/**
+ * The strip's calls on the stage. A pause lets go of what's held, so each of them picks it up
+ * again first; one that can't be picked up now is left where it is.
+ */
+export function stageMoves(viewer: ViewerMoves, nameOf: (id: string) => string): StageMoves {
+  const take = (id: string) => viewer.held() === id || viewer.pickUp(objectId(id));
+  const inPicture = (id: string) => viewer.where(objectId(id)).inPicture;
+  return {
+    onStep: (id, step, big) => {
+      if (!take(id)) return 'lost';
+      if (viewer.step(step, big)) return 'moved';
+      // Let go by something else as it was asked for, it wasn't stopped by an edge.
+      return viewer.held() === id ? 'stopped' : 'lost';
+    },
+    others: (id) =>
+      viewer
+        .neighbours(objectId(id))
+        .map((o) => ({ id: o, name: nameOf(o), inPicture: inPicture(o) })),
+    onMoveTo: (id, other) => take(id) && viewer.putTouching(objectId(other)),
+    onPutBack: (id) => take(id) && viewer.putBack(),
+    onDone: () => viewer.putDown(),
+    where: (id) => {
+      const { nearest, touching, ...at } = viewer.where(objectId(id));
+      return {
+        inPicture: at.inPicture,
+        nearest: nearest && { name: nameOf(nearest.object), way: nearest.way },
+        touching: touching.map(nameOf),
+      };
+    },
+  };
+}
+
+/**
+ * What can be moved, for the strip's buttons: read after every frame, and a new list only when
+ * something in it changed, so a playing film doesn't redraw the page. For `useSyncExternalStore`.
+ */
+export function movableThings(viewer: ViewerMoves, nameOf: (id: string) => string) {
+  let now: readonly MoveThing[] = [];
+  const read = (movable: readonly Movable[]): boolean => {
+    const same =
+      movable.length === now.length &&
+      movable.every((m, i) => m.object === now[i]!.id && m.inPicture === now[i]!.inPicture);
+    if (same) return false;
+    now = movable.map((m) => ({ id: m.object, name: nameOf(m.object), inPicture: m.inPicture }));
+    return true;
+  };
+  read(viewer.movable());
+  return {
+    get: () => now,
+    subscribe: (changed: () => void) => {
+      if (read(viewer.movable())) changed();
+      return viewer.onFrame((movable) => {
+        if (read(movable)) changed();
+      });
+    },
+  };
+}
+
+/** With more than this to move in the picture, badges on them all would cover it. */
+const MANY = 8;
+
+/** Which things have a badge now (spec 23, section 5). */
+export function badged(
+  movable: readonly Movable[],
+  at: {
+    readonly playing: boolean;
+    /** The strip, and what's chosen in it. */
+    readonly open: boolean;
+    readonly chosen: string | null;
+    /** What the mouse is over. */
+    readonly hover: string | null;
+  },
+): readonly Movable[] {
+  if (!at.playing) return [];
+  const seen = movable.filter((m) => m.badge !== null);
+  const few = seen.length <= MANY;
+  return seen.filter((m) => {
+    // Whoever drags it sees it, unless it has gone behind something.
+    if (m.dragged) return m.outOfSight;
+    if (at.open) return at.chosen === null || at.chosen === m.object;
+    return few || at.hover === m.object;
+  });
+}

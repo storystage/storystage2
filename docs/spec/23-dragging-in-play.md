@@ -3,7 +3,7 @@
 - **Covers:** letting the viewer of an interactive film move the objects its maker chooses, by mouse, touch and keyboard
 - **Work package:** WP7g (7.19)
 - **Owner:** S3, with S6 (the block, Tiles, the import), S5 (the screen, Blocks), S2 (playing), S4 (the format), S7 (the Prompter) and D (the words)
-- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook, the driver's part (`Playback`), and the strip by itself (`MoveThings` in `packages/ui`), which no screen shows yet; nothing else is yet
+- **Status:** reviewed by S1, S2, S4, S5, S6, S7 and D on 26 Dec 2026. The stage's part is built (`stage.viewer`), but for its timing on the Chromebook, the driver's part (`Playback`), and the strip (`MoveThings` in `packages/ui`), with its link to the stage and the badges (`apps/studio/src/moving`), which no screen shows yet; nothing else is yet
 
 ## 0. Decisions this spec relies on
 
