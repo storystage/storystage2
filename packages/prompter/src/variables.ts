@@ -21,11 +21,11 @@ import {
   isNumeric,
   isVariableType,
   looksUp,
-  piecesOf,
   type NameTypes,
   type VariableType,
 } from './names.ts';
 import type { Stage } from './plan-stage.ts';
+import { theirOwn } from './own-words.ts';
 import { targetOf, type PlanStep, type PlanWorld } from './plans.ts';
 import { LISTENER_EVENTS } from './tools.ts';
 import { valueFits } from './values.ts';
@@ -219,18 +219,11 @@ export const nameTaken = (stage: Stage, name: string): boolean =>
     (n) => n.toLowerCase() === name.toLowerCase(),
   );
 
-/**
- * Whether words are the learner's (section 6.5), but for the variables looked up in them: each
- * piece between the names is a script line's words or the learner's own. A piece with no letter or
- * number in it, such as a full stop, is nobody's words.
- */
+/** Whether words are a script line's or the learner's (section 6.5), names and all. */
 export function theirWords(value: string, stage: Stage, world: PlanWorld): boolean {
   const { words } = world;
-  if (!words) return true;
-  if ([...world.lines.values()].includes(value)) return true;
-  return piecesOf(value, saidOn(stage)).every(
-    (p) => 'name' in p || !/[\p{L}\p{N}]/u.test(p.words) || words.learners(p.words),
-  );
+  if (!words || [...world.lines.values()].includes(value)) return true;
+  return theirOwn(value, namesOn(stage), words.learners);
 }
 const NOT_THEIRS =
   'These words must come from the script, or be the learner’s own. Ask the learner what they should be.';
