@@ -754,13 +754,14 @@ describe('scenes that come back', () => {
   });
 
   it('goes by the script that plays, not by its name', () => {
-    const body = () => [wins(), when(less(S(), num(3)), [goTo('s1')])];
-    // A film made elsewhere, with a second method called what a script is.
-    const script = method('start', body());
-    const other = method('myFirstMethod', [asks(), ...body()]);
-    const type = { ...scene('Scene1', []), methods: [script, other] };
+    // A film made elsewhere, with a second method called what a script is. Both check the answer in
+    // the same place, and only the second asks for it first.
+    const check = method('check', [wins(), when(less(S(), num(3)), [goTo('s1')])]);
+    const script = method('start', [run(check)]);
+    const other = method('myFirstMethod', [asks(), run(check)]);
+    const type = { ...scene('Scene1', []), methods: [script, other, check] };
     expect(saves(judge(type), SCORE)).toBe(false);
-    expect(saves(judge({ ...type, methods: [other, script] }), SCORE)).toBe(true);
+    expect(saves(judge({ ...type, methods: [other, script, check] }), SCORE)).toBe(true);
 
     const program: Program = { schemaVersion: '1.1.0', types: [type], variables: [SCORE] };
     const lost = [{ scene: 's1', type: type.id, method: id() }];
