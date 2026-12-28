@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyButtons, type KeyButtonsProps } from './KeyButtons.tsx';
 
@@ -193,6 +193,23 @@ describe('the joystick and its two buttons (spec 22, 5.2)', () => {
     fireEvent.click(button('Use the joystick'));
     expect(sent.at(-1)).toBe('steer.up up');
     expect(onChoice).toHaveBeenLastCalledWith({ shown: true, stay: true, arrows: false });
+  });
+
+  it('stays pushed forwards and left together, and not two opposite ways', () => {
+    const { sent } = strip({ onPush: vi.fn(), choice: { shown: true, stay: true, arrows: true } });
+    const steer = within(screen.getByRole('group', { name: 'Joystick' }));
+    const press = (name: string) => fireEvent.click(steer.getByRole('button', { name }));
+    const on = () =>
+      steer.getAllByRole('button', { pressed: true }).map((b) => b.getAttribute('aria-label'));
+    press('Up arrow');
+    press('Left arrow');
+    expect(on()).toEqual(['Up arrow', 'Left arrow']);
+    press('Down arrow');
+    expect(on()).toEqual(['Left arrow', 'Down arrow']);
+    expect(sent).toEqual(['steer.up down', 'steer.left down', 'steer.up up', 'steer.down down']);
+    expect(said()).toBe('Down arrow is on');
+    press('Left arrow');
+    expect(on()).toEqual(['Down arrow']);
   });
 
   it('keeps a scene’s own arrow keys apart from the joystick’s', () => {

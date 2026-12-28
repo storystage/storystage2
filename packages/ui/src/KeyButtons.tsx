@@ -88,6 +88,14 @@ const STEER: readonly KeyButton[] = Object.values(STEER_KEYS).map((key) => ({
   repeats: true,
 }));
 
+/** The joystick can't be pushed two ways at once, so one of these takes the other's place. */
+const OPPOSITE: Readonly<Record<string, string>> = {
+  [STEER_KEYS.up]: STEER_KEYS.down,
+  [STEER_KEYS.down]: STEER_KEYS.up,
+  [STEER_KEYS.left]: STEER_KEYS.right,
+  [STEER_KEYS.right]: STEER_KEYS.left,
+};
+
 /** The arrow a button shows, of a key or of the joystick; `null` for any other. */
 const arrowOf = (key: string) => {
   const name = key.replace(/^steer\./, '');
@@ -194,6 +202,8 @@ export function KeyButtons(props: KeyButtonsProps) {
       onToggle={() => {
         if (on.has(k.key)) letGo([k.key]);
         else {
+          const other = OPPOSITE[k.key];
+          if (other && on.has(other)) letGo([other]);
           down(k.key);
           setOn((was) => new Set(was).add(k.key));
         }

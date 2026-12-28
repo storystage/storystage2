@@ -1,7 +1,7 @@
 /**
  * One push for the film from everything that can steer it (spec 22, section 5.2): the joystick, its
  * arrow buttons, a keyboard and a gamepad. The film hears of a change only, in steps of a tenth and
- * at most 30 times a second; and of a let go at once.
+ * at most 10 times a second, as each adds to what the stage works out; and of a let go at once.
  */
 export interface Push {
   /** From -1, left, to 1, right. */
@@ -13,7 +13,7 @@ export interface Push {
 export type Steers = 'joystick' | 'arrows' | 'keyboard' | 'gamepad';
 
 export const NO_PUSH: Push = { across: 0, forwards: 0 };
-const APART_MS = 1000 / 30;
+const APART_MS = 100;
 
 /** `+ 0`, so none is never -0. */
 const tenth = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 10) / 10 + 0;

@@ -21,14 +21,15 @@ describe('one push from everything that steers (spec 22, 5.2)', () => {
     expect(sent.at(-1)).toEqual(push(-1, 0));
   });
 
-  it('is sent at most 30 times a second, ending where it is, and a let go at once', () => {
+  it('is sent at most 10 times a second, ending where it is, and a let go at once', () => {
     const { sent, steer } = sending();
-    for (let ms = 0; ms < 100; ms++) {
-      steer.push('joystick', push(ms / 100, 0));
+    for (let ms = 0; ms < 300; ms++) {
+      steer.push('joystick', push(ms / 300, 0));
       vi.advanceTimersByTime(1);
     }
     vi.advanceTimersByTime(100);
-    expect(sent.length).toBeLessThanOrEqual(5);
+    expect(sent.length).toBeGreaterThan(2);
+    expect(sent.length).toBeLessThanOrEqual(4);
     expect(sent.at(-1)).toEqual(push(1, 0));
     steer.push('joystick', push(0.3, 0));
     steer.push('joystick', push(0.6, 0));
@@ -42,9 +43,9 @@ describe('one push from everything that steers (spec 22, 5.2)', () => {
   it('goes with the one pushed furthest, and back to another when that’s let go', () => {
     const { sent, steer } = sending();
     steer.push('gamepad', push(0, 0.4));
-    vi.advanceTimersByTime(50);
+    vi.advanceTimersByTime(100);
     steer.push('keyboard', push(1, 0));
-    vi.advanceTimersByTime(50);
+    vi.advanceTimersByTime(100);
     steer.push('keyboard', NO_PUSH);
     expect(sent).toEqual([push(0, 0.4), push(1, 0), push(0, 0.4)]);
     steer.letGo();
