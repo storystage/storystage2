@@ -2,7 +2,7 @@
  * The keys a scene's events name, so that a viewer without a keyboard can have them as buttons
  * (spec 22, section 5.1). Read from the program as it is: no block says which buttons there are.
  */
-import type { Expression, ListenerDecl } from '@storystage/ast';
+import { childrenOf, type AstNode, type Expression, type ListenerDecl } from '@storystage/ast';
 import { eventDefault, findEvent } from '@storystage/story-api';
 import { isInteractive } from './film-kind.ts';
 import type { Production, SceneId } from './types.ts';
@@ -17,7 +17,7 @@ export interface SceneKeys {
   readonly others: readonly string[];
   /** How many keys its events name, with and without a button. */
   readonly named: number;
-  /** An event for any key: it names none, so it gives no button. */
+  /** An event for any key, whose code asks about none: it gives no button. */
   readonly anyKey: boolean;
   /** Those that go on doing something for as long as they're held. */
   readonly repeats: ReadonlySet<string>;
@@ -35,6 +35,28 @@ const place = (key: string) => {
 const enumOf = (e: Expression | undefined, type: string): string | null =>
   e?.kind === 'enum' && e.type === type ? e.value : null;
 
+/**
+ * The keys an event for any key asks about in its own code: "if key = W". It's how nearly every
+ * Alice world says which keys it's for, so those get buttons too.
+ */
+function askedAbout(listener: ListenerDecl): readonly string[] {
+  const given = listener.params.find((p) => p.type.kind === 'story' && p.type.name === 'Key')?.id;
+  const asked = new Set<string>();
+  const isGiven = (e: Expression) => e.kind === 'variableRef' && e.variable === given;
+  const look = (n: AstNode) => {
+    if (n.kind === 'compare' && n.op === 'equal') {
+      const key = isGiven(n.left) ? n.right : isGiven(n.right) ? n.left : undefined;
+      const name = enumOf(key, 'Key');
+      if (name !== null) asked.add(name);
+    }
+    // As the code reads: an "if" asks before what's in it.
+    if (n.kind === 'if') look(n.condition);
+    for (const { node } of childrenOf(n)) if (n.kind !== 'if' || node !== n.condition) look(node);
+  };
+  if (given !== undefined) look(listener);
+  return [...asked];
+}
+
 /** The keys one event names; `null` for any key at all. */
 function keysOf(listener: ListenerDecl): readonly string[] | null {
   // "Move … with the arrow keys" has no list of its own.
@@ -42,7 +64,11 @@ function keysOf(listener: ListenerDecl): readonly string[] | null {
   const every = findEvent(listener.event)?.keys;
   const all = every ? [...every].sort((a, b) => place(a) - place(b)) : null;
   const { keys } = listener.details;
-  if (keys?.kind !== 'arrayOf') return all;
+  if (keys?.kind !== 'arrayOf') {
+    if (all) return all;
+    const asked = askedAbout(listener);
+    return asked.length > 0 ? asked : null;
+  }
   return keys.items.flatMap((item) => enumOf(item, 'Key') ?? []);
 }
 

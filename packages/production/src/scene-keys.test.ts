@@ -62,6 +62,48 @@ describe('the keys a scene uses (spec 22, 5.1)', () => {
     expect(keys(on('keyPress'))).toMatchObject({ arrows: [], others: [], named: 0, anyKey: true });
   });
 
+  it('has those that an event for any key asks about in its code, as an Alice world does', () => {
+    const key = id();
+    const given: Expression = { id: id(), kind: 'variableRef', variable: key };
+    const other: Expression = { id: id(), kind: 'variableRef', variable: id() };
+    const is = (left: Expression, right: Expression, op: 'equal' | 'notEqual' = 'equal') => ({
+      id: id(),
+      kind: 'if' as const,
+      condition: { id: id(), kind: 'compare' as const, op, left, right },
+      then: [],
+      else: [],
+    });
+    const any = (...body: ListenerDecl['body']): ListenerDecl => ({
+      ...on('keyPress'),
+      params: [
+        {
+          id: key,
+          kind: 'parameter',
+          name: 'key',
+          type: { kind: 'story', name: 'Key' },
+          default: null,
+        },
+      ],
+      body,
+    });
+    const w = is(given, named('Key', 'w'));
+    const inside = {
+      ...is(named('Key', 'a'), given),
+      else: [is(given, named('Key', 'up')), is(given, named('Key', 's'))],
+    };
+    expect(keys(any(w, inside))).toMatchObject({
+      arrows: ['up'],
+      others: ['w', 'a', 's'],
+      named: 4,
+      anyKey: false,
+    });
+    // Not one it isn't for, nor another value's.
+    const none = any(is(given, named('Key', 'x'), 'notEqual'), is(other, named('Key', 'y')));
+    expect(keys(none)).toMatchObject({ named: 0, anyKey: true });
+    // An event that lists its keys is for those, whatever its code asks.
+    expect(keys({ ...any(w), details: { keys: list('e') } }).others).toEqual(['e']);
+  });
+
   it('has all four arrows, and all ten numbers, where an event names none of them', () => {
     const four = ['up', 'left', 'down', 'right'];
     expect(keys(on('arrowKeyPress')).arrows).toEqual(four);

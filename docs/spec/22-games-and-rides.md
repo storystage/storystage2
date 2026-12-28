@@ -250,7 +250,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | Event | Its buttons |
 | --- | --- |
 | "When a key is pressed", with keys named | Those keys |
-| "When a key is pressed", for any key | None: it names no key |
+| "When a key is pressed", for any key | The keys that its own code asks about, as in "if key = W". None, if it asks about none |
 | "When an arrow key is pressed" | The arrows it names, or all four |
 | "Move … with the arrow keys" | All four arrows |
 | "When a number key is pressed" | The numbers it names, or all ten |
@@ -260,6 +260,8 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
 - **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
+
+**An event for any key** (S6, 28 Dec, from trying S5's buttons on real worlds): six of the 54 Alice worlds checked, starters included, use keys. Five of those have "when a key is pressed" with no keys listed, and ask "if key = W" inside. So the first version of the table gave three of them no buttons at all, and two of them no W, A, S and D. A key that the event hands on to a procedure of the learner's own isn't followed there, nor is one kept in a variable first.
 
 **What the worlds need:** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
 
