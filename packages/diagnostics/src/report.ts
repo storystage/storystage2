@@ -71,6 +71,7 @@ function policyLines(p: PolicyInForce): string[] {
     `storyboard.allowImportedWithoutStoryboard: ${p.storyboard.allowImportedWithoutStoryboard}`,
     `backstage.import: ${p.backstage.import}, backstage.search: ${p.backstage.search}`,
     `study.enabled: ${p.study.enabled}`,
+    `progress.save: ${p.progress.save}`,
     `update.channel: ${p.update.channel}${p.update.pin ? `, pinned to ${p.update.pin}` : ''}`,
     `update.automatic: ${p.update.automatic ?? 'not set'}`,
     ...(p.diagnostic ? [`policy file: ${p.diagnostic}`] : []),

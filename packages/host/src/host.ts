@@ -182,6 +182,9 @@ export async function tauriHost(
   ]);
   const reachable = policy.source === 'unreadable' ? offTransport : prompter;
   const speech = policy.speech.dictation && Channel ? tauriSpeech(invoke, Channel) : null;
+  const folders = storedClassFolders(tauriStore(files), { saveProgress: policy.progress.save });
+  // Before anybody's folder opens. One that couldn't go is never read, and goes at a later start.
+  if (policy.progress.clear) void folders.clearAllProgress().catch(() => undefined);
   return {
     policy,
     prompter: reachable,
@@ -190,7 +193,7 @@ export async function tauriHost(
     version,
     speech,
     // Requests count against whoever's folder is open (24.5).
-    classes: countingFor(storedClassFolders(tauriStore(files)), invoke),
+    classes: countingFor(folders, invoke),
     picker: pickerKind === 'native' ? tauriPicker(files) : browserPicker(),
     prompterUsage: tauriUsage(invoke),
     // The native store, in the app's own data: never cleared by a browser.

@@ -194,6 +194,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `study.enabled` | `true`, `false` | `false` | `false` | Yes, for `true` |
 | `backstage.import` | `off`, `teacher`, `learners` | `teacher` | `off` | Yes, for `learners` |
 | `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
+| `progress.save` | `true`, `false`: whether the app remembers where somebody has got to in a film they play (6.8). `false` from the school also deletes what's saved (decision 0099) | `true` | `false`, and nothing is deleted | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
 | `update.automatic` | `true`, `false`: whether updates install without being asked for (4.1) | the person chooses; `true` with `update.channel` set to `stable` or `pilot` | none | Yes |
@@ -228,6 +229,8 @@ The file is plain text so a school can deploy it with its usual tools:
 - a file that is too large, or can't be decoded;
 - a file that exists but can't be read. Only "no such file" counts as no policy.
 
+**An unknown key starting with `progress.`, in any case, turns `progress.save` off,** in case that's what was meant. The rest of the policy still applies, the diagnostic gives the line, and nothing is deleted on a guess (6.8).
+
 Other unknown keys are ignored, as in StoryStage 1, so that a policy written for a newer version works on an older one. The diagnostic gives their line numbers.
 
 Unreadable means every key takes the "When unreadable" column in 3.3: the Prompter is off, nothing is imported, nothing goes out, and updates stop, because a pin the app couldn't read must not be overridden by an update. The app itself keeps working, and learners keep their work.
@@ -241,7 +244,7 @@ Managed configuration on iPad and Android goes through the same checks. Its valu
 TR1 found that a standard Windows user can create the file if it doesn't exist yet: `C:\ProgramData` lets anyone create a folder there. A file a learner creates can't be allowed to widen anything, so:
 
 - On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until it is fixed with `takeown /a`, and the diagnostic says so.
-- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Two keys are on with no policy, `speech.dictation` and `backstage.search` (decision 0058): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands.
+- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Three keys are on with no policy, `speech.dictation`, `backstage.search` (decision 0058) and `progress.save` (decision 0099): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands. Its `progress.save=false` stops saving and deletes nothing, so nobody can wipe a class's places by making a file.
 - On macOS, `/Library/Application Support` is writable only by administrators, so the file is trusted. Managed configuration is always trusted.
 - A broken file that isn't trusted is still unreadable (3.5). A learner can turn the Prompter off on a device by making a bad file, which they could do anyway by not using it.
 
@@ -270,6 +273,7 @@ The policy in force reaches the studio through the host interface as one object,
   "study": { "enabled": false },
   "speech": { "dictation": true },
   "backstage": { "import": "teacher", "search": true },
+  "progress": { "save": true, "clear": false },
   "update": { "channel": "stable", "pin": null, "automatic": null }
 }
 ```
@@ -278,6 +282,7 @@ The policy in force reaches the studio through the host interface as one object,
 - `set` lists the keys the school set, so the studio shows those controls disabled with "Turned off by your school" (wording from StoryStage 1 spec 02 §4; S5 owns the screens). Anything not in `set` is the teacher's to change.
 - `diagnostic` is the line from 3.5, or `null`. It holds no file contents, because the webview shows it.
 - `dailyCap` is `null` when there is no limit.
+- `progress.clear` is `true` only when the school's own policy was read and plainly says `progress.save=false`. The host then deletes every saved place as the app starts (6.8).
 
 ## 4. Updates and channels
 
@@ -525,6 +530,7 @@ class.json                                    the class list: { "version": 1, "p
 pupils/<pupil id>/<key>/meta.json             { "layout": 2, "name", "current", "backups": [...], "original" }
 pupils/<pupil id>/<key>/v-<time>-<random>.storystage  the current version, and each backup
 pupils/<pupil id>/<key>/sound-<32 hex>.<type>  each sound kept once, which versions use (spec 03 1.4.1)
+pupils/<pupil id>/<key>/progress.json          where somebody had got to in playing it (6.8)
 pupils/<pupil id>/<key>/original.storystage    the untouched original of a migrated production
 bin/<pupil id>/<key>/...                       the same, with "binnedAt" in meta.json
 binned-pupils.json                             removed pupils: [{ "pupil", "binnedAt" }], newest first
@@ -557,7 +563,7 @@ study/...                                      the study's own files (spec 14 se
 4. **Save it as a new film,** through `ProductionSaver` with no key, so its sounds are kept beside it again. Then its original, if there is one. The film's own `original` comes before one made by migrating this version.
 5. **Bin the damaged one last,** with `remove(key)`, which moves it as it is. If a step before this fails, the damaged film is still where it was. A full device is likelier here, as the film's sounds are there twice until the bin is emptied, so the message says that the old film is still there.
 
-`remove` refuses a held film (`locked`) and a newer one (`unreadable`), and both stay. `restore` brings any of them back as they are. `ClassFolders.unreadDeviceFilms()` gives those in the device's own folder, and `moveDeviceFilms` counts them among the films it moved. **A game's saved progress** (spec 22, not built) stays with the damaged film: the new film starts from the beginning.
+`remove` refuses a held film (`locked`) and a newer one (`unreadable`), and both stay. `restore` brings any of them back as they are. `ClassFolders.unreadDeviceFilms()` gives those in the device's own folder, and `moveDeviceFilms` counts them among the films it moved. **A game's saved progress** (6.8) stays with the damaged film: the new film starts from the beginning.
 
 **The study's own store** is `ClassFolders.study()`, a `FileStore` over the `study/` folder (spec 14 section 6.7, S6's ask): the same store and the same safe parts, with every path put inside `study/` (`storeWithin`), so nothing through it reaches a pupil's folder, and `list([])` lists `study/` itself. It's beside the pupil folders, never in one, so Collect, Hand back and a production never carry it, and removing a pupil or emptying the bin leaves it. What it keeps of a pupil is pseudonymous and limited: no names anywhere, and a pupil id only in the teacher's ticks, which drop a removed pupil's id (spec 14 section 6.2). The session logs hold no pupil id at all, so a pupil who withdraws has their sessions deleted by code, from the school's private list, in Settings' Study card (spec 14 section 6.8). `packages/study` alone writes there: `sessions/<code>.json`, the teacher's ticks and the study's settings. In the Tauri apps it is `<local app data>/classes/study/`, through the same five commands: nothing new for the native layer.
 
@@ -697,6 +703,30 @@ A studio that hasn't started listening has nothing to lose, and the window close
 **On a Mac,** Cmd+Q may end the app without asking the window. That must be checked before a Mac version is public.
 
 The rules are `storystage_classes::closing`, with no window in it. `HostInterface.closing` is `null` in the browser version and on iPad and Android.
+
+### 6.8 Where somebody had got to
+
+Built in the folders and the policy; the studio doesn't use it yet (27.2, decision 0099, spec 22 section 3).
+
+`progress.json` sits in the film's own folder, beside its versions: `{ "version": 1, "film", "scene", "values", "places" }`. It's the `Progress` type in `packages/host`.
+
+| Part | What it holds |
+|---|---|
+| `film` | The film's fingerprint, 32 hex digits. If the film's is different now, start again |
+| `scene` | The scene reached, as its place in the running order |
+| `values` | Film variables that are numbers, or yes or no, by their ids |
+| `places` | Film variables that hold the maker's own words, each as its place among those words |
+
+- **It has no place for words.** A variable is named by its id, never its name, and a value is a number, or yes or no. Anything else is `invalid`, and so is any part not listed here. This is checked when it's written and again when it's read, whatever the rest of the app hands over. Which variables may be saved at all is decided from the film's program (`@storystage/story-api/may-save`).
+- **A file that can't be used is as if there were none:** damaged, over 64 KB, of another version, or with anything more in it. The film still opens, and starts from the beginning.
+- **It isn't in `meta.json`,** so playing a film never writes the film's own record. A save's tidy keeps it.
+- **It goes where the film goes in the same folder:** to the bin, back from it, and away for good when the bin is emptied. It's **deleted when a film moves to somebody else's folder** (`moveDeviceFilms`), as nobody can tell whose place it was.
+- **"Start again" is `clearProgress`,** which deletes it at once, and works when saving is off.
+- **`saveProgress` is for a real play only,** at a change of scene, never for Rehearse. If it fails, the film plays on.
+- **Saving off** (`progress.save`, 3.3): nothing is read or written, and `saveProgress` gives `false`.
+- **Turned off by the school** (`progress.clear`, 3.8): the host calls `clearAllProgress` as the app starts, for every folder and the bin. It does every film it can. One held by another program isn't read, and goes at a later start.
+- **It never leaves the device:** it isn't in the `.storystage` file, an export, Collect, Hand back, a report, a study log or a request to the Prompter.
+- **The browser version** keeps it in the browser's own storage with the film. It has no school policy, so saving is always on there, and the browser may clear it.
 
 ## 7. The shipped Backstage
 
