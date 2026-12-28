@@ -8,7 +8,13 @@ permissions:
   actions: read
 jobs:
   android:
-    name: Does main's Android app save?
+    name: Does the Android app save? (${{ matrix.app }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: main, run: 52324398649 }
+          - { app: fixed, run: 52331431927 }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -19,7 +25,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
-          gh run download 52324398649 -R "$GITHUB_REPOSITORY" -n storystage2-android -D "$RUNNER_TEMP/app"
+          gh run download ${{ matrix.run }} -R "$GITHUB_REPOSITORY" -n storystage2-android -D "$RUNNER_TEMP/app"
           find "$RUNNER_TEMP/app" -name '*.aab' -delete
       # Spike 1.7's emulator (spike-android.yml), with room for the Backstage.
       - name: Start an Android emulator (x86_64, 4 GB)
@@ -59,14 +65,10 @@ jobs:
           mkdir -p out
           node apps/desktop/scripts/android-saves-check.mjs out || true
           echo "RESULT files: $(adb shell run-as org.storystage.storystage2 find . -path '*classes*' -type f | tr -d '\r' | tr '\n' ' ')"
-          adb shell am force-stop org.storystage.storystage2
-          adb shell wm size 1366x768; adb shell wm density 160
-          node apps/desktop/scripts/android-saves-check.mjs out/ || true
-          echo "RESULT files, wide screen: $(adb shell run-as org.storystage.storystage2 find . -path '*classes*' -type f | tr -d '\r' | tr '\n' ' ')"
           adb exec-out screencap -p > out/screen.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-android
+          name: pictures-android-${{ matrix.app }}
           path: out
           retention-days: 7
