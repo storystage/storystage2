@@ -4,13 +4,16 @@ import {
   TRACK_LIMITS,
   TRACK_SHAPES,
   addTrackPoint,
+  loopTrack,
   moveTrackPoint,
   newTrack,
   placeAfter,
+  removeTrackPoint,
   resizeTrack,
   straightLength,
   trackCurve,
   trackDirection,
+  turnTrackPoint,
   type TrackLine,
 } from './track.ts';
 
@@ -268,6 +271,109 @@ describe('the rest of what the panel needs', () => {
     const small = resizeTrack(track, 0.0001);
     expect(small.stopped).toBe('close');
     expect(straightLength(small.track)).toBeCloseTo(TRACK_LIMITS.gap, 9);
+  });
+});
+
+describe('changes that are made whole or not at all', () => {
+  /** Tracks within the limits, as somebody might leave one. */
+  function* tracks(seed: number, count: number): Generator<TrackLine> {
+    const next = random(seed);
+    for (let made = 0; made < count;) {
+      const n = Math.floor(next(2, 8.99));
+      const looped = n > 2 && next(0, 1) > 0.5;
+      const points = Array.from({ length: n }, (): [number, number, number, number?] => {
+        const place: [number, number, number] = [next(0, 30), next(0, 8), next(0, 30)];
+        return next(0, 1) > 0.8 ? [...place, next(0, 1)] : place;
+      });
+      const track = line(looped, ...points);
+      if (steepest(track, 0.5) > 0.9 || moveTrackPoint(track, 0, track.points[0]!.position).stopped)
+        continue;
+      made++;
+      yield track;
+    }
+  }
+
+  it('keeps to the slope limit whatever is changed, or gives back the track it was given', () => {
+    const next = random(11);
+    const refused = { add: 0, remove: 0, turn: 0, loop: 0 };
+    for (const track of tracks(5, 400)) {
+      const index = Math.floor(next(0, track.points.length - 0.01));
+      const changes = {
+        add: addTrackPoint(track, index),
+        remove: removeTrackPoint(track, index),
+        turn: turnTrackPoint(track, index, next(0, 1)),
+        loop: loopTrack(track, !track.looped),
+      };
+      for (const [kind, { track: after, stopped }] of Object.entries(changes)) {
+        if (stopped) {
+          expect(after).toBe(track);
+          refused[kind as keyof typeof refused]++;
+        } else expect(steepest(after, 0.25)).toBeLessThan(TRACK_LIMITS.slope + 1e-6);
+      }
+    }
+    expect(refused.remove).toBeGreaterThan(0);
+    expect(refused.loop).toBeGreaterThan(0);
+  });
+
+  it('turns a point, and goes back to the direction worked out', () => {
+    const track = line(false, [0, 0, 0], [5, 0, 5], [10, 0, 0]);
+    const { track: turned, stopped } = turnTrackPoint(track, 1, -0.75);
+    expect(stopped).toBeNull();
+    expect(turned.points[1]).toEqual({ position: v(5, 0, 5), heading: 0.25 });
+    expect(turnTrackPoint(turned, 1, undefined).track).toEqual(track);
+    expect(turnTrackPoint(track, 1, 3).track.points[1]!.heading).toBe(0);
+    expect(turnTrackPoint(track, 1, -1e-20).track.points[1]!.heading).toBe(0);
+  });
+
+  it('refuses a direction, a missing point and a join that would be too steep', () => {
+    // Setting off sideways makes the way up longer, and so less steep than straight there.
+    const climb = line(false, [0, 0, 0, 0], [5, 5.1, 0]);
+    expect(steepest(climb)).toBeLessThan(1);
+    expect(turnTrackPoint(climb, 0, 0.25)).toEqual({ track: climb, stopped: 'slope' });
+    expect(turnTrackPoint(climb, 0, undefined)).toEqual({ track: climb, stopped: 'slope' });
+    expect(loopTrack(line(false, [0, 0, 0], [6, 3, 0], [12, 6, 0], [6, 6, 0]), true)).toMatchObject(
+      { stopped: 'slope' },
+    );
+    const hill = line(false, [0, 0, 0], [4, 0, 9], [8, 6, 0]);
+    expect(removeTrackPoint(hill, 1).stopped).toBeNull();
+    const round = line(false, [0, 0, 0], [0, 3, 8], [1, 6, 0]);
+    expect(removeTrackPoint(round, 1)).toEqual({ track: round, stopped: 'slope' });
+  });
+
+  it('leaves enough points for a track, and for a loop', () => {
+    const two = line(false, [0, 0, 0], [5, 0, 0]);
+    expect(removeTrackPoint(two, 0)).toEqual({ track: two, stopped: 'points' });
+    expect(loopTrack(two, true)).toEqual({ track: two, stopped: 'points' });
+    const three = circle(3, 5);
+    expect(removeTrackPoint(three, 0)).toEqual({ track: three, stopped: 'points' });
+    expect(loopTrack(three, false).track.looped).toBe(false);
+    expect(loopTrack(three, true)).toEqual({ track: three, stopped: null });
+  });
+
+  it('counts the metres of the join, and the gap between the ends', () => {
+    const open = line(false, [0, 0, 0], [900, 0, 0], [900, 0, 900]);
+    expect(loopTrack(open, true)).toEqual({ track: open, stopped: 'length' });
+    const near = line(false, [0, 0, 0], [5, 0, 5], [0.05, 0, 0]);
+    expect(loopTrack(near, true).stopped).toBe('close');
+  });
+
+  it('does nothing with a number that is not one, or a point that is not there', () => {
+    const track = circle(4, 5);
+    const none = { track, stopped: null };
+    expect(moveTrackPoint(track, 0, v(NaN, 0, 0))).toEqual(none);
+    expect(moveTrackPoint(track, 0, v(0, Infinity, 0))).toEqual(none);
+    expect(turnTrackPoint(track, 0, NaN)).toEqual(none);
+    expect(resizeTrack(track, NaN)).toEqual(none);
+    expect(removeTrackPoint(track, 9)).toEqual(none);
+    expect(turnTrackPoint(track, 9, 0)).toEqual(none);
+  });
+
+  it('never says a whole turn for a direction worked out', () => {
+    for (const shape of TRACK_SHAPES) {
+      const track = newTrack(shape, v(0, 0, 0), { rails: true });
+      for (const i of track.points.keys()) expect(trackDirection(track, i)).toBeLessThan(0.9995);
+    }
+    expect(trackDirection(newTrack('eight', v(0, 0, 0), { rails: true }), 4)).toBe(0);
   });
 });
 

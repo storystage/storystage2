@@ -33,7 +33,7 @@ export const TRACK_LIMITS = {
   tracks: 8,
 } as const;
 
-/** Which limit stopped a change. */
+/** Which limit stopped a change: `points` is too many of them, or too few left. */
 export type TrackStop = 'slope' | 'close' | 'length' | 'points';
 
 export interface TrackChange {
@@ -331,7 +331,7 @@ const withPoint = (track: TrackLine, index: number, position: Vec3): TrackLine =
  */
 export function moveTrackPoint(track: TrackLine, index: number, to: Vec3, others = 0): TrackChange {
   const from = track.points[index]?.position;
-  if (!from) return { track, stopped: null };
+  if (!from || ![to.x, to.y, to.z].every(Number.isFinite)) return { track, stopped: null };
   const sides = sidesOf(track);
   const was = measure(track, sides);
   const on = (part: number) => withPoint(track, index, add(from, scale(sub(to, from), part)));
@@ -358,14 +358,46 @@ export function moveTrackPoint(track: TrackLine, index: number, to: Vec3, others
   return { track: good === 0 ? track : on(good), stopped };
 }
 
+/** The whole of a change, or none of it if it breaks a limit. */
+function allOrNothing(track: TrackLine, next: TrackLine, others: number): TrackChange {
+  const stopped = broken(measure(track), measure(next), others);
+  return stopped ? { track, stopped } : { track: next, stopped: null };
+}
+
+/**
+ * Gives a point a direction of its own, in turns, or with `undefined` the one worked out again.
+ * One that would make the track too steep is refused, as part of the way to a number somebody
+ * typed would look like a mistake.
+ */
+export function turnTrackPoint(
+  track: TrackLine,
+  index: number,
+  heading: number | undefined,
+): TrackChange {
+  const point = track.points[index];
+  if (!point || (heading !== undefined && !Number.isFinite(heading)))
+    return { track, stopped: null };
+  const { position } = point;
+  const turned = heading === undefined ? { position } : { position, heading: aTurn(heading) };
+  const points = track.points.map((p, i) => (i === index ? turned : p));
+  return allOrNothing(track, { ...track, points }, 0);
+}
+
+/** Between 0 and 1, however many times round. */
+const aTurn = (turns: number): number => {
+  const part = turns - Math.floor(turns);
+  // A hair under a whole number of turns can round up to a whole one.
+  return part === 1 ? 0 : part;
+};
+
 /** Which way the track goes at a point, in turns: its own `heading`, or the one worked out. */
 export function trackDirection(track: TrackLine, index: number): number {
   const own = track.points[index]?.heading;
   if (own !== undefined) return own;
   const way = directions(track)[index] ?? v(0, 0, 1);
-  const turns = Math.atan2(way.x, way.z) / (2 * Math.PI);
-  // A hair under 0 is 0, not a whole turn.
-  return turns < -1e-9 ? turns + 1 : Math.max(0, turns);
+  const turns = aTurn(Math.atan2(way.x, way.z) / (2 * Math.PI));
+  // To a thousandth, as a panel shows it, a hair under 0 would be a whole turn.
+  return turns >= 0.9995 ? 0 : turns;
 }
 
 /**
@@ -393,14 +425,32 @@ export function placeAfter(track: TrackLine, index: number): Vec3 {
   return { ...bezier(side.b, low), y: heightAt(side, 0.5).y };
 }
 
-/** Adds a point at `placeAfter`. If there's no room for one, the track comes back as it was. */
+/**
+ * Adds a point at `placeAfter`. If there's no room for one, or the track would be too steep, it
+ * comes back as it was. A point on the curve can do that: it changes how steep its neighbours are.
+ */
 export function addTrackPoint(track: TrackLine, index: number, others = 0): TrackChange {
   if (track.points.length >= TRACK_LIMITS.pointsMost) return { track, stopped: 'points' };
   const point: TrackPoint = { position: placeAfter(track, index) };
   const points = [...track.points.slice(0, index + 1), point, ...track.points.slice(index + 1)];
-  const next = { ...track, points };
-  const stopped = broken(measure(track), { ...measure(next), slope: 0 }, others);
-  return stopped ? { track, stopped } : { track: next, stopped: null };
+  return allOrNothing(track, { ...track, points }, others);
+}
+
+const fewest = (looped: boolean) => TRACK_LIMITS.pointsLeast + (looped ? 1 : 0);
+
+/** Takes a point out, unless too few would be left, or the track would be too steep or too long. */
+export function removeTrackPoint(track: TrackLine, index: number, others = 0): TrackChange {
+  if (!track.points[index]) return { track, stopped: null };
+  if (track.points.length <= fewest(track.looped)) return { track, stopped: 'points' };
+  const points = track.points.filter((_, i) => i !== index);
+  return allOrNothing(track, { ...track, points }, others);
+}
+
+/** Joins an open track's ends into a loop, or opens a loop, if the limits let it. */
+export function loopTrack(track: TrackLine, looped: boolean, others = 0): TrackChange {
+  if (looped === track.looped) return { track, stopped: null };
+  if (track.points.length < fewest(looped)) return { track, stopped: 'points' };
+  return allOrNothing(track, { ...track, looped }, others);
 }
 
 /**
@@ -408,6 +458,7 @@ export function addTrackPoint(track: TrackLine, index: number, others = 0): Trac
  * stays where it is, and so does its lowest point's height. Its slopes don't change.
  */
 export function resizeTrack(track: TrackLine, times: number, others = 0): TrackChange {
+  if (!Number.isFinite(times)) return { track, stopped: null };
   const { gap, metres } = measure(track);
   const least = Math.min(1, TRACK_LIMITS.gap / gap);
   const most = Math.max(1, (TRACK_LIMITS.metres - others) / metres);
