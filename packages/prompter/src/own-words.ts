@@ -30,12 +30,15 @@ const A_VALUE = /\b(how (many|much|long|far)|number|score|total|whatever|whichev
 const NEGATIVE = /\b(not?|never|none|nobody|nothing|cannot|without)\b|n['’]t\b/;
 const SHORT_GAP = 2;
 const LONG_GAP = 8;
+const countWords = (s: string) => s.match(/[\p{L}\p{N}\p{M}'’]+/gu)?.length ?? 0;
 /** Whether what stood between two pieces is where a value would go: the name, or a short gap. */
-function fitsGap(gap: string, names: readonly string[]): boolean {
-  if (names.length === 1 && bracedName(gap.trim()) === squash(names[0]!)) return true;
+function fitsGap(gap: string, between: readonly string[], names: NameTypes): boolean {
+  if (between.length === 1 && bracedName(gap.trim()) === squash(between[0]!)) return true;
   // Skipping a "not" would turn the learner's words round.
   if (NEGATIVE.test(gap)) return false;
-  const count = gap.match(/[\p{L}\p{N}\p{M}'’]+/gu)?.length ?? 0;
+  const count = countWords(gap);
+  // Words put where the learner had none could do the same: "you {e} win" (S1's second review).
+  if (count === 0 && between.some((name) => names(name) === 'Text')) return false;
   return count <= SHORT_GAP || (count <= LONG_GAP && A_VALUE.test(gap));
 }
 
@@ -67,16 +70,27 @@ export function theirOwn(words: string, names: NameTypes, texts: readonly string
     said.push({ words: squash(p.words), after: run });
     run = [];
   }
-  const follows = (text: string, i: number, end: number): boolean => {
+  /**
+   * Whether the pieces from `i` on follow place `end`. Each question is asked once for a text, as
+   * "ha ha ha ha" said many times over would otherwise be tried in every way there is.
+   */
+  const follows = (text: string, i: number, end: number, failed: Set<string>): boolean => {
     const next = said[i];
     if (!next) return true;
-    for (const at of places(text, next.words, end))
+    const key = `${i}:${end}`;
+    if (failed.has(key)) return false;
+    for (const at of places(text, next.words, end)) {
+      const gap = i === 0 ? '' : text.slice(end, at);
+      // Every later place leaves a longer gap.
+      if (countWords(gap) > LONG_GAP) break;
       if (
-        (i === 0 || fitsGap(text.slice(end, at), next.after)) &&
-        follows(text, i + 1, at + next.words.length)
+        (i === 0 || fitsGap(gap, next.after, names)) &&
+        follows(text, i + 1, at + next.words.length, failed)
       )
         return true;
+    }
+    failed.add(key);
     return false;
   };
-  return said.length === 0 || own.some((t) => follows(t, 0, 0));
+  return said.length === 0 || own.some((t) => follows(t, 0, 0, new Set()));
 }
