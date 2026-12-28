@@ -71,6 +71,8 @@ describe('let the viewer move, in Tiles', () => {
     await user.click(screen.getByRole('button', { name: /what the viewer moves/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'cat' }));
     expect(title()).toContain('let the viewer move cat and');
+    // Ready for the next one, as there's no row for focus to go to.
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/add another to/);
     await user.click(screen.getByRole('button', { name: /add another to what the viewer moves/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'chair' }));
     expect(title()).toContain('let the viewer move cat and chair and');
