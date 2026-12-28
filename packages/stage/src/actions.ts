@@ -35,6 +35,7 @@ import {
   add,
   axisTurns,
   conjugate,
+  dot,
   heading,
   IDENTITY_Q,
   length,
@@ -165,6 +166,12 @@ interface Pose {
   readonly rotation: Quat;
 }
 
+/**
+ * What's left out of somebody's pose when somebody else goes by one of their joints, or two people
+ * who look at or reach for each other would each wait on the other.
+ */
+export type LeftOut = 'look' | 'lookAndReach';
+
 /** What the actions need of the timeline and the scene. */
 export interface World {
   readonly library: HumanLibrary | null;
@@ -182,9 +189,10 @@ export interface World {
   /** Whether it hops when it walks (its Backstage entry's `gait: 'hop'`). */
   hops(object: ObjectId): boolean;
   pose(state: unknown, object: ObjectId): Pose;
-  targetPose(state: unknown, target: Target): Pose;
+  /** Where a target is, and which way it faces. A joint is where it really is at `t` (#1488). */
+  targetNow(state: unknown, target: Target, t: Micros, but?: LeftOut): Pose;
   /** The box round a target in the scene's axes. */
-  box(state: unknown, target: Target): Box;
+  box(state: unknown, target: Target, t: Micros): Box;
   /** Its seat, in its own axes at scale 1, or null if its top isn't where to sit. */
   seat(object: ObjectId): Seat | null;
   /** Where somebody's thighs are as they sit, at scale 1, or null if they've no skin to go by. */
@@ -200,8 +208,11 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
-  /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
-  rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /**
+   * The body of the character a target is, or is a joint of, in the scene, with its arms and
+   * legs or without. None for a thing.
+   */
+  rods(state: unknown, target: Target, t: Micros, limbs?: boolean): readonly Rod[];
   /**
    * Who `object` is hugging, if it reaches for somebody close who reaches for it too (`hug.ts`).
    * Null if it isn't.
@@ -410,19 +421,52 @@ function destination(
   const to = c.to;
   if (typeof to === 'object' && 'edge' in to)
     return { to: edgePoint(world, state, c.object, to.edge, from), face: null };
-  const pose = world.targetPose(state, to);
+  const pose = world.targetNow(state, to, c.start);
   if (typeof to === 'string' && !world.isObject(to))
     return { to: flat(pose.position, from.y), face: null };
   // A thing: the nearest point to the walker of its footprint, a step out from it. A long animal
   // stops further out, its nose just short of the thing.
-  const box = world.box(state, to);
+  const box = world.box(state, to, c.start);
   const { ahead } = reaches(world, state, c.object);
   const step = Math.max(STEP, ahead + Math.min(0.15, ahead / 4));
   const clamp = (x: number, low: number, high: number) =>
     Math.min(Math.max(x, low - step), high + step);
   const at = v(clamp(from.x, box.min.x, box.max.x), from.y, clamp(from.z, box.min.z, box.max.z));
-  const middle = centre(box);
-  return { to: at, face: flat(middle, from.y) };
+  const middle = flat(centre(box), from.y);
+  return {
+    to: typeof to === 'string' ? at : beside(world, state, to, c.start, at, middle),
+    face: middle,
+  };
+}
+
+/**
+ * Where to stop by a joint without standing in whoever it belongs to: `at`, or else the nearest
+ * clear place as far round the joint. So a walk to the head of somebody lying down stops beside
+ * them, whichever way it came. If nowhere is clear, `at`.
+ */
+function beside(
+  world: World,
+  state: unknown,
+  target: Target,
+  t: Micros,
+  at: Vec3,
+  middle: Vec3,
+): Vec3 {
+  const rods = world.rods(state, target, t, true);
+  const level = (p: Vec3) => flat(p, 0);
+  const clear = (p: Vec3) =>
+    rods.every((r) => {
+      const [a, b] = [level(r.from), level(r.to)];
+      const along = sub(b, a);
+      const k = dot(sub(level(p), a), along) / Math.max(1e-9, dot(along, along));
+      const near = add(a, scale(along, Math.max(0, Math.min(1, k))));
+      return length(sub(level(p), near)) >= r.skin + 0.8 * WALKER.radius;
+    });
+  const out = sub(at, middle);
+  const round = (n: number) => add(middle, rotate(axisTurns(v(0, 1, 0), n / 24), out));
+  for (let n = 0; n <= 12; n++)
+    for (const p of [round(n), round(-n)]) if (clear(p)) return n === 0 ? at : p;
+  return at;
 }
 
 /**
@@ -658,7 +702,9 @@ export function resolveAction(
       return postureAction(world, c, state, here, was, body, size, ground);
     case 'reach': {
       const near = body
-        ? body.nearerHand(toModel(here, size, pointOf(world, state, c.target, here.position)))
+        ? body.nearerHand(
+            toModel(here, size, pointOf(world, state, c.target, here.position, c.start)),
+          )
         : null;
       // With its free hand, or what it holds would be left in the air.
       const full = (h: Hand) => was.holding.some((held) => (held.hand ?? 'right') === h);
@@ -744,10 +790,10 @@ export function resolveAction(
 }
 
 /** Where a target is to reach for: the nearest point of a thing, or a marker's or joint's place. */
-function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3): Vec3 {
+function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3, t: Micros): Vec3 {
   if (typeof target === 'object' && 'x' in target) return target;
   if (typeof target === 'string' && world.isObject(target)) {
-    const box = world.box(state, target);
+    const box = world.box(state, target, t);
     const clamp = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high);
     return v(
       clamp(near.x, box.min.x, box.max.x),
@@ -755,7 +801,7 @@ function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3
       clamp(near.z, box.min.z, box.max.z),
     );
   }
-  return world.targetPose(state, target).position;
+  return world.targetNow(state, target, t, 'lookAndReach').position;
 }
 
 const toModel = (pose: Pose, size: Vec3, p: Vec3): Vec3 => {
@@ -788,8 +834,8 @@ function carryPose(
 }
 
 /** The middle of a thing's seat, in the scene, and how far in front of that it ends, if it does. */
-function seatFor(world: World, state: Parameters<World['scale']>[0], on: Target) {
-  const box = world.box(state, on);
+function seatFor(world: World, state: Parameters<World['scale']>[0], on: Target, t: Micros) {
+  const box = world.box(state, on, t);
   const middle = centre(box);
   const thing = world.isObject(on) ? (on as ObjectId) : null;
   const own = thing && world.ownBox(thing);
@@ -833,9 +879,9 @@ function postureAction(
   switch (c.posture) {
     case 'sit': {
       if (!c.on) return clipped('sitDownOnFloor', 'sitFloor');
-      const seat = seatFor(world, state, c.on);
+      const seat = seatFor(world, state, c.on, c.start);
       const facing = world.isObject(c.on)
-        ? heading(world.targetPose(state, c.on).rotation)
+        ? heading(world.targetNow(state, c.on, c.start).rotation)
         : heading(here.rotation);
       const turn = yawTurn(facing);
       const end = world.library?.get('sitDown');
@@ -1484,7 +1530,7 @@ export function bodyPose(
   const reaching = new Set<Hand>();
   if (b.reach && b.reach.weight > 0) {
     const hand0 = b.reach.hand ?? 'right';
-    const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)));
+    const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)), t);
     const hand = b.reach.hand ?? shape.nearerHand(model(point));
     const to = handTo(world, {
       ...{ state, object, scale: s.scale, shape, pose, hand, point, scene, t },
@@ -1502,19 +1548,19 @@ export function bodyPose(
   for (const held of b.holding) {
     const hand = held.hand ?? 'right';
     if (reaching.has(hand)) continue;
-    const box = world.box(state, held.object);
+    const box = world.box(state, held.object, t);
     pose = shape.reach(pose, hand, model(centre(box)), 1);
     reaching.add(hand);
   }
   if (b.look && b.look.weight > 0) {
-    const box = world.isObject(b.look.target) ? world.box(state, b.look.target) : null;
+    const box = world.isObject(b.look.target) ? world.box(state, b.look.target, t) : null;
     const point = box
       ? v(
           (box.min.x + box.max.x) / 2,
           box.min.y + 0.85 * (box.max.y - box.min.y),
           (box.min.z + box.max.z) / 2,
         )
-      : world.targetPose(state, b.look.target).position;
+      : world.targetNow(state, b.look.target, t, 'look').position;
     pose = shape.look(pose, model(point), b.look.weight, LOOK_LIMIT);
   }
   // Surprised, the head tips back a little, as the face comes and goes, so a surprise reads on

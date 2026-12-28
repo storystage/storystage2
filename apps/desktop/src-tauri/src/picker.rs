@@ -18,11 +18,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
+use storystage_classes::bodies::Parts;
 use storystage_classes::picked;
 use storystage_classes::Code;
-use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::ipc::{Request, Response};
 use tauri::{AppHandle, State};
 
+use crate::bodies;
 use crate::writing::{Guard, Writing};
 
 #[cfg(desktop)]
@@ -539,13 +541,6 @@ fn header(request: &Request<'_>, name: &str) -> Result<String, &'static str> {
         .ok_or(Code::Internal.name())
 }
 
-fn body<'a>(request: &'a Request<'_>) -> Result<&'a [u8], &'static str> {
-    match request.body() {
-        InvokeBody::Raw(bytes) => Ok(bytes),
-        _ => Err(Code::Internal.name()),
-    }
-}
-
 /// Which picker the studio should use: `native` on desktop, Android and iPad.
 #[tauri::command]
 pub fn picker_kind() -> &'static str {
@@ -558,14 +553,15 @@ pub async fn picker_save(
     app: AppHandle,
     request: Request<'_>,
     writing: State<'_, Writing>,
+    parts: State<'_, Parts>,
 ) -> Result<(), &'static str> {
     let _writing = writing.start()?;
-    let bytes = body(&request)?;
+    let bytes = bodies::bytes(&request, &parts)?;
     if bytes.len() > storystage_classes::FILE_LIMIT {
         return Err(Code::TooBig.name());
     }
     let name = header(&request, NAME_HEADER)?;
-    match platform::save(&app, &name, bytes) {
+    match platform::save(&app, &name, &bytes) {
         Ok(true) => Ok(()),
         Ok(false) => Err(CANCELLED),
         Err(code) => Err(code.name()),
@@ -581,15 +577,16 @@ pub async fn picker_save_film(
     app: AppHandle,
     request: Request<'_>,
     writing: State<'_, Writing>,
+    parts: State<'_, Parts>,
 ) -> Result<(), &'static str> {
     let _writing = writing.start()?;
-    let body = body(&request)?;
+    let body = bodies::bytes(&request, &parts)?;
     let name = header(&request, NAME_HEADER)?;
-    let parts = picked::film_parts(&header(&request, FILES_HEADER)?, body.len()).map_err(Code::name)?;
-    if picked::film_stem(&name, &parts).as_deref() != Some(name.as_str()) {
+    let lengths = picked::film_parts(&header(&request, FILES_HEADER)?, body.len()).map_err(Code::name)?;
+    if picked::film_stem(&name, &lengths).as_deref() != Some(name.as_str()) {
         return Err(Code::Invalid.name());
     }
-    match platform::save_film(&app, &name, body, &parts) {
+    match platform::save_film(&app, &name, &body, &lengths) {
         Ok(true) => Ok(()),
         Ok(false) => Err(CANCELLED),
         Err(code) => Err(code.name()),
@@ -626,14 +623,15 @@ pub fn picker_collect_start(
 pub async fn picker_collect_write(
     request: Request<'_>,
     picker: State<'_, Picker>,
+    parts: State<'_, Parts>,
 ) -> Result<(), &'static str> {
-    let bytes = body(&request)?;
+    let bytes = bodies::bytes(&request, &parts)?;
     let token = header(&request, SESSION_HEADER)?;
     let name = header(&request, NAME_HEADER)?;
     let (folder, file) = name.split_once('/').ok_or(Code::Invalid.name())?;
     let mut sessions = picker.sessions.lock().unwrap_or_else(|e| e.into_inner());
     let open = sessions.get_mut(&token).ok_or(Code::Internal.name())?;
-    platform::collect_write(&mut open.session, folder, file, bytes).map_err(Code::name)
+    platform::collect_write(&mut open.session, folder, file, &bytes).map_err(Code::name)
 }
 
 /// Collect, step 3: on Android the zip is finished and saved where the teacher picked; on iPad

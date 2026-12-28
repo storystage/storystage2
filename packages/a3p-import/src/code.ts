@@ -34,6 +34,8 @@ import {
   ENUMS,
   EVENTS,
   findEntry,
+  holdsNoBlocks,
+  isKindOf,
   takesMarker,
   typeOfClass,
   type ApiEntry,
@@ -150,9 +152,6 @@ const BY_THE_OTHERS_FRONT: ReadonlySet<string> = new Set([
   ]),
 ]);
 
-/** Alice's event for dragging things while the world runs. */
-const DRAGGING = 'SScene.addDefaultModelManipulation';
-
 export interface BuiltProgram {
   readonly program: Program;
   /** The scene's class and its script method (`Scene.method`, `03-production-format.md`). */
@@ -161,8 +160,6 @@ export interface BuiltProgram {
   readonly gaps: readonly ImportGap[];
   /** Which of the set-up's calls (`WorldSetUp.asCode`) no block could hold, so they're notes. */
   readonly noted: ReadonlySet<AliceNode>;
-  /** Whether the viewer could drag things with the mouse, which is one of the gaps. */
-  readonly dragged: boolean;
 }
 
 /** The inputs that are sizes, or that a size is multiplied by. */
@@ -283,10 +280,13 @@ export function buildProgram(
   // The scene's: the camera, each object, then each marker (the ground is the backdrop).
   const objectIds = new Set(world.setup.objects.map((o) => o.id as string));
   const sceneFields: FieldDecl[] = [];
+  /** What the viewer could be let move: what's drawn, so not the camera or a light (spec 23). */
+  const drawn = new Set<NodeId>();
   for (const f of world.fields) {
     if (f.storyClass !== 'Camera' && !objectIds.has(f.name)) continue;
     const id = mint();
     ids.set(f.alice, id);
+    if (isKindOf(f.storyClass, 'Model')) drawn.add(id);
     sceneFields.push({
       id,
       kind: 'field',
@@ -868,6 +868,21 @@ export function buildProgram(
    * means anything, in Alice as here.
    */
   const objectsOf = (factory: AliceNode, what: string): Expression | null => {
+    const { items, missing } = visualsOf(factory);
+    if (missing.length > 0)
+      gap({
+        kind: 'event',
+        what: `${what}, for a click on ${missing.join(', ')}`,
+        why:
+          items.length > 0
+            ? 'This couldn’t come across, so the event is for its other objects only.'
+            : 'This couldn’t come across, so the event answers to a click on anything. Choose its objects again.',
+      });
+    if (items.length === 0) return null;
+    return { id: mint(), kind: 'arrayOf', of: { kind: 'story', name: 'Thing' }, items };
+  };
+  /** A list of objects as Alice gives an event one, and what in it can't come across, by name. */
+  const visualsOf = (factory: AliceNode) => {
     const [argument] = listProp(factory, 'requiredArguments');
     const list = argument ? nodeProp(argument, 'expression') : null;
     const written = list?.type === 'ArrayInstanceCreation';
@@ -884,17 +899,80 @@ export function buildProgram(
       if (item && !isMarker(item)) items.push(item);
       else missing.push(describe(e));
     }
+    return { items, missing, inVariable: argument !== undefined && !written };
+  };
+  /**
+   * What the viewer could drag, for "let the viewer move" (spec 23, section 7). Alice lets them
+   * move everything when no objects are listed; here the event always names them. What can't be
+   * moved here is left out and named in the report, and a list in a variable is left to choose.
+   */
+  const movedByViewer = (keyed: readonly AliceNode[]): Record<string, Expression> | null => {
+    const what = 'letting the viewer move things';
+    const list = (items: Expression[]): Record<string, Expression> => ({
+      objects: { id: mint(), kind: 'arrayOf', of: { kind: 'story', name: 'Model' }, items },
+    });
+    const everything = () =>
+      [...drawn].map((field): Expression => ({
+        id: mint(),
+        kind: 'fieldRef',
+        target: { id: mint(), kind: 'this' },
+        field,
+      }));
+    let items: Expression[] = [];
+    let missing: string[] = [];
+    const isVisuals = (k: AliceNode) => {
+      const java = nodeProp(nodeProp(k, 'expression') ?? k, 'method')?.java;
+      return java?.kind === 'method' && java.name === 'setOfVisuals';
+    };
+    detailsOf(
+      keyed.filter((k) => !isVisuals(k)),
+      [],
+      what,
+      'StoryStage’s event',
+    );
+    for (const k of keyed.filter(isVisuals)) {
+      const found = visualsOf(nodeProp(k, 'expression') ?? k);
+      if (found.inVariable) {
+        gap({
+          kind: 'value',
+          what: `${what}, ${words('objects')}`,
+          why: 'Its value couldn’t come across, so it needs choosing again.',
+        });
+        return {};
+      }
+      const canMove = (e: Expression) => e.kind === 'fieldRef' && drawn.has(e.field);
+      items = found.items.filter(canMove);
+      missing = [
+        ...found.missing,
+        ...found.items
+          .filter((e) => !canMove(e))
+          .map((e) =>
+            e.kind === 'fieldRef'
+              ? (sceneFields.find((f) => f.id === e.field)?.name ?? 'something')
+              : e.kind === 'this'
+                ? 'the scene'
+                : 'something worked out as the film plays',
+          ),
+      ];
+    }
     if (missing.length > 0)
       gap({
         kind: 'event',
-        what: `${what}, for a click on ${missing.join(', ')}`,
+        what: `${what}: ${missing.join(', ')}`,
         why:
           items.length > 0
-            ? 'This couldn’t come across, so the event is for its other objects only.'
-            : 'This couldn’t come across, so the event answers to a click on anything. Choose its objects again.',
+            ? 'The viewer can’t move this in StoryStage, so it’s left out of the list.'
+            : 'The viewer can’t move this in StoryStage, so choose what they can move.',
       });
-    if (items.length === 0) return null;
-    return { id: mint(), kind: 'arrayOf', of: { kind: 'story', name: 'Thing' }, items };
+    else if (items.length === 0) items = everything();
+    if (items.length > 0) return list(items);
+    if (missing.length > 0) return {};
+    gap({
+      kind: 'event',
+      what,
+      why: 'Nothing in this scene can be moved by the viewer, so it was left out.',
+    });
+    return null;
   };
 
   // ---- Calls ----
@@ -1266,7 +1344,7 @@ export function buildProgram(
   // ---- Listeners (spec 19, section 6) ----
   where = `${world.sceneName}.initializeEventListeners`;
   const listeners: ListenerDecl[] = [];
-  let dragged = false;
+  let movesCamera = false;
   const init = listProp(scene, 'methods').find(
     (m) => textProp(m, 'name') === 'initializeEventListeners',
   );
@@ -1279,14 +1357,28 @@ export function buildProgram(
     const event = EVENT_BY_ALICE.get(member);
     const required = listProp(call!, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
     const lambda = nodeProp(required.find((x) => x?.type === 'LambdaExpression') ?? s, 'value');
-    // Moving something with the arrow keys has no blocks of its own, in Alice as here.
-    if (!event || (!lambda && event.name !== 'moveWithArrowKeys')) {
-      if (member === DRAGGING) dragged = true;
+    // Moving something has no blocks of its own, in Alice as here.
+    if (!event || (!lambda && !holdsNoBlocks(event.name))) {
       gap({
         kind: 'event',
-        what: member === DRAGGING ? 'dragging things with the mouse' : words(added),
+        what: words(added),
         why: 'StoryStage has no event like it, so it was left out.',
       });
+      continue;
+    }
+    if (event.name === 'letViewerMove') {
+      movesCamera = true;
+      const args = movedByViewer(listProp(call!, 'keyedArguments'));
+      if (args)
+        listeners.push({
+          id: mint(),
+          kind: 'listener',
+          event: event.name,
+          args,
+          details: {},
+          params: [],
+          body: [],
+        });
       continue;
     }
     const params: ParameterDecl[] = event.gives.map((g) => ({
@@ -1361,6 +1453,13 @@ export function buildProgram(
     });
   }
 
+  if (movesCamera)
+    gap({
+      kind: 'event',
+      what: 'moving the camera by dragging the background',
+      why: 'StoryStage has no event like it, so it was left out.',
+    });
+
   // ---- Kept classes ----
   onScene = false;
   const keptTypes: TypeDecl[] = [...kept].map((t) => {
@@ -1413,6 +1512,5 @@ export function buildProgram(
     sceneMethod: sceneMethodId,
     gaps,
     noted,
-    dragged,
   };
 }

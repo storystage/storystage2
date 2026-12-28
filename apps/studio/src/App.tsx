@@ -41,6 +41,7 @@ import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
 import { useClosing } from './lesson/Closing.tsx';
 import { useSaving, type OpenFilm } from './lesson/useSaving.ts';
+import { updatedMessage } from './lesson/updatedFilm.ts';
 import { useStorageKept } from './lesson/useStorageKept.ts';
 import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
 import { useSceneLengths } from './lengths/useSceneLengths.ts';
@@ -520,7 +521,10 @@ export function App({
       readOnly,
       ...('soundNames' in result && result.soundNames ? { soundNames: result.soundNames } : {}),
     });
-    let message = result.status === 'migrated' ? words.t('lesson.migrated') : readOnly;
+    let message =
+      result.status === 'migrated'
+        ? updatedMessage(result.production, result.mayLookDifferent)
+        : readOnly;
     // An earlier version opened in place of a broken film becomes the film at once: the broken
     // one is kept as a backup, and the next lesson opens this one. An Alice world, opened as a
     // new film, is saved at once too, so it's in My films straight away.

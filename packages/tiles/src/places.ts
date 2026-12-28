@@ -4,6 +4,7 @@
  */
 import { indexProgram, type Location } from '@storystage/ast';
 import type { AstNode, NodeId, Program, Statement, StatementSlot } from '@storystage/ast';
+import { holdsNoBlocks } from '@storystage/story-api';
 import type { StatementPlace } from '@storystage/story-api/editing';
 
 export interface Where {
@@ -48,7 +49,10 @@ export const place = (parent: NodeId, slot: StatementSlot, index: number): State
 
 export const placeKey = (p: StatementPlace) => `${p.parent}/${p.slot}/${p.index}`;
 
-/** Every place in a method or listener, in reading order: before each statement, then the end. */
+/**
+ * Every place in a method or listener, in reading order: before each statement, then the end. None
+ * in an event that holds no blocks (spec 23, section 3).
+ */
 export function placesIn(program: Program, method: NodeId): readonly StatementPlace[] {
   const owner = indexOf(program).get(method)?.node;
   if (!owner) return [];
@@ -62,6 +66,7 @@ export function placesIn(program: Program, method: NodeId): readonly StatementPl
       places.push(place(parent.id, slot, list.length));
     }
   };
+  if (owner.kind === 'listener' && holdsNoBlocks(owner.event)) return [];
   if (owner.kind === 'method' || owner.kind === 'listener') {
     const body = owner.body;
     body.forEach((s, i) => {
