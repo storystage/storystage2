@@ -5,7 +5,13 @@
  * a player that reads the film's sounds and the scenes' lengths from their last whole Rehearse.
  */
 import type { NodeId } from '@storystage/ast';
-import type { Production, SceneId, SoundClip, SoundMix } from '@storystage/production';
+import {
+  waitsForViewer,
+  type Production,
+  type SceneId,
+  type SoundClip,
+  type SoundMix,
+} from '@storystage/production';
 import {
   createSoundOut,
   LiveSounds,
@@ -73,8 +79,8 @@ export function onlyVolumesChanged(a: Production, b: Production): boolean {
 const HEARD = ['music', 'musicStop', 'background', 'backgroundStop'] as const;
 
 /**
- * Only scenes' music, background sounds and stops or the film's sounds are different, so Rehearse stops saying the music
- * changed, not the code.
+ * Only scenes' music, background sounds and stops or the film's sounds are different, so Rehearse
+ * stops saying the music changed, not the code.
  */
 export function onlyMusicChanged(a: Production, b: Production): boolean {
   return (
@@ -93,10 +99,14 @@ export function lengthsOf(p: Production, timings: RunTimings) {
     /** As the Sound view draws it, so a cue carried from it is heard as it's drawn. */
     lengthOf: (scene: SceneId): number =>
       timingOf(timings, p, scene)?.timing.length ?? sceneSeconds(p, scene),
-    /** A run of the code as it is now: a cue fades out by then. `null` for none. */
+    /**
+     * A run of the code as it is now: a cue fades out by then. `null` for none, and for a scene
+     * that waits for the viewer, whose last run says nothing about how long this one will take.
+     */
     runLength: (scene: SceneId): number | null => {
       const kept = timingOf(timings, p, scene);
-      return kept && !kept.changed ? kept.timing.length : null;
+      if (!kept || kept.changed || waitsForViewer(p.program, p, scene)) return null;
+      return kept.timing.length;
     },
   };
 }

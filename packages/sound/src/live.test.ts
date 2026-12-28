@@ -313,6 +313,17 @@ describe('LiveSounds: background sounds and "Stop here" (workplan 11.13)', () =>
     expect(level(music!, 4.01)).toBe(0);
   });
 
+  it('keeps a sound that faded by the last run silent, up to a cut known ahead', async () => {
+    const p = withSceneStop(withCues(s1, [rain]), s2, 'music', { at: 0, fadeOut: 1 });
+    const { ctx, sounds, level } = await rig(p, { runLength: () => 5 });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 6.9;
+    sounds.scene(s2, 7);
+    const [music] = ctx.sources;
+    for (const t of [6.91, 6.95, 6.99]) expect(level(music!, t)).toBe(0);
+  });
+
   it('reads a background sound, and one carried into the first scene, before it plays', async () => {
     const asked: string[] = [];
     const shelf = (id: string) => cue(0, { sound: id, loop: true, carriesOn: true });

@@ -230,6 +230,8 @@ export class LiveSounds {
         scene: last.scene,
         start: last.start,
         length: Math.max(0, at - last.start),
+        // Kept, so what had faded out by then stays silent up to the cut (S3).
+        ...(last.expected === undefined ? {} : { expected: last.expected }),
       };
     const run = this.#options.runLength?.(scene) ?? null;
     this.#scenes.push(

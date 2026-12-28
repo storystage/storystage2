@@ -46,8 +46,9 @@ export interface ScenePlace {
   readonly start: number;
   readonly length: number;
   /**
-   * While `length` is `Infinity`: the length its last whole run had, if it has one. A cue that
-   * would stop at the scene's end fades out by then, as it will at the real end. Live play only.
+   * The length its last whole run had, if it has one. A cue that would stop at the scene's end
+   * fades out by then, as it will at the real end, and stays silent if the scene goes on. Live
+   * play only.
    */
   readonly expected?: number;
 }
@@ -171,9 +172,9 @@ export function musicPlays(
   return plays;
 }
 
-/** A scene's end, or while it plays, where its last whole run says it will be. */
+/** A scene's end, or where its last whole run said it would be, if a live run went on past that. */
 const expectedEnd = ({ start, length, expected }: ScenePlace): number =>
-  start + (Number.isFinite(length) ? length : (expected ?? Infinity));
+  start + Math.min(length, expected ?? Infinity);
 
 /**
  * What ends a cue that carries on, from `scenes[at]`, where it starts or is `carried` in: the first
