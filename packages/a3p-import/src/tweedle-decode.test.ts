@@ -172,23 +172,20 @@ describe('a world’s code in Tweedle (spec 19, section 10)', () => {
       },
       { event: 'moveWithArrowKeys', args: { object: { kind: 'fieldRef' } }, body: [] },
     ]);
-    expect(report.dragged).toBe(false);
   });
 
-  it('says when the viewer could drag things with the mouse, as in an .a3p', () => {
-    const drag = '    this.addDefaultModelManipulation();';
-    const only = imported({ listeners: drag });
-    expect(only.report.dragged).toBe(true);
-    expect(onlyModels(only.report.gaps)).toMatchObject([
-      { kind: 'event', what: 'dragging things with the mouse' },
-    ]);
-    expect(only.production.manifest.filmKind).toBe('linear');
-    // With the arrow keys as well, the film is interactive, and the dragging is still a gap.
-    const both = imported({
-      listeners: `${drag}\n    this.addObjectMoverFor(movableTurnable: this.u_cat);`,
+  it('lets the viewer move what they could drag, as in an .a3p', () => {
+    const { production, report } = imported({
+      listeners: '    this.addDefaultModelManipulation();',
     });
-    expect(both.report.dragged).toBe(true);
-    expect(both.production.manifest.filmKind).toBe('interactive');
+    const [listener] = production.program.types[0]!.listeners;
+    expect(listener).toMatchObject({ event: 'letViewerMove', body: [] });
+    const objects = listener!.args['objects']!;
+    expect(objects.kind === 'arrayOf' && objects.items.length).toBeGreaterThan(0);
+    expect(onlyModels(report.gaps)).toMatchObject([
+      { kind: 'event', what: 'moving the camera by dragging the background' },
+    ]);
+    expect(production.manifest.filmKind).toBe('interactive');
   });
 
   it('sets the scene as Alice had it', () => {
