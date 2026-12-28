@@ -11,15 +11,19 @@
 3. In Blocks or Tiles they add **go along {track}** to the train.
 4. In Rehearse the train goes to the start of the track, and round it once.
 
+The shape comes with rails or as a hidden line, whichever they choose. With rails, a circle or an oval has bends of 19 m, so a train from Backstage fits it. A hidden line starts at 3 m. Either is placed with its nearest side where they're looking. A handle makes the whole track bigger or smaller, and the rails stay the same distance apart.
+
 Starting from a finished shape means nobody has to draw a railway point by point, and it's the same by mouse, touch and keyboard.
 
 ## 2. What a track is
 
-- **2 to 64 points, open or looped.** A loop needs at least 3. Each point has a place and, if wanted, a direction. Points next to each other are at least 10 cm apart.
+- **2 to 64 points, open or looped.** A loop needs at least 3. Each point has a place and, if wanted, a direction. The studio keeps neighbouring points at least 10 cm apart.
 - **The curve goes through every point.** At a point without a direction, it takes the direction of the circle through that point and its two neighbours. Tried on 28 Dec: four points make a circle 5 m in radius true to 1.4 mm. Two points with directions follow Alice's 19 m curve to 0.1 mm.
-- **It can go up and down hills, but never straight up or upside down.** The steepest slope is 45 degrees. A point dragged past that stops there.
+- **It can go up and down hills, but never straight up or upside down.** The steepest slope in the studio is 45 degrees, measured on the curve. A point dragged past that stops there.
+- **Its height is worked out apart from its bends,** by how far along it is as seen from above. As one curve through space, a climbing hairpin came out at 81 degrees though its points rose at only 17. Worked out apart, it's 12. Of 3,000 random tracks with straight slopes of up to 45 degrees, the steepest came to 56 (28 Dec).
+- **A scene has up to 8 tracks, of 2,000 m together.** That's measured in straight lines from point to point.
 - **A program can't change it** while the film plays.
-- **It has rails, or it's a hidden line.** Rails come with sleepers, and with posts under any part more than 30 cm off the ground. A hidden line is for a path through a wood or a camera's move: it shows in the scene view while editing, and never in the film.
+- **It has rails, or it's a hidden line.** Rails come with sleepers, and with posts under any part more than 30 cm off the ground. They're 2.02 m apart to begin with, which fits Alice's trains (S4), and can be from 0.1 to 5 m, for a toy train or a very big one. The sleepers and posts grow and shrink with them. A hidden line is for a path through a wood or a camera's move: it shows in the scene view while editing, and never in the film.
 
 ## 3. Go along a track
 
@@ -53,7 +57,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 
 ### How each thing sits on it
 
-- **A vehicle or any other thing** stands on top of the rails, or on the line if there are none. It follows at two points, 35% of its length in front of its middle and behind, so its nose doesn't swing off on a bend. It tips with the slope.
+- **A vehicle or any other thing** stands on top of the rails, or on the line if there are none. It follows at two points, 35% of its length in front of the middle of its box and behind, so its nose doesn't swing off on a bend. The middle of the box, not its origin: an Alice engine's origin is 2.5 m behind its middle (S4). It tips with the slope.
 - **People and animals on foot** stay upright, turn along the track, and walk with their own steps, at the block's speed.
 - **Birds and fish** are level along the line, and tip with a slope. Birds beat their wings, as they do on any move through the air.
 - **The camera** keeps the height above the track that it had when the block began, or it would film from the ground. It's level from side to side, and looks along the track unless `faceAlong` is no. Then it keeps looking the way it was.
@@ -63,10 +67,11 @@ Starting from a finished shape means nobody has to draw a railway point by point
 
 ## 4. In the film's file (S4)
 
-- `SceneSetup` gains `tracks`, a list, left out when there are none. Each has an `id`, its `points` (`position`, and `heading` in turns if it has one), `looped`, and `rails`.
+- `SceneSetup` gains `tracks`, a list, left out when there are none. Each has an `id`, its `points` (`position`, and `heading` in turns if it has one), `looped`, and `rails`, `{ gauge }` in metres, left out for a hidden line.
 - **Each track is a field of the scene,** of type `Track`, with no starting value, as a marker is. So renaming, undo and "where is this used" come with it.
-- **It only adds,** so it needs no change to older films. S4 gives the number.
-- **The file check refuses** too few or too many points, two together, a slope over 45 degrees, a number that isn't one, or two tracks with one name.
+- **It only adds,** so it needs no change to older films. It shares format 1.21.0 (S4).
+- **The file check refuses** only what can't be drawn, so that a rounding slip in the studio never makes a film "damaged" (S4): fewer than 2 points (3 for a loop) or more than 64; neighbours under 1 cm apart; a straight slope between them over 60 degrees; more than 8 tracks, or 2,000 m in all; a gauge outside 0.1 to 5 m; a number that isn't one; or two tracks with one name. For a loop, the last point and the first are neighbours too.
+- **A track with no field, or a field with no track,** is refused too.
 
 ## 5. The blocks (S6)
 
@@ -84,7 +89,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 - A small plus half-way between two points adds one there when pressed.
 
 **In the set-up panel,** where everything can be done by keyboard alone
-- **The track:** its name, **Loop**, **Show the rails**, and **Remove**.
+- **The track:** its name, **Loop**, **Show the rails** and how far apart they are, its size, and **Remove**.
 - **Its points,** as a list: "Point 3 of 8". For the chosen one: across, along and height in metres, **Direction**, with "worked out" as the first choice, **Add a point after this**, **Put on the ground** and **Remove this point**.
 - **The arrow keys** move the chosen point 10 cm, or 1 m with Shift, as in the Move things strip (spec 23).
 - **Each change is one step of undo,** and a drag is one step. Each is said to a screen reader.
@@ -96,7 +101,9 @@ Starting from a finished shape means nobody has to draw a railway point by point
 
 - **The curve is our own code,** without Babylon.js, so the test stage and the real one can't differ. It measures its length once, and finds the place for a distance along it. The same distance always gives the same place, so exports match.
 - **The rails are one mesh,** built again only when the track changes. They cast and take shadows. A person walks over them, and never round them.
-- **The gauge** should fit Alice's engines and cars. S4 measures it.
+- **How many sleepers:** they're half a gauge apart, or further if a scene would have more than 4,000.
+- **Alice's trains** (S4's measurements, 28 Dec): the rails of the track pieces are 2.02 m apart, and the wheels of the cars and engines fit. An engine's big front wheels hang just outside. `polypizza/Transport/steam-train` has rails of its own built in, so it doesn't suit drawn ones.
+- **A long engine leaves the line in the middle of a bend:** by 0.3 m on a 19 m bend, and 1.1 m on a 5 m one (S4).
 
 ## 8. Tests
 
@@ -111,7 +118,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 
 ## 9. Hours
 
-Each session's own working time. All are S3's estimates, and the other sessions' are for each of them to correct.
+Each session's own working time. S4's are S4's own. The rest are S3's estimates, for each session to correct.
 
 | Session | Work | Hours |
 |---|---|---|
@@ -123,10 +130,11 @@ Each session's own working time. All are S3's estimates, and the other sessions'
 | S3 | Timing, exports and pictures | 1 |
 | S5 | The panel, the list of points, Add a track | 5 |
 | S6 | The type, the block, Tiles and the check | 2 |
-| S4 | The format and its check; the trains and their gauge | 1.5 |
+| S4 | The format and its check (S4's own figure) | 1.5 |
+| S4 | An open car, with seats for two (S4's own figure) | 1 |
 | S2 | Handing the tracks to the stage; steps through a run | 0.5 |
 | S7, D | The catalogue and rows; the words, Learn and the notes | 2 |
-| | **All** | **22** |
+| | **All** | **23** |
 
 S3's part is 11 hours. The estimate of 8 given to S1 earlier the same day left out the walking, the posts and the timing.
 
