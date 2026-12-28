@@ -363,6 +363,8 @@ export function MoveThings(props: MoveThingsProps) {
     lastScene.current = scene;
     if (was !== scene || nothing) {
       quiet();
+      // Everything is back where the new scene starts it, so a line from before isn't true now.
+      if (was !== scene) say('');
       setChosen(null);
       setChoosingTo(false);
       if (inside.current) {

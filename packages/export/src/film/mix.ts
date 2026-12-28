@@ -15,11 +15,12 @@
  * It's mixed a piece at a time, as the encoder takes it (11.11): whole, a 15-minute film's four
  * tracks were about 690 MB.
  */
+import type { Timeline } from '@storystage/playback';
 import { mixOf, type Production, type SceneId } from '@storystage/production';
 import { duckOf, levelsFrom, loopEndOf, musicPlays, type ScenePlace } from '@storystage/sound';
 import type { Micros } from '@storystage/story-api';
 import type { SpokenLine } from './captions.ts';
-import { FADE, TRACK_RATE, soundtrack, type FilmVoices } from './soundtrack.ts';
+import { FADE, TRACK_RATE, soundtrack, voicedLines, type FilmVoices } from './soundtrack.ts';
 
 /** A sound's whole file, decoded to one channel, at its own rate. */
 export interface DecodedSound {
@@ -102,6 +103,17 @@ export function soundsToPrepare(
   for (const play of playsOf(p, scenes, 0)) names.add(play.sound);
   return [...names];
 }
+
+/**
+ * Whether the film has anything to hear: a speak line, a sound effect, or a played scene's music. A
+ * `say` or a `think` is silent. Its sounds may still not play here (`FilmExport.sound`).
+ */
+export const hasSound = (
+  p: Production,
+  timeline: Pick<Timeline, 'lines' | 'sounds'> & { readonly scenes: readonly PlayedScene[] },
+): boolean =>
+  voicedLines(timeline.lines).length > 0 ||
+  soundsToPrepare(p, timeline.sounds ?? [], timeline.scenes).length > 0;
 
 /**
  * The sounds the film plays, for its credits (spec 08 section 7): each once, under `music` if a

@@ -73,8 +73,9 @@ describe('choosing', () => {
     const { again } = strip();
     again({ scene: 's2', things: [CHEST] });
     expect(said()).toBe('You can move things in this scene: Treasure chest.');
+    // Told already, so it isn't said again; nor does the other scene's line stay.
     again({ scene: 's1' });
-    expect(said()).toBe('You can move things in this scene: Treasure chest.');
+    expect(said()).toBe('');
   });
 
   it('gives a button for each, then moves focus to the one chosen', () => {

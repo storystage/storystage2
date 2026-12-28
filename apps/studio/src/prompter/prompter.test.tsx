@@ -402,7 +402,7 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     expect(production.history().filter((h) => h.done)).toHaveLength(before + 1);
     // The build ends short, and says which step, beside Undo (spec 04 section 6.10; S5).
     expect(
-      await screen.findByText("The Prompter couldn't finish step 1 of the plan."),
+      await screen.findByText('The Prompter couldn’t finish step 1 of the plan.'),
     ).toBeTruthy();
     // Undo takes the plan back with what it built.
     await user.click(screen.getByRole('button', { name: 'Undo this request' }));
@@ -780,7 +780,7 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     await user.click(screen.getByRole('button', { name: 'Add a repeat around the last step' }));
     expect(panel.state.plan!.steps[2]).toMatchObject({ together: false });
     expect(said(onAnnounce)).toContain(
-      "Step 2 added. Change it to say what it does. The first step inside a repeat can't happen at the same time as the step before it, so now it doesn't.",
+      'Step 2 added. Change it to say what it does. The first step inside a repeat can’t happen at the same time as the step before it, so now it doesn’t.',
     );
     const editor = await screen.findByRole('dialog', { name: 'Change step 2' });
     await user.click(within(editor).getByRole('button', { name: 'Cancel' }));
