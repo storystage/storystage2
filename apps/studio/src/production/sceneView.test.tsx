@@ -377,7 +377,7 @@ describe('Rehearse (07-ux 7.4)', () => {
     const trimmed = { ...clip, trim: { start: 1, end: 3 } };
     rerender({ ...before, manifest: { ...before.manifest, sounds: [trimmed] } });
     await screen.findByRole('button', { name: 'Rehearse' });
-    expect(said(onAnnounce)).toContain('Rehearse stopped because the music changed.');
+    expect(said(onAnnounce)).toContain('Rehearse stopped because the scene’s sounds changed.');
     expect(ended()).toBe(1);
   });
 
@@ -402,7 +402,7 @@ describe('Rehearse (07-ux 7.4)', () => {
     };
     rerender(withSceneMusic(p, p.manifest.runningOrder[0]!.scene, [cue]));
     await screen.findByRole('button', { name: 'Rehearse' });
-    expect(said(onAnnounce)).toContain('Rehearse stopped because the music changed.');
+    expect(said(onAnnounce)).toContain('Rehearse stopped because the scene’s sounds changed.');
     expect(said(onAnnounce)).not.toContain('Rehearse stopped because the code changed.');
     expect(ended()).toBe(1);
   });
