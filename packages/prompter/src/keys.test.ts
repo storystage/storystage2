@@ -78,14 +78,14 @@ describe('which keys a when step is for (spec 02, section 6a)', () => {
     expect(problems([when('arrowKeyPress', 'left')])).toEqual([]);
     expect(problems([when('numberKeyPress', '3, digit4')])).toEqual([]);
     expect(problems([when('arrowKeyPress', 'a')])).toEqual([
-      "A arrowKeyPress event isn't for a: it's for up, down, left, right.",
+      'A arrowKeyPress event isn’t for a: it’s for up, down, left, right.',
     ]);
     expect(problems([when('numberKeyPress', 'space')])).toEqual([
-      "A numberKeyPress event isn't for space: it's for digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9.",
+      'A numberKeyPress event isn’t for space: it’s for digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9.',
     ]);
     expect(problems([when('arrowKeyPress', 'Left arrow')])).toEqual([]);
     expect(problems([when('keyPress', 'spacebar')])).toEqual([
-      "spacebar isn't a key. Use a Key name, such as space or w.",
+      'spacebar isn’t a key. Use a Key name, such as space or w.',
     ]);
   });
 
