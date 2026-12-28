@@ -1554,6 +1554,7 @@ The audience chooses the viewpoint, so camera shots don't apply in AR. Teaching 
 | 21-stage-effects.md | Glow, shadows, particle effects, lights you can place, camera looks: on the stage, blocks, `low` versions, export | WP26 |
 | 22-games-and-rides.md | Film variables, saved progress, tracks, controls, the tilt trial, question blocks, safety | WP27 |
 | 23-dragging-in-play.md | Moving objects while a film plays, by mouse, touch and keyboard | WP7g |
+| 24-tracks.md | Tracks for trains, rides and cameras | WP27a, WP27t, WP27x |
 
 ## 8. Where the owner is needed
 

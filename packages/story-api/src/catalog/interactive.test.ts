@@ -1,20 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRIES } from './entries.ts';
 import { EVENTS } from './events.ts';
-import { VIEWER_EVENTS, VIEWER_QUESTIONS, isViewerEvent, isViewerQuestion } from './interactive.ts';
+import {
+  VIEWER_EVENTS,
+  VIEWER_QUESTIONS,
+  holdsNoBlocks,
+  isViewerEvent,
+  isViewerQuestion,
+} from './interactive.ts';
 
 describe('the interactive blocks (decision 0097)', () => {
-  it('are the click and key events, as the decision names them', () => {
+  it('are the click and key events, and the two for moving things (spec 23)', () => {
     expect([...VIEWER_EVENTS].sort()).toEqual([
       'arrowKeyPress',
       'clickOnObject',
       'clickOnScreen',
+      'droppedOn',
       'keyPress',
+      'letViewerMove',
       'moveWithArrowKeys',
       'numberKeyPress',
     ]);
     for (const e of EVENTS)
-      expect(isViewerEvent(e.name), e.name).toBe(e.from === 'click' || e.from === 'key');
+      expect(isViewerEvent(e.name), e.name).toBe(
+        ['click', 'key', 'drag', 'dropped'].includes(e.from),
+      );
+  });
+
+  it('are two that hold no blocks, as they do what they say by themselves', () => {
+    expect(EVENTS.map((e) => e.name).filter(holdsNoBlocks)).toEqual([
+      'moveWithArrowKeys',
+      'letViewerMove',
+    ]);
+    // One that hands over nothing has nothing to hand to a block, but the reverse isn't so.
+    for (const e of EVENTS) if (e.alone) expect(e.gives, e.name).toEqual([]);
+    expect(holdsNoBlocks('constructor')).toBe(false);
   });
 
   it('are the four questions, each a function in the catalogue, and nothing else there', () => {
