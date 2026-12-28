@@ -4,7 +4,7 @@
  * library that does it works in them and stops in the released app (see `ndarray.ts`).
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 /** `Function(…)`, `new Function(…)` and `eval(…)`, but not `x.eval(…)` or `isFunction(…)`. */
 const FROM_TEXT = /(?<![\w$.])(?:Function|eval)\s*\(/;
@@ -16,12 +16,11 @@ const BABYLON_NATIVE = /Function\(\w+\)\.apply\(null\)/g;
 export const makesCodeFromText = (code: string): boolean =>
   FROM_TEXT.test(code.replace(BABYLON_NATIVE, ''));
 
-/** The built files that do, by their paths in `assets/`. */
+/** The built files that do, wherever they are in the build: the page's, its workers' and beside it. */
 export function filesFromText(dist: string): string[] {
-  const assets = join(dist, 'assets');
-  return readdirSync(assets, { recursive: true, encoding: 'utf8' })
-    .filter((name) => /\.m?js$/.test(name))
-    .filter((name) => makesCodeFromText(readFileSync(join(assets, name), 'utf8')))
-    .map((name) => relative(assets, join(assets, name)))
+  return readdirSync(dist, { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.[cm]?js$/.test(name))
+    .filter((name) => makesCodeFromText(readFileSync(join(dist, name), 'utf8')))
+    .map((name) => name.replaceAll('\\', '/'))
     .sort();
 }

@@ -27,6 +27,12 @@ const kindOf = (data: Numbers): string =>
     ? 'uint8_clamped'
     : data.constructor.name.replace(/Array$/, '').toLowerCase();
 
+function unwritten(name: string): never {
+  throw new Error(
+    `StoryStage’s own ndarray has no “${name}”. Add it in apps/studio/build/ndarray.ts.`,
+  );
+}
+
 export class View {
   readonly data: Numbers;
   readonly shape: readonly number[];
@@ -84,6 +90,26 @@ export class View {
       kept.map((d) => this.stride[d]!),
       this.stride.reduce((sum, s, d) => (fixed(d) ? sum + at[d]! * s : sum), this.offset),
     );
+  }
+
+  /** The rest of `ndarray`'s own, which nothing we ship uses: each says so if that changes. */
+  get size(): never {
+    return unwritten('size');
+  }
+  get order(): never {
+    return unwritten('order');
+  }
+  index(): never {
+    return unwritten('index');
+  }
+  hi(): never {
+    return unwritten('hi');
+  }
+  lo(): never {
+    return unwritten('lo');
+  }
+  step(): never {
+    return unwritten('step');
   }
 }
 

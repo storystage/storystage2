@@ -1,6 +1,8 @@
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ndarray from './ndarray.ts';
-import { assign, assigns } from './ndarray-ops.ts';
+import ops, { assign, assigns } from './ndarray-ops.ts';
 import { makesCodeFromText } from './no-eval.ts';
 
 describe('the build’s own ndarray and ndarray-ops', () => {
@@ -39,6 +41,89 @@ describe('the build’s own ndarray and ndarray-ops', () => {
     const data = new Uint8Array(8);
     assigns(ndarray(data, [2], [4], 3), 255);
     expect([...data]).toEqual([0, 0, 0, 255, 0, 0, 0, 255]);
+  });
+});
+
+describe('the same as the libraries they stand in for', () => {
+  // The real ones, as glTF Transform finds them. Node has no security policy, so they run here.
+  const from = (file: string, name: string) => createRequire(file).resolve(name);
+  const backstage = join(import.meta.dirname, '../../../packages/backstage/package.json');
+  const pixels = from(from(backstage, '@gltf-transform/functions'), 'ndarray-pixels');
+  const load = (name: string): unknown => createRequire(pixels)(name);
+  const real = {
+    ndarray: load('ndarray') as typeof ndarray,
+    ops: load('ndarray-ops') as { assign: typeof assign; assigns: typeof assigns },
+  };
+  const ours = { ndarray, ops };
+
+  /** A picture's bytes: every value differs from its neighbours, see-through parts included. */
+  const picture = (width: number, height: number, channels: number) =>
+    Uint8Array.from({ length: width * height * channels }, (_, i) =>
+      i % channels === 3 ? (i * 37) % 256 : (i * 7 + (i >> 5)) % 256,
+    );
+
+  /**
+   * What `ndarray-pixels` does with them, both ways: a picture's bytes to a view, on its side or
+   * not, and back to four bytes a pixel, with a picture of three made solid.
+   */
+  function there(
+    lib: typeof real,
+    [w, h, channels]: readonly [number, number, number],
+    turned: boolean,
+  ) {
+    const bytes = picture(w, h, channels);
+    let view = lib.ndarray(bytes, [w, h, channels], [channels, w * channels, 1], 0);
+    if (turned) {
+      const packed = lib.ndarray(new Uint8Array(bytes.length), [h, w, channels]);
+      lib.ops.assign(packed, view.transpose(1, 0));
+      view = packed.transpose(1, 0);
+    }
+    const out = new Uint8ClampedArray(w * h * 4);
+    const four = lib.ndarray(out, [w, h, channels], [4, 4 * w, 1], 0);
+    lib.ops.assign(four, view);
+    if (channels === 3) lib.ops.assigns(lib.ndarray(out, [w * h], [4], 3), 255);
+    const column = view.pick(w - 1);
+    return {
+      out: [...out],
+      kinds: [view.dtype, four.dtype],
+      shape: [...column.shape],
+      last: column.get(h - 1, channels - 1),
+    };
+  }
+
+  it.each([
+    [1, 1, 4],
+    [7, 3, 4],
+    [16, 16, 4],
+    [5, 9, 3],
+    [64, 33, 3],
+  ] as const)('gives the same pixels for %i by %i with %i colours', (...size) => {
+    for (const turned of [false, true])
+      expect(there(ours as unknown as typeof real, size, turned)).toEqual(
+        there(real, size, turned),
+      );
+  });
+
+  it('packs, reads and writes as the real one does', () => {
+    for (const shape of [[4], [2, 3], [3, 2, 4]]) {
+      const n = shape.reduce((a, b) => a * b, 1);
+      const [a, b] = [ndarray(new Uint8Array(n), shape), real.ndarray(new Uint8Array(n), shape)];
+      expect([...a.stride]).toEqual([...b.stride]);
+      const at = shape.map((d) => d - 1);
+      expect(a.set(...at, 300)).toBe(b.set(...at, 300));
+      expect([...a.data]).toEqual([...b.data]);
+    }
+  });
+
+  it('says what’s missing if anything else is ever used', () => {
+    expect(() => (ops as unknown as { mulseq(): void }).mulseq()).toThrow(
+      'StoryStage’s own ndarray-ops has no “mulseq”.',
+    );
+    const view = ndarray(new Uint8Array(4), [2, 2]);
+    for (const name of ['hi', 'lo', 'step', 'index'] as const)
+      expect(() => view[name]()).toThrow(`has no “${name}”`);
+    for (const name of ['size', 'order'] as const)
+      expect(() => view[name]).toThrow(`has no “${name}”`);
   });
 });
 

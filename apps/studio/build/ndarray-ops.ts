@@ -30,4 +30,15 @@ export function assigns(out: View, value: number): void {
   });
 }
 
-export default { assign, assigns };
+/** As `ops.assign(…)`. Anything else of `ndarray-ops` says it isn't here, rather than `undefined`. */
+export default new Proxy(
+  { assign, assigns },
+  {
+    get(ours, name) {
+      if (name in ours) return ours[name as keyof typeof ours];
+      throw new Error(
+        `StoryStage’s own ndarray-ops has no “${String(name)}”. Add it in apps/studio/build/ndarray-ops.ts.`,
+      );
+    },
+  },
+);

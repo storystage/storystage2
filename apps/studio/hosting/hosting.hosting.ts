@@ -3,8 +3,10 @@
  * as `.htaccess`, served by a real Apache (the `browser` workflow). Bluehost serves it the same
  * way, so each rule in that file is checked here, then the page itself in Chromium.
  */
+import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { expect, test } from '@playwright/test';
+import { crc32, deflateSync } from 'node:zlib';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /** One request's status and headers, sent with a Host header of our choosing. */
 function head(path: string, host?: string) {
@@ -134,72 +136,201 @@ test('the AAC encoder starts in the page, under its security policy (11.5, 0094)
   expect(reply).toEqual({ success: true });
 });
 
-test('a model the class imports is checked, and shows on the stage (S4, 28 Dec 2026)', async ({
-  page,
-}) => {
-  // The browser tests run without the policy, which stopped both steps in the released app.
-  test.setTimeout(150_000);
-  const refused: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error' && /Content Security Policy/i.test(message.text()))
-      refused.push(message.text());
-  });
-  const { box, glbFromMesh } = await import('@storystage/sketches/testing');
-  const glb = await glbFromMesh(box([0, 0, 0], [1, 1, 1]));
+/**
+ * A film's and a class's own models, under the policy. The browser tests run without it, and in
+ * the released 0.1.3 it stopped every one of these (S4, 28 Dec 2026): the import worker made code
+ * from text, and the stage reads a model from the page's own memory, at a `blob:` address.
+ */
+test.describe('models that aren’t Backstage’s', () => {
+  /** Bigger than the import keeps, so it makes them smaller, and see-through in places. */
+  function bigPicture(width = 3000, height = 1500): Buffer {
+    const row = width * 4 + 1;
+    const raw = Buffer.alloc(row * height);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        raw.set([x >> 4, y >> 3, 120, (x >> 6) % 4 ? 255 : 90], y * row + 1 + x * 4);
+    const chunk = (type: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+      const out = Buffer.alloc(body.length + 8);
+      out.writeUInt32BE(data.length, 0);
+      body.copy(out, 4);
+      out.writeUInt32BE(crc32(body), body.length + 4);
+      return out;
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    header.set([8, 6, 0, 0, 0], 8);
+    return Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+  }
 
-  // A class of one pupil, where the browser version keeps it.
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/?example');
-  await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const classes = await root.getDirectoryHandle('classes', { create: true });
-    const file = await (
-      await classes.getFileHandle('class.json', { create: true })
-    ).createWritable();
-    await file.write(
-      JSON.stringify({ version: 1, pupils: [{ id: 'sam', name: 'Sam', picture: null }] }),
+  /** A device with a class of one pupil and nothing else on it, and what the policy refuses. */
+  async function device(browser: Browser) {
+    const context = await browser.newContext({
+      baseURL: test.info().project.use.baseURL,
+      viewport: { width: 1366, height: 768 },
+    });
+    const page = await context.newPage();
+    const refused: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && /Content Security Policy/i.test(message.text()))
+        refused.push(message.text());
+    });
+    // Without the system's file pickers, which a test can't drive, files are downloaded and chosen.
+    await page.addInitScript(() => {
+      delete (window as unknown as Record<string, unknown>).showSaveFilePicker;
+      delete (window as unknown as Record<string, unknown>).showOpenFilePicker;
+    });
+    await page.goto('/?example');
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const classes = await root.getDirectoryHandle('classes', { create: true });
+      const handle = await classes.getFileHandle('class.json', { create: true });
+      const file = await handle.createWritable();
+      const sam = { id: 'sam', name: 'Sam', picture: null };
+      await file.write(JSON.stringify({ version: 1, pupils: [sam] }));
+      await file.close();
+    });
+    await page.goto('/');
+    return { page, refused };
+  }
+
+  const classModels = async (page: Page) => {
+    await page.getByRole('button', { name: 'Settings' }).click();
+    return page.getByRole('region', { name: 'Class models' });
+  };
+  const filmMenu = async (page: Page, item: string) => {
+    await page.getByRole('button', { name: /^Film:/ }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+  };
+  /** The file a button downloads. */
+  async function downloaded(page: Page, press: () => Promise<void>) {
+    const [download] = await Promise.all([page.waitForEvent('download'), press()]);
+    return { name: download.suggestedFilename(), buffer: readFileSync(await download.path()) };
+  }
+  /** Goes to the Production stage; the stage has read a model of the film's own by the end. */
+  async function onStage(page: Page, add?: () => Promise<void>) {
+    const read = page.waitForRequest((r) => r.url().startsWith('blob:'), { timeout: 60_000 });
+    await page.getByRole('tab', { name: /Production stage/ }).click();
+    await add?.();
+    expect((await (await read).response())?.ok()).toBe(true);
+    await expect(page.getByText(/shown as outlines/)).toHaveCount(0);
+  }
+
+  test('one is imported and shown, and travels in a film and in a model pack', async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const { box, glbFromMesh } = await import('@storystage/sketches/testing');
+    const crate = await glbFromMesh(box([-0.5, 0, -0.5], [0.5, 1, 0.5]), bigPicture());
+
+    const first = await device(browser);
+    const models = await classModels(first.page);
+    await models.getByRole('button', { name: 'Import a model…' }).click();
+    const dialog = first.page.getByRole('dialog', { name: 'Import a model' });
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: 'wooden_crate.glb',
+      mimeType: 'model/gltf-binary',
+      buffer: Buffer.from(crate),
+    });
+    await dialog.getByText('A prop', { exact: true }).click();
+    await dialog.getByText('Made it myself', { exact: true }).click();
+    await dialog.getByRole('button', { name: 'Check model' }).click();
+    await expect(dialog.getByRole('heading', { name: 'What Backstage did' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await dialog.getByRole('button', { name: 'Add to class models' }).click();
+    await expect(models.getByText('Wooden crate', { exact: true })).toBeVisible();
+    const pack = await downloaded(first.page, () =>
+      models.getByRole('button', { name: 'Save models…' }).click(),
     );
-    await file.close();
-  });
-  await page.goto('/');
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const models = page.getByRole('region', { name: 'Class models' });
-  await models.getByRole('button', { name: 'Import a model…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Import a model' });
-  await dialog.locator('input[type="file"]').setInputFiles({
-    name: 'wooden_crate.glb',
-    mimeType: 'model/gltf-binary',
-    buffer: Buffer.from(glb),
-  });
-  await dialog.getByText('A prop', { exact: true }).click();
-  await dialog.getByText('Made it myself', { exact: true }).click();
-  await dialog.getByRole('button', { name: 'Check model' }).click();
-  await expect(dialog.getByRole('heading', { name: 'What Backstage did' })).toBeVisible({
-    timeout: 60_000,
-  });
-  await dialog.getByRole('button', { name: 'Add to class models' }).click();
-  await expect(models.getByText('Wooden crate', { exact: true })).toBeVisible();
+    await first.page.getByRole('button', { name: 'Back to the names' }).click();
+    await first.page.getByRole('row', { name: 'Sam' }).click();
+    for (const name of ['Title', 'Logline', 'Synopsis'])
+      await first.page.getByRole('textbox', { name, exact: true }).fill('The lost crate');
+    await first.page.getByRole('button', { name: 'Add a scene' }).click();
+    await onStage(first.page, async () => {
+      await first.page.getByRole('button', { name: 'Props', exact: true }).click();
+      await first.page.getByRole('searchbox', { name: 'Search Backstage' }).fill('wooden crate');
+      await first.page.getByRole('button', { name: 'Add Wooden crate to the scene' }).click();
+      const objects = first.page.getByRole('listbox', { name: 'Objects in this scene' });
+      await expect(objects.getByRole('option', { name: /^woodenCrate/ })).toBeVisible();
+    });
+    const film = await downloaded(first.page, () => filmMenu(first.page, 'Save a copy…'));
+    expect(first.refused).toEqual([]);
+    await first.page.context().close();
 
-  await page.getByRole('button', { name: 'Back to the names' }).click();
-  await page.getByRole('row', { name: 'Sam' }).click();
-  for (const name of ['Title', 'Logline', 'Synopsis'])
-    await page.getByRole('textbox', { name, exact: true }).fill('The lost crate');
-  await page.getByRole('button', { name: 'Add a scene' }).click();
-  await page.getByRole('tab', { name: /Production stage/ }).click();
-  await page.getByRole('button', { name: 'Props', exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Search Backstage' }).fill('wooden crate');
-  // The stage reads the model from the page's own memory, at a `blob:` address.
-  const read = page.waitForRequest((r) => r.url().startsWith('blob:'), { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Add Wooden crate to the scene' }).click();
-  await expect(
-    page
-      .getByRole('listbox', { name: 'Objects in this scene' })
-      .getByRole('option', { name: /^woodenCrate/ }),
-  ).toBeVisible();
-  const reply = await (await read).response();
-  expect(refused).toEqual([]);
-  expect(reply?.ok()).toBe(true);
+    // On another device, whose class hasn't got the model: the film brings its own.
+    const second = await device(browser);
+    await second.page.getByRole('row', { name: 'Sam' }).click();
+    const [chooser] = await Promise.all([
+      second.page.waitForEvent('filechooser'),
+      filmMenu(second.page, 'Open a copy…'),
+    ]);
+    await chooser.setFiles({ ...film, mimeType: 'application/octet-stream' });
+    await expect(second.page.getByRole('button', { name: /^Film: The lost crate/ })).toBeVisible();
+    await onStage(second.page);
+    expect(second.refused).toEqual([]);
+    await second.page.context().close();
+
+    // And on a third, the class gets the model from the pack.
+    const third = await device(browser);
+    const there = await classModels(third.page);
+    await there
+      .getByLabel('A file of class models to open')
+      .setInputFiles({ ...pack, mimeType: 'application/octet-stream' });
+    await expect(there.getByText('Added 1 model to the class.')).toBeVisible({ timeout: 60_000 });
+    await expect(there.getByText('Wooden crate', { exact: true })).toBeVisible();
+    expect(third.refused).toEqual([]);
+    await third.page.context().close();
+  });
+
+  test('an Alice world brings its own, their pictures made smaller', async ({ browser }) => {
+    test.setTimeout(180_000);
+    const { aliceModel, aliceModelEntries } = await import('@storystage/backstage-import/testing');
+    const { modelClass, playerArchive, resourceClass } =
+      await import('@storystage/a3p-import/testing-a3w');
+    const model = await aliceModel({ name: 'Crate', parentClass: 'Prop', png: bigPicture() });
+    const world = playerArchive({
+      scene: {
+        fields: '  Crate u_crate <- new Crate(resource: CrateResource.DEFAULT);',
+        setUp: '    this.u_crate.setVehicle(vehicle: this);',
+      },
+      classes: {
+        Prop: modelClass('Prop', 'SProp'),
+        Crate: modelClass('Crate', 'Prop'),
+        CrateResource: resourceClass('Crate', 'Prop'),
+      },
+      entries: aliceModelEntries([model]),
+    });
+
+    const { page, refused } = await device(browser);
+    await page.getByRole('row', { name: 'Sam' }).click();
+    await filmMenu(page, 'Open an Alice world…');
+    await page.getByLabel('An Alice world to open').setInputFiles({
+      name: 'crate.a3w',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(world),
+    });
+    // The only model in it isn't from Alice's gallery, so the film asks about it before it opens.
+    const asks = page.getByRole('dialog', { name: 'Where did this come from?' });
+    await asks.getByText('Made it myself').click({ timeout: 60_000 });
+    await asks.getByRole('button', { name: 'Open the film' }).click();
+    const report = page.getByRole('dialog', { name: 'From Alice: crate' });
+    await expect(report.getByRole('region', { name: 'Models that came across (1)' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await report.getByRole('button', { name: 'Start working' }).click();
+    await onStage(page);
+    expect(refused).toEqual([]);
+    await page.context().close();
+  });
 });
 
 test('the files Vite names by their content are kept for a year', async ({ request }) => {

@@ -63,7 +63,7 @@ The studio runs in a webview that we **assume can be compromised** (spec 15 §2.
 | File | What to look at |
 |---|---|
 | `build.rs`, `capabilities/default.json` | Every command is listed, so each needs a permission. **Spec 15's W6 says "the Prompter's commands go to the Prompter's window only", but the app has one window, `main`, and it holds every permission.** Either the spec should say so, or the Prompter should move to a window of its own. Which do you recommend? |
-| `tauri.conf.json` | The content security policy: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src` limited to the app and IPC, no remote content. DevTools are off in release. The leak scan's own config turns on a debugging port, and CI checks the shipped config has none. |
+| `tauri.conf.json` | The content security policy: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src` limited to the app, IPC and what the page itself holds in memory (`blob:`), no remote content. DevTools are off in release. The leak scan's own config turns on a debugging port, and CI checks the shipped config has none. |
 
 ## 7. What's not covered here
 
