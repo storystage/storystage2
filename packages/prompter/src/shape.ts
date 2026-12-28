@@ -4,15 +4,17 @@
  *
  * A step's blocks are a chain: the containers it needs, outermost first, then its own block. A
  * step that starts a group of steps that run together has a do together; one that repeats on its
- * own has a count; a repeat step (6.8) is only its count. Each goes first inside the one before,
+ * own has a count; a repeat step (6.8) is only its count; an `if`, or an `otherwise` with a question,
+ * is one if block, and a plain `otherwise` has none (6.13). Each goes first inside the one before,
  * and the first goes where the step's container leaves room: straight after the step before it
  * there, or first in it.
  */
+import { asks, isDecision, partAbove } from './decisions.ts';
 import type { PlanStep } from './plans.ts';
 import { heldBy } from './repeats.ts';
 
 /** A block a step is made of, in the order it's built. */
-export type Link = 'doTogether' | 'count' | 'block';
+export type Link = 'doTogether' | 'count' | 'if' | 'block';
 
 /** What holds a step's first block. */
 export type Holder =
@@ -21,10 +23,12 @@ export type Holder =
   | { readonly kind: 'event'; readonly of: number }
   /** A repeat step's count, by its index. */
   | { readonly kind: 'repeat'; readonly of: number }
+  /** What an if block does for the answer yes, or for no, by the index of the step whose block it is. */
+  | { readonly kind: 'then' | 'else'; readonly of: number }
   /** The do together a group's first step built, by that step's index. */
   | { readonly kind: 'group'; readonly of: number };
 
-const builds = (step: PlanStep) => step.kind === 'do' || step.kind === 'repeat';
+const builds = (step: PlanStep) => step.kind === 'do' || step.kind === 'repeat' || asks(step);
 
 /** The index of the step that starts the group step `i` runs together in (6.4). */
 export function groupOf(steps: readonly PlanStep[], i: number): number {
@@ -59,6 +63,7 @@ export function chainOf(steps: readonly PlanStep[], i: number): Link[] {
   const step = steps[i]!;
   if (step.kind === 'repeat')
     return [...(startsGroup(steps, i) ? (['doTogether'] as const) : []), 'count'];
+  if (asks(step)) return ['if'];
   if (step.kind !== 'do') return [];
   return [
     ...(startsGroup(steps, i) ? (['doTogether'] as const) : []),
@@ -80,7 +85,16 @@ export function holderOf(steps: readonly PlanStep[], i: number): Holder {
     if (start !== i) return { kind: 'group', of: start };
   }
   const held = heldBy(steps)[i];
-  if (held !== null && held !== undefined) return { kind: 'repeat', of: held };
+  if (held !== null && held !== undefined) {
+    const holder = steps[held]!;
+    if (!isDecision(holder)) return { kind: 'repeat', of: held };
+    // A plain otherwise has no block: its steps go in the else of the question above it.
+    return asks(holder)
+      ? { kind: 'then', of: held }
+      : { kind: 'else', of: partAbove(steps, held) ?? held };
+  }
+  const above = partAbove(steps, i);
+  if (above !== null) return { kind: 'else', of: above };
   const event = eventOf(steps, i);
   return event < 0 ? { kind: 'script' } : { kind: 'event', of: event };
 }

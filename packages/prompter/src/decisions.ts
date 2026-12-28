@@ -42,6 +42,14 @@ export function headOf(steps: readonly PlanStep[], i: number): number | null {
   return null;
 }
 
+/** The part of a chain just above the `otherwise` at `i`, by index, or null for one in no chain. */
+export function partAbove(steps: readonly PlanStep[], i: number): number | null {
+  const head = headOf(steps, i);
+  if (head === null) return null;
+  const parts = partsFrom(steps, head);
+  return parts[parts.indexOf(i) - 1] ?? null;
+}
+
 /** How many of the steps after `i` move with it: all a repeat holds, or the rest of an `if`'s chain. */
 export function carriedBy(steps: readonly PlanStep[], i: number): number {
   const step = steps[i];
