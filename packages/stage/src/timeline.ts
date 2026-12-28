@@ -167,7 +167,7 @@ export function standInBox(size?: Vec3): Box {
   if (!size) return STAND_IN_BOX;
   const fits = (n: number) => Number.isFinite(n) && n > 0 && n <= 1000;
   if (!fits(size.x) || !fits(size.y) || !fits(size.z))
-    throw bad("A stand-in's size is more than 0 and at most 1,000 metres each way.");
+    throw bad('A stand-in’s size is more than 0 and at most 1,000 metres each way.');
   return { min: v(-size.x / 2, 0, -size.z / 2), max: v(size.x / 2, size.y, size.z / 2) };
 }
 
@@ -362,7 +362,7 @@ const unknown = (id: ObjectId) =>
 const bad = (message: string) => new StageError('bad_argument', message);
 const badPaint = (paint: string) => bad(`There is no paint called ${paint}.`);
 /** For what the contract has and this stage doesn't do yet. */
-const notYet = (what: string) => bad(`The stage can't do ${what} yet.`);
+const notYet = (what: string) => bad(`The stage can’t do ${what} yet.`);
 
 /** Where an object is in the scene: its own pose, carried by its vehicles. */
 function scenePose(state: SceneState, id: ObjectId): Pose {
@@ -1917,7 +1917,7 @@ export class Timeline {
     const exists = (id: ObjectId) => {
       this.require(this.start, id);
     };
-    if (!(c.seq < OWN_SEQ)) throw bad("That number is kept for the stage's own moves.");
+    if (!(c.seq < OWN_SEQ)) throw bad('That number is kept for the stage’s own moves.');
     const inSpace = (space: Space) => {
       if (typeof space === 'object') this.checkTarget(space.asSeenBy);
     };
@@ -1925,9 +1925,9 @@ export class Timeline {
     // Anything can play a sound, the scene too, as in Alice (`playAudio` is on `SThing`).
     const sceneToo = c.kind === 'sound' && c.object === SCENE;
     if (!sceneToo && (isSky ? c.object !== SCENE : c.object === SCENE))
-      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can't do that.`);
+      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can’t do that.`);
     if (!isSky && !sceneToo) exists(c.object);
-    if (c.kind === 'effect' && c.object === CAMERA) throw bad("The camera can't do that.");
+    if (c.kind === 'effect' && c.object === CAMERA) throw bad('The camera can’t do that.');
     if (c.kind === 'lens' && c.object !== CAMERA) throw bad('Only the camera has a lens.');
     if (CAMERA_KINDS.includes(c.kind) && c.object !== CAMERA)
       throw bad('Only the camera can do that.');
@@ -1943,7 +1943,7 @@ export class Timeline {
     };
     const path = (pathStyle: string | undefined) => {
       if (pathStyle !== undefined && pathStyle !== 'beeLine' && pathStyle !== 'smooth')
-        throw bad(`There's no path called ${pathStyle}.`);
+        throw bad(`There’s no path called ${pathStyle}.`);
     };
     const colour = (paint: string) => {
       if (!paintColour(paint)) throw badPaint(paint);
@@ -1952,7 +1952,7 @@ export class Timeline {
       if (this.classes.get(c.object) !== cls) throw bad(`Only ${what} has that.`);
     };
     if (isAction(c)) {
-      if (c.object === CAMERA) throw bad("The camera can't do that.");
+      if (c.object === CAMERA) throw bad('The camera can’t do that.');
       switch (c.kind) {
         case 'walk':
           if (typeof c.to !== 'object' || !('edge' in c.to)) this.checkTarget(c.to);
@@ -1966,7 +1966,7 @@ export class Timeline {
         case 'pickUp':
         case 'putDown':
           exists(c.target);
-          if (c.target === c.object || c.target === CAMERA) throw bad("It can't hold that.");
+          if (c.target === c.object || c.target === CAMERA) throw bad('It can’t hold that.');
           break;
         case 'clip':
           // The shared clips are humanoid ones; anything else plays only its own.
@@ -2032,7 +2032,7 @@ export class Timeline {
         break;
       case 'pose':
         if (!['straight', 'wingsSpread', 'wingsFolded'].includes(c.pose))
-          throw bad(`There's no pose called ${c.pose}.`);
+          throw bad(`There’s no pose called ${c.pose}.`);
         break;
       case 'opacity':
         if (!(c.to >= 0 && c.to <= 1)) throw bad('Opacity goes from 0 to 1.');
@@ -2040,7 +2040,7 @@ export class Timeline {
       case 'vehicle':
         if (c.vehicle !== null) {
           exists(c.vehicle);
-          if (c.vehicle === c.object) throw bad(`${c.object} can't ride on itself.`);
+          if (c.vehicle === c.object) throw bad(`${c.object} can’t ride on itself.`);
         }
         break;
       case 'shot': {
@@ -2079,9 +2079,9 @@ export class Timeline {
         if (!(c.to >= 0 && c.to <= 1)) throw bad('A fade goes from 0 to 1.');
         break;
       case 'effect':
-        if (!EFFECTS.includes(c.effect)) throw bad(`There's no effect called ${c.effect}.`);
+        if (!EFFECTS.includes(c.effect)) throw bad(`There’s no effect called ${c.effect}.`);
         if (c.joint !== undefined) this.checkTarget({ object: c.object, joint: c.joint });
-        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad("An effect's size is above 0.");
+        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad('An effect’s size is above 0.');
         if (c.colour !== undefined) colour(c.colour);
         break;
       case 'lamp':
@@ -2089,16 +2089,16 @@ export class Timeline {
         checkLamp(c);
         break;
       case 'weather':
-        if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
+        if (!WEATHERS.includes(c.weather)) throw bad(`There’s no weather called ${c.weather}.`);
         if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
         break;
       case 'focus':
         if (c.target !== null) this.checkTarget(c.target);
-        if (c.target === CAMERA) throw bad("The camera can't focus on itself.");
+        if (c.target === CAMERA) throw bad('The camera can’t focus on itself.');
         if (!(c.blur >= 0 && c.blur <= 1)) throw bad('A blur goes from 0 to 1.');
         break;
       case 'colourLook':
-        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There's no colour look called ${c.look}.`);
+        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There’s no colour look called ${c.look}.`);
         break;
       case 'darkCorners':
       case 'sunFlare':
@@ -2120,7 +2120,7 @@ type SceneLooks = Sky & {
   readonly sunFlare: number;
 } & Looks;
 
-const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
+const notLight = (object: ObjectId) => bad(`${object} isn’t a light.`);
 
 /** The area with everything in the way, and a room's walls, `extra` metres nearer. */
 function roomier(area: NavigationArea, extra: number): NavigationArea {
@@ -2235,7 +2235,7 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
 function poseTurn(q: Quat): Quat {
   const n = Math.hypot(q.x, q.y, q.z, q.w);
   if (![q.x, q.y, q.z, q.w].every(Number.isFinite) || !(Math.abs(n - 1) <= 1e-3))
-    throw bad("A joint's turn must be a unit quaternion.");
+    throw bad('A joint’s turn must be a unit quaternion.');
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
 }
 
@@ -2300,7 +2300,7 @@ function startingState(
     const light = given ? lampOf(given, o?.light) : null;
     const vehicle = o?.vehicle ?? null;
     if (vehicle !== null) {
-      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn't in the scene.`);
+      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn’t in the scene.`);
       for (let ride: ObjectId | null = vehicle; ride !== null; ride = vehicles.get(ride) ?? null)
         if (ride === id) throw bad(`${id} ends up riding on itself.`);
     }
