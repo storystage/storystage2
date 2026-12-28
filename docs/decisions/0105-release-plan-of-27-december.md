@@ -31,8 +31,13 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 9. **Chance in games is "New each time"** (the owner, on S6's card the same day): an interactive film gets new chances each time it's played from the beginning, in the Screening room or the Player. Rehearse, the automatic check, exports and linear films stay the same every time. Spec 22 will say how.
 10. **In the bigger release, three things change in every film, those already made included** (the owner, on S1’s cards the same day): a bird up in the air beats its wings on every move block (issue [1485](https://github.com/storystage/storystage2/issues/1485)); “place” no longer puts things into each other; and a block aimed at a head or a hand goes to where it really is, raised arms and seated people included (issue [1488](https://github.com/storystage/storystage2/issues/1488)). A film says so once, as it opens.
 
+11. **Nothing goes out between 0.1.3 and the bigger release, and the bigger release waits for games** (the owner, 28 December 2026: "Wait for the bigger release which I hope we can do in next few days", then "Wait for games", when S1 asked whether to release sooner and add games next). So points 4, 5 and 10 and everything in the table's second row go out together. A fault in 0.1.3 still gets a quick mend, from a branch off ae34c946.
+12. **Windows, if Microsoft's company check isn't finished by then:** unsigned again, on the same day as the browser version (the owner, 28 December 2026).
+13. **More that changes in every film** (the owner, 28 December 2026): people sit on top of a seat, not in it (issue [1520](https://github.com/storystage/storystage2/issues/1520)), and somebody holding something reaches with their free hand. "Walk to" somebody lying down stays as it is.
+
 ## What follows
 
+- **No class film or starter goes from main to schools or the website before the release** (28 December 2026). Since #1536, main saves films as format 1.21.0, and 0.1.2 and 0.1.3 would open them only to look at.
 - **0.1.2 came out on 27 December 2026** (commit 3e3deab7): the browser version that evening, and Windows, offered to everyone from 21:35 UTC. So games code may be merged (point 1). Google Play’s test copy waits for the owner’s yes.
 
 - **The first update can't be undone by going back to 0.1.1.** It raises the file format (1.20.0, for markers), and 0.1.1 opens such a film to look at only, or not at all once a block uses a marker. A fault in it means a quick 0.1.3. For the same reason, the web app and the Windows app change on the same day.

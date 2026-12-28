@@ -46,7 +46,25 @@ describe('manifestForStores', () => {
     const out = manifestForStores(MANIFEST);
     expect(out.indexOf('RECORD_AUDIO')).toBeGreaterThan(out.indexOf('INTERNET'));
     expect(out.indexOf('<supports-screens')).toBeLessThan(out.indexOf('<application'));
-    expect(out.replace(/ {4}<!-- Made by[\s\S]*?xlargeScreens="true" \/>\n/, '')).toBe(MANIFEST);
+    const rest = out
+      .replace(/ {4}<!-- Made by[\s\S]*?xlargeScreens="true" \/>\n/, '')
+      .replace(/ {8}<!-- No emoji font[\s\S]*?<\/provider>\n/, '');
+    expect(rest).toBe(MANIFEST);
+  });
+
+  test("takes out only emoji2's start-up entry, inside <application>", () => {
+    const out = manifestForStores(MANIFEST);
+    const provider = /<provider[^>]*androidx\.startup\.InitializationProvider[\s\S]*?<\/provider>/;
+    const [found] = out.match(provider);
+    // The provider itself is merged, not removed: AndroidX's lifecycle library starts through it.
+    expect(found).toContain('android:authorities="${applicationId}.androidx-startup"');
+    expect(found.split('<meta-data')[0]).toContain('tools:node="merge"');
+    expect(found.match(/tools:node="remove"/g)).toHaveLength(1);
+    expect(found).toMatch(
+      /android:name="androidx\.emoji2\.text\.EmojiCompatInitializer"\s+tools:node="remove"/,
+    );
+    expect(out.indexOf(found)).toBeGreaterThan(out.indexOf('<application'));
+    expect(out.indexOf(found)).toBeLessThan(out.indexOf('</application>'));
   });
 
   test('running it again changes nothing', () => {
@@ -65,6 +83,12 @@ describe('manifestForStores', () => {
     expect(() => manifestForStores(withMic)).toThrow(/already/);
     const withScreens = MANIFEST.replace('<application', '<supports-screens />\n    <application');
     expect(() => manifestForStores(withScreens)).toThrow(/already/);
+    expect(() => manifestForStores(MANIFEST.replace('</application>', ''))).toThrow(/application/);
+    const withStartup = MANIFEST.replace(
+      '    </application>',
+      '        <provider android:name="androidx.startup.InitializationProvider" />\n    </application>',
+    );
+    expect(() => manifestForStores(withStartup)).toThrow(/application/);
   });
 });
 

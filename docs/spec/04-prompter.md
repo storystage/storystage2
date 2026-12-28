@@ -261,7 +261,7 @@ The definitions are in `packages/prompter/src/tools.ts`, and the tables below de
 
 Tool schemas are fixed for a release, so they use plain strings where StoryStage 1 used enums built from catalogs. The catalogs are in the system prompt; the client checks each value and answers `unknown_object` or `unknown_method`. The two enums that are fixed for a release come from their sources: control blocks from the AST's `STATEMENT_KINDS`, and events from the Story API's `EVENTS`.
 
-**A block nothing runs yet** (`isBuilt` false in spec 02) is left out of the catalog, as the editors leave it out, and refused if Claude names it anyway: a plan's step is refused before the plan is shown, and an edit tool answers `unknown_method`. Only the four questions to the viewer (get…FromUser, decision 0100) are unbuilt now, and their reason is "StoryStage can't ask the viewer a question during a film yet, so that block isn't offered. Ask the learner now, or, in an interactive film, use a click or a key." (`unbuilt` in `plans.ts`). Once they're built (WP27.6), `isBuilt` turns true for them, so a linear film must then refuse them as it does a click, with `isViewerQuestion` (`@storystage/story-api`) and `LINEAR_FILM`.
+**A block nothing runs yet** (`isBuilt` false in spec 02) is left out of the catalog, as the editors leave it out, and refused if Claude names it anyway: a plan's step is refused before the plan is shown, and an edit tool answers `unknown_method`. Only the four questions to the viewer (get…FromUser, decision 0100) are unbuilt now, and their reason is "StoryStage can’t ask the viewer a question during a film yet, so that block isn’t offered. Ask the learner now, or, in an interactive film, use a click or a key." (`unbuilt` in `plans.ts`). Once they're built (WP27.6), `isBuilt` turns true for them, so a linear film must then refuse them as it does a click, with `isViewerQuestion` (`@storystage/story-api`) and `LINEAR_FILM`.
 
 **Which tools are strict** (`STRICT_TOOLS`): the read and plan tools. The API compiles every strict tool's schema into one grammar, and refused all fifteen (there are fourteen since section 6.9 took `declare_procedure` away), and the change tools on their own, then eight, as too large; each change tool compiles alone, and so do the read and plan tools together (the owner's probe of 21 Nov 2026, `tools/fake-claude/src/eval/probe-grammar.ts`). The change tools are sent without `strict`, with the same schemas; nothing changes for them but where a malformed call is caught, which is the client's check before anything runs, as for every tool (section 1.6). Making them strict again needs fewer optional fields (each roughly doubles part of the grammar), so it waits for what the pilot shows of malformed calls.
 
@@ -523,7 +523,7 @@ The set-up wizard's pages and the system dialog are spec 05, section 1. The stud
 
 - **Opening the wizard with a key already stored** starts on 10d, so the adult can see the key works or remove it. Without one, it starts on 10a.
 - **Add key can't be pressed twice.** While the dialog is open and the key is being checked, the page says so, and a second press does nothing.
-- **A command that fails** (the native layer is missing or gives something unexpected) keeps the page where it is, with "That didn't work. Try again."
+- **A command that fails** (the native layer is missing or gives something unexpected) keeps the page where it is, with "That didn’t work. Try again."
 - The words for each outcome are `KEY_OUTCOME_WORDS`, exactly as spec 05, section 1.3 gives them. S5 shows them; it doesn't write its own.
 - **The usage meter** is `PrompterUsage` in `@storystage/host` (S8, spec 05 section 2.4), for the teacher's screen (S5). The wizard doesn't count anything.
 
@@ -689,7 +689,7 @@ Before a plan is shown, and again when the learner presses **Build these steps**
 
 - a step with a line, but with other words: "These words must match the script line: …";
 - in a frame, words without a line: "In a storyboard frame, words come from the script. Choose a script line for this step, or change the line in the script first.";
-- outside a frame, words that aren't the learner's: "Words in the film come from the script or the learner's own words. Ask the learner what they should be."
+- outside a frame, words that aren't the learner's: "Words in the film come from the script or the learner’s own words. Ask the learner what they should be."
 
 When the learner edits a plan, a step they added or changed is theirs, so its words are theirs too, as at Build. The build still holds every call's words (6.5), so this check comes first, and doesn't replace it.
 
@@ -828,7 +828,7 @@ A `repeat` step counts as a step towards the 50 a frame keeps, and Plan only's `
 - **Deleting:**
   - Deleting a `repeat` step keeps its steps, which are then no longer held.
   - Deleting a held step leaves the repeat one fewer.
-  - If that leaves it none, the `repeat` step goes too, with the words "The repeat had no steps left, so it's gone too."
+  - If that leaves it none, the `repeat` step goes too, with the words "The repeat had no steps left, so it’s gone too."
 
 **Tools and pins:** `propose_plan` and `revise_plan`'s step gains `holds` as a required field, since an optional one costs grammar. The kind enum comes from `PLAN_STEP_KINDS`. The plan tools are strict, so the owner's grammar probe (`tools/fake-claude/src/eval/probe-grammar.ts`) runs again before a live run.
 
@@ -840,7 +840,7 @@ A `repeat` step counts as a step towards the 50 a frame keeps, and Plan only's `
 - **Fixed 22 Nov, after the review of #629 and a regression from #626:**
   - **At the same time as a whole repeat:** for a step just after a repeat, "the step before" is the repeat, not its last held step. A `doTogether` named for either of them counts as the repeat's, and goes around its count.
   - **A move** that would put a step with its own `repeat` inside, or a `together` step first inside, is refused, in the plan check's own words.
-  - **A step left first inside** by a move or a delete, or by Repeat…, is no longer `together`, and the edit says so: "The first step inside a repeat can't happen at the same time as the step before it, so now it doesn't."
+  - **A step left first inside** by a move or a delete, or by Repeat…, is no longer `together`, and the edit says so: "The first step inside a repeat can’t happen at the same time as the step before it, so now it doesn’t."
   - **Repeat… on a step with its own `repeat`** hands it those times ("Repeat 3 times:", not 2), so the film runs the same.
   - **Cancel straight after Repeat…** puts the step back as it was.
   - **Steps inside** stops before a step with its own `repeat`, and Add a step never lands inside a repeat.
@@ -891,13 +891,13 @@ These are refused on the step, before the learner can build:
 | Problem | The step says |
 |---|---|
 | No procedure of that name | "The penguin has no waddle block." |
-| It's the scene's script | "When the scene starts can't be used as a block." |
-| It's a function | "waddle gives an answer, so a step can't use it." |
+| It's the scene's script | "When the scene starts can’t be used as a block." |
+| It's a function | "waddle gives an answer, so a step can’t use it." |
 | An input the Prompter can't fill | "waddle needs an input you can fill only in the Code editor." |
 | A value missing, or of the wrong type | "A waddle block needs a value for steps." |
 | A setting that isn't an input | "A waddle block has no speed setting." |
 | More than 20 inputs, or a name too long for a step (`PLAN_LIMITS`: 300 characters for the procedure's, 64 for an input's) | "waddle has too much to fit in a step, so add it in the Code editor." |
-| A target the procedure doesn't act on | "A soar block doesn't act on the owl." |
+| A target the procedure doesn't act on | "A soar block doesn’t act on the owl." |
 | Its procedure changed since the plan was shown | "The waddle block has changed since this plan was made. Change this step, or ask again." |
 | More than one text input, in a frame's plan | "waddle has more than one text input, so add it in the Code editor." |
 
@@ -1015,7 +1015,7 @@ A plan that puts an `add`, `change` or `stage` step after a when step isn't show
 
 When the build's last turn ends, every agreed step must have landed. If one hasn't, the build ends as a problem, not as built:
 
-- **The outcome** is `step_failed`, with `failedStep` the first step that didn't land, as for a step whose call failed (section 7). The panel says "The Prompter couldn't finish step 3 of the plan.", by the number it shows, and offers Undo this request (S5's review, 23 Nov).
+- **The outcome** is `step_failed`, with `failedStep` the first step that didn't land, as for a step whose call failed (section 7). The panel says "The Prompter couldn’t finish step 3 of the plan.", by the number it shows, and offers Undo this request (S5's review, 23 Nov).
 - **What did land stays,** in the request's one undo step, so Undo takes all of it back.
 - **What the panel announces** is S5's to review with this section: a problem in place of "built".
 
@@ -1087,7 +1087,7 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 - the object exists, and its model has joints: "The tree has no joints to move.";
 - its model's joint set has that joint: "The penguin has no joint called tail3." The set is the model's Backstage line's, or an imported model's own, which `production_data` now lists with the model;
 - a stand-in has no joints yet: "The penguin is a stand-in, so it has no joints yet. Choose its model first.";
-- the action is a `Joint`'s: "A joint can turn, but it can't move. Turn it, or have the whole penguin do it.";
+- the action is a `Joint`'s: "A joint can turn, but it can’t move. Turn it, or have the whole penguin do it.";
 - and at the build only, where every object has its model, a model whose joints can't be told: "I can't tell which joints the penguin has.".
 
 The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn't built as a turn of the whole penguin, or of another joint.
@@ -1107,10 +1107,10 @@ The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn
 
 - **As a target.** A step's `target`, or the setting that is its block's object, can be a marker where `takesMarker` says so: "The camera moves to marker1." An input of the learner's own block takes one only if its type is `Marker`.
 - **Refused before the learner sees the plan,** each in plain words on its step:
-    - a marker that does a step: "marker1 is a marker, so it only marks a place and can't do anything. Have someone else do this, or go to the marker or face it.";
+    - a marker that does a step: "marker1 is a marker, so it only marks a place and can’t do anything. Have someone else do this, or go to the marker or face it.";
     - a `change` step on one: "… The learner can move it in the scene view.";
-    - a block that takes no marker, such as `setVehicle`, or a list: "A setVehicle block can't use marker1, as a marker is only a place to go to or face.";
-    - an event about one: "A proximityEnter event can't be about marker1, …".
+    - a block that takes no marker, such as `setVehicle`, or a list: "A setVehicle block can’t use marker1, as a marker is only a place to go to or face.";
+    - an event about one: "A proximityEnter event can’t be about marker1, …".
 - **The build** is held to the plan as before, and the program check refuses the same things (`markerActs`, `noMarkerHere`).
 - **The step editor** never offers a marker as who does a step, and offers it as a block's object only where the block takes it.
 - **What the Prompter is told:** `<production_data>` gives each marker's id, position and turn, as it did. The system prompt says what a marker is for, and to use `moveAndOrientTo` to take the camera to one. It says to send a character with `walkTo` or `runTo`, as `moveTo` also lifts them to the marker's height, and a new marker is at the view's height (S4 saw this on the real stage, 26 Dec). `moveTo` is for when the learner wants them up there, such as an owl on a branch, as a bird, a bee or a fish keeps the height it started from with `walkTo` (S6, 27 Dec). It can't add, move, turn or rename one, so it tells the learner where to: the scene view, or Objects in this scene for **Rename** and **Put on the ground** (S5's part; the owner, 26 Dec 2026).
@@ -1211,7 +1211,7 @@ Nothing is built here until 27.6 is. Then:
     - **The format checks only `holds`:** on `repeat`, `if` and `otherwise`, at least 1 and within its own list; on every other kind, 0. The rest is the plan check's: where an `otherwise` may stand, what goes inside what, and `repeat` being 1 on the new kinds. So whatever shows a kept plan must show a stray `otherwise` without failing.
     - **It's part of format 1.21.0,** the one version for everything the next release adds (spec 03, section 1.2), so it and the film variables can be merged in either order. The migration changes nothing, but without the raise an older StoryStage would open the film to edit, drop the plan, and lose it on the next save. If B comes in a later release than A, B raises it again.
     - **Part C needs no raise:** it adds no kind, and a kept plan doesn't come back into the panel, is never ticked or changed there, and is never sent (6.6), so an older StoryStage only keeps its words.
-    - **The Prompter gets its own list of kinds first.** `tools.ts` offers Claude `PLAN_STEP_KINDS` as it stands, so the format's new kinds would reach the Prompter before the plan check and the build know them. With its own list, the format can go in early and nothing changes until S7's part is ready.
+    - **The Prompter gets its own list of kinds first.** `tools.ts` offers Claude `PLAN_STEP_KINDS` as it stands, so the format's new kinds would reach the Prompter before the plan check and the build know them. With its own list, the format can go in early and nothing changes until S7's part is ready. **Built 28 Dec 2026:** `OFFERED_STEP_KINDS` in `tools.ts`, and the Prompter's `PlanStep` is a step of one of those kinds, so a new kind in the format changes neither what Claude is sent nor whether the Prompter compiles.
 - **The plan's own words** for each new step are written by code (`stepWords`), from one set of words in the catalogue, which screen readers can use too. The questions about objects have theirs ("is facing the tree"). S6 adds the rest, and D checks them, as the menus show only symbols and code names:
     - each comparison ("is equal to", "is less than");
     - each question with the answer no ("If the penguin isn't facing the tree:");
@@ -1259,22 +1259,22 @@ Errors say what happened and what to do next, with no apologies (rule 9). The na
 | Situation | Code | Message in the panel | Action |
 |---|---|---|---|
 | Browser version, or the policy is off | `prompter_off` | Nothing: the panel isn't shown. | |
-| No key yet | `no_key` | "The Prompter isn't set up yet." | **Open set-up** |
-| 401, invalid or revoked key | `key_revoked` | "Your Claude key isn't working. Open set-up to check it." | **Open set-up** |
+| No key yet | `no_key` | "The Prompter isn’t set up yet." | **Open set-up** |
+| 401, invalid or revoked key | `key_revoked` | "Your Claude key isn’t working. Open set-up to check it." | **Open set-up** |
 | 402, no credit | `no_credit` | "Your Claude account has run out of credit. An adult can add more in the Claude Console." | Link text, not opened automatically |
 | 429, after the native layer's two retries | `rate_limited` | "The Prompter is busy. Carry on and try again shortly." With `retryAfterSeconds`: "Try again in N seconds." | **Try again** |
 | 5xx or 529 | `overloaded` | "Claude is having trouble right now. Try again in a minute." | **Try again** |
-| No network | `offline` | "You're offline, so the Prompter can't help right now. Everything else in StoryStage still works." | |
-| The day's limit, counted for each pupil (spec 05, section 3.3) | `cap_reached` | "You've used the Prompter's time for today. You can carry on without it." | |
+| No network | `offline` | "You’re offline, so the Prompter can’t help right now. Everything else in StoryStage still works." | |
+| The day's limit, counted for each pupil (spec 05, section 3.3) | `cap_reached` | "You’ve used the Prompter’s time for today. You can carry on without it." | |
 | The school lock stopped it | `refused_by_policy` | "Your school has turned this off." | |
-| The native layer refused the request | `refused_by_allowlist` | "The Prompter can't do that here. Restart StoryStage, and tell your teacher if this happens again." | |
+| The native layer refused the request | `refused_by_allowlist` | "The Prompter can’t do that here. Restart StoryStage, and tell your teacher if this happens again." | |
 | Stop pressed | `cancelled` | "Stopped." | **Undo this request**, if anything landed |
-| Anything else | `internal` | "The Prompter couldn't finish this step." | **Try again** |
-| `stop_reason: "refusal"` | | "The Prompter can't help with that one. Try a different idea." | |
-| `stop_reason: "max_tokens"` or `pause_turn` | | "The Prompter couldn't finish this step." plus the steps that did work | **Undo this request** |
-| The same step failed three times | | "The Prompter couldn't finish step 2 of the plan.", naming the plan step by the number the panel shows, or "The Prompter couldn't finish this step." for a call that names no step, plus the steps that did work | **Undo this request** |
+| Anything else | `internal` | "The Prompter couldn’t finish this step." | **Try again** |
+| `stop_reason: "refusal"` | | "The Prompter can’t help with that one. Try a different idea." | |
+| `stop_reason: "max_tokens"` or `pause_turn` | | "The Prompter couldn’t finish this step." plus the steps that did work | **Undo this request** |
+| The same step failed three times | | "The Prompter couldn’t finish step 2 of the plan.", naming the plan step by the number the panel shows, or "The Prompter couldn’t finish this step." for a call that names no step, plus the steps that did work | **Undo this request** |
 | 25 tool calls | | "The Prompter stopped after 25 steps. Ask again for the next part." | **Undo this request** |
-| An agreed step didn't land (section 6.10) | | "The Prompter couldn't finish step 3 of the plan." plus the steps that did work (S5's words, 23 Nov 2026) | **Undo this request** |
+| An agreed step didn't land (section 6.10) | | "The Prompter couldn’t finish step 3 of the plan." plus the steps that did work (S5's words, 23 Nov 2026) | **Undo this request** |
 
 `TransportErrorCode` has no code for a bad request (400). That means a bug in the client, and it's `internal`.
 
@@ -1343,7 +1343,7 @@ These don't block WP13a. Each is needed by WP13b or WP13c.
 |---|---|---|
 | Grouping edit operations into one undo step: done (`EditSession.begin`). Still wanted: a way to name the group when it closes, so a request's undo label can say all it changed ("Add cat and dog") rather than its first change | S2 (WP2.3, spec 01) | Section 1.7 |
 | The text view's node id form. Until then the Prompter's project data lists each block with its id beside the text view | S2 (WP2.5) | Section 2.2 |
-| The step editor on `stepActors` and `stepBlocks`, sending `target` with a change and clearing one the new block can't use | S5 | Section 6.9 |
+| The step editor on `stepActors` and `stepBlocks`, sending `target` with a change and clearing one the new block can’t use | S5 | Section 6.9 |
 | Final procedure, detail and event names; a metadata export | S6, S3 (WP4.1, WP4.2, spec 02) | Section 3, the catalog |
 | A `plan` field on `Frame` in `packages/production`: done, `Frame.plan` in format 1.6.0 (#517). The Prompter uses production's `PlanStep` and keeps steps within `PLAN_LIMITS` | S4 | Section 6.7 |
 | `FramePlan.done` in format 1.7.0, and `ProductionSession.keepPlans` to keep a frame's plan outside undo, agreed with S4 (20 Nov, #568): the step numbers ticked off in Plan only, from 1, ascending, each once, none past `agreed.length`. It may be empty. Only a Plan only plan has it, so a teacher can tell what the learner built from what code built | S4 | Section 6.6 |

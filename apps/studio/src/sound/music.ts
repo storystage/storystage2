@@ -1,8 +1,9 @@
 /**
  * The timeline's cue changes (`07-ux.md` section 7.7; decision 0076, workplan 7.17), for its two
  * lines that hold cues, Music and Background sound (workplan 11.13): adding, changing, dragging
- * and removing cues, "Stop here", and moving a cue from Music to Background sound. Pure, for the Sound view's timeline and its tests. Where
- * each cue is heard is `@storystage/sound`'s (`heardMusic`), which Rehearse and the export play by.
+ * and removing cues, "Stop here", and moving a cue from Music to Background sound. Pure, for the
+ * Sound view's timeline and its tests. Where each cue is heard is `@storystage/sound`'s
+ * (`heardMusic`), which Rehearse and the export play by.
  */
 import {
   SOUND_LIMITS,
