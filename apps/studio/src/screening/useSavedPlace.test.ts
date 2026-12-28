@@ -1,0 +1,321 @@
+import { nodeId, type FilmValues } from '@storystage/ast';
+import type { Progress } from '@storystage/host';
+import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
+import type { PlaceToPlay, ScreeningPlayer } from '@storystage/screening';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { placeKeeper, useSavedPlace, type PlaceKeeper } from './useSavedPlace.ts';
+
+const COINS = nodeId('coinsv');
+
+/** Three scenes, and a film variable that may be saved. */
+function film(coins = 0): Production {
+  const p = exampleProduction();
+  const variables = [
+    {
+      id: COINS,
+      kind: 'field',
+      name: 'coins',
+      type: { kind: 'story', name: 'WholeNumber' },
+      initial: { id: nodeId('coinsi'), kind: 'wholeNumber', value: coins },
+    } as const,
+  ];
+  return withFilmKind({ ...p, program: { ...p.program, variables } }, 'interactive');
+}
+
+/** The film's player, as far as the page asks and tells it. */
+function fakePlayer() {
+  const calls: string[] = [];
+  const player = {
+    fresh: true,
+    calls,
+    state: { playing: false, starting: null },
+    playsFromStart: (from?: number) => (from === undefined ? player.fresh : from <= 0),
+    play: (from?: number) => {
+      calls.push(from === undefined ? 'play' : `play ${from}`);
+      player.fresh = false;
+      player.state = { playing: true, starting: null };
+      return Promise.resolve();
+    },
+    playFrom: (place: PlaceToPlay) => {
+      calls.push(`from ${place.scene} ${JSON.stringify(place.variables)}`);
+      player.fresh = false;
+      player.state = { playing: true, starting: null };
+      return Promise.resolve();
+    },
+    pause: () => {
+      calls.push('pause');
+      player.state = { playing: false, starting: null };
+    },
+  };
+  return player;
+}
+
+interface Options {
+  production?: Production;
+  off?: boolean;
+  kept?: Progress | null;
+  fails?: 'read' | 'save';
+  /** Before the film's first save. */
+  noKey?: boolean;
+}
+
+/** The place's file: its folder keeps one, and says what was done to it. */
+function start({ production = film(), off = false, kept = null, fails, noKey }: Options = {}) {
+  const file = { kept, saves: 0, clears: 0, reads: 0 };
+  const keeper: PlaceKeeper = placeKeeper(
+    {
+      progress: () => {
+        file.reads++;
+        return fails === 'read' ? Promise.reject(new Error('no')) : Promise.resolve(file.kept);
+      },
+      saveProgress: (_key, place) => {
+        if (fails === 'save') return Promise.reject(new Error('full'));
+        file.saves++;
+        file.kept = place;
+        return Promise.resolve(true);
+      },
+      clearProgress: () => {
+        file.clears++;
+        file.kept = null;
+        return Promise.resolve();
+      },
+    },
+    () => (noKey ? null : 'film'),
+    { keptIn: 'device', off },
+  );
+  const player = fakePlayer();
+  const wake = vi.fn();
+  const hook = renderHook(
+    (p: Production) =>
+      useSavedPlace({
+        production: p,
+        keeper,
+        player: () => player as unknown as ScreeningPlayer,
+        wake,
+      }),
+    { initialProps: production },
+  );
+  const page = () => hook.result.current;
+  /** Everything the device was asked for has come back. */
+  const done = async () => {
+    for (let i = 0; i < 5; i++) await act(() => new Promise((r) => setTimeout(r)));
+  };
+  return {
+    player,
+    file,
+    wake,
+    page,
+    done,
+    rerender: hook.rerender,
+    async play(from?: number) {
+      act(() => void page().play(from));
+      await done();
+    },
+    async scene(scene: string, variables: FilmValues = {}) {
+      act(() => page().told.current.scene(sceneId(scene), variables));
+      await done();
+    },
+    async startAgain() {
+      act(() => page().startAgain!());
+      await done();
+    },
+  };
+}
+
+/** A place that this film would have saved, in its second scene. */
+async function placeIn(production = film(), coins = 3): Promise<Progress> {
+  const { play, scene, file } = start({ production });
+  await play();
+  await scene('s2', { [COINS]: coins });
+  return file.kept!;
+}
+
+/** What went wrong is logged, for whoever looks into it. */
+const quietly = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+afterEach(() => vi.restoreAllMocks());
+
+describe('A place in a film', () => {
+  it('is saved as a scene begins, and says so until OK', async () => {
+    const { play, scene, file, player, page } = start();
+    await play();
+    expect(player.calls).toEqual(['play']);
+    expect(page().news).toEqual({ what: null, keptIn: 'device' });
+    await scene('s2', { [COINS]: 3 });
+    expect(file.kept).toMatchObject({ scene: 1, values: { [COINS]: 3 } });
+    expect(page().news!.what).toBe('saved');
+    act(() => page().onOk());
+    await scene('s3', { [COINS]: 4 });
+    expect(file.saves).toBe(2);
+    // Once OK is pressed, that's enough while the film's open.
+    expect(page().news!.what).toBeNull();
+  });
+
+  it('is asked about before anything plays, and carried on from', async () => {
+    const { play, player, page, wake, file } = start({ kept: await placeIn() });
+    await play();
+    expect(player.calls).toEqual([]);
+    expect(wake).toHaveBeenCalled();
+    expect(page().asking).toMatchObject({ kind: 'carryOn' });
+    act(() => page().asking!.onCarryOn());
+    expect(player.calls).toEqual([`from s2 {"${COINS}":3}`]);
+    expect(page().asking).toBeNull();
+    expect(file.clears).toBe(0);
+  });
+
+  it('is left as it was by Back, and asked about again on Play', async () => {
+    const { play, player, page, file } = start({ kept: await placeIn() });
+    await play();
+    act(() => page().asking!.onLeave());
+    expect(page().asking).toBeNull();
+    expect([player.calls, file.clears]).toEqual([[], 0]);
+    await play();
+    expect(page().asking).toMatchObject({ kind: 'carryOn' });
+  });
+
+  it('is cleared by Start again, which then plays from the beginning', async () => {
+    const { play, player, page, file, done } = start({ kept: await placeIn() });
+    await play();
+    act(() => page().asking!.onStartAgain());
+    await done();
+    expect(file.kept).toBeNull();
+    expect(player.calls).toEqual(['play 0']);
+  });
+
+  it('isn’t asked about for a play from part-way, or a film going on after a pause', async () => {
+    const { play, player, page, file } = start({ kept: await placeIn() });
+    await play(2_000_000);
+    await play();
+    expect(player.calls).toEqual(['play 2000000', 'play']);
+    expect(page().asking).toBeNull();
+    expect(file.reads).toBe(0);
+  });
+
+  it('is cleared, and that’s said, when the film has changed', async () => {
+    const { play, player, page, file } = start({ kept: await placeIn(), production: film(5) });
+    await play();
+    expect(page().asking).toBeNull();
+    expect(page().news!.what).toBe('changed');
+    expect(file.clears).toBe(1);
+    expect(player.calls).toEqual(['play']);
+  });
+
+  it('that can’t be read clears nothing, and says nothing of the film', async () => {
+    const logged = quietly();
+    const { play, player, page, file } = start({ kept: await placeIn(), fails: 'read' });
+    await play();
+    expect(player.calls).toEqual(['play']);
+    expect(page().news!.what).toBeNull();
+    expect(file.clears).toBe(0);
+    expect(logged).toHaveBeenCalled();
+  });
+
+  it('is cleared at the film’s end, with what was said about it', async () => {
+    const { play, scene, page, file, done } = start();
+    await play();
+    await scene('s2');
+    act(() => page().told.current.ended());
+    await done();
+    expect(file.kept).toBeNull();
+    expect(page().news!.what).toBeNull();
+  });
+
+  it('says once in a play that it couldn’t be saved, and the film goes on', async () => {
+    quietly();
+    const { play, scene, page, player } = start({ fails: 'save' });
+    await play();
+    await scene('s2');
+    expect(page().news!.what).toBe('notSaved');
+    act(() => page().onOk());
+    await scene('s3');
+    expect(page().news!.what).toBeNull();
+    // In another play it says so again.
+    player.fresh = true;
+    await play();
+    await scene('s2');
+    expect(page().news!.what).toBe('notSaved');
+  });
+
+  it('is neither saved nor spoken of until the film itself is in the folder', async () => {
+    const { play, scene, page, file } = start({ noKey: true });
+    await play();
+    await scene('s2');
+    expect(page().news!.what).toBeNull();
+    expect(file.saves).toBe(0);
+  });
+
+  it('couldn’t be saved where the film can’t be looked at, which isn’t saving being off', async () => {
+    quietly();
+    vi.spyOn(globalThis.crypto.subtle, 'digest').mockRejectedValue(new Error('no'));
+    const { play, scene, page, file, player } = start();
+    await play();
+    expect(player.calls).toEqual(['play']);
+    expect(page().news!.what).toBe('notSaved');
+    await scene('s2');
+    expect(file.saves).toBe(0);
+  });
+
+  it('is never read, saved or cleared while saving is off, which is said', async () => {
+    const { play, scene, page, file, player, done } = start({ off: true });
+    await play();
+    expect(page().news!.what).toBe('off');
+    expect(player.calls).toEqual(['play']);
+    await scene('s2');
+    act(() => page().told.current.ended());
+    await done();
+    expect([file.reads, file.saves, file.clears]).toEqual([0, 0, 0]);
+  });
+
+  it('is nothing in a film to watch, or one with a single scene', async () => {
+    const linear = start({ production: withFilmKind(film(), 'linear') });
+    expect(linear.page().startAgain).toBeUndefined();
+    expect(linear.page().news).toBeNull();
+    const p = film();
+    const [first] = p.manifest.runningOrder;
+    const one = start({
+      production: { ...p, manifest: { ...p.manifest, runningOrder: [first!] } },
+      off: true,
+    });
+    await one.play();
+    expect(one.page().news).toBeNull();
+    expect(one.page().startAgain).toBeDefined();
+  });
+});
+
+describe('Start again', () => {
+  it('pauses and asks first; "Keep playing" goes on', async () => {
+    const { play, scene, startAgain, page, player } = start();
+    await play();
+    await startAgain();
+    expect(page().asking).toMatchObject({ kind: 'startAgain', saved: false });
+    act(() => page().asking!.onLeave());
+    expect(player.calls).toEqual(['play', 'pause', 'play']);
+    await scene('s2');
+    await startAgain();
+    expect(page().asking).toMatchObject({ saved: true });
+  });
+
+  it('stays paused after "Keep playing" if it was paused', async () => {
+    const { play, startAgain, page, player } = start();
+    await play();
+    player.pause();
+    await startAgain();
+    act(() => page().asking!.onLeave());
+    expect(player.state.playing).toBe(false);
+  });
+
+  it('asks about a saved place, if nothing has been played yet', async () => {
+    const { startAgain, page, player } = start({ kept: await placeIn() });
+    await startAgain();
+    expect(page().asking).toMatchObject({ kind: 'carryOn' });
+    expect(player.calls).toEqual([]);
+  });
+
+  it('is dropped when the learner moves along the film', async () => {
+    const { play, startAgain, page } = start();
+    await play();
+    await startAgain();
+    act(() => page().moved());
+    expect(page().asking).toBeNull();
+  });
+});

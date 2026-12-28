@@ -7,7 +7,14 @@
  * Neither answer is pushed: the two buttons look the same, and neither has the focus. Nothing about
  * the saved place shows before it's answered, as it may be somebody else's.
  */
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from './Button.tsx';
 import { messages } from './messages.ts';
 
@@ -35,6 +42,8 @@ function Cover({ words, onLeave, back, children }: CoverProps) {
     const here = cover.current!;
     const before = (came.current ??= document.activeElement);
     asked.current!.focus({ preventScroll: true });
+    // All of it, with its way out, in a window that's scrolled past the picture's top.
+    here.scrollIntoView?.({ block: 'nearest' });
     return () => {
       if (!here.contains(document.activeElement)) return;
       if (before instanceof HTMLElement && before.isConnected)
@@ -142,8 +151,13 @@ export function PlaceLine({ news, keptIn, onOk }: PlaceLineProps) {
       : news === 'saved'
         ? messages.t(keptIn === 'browser' ? 'place.savedBrowser' : 'place.savedDevice')
         : messages.t(`place.${news}`);
+  const line = useRef<HTMLDivElement>(null);
+  // It's below the picture and its buttons, so in a small window it would come out of sight.
+  useEffect(() => {
+    if (news !== null) line.current!.scrollIntoView?.({ block: 'nearest' });
+  }, [news]);
   return (
-    <div className="ss-place-line">
+    <div ref={line} className="ss-place-line">
       <span role="status">{words}</span>
       {words !== null && (
         <Button variant="secondary" onPress={onOk}>

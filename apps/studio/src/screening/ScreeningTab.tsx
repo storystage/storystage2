@@ -50,7 +50,14 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
+import {
+  Button,
+  CarryOnQuestion,
+  NeutralNote,
+  PlaceLine,
+  QuestionBox,
+  StartAgainQuestion,
+} from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   filmHasKeys,
@@ -72,6 +79,7 @@ import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
+import { useSavedPlace, type PlaceKeeper } from './useSavedPlace.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
@@ -135,6 +143,8 @@ export interface ScreeningTabProps {
    * that's refused for one says where (#1292). Without them, as for a read-only film, it doesn't.
    */
   readonly settableModels?: ReadonlySet<string>;
+  /** Where somebody's place in this film is kept (spec 22, section 3). Without it, none is. */
+  readonly savedPlace?: PlaceKeeper;
   /** For tests: how a sound file is decoded. Default: the browser's, at 48 kHz. */
   readonly decodeSound?: DecodeSound;
   /** For tests: how stages and runtime workers are made, and Backstage fetched. */
@@ -290,6 +300,14 @@ export function ScreeningTab(props: ScreeningTabProps) {
     onPlayed.current = props.onPlayed;
   });
 
+  const savedPlace = useSavedPlace({
+    production,
+    keeper: props.savedPlace,
+    player: slot.get,
+    wake: () => props.soundOut?.get()?.wake(),
+  });
+  const { told } = savedPlace;
+
   const stillFailed = (e: unknown) => {
     logProblem('The Screening tab could not draw a still.', e);
     setProblem(words.t('screening.notReady'));
@@ -331,6 +349,10 @@ export function ScreeningTab(props: ScreeningTabProps) {
       sounds: (timeline) => {
         const out = props.soundOut?.get();
         return out ? measuredSounds(latest.current, timeline, out, soundSource) : null;
+      },
+      own: {
+        scene: (scene, variables) => told.current.scene(scene, variables),
+        ended: () => told.current.ended(),
       },
       // Its speak lines, in the voices the export uses (the owner's choice of 29 Nov 2026).
       speech: (timeline) => {
@@ -399,6 +421,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
     scene: state.showing?.scene ?? null,
     playing: state.playing,
   });
+
+  // Never one about a film that has changed since, whose player has gone.
+  const asking = savedPlace.asking?.player === slot.get() ? savedPlace.asking : null;
 
   const hasKeys = useMemo(() => filmHasKeys(production), [production]);
 
@@ -751,15 +776,45 @@ export function ScreeningTab(props: ScreeningTabProps) {
                   : null;
               setChosen(null);
               screenSignals.played();
-              void player?.play(from ?? undefined);
+              void savedPlace.play(from ?? undefined);
             }
           }}
           onSeek={(t) => {
             movedSince.current = true;
+            savedPlace.moved();
             if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
           }}
           player={<div ref={canvasRef} className="sr-canvas" />}
+          {...(savedPlace.startAgain ? { onStartAgain: savedPlace.startAgain } : {})}
+          cover={
+            asking?.kind === 'carryOn' ? (
+              <CarryOnQuestion
+                // Play pressed again asks again, with the focus on the question.
+                key={asking.n}
+                keptIn={savedPlace.news!.keptIn}
+                onCarryOn={asking.onCarryOn}
+                onStartAgain={asking.onStartAgain}
+                onBack={asking.onLeave}
+              />
+            ) : asking ? (
+              <StartAgainQuestion
+                key={asking.n}
+                saved={asking.saved}
+                onStartAgain={asking.onStartAgain}
+                onKeepPlaying={asking.onLeave}
+              />
+            ) : null
+          }
+          line={
+            savedPlace.news && (
+              <PlaceLine
+                news={savedPlace.news.what}
+                keptIn={savedPlace.news.keptIn}
+                onOk={savedPlace.onOk}
+              />
+            )
+          }
           {...(state.question || hasKeys
             ? {
                 below: (

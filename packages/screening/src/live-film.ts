@@ -37,6 +37,9 @@ interface LiveScene {
   readonly waits: boolean;
 }
 
+/** Where a run starts. `segment` is `null` for a scene that the measured film never played. */
+export type Start = Pick<LiveScene, 'scene' | 'start' | 'segment'>;
+
 export class LiveFilm {
   private readonly production: Production;
   private readonly all: readonly Segment[];
@@ -48,7 +51,7 @@ export class LiveFilm {
   private ran: { readonly node: NodeId; readonly at: Micros }[] = [];
   private ownEnd: Micros | null = null;
   private sounded = 0;
-  /** Its chances aren't the measured film's. */
+  /** Its chances aren't the measured film's, or its variables. */
   private readonly chances: boolean;
   /**
    * This scene may not be as it was measured: the viewer has clicked, pressed a key or answered, or
@@ -59,15 +62,15 @@ export class LiveFilm {
   lines: readonly MeasuredLine[] = [];
   sounds: readonly LiveSound[] = [];
 
-  /** A run from `segment`'s start, on a clock that says the bar's time there. */
-  constructor(production: Production, all: readonly Segment[], segment: Segment, chances = false) {
+  /** A run from the start of a scene, on a clock that says the bar's time there. */
+  constructor(production: Production, all: readonly Segment[], from: Start, chances = false) {
     this.chances = chances;
     this.touched = chances;
     this.production = production;
     this.all = all;
-    this.offset = segment.start;
-    this.held = segment.start;
-    this.now = { scene: segment.scene, start: segment.start, segment, waits: segment.waits };
+    this.offset = from.start;
+    this.held = from.start;
+    this.now = { ...from, waits: this.waitsIn(from.scene, from.segment) };
   }
 
   /** The scene on the stage. */
@@ -156,8 +159,11 @@ export class LiveFilm {
       this.all.find((s, i) => i > from && s.scene === scene) ??
       this.all.find((s) => s.scene === scene) ??
       null;
+    this.now = { scene, start: at, segment, waits: this.waitsIn(scene, segment) };
+  }
+
+  private waitsIn(scene: SceneId, segment: Segment | null): boolean {
     const { production } = this;
-    const waits = segment?.waits ?? waitsForViewer(production.program, production, scene);
-    this.now = { scene, start: at, segment, waits };
+    return segment?.waits ?? waitsForViewer(production.program, production, scene);
   }
 }

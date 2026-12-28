@@ -91,7 +91,11 @@ describe('the line that says a place is saved', () => {
     const line = screen.getByRole('status');
     expect(line.textContent).toBe('');
     expect(screen.queryByRole('button')).toBeNull();
+    const shown = vi.fn();
+    line.parentElement!.scrollIntoView = shown;
     rerender(<PlaceLine news="saved" keptIn="device" onOk={onOk} />);
+    // Below the window's edge, it would never be read.
+    expect(shown).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
     // The same element, or a screen reader wouldn't hear it change.
     expect(screen.getByRole('status')).toBe(line);
     expect(line.textContent).toBe(

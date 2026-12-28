@@ -70,6 +70,7 @@ import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.
 import { useAppearance } from './settings/appearance.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
+import { placeKeeper } from './screening/useSavedPlace.ts';
 import { Shell, type Overlay } from './shell/Shell.tsx';
 import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
 import { useModelSource } from './stage/useModelSource.ts';
@@ -454,6 +455,20 @@ export function App({
     beforeOpen: saving.saveAll,
     onAnnounce: setSaid,
   });
+
+  // Somebody's place in the film that's open (spec 22, section 3).
+  const saver = film?.saver;
+  const savedPlace = useMemo(
+    () =>
+      folder && saver
+        ? placeKeeper(folder, () => saver.key, {
+            // The apps have a version; the browser keeps films itself, and may clear them.
+            keptIn: host.version === null ? 'browser' : 'device',
+            off: !host.policy.progress.save,
+          })
+        : null,
+    [folder, saver, host],
+  );
 
   /** Starts working on `production`, saved with `saver`. */
   const begin = (
@@ -1112,6 +1127,7 @@ export function App({
                     sounds={filmSounds}
                     // The rough cut's music and sounds play through the studio's one output.
                     soundOut={soundOut}
+                    {...(savedPlace ? { savedPlace } : {})}
                     host={host}
                     models={models}
                     settableModels={settableModels}

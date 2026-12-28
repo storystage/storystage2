@@ -11,7 +11,7 @@ import {
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros, StageError, type StageCommand } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import type { Timeline } from '@storystage/playback';
+import type { PlaybackEvent, Timeline } from '@storystage/playback';
 import { sceneId } from '@storystage/production';
 import { segments, stillMoment } from './rough-cut.ts';
 import {
@@ -1125,5 +1125,148 @@ describe('A film with chances (spec 22, section 7.3)', () => {
     await after(500);
     expect(caption()).toBe(measured[0]);
     expect(seeds()).toBe(0);
+  });
+});
+
+describe('A play of the viewer’s own (spec 22, section 3)', () => {
+  const COINS = nodeId('coinsv');
+  let made = 0;
+  const id = () => nodeId(`qo${(made++).toString(36).padStart(4, '0')}`);
+  const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
+  const coins = (): Expression => ({ id: id(), kind: 'filmRef', field: COINS });
+  /** Three scenes. The first sets coins to 3. With `broken`, the second goes wrong. */
+  const film = (broken = false): Production => {
+    const p = exampleProduction();
+    const [one, two] = p.scenes.map((s) => s.method);
+    const set = { id: id(), kind: 'assign', target: coins(), value: whole(3) } as Statement;
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => {
+        if (m.id === one) return { ...m, body: [...m.body, set] };
+        if (m.id !== two || !broken) return m;
+        const body = m.body.map((b) =>
+          b.kind === 'call' && b.args.text ? { ...b, args: { text: whole(3) } } : b,
+        );
+        return { ...m, body };
+      }),
+    }));
+    const type = { kind: 'story', name: 'WholeNumber' } as const;
+    const variables = [
+      { id: COINS, kind: 'field', name: 'coins', type, initial: whole(0) } as const,
+    ];
+    return withFilmKind(
+      { ...p, program: { ...p.program, types, variables } } as Production,
+      'interactive',
+    );
+  };
+  const start = async (production = film()) => {
+    await settle();
+    const said: string[] = [];
+    const s = setup(production, {
+      own: {
+        scene: (scene, variables) =>
+          void said.push(`${scene} ${JSON.stringify(Object.values(variables))}`),
+        ended: () => void said.push('ended'),
+      },
+    });
+    const timeline = (await s.player.prepare())!;
+    await s.player.seek(0);
+    /** Plays on for a while, a little at a time, as a screen does. */
+    const on = async (ms: number) => {
+      for (let t = 0; t < ms; t += 200) {
+        await s.after(200);
+        await settle();
+      }
+    };
+    return { ...s, timeline, said, on, whole: timeline.length / 1000 };
+  };
+
+  it('says each scene that begins after the first, with the variables, then the end', async () => {
+    const { player, said, on, whole: length } = await start();
+    await player.play();
+    await on(length + 2000);
+    expect(said).toEqual(['s2 [3]', 's3 [3]', 'ended']);
+  });
+
+  it('says nothing after a jump, even to the end, until it’s played from the beginning', async () => {
+    const { player, said, on, timeline, whole: length } = await start();
+    await player.play();
+    await player.seek(timeline.scenes[1]!.start);
+    await on(length + 2000);
+    expect(said).toEqual([]);
+    await player.play();
+    await on(length + 2000);
+    expect(said).toEqual(['s2 [3]', 's3 [3]', 'ended']);
+  });
+
+  it('goes on saying after a pause', async () => {
+    const { player, said, on, whole: length } = await start();
+    await player.play();
+    await on(400);
+    player.pause();
+    expect(player.playsFromStart()).toBe(false);
+    await player.play();
+    await on(length + 2000);
+    expect(said).toHaveLength(3);
+  });
+
+  it('plays from a saved place, with its variables, and says what comes after it', async () => {
+    const { player, said, on, timeline, whole: length } = await start();
+    await player.playFrom({ scene: sceneId('s2'), variables: { [COINS]: 7 } });
+    expect(player.state.time).toBe(timeline.scenes[1]!.start);
+    expect(player.state.playing).toBe(true);
+    await on(length + 2000);
+    expect(said).toEqual(['s3 [7]', 'ended']);
+  });
+
+  it('plays from a saved scene that the measured film never played', async () => {
+    const { player, on, timeline } = await start();
+    // As if a click led there: the measured film is without it.
+    const without = { ...timeline, scenes: timeline.scenes.filter((s) => s.scene !== 's2') };
+    player.state = { ...player.state, timeline: without };
+    await player.playFrom({ scene: sceneId('s2'), variables: {} });
+    expect(player.state.showing?.scene).toBe('s2');
+    await on(400);
+    expect(player.state.error).toBeNull();
+    expect(player.state.playing).toBe(true);
+  });
+
+  it('knows when Play would start from the beginning', async () => {
+    const { player, on, timeline, whole: length } = await start();
+    expect(player.playsFromStart()).toBe(true);
+    expect(player.playsFromStart(timeline.scenes[1]!.start)).toBe(false);
+    await player.seek(timeline.scenes[1]!.start);
+    expect(player.playsFromStart()).toBe(false);
+    expect(player.playsFromStart(0)).toBe(true);
+    await player.play();
+    await on(length + 2000);
+    // At its end, Play starts again.
+    expect(player.playsFromStart()).toBe(true);
+  });
+
+  it('isn’t at the film’s end when a scene fails', async () => {
+    const { player, said, on, whole: length } = await start(film(true));
+    await player.play();
+    await on(length + 4000);
+    expect(player.state.playing).toBe(false);
+    expect(said).not.toContain('ended');
+  });
+
+  it('isn’t at its end when it’s stopped, or can’t go on', async () => {
+    const { player, said, on, timeline, whole: length } = await start();
+    await player.play();
+    await on(timeline.scenes[1]!.start / 1000 + 400);
+    expect(said).toEqual(['s2 [3]']);
+    const heard = (e: PlaybackEvent) =>
+      (player as unknown as { heard(e: PlaybackEvent): void }).heard(e);
+    heard({ kind: 'fault', code: 'scene_starts', message: '' });
+    await on(length + 2000);
+    expect(player.state.playing).toBe(false);
+    expect(said).not.toContain('ended');
+    await player.play();
+    await on(400);
+    player.dispose();
+    await settle();
+    expect(said).not.toContain('ended');
   });
 });
