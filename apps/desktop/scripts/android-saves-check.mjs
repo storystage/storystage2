@@ -11,7 +11,7 @@ import { _android } from '@playwright/test';
 
 const ID = 'org.storystage.storystage2';
 const OUT = process.argv[2] ?? '.';
-const TITLE = 'Saved on Android';
+const TITLE = `Saved on Android ${Date.now()}`;
 const LOGLINE = `A line from the emulator ${Date.now()}`;
 
 const adb = (...args) =>
@@ -105,15 +105,25 @@ const bigFile = (page) =>
     return { kind, length: back.length, same };
   });
 
+/**
+ * Whether Android closed the app because Google Play services restarted, as they do to update
+ * themselves on a new emulator. Android's web view asks them for a font as it opens (spec 05
+ * section 4.5), which ties the app to them for a moment. It says nothing about saving.
+ */
+const closedWithPlayServices = () =>
+  /Killing \d+:org\.storystage\.storystage2\/.*depends on provider com\.google\.android\.gms/.test(
+    adb('logcat', '-d', '-s', 'ActivityManager'),
+  );
+
 let page;
-try {
+async function check() {
   page = await start();
   await makeFilm(page);
   await page.screenshot({ path: join(OUT, 'saves-made.png') });
   const refused = await page.getByText(/couldn’t save your film/).count();
   result(refused === 0, 'the studio saved it without a complaint');
   page = await start();
-  const row = page.getByRole('row', { name: new RegExp(TITLE) });
+  const row = page.getByRole('row', { name: new RegExp(TITLE) }).first();
   await film(page).or(row).first().waitFor();
   if (await row.isVisible()) await row.click();
   await film(page).waitFor();
@@ -124,11 +134,22 @@ try {
     big.same,
     `${big.length} bytes went in and came out the same (bytes arrive as ${big.kind})`,
   );
-} catch (error) {
-  result(
-    false,
-    `the check stopped: ${error} (the app ${pid() ? 'is still running' : 'has ended'})`,
-  );
+}
+
+for (let tries = 1; ; tries++) {
+  try {
+    adb('logcat', '-c');
+    await check();
+    break;
+  } catch (error) {
+    if (tries < 3 && !failed && closedWithPlayServices()) {
+      console.log('Google Play services restarted and took the app with them, so: again.');
+      continue;
+    }
+    const app = pid() ? 'is still running' : 'has ended';
+    result(false, `the check stopped: ${error} (the app ${app})`);
+    break;
+  }
 }
 await page?.screenshot({ path: join(OUT, 'saves-after.png') }).catch(() => {});
 if (failed) writeFileSync(join(OUT, 'saves-log.txt'), adb('logcat', '-d'));

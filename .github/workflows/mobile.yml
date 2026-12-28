@@ -200,7 +200,7 @@ jobs:
           [ -n "$booted" ] || { echo "Android didn't finish booting."; tail -50 "$RUNNER_TEMP/android/emulator.log"; exit 1; }
           echo "Android $(adb shell getprop ro.build.version.release) booted"
       - name: Bundled files are read in place, from the pack, not copied to the cache (spec 05, 5.2 and 7; 15.8)
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           # The screen and the whole logcat, however the step ends.
           trap 'adb exec-out screencap -p > "$RUNNER_TEMP/android/screen.png"; adb logcat -d > "$RUNNER_TEMP/android/logcat.txt"' EXIT
@@ -239,7 +239,7 @@ jobs:
           # A font size change keeps the studio open and resizes its text.
           node apps/desktop/scripts/android-font-scale-check.mjs || status=1
           # A film, and a file too big for one message, are saved and read back.
-          node apps/desktop/scripts/android-saves-check.mjs "$RUNNER_TEMP/android" || status=1
+          timeout 300 node apps/desktop/scripts/android-saves-check.mjs "$RUNNER_TEMP/android" || status=1
           exit $status
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
