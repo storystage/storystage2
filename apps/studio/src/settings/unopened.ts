@@ -13,20 +13,23 @@ const keyOf = (film: { readonly key: string; readonly pupil?: string }) =>
 
 /**
  * The films in a folder or the bin, and those there that can't be opened. It looks for the ones
- * it can't open first, so a film another program lets go of meanwhile is in one list or the
- * other, never in neither.
+ * it can't open before listing the rest and again after, so a film is counted, once, whether
+ * another program lets it go or takes it meanwhile (S8's review of #1519).
  */
 export async function lookForFilms<T extends { readonly key: string; readonly pupil?: string }>(
   unread: () => Promise<readonly UnreadProduction[]>,
   list: () => Promise<readonly T[]>,
 ): Promise<{ films: readonly T[]; unopened: Unopened }> {
-  const found = await unread().catch(() => null);
+  const before = await unread().catch(() => null);
   const films = await list();
+  const after = await unread().catch(() => null);
   const listed = new Set(films.map(keyOf));
   // A pupil's own films don't say whose they are; the bin's do.
   const isListed = (film: UnreadProduction) =>
     listed.has(keyOf(film)) || listed.has(keyOf({ key: film.key }));
-  return { films, unopened: found && found.filter((film) => !isListed(film)) };
+  if (!before || !after) return { films, unopened: null };
+  const found = new Map([...before, ...after].map((film) => [keyOf(film), film]));
+  return { films, unopened: [...found.values()].filter((film) => !isListed(film)) };
 }
 
 /** How many can't be opened at all, how many only not just now, and what to do about them. */

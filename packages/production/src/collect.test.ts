@@ -192,6 +192,30 @@ describe('collectClass', () => {
     expect(collected).toHaveLength(3);
   });
 
+  // S8's review of #1519: another program can take a film as well as let one go.
+  it('says so when a film is taken between looking for such films and listing them', async () => {
+    const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['The Ice', 'Lost'] }]);
+    let looks = 0;
+    const wrapped: CollectClass = {
+      ...classes,
+      async folder(id) {
+        const folder = await classes.folder(id);
+        const [first] = await folder.list();
+        return {
+          ...folder,
+          unread: async () => (++looks === 1 ? [] : [{ key: first!.key, state: 'held' }]),
+          list: async () => (await folder.list()).filter((film) => film.key !== first!.key),
+        };
+      },
+    };
+    expect(await collectClass(wrapped, fakePicker().picker)).toEqual({
+      ok: true,
+      count: 1,
+      unopened: [{ pupil: 'Amara', state: 'held' }],
+      unchecked: false,
+    });
+  });
+
   it("gives the host's error code back", async () => {
     const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['x'] }]);
     const picker: CollectPicker = {

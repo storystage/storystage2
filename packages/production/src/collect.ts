@@ -106,14 +106,18 @@ export async function collectClass(
     for (const { id, name: owner, folder } of await pupilFolders(classes)) {
       const pupil = await classes.folder(id);
       const taken = new Set<string>();
-      // Before the list, so one that can be opened by then is collected, and never in neither.
-      const unread = await pupil.unread().catch(() => {
-        unchecked = true;
-        return [];
-      });
+      const look = () =>
+        pupil.unread().catch(() => {
+          unchecked = true;
+          return [];
+        });
+      // Before the list and again after, so a film another program lets go of or takes meanwhile
+      // is either collected or said to be left, once (S8's review of #1519).
+      const before = await look();
       const films = await pupil.list();
-      for (const { key, state } of unread)
-        if (!films.some((film) => film.key === key)) unopened.push({ pupil: owner, state });
+      const unread = new Map([...before, ...(await look())].map((film) => [film.key, film.state]));
+      for (const film of films) unread.delete(film.key);
+      for (const state of unread.values()) unopened.push({ pupil: owner, state });
       for (const { key, name } of films) {
         const file = unique(plainName(name, 'My film'), taken, EXTENSION);
         files.push({ folder, file, bytes: await readWholeFilm(pupil, key) });

@@ -420,6 +420,28 @@ describe('films StoryStage can’t open', () => {
     expect(await within(bin()).findByText('Lost')).toBeTruthy();
   });
 
+  it('counts a film another program takes between looking for such films and listing them', async () => {
+    const { classes, ids, spoil } = await classWith('Sam');
+    const key = await saveFilm(classes, ids[0]!, 'Kite');
+    let taken = false;
+    const folder = async (id: string) => {
+      const real = await classes.folder(id);
+      return {
+        ...real,
+        async unread() {
+          const found = await real.unread();
+          if (!taken) await spoil('pupils', id, key, 'held');
+          taken = true;
+          return found;
+        },
+      };
+    };
+    await show({ ...classes, folder });
+    await openSam();
+    expect(screen.queryByText('No films yet.')).toBeNull();
+    expect(screen.getByText('A film StoryStage can’t open just now')).toBeTruthy();
+  });
+
   it('won’t empty a bin it can’t look in: only Cancel and Try again', async () => {
     const { classes, ids, lockBin } = await classWith('Sam');
     const kite = await saveFilm(classes, ids[0]!, 'Kite');
