@@ -181,7 +181,7 @@ export function describeClassFoldersContract(
       const { folders, folder, pupil } = await withPupil();
       const { key } = await folder.write(null, 'Film', bytes('x'));
       await folder.remove(key);
-      await folders.emptyBin();
+      await folders.emptyBin(await folders.unreadInBin());
       expect(await folders.bin()).toEqual([]);
       await failsWith('not_found', () => folders.restore(pupil.id, key));
     });
@@ -205,7 +205,7 @@ export function describeClassFoldersContract(
     it('forgets removed pupils when the bin is emptied', async () => {
       const { folders, pupil } = await withPupil();
       await folders.removePupil(pupil.id);
-      await folders.emptyBin();
+      await folders.emptyBin(await folders.unreadInBin());
       expect(await folders.binnedPupils()).toEqual([]);
       await failsWith('not_found', () => folders.restorePupil(pupil.id));
     });
@@ -468,7 +468,7 @@ export function describeClassFoldersContract(
       await folder.write(null, 'The Owl', bytes('film'));
       expect((await folder.list()).map((production) => production.name)).toEqual(['The Owl']);
       await folders.removePupil(pupil.id);
-      await folders.emptyBin();
+      await folders.emptyBin(await folders.unreadInBin());
       expect(text((await study.read(['taking-part.json']))!)).toBe(JSON.stringify([pupil.id]));
     });
 
@@ -730,7 +730,7 @@ export function describeUnreadFilmsContract(
       expect(await (await folders.folder(pupil.id)).unread()).toMatchObject([{ key }]);
 
       await folders.removePupil(pupil.id);
-      await folders.emptyBin();
+      await folders.emptyBin(await folders.unreadInBin());
       expect(await folders.unreadInBin()).toEqual([]);
     });
 
