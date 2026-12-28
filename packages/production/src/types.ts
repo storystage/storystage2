@@ -144,6 +144,23 @@ export interface MusicCue {
   readonly carriesOn: boolean;
 }
 
+/**
+ * "Stop here" on one of the Sound view's lines (format 1.21.0, spec 03 section 2.3): it silences
+ * what an earlier scene carries on into this one, here and in the scenes after, until another cue
+ * starts on that line. A stop with nothing to silence does nothing, and is kept, as moving the
+ * scenes back can bring it into use again.
+ */
+export interface SoundStop {
+  /** Seconds from the scene's start, when it's silent. 0 is silent from the scene's start. */
+  readonly at: number;
+  /** Seconds, ending at `at`. */
+  readonly fadeOut: number;
+}
+
+/** The Sound view's lines that hold cues: `music`, and `background` sounds (format 1.21.0). */
+export const SOUND_LINES = ['music', 'background'] as const;
+export type SoundLine = (typeof SOUND_LINES)[number];
+
 /** A class-imported model carried in the file (decision 0049, spec section 1.3). */
 export interface PackedModel {
   /** Its folder under `models/`. A Backstage id has slashes in it, so it can't be the name. */
@@ -409,6 +426,15 @@ export interface Scene {
   readonly method: NodeId;
   /** Music on the scene's Sound view timeline, by start. Optional. Format 1.9.0. */
   readonly music?: readonly MusicCue[];
+  /** Where music carried on from an earlier scene stops. Optional. Format 1.21.0. */
+  readonly musicStop?: SoundStop;
+  /**
+   * Background sounds, such as rain, on their own line of the timeline, by start: one at a time,
+   * beside the music, each as a music cue but on the effects track. Optional. Format 1.21.0.
+   */
+  readonly background?: readonly MusicCue[];
+  /** Where a background sound carried on from an earlier scene stops. Optional. Format 1.21.0. */
+  readonly backgroundStop?: SoundStop;
 }
 
 /** A whole production in memory, as read from or written to a `.storystage` file. */
@@ -628,20 +654,21 @@ function checkSounds(p: Production, problems: string[]): void {
   }
   if (total > SOUND_LIMITS.totalBytes)
     problems.push(`The film's imported sounds come to more than ${SOUND_LIMITS.totalBytes} bytes.`);
-  for (const scene of p.scenes) {
-    const music = scene.music ?? [];
-    if (music.length > SOUND_LIMITS.cues)
-      problems.push(`Scene ${scene.id} has more than ${SOUND_LIMITS.cues} music cues.`);
-    music.forEach((cue, i) => {
-      const at = `Scene ${scene.id}'s music cue ${i + 1}`;
-      const clip = clips.get(cue.sound);
-      if (!clip && !SHELF_SOUND_ID.test(cue.sound))
-        problems.push(`${at} plays ${cue.sound}, which isn't an imported sound or a shelf id.`);
-      const span = clip ? clip.trim.end - clip.trim.start : Infinity;
-      if (!(cue.from >= 0 && cue.from < cue.to && cue.to <= span))
-        problems.push(`${at} should play a part of its sound, within its trim.`);
-    });
-  }
+  for (const scene of p.scenes)
+    for (const line of SOUND_LINES) {
+      const cues = scene[line] ?? [];
+      if (cues.length > SOUND_LIMITS.cues)
+        problems.push(`Scene ${scene.id} has more than ${SOUND_LIMITS.cues} ${line} cues.`);
+      cues.forEach((cue, i) => {
+        const at = `Scene ${scene.id}'s ${line} cue ${i + 1}`;
+        const clip = clips.get(cue.sound);
+        if (!clip && !SHELF_SOUND_ID.test(cue.sound))
+          problems.push(`${at} plays ${cue.sound}, which isn't an imported sound or a shelf id.`);
+        const span = clip ? clip.trim.end - clip.trim.start : Infinity;
+        if (!(cue.from >= 0 && cue.from < cue.to && cue.to <= span))
+          problems.push(`${at} should play a part of its sound, within its trim.`);
+      });
+    }
 }
 
 /** Packed models: safe folders, one of each, imported only, files inside their folder. */

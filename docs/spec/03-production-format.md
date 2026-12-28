@@ -292,6 +292,14 @@ Music on a scene's Sound view timeline (format 1.9.0; section 1.7; 07-ux, S5) is
 - **A cue that starts past the scene's end is kept,** never refused: only a Rehearse run knows a scene's length, and the scene may grow. The Sound view shows it greyed.
 - Duplicating a scene copies its music (section 2), and removing a sound removes the cues that play it.
 
+**Background sounds** (format 1.21.0; workplan 11.13, the owner's choice of 28 Dec 2026), such as rain or a crowd, have a line of their own under the music: `Scene.background`, a list of `MusicCue`s with the same fields, checks and limit as `Scene.music`. Everything above holds for them, one at a time on their own line, whatever the music does, but their volume is on top of the **effects** track's, not the music track's. `withSceneCues` writes either line.
+
+**"Stop here"** (format 1.21.0), one for each line: `Scene.musicStop` and `Scene.backgroundStop`, each `{ at, fadeOut }` in seconds (`withSceneStop`). It silences what an earlier scene **carries on** into this one.
+- `at` is when it's silent, from the scene's start, and `fadeOut` ends there. 0 is silent from the start.
+- It stays silent in the scenes after, until another cue starts on that line.
+- A cue that starts in the scene itself has its `to`, so a stop never touches it.
+- **A stop with nothing to silence is kept, and does nothing:** nothing carried in, or a cue of the scene's own before it. Moving the scenes back can bring it into use again. The Sound view shows it, with a way to remove it (S5).
+
 ## 3. Running order
 
 `manifest.runningOrder` is the one place that says what order the scenes play in. Every scene appears in it exactly once. The Storyboard shows cards in this order, whatever order `storyboard.cards` happens to be in; reordering cards reorders this list.

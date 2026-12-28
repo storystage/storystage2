@@ -14,7 +14,8 @@ Not released yet. One version for everything the next release adds to a film. An
 
 What it adds:
 
-- Nothing yet.
+- **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
+- **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
 
 ## 1.20.0
 
