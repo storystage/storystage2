@@ -137,7 +137,7 @@ describe('which button, and its words', () => {
     expect(all.map((l) => neverRuns(program, l))).toEqual([
       null,
       null,
-      'Button 1 already says “Jump”, so it won’t say this.',
+      'Button 1 already says “Jump”, so these words won’t show. This event still runs when the button is pressed.',
       null,
       null,
     ]);
