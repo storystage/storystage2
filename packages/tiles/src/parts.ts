@@ -11,6 +11,7 @@ import {
   isSceneScriptIn,
   jointedSubject,
   joinPhrase,
+  listJoin,
   listenerPhrase,
   word,
   type Describer,
@@ -295,19 +296,20 @@ export function partsOf(
     case 'comment':
       return [{ kind: 'text', text: node.text }];
     case 'listener': {
-      const or = word('words.or')
+      const or = listJoin(node.event)
         .replace(/\{\w+\}/g, '')
         .trim();
       const parts = phraseParts(listenerPhrase(node), (name) => {
-        const detail = Object.hasOwn(node.details, name) ? node.details[name] : undefined;
-        if (!detail) return value(node.args[name], at('args', name), word(`param.${name}`));
-        if (detail.kind !== 'arrayOf' || detail.items.length === 0)
-          return value(detail, at('details', name), word(`detail.${name}`));
+        const slot = Object.hasOwn(node.details, name) ? 'details' : 'args';
+        const given = Object.hasOwn(node[slot], name) ? node[slot][name] : undefined;
+        const label = word(`${slot === 'args' ? 'param' : 'detail'}.${name}`);
+        if (given?.kind !== 'arrayOf' || given.items.length === 0)
+          return value(given, at(slot, name), label);
         // What's clicked: a pill for each object, "cat or chair" (the owner, 23 Nov 2026).
-        const items = detail.items.flatMap((item, i): Part[] => {
+        const items = given.items.flatMap((item, i): Part[] => {
           const pill = valuePart(
             item,
-            placeIn(detail.id, 'items', String(i)),
+            placeIn(given.id, 'items', String(i)),
             t('slot.item'),
             describe,
             self,
@@ -320,9 +322,9 @@ export function partsOf(
           kind: 'value',
           text: or,
           arrow: '▾',
-          label: t('addItem', { detail: word(`detail.${name}`) }),
-          node: detail.id,
-          place: placeIn(detail.id, 'items', String(detail.items.length)),
+          label: t('addItem', { detail: label }),
+          node: given.id,
+          place: placeIn(given.id, 'items', String(given.items.length)),
           empty: true,
           question: false,
           inner: null,

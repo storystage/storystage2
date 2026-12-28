@@ -14,11 +14,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { NodeIO, type Document } from '@gltf-transform/core';
-import { mapSkeleton, skeletonOf } from '@storystage/backstage';
+import { TURN_NODE, mapSkeleton, skeletonOf } from '@storystage/backstage';
 import type { StoryClass } from '@storystage/story-api';
 import { homeSection, storyClassOf } from './gallery.ts';
-
-const TURN_NODE = 'storystage-face-plus-z';
 
 interface Converted {
   readonly key: string;
