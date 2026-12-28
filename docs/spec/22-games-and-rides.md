@@ -285,6 +285,66 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
 - **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
 
+### 5.2 The joystick, its two buttons and a gamepad (proposed by S5, 28 Dec 2026; not agreed or built)
+
+**Two new events.** A scene has a joystick, or a button, because an event in it uses one. Nothing else turns them on.
+
+| Event | Takes | Details | Gives | Reads |
+| --- | --- | --- | --- | --- |
+| `steerWithJoystick` | `object: MovableTurnable` | `speed` (metres a second, 2) | nothing: it holds no blocks, like `moveWithArrowKeys` | steer Fox with the joystick |
+| `controlButtonPress` | `button`: button 1 or button 2 | "words on the button", `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
+
+- **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. `moveWithArrowKeys` stays as it is, a fixed step for each press.
+- **`heldKeyPolicy` starts as `fireOnceOnPress`** for a button, not `fireMultiple`, so holding Jump jumps once. A maker can change it.
+- **One joystick in a scene.** Two events may steer two things with it, and then both move.
+- **No event for "the joystick moved".** It would run many times a second, which decision 0051 kept out for the same reason. A game that needs a direction has "when an arrow key is pressed".
+
+**One program, three ways to play it:**
+
+| | On the screen | On a keyboard | On a gamepad |
+| --- | --- | --- | --- |
+| Joystick | The joystick, or arrow buttons instead | The arrows, or W, A, S and D | The left stick, or the direction pad |
+| Button 1 | Its button | Space, or 1 | The lowest of the four buttons on the right (A, or a cross) |
+| Button 2 | Its button | Enter, or 2 | The one to its right (B, or a circle) |
+
+- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event.
+- **Space and Enter keep their own work** when the focus is on a control of StoryStage's. 1 and 2 still reach the film then, as numbers do now.
+- **A gamepad works with these events only,** in the first version. It doesn't press a film's keys.
+
+**What the viewer has under the picture** (drawings approved by the owner, 28 Dec 2026; words by D):
+- **The joystick on the left and its buttons on the right,** in the one strip of section 5.1, shown and hidden with it. A scene that also names keys has their buttons too.
+- **"Use arrow buttons instead"** changes the joystick for a cross of four, and "Press again to stop" then works for them. So nobody has to drag or hold. The choice lasts as long as the others in 5.1.
+- **For a screen reader and a switch, the arrow buttons are the way in:** the joystick itself is a drag, so it's hidden from a screen reader, and "Use arrow buttons instead" is a button beside it.
+- **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
+
+**A gamepad:**
+- **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed.
+- **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
+- **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere.
+- **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
+- **Nothing about the gamepad is kept or sent,** its name included.
+
+**How it reaches the film:**
+- Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'control' | 'controlRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
+- **`steer` is sent only when it changes,** in steps of a tenth, and at most 30 times a second. The last one, 0 and 0, is always sent, even when the film is paused, as a key's release is.
+- The runtime keeps the last push and moves the object in short steps at an even speed, in scene time. So the same pushes at the same times always give the same film.
+- **An export, a check and a linear film have no viewer,** so nothing is steered and no button is pressed.
+
+**Who does what, once agreed:**
+
+| Who | What |
+| --- | --- |
+| S6 | Both events, the button's name and its limit in the Story API, the words, Tiles, and what the check says |
+| S2 | The two stage events, `Playback.event` and steering in the runtime |
+| S5 | The joystick, its buttons, the gamepad and the keyboard in the studio, and Blocks |
+| S7 | The Prompter plans both events |
+| D | The words that are new here: how the two events read, and the line when no keys are free |
+
+**To settle:**
+1. S2: how long a step of steering is, and whether one that's under way is cut short when the joystick is let go. A step of 0.1 seconds that finishes would be 20 cm at most at the starting speed.
+2. S6: the events' names, and whether `speed` is a detail or a value the event needs.
+3. S3: whether a camera, or a rider's vehicle, can be steered in the same way.
+
 ## 6. The tilt trial (27.5, S8)
 
 It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser and in the apps.
