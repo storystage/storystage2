@@ -16,6 +16,7 @@ import {
   FILM_KINDS,
   HOLDING_STEP_KINDS,
   PLAN_STEP_KINDS,
+  SOUND_LINES,
   type PlanStepKind,
 } from './types.ts';
 import { SOUND_LIMITS } from './sound.ts';
@@ -304,21 +305,30 @@ function tracks(s: Shape, v: unknown, path: string) {
 /** `scenes/<id>.json`: a `Scene`, with its `SceneSetup`. */
 export function checkSceneShape(v: unknown, where: string, options: ShapeOptions = {}): string[] {
   const s = new Shape(where, options);
-  if (!s.object(v, '', ['id', 'setup', 'method'], ['music'])) return s.problems;
+  const sound = SOUND_LINES.flatMap((line) => [line, `${line}Stop`]);
+  if (!s.object(v, '', ['id', 'setup', 'method'], sound)) return s.problems;
   s.string(v.id, 'id');
   s.string(v.method, 'method');
-  // Music on the scene's timeline (format 1.9.0); `checkReferences` checks each cue's sound.
-  if (v.music !== undefined)
-    s.array(v.music, 'music', (cue, p) => {
-      const keys = ['sound', 'start', 'from', 'to', 'fadeIn', 'fadeOut', 'loop', 'volume'];
-      if (!s.object(cue, p, [...keys, 'carriesOn'])) return;
-      s.string(cue.sound, join(p, 'sound'));
-      for (const k of ['start', 'from', 'to', 'fadeIn', 'fadeOut'] as const)
-        s.number(cue[k], join(p, k), 0, SOUND_LIMITS.seconds * 10);
-      s.number(cue.volume, join(p, 'volume'), 0, 1);
-      s.boolean(cue.loop, join(p, 'loop'));
-      s.boolean(cue.carriesOn, join(p, 'carriesOn'));
-    });
+  // Music on the scene's timeline (format 1.9.0), and background sounds and each line's stop
+  // (1.21.0); `checkReferences` checks each cue's sound.
+  for (const line of SOUND_LINES) {
+    if (v[line] !== undefined)
+      s.array(v[line], line, (cue, p) => {
+        const keys = ['sound', 'start', 'from', 'to', 'fadeIn', 'fadeOut', 'loop', 'volume'];
+        if (!s.object(cue, p, [...keys, 'carriesOn'])) return;
+        s.string(cue.sound, join(p, 'sound'));
+        for (const k of ['start', 'from', 'to', 'fadeIn', 'fadeOut'] as const)
+          s.number(cue[k], join(p, k), 0, SOUND_LIMITS.seconds * 10);
+        s.number(cue.volume, join(p, 'volume'), 0, 1);
+        s.boolean(cue.loop, join(p, 'loop'));
+        s.boolean(cue.carriesOn, join(p, 'carriesOn'));
+      });
+    const at = `${line}Stop`;
+    const stop = v[at];
+    if (stop !== undefined && s.object(stop, at, ['at', 'fadeOut']))
+      for (const k of ['at', 'fadeOut'] as const)
+        s.number(stop[k], join(at, k), 0, SOUND_LIMITS.seconds * 10);
+  }
   const setup = v.setup;
   const always = ['backdrop', 'objects', 'camera', 'markers'];
   if (!s.object(setup, 'setup', always, ['shadows', 'tracks'])) return s.problems;
