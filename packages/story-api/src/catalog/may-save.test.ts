@@ -597,6 +597,26 @@ describe('the games that are still saved', () => {
     expect(saves(inOne([pick, count(num(5), roll, win)]), SCORE)).toBe(false);
   });
 
+  it('a bonus in every round for a hard level, if the level is picked from a list', () => {
+    const choices = { ...list(text('easy'), text('hard')), of: TEXT } as Expression;
+    const picked = fn('getChoiceFromUser', { message: text('How hard?'), choices });
+    const bonus = (level: Expression, type: TypeRef, hard: Expression) => {
+      const l = local('level', level, type);
+      return saves(inOne([l, count(num(5), point(), when(equal(ref(l), hard), [point()]))]), SCORE);
+    };
+    expect(bonus(picked, TEXT, text('hard'))).toBe(true);
+    expect(bonus(ask(text('How hard, 1 to 3?')), NUMBER, num(3))).toBe(false);
+  });
+
+  it('doors opened with a code, if each click asks for it', () => {
+    const code = local('code', ask());
+    const opens = when(equal(ref(code), num(1234)), [point()]);
+    expect(saves(inOne([], { listeners: [click(code, opens)] }), SCORE)).toBe(true);
+    const once = when(equal(film(GUESS), num(1234)), [point()]);
+    const asked = inOne([set(film(GUESS), ask())], { listeners: [click(once)] });
+    expect(saves(asked, SCORE)).toBe(false);
+  });
+
   it('coins counted in a scene that a number opens the way out of', () => {
     // The viewer decides when to click, so nothing is timed by the number.
     const door = click(when(equal(film(GUESS), num(1234)), [goTo('s2')]));

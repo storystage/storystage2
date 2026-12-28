@@ -142,13 +142,13 @@ A film can ask for a number as well as for words, so an age or a phone number co
 **What counts as typed:** the answer to "ask for words", "ask for a number" or "ask for a whole number"; the number that "when a number key is pressed" gives; the key that "when a key is pressed" gives, as it can be a digit (S8); and a variable that holds one.
 
 **What a loop finds out counts as typed too** (S1, S2). "For each n from 1 to 100: if n = answer, set found to true; if found is false, add 1 to score" would save the typed number less 1, and it's an ordinary program: "how many goes did the computer need?" So:
-- **The rule:** if a test of an answer in a loop can come out differently from one time round to the next, without that question being asked again, every variable changed in the loop counts as typed. The test can change because of the loop's item, a random number, or a variable that changes while the loop runs.
+- **The rule:** if a loop tests an answer, and the question isn't asked again each time round, every variable changed in the loop counts as typed. It doesn't matter whether the test could come out differently: working that out is the hardest part to get right, and a mistake there would save a typed number without a word (S1's choice, 28 Dec; S2 looked for a game worth keeping that needs the finer rule, and found none).
 - **It carries on from there.** A variable marked like this is an answer for this rule too. If one loop sets "found", and another beside it adds 1 to score until then, the score is marked as well.
 - **What counts as a loop:** anything that can run again. That's every loop block, an event's code, a method that calls itself, and a scene that the film can come back to. What's changed in the loop includes what's changed in the methods it calls.
 - **The stage counts too.** If such a loop runs any of the stage's blocks but say or think, every number read from the stage counts as typed. Otherwise a cat that moves 1 metre each time round would hold the number.
 - **What the stage sets off counts with it** (S6, found in building it). If such a loop walks a cat along a row of coins, "when the cat touches a coin, add 1 to score" holds the number too. So what's changed in a collision, a "comes near" or a "comes into view" event counts as typed as well.
 - **A loop that can end the scene is a clock** (S8). Progress is saved as the scene changes, so "for each n from 1 to 60: if n = answer, go to scene 2", beside a score that goes up all the time, would save the number. So every film variable changed anywhere in that scene counts as typed. A viewer's own event is let off, as the viewer decides when it happens: "when the door is clicked: if code = 1234, go to scene 2" leaves the scene's coins alone.
-- **"Asked again"** means every time round, not inside an "if" or an inner loop. For "found", it's the question that "found" came from.
+- **"Asked again"** means that a question sets that variable in the same loop, every time round, not inside an "if" or an inner loop. It may come after the test, as in "while guess isn't secret: add 1 to tries, ask again": each answer is still tested once. In a scene that comes back, it has to come first. For "found", it's the question that "found" came from.
 
 **The uses that are fine:**
 1. **Kept in a variable** that nothing sets but such questions and fixed words or numbers, such as setting it back to 0. That variable is never saved.
@@ -174,6 +174,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 | The number of tries in a guessing game | A times table quiz whose own number goes up by 1 each time, as that number is set from itself |
 | The score of "name a planet", if the loop that looks through the list only sets "found", and the score goes up after it | The same quiz, if the score goes up inside that loop |
 | Wins at dice, if the player picks a number before each roll | Wins at dice, if the player picks one number for all the rolls |
+| A bonus in every round for a level picked from a list | The same bonus, if the level is typed |
 
 - **"Ask yes or no" and a choice from a list aren't typed.** Their answers can be saved, and the line about not asking about the player appears beside both blocks: "Ask about the story, not the player. Don't ask for somebody's name, age, health or anything else about them." (D)
 
@@ -208,9 +209,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it, and S1 to S2's two changes to the words (28 Dec): a method counts if it calls itself directly **or through another**; and for a scene that can come back, the loop is **every scene on the way round**, and "asked again" means asked on every way round.
 
-**As built, the simpler rule:** **any** test of an answer in something that repeats counts, unless the question is asked again each time round. S1 prefers it (28 Dec), as working out whether a test can change is the hardest part to get right.
-
-**To settle:** whether a game worth keeping needs the finer rule. S2 is looking for one. Two to weigh: "how hard?" asked once, with a bonus for level 3 in every round, and "when the door is clicked: if code = 1234, add 1 to doors".
+**What the simpler rule for loops costs** (S2, 28 Dec): "how hard?" typed once, with a bonus for level 3 in every round, loses its saved score. Asked with a list to choose from, it keeps it, and that's the better question anyway. "When the door is clicked: if code = 1234, add 1 to doors" keeps its score if the code is asked for as the door is clicked, not once at the start.
 
 **Its tests** are the seventeen programs that S2 ran, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, S6's seven, and the four games it should keep. S6 also ran it against random programs on 28 Dec: none of the 4,353 whose score it would save gave that score away. Without the loops' rule, 16 of 855 did. That trial doesn't cover what the stage does, which only the tests above do. The owner approved the DPIA's section on saved progress on 28 Dec 2026, so it can be built.
 

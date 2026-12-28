@@ -359,7 +359,7 @@ class Judge {
     } while (this.changed);
   }
 
-  /** A test that can come out differently next time round tells what was typed. */
+  /** A test of an answer that isn't a new one each time round can tell what was typed. */
   private spreadIn(region: Region): void {
     const isNew = this.newIn(region);
     for (const { node, origins } of this.tests(region.inside)) {
