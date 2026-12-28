@@ -82,26 +82,29 @@ export function speechParts(lines: readonly SpokenLine[]): SpeechPart[] {
   });
 }
 
-/** `samples` at `from` Hz, at the track's rate: linear between neighbours. */
-function resample(samples: Float32Array, from: number): Float32Array {
-  if (from === TRACK_RATE) return samples;
-  const out = new Float32Array(Math.round((samples.length * TRACK_RATE) / from));
+/** `samples` at `from` Hz, read at the track's rate: linear between neighbours. */
+function atTrackRate(samples: Float32Array, from: number) {
+  if (from === TRACK_RATE) return { length: samples.length, at: (i: number) => samples[i]! };
   const step = from / TRACK_RATE;
-  for (let i = 0; i < out.length; i++) {
-    const x = i * step;
-    const j = Math.floor(x);
-    const a = samples[j] ?? 0;
-    const b = samples[j + 1] ?? a;
-    out[i] = a + (b - a) * (x - j);
-  }
-  return out;
+  return {
+    length: Math.round((samples.length * TRACK_RATE) / from),
+    at: (i: number) => {
+      const x = i * step;
+      const j = Math.floor(x);
+      const a = samples[j] ?? 0;
+      const b = samples[j + 1] ?? a;
+      return Math.fround(a + (b - a) * (x - j));
+    },
+  };
 }
 
 const sampleAt = (t: Micros) => Math.round((t * TRACK_RATE) / 1_000_000);
 
 export interface Soundtrack {
-  /** One channel at `TRACK_RATE`, the whole export's length. */
-  readonly samples: Float32Array;
+  /** The whole export's length, in samples of one channel at `TRACK_RATE`. */
+  readonly length: number;
+  /** `count` samples from `from`, within the length: any piece of the track, in any order. */
+  piece(from: number, count: number): Float32Array;
   /** Speak lines with sound, and without (silent, with their captions). */
   readonly voiced: number;
   readonly silent: number;
@@ -121,10 +124,12 @@ export function soundtrack(
   voices: FilmVoices,
   options: { readonly offset: Micros; readonly total: Micros },
 ): Soundtrack {
-  const samples = new Float32Array(sampleAt(options.total));
+  const length = sampleAt(options.total);
   let voicedCount = 0;
   let silent = 0;
   const spans: { start: number; end: number }[] = [];
+  /** Each voiced line's place, its `n` samples from `from`, the last `fade` going to nothing. */
+  const placed: { from: number; n: number; fade: number; at: (i: number) => number }[] = [];
   for (const { line, start, end } of speechParts(lines)) {
     const sound = voices.sound(line);
     if (!sound) {
@@ -133,17 +138,32 @@ export function soundtrack(
     }
     voicedCount++;
     const from = sampleAt(options.offset + start);
-    const until = Math.min(sampleAt(options.offset + end), samples.length);
-    const track = resample(sound, voices.sampleRate);
+    const until = Math.min(sampleAt(options.offset + end), length);
+    const track = atTrackRate(sound, voices.sampleRate);
     const n = Math.max(0, Math.min(track.length, until - from));
-    if (n > 0) spans.push({ start: from / TRACK_RATE, end: (from + n) / TRACK_RATE });
-    // Lines never overlap here, each cut at the next; kept within ±1 all the same (S1).
-    for (let k = 0; k < n; k++) samples[from + k] = Math.max(-1, Math.min(1, track[k]!));
-    if (n < track.length) {
-      // Cut: fade out the last stretch, so it doesn't click.
-      const fade = Math.min(FADE, n);
-      for (let k = 0; k < fade; k++) samples[from + n - fade + k]! *= 1 - (k + 1) / fade;
-    }
+    if (n === 0) continue;
+    spans.push({ start: from / TRACK_RATE, end: (from + n) / TRACK_RATE });
+    // Cut: fade out the last stretch, so it doesn't click.
+    placed.push({ from, n, fade: n < track.length ? Math.min(FADE, n) : 0, at: track.at });
   }
-  return { samples, voiced: voicedCount, silent, spans };
+  return {
+    length,
+    piece: (from, count) => {
+      const samples = new Float32Array(count);
+      for (const line of placed) {
+        const last = Math.min(line.n, from + count - line.from);
+        const solid = line.n - line.fade;
+        // Lines never overlap here, each cut at the next; kept within ±1 all the same (S1).
+        for (let k = Math.max(0, from - line.from); k < last; k++) {
+          const i = line.from + k - from;
+          samples[i] = Math.max(-1, Math.min(1, line.at(k)));
+          if (k >= solid) samples[i]! *= 1 - (k - solid + 1) / line.fade;
+        }
+      }
+      return samples;
+    },
+    voiced: voicedCount,
+    silent,
+    spans,
+  };
 }

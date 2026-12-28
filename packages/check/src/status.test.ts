@@ -1,4 +1,4 @@
-import { nodeId, type ListenerDecl } from '@storystage/ast';
+import { markAll, nodeId, SCHEMA_VERSION, type ListenerDecl } from '@storystage/ast';
 import {
   exampleProduction,
   openProduction,
@@ -142,6 +142,48 @@ describe('frame status', () => {
         const frame = said.frames.find((f) => f.id === line.pinnedFrame)!;
         expect(frameStatus(frame, said)).toBeNull();
       }
+    });
+  });
+
+  describe('the mark "made with AI" (spec 01 section 4.7)', () => {
+    /**
+     * The example's results as the last version without marks saved them (main at fff11fdd, 28 Dec
+     * 2026), by each rule. If the example itself changes, make these again with that version.
+     */
+    const SAVED: readonly (readonly [string, string])[] = [
+      ['07d8d5539e4b03', '0bca02d4df6384'],
+      ['187a2cbb23bd97', '08216c587ed1f9'],
+      ['05952ec71464c0', '1456cfe3e11842'],
+    ];
+    const savedBy = (rule: 0 | 1): Production => {
+      const p = exampleProduction();
+      const check = (i: number) => ({ basis: SAVED[i]![rule], items: [passed('x')], kept: [] });
+      return { ...p, frames: p.frames.map((f, i) => ({ ...f, check: check(i) })) };
+    };
+    const statuses = (p: Production) => p.frames.map((f) => frameStatus(f, p));
+    const checkedAll = ['checked', 'checked', 'checked'];
+
+    it.each([
+      ['as they are now', 0],
+      ['from before #1433', 1],
+    ] as const)('keeps results Checked through the new version and a mark, %s', (_, rule) => {
+      const p = savedBy(rule);
+      expect(statuses(p)).toEqual(checkedAll);
+      const before = { ...p, program: { ...p.program, schemaVersion: '1.0.0' } };
+      expect(SCHEMA_VERSION).not.toBe('1.0.0');
+      expect(statuses(before)).toEqual(checkedAll);
+      const marked = { ...p, program: markAll(p.program) };
+      expect(marked.program).not.toEqual(p.program);
+      expect(statuses(marked)).toEqual(checkedAll);
+      const emptied = marked.program.types.map((t) => ({
+        ...t,
+        methods: t.methods.map((m) => ({ ...m, body: [] })),
+      }));
+      expect(statuses({ ...marked, program: { ...marked.program, types: emptied } })).toEqual([
+        null,
+        null,
+        null,
+      ]);
     });
   });
 

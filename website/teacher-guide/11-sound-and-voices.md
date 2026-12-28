@@ -21,6 +21,8 @@ The **speak line** block has a character say a line from the script out loud, wi
 
 **In the browser version, download the voices before the lesson.** The apps already have them. In a browser, characters stay silent, with their captions, until someone presses **Download the voices** under the scene, in the Screening room or in **Settings › Voices**. It's about 121 MB, once on each device, so a whole class doing it together may be slow. Nothing is sent anywhere.
 
+**Showing a film to the class?** Open it a few minutes early, and leave it open. StoryStage gets the spoken lines ready each time a film is opened, which can take a few minutes if there are many. If you press **Play** before then, the film waits for them.
+
 Captions always show, even when a voice can't play on a device.
 
 ## Music and sound effects

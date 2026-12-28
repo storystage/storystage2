@@ -329,6 +329,8 @@
   left: 0;
   z-index: 2;
   display: flex;
+  /* 128 px with its padding, as the playhead is placed (`HEAD`). */
+  box-sizing: border-box;
   flex: 0 0 128px;
   flex-direction: column;
   justify-content: center;
@@ -471,6 +473,32 @@
   background: var(--ss-field);
 }
 
+/* "Stop here": a bar across the end of a sound carried on, with a square on it. */
+.sd-grip[data-grip='stop'] {
+  top: 0;
+  bottom: 0;
+  height: auto;
+}
+
+.sd-grip[data-grip='stop']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 20px;
+  width: 4px;
+  background: var(--ss-text);
+}
+
+.sd-grip[data-grip='stop']::after {
+  top: calc(50% - 9px);
+  left: 13px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--ss-field);
+  border-radius: 3px;
+}
+
 .sd-grip:focus-visible {
   outline: 3px solid var(--ss-focus);
   outline-offset: 2px;
@@ -499,10 +527,17 @@
 }
 
 /* Carried on from an earlier scene: outlined only, changed there. */
-.sd-cue-carried {
+.sd-carried-slot {
   position: absolute;
   top: 6px;
   bottom: 6px;
+  left: 0;
+}
+
+.sd-cue-carried {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
   display: flex;
   align-items: center;
   border: 2px dashed var(--ss-block-sound);
@@ -601,6 +636,20 @@
 .sd-heard-chosen p,
 .sd-carried p {
   margin: 0;
+}
+
+/* Music's list and background sounds', side by side where there's room. */
+.sd-cue-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px 24px;
+}
+
+.sd-cue-lists > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .sd-music-item {

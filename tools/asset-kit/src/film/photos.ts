@@ -1,12 +1,12 @@
 /** Finds Edge or Chrome, and has it take pictures of a film, with nothing on the screen. */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { join, normalize } from 'node:path';
-import { UNSEEN } from './browser.ts';
+import { browserFolder, closeBrowser, UNSEEN } from './browser.ts';
 import type { Catalogue, CatalogueItem } from './catalogue.ts';
 import { modelsAt } from './models.ts';
 import type { Job } from './page.ts';
@@ -117,7 +117,7 @@ export async function takePhotos(o: {
     answer.writeHead(404).end();
   });
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
-  const profile = mkdtempSync(join(tmpdir(), 'storystage-browser-'));
+  const profile = await browserFolder();
   const { port } = server.address() as AddressInfo;
   const child = spawn(
     o.browser,
@@ -136,22 +136,8 @@ export async function takePhotos(o: {
   alive();
   const problem = await finished;
   clearTimeout(timer);
-  await new Promise<void>((gone) => {
-    if (child.exitCode !== null || !child.pid) return gone();
-    const enough = setTimeout(gone, 5000);
-    child.once('exit', () => {
-      clearTimeout(enough);
-      gone();
-    });
-    child.kill();
-  });
   server.closeAllConnections();
   server.close();
-  // The browser can hold its folder a moment longer; it's only a temporary one.
-  try {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  } catch {
-    /* Windows clears its own temporary folder. */
-  }
+  await closeBrowser(child, profile);
   return { pictures, ...(problem ? { problem } : {}) };
 }

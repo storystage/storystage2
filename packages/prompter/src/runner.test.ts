@@ -100,7 +100,7 @@ describe('PrompterRunner: plans (spec 04, sections 6.1 to 6.3)', () => {
     const { run } = setUp();
     const result = run('propose_plan', { steps: [step({}), step({ actor: 'owl' })] });
     expect(result).toMatchObject({ ok: false, error: 'bad_argument' });
-    expect(result.ok || result.message).toMatch(/step 2: There's no owl in this scene yet/);
+    expect(result.ok || result.message).toMatch(/step 2: There’s no owl in this scene yet/);
   });
 
   it('revises a plan in place, and refuses one it never showed', () => {
@@ -388,7 +388,7 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
 
   it('refuses a question to the viewer, which nothing runs yet (section 3.1, decision 0100)', () => {
     const { runner, run, now, original } = setUp();
-    const why = "StoryStage can't ask the viewer a question during a film yet";
+    const why = 'StoryStage can’t ask the viewer a question during a film yet';
     // As a plan's step: refused before the plan is shown.
     const asked = run('propose_plan', {
       steps: [step({ action: 'getStringFromUser', details: [{ name: 'message', value: 'Hi?' }] })],
@@ -981,7 +981,7 @@ describe('PrompterRunner: what characters say (spec 04, section 6.5)', () => {
     const refused = run('propose_plan', { steps: [free, funny] });
     expect(refused).toMatchObject({ ok: false, error: 'bad_argument' });
     expect(refused.ok || refused.message).toContain(
-      "step 2: Words in the film come from the script or the learner's own words. Ask the learner what they should be.",
+      'step 2: Words in the film come from the script or the learner’s own words. Ask the learner what they should be.',
     );
     expect(runner.plan('p1')).toBeUndefined();
     expect(run('propose_plan', { steps: [free] })).toMatchObject({ ok: true });
