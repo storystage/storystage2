@@ -184,7 +184,7 @@ describe('compareFrame', () => {
     it("leaves the furthest sketch without one, when there aren't enough on screen", () => {
       const run = trees([0.25, 0.75], [tree(1, -1), tree(2, 30, { seenDuring: false })]);
       expect(flags(run)).toMatchObject([
-        { words: "Tree 2 isn't on screen at the end of this frame", sketch: 't1' },
+        { words: 'Tree 2 isn’t on screen at the end of this frame', sketch: 't1' },
       ]);
     });
 
@@ -192,7 +192,7 @@ describe('compareFrame', () => {
       const gone = { seenDuring: false };
       const run = trees([0.25, 0.75], [tree(1, -1), tree(2, 30, gone), tree(3, -30, gone)]);
       expect(flags(run).map((i) => i.words)).toEqual([
-        "Fir tree isn't on screen at the end of this frame",
+        'Fir tree isn’t on screen at the end of this frame',
       ]);
     });
 
@@ -212,11 +212,11 @@ describe('compareFrame', () => {
       );
     // The camera turned away from it.
     expect(gone({ still: true })).toMatchObject([
-      { kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" },
+      { kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame' },
     ]);
     // It faded out where it was.
     expect(gone({ showing: false }, -1)).toMatchObject([
-      { kind: 'onScreen', words: "Fox isn't on screen at the end of this frame" },
+      { kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame' },
     ]);
   });
 
@@ -242,7 +242,7 @@ describe('compareFrame', () => {
   it('flags a missing character', () => {
     const run = matching({ characters: [seen('owl', OWL, at(1, 6))] });
     expect(flags(run).map((i) => i.words)).toEqual([
-      "Fox isn't on screen at the end of this frame",
+      'Fox isn’t on screen at the end of this frame',
     ]);
   });
 
@@ -310,7 +310,7 @@ describe('compareFrame', () => {
       characters: [seen('owl', OWL, at(0, 6))],
     });
     expect(flags(run).map((i) => i.words)).toEqual([
-      "The close-up doesn't fill the picture with Owl",
+      'The close-up doesn’t fill the picture with Owl',
     ]);
     const close = matching({
       frame: frame({ shot: 'closeUp', sketches: [sketch('k1', OWL, 0.5)] }),
@@ -345,11 +345,11 @@ describe('compareFrame', () => {
       error: {
         at: micros(12),
         node: nodeId('badbad'),
-        words: "This block got something it can't use.",
+        words: 'This block got something it can’t use.',
       },
     });
     expect(flags(run)).toMatchObject([
-      { kind: 'problem', words: "This block got something it can't use.", node: 'badbad' },
+      { kind: 'problem', words: 'This block got something it can’t use.', node: 'badbad' },
     ]);
   });
 
@@ -359,7 +359,7 @@ describe('compareFrame', () => {
       compareFrame(run)
         .filter((i) => i.outcome === 'note')
         .map((i) => i.words),
-    ).toEqual(["owl can't be found on this device, so it shows as an outline"]);
+    ).toEqual(['owl can’t be found on this device, so it shows as an outline']);
   });
 
   it("notes the joints a model hasn't got, each object once (S3's #542)", () => {
@@ -372,8 +372,8 @@ describe('compareFrame', () => {
     });
     const notes = compareFrame(run).filter((i) => i.outcome === 'note');
     expect(notes.map((i) => i.words)).toEqual([
-      "owl has no joints called tailFan and crest, so those parts of its pose aren't shown",
-      "pip has no joint called tailFan, so that part of its pose isn't shown",
+      'owl has no joints called tailFan and crest, so those parts of its pose aren’t shown',
+      'pip has no joint called tailFan, so that part of its pose isn’t shown',
     ]);
     expect(notes.map((i) => i.id)).toEqual(['missingJoints:owl', 'missingJoints:pip']);
   });
@@ -396,14 +396,14 @@ describe('compareFrame', () => {
         id: 'silentSound:playa1',
         kind: 'missing',
         outcome: 'note',
-        words: "A sound played here isn't in this film, so it's silent",
+        words: 'A sound played here isn’t in this film, so it’s silent',
         node: 'playa1',
       },
       {
         id: 'silentSound:playb1',
         kind: 'missing',
         outcome: 'note',
-        words: "A sound played here isn't in this film, so it's silent",
+        words: 'A sound played here isn’t in this film, so it’s silent',
         node: 'playb1',
       },
     ]);

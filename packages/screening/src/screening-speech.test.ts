@@ -1,7 +1,7 @@
 import type { FilmVoices, SpokenLine } from '@storystage/export';
 import { sceneId } from '@storystage/production';
 import { micros } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ScreeningSpeech, type SpeechOut } from './screening-speech.ts';
 
 // The rough cut speaks its lines as the export does (the owner's choice of 29 Nov 2026): each
@@ -98,6 +98,44 @@ describe('ScreeningSpeech', () => {
         { scene: S1, object: 'owl', text: 'Line at 4', seconds: 1 },
       ],
     ]);
+  });
+
+  it('says how many lines are made, once the wait is long enough to see', async () => {
+    vi.useFakeTimers();
+    try {
+      const kept = new Set<string>();
+      let tell = () => {};
+      let done = () => {};
+      const v: FilmVoices = {
+        sampleRate: 10,
+        prepare: () => new Promise((r) => (done = r)),
+        sound: (l) => (kept.has(l.text) ? new Float32Array(1) : undefined),
+        subscribe: (l) => ((tell = l), () => (tell = () => {})),
+      };
+      const told: unknown[] = [];
+      const speech = speechOf(out().out, v, [line(1, 2), line(4, 1)]);
+      const making = speech.prepare((m) => told.push(m));
+      vi.advanceTimersByTime(299);
+      expect(told).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(told).toEqual([{ made: 0, of: 2 }]);
+      kept.add('Line at 1');
+      tell();
+      expect(told.at(-1)).toEqual({ made: 1, of: 2 });
+      kept.add('Line at 4');
+      tell();
+      expect(told).toHaveLength(2);
+      done();
+      await making;
+      // Made already: nothing to say.
+      const again = speech.prepare((m) => told.push(m));
+      done();
+      await again;
+      vi.advanceTimersByTime(1000);
+      expect(told).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says each voiced line at its start, on Speech, cut where the next starts', () => {
