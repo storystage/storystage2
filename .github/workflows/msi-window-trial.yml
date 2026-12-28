@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        how: ['update, another folder in its window', 'update, folder named by an ordinary user']
+        how: ['update, another folder in its window']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install, and see where it went

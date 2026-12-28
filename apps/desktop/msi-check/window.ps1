@@ -22,7 +22,7 @@ do {
       $h = [IntPtr]$root.Current.NativeWindowHandle
       $all = $root.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition)
       if ($Do -eq 'all') {
-        if ($all.Count -gt 20) { $all | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.','') | $($_.Current.Name)" }; break }
+        if ($all.Count -gt 20) { $all | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.','') | $($_.Current.Name)" }; $found = $root }
       } else {
         $found = $all | Where-Object { $_.Current.Name -match $Name -and (!$Kind -or $_.Current.ControlType.ProgrammaticName -match $Kind) } | Select-Object -First 1
       }
