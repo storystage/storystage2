@@ -131,6 +131,7 @@ const SESSION = `
 /** Gets ready to end the session, and gives the function that does it and says how it went. */
 async function session(call: 'End' | 'Ask' | 'RestartManager'): Promise<() => Promise<string>> {
   const script = `${SESSION}
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
     [Console]::Out.WriteLine('ready')
     [Console]::In.ReadLine() | Out-Null
     [Console]::Out.WriteLine('answer: ' + [S]::${call}(${app!.pid}))`;
@@ -277,7 +278,7 @@ test('A sign-out that is called off leaves the app open, and it still closes', a
 /** Windows' answer to a sign-out it was refused: how long it took, and what Windows shows. */
 function refused(answer: string) {
   const [, ms, why] = /^no after (\d+) ms, because: (.+)$/.exec(answer) ?? [];
-  expect(why, answer).toBe("Your film isn't saved or finished yet.");
+  expect(why, answer).toBe('You have a film that isn’t saved yet.');
   expect(Number(ms), answer).toBeLessThan(5_000);
 }
 

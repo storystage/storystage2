@@ -34,7 +34,7 @@ use crate::closing;
 const LIMIT: Duration = Duration::from_secs(4);
 
 /// What Windows shows beside the app's name. D's words.
-const REASON: &str = "Your film isn't saved or finished yet.";
+const REASON: &str = "You have a film that isn’t saved yet.";
 
 /// `lParam`: the session ends whatever the app answers.
 const CRITICAL: LPARAM = 0x4000_0000;
