@@ -6,6 +6,7 @@
  * picks, never a path.
  */
 import type { WritableLike } from './browser-store.ts';
+import { browserFilm, type FilmFolderHandle } from './browser-film.ts';
 import {
   FILE_LIMIT,
   FileError,
@@ -68,7 +69,7 @@ export interface PickerPage {
 }
 
 /** The person closing a system picker is `AbortError`; refusing permission is `NotAllowedError`. */
-function asFileError(error: unknown): FileError {
+export function asFileError(error: unknown): FileError {
   if (error instanceof FileError) return error;
   const name = error instanceof Error ? error.name : '';
   if (name === 'AbortError') return new FileError('cancelled');
@@ -171,6 +172,18 @@ function windowPage(): PickerPage {
 /** `limit` stands in for `FILE_LIMIT` in tests only. */
 export function browserPicker(page: () => PickerPage = windowPage, limit = FILE_LIMIT): FilePicker {
   return {
+    /** Only where there's a folder picker, so the studio can say who has long films. */
+    get startFilm() {
+      const pick = page().showDirectoryPicker;
+      if (!pick) return undefined;
+      // Nothing is awaited before the dialog: the browser opens it only straight from a press.
+      return (name: string) =>
+        guarded(async () => {
+          const folder = await pick({ mode: 'readwrite', id: 'films', startIn: 'videos' });
+          return browserFilm(folder as unknown as FilmFolderHandle, name);
+        });
+    },
+
     saveCopy: (suggestedName, bytes) =>
       guarded(async () => {
         const on = page();
