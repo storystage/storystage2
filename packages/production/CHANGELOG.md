@@ -20,6 +20,8 @@ What it adds:
 - **A question with choices** (spec 22, section 7.1; Story API 0.20.0): `getChoiceFromUser`. A linear film, and an export, answer it with no words.
 - **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
 - **Film variables** (S2; `01-ast.md` section 1.1): variables that belong to the film, which every scene reads and sets, and which last from scene to scene. No block uses them yet.
+- **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
+- **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
 
 ## 1.20.0
 
