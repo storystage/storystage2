@@ -346,6 +346,36 @@ test('a timer reads “every … seconds” in Blocks, and a question goes in it
   await expect(undoButton(page)).toHaveText(/height/);
 });
 
+test('a question to the viewer won’t go into how often a timer goes, and says so (27.6)', async ({
+  page,
+}) => {
+  // S6: it's read before the scene starts, when nobody can answer yet.
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /^every .* seconds$/ }).click();
+  await expect(undoButton(page)).toHaveText(/^Undo: Add /);
+  const added = await undoButton(page).textContent();
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const seconds = page.locator('.pr-workspace .ss_listener .ss_none');
+  const question = flyoutBlock(page, 'getDoubleFromUser');
+  await flyoutScrolledTo(page, question);
+  const from = (await question.boundingBox())!;
+  const to = (await seconds.boundingBox())!;
+  await page.mouse.move(from.x + 12, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + 14, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('.pr-workspace .ss-drop-note')).toContainText(
+    'a question to the viewer can’t go here. Ask it inside the event instead.',
+  );
+  await expect(undoButton(page)).toHaveText(added!);
+  await expect(seconds).toHaveText('nothing');
+});
+
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
   page,
 }) => {
