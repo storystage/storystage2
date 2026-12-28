@@ -105,7 +105,7 @@ async function screening(page: Page) {
   const play = room.getByRole('button', { name: 'Play', exact: true });
   await expect(play).toBeEnabled({ timeout: 60_000 });
   await play.click();
-  await expect(room.getByText(/Move something in the picture: drag it/)).toBeVisible({
+  await expect(room.getByText(/Drag something in the picture, or use Move things/)).toBeVisible({
     timeout: 30_000,
   });
   return room;
