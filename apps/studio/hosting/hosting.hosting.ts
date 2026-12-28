@@ -139,16 +139,20 @@ test('the AAC encoder starts in the page, under its security policy (11.5, 0094)
 /**
  * A film's and a class's own models, under the policy. The browser tests run without it, and in
  * the released 0.1.3 it stopped every one of these (S4, 28 Dec 2026): the import worker made code
- * from text, and the stage reads a model from the page's own memory, at a `blob:` address.
+ * from text, and the stage read a model from the page's own memory at a `blob:` address, which the
+ * policy refuses.
  */
 test.describe('models that aren’t Backstage’s', () => {
-  /** Bigger than the import keeps, so it makes them smaller, and see-through in places. */
+  /**
+   * Bigger than the import keeps, so it makes them smaller, and see-through in places. Magenta, as
+   * nothing else on the stage is: a model that couldn't be read is a grey shape there.
+   */
   function bigPicture(width = 3000, height = 1500): Buffer {
     const row = width * 4 + 1;
     const raw = Buffer.alloc(row * height);
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++)
-        raw.set([x >> 4, y >> 3, 120, (x >> 6) % 4 ? 255 : 90], y * row + 1 + x * 4);
+        raw.set([255, (x >> 6) + (y >> 6), 255, (x >> 6) % 4 ? 255 : 90], y * row + 1 + x * 4);
     const chunk = (type: string, data: Buffer) => {
       const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
       const out = Buffer.alloc(body.length + 8);
@@ -213,12 +217,32 @@ test.describe('models that aren’t Backstage’s', () => {
     const [download] = await Promise.all([page.waitForEvent('download'), press()]);
     return { name: download.suggestedFilename(), buffer: readFileSync(await download.path()) };
   }
-  /** Goes to the Production stage; the stage has read a model of the film's own by the end. */
+  /** How many of the picture's pixels are magenta, dark or light. */
+  async function magenta(page: Page): Promise<number> {
+    const png = await page.locator('canvas').first().screenshot();
+    return page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!;
+      pen.drawImage(picture, 0, 0);
+      const { data } = pen.getImageData(0, 0, picture.width, picture.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const [red, green, blue] = [data[i]!, data[i + 1]!, data[i + 2]!];
+        if (Math.min(red, blue) > 60 && Math.min(red, blue) > green * 1.6) n++;
+      }
+      return n;
+    }, png.toString('base64'));
+  }
+  /** Goes to the Production stage; by the end, a model of the film's own is drawn on it. */
   async function onStage(page: Page, add?: () => Promise<void>) {
-    const read = page.waitForRequest((r) => r.url().startsWith('blob:'), { timeout: 60_000 });
     await page.getByRole('tab', { name: /Production stage/ }).click();
-    await add?.();
-    expect((await (await read).response())?.ok()).toBe(true);
+    if (add) {
+      await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+      expect(await magenta(page)).toBe(0);
+      await add();
+    }
+    await expect.poll(() => magenta(page), { timeout: 60_000 }).toBeGreaterThan(200);
     await expect(page.getByText(/shown as outlines/)).toHaveCount(0);
   }
 
@@ -300,7 +324,9 @@ test.describe('models that aren’t Backstage’s', () => {
     const world = playerArchive({
       scene: {
         fields: '  Crate u_crate <- new Crate(resource: CrateResource.DEFAULT);',
-        setUp: '    this.u_crate.setVehicle(vehicle: this);',
+        // In front of the camera, which is at the middle of the world and looks along -Z.
+        setUp: `    this.u_crate.setVehicle(vehicle: this);
+    this.u_crate.setPositionRelativeToVehicle(position: new Position(x: 0.0, y: -0.5, z: -4.0));`,
       },
       classes: {
         Prop: modelClass('Prop', 'SProp'),
