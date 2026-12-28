@@ -7,6 +7,7 @@
  */
 import type { ListenerDecl, NodeId, TypeDecl } from '@storystage/ast';
 import {
+  eventDefault,
   micros,
   objectId,
   type ObjectId,
@@ -104,7 +105,10 @@ export class EventRouter {
         listener,
         args,
         details,
-        policy: enumValue(details.multipleEventPolicy, 'ignore'),
+        policy: enumValue(
+          details.multipleEventPolicy,
+          String(eventDefault(listener.event, 'multipleEventPolicy')),
+        ),
         held: enumValue(details.heldKeyPolicy, 'fireMultiple'),
         running: 0,
         queue: [],

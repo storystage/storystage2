@@ -76,6 +76,10 @@ export function findEntry(cls: ApiClass, name: string): ApiEntry | undefined {
 export const findEvent = (name: string): EventDef | undefined =>
   EVENTS.find((e) => e.name === name);
 
+/** What an event's detail is when a listener doesn't give it. */
+export const eventDefault = (event: string, detail: string) =>
+  findEvent(event)?.defaults?.[detail] ?? DETAILS[detail]?.default ?? null;
+
 export const isEnumName = (name: string): name is EnumName => name in ENUMS;
 
 export function enumValues(name: EnumName): readonly string[] {

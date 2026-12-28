@@ -126,6 +126,7 @@ export function buildCatalog() {
       })),
       details: [...e.details],
       ...(e.keys ? { keys: [...e.keys] } : {}),
+      ...(e.defaults ? { defaults: { ...e.defaults } } : {}),
       words: word(`event.${e.name}`),
       fromAlice: [...e.alice],
       crosswalk: { unreal: e.unreal },
@@ -279,6 +280,8 @@ export const CATALOG_SCHEMA = {
           details: NAMES,
           // The keys its `keys` detail takes, when not every Key (section 6a).
           keys: NAMES,
+          // What a detail is when it isn't given, where that isn't the detail's own default.
+          defaults: { type: 'object', additionalProperties: { type: 'string' } },
           words: WORDS,
           fromAlice: ALICE,
           crosswalk: { $ref: '#/$defs/crosswalk' },
