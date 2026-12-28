@@ -91,7 +91,7 @@ export function CarriedSound(props: CarriedSoundProps) {
                   aria-label={words.t('sound.stopHere.removeNamed', { name })}
                   onPress={onRemove}
                 >
-                  {words.t('sound.cue.remove')}
+                  {words.t('sound.stopHere.remove')}
                 </Button>
               )}
             </>
@@ -112,7 +112,7 @@ export function CarriedSound(props: CarriedSoundProps) {
               aria-label={words.t(`sound.stopHere.${line}.removeIdle`)}
               onPress={onRemove}
             >
-              {words.t('sound.cue.remove')}
+              {words.t('sound.stopHere.remove')}
             </Button>
           )}
         </div>

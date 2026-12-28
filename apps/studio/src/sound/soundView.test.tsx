@@ -1006,7 +1006,7 @@ describe('SoundView: background sounds and "Stop here" (workplan 11.13)', () => 
     await user.keyboard('0.5{Enter}');
     expect(scene(studio(), 1).musicStop).toEqual({ at: 1.5, fadeOut: 0.5 });
     expect(studio().undoLabel).toBe('Fade Rain out over 0.5 seconds');
-    await user.click(screen.getByRole('button', { name: 'Remove the stop for Rain' }));
+    await user.click(screen.getByRole('button', { name: 'Remove stop for Rain' }));
     expect(scene(studio(), 1).musicStop).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Stop here: Rain' })).toBeTruthy();
   });
@@ -1053,7 +1053,7 @@ describe('SoundView: background sounds and "Stop here" (workplan 11.13)', () => 
         'There’s a stop for background sounds at 4 seconds. It does nothing now, as none carries on into this scene.',
       ),
     ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Remove the background sound stop' }));
+    await user.click(screen.getByRole('button', { name: 'Remove stop for background sounds' }));
     expect(scene(studio(), 1).backgroundStop).toBeUndefined();
     expect(studio().undoLabel).toBe('Remove a stop');
   });
@@ -1062,7 +1062,7 @@ describe('SoundView: background sounds and "Stop here" (workplan 11.13)', () => 
     const p = withSceneStop(carriedInto2(), id(carriedInto2(), 1), 'music', { at: 1, fadeOut: 1 });
     open(p, { scene: id(p, 1), readOnly: true });
     expect(screen.queryByRole('slider', { name: 'Where Rain stops' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Remove the stop for Rain' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove stop for Rain' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Stops at' }).hasAttribute('disabled')).toBe(true);
   });
 
