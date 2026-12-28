@@ -17,6 +17,7 @@ import {
   describer,
   detailsToAdd,
   methodTitleIn,
+  neverRuns,
   parameterWords,
   type CascadeOptions,
   type Describer,
@@ -25,6 +26,7 @@ import {
   word,
   type WordsOptions,
 } from '@storystage/story-api/editing';
+import { holdsNoBlocks } from '@storystage/story-api';
 import {
   Fragment,
   memo,
@@ -1227,6 +1229,8 @@ export function TilesView(props: ViewProps) {
       </>
     ) : null;
   const titleId = `tl-title-${method}`;
+  const neverId = `tl-never-${method}`;
+  const never = listener ? neverRuns(program, listener, words) : null;
   return (
     <div className="tl-code" ref={code}>
       {note ? (
@@ -1256,27 +1260,36 @@ export function TilesView(props: ViewProps) {
         </span>
         {addListenerDetail}
       </div>
-      <ul
-        ref={tree}
-        role="tree"
-        aria-labelledby={titleId}
-        className="tl-tree"
-        onKeyDown={onKeyDown}
-        onClick={onClick}
-        onContextMenu={onContextMenu}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMoveForPress}
-        onPointerUp={endPress}
-        onPointerCancel={endPress}
-        onFocus={(e) => {
-          // Against the editor's focus, not the layout's: with none asked for, the first row takes
-          // the tab stop, and landing there must still tell the editor (so a switch hands it on).
-          const key = (e.target as HTMLElement).dataset['key'];
-          if (key && key !== focus) props.onFocus(key, layout.values.get(key));
-        }}
-      >
-        {items}
-      </ul>
+      {never ? (
+        <p id={neverId} className="tl-never">
+          {never}
+        </p>
+      ) : null}
+      {/* An event that holds no blocks has no place for one (spec 23, section 3). */}
+      {listener && holdsNoBlocks(listener.event) && listener.body.length === 0 ? null : (
+        <ul
+          ref={tree}
+          role="tree"
+          aria-labelledby={titleId}
+          aria-describedby={never ? neverId : undefined}
+          className="tl-tree"
+          onKeyDown={onKeyDown}
+          onClick={onClick}
+          onContextMenu={onContextMenu}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMoveForPress}
+          onPointerUp={endPress}
+          onPointerCancel={endPress}
+          onFocus={(e) => {
+            // Against the editor's focus, not the layout's: with none asked for, the first row takes
+            // the tab stop, and landing there must still tell the editor (so a switch hands it on).
+            const key = (e.target as HTMLElement).dataset['key'];
+            if (key && key !== focus) props.onFocus(key, layout.values.get(key));
+          }}
+        >
+          {items}
+        </ul>
+      )}
       {line ? (
         <div
           className="tl-drop-line"

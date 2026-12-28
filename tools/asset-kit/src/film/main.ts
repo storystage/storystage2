@@ -990,7 +990,13 @@ async function videoCommand(path: string, o: Options) {
   say(
     `Making a review copy at 720p, marked “${REVIEW_MARK}”, with StoryStage’s own Export film. The film stays on this computer.`,
   );
-  const video = await makeVideo({ browser, film: new Uint8Array(film), say });
+  const video = await makeVideo({
+    browser,
+    film: new Uint8Array(film),
+    title: p.manifest.title,
+    speaks: JSON.stringify(p.program).includes('"speakLine"'),
+    say,
+  });
   const inside = readMp4(video.mp4);
   // Thirty pictures a second. If StoryStage ever makes them another way, no unmarked film gets out.
   const picture = inside?.tracks.find((t) => t.kind === 'picture');
