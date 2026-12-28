@@ -101,10 +101,6 @@ export const DROPPED: readonly DroppedGroup[] = [
     ],
   },
   {
-    why: 'Dragging objects while a film plays. It would share the screen with the scene view’s drag handles (7.1) and the Rehearse controls, and it’s pointer-only (decision 0051).',
-    members: ['SScene.addDefaultModelManipulation'],
-  },
-  {
     why: 'It fires on every frame while an object moves, which is hard for a young programmer to reason about. Proximity, collision, timers and the `follow` shot cover most uses (decision 0051).',
     members: ['SScene.addPointOfViewChangeListener', 'PointOfViewEvent.getEntity'],
   },

@@ -111,11 +111,11 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 2. **Colours:** `Color.RED` is `red`; a colour made from numbers is `#rrggbb`.
 3. **A value Alice has and the Story API left out** (`DROPPED_VALUES`) becomes the nearest the report names, or the block's default, and is reported. A colour Alice mixed becomes the Story API's nearest by family first, then by how light or pale it is, so a mid green is green and not dark grey (`colourNamed`; 25 December 2026). That's for blocks only, the sky's among them: an object's paint in the set-up keeps the colour itself.
 
-4. **Random numbers,** which are on no object in Alice, are the scene's `getRandomWholeNumber`. Its ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1". One that isn't whole is reported, and so is one in an object's own procedure, as only the scene has the block.
+4. **Random numbers,** which are on no object in Alice or in StoryStage, are "random whole number from … to …" and "random number with decimals from … to …" (spec 22, section 7.3), whichever object uses them. A whole one's ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1".
 
 5. **A size of 0** (`setHeight` 0, `resize` by 0), which Alice worlds hide things with, is 0.01, too small to see, and reported: the film stops at a size of 0.
 
-6. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
 ### 5.4 The last check
 
@@ -141,6 +141,8 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 
 `initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
 
+**Dragging** (spec 23, section 7; Dec 2026). `addDefaultModelManipulation` comes in as `letViewerMove`, which always names its objects. With none listed, Alice lets the viewer drag everything, so the import lists every object that's drawn, 3D text included. An object in Alice's list that can't be moved here, such as the camera, is left out and named in the report. A list kept in a variable is reported and left to choose, and so is one with nothing left in it, as letting the viewer move everything isn't what the world did. The part that moves the camera, by dragging the background, is always in the report. None of the 34 starter worlds uses it, nor any of the 20 shared worlds tried, so only files made for the tests have checked this.
+
 **Which key it was:** `event.isKey(W)` becomes "key is equal to W", with the key the event gives. An arrow or a number event gives a direction or a number instead, so it's compared with that: Up is forward, 3 is 3. A key StoryStage hasn't got (F5) leaves a note, reported.
 
 **A timer with no time:** Alice's 0 seconds goes off as often as it can. StoryStage's timer needs a time, and the film stops at one without, so it's given 0.1 seconds, reported.
@@ -149,7 +151,7 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 
 `importAliceWorld` returns the production and a report: each gap with what it was in Alice (in words, from the Story API's and the gallery's names), where it was (class, method, and the statement's place), and why it couldn't come across. Every message is in plain words and never quotes the file's text beyond names the import has already shown. An import with no gaps has an empty report. WP9's done-when holds the starter projects to that: no errors, or every gap reported.
 
-The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11). `dragged` says whether the viewer could drag things with the mouse (`addDefaultModelManipulation`), which StoryStage can't do yet: it's a gap, and where the film came in linear it was all the viewer could do, so the studio can say so (25 Dec 2026).
+The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11).
 
 ## 8. Marking (9.3)
 

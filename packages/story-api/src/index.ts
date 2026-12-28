@@ -9,6 +9,8 @@
  * WP4.3: the procedures and functions (`procedures/`), `STORY_LIBRARY`, which the runtime runs.
  */
 export * from './vocabulary.ts';
+export { sameWords } from './same-words.ts';
+export { CHOICES, choicesProblem, choicesToShow, type ChoicesProblem } from './choices.ts';
 export * from './stage-commands.ts';
 export * from './catalog/index.ts';
 export * from './procedures/index.ts';

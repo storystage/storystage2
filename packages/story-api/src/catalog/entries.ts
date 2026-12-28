@@ -226,6 +226,14 @@ export const ENTRIES: readonly ApiEntry[] = [
   fromUser('getStringFromUser', 'Text'),
   fromUser('getDoubleFromUser', 'Number'),
   fromUser('getIntegerFromUser', 'WholeNumber'),
+  // StoryStage's own (the owner's choice of 27 Dec 2026; spec 22, section 7.1): the words chosen.
+  func(
+    'Thing',
+    'getChoiceFromUser',
+    [param('message', 'Text'), param('choices', 'Text[]')],
+    'Text',
+    { alice: [], task: '27.6', runs: 'needs:ask', unreal: ASK },
+  ),
 
   // Turnable
   proc('Turnable', 'turn', [param('direction', 'TurnDirection'), param('amount', 'Number')], {

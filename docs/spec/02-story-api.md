@@ -192,7 +192,9 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+1. **The five "ask" functions** (`getBooleanFromUser` and the others; `getChoiceFromUser` is StoryStage's own, spec 22 section 7.1) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+   - **`getChoiceFromUser(message, choices)`** gives the words of the choice made. The program check refuses fewer than 2 choices or more than 6, an empty one, one over 40 characters, and two that read the same, where they're written in the block (`choicesProblem`, `CHOICES`). It can't see a list worked out as the film plays, so what plays it asks `choicesToShow`, which shows a repeated choice once and stops the film for the rest (spec 22, section 7.1).
+   - **Compared with words,** its answer's menu starts with its choices, whether it's the question itself that's compared or a variable holding its answer, so a typing slip can't make an "if" that's never true. Other words can still be typed.
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
 
 ### 3a. Values
@@ -300,6 +302,8 @@ An event kind is the `event` of a `listener` in the AST.
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | `key` | move {object} with the arrow keys |
+| `letViewerMove` | `objects: Model[]` | — | — | `drag` | let the viewer move {objects} |
+| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` | `dropped` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | `runtime` | every {seconds} seconds |
 | `collisionStart` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | `collisionStart` | when {setA} touches {setB} |
 | `collisionEnd` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | `collisionEnd` | when {setA} stops touching {setB} |
@@ -318,7 +322,7 @@ An event kind is the `event` of a `listener` in the AST.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the five "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 
@@ -381,6 +385,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 <!-- catalog:added -->
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `needs:ask` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
@@ -458,7 +463,6 @@ Everything in Alice's palette that StoryStage 2 doesn't keep. The `.a3p` import 
 | `SGround.setVehicle`, `SSun.setVehicle` | The ground and the sky stay where they are. |
 | `SJoint.isPivotVisible`, `SJoint.setPivotVisible`, `SMarker.getColorId`, `SMarker.setColorId`, `SThing.getVantagePoint` | Aids for Alice’s own scene editor, not story blocks. |
 | `STextModel.append`, `STextModel.charAt`, `STextModel.delete`, `STextModel.deleteCharAt`, `STextModel.getLength`, `STextModel.indexOf`, `STextModel.insert`, `STextModel.lastIndexOf`, `STextModel.replace`, `STextModel.setCharAt` | Java’s string editing, left over on Alice’s text model. `getValue` and `setValue` stay. |
-| `SScene.addDefaultModelManipulation` | Dragging objects while a film plays. It would share the screen with the scene view’s drag handles (7.1) and the Rehearse controls, and it’s pointer-only (decision 0051). |
 | `SScene.addPointOfViewChangeListener`, `PointOfViewEvent.getEntity` | It fires on every frame while an object moves, which is hard for a young programmer to reason about. Proximity, collision, timers and the `follow` shot cover most uses (decision 0051). |
 | `SScene.addOcclusionStartListener`, `SScene.addOcclusionEndListener`, `OcclusionEvent.getBackgroundModel`, `OcclusionEvent.getForegroundModel` | Left out until after the pilot in schools. They cost next to nothing when S3 measured them, but they need new blocks and wording (the owner’s choice of 23 Dec 2026, decision 0051). |
 | `AbstractKeyEvent.isKey`, `KeyEvent.isDigit`, `KeyEvent.isLetter` | A handler gets the key itself, so it can compare it. `numberKeyPress` covers digits. |
@@ -487,7 +491,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 <!-- catalog:stage -->
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
-| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
+| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`, `getChoiceFromUser` |
 <!-- /catalog:stage -->
 
 ## 9a. The program check
@@ -518,6 +522,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Thing.getStringFromUser` | — | A UI widget that waits for input |
 | `Thing.getDoubleFromUser` | — | A UI widget that waits for input |
 | `Thing.getIntegerFromUser` | — | A UI widget that waits for input |
+| `Thing.getChoiceFromUser` | — | A UI widget that waits for input |
 | `Turnable.turn` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.roll` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.turnToFace` | `gaze` | Find Look at Rotation |
@@ -648,6 +653,8 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `arrowKeyPress` | — | Input actions |
 | `numberKeyPress` | — | Input actions |
 | `moveWithArrowKeys` | — | Input actions with Add Movement Input |
+| `letViewerMove` | — | Input actions with a Physics Handle |
+| `droppedOn` | — | Actor overlap and hit events |
 | `timer` | — | Set Timer by Event |
 | `collisionStart` | — | Actor overlap and hit events |
 | `collisionEnd` | — | Actor overlap and hit events |

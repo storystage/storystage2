@@ -77,13 +77,15 @@ A scene object is a `field` with `initial: null`. Its name is the `ObjectId` the
 | `variableRef` | `variable` | The id of a `local`, `parameter` or `loopItem` in scope |
 | `functionCall` | `target`, `callee`, `args`, `details` | |
 | `arithmetic` | `op`, `left`, `right` | `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `compare` | `op`, `left`, `right` | `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual` |
+| `compare` | `op`, `left`, `right` | `equal`, `sameWord`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`. `sameWord` is "=, ignoring capitals", and both its sides are words (`22-games-and-rides.md` section 7.2) |
 | `logic` | `op`, `left`, `right` | `and`, `or` |
 | `not` | `value` | |
 | `join` | `left`, `right` | Joins text |
 | `arrayOf` | `of`, `items` | `of` is a type reference, `items` a list of expressions |
 | `arrayItem` | `array`, `index` | |
 | `arrayLength` | `array` | |
+| `randomNumber` | `gives`, `from`, `to` | `gives` is `WholeNumber` (both ends counted) or `Number` (any number between them). Chance is on no object (`22-games-and-rides.md` section 7.3) |
+| `randomItem` | `list` | One thing from a list, of the list's type. The program check refuses a list written there with nothing in it |
 
 **Parts that aren't nodes** (no id; they can't be selected or edited on their own):
 

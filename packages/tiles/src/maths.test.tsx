@@ -1,6 +1,6 @@
 import { applyEdits, indexProgram, type NodeId } from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TileEditor } from './editor.tsx';
@@ -38,6 +38,60 @@ async function inGroup(user: ReturnType<typeof userEvent.setup>, group: string, 
   await user.click(await choice(group));
   await user.click(await screen.findByRole('menuitem', { name }));
 }
+
+describe('chance in a value’s menu (spec 22, section 7.3)', () => {
+  it('asks for both ends of a random whole number', async () => {
+    const { host, user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'count' }));
+    await screen.findByRole('menu', { name: 'how many times' });
+    await inGroup(user, 'random', 'random whole number from ??? to ???');
+    await screen.findByRole('menu', { name: 'from' });
+    await user.click(await choice('1'));
+    await screen.findByRole('menu', { name: 'to' });
+    await user.click(await choice('5'));
+    expect(host.changes).toHaveLength(1);
+    expect(last(host)).toBe('Add count up to random whole number from 1 to 5');
+    // Each end has a pill of its own, so it can be changed.
+    expect(body(host).at(-1)).toMatchObject({
+      times: { kind: 'randomNumber', gives: 'WholeNumber', from: { value: 1 }, to: { value: 5 } },
+    });
+  });
+
+  it('asks what to choose from, and "add ▾" puts in a third', async () => {
+    const { host, user } = setup(IDS.note);
+    await user.click(screen.getByRole('button', { name: 'count' }));
+    await screen.findByRole('menu', { name: 'how many times' });
+    await inGroup(user, 'random', 'random item from ???');
+    await screen.findByRole('menu', { name: 'list' });
+    await user.click(await choice('A new list'));
+    await screen.findByRole('menu', { name: 'item 1' });
+    await user.click(await choice('2'));
+    await screen.findByRole('menu', { name: 'item 2' });
+    await user.click(await choice('5'));
+    expect(host.changes).toHaveLength(1);
+    expect(last(host)).toBe('Add count up to random item from a list of 2, 5');
+
+    const add = () => screen.getByRole('button', { description: 'add another to list' });
+    await user.click(add());
+    await user.click(await choice('10'));
+    expect(host.changes).toHaveLength(2);
+    expect(body(host).at(-1)).toMatchObject({
+      times: { kind: 'randomItem', list: { items: [{ value: 2 }, { value: 5 }, { value: 10 }] } },
+    });
+    // Focus stays there, so another can be added at once: here a sum, which asks for its sides.
+    await waitFor(() => expect(document.activeElement).toBe(add()));
+    await user.keyboard('{Enter}');
+    await inGroup(user, 'maths', '??? + ???');
+    await screen.findByRole('menu', { name: 'first value' });
+    await user.click(await choice('1'));
+    await screen.findByRole('menu', { name: 'second value' });
+    await user.click(await choice('3'));
+    expect(host.changes).toHaveLength(3);
+    expect(body(host).at(-1)).toMatchObject({
+      times: { list: { items: [{}, {}, {}, { kind: 'arithmetic', op: 'add' }] } },
+    });
+  });
+});
 
 describe('maths and tests in a value’s menu (7.18)', () => {
   it('asks for both sides of "??? + ???" in a new count, then puts it in as one step', async () => {

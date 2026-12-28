@@ -13,6 +13,7 @@ import type {
   TypeRef,
 } from '@storystage/ast';
 import { findEntry } from '../catalog/catalog.ts';
+import { holdsNoBlocks } from '../catalog/interactive.ts';
 import type { ProgramTypes } from '../catalog/program-types.ts';
 import { indexOf, perProgram, typesOf } from './cache.ts';
 import { isSceneScriptIn } from './scene-script.ts';
@@ -51,6 +52,13 @@ export function listenerPhrase(listener: Pick<ListenerDecl, 'event' | 'details'>
   }
   return listenerWords(listener.event);
 }
+
+/**
+ * What goes between a listener's keys or objects: "when cat or chair is clicked", as either will
+ * do, but "let the viewer move key and crown", as an event that acts by itself acts on them all.
+ */
+export const listJoin = (event: string): string =>
+  word(holdsNoBlocks(event) ? 'words.and' : 'words.or');
 
 /** `{name}` in a phrase filled from `values`; a missing value is "???". */
 export const fill = (phrase: string, values: Readonly<Record<string, string>>): string =>
@@ -260,6 +268,10 @@ function describe(program: Program, options: WordsOptions): Describer {
         return fill(word('words.item'), { index: part(e.index), list: part(e.array) });
       case 'arrayLength':
         return fill(word('words.length'), { list: part(e.array) });
+      case 'randomNumber':
+        return fill(word(`words.random${e.gives}`), { from: part(e.from), to: part(e.to) });
+      case 'randomItem':
+        return fill(word('words.randomItem'), { list: part(e.list) });
     }
   }
 
@@ -331,13 +343,13 @@ function describe(program: Program, options: WordsOptions): Describer {
           : word('control.returnNothing');
       case 'listener': {
         // A list of what's clicked reads as its objects: "cat or chair".
-        const values = given(s.args, self);
-        for (const [name, e] of Object.entries(s.details))
+        const values: Record<string, string> = {};
+        for (const [name, e] of [...Object.entries(s.args), ...Object.entries(s.details)])
           values[name] =
             e.kind === 'arrayOf' && e.items.length > 0
               ? e.items
                   .map((x) => value(x, self, e.of))
-                  .reduce((left, right) => fill(word('words.or'), { left, right }))
+                  .reduce((left, right) => fill(listJoin(s.event), { left, right }))
               : value(e, self);
         return fill(listenerPhrase(s), values);
       }
@@ -351,9 +363,6 @@ function describe(program: Program, options: WordsOptions): Describer {
         return value(s as Expression, self, wanted);
     }
   }
-
-  const given = (args: Readonly<Record<string, Expression>>, self: TypeRef) =>
-    Object.fromEntries(Object.entries(args).map(([k, e]) => [k, value(e, self)]));
 
   const describe = ((node: AstNode) => {
     const owner = ownerOf(node.id);

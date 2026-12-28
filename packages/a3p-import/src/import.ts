@@ -92,11 +92,6 @@ export interface ImportReport {
    * them; empty if none was. Not gaps, and not in `counts`. One with nothing close is a gap.
    */
   readonly swaps: readonly AliceSwap[];
-  /**
-   * Whether the viewer could drag things with the mouse in Alice, which StoryStage can't do yet, so
-   * it's a gap too. In a film that came in linear, it was all the viewer could do (S5, D's words).
-   */
-  readonly dragged: boolean;
 }
 
 /** One of the world's own sounds, as it was in the file (`addAliceSounds` puts it in the film). */
@@ -259,7 +254,7 @@ export function importDecodedWorld(
   return {
     ok: true,
     production,
-    report: { gaps, counts, swaps: world.swaps, dragged: built.dragged },
+    report: { gaps, counts, swaps: world.swaps },
     sizes: world.sizes,
     modelFiles: new Map(),
     broughtModels: [],

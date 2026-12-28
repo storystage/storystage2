@@ -8,6 +8,9 @@ The mark "made with AI": `ai`, `made` or `changed`, optional on a statement, a `
 
 The film's own variables (`docs/spec/01-ast.md`, section 1.1): `variables`, a list of `field` that the program holds, left out when there are none, and `filmRef`, the value that reads one and the target that sets one. No migration: an older program has none.
 
+- **A comparison, `sameWord`:** "=, ignoring capitals", for words on both sides (spec 22, section 7.2).
+- **Chance, on no object:** `randomNumber`, whole or with decimals, and `randomItem`, one thing from a list (spec 22, section 7.3).
+
 ## 1.0.0
 
 The first version.

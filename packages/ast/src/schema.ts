@@ -8,6 +8,7 @@ import {
   AI_MARKS,
   ARITHMETIC_OPS,
   COMPARE_OPS,
+  RANDOM_NUMBERS,
   EXPRESSION_KINDS,
   LOGIC_OPS,
   STATEMENT_KINDS,
@@ -195,6 +196,12 @@ export const PROGRAM_SCHEMA = {
     arrayOf: node('arrayOf', { of: TYPE_REF, items: listOf('expression') }),
     arrayItem: node('arrayItem', { array: EXPRESSION, index: EXPRESSION }),
     arrayLength: node('arrayLength', { array: EXPRESSION }),
+    randomNumber: node('randomNumber', {
+      gives: { enum: RANDOM_NUMBERS },
+      from: EXPRESSION,
+      to: EXPRESSION,
+    }),
+    randomItem: node('randomItem', { list: EXPRESSION }),
   },
 } as const;
 

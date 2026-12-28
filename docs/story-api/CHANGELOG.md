@@ -2,6 +2,16 @@
 
 Part of [the StoryStage Story API](README.md). CC BY 4.0. Newest first.
 
+## 0.20.0
+
+Not released yet. One version for everything the next release of StoryStage adds. The owner's choices of 25 and 26 December.
+
+- **`letViewerMove(objects)`,** "let the viewer move the key and the crown": while the scene plays, the viewer can drag these, or move them with buttons and keys. It's Alice's `addDefaultModelManipulation`, which was left out until now. It takes models: not the camera, a marker or a light. Like `moveWithArrowKeys`, it does what it says by itself, and a block put inside it never runs.
+- **`droppedOn(objects, onto)`,** "when the key is dropped on the chest": runs once, as the viewer lets go of one of the first on one of the second, and gives `object` and `target`. Unlike `collisionStart`, it isn't matched the other way round, and doesn't run while the object is only being moved past. Alice has nothing like it.
+- Both wait for the viewer, so they work only in an interactive film.
+- **`getChoiceFromUser(message, choices)`,** "ask to choose: Which door? from the left door, the right door": asks the viewer to choose, and gives the words of the one chosen. It's StoryStage's own: Alice has none like it. It takes 2 to 6 choices. As with the other four questions, the editors don't offer it until StoryStage can ask it.
+- `getRandomWholeNumber` still works, but the editors don't offer it any more. The program format has random values of its own, on no object, so any object's method can use one.
+
 ## 0.19.0
 
 25 December 2026. Sixteen blocks added, four for each class of animal, so a minor version. The owner's choice of 25 December.

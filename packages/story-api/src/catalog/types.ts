@@ -268,7 +268,7 @@ export interface DetailDef {
 }
 
 /** Workplan tasks that implement entries. 4.3 is Alice's own; the others are additions. */
-export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6';
+export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6' | '27.6';
 
 export interface EntryBase {
   readonly on: ApiClass;
@@ -313,6 +313,8 @@ export interface EventDef {
   readonly keys?: readonly string[];
   /** The stage event that fires it, or what the contract doesn't have yet. */
   readonly from: StageEvent['kind'] | 'runtime' | `needs:${string}`;
+  /** It does what it says by itself: blocks inside it never run, so none can be put there. */
+  readonly alone?: true;
   readonly alice: readonly string[];
   readonly unreal: string;
 }

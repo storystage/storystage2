@@ -19,6 +19,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Thing.getStringFromUser` | `SThing.getStringFromUser` | — | A UI widget that waits for input |
 | `Thing.getDoubleFromUser` | `SThing.getDoubleFromUser` | — | A UI widget that waits for input |
 | `Thing.getIntegerFromUser` | `SThing.getIntegerFromUser` | — | A UI widget that waits for input |
+| `Thing.getChoiceFromUser` | — | — | A UI widget that waits for input |
 | `Turnable.turn` | `STurnable.turn` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.roll` | `STurnable.roll` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.turnToFace` | `STurnable.turnToFace` | `gaze` | Find Look at Rotation |
@@ -149,6 +150,8 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `arrowKeyPress` | `SScene.addArrowKeyPressListener` | — | Input actions |
 | `numberKeyPress` | `SScene.addNumberKeyPressListener` | — | Input actions |
 | `moveWithArrowKeys` | `SScene.addObjectMoverFor` | — | Input actions with Add Movement Input |
+| `letViewerMove` | `SScene.addDefaultModelManipulation` | — | Input actions with a Physics Handle |
+| `droppedOn` | — | — | Actor overlap and hit events |
 | `timer` | `SScene.addTimeListener` | — | Set Timer by Event |
 | `collisionStart` | `SScene.addCollisionStartListener` | — | Actor overlap and hit events |
 | `collisionEnd` | `SScene.addCollisionEndListener` | — | Actor overlap and hit events |
