@@ -1,5 +1,6 @@
 import { indexProgram, type NodeId } from '@storystage/ast';
 import {
+  STARTING_STORY,
   exampleProduction,
   sceneId,
   withFilmKind,
@@ -217,10 +218,31 @@ describe('<storyboard_data> (section 2.6)', () => {
         frames: [{ ...f1!, sketches }, ...rest],
       };
       const { frames } = storyboardData(world, { scene: s1 });
-      return (frames as { sketches: { id: string }[] }[])[0]!.sketches.map((s) => s.id);
+      const f = (frames as { sketches: { id: string }[]; drawnByImport?: number }[])[0]!;
+      return [f.sketches.map((s) => s.id), f.drawnByImport];
     };
-    expect(sent(rows)).toEqual([]);
-    expect(sent([rows[0]!, { ...rows[1]!, x: 0.9 }])).toEqual(['k2']);
+    // The learner sees them, so Claude is told how many there are.
+    expect(sent(rows)).toEqual([[], 2]);
+    expect(sent([rows[0]!, { ...rows[1]!, x: 0.9 }])).toEqual([['k2'], 1]);
+    expect(sent([{ ...rows[1]!, x: 0.9 }])).toEqual([['k2'], undefined]);
+    expect(sent([])).toEqual([[], undefined]);
+  });
+
+  it("gives an imported world's starting logline and synopsis as empty, until they're changed", () => {
+    const p = exampleProduction();
+    const story = (own: Partial<Production['storyboard']>) =>
+      storyboardData(
+        { ...p, storyboard: { ...p.storyboard, ...STARTING_STORY, ...own } },
+        { scene: s1 },
+      );
+    expect(story({})).toMatchObject({ logline: '', synopsis: '' });
+    expect(JSON.stringify(story({}))).not.toContain(STARTING_STORY.logline);
+    const logline = 'A pirate wants the coins, but the tide is coming in.';
+    expect(story({ logline })).toMatchObject({ logline, synopsis: '' });
+    expect(story({ synopsis: 'She finds them.' })).toMatchObject({
+      logline: '',
+      synopsis: 'She finds them.',
+    });
   });
 
   it('numbers each frame as its card does, "2.3", and none outside the running order', () => {

@@ -12,6 +12,7 @@ import {
 } from '@storystage/ast';
 import {
   isInteractive,
+  ownStory,
   plannedSketches,
   type Frame,
   type PlacedSketch,
@@ -223,6 +224,17 @@ function sketch(s: PlacedSketch): JsonObject {
   };
 }
 
+/**
+ * A frame's sketches. An Alice import's own rows of models are left out until the learner changes
+ * one, as they aren't a plan (#1635). They're counted, as the learner can see them: without that,
+ * Claude would call a full frame blank.
+ */
+function sketches(p: Production, f: Frame): JsonObject {
+  const planned = plannedSketches(p, f);
+  const left = f.sketches.length - planned.length;
+  return { sketches: planned.map(sketch), ...(left > 0 ? { drawnByImport: left } : {}) };
+}
+
 function frame(p: Production, f: Frame, number: string | null, withSketches: boolean): JsonObject {
   return {
     id: f.id,
@@ -233,7 +245,7 @@ function frame(p: Production, f: Frame, number: string | null, withSketches: boo
     shot: f.shot,
     seconds: round(f.lengthSeconds),
     links: [...f.links],
-    ...(withSketches ? { sketches: plannedSketches(p, f).map(sketch) } : {}),
+    ...(withSketches ? sketches(p, f) : {}),
   };
 }
 
@@ -254,10 +266,10 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
     if (scene !== undefined) numbers.set(f, `${scene + 1}.${n}`);
   }
   const numberOf = (f: Frame) => numbers.get(f) ?? null;
-  const { logline, synopsis, arc, cards } = p.storyboard;
+  const { arc, cards } = p.storyboard;
   return {
-    logline,
-    synopsis,
+    // Empty while they're still what an Alice import put there: nobody's story yet (#1609).
+    ...ownStory(p.storyboard),
     arc: arc as unknown as Json,
     cards: cards as unknown as Json,
     script: p.script.filter((l) => keep(l.scene)).map(line),
