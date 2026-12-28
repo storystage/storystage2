@@ -44,13 +44,13 @@ describe('which words bend a joint', () => {
     expect(head).toEqual([-1, -3, 2]);
   });
 
-  test('the opposite ones for a VRM 0.x avatar, which the stage turns round', () => {
+  test('the usual ones for a model that faces away, whose axes the stage turns back', () => {
     const humanBones = names.map((bone, node) => ({ bone, node }));
     const gltf = person({}, { extensions: { VRM: { humanoid: { humanBones } } } });
-    expect(bendingOf(gltf, 'Biped', ['head']).head).toEqual([-1, -3, 2]);
+    expect(bendingOf(gltf, 'Biped', ['head'])).toEqual({});
   });
 
-  test("a tail's too, which is only found once the avatar's own table has named its bones", () => {
+  test("a tail's too, or it would stop the build: it's only found once the avatar's own table has named its bones", () => {
     const table = {
       Hips: 'hips',
       Spine: 'spine',
@@ -63,9 +63,7 @@ describe('which words bend a joint', () => {
     const nodes = [...Object.keys(table), 'Tail1', 'Tail2', 'Tail3'].map((name) => ({ name }));
     const humanBones = Object.values(table).map((bone, node) => ({ bone, node }));
     const gltf = { nodes, extensions: { VRM: { humanoid: { humanBones } } } };
-    const words = bendingOf(gltf, 'Biped', ['head', 'tail2', 'tail3']);
-    for (const joint of ['head', 'tail2', 'tail3'])
-      expect(words[joint], joint).toEqual([-1, -3, 2]);
+    expect(bendingOf(gltf, 'Biped', ['head', 'tail2', 'tail3'])).toEqual({});
   });
 
   test('and says so if a joint Backstage lists is nowhere in the file', () => {

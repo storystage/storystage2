@@ -121,7 +121,7 @@ async function openSound(page: Page) {
     .getByText('Sound', { exact: true })
     .click();
   // Sound is loaded on demand, the first time it's shown.
-  const sound = page.getByRole('region', { name: 'Sound' });
+  const sound = page.getByRole('region', { name: 'Sound', exact: true });
   await expect(sound).toBeVisible(LOADING);
   return sound;
 }
@@ -388,7 +388,7 @@ test('music is added at the playhead, drawn on the timeline and changed by its c
     .getByRole('button', { name: 'Add sound' })
     .click();
 
-  const timeline = sound.getByRole('region', { name: 'Scene 1’s music' });
+  const timeline = sound.getByRole('region', { name: 'Scene 1’s sounds' });
   await expect(
     timeline.getByText(
       /^About \d+ seconds?, from your storyboard\. Rehearse to see the real timing\.$/,
@@ -407,6 +407,9 @@ test('music is added at the playhead, drawn on the timeline and changed by its c
   const bar = track.getByRole('button', { name: /^rain, 1 to 3 seconds/ });
   await expect(bar).toBeVisible();
   const before = (await bar.boundingBox())!;
+  // The playhead stands where the music added at it starts.
+  const line = (await timeline.locator('.sd-playhead').boundingBox())!;
+  expect(Math.abs(line.x - before.x)).toBeLessThan(2);
   await timeline.getByRole('button', { name: 'Zoom out' }).click();
   await expect.poll(async () => (await bar.boundingBox())!.width).toBeLessThan(before.width);
   await timeline.getByRole('button', { name: 'Zoom in' }).click();
@@ -454,7 +457,7 @@ test('a cue is dragged by its bar, its handles and its corners, and Esc puts one
     .getByRole('dialog', { name: 'Trim your sound' })
     .getByRole('button', { name: 'Add sound' })
     .click();
-  const timeline = sound.getByRole('region', { name: 'Scene 1’s music' });
+  const timeline = sound.getByRole('region', { name: 'Scene 1’s sounds' });
   await timeline.getByRole('textbox', { name: 'Time' }).fill('1');
   await timeline.getByRole('textbox', { name: 'Time' }).press('Enter');
   await timeline.getByRole('button', { name: 'Add music…' }).click();
@@ -510,12 +513,55 @@ test('a cue is dragged by its bar, its handles and its corners, and Esc puts one
   await expect(undoButton(page)).toHaveText('Undo: Fade rain in over 0.6 seconds');
 });
 
+test('music becomes a background sound, carries on into the next scene, and is stopped there', async ({
+  page,
+}) => {
+  // Workplan 11.13: Move to Background sound, then Stop here, its mark dragged and by keys.
+  const sound = await openSound(page);
+  await addRainMusic(page, sound);
+  const first = sound.getByRole('region', { name: 'Scene 1’s sounds' });
+  await first.getByRole('list', { name: 'Music', exact: true }).getByRole('button').click();
+  await first.getByRole('button', { name: 'Move to Background sound' }).click();
+  await expect(undoButton(page)).toHaveText('Undo: Move rain to Background sound');
+  const background = first.getByRole('list', { name: 'Background sound' });
+  await expect(background.getByRole('button', { name: /^rain, 0 to 2 seconds/ })).toBeVisible();
+  await first.getByText('Carry on into the next scene').click();
+  await expect(undoButton(page)).toHaveText('Undo: Carry rain on into the next scene');
+
+  await page
+    .getByRole('listbox', { name: 'Frames' })
+    .getByRole('option')
+    .filter({ hasText: '2.1' })
+    .click();
+  const second = sound.getByRole('region', { name: 'Scene 2’s sounds' });
+  await second.getByRole('textbox', { name: 'Time' }).fill('1');
+  await second.getByRole('textbox', { name: 'Time' }).press('Enter');
+  await second.getByRole('button', { name: 'Stop here: rain' }).click();
+  await expect(undoButton(page)).toHaveText('Undo: Stop rain at 1 second');
+  const mark = second.getByRole('slider', { name: 'Where rain stops' });
+  await expect(mark).toHaveAttribute('aria-valuetext', '1 second');
+  await mark.scrollIntoViewIfNeeded();
+  const box = (await mark.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(mark).not.toHaveAttribute('aria-valuetext', '1 second');
+  await mark.focus();
+  await page.keyboard.press('Home');
+  await expect(second.getByRole('textbox', { name: 'Stops at' })).toHaveValue('0 seconds');
+  const { violations } = await new AxeBuilder({ page }).include('.sd-music').analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+});
+
 test('a whole Rehearse run gives the timeline its length and its Speech and Sound FX', async ({
   page,
 }) => {
   // 07-ux 7.7: the scene's length comes from its last whole run, kept while the studio is open.
   const sound = await openSound(page);
-  const timeline = sound.getByRole('region', { name: 'Scene 1’s music' });
+  const timeline = sound.getByRole('region', { name: 'Scene 1’s sounds' });
   await expect(timeline.getByText('Rehearse to see these.')).toHaveCount(2);
   const view = page.getByRole('region', { name: 'Scene view' });
   await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
@@ -584,7 +630,7 @@ async function addRainMusic(page: Page, sound: Locator) {
     .getByRole('dialog', { name: 'Trim your sound' })
     .getByRole('button', { name: 'Add sound' })
     .click();
-  const timeline = sound.getByRole('region', { name: 'Scene 1’s music' });
+  const timeline = sound.getByRole('region', { name: 'Scene 1’s sounds' });
   await timeline.getByRole('button', { name: 'Add music…' }).click();
   await page
     .getByRole('dialog', { name: 'Add music' })
@@ -622,7 +668,7 @@ test('music from the shelf: found, heard, added at the playhead and named on the
   await shelf.getByRole('button', { name: 'Add Waves' }).click();
   await expect(shelf).toBeHidden();
   await expect(undoButton(page)).toHaveText('Undo: Add music Waves');
-  const timeline = sound.getByRole('region', { name: 'Scene 1’s music' });
+  const timeline = sound.getByRole('region', { name: 'Scene 1’s sounds' });
   await expect(timeline.getByRole('button', { name: 'Waves, 2 to 32 seconds' })).toBeVisible();
 });
 

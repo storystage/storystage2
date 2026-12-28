@@ -17,6 +17,8 @@ import {
   type Section,
   SECTIONS,
   skeletonOf,
+  solidProblem,
+  type SolidPart,
 } from '@storystage/backstage';
 import { groundLook } from '@storystage/stage';
 import { STORY_CLASSES, backstageId, type LightLook, type StoryClass } from '@storystage/story-api';
@@ -172,6 +174,17 @@ export interface SourceItem {
    * ears. Better than `bothSides` for a thin part, whose two sides would lie on each other.
    */
   readonly turnInsideOut?: true;
+  /**
+   * Keeps the model's turning point where its maker put it, at its edge, rather than moving it to
+   * the middle: a door turns about its hinge, and its frame fits round it when both are put in the
+   * same place. glTF only.
+   */
+  readonly hinged?: true;
+  /**
+   * The parts that are in somebody's way, for a thing people walk through (a door frame): copied to
+   * the manifest. In metres, as the model ships. The build stops if one is outside the model.
+   */
+  readonly solid?: readonly SolidPart[];
   /**
    * What to make of a fetched flame (`flames.ts`; the owner's choices of 22 Dec 2026): `light`, the
    * flame lit in its own colours, or `dragon`, a dragon built from its tongues. With `glows`.
@@ -367,6 +380,17 @@ export function validateSources(json: unknown): Result {
       e('bothSides is true, or left out.');
     if (item.turnInsideOut !== undefined && item.turnInsideOut !== true)
       e('turnInsideOut is true, or left out.');
+    if (item.hinged !== undefined) {
+      if (item.hinged !== true) e('hinged is true, or left out.');
+      if (backdrop || item.wings !== undefined)
+        e('hinged is for a thing that stands on the ground.');
+    }
+    if (item.solid !== undefined) {
+      const problem = solidProblem(item.solid);
+      if (problem) e(problem);
+      if (backdrop || item.wings !== undefined || item.light !== undefined)
+        e('solid is for a thing that stands on the ground.');
+    }
     if (item.glows !== undefined) {
       if (item.glows !== true) e('glows must be true, or left out.');
       if (backdrop) e('a backdrop cannot glow.');
