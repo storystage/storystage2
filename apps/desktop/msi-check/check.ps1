@@ -1,0 +1,155 @@
+# Where the .msi goes (WP15.13; spec 05, section 6.7). It installs and removes StoryStage, so it runs
+# only on GitHub's computers. -From is the public version that is there first; the new .msi is a
+# small copy of the app, built twice (0.1.4 and 0.1.5) from this branch's template.
+param([string]$From, [string]$How, [string]$New)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This installs and removes StoryStage: only on GitHub' }
+
+$sums = @{
+  '0.1.1.msi' = '5386be02ff4556d71622fd68712a33bfe6f04f59fb0a2e7721b7953b52a1e630'
+  '0.1.1.exe' = 'da9c7254aff8c351f10b50ad638c8afa99de19b688301e03343070c7fdb56a70'
+  '0.1.2.msi' = 'd65733e5c9ba96fe4019228149eb154bdbec29a3a01c499314cd9066dd46d5a8'
+  '0.1.2.exe' = 'e1a79e67eeb27c2b61a5863408eb7a7bd7554cbd01efaed1801bd70d788b5ee1'
+}
+$usual = 'C:\Program Files\StoryStage 2'
+$chosen = 'C:\School apps\StoryStage'
+$note = 'Software\storystage\StoryStage 2'
+$films = "$env:LOCALAPPDATA\org.storystage.storystage2"
+
+function Get-Public([string]$version, [string]$kind) {
+  $to = "$env:RUNNER_TEMP\public\$version"
+  $pattern = if ($kind -eq 'msi') { '*.msi' } else { '*-setup.exe' }
+  if (!(Test-Path "$to\$pattern")) { gh release download "v$version" -p $pattern -D $to | Out-Null }
+  $file = (Get-ChildItem "$to\$pattern").FullName
+  if ((Get-FileHash $file).Hash -ne $sums["$version.$kind"]) { throw "Not the public $version $kind" }
+  $file
+}
+function Get-New([string]$version) { (Get-ChildItem "$New\*_${version}_*.msi").FullName }
+function Get-Listed([string]$hive) {
+  @(Get-ItemProperty "${hive}:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
+      Where-Object DisplayName -Like 'StoryStage*')
+}
+function Get-Note([string]$hive) {
+  (Get-ItemProperty "${hive}:\$note" -ErrorAction SilentlyContinue).InstallDir
+}
+function Get-Apps {
+  @(@($usual, $chosen, "$env:LOCALAPPDATA\StoryStage 2") | Where-Object { Test-Path "$_\storystage-desktop.exe" })
+}
+function Show-State([string]$when) {
+  Write-Output "RESULT $when | for everyone: $((Get-Listed HKLM).DisplayVersion) | their own: $((Get-Listed HKCU).DisplayVersion) | app in: $((Get-Apps) -join ', ') | written down for everyone: $(Get-Note HKLM) | for one: $(Get-Note HKCU)"
+}
+function Install-Own([string]$version) {
+  $code = (Start-Process (Get-Public $version exe) -ArgumentList '/S' -Wait -PassThru).ExitCode
+  if ($code) { throw "The setup .exe said $code" }
+}
+function Remove-Own {
+  Start-Process ((Get-Listed HKCU)[0].UninstallString.Trim('"')) -ArgumentList '/S' -Wait
+  $until = (Get-Date).AddMinutes(3)
+  while ((Get-Listed HKCU).Count -and (Get-Date) -lt $until) { Start-Sleep 1 }
+  if ((Get-Listed HKCU).Count) { throw 'Their own copy is still there' }
+  Start-Sleep 10
+}
+function Install-Msi([string]$msi, [string]$folder = '', [switch]$BySystem) {
+  $log = "$env:RUNNER_TEMP\logs\$([guid]::NewGuid()).log"
+  New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+  $say = "/i `"$msi`" /qn /norestart /l*v `"$log`""
+  if ($folder) { $say += " INSTALLDIR=`"$folder`"" }
+  if ($BySystem) {
+    # As a management tool does: the system's own account, which has no note of the person's.
+    $do = New-ScheduledTaskAction -Execute msiexec.exe -Argument $say
+    Register-ScheduledTask -TaskName school -Action $do -User 'NT AUTHORITY\SYSTEM' -RunLevel Highest -Force | Out-Null
+    Start-ScheduledTask school
+    $until = (Get-Date).AddMinutes(10)
+    do { Start-Sleep 3 } while ((Get-ScheduledTask school).State -eq 'Running' -and (Get-Date) -lt $until)
+    $code = (Get-ScheduledTaskInfo school).LastTaskResult
+  } else { $code = (Start-Process msiexec -ArgumentList $say -Wait -PassThru).ExitCode }
+  if ($code) { throw "msiexec said $code" }
+}
+function Assert-School([string]$version, [string]$folder) {
+  $listed = Get-Listed HKLM
+  if ($listed.Count -ne 1 -or $listed[0].DisplayVersion -ne $version) { throw "Windows lists: $($listed.DisplayVersion)" }
+  if (!(Test-Path "$folder\storystage-desktop.exe")) { throw "The school's copy isn't in $folder" }
+  if ("$(Get-Note HKLM)".TrimEnd('\') -ne $folder) { throw "Written down for everyone: $(Get-Note HKLM)" }
+  $open = (Get-Acl $folder).Access | Where-Object { "$($_.IdentityReference)" -match '\\Users$|Everyone' }
+  if ($folder -eq $usual -and !$open) { throw 'Other people may not open it' }
+}
+function Get-Kept {
+  Get-ChildItem "$films\classes" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" }
+}
+function Test-Films([string]$app, [string]$when) {
+  $window = Join-Path $PSScriptRoot 'window.ps1'
+  $p = Start-Process "$app\storystage-desktop.exe" -PassThru
+  try {
+    foreach ($step in @(@('Splashdown', 'click', 120), @('^Film: Splashdown', 'find', 60))) {
+      powershell -NoProfile -ExecutionPolicy Bypass -File $window -App $p.Id -Name $step[0] -Do $step[1] -Within $step[2] | Out-Null
+      if ($LASTEXITCODE) { throw "${when}: the film did not open from $app" }
+    }
+    Write-Output "RESULT ${when}: a film opens from $app"
+  } finally { Stop-Process $p.Id -ErrorAction SilentlyContinue; Start-Sleep 3 }
+}
+
+# A person's own copy, with films in it, in every way that starts with one.
+$own = "$env:LOCALAPPDATA\StoryStage 2"
+$startsWithOwn = $How -notlike 'update*'
+New-Item -ItemType Directory -Force "$films\classes\pupils\device" | Out-Null
+Copy-Item -Recurse "$PSScriptRoot\..\..\studio\e2e\made-in-0.1.1\*" "$films\classes\pupils\device"
+$before = Get-Kept
+if ($startsWithOwn) { Install-Own $From; if (!(Test-Path "$own\storystage-desktop.exe")) { throw 'No copy of their own' } }
+$old = if ($How -like 'first*') { $null } else { Get-Public $From msi }
+$new4 = Get-New 0.1.4
+$new5 = Get-New 0.1.5
+Show-State 'Before'
+
+switch ($How) {
+  # The .msi for the first time, where a person has, or had, their own copy.
+  'first, by hand' { Remove-Own; Install-Msi $new4; Show-State 'After'; Assert-School 0.1.4 $usual }
+  'first, by the system' { Remove-Own; Install-Msi $new4 -BySystem; Show-State 'After'; Assert-School 0.1.4 $usual }
+  'first, folder named' { Remove-Own; Install-Msi $new4 $chosen; Show-State 'After'; Assert-School 0.1.4 $chosen }
+  'first, note removed' {
+    Remove-Own; Remove-Item "HKCU:\$note" -Recurse -ErrorAction SilentlyContinue
+    Install-Msi $new4; Show-State 'After'; Assert-School 0.1.4 $usual
+  }
+  { $_ -in 'first, their copy there', 'first, their copy there, by the system' } {
+    Install-Msi $new4 -BySystem:($How -like '*system'); Show-State 'After'; Assert-School 0.1.4 $usual
+    Test-Films $own 'Beside the school''s'
+    Remove-Own; Show-State 'Their own copy removed'; Assert-School 0.1.4 $usual
+  }
+  # From a public .msi that went where it should.
+  'update, by hand, then the system' {
+    Install-Msi $old; Install-Msi $new4; Show-State 'By hand'; Assert-School 0.1.4 $usual
+    Install-Msi $new5 -BySystem; Show-State 'By the system'; Assert-School 0.1.5 $usual
+  }
+  'update, the system over by hand' {
+    Install-Msi $old; Install-Msi $new4 -BySystem; Show-State 'After'; Assert-School 0.1.4 $usual
+  }
+  'update, a chosen folder' {
+    Install-Msi $old $chosen; Install-Msi $new4; Show-State 'By hand'; Assert-School 0.1.4 $chosen
+    Install-Msi $new5 -BySystem; Show-State 'By the system'; Assert-School 0.1.5 $chosen
+    if (Test-Path "$usual\storystage-desktop.exe") { throw 'Two copies' }
+  }
+  'update, a chosen folder, the system over by hand' {
+    # The system can't see the folder that 0.1.2 wrote down for whoever installed it.
+    Install-Msi $old $chosen; Install-Msi $new4 -BySystem; Show-State 'After'
+    if ((Get-Apps).Count -ne 1) { throw 'Not one copy' }
+  }
+  'update, folder named' {
+    Install-Msi $old; Install-Msi $new4 $chosen; Show-State 'Named'; Assert-School 0.1.4 $chosen
+    Install-Msi $new5 $usual; Show-State 'Named again'; Assert-School 0.1.5 $usual
+  }
+  # Computers where a public .msi already shares the person's own folder.
+  { $_ -like 'shared*' } {
+    Install-Msi $old; Show-State 'Shared'
+    if ("$(Get-Note HKCU)".TrimEnd('\') -ne $own) { throw 'It should have shared the folder' }
+    if ($How -like '*copy gone*') { Remove-Own; Show-State 'Their own copy removed' }
+    Install-Msi $new4 -BySystem:($How -like '*system'); Show-State 'After'
+    if ($How -notlike '*copy gone*') {
+      if (Test-Path "$own\storystage-desktop.exe") { Test-Films $own 'After the new .msi' }
+      else { Write-Output 'RESULT Their own copy no longer has an app' }
+      Install-Own 0.1.2; Show-State 'Their own copy updated'; Test-Films $own 'After their own update'
+    }
+    Assert-School 0.1.4 $usual
+  }
+  default { throw "No such way: $How" }
+}
+if (Compare-Object $before (Get-Kept)) { throw 'The films changed' }
+Write-Output "RESULT $($before.Count) files of films are as they were"
