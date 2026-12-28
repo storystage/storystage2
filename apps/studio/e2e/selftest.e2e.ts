@@ -116,7 +116,7 @@ test('the scene state step compares WebGL2 with WebGPU, frame for frame', async 
   }
 });
 
-test('the gamepad check hears one, in the window and in full screen (27.4)', async ({ page }) => {
+test('the gamepad check finds one, in the window and in full screen (27.4)', async ({ page }) => {
   // No machine here has a gamepad, so the browser is given one that a test can press.
   await page.addInitScript(() => {
     const pad = {
@@ -133,7 +133,9 @@ test('the gamepad check hears one, in the window and in full screen (27.4)', asy
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   const card = page.getByRole('region', { name: 'Gamepad check' });
-  await expect(card.getByRole('status')).toHaveText('No gamepad heard yet.');
+  await expect(card.getByRole('status')).toHaveText(
+    'No gamepad found yet. Press any button on it.',
+  );
   const press = (button: number) =>
     page.evaluate(async (b) => {
       Object.assign(window, { there: true });
@@ -145,14 +147,14 @@ test('the gamepad check hears one, in the window and in full screen (27.4)', asy
   await press(0);
   await expect(card.getByRole('status')).toHaveText('Gamepad ready.');
   await expect(card.getByText('Pretend gamepad')).toBeVisible();
-  const list = card.getByLabel('What was heard');
-  await expect(list).toContainText('In the window, buttons heard: 0');
+  const list = card.getByLabel('What the gamepad did');
+  await expect(list).toContainText('In the window, buttons pressed: 0');
   expect((await new AxeBuilder({ page }).include('.st-gamepad').analyze()).violations).toEqual([]);
 
   await card.getByRole('button', { name: 'Try it in full screen' }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
   await press(1);
-  await expect(list).toContainText('In full screen, buttons heard: 1');
+  await expect(list).toContainText('In full screen, buttons pressed: 1');
   await card.getByRole('button', { name: 'Leave full screen' }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
 });
