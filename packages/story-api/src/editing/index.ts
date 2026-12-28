@@ -3,6 +3,7 @@
  * section 2). A separate entry point, so that only the editors depend on `ast` through it.
  */
 export * from './ai-pencil.ts';
+export * from './ai-words.ts';
 export * from './build.ts';
 export * from './cascade.ts';
 export * from './character.ts';
