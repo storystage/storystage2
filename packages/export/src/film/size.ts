@@ -4,6 +4,7 @@
  * (3 Mbit/s at 1080p for "medium", scaled by pixels to the power 0.95 and by 2.04 for "high"),
  * and 192 kbit/s of AAC when there's sound. An estimate: the real file depends on the picture.
  */
+import { micros, type Micros } from '@storystage/story-api';
 import { RESOLUTIONS, type Resolution } from './export-film.ts';
 
 const REFERENCE_PIXELS = 1920 * 1080;
@@ -16,6 +17,18 @@ const AAC_BITRATE = 192_000;
  * The largest file an app saves: the host's `FILE_LIMIT` (512 MiB), checked by a test in the studio.
  */
 export const FILM_FILE_LIMIT = 512 * 1024 * 1024;
+
+/**
+ * The largest film written to the disk as it's made (11.11): the largest file a USB stick
+ * formatted as FAT32 can hold.
+ */
+export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
+
+/**
+ * The longest film, before its title and credits: 10 minutes held in memory until it's saved, or
+ * 15 written to the disk as it's made (the owner's choice, 26 Dec 2026).
+ */
+export const longestFilm = (toDisk: boolean): Micros => micros(toDisk ? 900 : 600);
 
 /**
  * The longest film in 4K, title and credits included, in seconds. At 4K's bitrate that's about 430
