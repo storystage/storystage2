@@ -136,6 +136,15 @@ switch ($How) {
     Install-Msi $old; Install-Msi $new4 $chosen; Show-State 'Named'; Assert-School 0.1.4 $chosen
     Install-Msi $new5 $usual; Show-State 'Named again'; Assert-School 0.1.5 $usual
   }
+  'shared, the tool misled' {
+    # The school put 0.1.1 or 0.1.2 on again with its tool, to mend a shared folder. It went back into
+    # the person's folder, and wrote that down for the system's own account. An update must not follow.
+    Install-Msi $old; Remove-Own; Install-Msi $old -BySystem; Show-State 'Put on again by the system'
+    $misled = 'Registry::HKEY_USERS\S-1-5-18\Software\storystage\StoryStage 2'
+    if ("$((Get-ItemProperty $misled).InstallDir)".TrimEnd('\') -ne $own) { throw 'The system was not misled' }
+    Install-Msi $new4 -BySystem; Show-State 'After'; Assert-School 0.1.4 $usual
+    break
+  }
   'shared, the same .msi again' {
     # Updated by hand while they shared, then the person's own copy removed: what puts it right, with
     # no newer .msi to install? Installing the same one again is only reported (D's question).
