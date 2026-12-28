@@ -18,6 +18,13 @@ export interface FilmRun {
   }[];
   /** What the film couldn't find, so shows as an outline or plays as silence. */
   readonly missing: readonly string[];
+  /** Each sound the film plays, on the film's clock, for as long as it's heard. */
+  readonly sounds: readonly {
+    readonly scene: string;
+    readonly sound: string;
+    readonly start: number;
+    readonly duration: number;
+  }[];
   /** Where each thing is, thirty times a second, scene by scene. */
   readonly places: readonly ScenePlaces[];
   readonly checks: readonly {
@@ -42,6 +49,19 @@ export interface ScenePlaces {
    * whether it shows.
    */
   readonly things: Readonly<Record<string, readonly number[]>>;
+  /** The camera's lens at each time: a zoom moves nothing. */
+  readonly lens: readonly number[];
+  /** Who says what, and when in the scene: every line, then those that get a caption. */
+  readonly said: readonly Line[];
+  readonly captions: readonly Line[];
+  /** What stopped the scene, if anything did. */
+  readonly error: string | null;
+}
+
+export interface Line {
+  readonly object: string;
+  readonly text: string;
+  readonly start: number;
 }
 
 export const ACROSS = 64;

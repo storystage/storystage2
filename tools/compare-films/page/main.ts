@@ -11,7 +11,16 @@ import { measure, startRuntimeWorker } from '@storystage/playback';
 import { VIEWER_WAIT, openProduction } from '@storystage/production';
 import { createBabylonStage } from '@storystage/stage/babylon';
 import type { Transform } from '@storystage/story-api';
-import { ACROSS, DOWN, EVERY, GRID, KEEP_EVERY, type FilmRun, type ScenePlaces } from './run.ts';
+import {
+  ACROSS,
+  DOWN,
+  EVERY,
+  GRID,
+  KEEP_EVERY,
+  type FilmRun,
+  type Line,
+  type ScenePlaces,
+} from './run.ts';
 
 declare global {
   interface Window {
@@ -97,6 +106,8 @@ const numbers = ({ position: p, rotation: r, scale: s }: Transform, showing: boo
   showing ? 1 : 0,
 ];
 
+const line = ({ object, text, start }: Line): Line => ({ object, text, start });
+
 window.playFilm = async (film, only) => {
   const opened = openProduction(fromBase64(film));
   const nothing: FilmRun = {
@@ -107,6 +118,7 @@ window.playFilm = async (film, only) => {
     scenes: [],
     blocks: [],
     missing: [],
+    sounds: [],
     places: [],
     checks: [],
     pictures: { hashes: [], grids: '' },
@@ -159,7 +171,15 @@ window.playFilm = async (film, only) => {
         for (const [name, { transform, showing }] of sample.characters)
           (things[name] ??= []).push(...numbers(transform, showing));
       });
-      places.push({ scene, times: run.samples.map((s) => s.at), things });
+      places.push({
+        scene,
+        times: run.samples.map((s) => s.at),
+        things,
+        lens: run.samples.map((s) => near(s.lens)),
+        said: run.said.map(line),
+        captions: run.captions.map(line),
+        error: run.error?.words ?? null,
+      });
     }
     const checks = [...(only ? [] : await checkFilm(base))].flatMap(([frame, { items }]) =>
       items.map(({ id, outcome, words }) => ({ frame, id, outcome, words })),
@@ -223,6 +243,12 @@ window.playFilm = async (film, only) => {
       missing: timeline.missing.flatMap(({ scene, missing }) =>
         missing.map((m) => `${scene}: ${JSON.stringify(m)}`),
       ),
+      sounds: (timeline.sounds ?? []).map(({ scene, sound, start, duration }) => ({
+        scene,
+        sound,
+        start,
+        duration,
+      })),
       places,
       checks,
       pictures: { hashes, grids: toBase64(all) },

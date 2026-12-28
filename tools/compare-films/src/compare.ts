@@ -3,7 +3,16 @@
  * plain words, with the time in the film to look at. It says what changed, never whether it
  * should have: a person looks at each.
  */
-import { ACROSS, A_SECOND, DOWN, EACH, GRID, type FilmRun, type ScenePlaces } from '../page/run.ts';
+import {
+  ACROSS,
+  A_SECOND,
+  DOWN,
+  EACH,
+  GRID,
+  type FilmRun,
+  type Line,
+  type ScenePlaces,
+} from '../page/run.ts';
 
 /** Smaller differences than these aren't told: nobody could see them. */
 export const LIMITS = {
@@ -16,7 +25,8 @@ export const LIMITS = {
 } as const;
 
 export interface Difference {
-  readonly kind: 'opens' | 'timing' | 'missing' | 'places' | 'check' | 'pictures';
+  readonly kind:
+    'opens' | 'timing' | 'missing' | 'places' | 'words' | 'sounds' | 'check' | 'pictures';
   readonly words: string;
   /** For the pictures: the first and last drawn, and the one that differs most. */
   readonly frames?: { readonly from: number; readonly to: number; readonly most: number };
@@ -119,7 +129,76 @@ function placesOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
     ].filter((part) => part !== false);
     if (parts.length > 0) say(`${name} is ${parts.join('; ')}.`);
   }
+  const zoom = { by: 0, at: 0 };
+  a.lens.forEach((was, i) => {
+    const by = Math.abs((b.lens[i] ?? was) - was) / Math.max(1e-6, was);
+    if (by > zoom.by) Object.assign(zoom, { by, at: a.times[i]! });
+  });
+  if (zoom.by > LIMITS.size)
+    say(`the camera’s zoom is up to ${Math.round(zoom.by * 100)}% away, at ${seconds(zoom.at)}.`);
   return found;
+}
+
+/** Things in one list and not the other. One that only starts at another time says so. */
+function apart<T extends { readonly start: number }>(
+  was: readonly T[],
+  now: readonly T[],
+  key: (one: T) => string,
+  name: (one: T) => string,
+): string[] {
+  const left = [...now];
+  const gone: string[] = [];
+  const moved: string[] = [];
+  for (const one of was) {
+    const same = left.filter((other) => key(other) === key(one));
+    if (same.length === 0) {
+      gone.push(`${name(one)} at ${seconds(one.start)} is gone.`);
+      continue;
+    }
+    const nearest = same.reduce((x, y) =>
+      Math.abs(y.start - one.start) < Math.abs(x.start - one.start) ? y : x,
+    );
+    left.splice(left.indexOf(nearest), 1);
+    if (nearest.start !== one.start)
+      moved.push(`${name(one)} starts at ${seconds(nearest.start)}. It was ${seconds(one.start)}.`);
+  }
+  return [...gone, ...moved, ...left.map((one) => `${name(one)} at ${seconds(one.start)} is new.`)];
+}
+
+function wordsOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
+  const key = (l: Line) => `${l.object} ${l.text}`;
+  const lines = (what: string, was: readonly Line[], now: readonly Line[]) =>
+    apart(was, now, key, (l) => `${l.object}’s ${what} “${l.text}”`);
+  return [
+    ...lines('line', a.said, b.said),
+    ...lines('caption', a.captions, b.captions),
+    ...(a.error === b.error
+      ? []
+      : [
+          b.error === null
+            ? `no longer stops with “${a.error}”`
+            : `stops with “${b.error}”${a.error === null ? '' : `. It was “${a.error}”`}`,
+        ]),
+  ].map((words) => ({ kind: 'words', words: `Scene ${scene}: ${words}` }));
+}
+
+/** From each scene's start: one late scene mustn't make every later sound late. */
+function soundsOf(a: FilmRun, b: FilmRun): Difference[] {
+  return a.scenes.flatMap(({ scene }, i) => {
+    const [was, now] = [a, b].map((run) => {
+      const from = run.scenes.find((s) => s.scene === scene)?.start;
+      return from === undefined
+        ? null
+        : run.sounds.filter((s) => s.scene === scene).map((s) => ({ ...s, start: s.start - from }));
+    });
+    if (!was || !now) return []; // The scenes themselves are told as different.
+    return apart(
+      was,
+      now,
+      (s) => `${s.sound} ${s.duration}`,
+      (s) => `the sound ${s.sound}, for ${seconds(s.duration)},`,
+    ).map((words) => ({ kind: 'sounds' as const, words: `Scene ${i + 1}: ${words}` }));
+  });
 }
 
 function checks(a: FilmRun, b: FilmRun): Difference[] {
@@ -206,8 +285,9 @@ export function compare(a: FilmRun, b: FilmRun): Comparison {
   differences.push(...timing(a, b));
   a.places.forEach((was, i) => {
     const now = b.places.find((p) => p.scene === was.scene);
-    if (now) differences.push(...placesOf(i + 1, was, now));
+    if (now) differences.push(...placesOf(i + 1, was, now), ...wordsOf(i + 1, was, now));
   });
+  differences.push(...soundsOf(a, b));
   differences.push(...checks(a, b), ...pictures(a, b));
   return { differences, same, pictures: all };
 }

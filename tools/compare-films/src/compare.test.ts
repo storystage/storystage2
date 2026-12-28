@@ -17,6 +17,15 @@ const still = (x: number, turn = 0) => [
   1,
 ];
 
+const scene = {
+  scene: 's1',
+  times: [0, 1e6],
+  things: { fox: [...still(0), ...still(1)] },
+  lens: [35, 35],
+  said: [{ object: 'fox', text: 'Hello.', start: 5e5 }],
+  captions: [{ object: 'fox', text: 'Hello.', start: 5e5 }],
+  error: null,
+};
 /** A two-second film with a fox that stands still. */
 function film(over: Partial<FilmRun> = {}): FilmRun {
   return {
@@ -30,7 +39,8 @@ function film(over: Partial<FilmRun> = {}): FilmRun {
       { scene: 's1', node: 'n2', at: 1e6 },
     ],
     missing: [],
-    places: [{ scene: 's1', times: [0, 1e6], things: { fox: [...still(0), ...still(1)] } }],
+    sounds: [{ scene: 's1', sound: 'bell', start: 1e6, duration: 5e5 }],
+    places: [scene],
     checks: [
       { frame: 'f1', id: 'onScreen:fox', outcome: 'passed', words: 'The fox is on screen.' },
     ],
@@ -89,7 +99,7 @@ describe('compare', () => {
 
   test('something that stands or faces elsewhere, and nothing for a hair’s breadth', () => {
     const at = (second: number[]) => ({
-      places: [{ scene: 's1', times: [0, 1e6], things: { fox: [...still(0), ...second] } }],
+      places: [{ ...scene, things: { fox: [...still(0), ...second] } }],
     });
     expect(words(at(still(1.005)))).toEqual([]);
     expect(words(at(still(1.5, Math.PI / 2)))).toEqual([
@@ -98,6 +108,38 @@ describe('compare', () => {
     expect(words(at([...still(1).slice(0, 10), 0]))).toEqual([
       'Scene 1: fox is showing in one version and not the other, from 1.00 s.',
     ]);
+  });
+
+  test('a zoom, which moves nothing', () => {
+    expect(words({ places: [{ ...scene, lens: [35, 70] }] })).toEqual([
+      'Scene 1: the camera’s zoom is up to 100% away, at 1.00 s.',
+    ]);
+  });
+
+  test('a line that’s late, a caption that’s gone, and a scene that stops', () => {
+    const late = [{ object: 'fox', text: 'Hello.', start: 1e6 }];
+    expect(
+      words({ places: [{ ...scene, said: late, captions: [], error: 'It stopped.' }] }),
+    ).toEqual([
+      'Scene 1: fox’s line “Hello.” starts at 1.00 s. It was 0.50 s.',
+      'Scene 1: fox’s caption “Hello.” at 0.50 s is gone.',
+      'Scene 1: stops with “It stopped.”',
+    ]);
+  });
+
+  test('a sound that lasts longer, but not one that’s only in a later scene start', () => {
+    const [bell] = film().sounds;
+    expect(words({ sounds: [{ ...bell!, duration: 1e6 }] })).toEqual([
+      'Scene 1: the sound bell, for 0.50 s, at 1.00 s is gone.',
+      'Scene 1: the sound bell, for 1.00 s, at 1.00 s is new.',
+    ]);
+    expect(
+      words({
+        scenes: [{ scene: 's1', start: 1e6, length: 2e6, own: 2e6 }],
+        blocks: film().blocks.map((b) => ({ ...b, at: b.at + 1e6 })),
+        sounds: [{ ...bell!, start: 2e6 }],
+      }),
+    ).toEqual([]);
   });
 
   test('a note that’s new, gone or changed, but not a new pass', () => {

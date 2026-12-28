@@ -6,13 +6,15 @@ For each film it compares:
 
 - whether it opens, and anything it can't find;
 - how long the film and each scene last, and when each block starts;
-- where everything is, thirty times a second: its place, its turn, its size and whether it shows. The camera too;
+- where everything is, thirty times a second: its place, its turn, its size and whether it shows. The camera too, with its zoom;
+- who says what and when, which lines get a caption, and whether a scene stops with an error;
+- which sounds play, when and for how long;
 - the automatic check's flags and notes on each storyboard frame;
 - the pictures, ten a second, at 720p: every pixel, then what an eye could see.
 
 It says **what** changed, never whether it should have. Somebody looks at each difference.
 
-**It doesn't compare** the sound, the captions, the title and credits, the video file, or the graphics of a real card: it draws in software, so that one version gives the same pixels every time. A change that lasts under a tenth of a second, in a pose alone, could be missed. A story to play goes on by itself after five seconds, as an export does, so what a click or a key starts isn't compared.
+**It doesn't compare** how anything sounds (only which sounds play, when and for how long), how captions look, the title and credits, the video file, or the graphics of a real card: it draws in software, so that one version gives the same pixels every time. A change that lasts under a tenth of a second, in a pose alone, could be missed. A story to play goes on by itself after five seconds, as an export does, so what a click or a key starts isn't compared.
 
 ## On GitHub
 
