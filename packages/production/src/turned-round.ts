@@ -11,13 +11,22 @@ import { ZIP_LAYOUT, type PackedModel, type Scene } from './types.ts';
 /** Whether an object's model is one of them; null if it can't be told. */
 export type TurnedRound = (model: SceneObjectSetup['model']) => boolean | null;
 
-/** Something a step couldn't change, so it may look different from before. For the opening message. */
+/** Something that may look different from before in an older film. For the opening message. */
 export interface LeftAsItWas {
   /** The scene's id, and the name of the object in it. */
   readonly scene: string;
   readonly object: string;
-  /** Nobody can tell which way its model faces: its file isn't there, or can't be read. */
-  readonly why: 'unknownModel';
+  /**
+   * - `unknownModel`: a pose or a joint's turn was left, as nobody can tell which way the model
+   *   faces: its file isn't there, or can't be read.
+   * - `twoKinds`: one block turns joints of models that were turned round and of others.
+   * - `workedOut`: which way a joint turns is worked out as the film plays.
+   * - `jointPoints`: a joint of a model that was turned round points at something.
+   * - `aimedAtJoint`: it goes to, faces or reaches for a joint.
+   * - `placedAtAngle`: it's put beside something that it stands at an angle to.
+   */
+  readonly why:
+    'unknownModel' | 'twoKinds' | 'workedOut' | 'jointPoints' | 'aimedAtJoint' | 'placedAtAngle';
 }
 
 /**
@@ -42,23 +51,27 @@ function glbJson(bytes: Uint8Array): unknown {
 
 /**
  * Which of a film's models were turned round: Backstage's by their ids, and the film's own by their
- * files, each read once. It can't be told for one of a class's own that the film doesn't carry, or
+ * files, each read once, when it's first asked about: most films never ask, and files can be big. It can't be told for one of a class's own that the film doesn't carry, or
  * whose file can't be read.
  */
 export function turnedRoundIn(
   packed: readonly PackedModel[],
   file: (path: string) => Uint8Array | undefined,
 ): TurnedRound {
-  const own = new Map(
-    packed.map(({ folder, item }) => {
-      const bytes = file(ZIP_LAYOUT.model(folder, item.files.model));
-      const json = bytes ? glbJson(bytes) : null;
-      return [item.id as string, json === null ? null : isTurnedRound(json)] as const;
-    }),
-  );
+  const own = new Map(packed.map((p) => [p.item.id as string, p]));
+  const told = new Map<string, boolean | null>();
+  const tell = ({ folder, item }: PackedModel): boolean | null => {
+    const bytes = file(ZIP_LAYOUT.model(folder, item.files.model));
+    const json = bytes ? glbJson(bytes) : null;
+    return json === null ? null : isTurnedRound(json);
+  };
   return (model) => {
     if (typeof model !== 'string') return false;
-    if (own.has(model)) return own.get(model)!;
+    const mine = own.get(model);
+    if (mine) {
+      if (!told.has(model)) told.set(model, tell(mine));
+      return told.get(model)!;
+    }
     return model.startsWith('class/') ? null : SHIPPED.test(model);
   };
 }
