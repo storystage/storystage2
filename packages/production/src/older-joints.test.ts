@@ -85,6 +85,8 @@ interface Thing {
   readonly class?: StoryClass;
   readonly rotation?: Quat;
   readonly type?: TypeRef;
+  /** What its set-up has it riding. */
+  readonly on?: string;
 }
 const agnes: Thing = { name: 'agnes', model: 'osa/Biped/agnes' };
 const osa: Thing = { name: 'osa', model: 'osa/Biped/osa' };
@@ -93,11 +95,14 @@ const lost: Thing = { name: 'lost', model: 'class/Biped/lost' };
 const bench: Thing = { name: 'bench', model: 'quaternius/Prop/bench', class: 'Prop' };
 const sofa: Thing = { name: 'sofa', model: 'quaternius/Prop/sofa', class: 'Prop' };
 const markA: Thing = { name: 'spot', model: 'marker' };
+const camera: Thing = { name: 'camera', model: 'camera' };
 
 interface Made {
   readonly fields: Readonly<Record<string, FieldDecl>>;
   readonly the: (name: string) => Expression;
 }
+const NOT_OBJECTS: Readonly<Record<string, string>> = { marker: 'Marker', camera: 'Camera' };
+
 /** One scene with these things in it, its code made from them. */
 function film(
   things: readonly Thing[],
@@ -113,7 +118,7 @@ function film(
       t.name,
       {
         ...{ id: id(), kind: 'field', name: t.name, initial: null },
-        type: t.type ?? story(t.model === 'marker' ? 'Marker' : (t.class ?? 'Biped')),
+        type: t.type ?? story(NOT_OBJECTS[t.model] ?? t.class ?? 'Biped'),
       },
     ]),
   );
@@ -142,12 +147,14 @@ function film(
         id: scene,
         method: main.id,
         setup: {
-          ...{ backdrop: {}, camera: { transform: IDENTITY } },
+          backdrop: {},
+          camera: { transform: at(things.find((t) => t.model === 'camera') ?? camera) },
           objects: things
-            .filter((t) => t.model !== 'marker')
+            .filter((t) => !(t.model in NOT_OBJECTS))
             .map((t) => ({
               ...{ id: objectId(t.name), model: backstageId(t.model), class: t.class ?? 'Biped' },
               transform: at(t),
+              ...(t.on === undefined ? {} : { vehicle: objectId(t.on) }),
             })),
           markers: things
             .filter((t) => t.model === 'marker')
@@ -485,6 +492,50 @@ describe('a thing placed at an angle to another', () => {
     expect(carried).toEqual(said);
   });
 
+  it('goes round with what it rides, at any depth, however it got on (S3)', () => {
+    const go =
+      (who: string, way = 'left') =>
+      ({ the }: Made) => [turn(the(who), tip(way))];
+    const board =
+      (rider: string, carrier: string) =>
+      ({ the }: Made) => [call(the(rider), 'setVehicle', { vehicle: the(carrier) })];
+    const cart: Thing = { ...sofa, name: 'cart' };
+    const horse: Thing = { ...sofa, name: 'horse' };
+    const riding = { ...bench, on: 'cart' };
+    expect(put([riding, sofa, cart])).toEqual([]);
+    expect(put([riding, sofa, cart], 'inFrontOf', go('cart'))).toEqual(said);
+    // The one it's put beside may be the rider, and a rider's rider goes round too.
+    const things = [bench, { ...sofa, on: 'cart' }, { ...cart, on: 'horse' }, horse];
+    expect(put(things, 'inFrontOf', go('horse'))).toEqual(said);
+    // By a block, wherever that is; and one that's never on it doesn't.
+    const both = (m: Made) => [...board('bench', 'cart')(m), ...go('cart')(m)];
+    expect(put([bench, sofa, cart], 'inFrontOf', both)).toEqual(said);
+    expect(put([bench, sofa, cart], 'inFrontOf', board('bench', 'cart'))).toEqual([]);
+    expect(put([bench, sofa, cart], 'inFrontOf', go('cart'))).toEqual([]);
+    // Turned to the left, a cart that's level changes no height. One on its side does.
+    expect(put([riding, sofa, cart], 'above', go('cart'))).toEqual([]);
+    expect(put([riding, sofa, { ...cart, rotation: TIPPED }], 'above', go('cart'))).toEqual(said);
+    // Two that ride each other, as only a file changed by hand could have, end all the same.
+    const ring = [{ ...bench, on: 'cart' }, sofa, { ...cart, on: 'bench' }];
+    expect(put(ring, 'inFrontOf', go('cart'))).toEqual(said);
+  });
+
+  it('goes by the camera’s own way round, but says nothing of the camera itself (S3)', () => {
+    expect(put([bench, camera], 'inFrontOf', undefined, 'camera')).toEqual([]);
+    const aside = { ...camera, rotation: SIDE_ON };
+    expect(put([bench, aside], 'inFrontOf', undefined, 'camera')).toEqual(said);
+    const pan = ({ the }: Made) => [turn(the('camera'), tip('left'))];
+    expect(put([bench, camera], 'inFrontOf', pan, 'camera')).toEqual(said);
+    // It has no size to be measured, so it goes where it did.
+    const f = film([aside, sofa], ({ the }) => [
+      call(the('camera'), 'place', {
+        spatialRelation: choice('SpatialRelation', 'behind'),
+        target: the('sofa'),
+      }),
+    ]);
+    expect(run(f).left).toEqual([]);
+  });
+
   it('knows its blocks by the names the Story API has', () => {
     const names = new Set(ENTRIES.map((e) => e.name));
     expect([...NEVER_TURNS, ...TURNS_LEVEL, ...AIMED_BLOCKS].filter((b) => !names.has(b))).toEqual(
@@ -600,6 +651,65 @@ describe('a film made to be slow', () => {
     expect(now.program).toBe(f.program);
     expect(now.left).toHaveLength(301);
     expect(whys(now.left).slice(-2)).toEqual(['a299: workedOut', 'lost: unknownModel']);
+  });
+
+  // Copying counts as work, too (S4's review). Each of these took seconds.
+  const crowd = Array.from({ length: 500 }, (_, i): Thing => ({ ...agnes, name: `a${i}` }));
+  const list = (...items: Expression[]): Expression => ({
+    ...{ id: id(), kind: 'arrayOf', of: story('Biped'), items },
+  });
+
+  it('is left when its lists are inside each other, many deep', () => {
+    const f = film(crowd, ({ the }) => {
+      const deep = () => {
+        let all = list(...crowd.map((c) => the(c.name)));
+        for (let i = 0; i < 60; i++) all = list(all);
+        return all;
+      };
+      const them = Array.from({ length: 40 }, () => local('Biped', deep()));
+      return [...them, turn(joint(ref(them[0]!.id)), tip('forward'))];
+    });
+    const now = run(f);
+    expect(now.program).toBe(f.program);
+    expect(now.left).toHaveLength(500);
+  });
+
+  it('is left when it asks what everybody rides, many times', () => {
+    const f = film(crowd, ({ the }) =>
+      Array.from({ length: 2000 }, () => turn(joint(get('getVehicle', the('a0'))), tip('left'))),
+    );
+    const now = run(f);
+    expect(now.program).toBe(f.program);
+    expect(now.left).toHaveLength(500);
+  });
+
+  it('is left when a long line of things ride one another', () => {
+    const line = Array.from({ length: 2000 }, (_, i): Thing => {
+      return { ...agnes, name: `a${i}`, on: `a${i + 1}` };
+    });
+    const f = film(line, ({ the }) =>
+      line.map((c) =>
+        call(the(c.name), 'place', {
+          spatialRelation: choice('SpatialRelation', 'behind'),
+          target: the('a1999'),
+        }),
+      ),
+    );
+    expect(run(f).left).toHaveLength(2000);
+  });
+
+  it('is left when it has a great many events that could be about anybody', () => {
+    const f = film(crowd, ({ the }) => [turn(joint(the('a0')), tip('forward'))]);
+    const [type] = f.program.types;
+    const click = () => ({
+      ...{ id: id(), kind: 'listener' as const, event: 'clickOnObject', args: {}, details: {} },
+      ...{ params: [input('model', 'Biped')], body: [] },
+    });
+    const listeners = Array.from({ length: 2100 }, click);
+    const program = { ...f.program, types: [{ ...type!, listeners }] };
+    const now = run({ ...f, program });
+    expect(now.program).toBe(program);
+    expect(now.left).toHaveLength(500);
   });
 });
 

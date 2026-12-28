@@ -32,11 +32,19 @@ import { sameEachTime } from './same-each-time.ts';
 import type { LeftAsItWas, TurnedRound } from './turned-round.ts';
 import type { Scene } from './types.ts';
 
-/** Something of a scene that a value can be: a set-up object or marker, or a joint of an object. */
+/**
+ * Something of a scene that a value can be: a set-up object, a marker or the camera, or a joint of
+ * an object. It has its set-up with it, as looking for one goes through the whole cast.
+ */
 interface Item {
   readonly scene: Scene;
   readonly object: string;
   readonly joint: boolean;
+  /** Its set-up, for an object. */
+  readonly setUp: Scene['setup']['objects'][number] | null;
+  /** Which way its set-up has it. */
+  readonly facing: Quat;
+  readonly camera: boolean;
 }
 
 /** The story blocks whose `target` can be a joint, and which now go to where it really is. */
@@ -60,6 +68,8 @@ export const AIMED_BLOCKS: ReadonlySet<string> = new Set([
 export const NEVER_TURNS: ReadonlySet<string> = new Set([
   ...['move', 'moveToward', 'moveAwayFrom', 'moveTo', 'place', 'delay', 'playAudio', 'makeEffect'],
   ...['setPaint', 'setOpacity', 'setBackPaint', 'setValue', 'say', 'think', 'speakLine'],
+  // What rides turns with what it's on: `carriers` sees to that.
+  'setVehicle',
   ...['resize', 'setWidth', 'setHeight', 'setDepth'],
   ...['resizeWidth', 'resizeHeight', 'resizeDepth'],
   ...['touch', 'reachFor', 'lookAt', 'gesture', 'showExpression', 'straightenOutJoints'],
@@ -76,11 +86,23 @@ const SWAPPED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   roll: { left: 'right', right: 'left' },
 };
 
-/** Every thing a set-up has that a block can be about. */
+/** Every thing a set-up has that a block can be about, but the camera. */
 const itemsOf = (scene: Scene): Item[] => [
-  ...scene.setup.objects.map((o) => ({ scene, object: o.id as string, joint: false })),
-  ...scene.setup.markers.map((m) => ({ scene, object: m.id, joint: false })),
+  ...scene.setup.objects.map((o) => ({
+    ...{ scene, object: o.id as string, joint: false, camera: false },
+    ...{ setUp: o, facing: o.transform.rotation },
+  })),
+  ...scene.setup.markers.map((m) => ({
+    ...{ scene, object: m.id, joint: false, camera: false },
+    ...{ setUp: null, facing: m.transform.rotation },
+  })),
 ];
+
+/** The scene's camera, which goes by this name in every scene. */
+const cameraOf = (scene: Scene): Item => ({
+  ...{ scene, object: 'camera', joint: false, camera: true },
+  ...{ setUp: null, facing: scene.setup.camera.transform.rotation },
+});
 
 const keyOf = (i: Item) => `${i.scene.id}/${i.joint ? 'joint' : 'thing'}/${i.object}`;
 type Items = ReadonlyMap<string, Item>;
@@ -164,7 +186,7 @@ class Values {
   /** A scene's fields hold its things, by name; and a class of the learner's own is `this`. */
   private things(type: TypeDecl): void {
     for (const scene of this.scenesOf(type)) {
-      const by = new Map(itemsOf(scene).map((i) => [i.object, i]));
+      const by = new Map([cameraOf(scene), ...itemsOf(scene)].map((i) => [i.object, i]));
       for (const field of type.fields) {
         const item = field.initial === null ? by.get(field.name) : undefined;
         if (!item) continue;
@@ -236,7 +258,9 @@ class Values {
 
   private anyIn(type: TypeDecl): Item[] {
     const mine = this.scenesOf(type);
-    return (mine.length > 0 ? mine : this.scenes).flatMap(itemsOf);
+    const any = (mine.length > 0 ? mine : this.scenes).flatMap(itemsOf);
+    this.effort.spend(this.scenes.length + any.length);
+    return any;
   }
 
   /**
@@ -244,8 +268,11 @@ class Values {
    * `reads` is told of everything it goes by.
    */
   of(e: Expression, type: TypeDecl, reads?: (at: NodeId) => void): Items {
-    const all = (...lists: Iterable<Item>[]): Items =>
-      new Map(lists.flatMap((list) => [...list].map((i) => [keyOf(i), i] as const)));
+    const all = (...lists: Iterable<Item>[]): Items => {
+      const items = lists.flatMap((list) => [...list]);
+      this.effort.spend(items.length);
+      return new Map(items.map((i) => [keyOf(i), i] as const));
+    };
     const what = (at: NodeId): Items => {
       reads?.(at);
       const held = this.held.get(at) ?? new Map<string, Item>();
@@ -280,10 +307,8 @@ class Values {
   }
 }
 
-const setUpOf = (i: Item) => i.scene.setup.objects.find((o) => o.id === i.object);
-
 const hasJoints = (i: Item): boolean => {
-  const cls = setUpOf(i)?.class;
+  const cls = i.setUp?.class;
   return cls !== undefined && isKindOf(cls as ApiClass, 'JointedModel');
 };
 
@@ -341,6 +366,44 @@ function turnings(program: Program, values: Values): ReadonlyMap<string, readonl
         way?.kind === 'enum' &&
         (way.value === 'left' || way.value === 'right'));
     mark(values.of(call.target, type), { block: node.id, how: level ? 'level' : 'anyhow' });
+  });
+  return found;
+}
+
+/**
+ * What each thing may be riding, at any time: as its set-up has it, and by any block that's on. It
+ * goes round with whatever that is, and with whatever that rides in turn.
+ */
+function carriers(
+  program: Program,
+  scenes: readonly Scene[],
+  values: Values,
+  effort: Effort,
+): ReadonlyMap<string, ReadonlyMap<string, Item>> {
+  const found = new Map<string, Map<string, Item>>();
+  const ride = (rider: Item, carrier: Item) => {
+    // On somebody's joint is on them. A click's object may be of another scene.
+    if (rider.joint || rider.scene !== carrier.scene) return;
+    const whole = { ...carrier, joint: false };
+    const already = found.get(keyOf(rider));
+    if (already) already.set(keyOf(whole), whole);
+    else found.set(keyOf(rider), new Map([[keyOf(whole), whole]]));
+  };
+  for (const scene of scenes) {
+    const by = new Map([cameraOf(scene), ...itemsOf(scene)].map((i) => [i.object, i]));
+    for (const rider of by.values()) {
+      const carrier = rider.setUp?.vehicle ? by.get(rider.setUp.vehicle) : undefined;
+      if (carrier) ride(rider, carrier);
+    }
+  }
+  eachNode(program, (node, type, on) => {
+    const call = on ? storyCall(node) : null;
+    const vehicle = call?.name === 'setVehicle' && call.args['vehicle'];
+    if (!call || !vehicle) return;
+    const riders = values.of(call.target, type);
+    const onto = values.of(vehicle, type);
+    effort.spend(riders.size * onto.size);
+    for (const rider of riders.values()) for (const carrier of onto.values()) ride(rider, carrier);
   });
   return found;
 }
@@ -407,13 +470,10 @@ function atAnAngle(
   relation: Expression | undefined,
   turned: (i: Item) => Turned,
 ): boolean {
-  const facing = (i: Item): Quat | undefined =>
-    (setUpOf(i) ?? i.scene.setup.markers.find((m) => m.id === i.object))?.transform.rotation;
-  const [a, b] = [facing(thing), facing(target)];
-  if (!a || !b) return false;
+  const [a, b] = [thing.facing, target.facing];
   const how = [thing, target].map(turned);
   const axes = relation?.kind === 'enum' ? [AXES.get(relation.value)] : (['x', 'y', 'z'] as const);
-  const same = SAME_BOTH_WAYS.has(setUpOf(thing)?.model);
+  const same = SAME_BOTH_WAYS.has(thing.setUp?.model);
   return axes.some((axis) => {
     if (axis === undefined) return true;
     // Above and below, only something tipped or rolled is a different height.
@@ -447,7 +507,7 @@ export function jointBlocksTheOtherWay(
     if (!(error instanceof TooMuch)) throw error;
     // Too much to work out: nothing is changed, and every character that may bend another way is said.
     const left = scenes.flatMap(itemsOf).flatMap((i): LeftAsItWas[] => {
-      const round = hasJoints(i) && turnedRound(setUpOf(i)!.model);
+      const round = hasJoints(i) && turnedRound(i.setUp!.model);
       if (round === false) return [];
       const why = round === null ? 'unknownModel' : 'workedOut';
       return [{ scene: i.scene.id, object: i.object, why }];
@@ -479,7 +539,7 @@ function blocksTheOtherWay(
       left.set(`${scene.id}/${object}/${why}`, { scene: scene.id, object, why });
   };
   const roundOf = (i: Item) => {
-    const model = setUpOf(i)?.model;
+    const model = i.setUp?.model;
     return model === undefined ? false : turnedRound(model);
   };
   const mint = idMinter(program, sameEachTime(0x6a6f696e));
@@ -531,6 +591,27 @@ function blocksTheOtherWay(
     return path;
   };
   const turning = turnings(program, values);
+  const carrying = carriers(program, scenes, values, effort);
+  /** Every block that may turn a thing: itself, or what it may ride, at any depth. */
+  const turners = new Map<string, readonly Turning[]>();
+  const turnersOf = (thing: Item): readonly Turning[] => {
+    const already = turners.get(keyOf(thing));
+    if (already) return already;
+    const all: Turning[] = [...(turning.get(keyOf(thing)) ?? [])];
+    // A map gives what's added to it as it's gone through, and each only once.
+    const under = new Map(carrying.get(keyOf(thing)));
+    for (const [key, carrier] of under) {
+      // Something tipped that turns left or right tips what's on it.
+      const upright = isLevel(carrier.facing);
+      const more = turning.get(key) ?? [];
+      const next = carrying.get(key);
+      effort.spend(1 + more.length + (next?.size ?? 0));
+      for (const t of more) all.push(upright ? t : { ...t, how: 'anyhow' });
+      for (const [k, i] of next ?? []) if (!under.has(k)) under.set(k, i);
+    }
+    turners.set(keyOf(thing), all);
+    return all;
+  };
   // A scene's own code runs once, unless a block of the learner's calls it.
   const once = new Set(scenes.map((s) => s.method));
   eachNode(program, (n) => {
@@ -560,7 +641,7 @@ function blocksTheOtherWay(
       const key = keyOf(i);
       let how = known.get(key);
       if (how === undefined) {
-        const all = turning.get(key) ?? [];
+        const all = turnersOf(i);
         const here = pathTo(node.id);
         effort.spend(all.length * here.length);
         const by = all.filter((t) => !onlyAfter(pathTo(t.block), here, once));
@@ -571,10 +652,13 @@ function blocksTheOtherWay(
     };
     effort.spend(on.length * at.length);
     say(
-      on.filter((thing) =>
-        at.some(
-          (i) => !i.joint && i.scene === thing.scene && atAnAngle(thing, i, relation, turned),
-        ),
+      // The camera has no size, so it's placed as it was.
+      on.filter(
+        (thing) =>
+          !thing.camera &&
+          at.some(
+            (i) => !i.joint && i.scene === thing.scene && atAnAngle(thing, i, relation, turned),
+          ),
       ),
       'placedAtAngle',
     );
