@@ -95,7 +95,7 @@ describe('the set-up wizard (screens 10a to 10d)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add key' }));
     // An outcome other than saved stays on 10c, in spec 05's words.
-    expect(await within(wizard()).findByText("That key wasn't accepted.")).toBeTruthy();
+    expect(await within(wizard()).findByText('That key wasn’t accepted.')).toBeTruthy();
     expect(heading().textContent).toBe('Add your Claude key');
 
     await user.click(screen.getByRole('button', { name: 'Add key' }));
@@ -129,7 +129,7 @@ describe('the set-up wizard (screens 10a to 10d)', () => {
     keys.add.mockRejectedValueOnce(new Error('no native layer'));
     const { user } = await toKeyPage(keys);
     await user.click(screen.getByRole('button', { name: 'Add key' }));
-    expect(await within(wizard()).findByText("That didn't work. Try again.")).toBeTruthy();
+    expect(await within(wizard()).findByText('That didn’t work. Try again.')).toBeTruthy();
     expect(heading().textContent).toBe('Add your Claude key');
   });
 

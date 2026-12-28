@@ -183,7 +183,10 @@ export interface ViewerMoves {
    */
   putBack(): boolean;
 
-  /** Done: lets go. If it had been moved, and is on something, this fires `dropped`. */
+  /**
+   * Done: lets go. If it had been moved, and is on something, this fires `dropped`. So does Done
+   * after a pause that let go of it, if it's still where these calls left it.
+   */
   putDown(): void;
 
   /** Where an object is, in facts for a sentence. Throws `unknown_object`. */
