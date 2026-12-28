@@ -812,9 +812,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     const variable = await options.chooseVariable?.({ names: settable, anchor });
     if (!variable) return null;
-    // A scene variable is set as the scene's field (7.18; spec 14, 2.7), any other as the method's.
-    const field = settable.some((v) => v.id === variable && v.field);
-    return { ...fresh, node: newAssign(variable, mint, field) };
+    // It says whose it is: the method's, the scene's (7.18; spec 14, 2.7) or the film's (27.1).
+    const held = settable.find((v) => v.id === variable);
+    return { ...fresh, node: newAssign(variable, mint, held) };
   }
 
   async function dropped(dropping: Fresh) {
