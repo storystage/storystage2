@@ -5,6 +5,7 @@
  */
 import { NODE_ID_PATTERN } from './ids.ts';
 import {
+  AI_MARKS,
   ARITHMETIC_OPS,
   COMPARE_OPS,
   RANDOM_NUMBERS,
@@ -26,6 +27,8 @@ interface Schema {
   readonly propertyNames?: Schema;
   readonly items?: Schema;
   readonly oneOf?: readonly Schema[];
+  /** For whoever reads the published schema. The interpreter takes no notice. */
+  readonly description?: string;
 }
 
 const MAX_TEXT = 10_000;
@@ -57,11 +60,18 @@ function node(
   };
 }
 
+/** A node that can say it was made with AI (spec section 4.7). */
+const markable = (
+  kind: string,
+  properties: Readonly<Record<string, Schema>>,
+  optional: readonly string[] = [],
+): Schema => node(kind, { ai: ref('aiMark'), ...properties }, ['ai', ...optional]);
+
 const statement = (
   kind: string,
   properties: Readonly<Record<string, Schema>>,
   optional: readonly string[] = [],
-): Schema => node(kind, { enabled: { const: false }, ...properties }, ['enabled', ...optional]);
+): Schema => markable(kind, { enabled: { const: false }, ...properties }, ['enabled', ...optional]);
 
 const value = (kind: string, type: string): Schema => node(kind, { value: { type } });
 const loop = (kind: string): Schema =>
@@ -99,6 +109,11 @@ export const PROGRAM_SCHEMA = {
     id: { type: 'string', pattern: NODE_ID_PATTERN },
     name: { type: 'string', pattern: '^\\p{L}[\\p{L}\\p{N}_]*$', maxLength: MAX_NAME },
     textValue: { type: 'string', maxLength: MAX_TEXT },
+    aiMark: {
+      enum: AI_MARKS,
+      description:
+        'Left out when AI did not make it. "made": made with AI. "changed": made with AI, then changed.',
+    },
 
     typeRef: unionOf(['storyType', 'userType', 'arrayType']),
     storyType: typed('story', { name: NAME }),
@@ -118,15 +133,18 @@ export const PROGRAM_SCHEMA = {
       methods: listOf('method'),
       listeners: listOf('listener'),
     }),
-    field: node('field', { name: NAME, type: TYPE_REF, initial: orNull('expression') }),
-    method: node('method', {
+    field: {
+      ...markable('field', { name: NAME, type: TYPE_REF, initial: orNull('expression') }),
+      description: 'Has "ai" only when "initial" is not null: a scene object is never marked.',
+    },
+    method: markable('method', {
       name: NAME,
       returns: orNull('typeRef'),
       params: listOf('parameter'),
       body: STATEMENTS,
     }),
     parameter: node('parameter', { name: NAME, type: TYPE_REF, default: orNull('expression') }),
-    listener: node('listener', {
+    listener: markable('listener', {
       event: NAME,
       args: ref('args'),
       details: ref('args'),
