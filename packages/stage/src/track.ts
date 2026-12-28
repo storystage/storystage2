@@ -5,7 +5,7 @@
  * differ. Nothing here knows about a scene: a track in, numbers out, and the same every time.
  */
 import type { Vec3 } from '@storystage/story-api';
-import { add, length, scale, sub, unit, v } from './math.ts';
+import { add, dot, length, scale, sub, unit, v } from './math.ts';
 
 export interface TrackPoint {
   readonly position: Vec3;
@@ -56,8 +56,11 @@ export interface TrackCurve {
    * straight on, for the front and back of something long.
    */
   at(distance: number): OnTrack;
-  /** How far along the nearest place to `p` is, and how far from it `p` is. */
-  nearest(p: Vec3): { readonly distance: number; readonly away: number };
+  /**
+   * How far along the nearest place to `p` is, and how far from it `p` is. Where a track crosses
+   * itself, it's the line that goes the way `looks` does, or straight back.
+   */
+  nearest(p: Vec3, looks?: Vec3): { readonly distance: number; readonly away: number };
 }
 
 /** From one point to the next: a curve as seen from above, and a height by how far along that. */
@@ -253,13 +256,16 @@ export function trackCurve(track: TrackLine): TrackCurve {
   return {
     length: whole,
     at,
-    nearest(p) {
+    nearest(p, looks) {
       const away = (d: number) => length(sub(at(d).position, p));
       let best = track.looped ? 0 : whole;
       let least = away(best);
+      let choice = Infinity;
       for (const [i, place] of places.entries()) {
         const here = length(sub(place, p));
-        if (here < least) [best, least] = [starts[i]!, here];
+        const across = looks && here < 1 ? 1 - Math.abs(dot(at(starts[i]!).forward, looks)) : 1;
+        if (here + across / 2 < choice)
+          [choice, best, least] = [here + across / 2, starts[i]!, here];
       }
       // It's within a step of there, on one side or the other.
       let step = longest;

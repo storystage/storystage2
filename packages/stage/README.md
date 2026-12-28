@@ -282,12 +282,13 @@ On the Babylon.js stage:
 
 ## Tracks (27.3)
 
-`track.ts` has a track's curve and nothing else so far: no block, format or picture uses it yet. It's plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share it.
+`track.ts` has a track's curve, and `track-run.ts` has going along one. No block, format or picture uses them yet. They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
 
 - **`trackCurve(track)`** gives its length, the place any distance along it, and the nearest place to something. The bends are worked out as seen from above, and the height apart from them, so a climbing hairpin never goes nearly straight up.
 - **`moveTrackPoint`, `addTrackPoint` and `resizeTrack`** keep to `TRACK_LIMITS` and say which one stopped them. A track that's past a limit already can be mended, but not made worse.
 - **`trackDirection` and `placeAfter`** give the direction worked out at a point, and where a point added after it goes.
 - **`newTrack`** makes the four starting shapes.
+- **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round.
 
 ## Shots (4.10)
 
