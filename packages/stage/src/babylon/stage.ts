@@ -1426,7 +1426,7 @@ export class BabylonStage implements EditableStage {
     const middle = view.jointPlace(limb.middle);
     const end = view.jointPlace(limb.end);
     if (!root || !middle || !end)
-      throw new StageError('unknown_joint', `${object} can't be posed by its ${handle}.`);
+      throw new StageError('unknown_joint', `${object} can’t be posed by its ${handle}.`);
     return { root, middle, end };
   }
 

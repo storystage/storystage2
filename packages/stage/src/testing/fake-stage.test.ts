@@ -228,7 +228,7 @@ describe('FakeStage', () => {
       cmd(0, 1, { object: cat, kind: 'opacity', to: 0 }),
     ];
     expect(() => stage.schedule(batch)).toThrow(
-      expect.objectContaining({ code: 'bad_argument', message: "The stage can't do opacity yet." }),
+      expect.objectContaining({ code: 'bad_argument', message: 'The stage can’t do opacity yet.' }),
     );
     // None of the batch was added: the cat hasn't turned.
     stage.seek(micros(1));

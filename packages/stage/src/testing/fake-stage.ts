@@ -198,7 +198,7 @@ export class FakeStage implements EditableStage {
   schedule(commands: readonly StageCommand[]): void {
     this.record('schedule', [commands]);
     const refused = this.options.refuses && commands.find(this.options.refuses);
-    if (refused) throw new StageError('bad_argument', `The stage can't do ${refused.kind} yet.`);
+    if (refused) throw new StageError('bad_argument', `The stage can’t do ${refused.kind} yet.`);
     this.timeline.schedule(commands);
   }
 
@@ -462,7 +462,7 @@ export class FakeStage implements EditableStage {
     const { root, middle, end } = limbOf(handle);
     const at = [root, middle, end].map((joint) => this.timeline.restPlace(object, joint));
     if (!at[0] || !at[1] || !at[2])
-      throw new StageError('unknown_joint', `${object} can't be posed by its ${handle}.`);
+      throw new StageError('unknown_joint', `${object} can’t be posed by its ${handle}.`);
     return { root: at[0], middle: at[1], end: at[2] };
   }
 
