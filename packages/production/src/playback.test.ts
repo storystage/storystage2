@@ -106,26 +106,26 @@ describe('nextScene', () => {
 });
 
 describe('waitsForViewer', () => {
-  const withListener = (event: string): Production => {
-    const listener: ListenerDecl = {
-      id: nodeId('scene1l'),
+  const withListener = (...events: string[]): Production => {
+    const listeners = events.map((event, i): ListenerDecl => ({
+      id: nodeId(`scene1l${i}`),
       kind: 'listener',
       event,
       args: {},
       details: {},
       params: [],
       body: [],
-    };
+    }));
     return {
       ...withFilmKind(p, 'interactive'),
       program: {
         ...p.program,
-        types: p.program.types.map((t, i) => (i === 0 ? { ...t, listeners: [listener] } : t)),
+        types: p.program.types.map((t, i) => (i === 0 ? { ...t, listeners } : t)),
       },
     };
   };
 
-  it('is true for a scene listening for a click or a key, which waits for the viewer', () => {
+  it('is true for a scene listening for a click, a key or a move, which waits for the viewer', () => {
     for (const event of VIEWER_EVENTS) {
       const q = withListener(event);
       expect(waitsForViewer(q.program, q, s1)).toBe(true);
@@ -133,27 +133,41 @@ describe('waitsForViewer', () => {
     }
   });
 
-  it('says whether it waits for clicks or keys, for the note on screen', () => {
+  it('says whether it waits for clicks, keys or moves, for the note on screen', () => {
     for (const event of VIEWER_EVENTS) {
       const q = withListener(event);
       const clicks = ['clickOnScreen', 'clickOnObject'].includes(event);
+      const moves = ['letViewerMove', 'droppedOn'].includes(event);
       expect(viewerActs(q.program, q, s1), event).toEqual({
         clicks,
-        keys: !clicks,
+        keys: !clicks && !moves,
+        moves,
         clickFirst: false,
       });
       expect(viewerActs(q.program, q, s2)).toEqual({
         clicks: false,
         keys: false,
+        moves: false,
         clickFirst: false,
       });
       const linear = withFilmKind(q, 'linear');
       expect(viewerActs(linear.program, linear, s1)).toEqual({
         clicks: false,
         keys: false,
+        moves: false,
         clickFirst: false,
       });
     }
+  });
+
+  it('says every way there is to act, in a scene with more than one', () => {
+    const q = withListener('clickOnObject', 'letViewerMove', 'droppedOn', 'timer');
+    expect(viewerActs(q.program, q, s1)).toEqual({
+      clicks: true,
+      keys: false,
+      moves: true,
+      clickFirst: false,
+    });
   });
 
   it('is false in a linear film, where a click or a key does nothing (0097)', () => {
