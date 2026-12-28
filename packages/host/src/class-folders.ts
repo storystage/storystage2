@@ -10,6 +10,7 @@ import {
   FILE_LIMIT,
   FileError,
   KEPT_FILE,
+  UNREAD_ORIGINAL,
   type BackupInfo,
   type BinnedProduction,
   type BinnedPupil,
@@ -21,7 +22,6 @@ import {
   type PupilId,
   type SavedProduction,
   type UnreadProduction,
-  type UnreadState,
   type UnreadVersion,
   type WriteOptions,
 } from './files.ts';
@@ -35,7 +35,7 @@ const BINNED_PUPILS: StorePath = ['binned-pupils.json'];
 /** The study's own folder (spec 14 section 6.7), beside the pupil folders. */
 const STUDY = 'study';
 const META = 'meta.json';
-const ORIGINAL = 'original.storystage';
+const ORIGINAL = UNREAD_ORIGINAL;
 /** How old a first save's file must be before a folder with no meta.json is swept away. */
 const UNFINISHED_AFTER_MS = 60_000;
 /** How many films' records are read at once. */
@@ -355,19 +355,29 @@ export function storedClassFolders(
    */
   const lookIn = async (
     folder: StorePath,
-  ): Promise<
-    { meta: Meta } | { state: UnreadState; versions: readonly UnreadVersion[] } | null
-  > => {
+  ): Promise<{ meta: Meta } | Omit<UnreadProduction, 'pupil' | 'key'> | null> => {
     const bytes = await store.read(checkPath([...folder, META])).catch(() => undefined);
     const meta = parsed(bytes);
     if (isMeta(meta)) return { meta };
     const names = await store.list(folder).catch(() => undefined);
     const versions = versionsIn(names ?? []);
-    if (bytes === undefined || names === undefined) return { state: 'held', versions };
+    const original = names?.includes(ORIGINAL) ?? false;
+    if (bytes === undefined || names === undefined) return { state: 'held', versions, original };
     const written = bytes !== null && bytes.length > 0;
     const saved = names.filter((name) => VERSION_FILE.test(name)).length;
-    if (!written && saved < 2 && !names.includes(ORIGINAL)) return null;
-    return { state: isNewer(meta) ? 'newer' : 'damaged', versions };
+    if (!written && saved < 2 && !original) return null;
+    return { state: isNewer(meta) ? 'newer' : 'damaged', versions, original };
+  };
+
+  /** One file of a damaged film, and of no other: the rest have calls of their own. */
+  const readDamaged = async (folder: StorePath, name: string): Promise<Uint8Array> => {
+    const film = await lookIn(folder);
+    if (film === null) throw new FileError('not_found');
+    if ('meta' in film || film.state === 'newer') throw new FileError('invalid');
+    if (film.state === 'held') throw new FileError('locked');
+    const bytes = await store.read(checkPath([...folder, name]));
+    if (bytes === null) throw new FileError('not_found');
+    return bytes;
   };
 
   /**
@@ -592,6 +602,19 @@ export function storedClassFolders(
         return (await productions('pupils', pupil.id)).map(({ key, meta }) => info(key, meta));
       },
       unread: () => unreadIn('pupils', pupil.id),
+      readUnread(key, version) {
+        return queue(async () => {
+          if (version !== UNREAD_ORIGINAL && !VERSION_FILE.test(version))
+            throw new FileError('invalid');
+          return readDamaged(home('pupils', pupil.id, key), version);
+        });
+      },
+      readUnreadKept(key, name) {
+        return queue(async () => {
+          if (!KEPT_FILE.test(name)) throw new FileError('invalid');
+          return readDamaged(home('pupils', pupil.id, key), name);
+        });
+      },
       // Reads go through the queue too, so a read never finds a file a save has just tidied away.
       read(key) {
         return queue(async () => {
@@ -656,7 +679,15 @@ export function storedClassFolders(
       remove(key) {
         return queue(async () => {
           const folder = home('pupils', pupil.id, key);
-          const meta = await readMeta(folder);
+          const film = await lookIn(folder);
+          if (film === null) throw new FileError('not_found');
+          if (!('meta' in film)) {
+            if (film.state !== 'damaged')
+              throw new FileError(film.state === 'held' ? 'locked' : 'unreadable');
+            await moveUnread([{ pupil: pupil.id, key }], 'pupils', 'bin', pupil.id);
+            return;
+          }
+          const { meta } = film;
           const binned = home('bin', pupil.id, key);
           await store.write(checkPath([...folder, META]), toJson({ ...meta, binnedAt: now() }));
           await store.remove(binned);
@@ -755,19 +786,19 @@ export function storedClassFolders(
       return (await productions('pupils', DEVICE_PUPIL.id)).map(({ key, meta }) => info(key, meta));
     },
 
+    unreadDeviceFilms: () => unreadIn('pupils', DEVICE_PUPIL.id),
+
     moveDeviceFilms(to) {
       return queue(async () => {
         if (to === DEVICE_PUPIL.id) throw new FileError('not_found');
         await pupilById(to);
-        let moved = 0;
         const { found, unread } = await look('pupils', DEVICE_PUPIL.id);
         await moveUnread(unread, 'pupils', 'pupils', to);
         for (const { key } of found) {
           // Keys are random, so a pupil's folder never already has one.
           await store.move(home('pupils', DEVICE_PUPIL.id, key), home('pupils', to, key));
-          moved += 1;
         }
-        return moved;
+        return found.length + unread.length;
       });
     },
 
@@ -803,6 +834,11 @@ export function storedClassFolders(
       return queue(async () => {
         if (pupil !== DEVICE_PUPIL.id) await pupilById(pupil);
         const binned = home('bin', pupil, key);
+        const film = await lookIn(binned);
+        if (film !== null && !('meta' in film)) {
+          await moveUnread([{ pupil, key }], 'bin', 'pupils', pupil);
+          return;
+        }
         // Everything but when it was binned, fields of a newer layout included.
         const restored: Record<string, unknown> = { ...(await readMeta(binned)) };
         delete restored.binnedAt;
