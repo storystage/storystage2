@@ -162,4 +162,87 @@ describe('trackRun', () => {
     expect(length(sub(ends[0]!, ends[1]!))).toBeLessThan(0.01);
     expect(unit(sub(ends[0]!, crossing.position))).not.toBeNull();
   });
+
+  describe('four quarter laps of a figure of eight', () => {
+    const eight = newTrack('eight', v(0, 0, 0), { rails: true });
+    const curve = trackCurve(eight);
+    const laps = curve.length / 4;
+    const kinds = [
+      ['a thing', {}],
+      ['an engine', engine],
+      ['a person', { as: 'walker' }],
+      ['the camera', { as: 'camera' }],
+    ] as const;
+
+    for (const [name, who] of kinds)
+      for (const backwards of [false, true])
+        for (const faceAlong of [true, false])
+          it(`end where one lap does: ${name}, ${backwards ? 'backwards' : 'forwards'}, ${faceAlong ? '' : 'not '}facing along`, () => {
+            const options = { backwards, faceAlong };
+            const start = pose(0, 0, 0, 0.13);
+            const whole = run(eight, runner(start, who), options);
+            let r = run(eight, runner(start, who), { ...options, laps: 0.25 });
+            const { approach } = r;
+            for (let i = 0; i < 4; i++) {
+              if (i > 0) {
+                const was = r.along(r.length)!;
+                const from = r.at(r.length);
+                r = run(eight, runner(from, { ...who, was }), { ...options, laps: 0.25 });
+                expect(r.approach).toBe(0);
+                expect(length(sub(r.at(0).position, from.position))).toBeLessThan(1e-9);
+              }
+              // It's never off the line that one whole lap is on.
+              for (let d = r.approach; d <= r.length; d += 3) {
+                const [a, b] = [r.at(d), whole.at(approach + i * laps + d - r.approach)];
+                expect(length(sub(a.position, b.position))).toBeLessThan(0.01);
+              }
+            }
+            const ends = [r.at(r.length), whole.at(whole.length)].map((p) => p.position);
+            expect(length(sub(ends[0]!, ends[1]!))).toBeLessThan(0.01);
+          });
+  });
+
+  it('goes by the way it faces when it was set down where a track crosses itself', () => {
+    const eight = newTrack('eight', v(0, 0, 0), { rails: true });
+    const curve = trackCurve(eight);
+    for (const part of [0.25, 0.75])
+      for (const backwards of [false, true]) {
+        const { position, forward } = curve.at(curve.length * part);
+        const here = pose(
+          position.x,
+          0,
+          position.z,
+          Math.atan2(forward.x, forward.z) / 6.283185307,
+        );
+        const r = run(eight, runner(here), { laps: 0.1, backwards });
+        expect(r.approach).toBe(0);
+        const on = part + (backwards ? -0.1 : 0.1);
+        expect(r.along(r.length)! / curve.length).toBeCloseTo(on, 4);
+      }
+  });
+
+  it('forgets where it was if it has been moved since', () => {
+    const r = run(circle, runner(pose(3, 0, -8), { was: 12 }));
+    expect(r.approach).toBeGreaterThan(1);
+    expect(r.along(r.approach / 2)).toBeNull();
+    // On the track, but at another place along it.
+    const other = round.at(40);
+    const here = { position: other.position, rotation: facing(0) };
+    const on = run(circle, runner(here, { was: 12 }), { laps: 0.5, faceAlong: false });
+    expect([on.approach, on.along(0)]).toEqual([0, expect.closeTo(40, 3)]);
+  });
+
+  it('turns to face along from where it is, if it was not facing along before', () => {
+    const first = run(circle, runner(pose(3, 0, -8, 0.3), engine), { faceAlong: false, laps: 0.3 });
+    const [here, was] = [first.at(first.length), first.along(first.length)!];
+    const second = run(circle, runner(here, { ...engine, was }));
+    expect(second.approach).toBe(0);
+    expect(second.at(0)).toEqual(here);
+    expect(jumps(second).far).toBeLessThan(0.05);
+    const end = second.at(second.length);
+    // Forwards or backing up, whichever is the shorter turn.
+    expect(Math.abs(dot(rotate(end.rotation, v(0, 0, 1)), round.at(was).forward))).toBeGreaterThan(
+      0.99,
+    );
+  });
 });

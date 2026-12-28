@@ -288,7 +288,7 @@ On the Babylon.js stage:
 - **`moveTrackPoint`, `addTrackPoint` and `resizeTrack`** keep to `TRACK_LIMITS` and say which one stopped them. A track that's past a limit already can be mended, but not made worse.
 - **`trackDirection` and `placeAfter`** give the direction worked out at a point, and where a point added after it goes.
 - **`newTrack`** makes the four starting shapes.
-- **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round.
+- **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round. `along` says how far along the track it got. The next run takes that as `was`, so it stays on its own line where a track crosses itself, even if it doesn't face along.
 
 ## Shots (4.10)
 

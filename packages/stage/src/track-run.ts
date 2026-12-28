@@ -43,6 +43,12 @@ export interface Runner {
   readonly reach: number;
   /** How far above the line its origin goes. The camera works out its own. */
   readonly lift: number;
+  /**
+   * How far along this same track it was when it last went along it (`Run.along`). If it's still
+   * there, that says which line it's on where the track crosses itself. Without it, the way it
+   * faces says, which can't be right for something that doesn't face along.
+   */
+  readonly was?: number;
 }
 
 export interface RunOptions {
@@ -58,6 +64,8 @@ export interface Run {
   /** How much of that is the way to the track. */
   readonly approach: number;
   at(distance: number): Pose;
+  /** How far along the track it is, for the next run's `was`. Null on the way to the track. */
+  along(distance: number): number | null;
 }
 
 interface Turning {
@@ -91,7 +99,8 @@ export function trackRun(
   const middleOf = (pose: Pose) =>
     add(pose.position, rotate(pose.rotation, v(0, 0, runner.middle)));
   const looks = rotate(here.rotation, FORWARD);
-  const near = curve.nearest(middleOf(here), looks).distance;
+  const known = runner.was !== undefined && stillAt(runner.was) ? runner.was : null;
+  const near = known ?? curve.nearest(middleOf(here), looks).distance;
   const lift = as === 'camera' ? here.position.y - curve.at(near).position.y : runner.lift;
 
   /** Its pose on the track: `along` metres from the track's start, facing one way or the other. */
@@ -113,7 +122,7 @@ export function trackRun(
   const faces = dot(looks, curve.at(near).forward) < 0 ? -1 : 1;
   const already = as === 'walker' ? way : faces;
   // On a bend the middle of something long is off the line, so it's looked for where it'd ride.
-  const found = place(near);
+  const found = known === null ? place(near) : { along: known, away: 0 };
   const left = looped ? laps * curve.length : way > 0 ? curve.length - found.along : found.along;
   // At the end of an open track there's nowhere left to go, so it goes back to the start.
   const on = found.away <= ON_TRACK && left > ON_TRACK;
@@ -126,9 +135,9 @@ export function trackRun(
   const whole = approach + onTrack;
 
   const onIt = (distance: number) => riding(begins + way * (distance - approach), facing);
+  const turning = Math.min(Math.max(TURNING, reach), onTrack / 2);
   const turnings: Turning[] = [];
   if (faceAlong) {
-    const turning = Math.min(Math.max(TURNING, reach), onTrack / 2);
     const settled = { to: approach + turning, end: onIt(approach + turning).rotation };
     const travels = as === 'walker' && approach > ON_TRACK ? flat(to) : null;
     if (travels) {
@@ -156,12 +165,35 @@ export function trackRun(
       const rotation = d < turning.to || d < approach ? turned(turning, d) : pose.rotation;
       return { position, rotation };
     },
+    along(distance) {
+      const d = Math.min(whole, Math.max(0, distance));
+      if (d < approach) return null;
+      const along = begins + way * (d - approach);
+      return looped ? ((along % curve.length) + curve.length) % curve.length : along;
+    },
   };
 
-  /** Already on the track, it may be up to 10 cm off its place: it closes that as it starts. */
+  /** Whether its middle is where it would be `along` the track, whichever way it faces now. */
+  function stillAt(along: number): boolean {
+    // How high the camera goes is its own to choose, so only the place under it counts.
+    const line = scale(
+      add(curve.at(along + reach).position, curve.at(along - reach).position),
+      0.5,
+    );
+    const off = sub(middleOf(here), line);
+    if (as === 'camera') return Math.hypot(off.x, off.z) <= ON_TRACK;
+    // It stood straight up from the track if it wasn't facing along, and tipped with it if it was.
+    const ups = [v(0, runner.lift, 0), rotate(here.rotation, v(0, runner.lift, 0))];
+    return ups.some((up) => length(sub(off, up)) <= ON_TRACK);
+  }
+
+  /**
+   * Already on the track, it may be a little off its place, or its origin may be, if it turns to
+   * face along it: it closes that as it turns.
+   */
   function offBy(position: Vec3, d: number): Vec3 {
     if (!on) return position;
-    const p = Math.min(1, d / Math.min(TURNING, whole));
+    const p = Math.min(1, d / turning);
     return add(position, scale(to, smooth(p) - 1));
   }
 
