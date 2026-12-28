@@ -238,6 +238,8 @@ jobs:
           fi
           # A font size change keeps the studio open and resizes its text.
           node apps/desktop/scripts/android-font-scale-check.mjs || status=1
+          # A film, and a file too big for one message, are saved and read back.
+          node apps/desktop/scripts/android-saves-check.mjs "$RUNNER_TEMP/android" || status=1
           exit $status
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
