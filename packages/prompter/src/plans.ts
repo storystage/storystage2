@@ -85,11 +85,8 @@ export interface PlanStep extends Omit<KeptStep, 'kind'> {
   readonly kind: StepKind;
 }
 
-/**
- * The kinds of step the Prompter's rules know: those Claude is offered, and those still being
- * built (section 6.13), which no plan can have until `OFFERED_STEP_KINDS` and the format do.
- */
-export type StepKind = OfferedStepKind | 'if' | 'otherwise' | 'variable' | 'set';
+/** The kinds of step the Prompter's rules know: those Claude is offered. */
+export type StepKind = OfferedStepKind;
 
 export type NameValue = PlanStep['details'][number];
 

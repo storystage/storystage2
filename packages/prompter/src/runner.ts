@@ -133,7 +133,7 @@ import { stepActors, stepBlocks, type StepBlock } from './step-blocks.ts';
 import { stepWords } from './step-words.ts';
 import type { ToolRunner, RequestContext } from './session.ts';
 import type { ToolName } from './tool-names.ts';
-import type { ToolOutcome, ToolErrorCode } from './tools.ts';
+import { PLAN_STEPS, type ToolOutcome, type ToolErrorCode } from './tools.ts';
 import type { Json, JsonObject } from './transport.ts';
 import {
   jointRef,
@@ -249,7 +249,6 @@ const LIGHT_PROPERTIES = { brightness: 'brightness', colour: 'colour', reach: 'r
 const PAINTS: ReadonlySet<string> = new Set(enumValues('Color'));
 
 /** The tools the runner can run: those Claude is sent, and one still being built (section 6.13). */
-type KnownTool = ToolName | 'add_variable';
 
 type Input = Readonly<Record<string, unknown>>;
 type Result = ToolOutcome;
@@ -592,7 +591,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     return stepWords(step, this.#world(frame), before);
   }
 
-  run(name: KnownTool, input: JsonObject): Result {
+  run(name: ToolName, input: JsonObject): Result {
     switch (name) {
       case 'explain':
         // The panel shows any text after this as a second reply: the pilot's runs wrote one that
@@ -788,6 +787,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     }
     if (frame !== null && !this.#setup.session.production().frames.some((f) => f.id === frame))
       return fail('unknown_frame', `There is no frame ${frame}.`);
+    if (steps.length > PLAN_STEPS.plain && !steps.some((s) => s.kind === 'if'))
+      return fail('bad_argument', `A plan with no if step has 1 to ${PLAN_STEPS.plain} steps.`);
     const world = this.#world(frame);
     const production = this.#setup.session.production();
     const sceneId = production.frames.find((f) => f.id === frame)?.scene ?? this.#setup.scene();
@@ -902,7 +903,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
 
   // ---- Changes -----------------------------------------------------------------------------------
 
-  #change(name: KnownTool, input: Input): Result {
+  #change(name: ToolName, input: Input): Result {
     const steps = this.#agreed?.steps ?? [];
     const number = typeof input.plan_step === 'number' ? input.plan_step : 0;
     const step = steps[number - 1];

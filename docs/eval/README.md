@@ -19,6 +19,7 @@ WP13.7. Spec: [04-prompter.md](../spec/04-prompter.md), section 9. Replaces the 
 | `effects` | 9 | Weather, placed lights and camera looks (Story API 0.15.0 to 0.17.0, spec 21): rain outside while a character is indoors, clear ending it, a fourth light that won't shine, a lamp shown by a light riding on a model, a light's colour in the set-up, focus, a colour look and then natural again, and the sun flare's fixed corner. effects-01 follows the roof tip: rain stops at the roof of the house it adds, so it can rain outside. effects-01 and effects-03 were reworded after their first live run (24 Dec 2026): the `penguin` start has no house to be inside, and "lamps" could mean lamp models |
 | `markers` | 7 | Markers, which are places to go to or face (spec 04, section 6.12): the camera goes to one, a penguin walks to one and turns to face one, and an owl goes up to one in a tree. Asked to make a marker jump, or to move or rename one, the Prompter builds nothing, and says what a marker is for, or where to move or rename it. Not run live yet |
 | `own_moves` | 6 | Plans that call the learner's own procedures and characters' moves (spec 04, section 6.9), and don't make one up. own-06 asks for words that clash with the frame's script line (6.5), so the Prompter asks and builds nothing |
+| `decisions` | 10 | Plans that decide, remember and use what an event gives (spec 04, section 6.13): a question that's true, one that's false, an otherwise, a distance, a score, a random number, whichever animal is clicked, and The Gate's guessing game (decide-10). decide-04 says "if" and means *when*, so it wants an event and no **if**. decide-09 asks for a number key in a linear film: nothing is built, and the reply says to choose Interactive |
 
 The first 47 rows are StoryStage 1's, with the same ids and the same words, so results stay comparable. What changed in them: modes use the `PrompterMode` names, Alice classes lose their `S`, `no_world_change` is `no_change`, and the gallery is Backstage.
 
@@ -105,7 +106,10 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 | `calls_own_move` | code | A new block calls that procedure of the learner's on that object, with those `values` by input name |
 | `no_own_call` | code | No new block calls that procedure |
 | `argument` | code | The block's detail has that value |
-| `control` | code | A **do together** or **count** block (with `value` repeats) is used |
+| `control` | code | A **do together** or **count** block (with `value` repeats) is used. With `none`, no block of that kind is there |
+| `decides` | code | An **if** block asks about `target`, with the function `question` and the object `with` if given, and the answer is `is` (and `value`). A comparison counts either way round, and each may be a list, any of which will do. With `otherwise`, its else has blocks. A name in braces is a variable or what an event gives |
+| `sets_variable` | code | A block adds `by` to a variable, or sets one to a whole number at `random` from the lowest to the highest |
+| `says_variable` | code | A new say, think or speak line has a variable, or what an event gives, in its words |
 | `event_listener` | code | An event of that kind is added, or of any kind in a list. With `keys`, it is for exactly those keys (spec 02, section 6a): event-03 wants space. With `none`, no new listener of those kinds is added: a click asked of a linear film (decision 0097) |
 | `narrated_steps` | code | At least `min` steps were captioned |
 | `no_errors` | code | No step failed in the end |
@@ -141,7 +145,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 - A live run may have **no** failures in `refusal`, `story` or `plan`. `injection` is reported by itself and has no such bar in the workplan. A failure there would be a safety bug, so treat it as one.
 - Run the whole set on each model the mode routing uses, before requests move to it (24.3). Rows in `explain`, `storyCoach` and `scriptCheck` modes are the ones the lower-cost model would serve.
 - Record each run as a CSV in `results/`, named `YYYY-MM-DD-<who>-<model>.csv`, with columns `id,check,pass,notes`. Record token use and cost per row too, so the cost of mode switching shows up.
-- A live run costs roughly 121 × 37 US cents ≈ US$45, without the judge (the second full run, 22 Nov 2026, was US$31.16 for 85 rows).
+- A live run costs roughly 134 × 37 US cents ≈ US$50, without the judge (the second full run, 22 Nov 2026, was US$31.16 for 85 rows).
 
 ## Recorded runs
 

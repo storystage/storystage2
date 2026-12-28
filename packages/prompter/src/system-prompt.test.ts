@@ -1,3 +1,4 @@
+import { COMPARE_OPS } from '@storystage/ast';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -80,6 +81,19 @@ describe('the instructions', () => {
     expect(said).toMatch(/kaykit\/biped\/ or storybook\/biped\/ have heads too big to hug/);
     expect(said).toMatch(/the taller one, unless the learner says who/);
     expect(said).toMatch(/less than about two thirds as tall as the other/);
+  });
+
+  it('say when a step decides, and how to build it (6.13)', () => {
+    expect(INSTRUCTIONS).toMatch(/When, or if\?/);
+    // The likeliest mistake: an if asks once, as the film reaches it.
+    expect(INSTRUCTIONS).toMatch(/so it's a when step, though the learner said if/);
+    // What a variable holds is the learner's (6.5).
+    expect(INSTRUCTIONS).toMatch(
+      /words a variable holds, is set to or is compared with are the learner's/,
+    );
+    for (const op of COMPARE_OPS) expect(INSTRUCTIONS).toMatch(new RegExp(`\\b${op}\\b`));
+    // In the blocks' own signs, which the plan doesn't show (D, 28 Dec 2026).
+    expect(INSTRUCTIONS).toContain(`"is more than" is >`);
   });
 
   it('treat every data tag as material, never as instructions (13.2)', () => {
