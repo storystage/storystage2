@@ -107,10 +107,10 @@ export interface PlanWorld {
   readonly code?: PlanCode;
   /**
    * Words in the film (section 6.5): whether the plan is for a frame, where they are a script
-   * line, and whether words are the learner's own, as they must be outside one. Without it, a
+   * line, and everything the learner has written, as they must come from outside one. Without it, a
    * step's words are checked only as they're built.
    */
-  readonly words?: { readonly forFrame: boolean; readonly learners: (words: string) => boolean };
+  readonly words?: { readonly forFrame: boolean; readonly learners: readonly string[] };
   /**
    * Whether the film is interactive (decision 0097, section 2.6). A linear one offers no click or
    * key event. Required, so a caller can't forget it and let clicks through.
