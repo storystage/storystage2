@@ -1,9 +1,12 @@
 import {
   applyEdits,
   idMinter,
+  nodeId,
   type Expression,
+  type MethodDecl,
   type Program,
   type Statement,
+  type TypeDecl,
 } from '@storystage/ast';
 import { exampleProduction, type Production } from '@storystage/production';
 import { addFilmVariable, addSceneVariable, showVariable } from '@storystage/story-api/editing';
@@ -304,6 +307,78 @@ describe('Film variables (27.1), and what the viewer sees of either kind', () =>
         'coins is still used in scene 1. Take those blocks out first.',
       ),
     ).toBeTruthy();
+  });
+
+  it('names a character’s own move that uses one, after the scenes', async () => {
+    const p = withVariables([['film', 'coins', false]]);
+    const coins = p.program.variables![0]!.id;
+    const said = p.program.types[0]!.methods[0]!.body[0]! as Statement & { kind: 'call' };
+    const read = (id: string) => ({ id: nodeId(id), kind: 'filmRef', field: coins }) as const;
+    const inScene = applyEdits(p.program, [
+      {
+        kind: 'setArgument',
+        node: said.id,
+        slot: 'args',
+        param: 'text',
+        value: read('readone'),
+        label: '',
+      },
+    ]);
+    const move: MethodDecl = {
+      id: nodeId('waddles'),
+      kind: 'method',
+      name: 'waddle',
+      params: [],
+      returns: null,
+      body: [
+        {
+          id: nodeId('setcoins'),
+          kind: 'assign',
+          target: read('readtwo'),
+          value: { id: nodeId('fivecoins'), kind: 'wholeNumber', value: 5 },
+        },
+      ],
+    };
+    const penguin: TypeDecl = {
+      id: nodeId('penguinclass'),
+      kind: 'type',
+      name: 'EmperorPenguin',
+      extends: { kind: 'story', name: 'Flyer' },
+      fields: [],
+      methods: [move],
+      listeners: [],
+    };
+    const program = { ...inScene, types: [...inScene.types, penguin] };
+    const user = await open({ ...p, program });
+    await user.click(screen.getByRole('button', { name: 'Film variables' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove film variable…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'You can’t remove coins yet' });
+    expect(
+      within(dialog).getByText(
+        'coins is still used in scene 1 and emperor penguin’s waddle. Take those blocks out first.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says it’s the film’s when a scene variable takes a film variable’s name', async () => {
+    const user = await open(
+      withVariables([
+        ['film', 'coins', false],
+        ['scene', 'guesses', false],
+      ]),
+    );
+    const adding = await add(user, 'Scene variable…', 'New scene variable');
+    await user.type(adding.getByRole('textbox', { name: 'Name' }), 'Coins{Enter}');
+    expect(adding.getByText('This film already has something called Coins.')).toBeTruthy();
+    await user.click(adding.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Rename scene variable…' }));
+    const renaming = within(screen.getByRole('dialog', { name: /^Rename scene variable/ }));
+    const name = renaming.getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'coins{Enter}');
+    expect(renaming.getByText('This film already has something called coins.')).toBeTruthy();
   });
 
   it('lets four show at once, counting the film’s and the scene’s together', async () => {

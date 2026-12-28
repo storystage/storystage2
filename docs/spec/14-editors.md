@@ -163,7 +163,7 @@ The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene th
 
 ### 2.8 The film's variables, and a score the viewer sees
 
-Workplan 27.1, [spec 22](22-games-and-rides.md) sections 2 and 2.1. The shared model is built (S6, 28 Dec 2026), and so is the studio's part (S5, the same day): **New ▸ Film variable…** makes one, and **Film variables ▾** beside Scene variables lists each, to show, rename, restart or remove. One that's still used says which scenes use it.
+Workplan 27.1, [spec 22](22-games-and-rides.md) sections 2 and 2.1. The shared model is built (S6, 28 Dec 2026), and so is the studio's part (S5, the same day): **New ▸ Film variable…** makes one, and **Film variables ▾** beside Scene variables lists each, to show, rename, restart or remove. One that's still used says which scenes use it, and which of a character's own moves ("penguin’s waddle").
 
 1. **In every menu a scene variable is in,** after the scene's own: `scopeAt` and `namesAt` give it with `film: true`, a value reads it as a `filmRef` (`variableValue`), and "set" sets it. It's shown by its name, like any other. Code in a class's own methods can use it too.
 2. **Made** by `addFilmVariable`. The scene variables' own functions rename, restart and remove either kind, and `sceneVariableUses` finds what uses either, in any scene.

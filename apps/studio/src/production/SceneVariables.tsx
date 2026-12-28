@@ -31,6 +31,7 @@ import {
   fill,
   filmVariableNameProblem,
   filmVariablesOf,
+  isFilmVariableName,
   removeSceneVariable,
   renameSceneVariable,
   restartSceneVariable,
@@ -66,6 +67,7 @@ import {
 } from 'react-aria-components';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
+import { classWords } from './characters.ts';
 import { listWords } from './inputWords.ts';
 import { GIVES, type Gives } from './newMethodEdits.ts';
 
@@ -82,7 +84,12 @@ export type VariableDialog = (
   | ({ readonly kind: 'show'; readonly variable: FieldDecl } & Showing)
   | { readonly kind: 'rename'; readonly variable: FieldDecl; readonly name: string }
   | { readonly kind: 'restart'; readonly variable: FieldDecl; readonly start: string }
-  | { readonly kind: 'used'; readonly words: string; readonly at: NodeId | null }
+  | {
+      readonly kind: 'used';
+      readonly name: string;
+      readonly words: string;
+      readonly at: NodeId | null;
+    }
 ) & {
   /** Add, Rename or Change was pressed, so what won't do says why. */
   readonly tried?: boolean;
@@ -232,21 +239,40 @@ function holdersOf(program: Program, uses: readonly NodeId[]): (MethodDecl | Lis
   return [...found.values()];
 }
 
-/** The numbers of the scenes that hold `uses`, in the film's order, and `null` for a class's own. */
-function scenesOf(
-  program: Program,
-  scenes: readonly NodeId[],
-  uses: readonly NodeId[],
-): (number | null)[] {
+/**
+ * Where in the film `uses` are, in words: its scenes in their order ("scene 2"), then its
+ * characters' own moves ("penguin’s waddle").
+ */
+function placesOf(program: Program, scenes: readonly NodeId[], uses: readonly NodeId[]): string[] {
   const index = indexProgram(program);
-  const found = new Set<number | null>();
+  const inScenes = new Set<number>();
+  const inMoves = new Set<string>();
   for (const use of uses) {
+    let method: MethodDecl | null = null;
     let at = index.get(use);
-    while (at && at.node.kind !== 'type') at = at.parent ? index.get(at.parent) : undefined;
-    const place = at ? scenes.indexOf(at.node.id) : -1;
-    found.add(place < 0 ? null : place + 1);
+    while (at && at.node.kind !== 'type') {
+      if (at.node.kind === 'method') method = at.node;
+      at = at.parent ? index.get(at.parent) : undefined;
+    }
+    if (at?.node.kind !== 'type') continue;
+    const place = scenes.indexOf(at.node.id);
+    if (place >= 0) inScenes.add(place + 1);
+    else
+      inMoves.add(
+        method
+          ? words.t('production.filmVariable.inMove', {
+              model: classWords(at.node),
+              name: method.name,
+            })
+          : words.t('production.filmVariable.elsewhere'),
+      );
   }
-  return [...found].sort((a, b) => (a ?? Infinity) - (b ?? Infinity));
+  return [
+    ...[...inScenes]
+      .sort((a, b) => a - b)
+      .map((s) => words.t('filmKind.toLinear.sceneOnly', { n: s })),
+    ...inMoves,
+  ];
 }
 
 export interface SceneVariablesProps {
@@ -309,18 +335,14 @@ export function SceneVariables({
     if (!removed) return;
     if ('usedBy' in removed) {
       const holders = isFilms(variable)
-        ? scenesOf(program, scenes, removed.usedBy).map((s) =>
-            s === null
-              ? words.t('production.filmVariable.elsewhere')
-              : words.t('filmKind.toLinear.sceneOnly', { n: s }),
-          )
+        ? placesOf(program, scenes, removed.usedBy)
         : holdersOf(program, removed.usedBy).map(nameOf);
       const said = words.t('production.sceneVariable.inUse', {
         name: variable.name,
         methods: listWords(holders),
       });
       host.announce(said);
-      show({ kind: 'used', words: said, at: removed.usedBy[0] ?? null });
+      show({ kind: 'used', name: variable.name, words: said, at: removed.usedBy[0] ?? null });
       return;
     }
     apply(removed.edits, label);
@@ -417,7 +439,7 @@ export function SceneVariables({
           ? words.t('production.sceneVariable.restartTitle', { name: open.variable.name })
           : open?.kind === 'show'
             ? words.t('production.shown.title', { name: open.variable.name })
-            : words.t('production.variable.inUseTitle');
+            : words.t('production.variable.inUseTitle', { name: open?.name ?? '' });
 
   /** What it starts as: a number box, a box for words, or true and false. */
   const startField = (start: string, change: (start: string) => void) => {
@@ -607,7 +629,7 @@ export function SceneVariables({
                   tried && problem
                     ? // The scene's words for a name, as New's procedure has (D, 2 Dec).
                       words.t(
-                        `production.name.${films && problem === 'taken' ? 'takenInFilm' : problem}` as WordKey,
+                        `production.name.${problem === 'taken' && (films || isFilmVariableName(program, chosen)) ? 'takenInFilm' : problem}` as WordKey,
                         { n, name: chosen },
                       )
                     : words.t('production.sceneVariable.nameHint')
