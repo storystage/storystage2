@@ -1148,6 +1148,8 @@ With its three sounds, as the film has them, it's 15 steps.
 
 **Built so far (28 Dec 2026), and not offered to Claude yet:** part A's rules. `decisions.ts` has the chain, `plans.ts` checks it and its questions, `repeats.ts` moves and deletes, and `step-words.ts` writes the words. The build is there too: `shape.ts` gives each step its place in an if block's two lists, `runner.ts` builds them, and `progress.ts` ticks the learner's own. Still to come in part A: the panel's drawing (S5), and then the tools and the prompt, once the format has the kinds.
 
+Part B's rules, build and ticks (28 Dec 2026): `names.ts` has the names in braces, `variables.ts` checks the `variable` and `set` steps and a question that compares, and the same files as part A build and tick them. A `set` step is an `insert_statement` with the target `{score}`, the procedure `set` and the step's settings as its arguments, so no tool gains a field. A `variable` step has a tool of its own, `add_variable`, which isn't sent to Claude yet; it won't be strict, as no change tool is, so the grammar doesn't grow. Names aren't looked up in **speak line**, as its voice is made before the scene runs; the message says to use say. The words for the comparisons are in `step-words.ts` until S6 has them in the editors' words.
+
 #### The shape: the same 12 fields
 
 A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:
@@ -1207,7 +1209,7 @@ Nothing is built here until 27.6 is. Then:
 #### Building, ticks and keeping
 
 - **Building (6.4, 6.10):** an `if` step is one `insert_control`, whose condition gains `is` and `value`. A plain `otherwise` builds nothing itself: it says that its steps go in the `if`'s other list. An `otherwise` with a question is an `if` in that list. The runner works out each step's one place, as now, so no tool needs a new field for it.
-- **`variable` and `set`** need a call each. S7 chooses between two new tools and new choices on the tools there are, by the grammar probe (`probe-grammar.ts`), as the plan tools are strict.
+- **`variable` and `set`** need a call each. `set` uses `insert_statement` as it is, and `variable` has a new tool, `add_variable` (28 Dec 2026).
 - **Plan only (6.6):** an `if` ticks for the learner's own `if` with the same question and answer, either way round for "is equal to". A held step ticks inside it, in the right list.
 - **Kept with the frame (6.7; agreed with S4, 27 Dec 2026).** `PLAN_STEP_KINDS` gains the four kinds, and no field is added, so no kept plan changes.
     - **The format checks only `holds`:** on `repeat`, `if` and `otherwise`, at least 1 and within its own list; on every other kind, 0. The rest is the plan check's: where an `otherwise` may stand, what goes inside what, and `repeat` being 1 on the new kinds. So whatever shows a kept plan must show a stray `otherwise` without failing.
