@@ -484,9 +484,10 @@ function questionProblem(
   const entry = findEntry(cls, action);
   const notYet = entry ? unbuilt(entry) : null;
   if (notYet) return notYet;
-  if (!entry || entry.kind !== 'function') return `The ${who} has no ${action} question.`;
+  if (!entry || entry.kind !== 'function')
+    return `${action} isn’t a question you can ask about the ${who}.`;
   if (entry.returns !== 'Boolean')
-    return `The answer to ${action} isn’t yes or no, so a step can’t ask it yet.`;
+    return `${action} doesn’t answer yes or no, so a step can’t ask it yet.`;
   const known = new Set(['is', ...entry.params.map((p) => p.name)]);
   const unknown = step.details.find((d) => !known.has(d.name));
   if (unknown) return `A question has no ${unknown.name} setting.`;
@@ -669,7 +670,7 @@ function holdProblems(steps: readonly PlanStep[]): Map<number, string> {
     } else if (isDecision(s)) {
       const problem = decisionProblem(steps, i);
       if (problem) found.set(i, problem);
-    } else if (s.holds > 0) found.set(i, 'Only a repeat step can hold other steps.');
+    } else if (s.holds > 0) found.set(i, 'This kind of step can’t hold other steps.');
     if (found.has(i)) return;
     const holder = held[i];
     if (holder === null || holder === undefined) {
@@ -715,6 +716,7 @@ export function mismatch(
         return differs(
           `is a repeat: build it as a count block with count ${step.repeat}, then its steps inside it`,
         );
+      if (isDecision(step)) return differs(DECISION_BUILDS(step));
       if (step.kind !== 'do') return differs(`is a ${step.kind} step, not a block`);
       if (text(input.target) !== step.actor || text(input.procedure) !== step.action)
         return differs(`is the ${step.actor}'s ${step.action} block, with target ${step.actor}`);
@@ -743,6 +745,10 @@ export function mismatch(
       // `next` is the step after this one at its own level: after a repeat, after all it holds.
       // A step's own blocks are a do together and a count, and no other (section 6.10).
       const kind = text(input.kind);
+      if (isDecision(step)) {
+        if (!asks(step) || kind !== 'if') return differs(DECISION_BUILDS(step));
+        return conditionDiffers((input.condition ?? {}) as Input, step, differs);
+      }
       const grouped = step.together || next?.together === true;
       if (kind === 'doTogether' && grouped) return null;
       if (kind === 'count' && step.repeat > 1 && input.count === step.repeat) return null;
@@ -777,6 +783,38 @@ export function mismatch(
     default:
       return wrong;
   }
+}
+
+/** How a decision is built (section 6.13), for a call that builds it another way. */
+const DECISION_BUILDS = (step: PlanStep) =>
+  asks(step)
+    ? 'asks a question: build it as an if block, then the steps inside it in its then'
+    : 'builds no block of its own: build the steps inside it in the else of the if block before it';
+
+/**
+ * Why an if block doesn't ask its step's question, or null (section 6.13): the same one of the same
+ * object, about the same things, with the same answer. `is` is "true" where it's left out.
+ */
+function conditionDiffers(
+  condition: Input,
+  step: PlanStep,
+  differs: (what: string) => string,
+): string | null {
+  if (text(condition.target) !== step.actor || text(condition.function) !== step.action)
+    return differs(`asks ${step.action} of ${step.actor}`);
+  const is = step.details.find((d) => d.name === 'is')?.value ?? 'true';
+  if ((text(condition.is) || 'true') !== is) return differs(`needs is to be ${is}`);
+  const given = pairs(condition.arguments);
+  const target = targetOf(step);
+  const shown = step.details.filter((d) => d.name !== 'is');
+  if (target !== '' && !given.some((g) => g.value === target))
+    return differs(`asks about the ${target}: give ${target} in the condition's arguments`);
+  const missing = shown.find((d) => !given.some((g) => g.name === d.name && g.value === d.value));
+  if (missing) return differs(`sets ${missing.name} to ${missing.value}`);
+  const extra = given.find(
+    (g) => g.value !== target && !shown.some((d) => d.name === g.name && d.value === g.value),
+  );
+  return extra ? differs(`has no ${extra.name} of ${extra.value}`) : null;
 }
 
 /**

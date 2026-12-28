@@ -368,7 +368,7 @@ describe('a plan that repeats several steps (spec 04, section 6.8)', () => {
       '1: A repeat step only says how many times, and which steps are inside.',
     ]);
     expect(messages([step({ holds: 1 }), step({})])).toEqual([
-      '1: Only a repeat step can hold other steps.',
+      '1: This kind of step can’t hold other steps.',
     ]);
   });
 

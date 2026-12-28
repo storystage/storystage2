@@ -8,9 +8,10 @@ import type { SceneObjectSetup } from '@storystage/story-api';
 import { turnOf } from '@storystage/production';
 import { classOfType, findEntry, type ApiClass } from '@storystage/story-api';
 import { defaultText, onlyInput, type OwnMove } from './own-moves.ts';
+import { asks, isDecision } from './decisions.ts';
 import { targetOf, type PlanStep } from './plans.ts';
 import { heldBy } from './repeats.ts';
-import { eventOf } from './shape.ts';
+import { eventOf, holderOf } from './shape.ts';
 import { listText, paintName, plainText } from './values.ts';
 
 /** What the ticks are worked out against: the scene now, and what counts as the learner's. */
@@ -53,6 +54,27 @@ interface Found {
   readonly mine: boolean;
   /** The method or listener it's in. */
   readonly root: NodeId;
+  /** The if block it's in, and for which answer, or null for none. */
+  readonly arm: Arm | null;
+}
+
+/** One of an if block's two lists. */
+interface Arm {
+  readonly id: NodeId;
+  readonly part: 'then' | 'else';
+}
+
+/** An if block in the scene, with its question as a step gives one (section 6.13). */
+interface Asked {
+  readonly id: NodeId;
+  readonly target: string;
+  readonly question: string;
+  readonly values: ReadonlyMap<string, string>;
+  /** Whether its steps happen when the answer is yes. */
+  readonly is: boolean;
+  readonly mine: boolean;
+  readonly root: NodeId;
+  readonly arm: Arm | null;
 }
 
 /**
@@ -74,9 +96,10 @@ interface Loop {
   readonly times: number;
   readonly mine: boolean;
   readonly root: NodeId;
+  readonly arm: Arm | null;
 }
 
-function calls(world: ProgressWorld, loops: Loop[] = []): Found[] {
+function calls(world: ProgressWorld, loops: Loop[] = [], questions: Asked[] = []): Found[] {
   const fields = new Map(world.type.fields.map((f) => [f.id, f.name] as const));
   const found: Found[] = [];
   const visit = (
@@ -84,6 +107,7 @@ function calls(world: ProgressWorld, loops: Loop[] = []): Found[] {
     around: readonly NodeId[],
     counts: readonly number[],
     together: boolean,
+    arm: Arm | null = null,
   ): void => {
     for (const s of body) {
       const here = [...around, s.id];
@@ -126,6 +150,7 @@ function calls(world: ProgressWorld, loops: Loop[] = []): Found[] {
             together,
             mine: world.counts(s.id, around),
             root: around[0]!,
+            arm,
           });
           break;
         }
@@ -137,27 +162,38 @@ function calls(world: ProgressWorld, loops: Loop[] = []): Found[] {
               times: (s.times as { value: number }).value,
               mine: world.counts(s.id, around),
               root: around[0]!,
+              arm,
             });
           visit(
             s.body,
             here,
             times ? [...counts, (s.times as { value: number }).value] : counts,
             together,
+            arm,
           );
           break;
         }
         case 'doTogether':
-          visit(s.body, here, counts, true);
+          visit(s.body, here, counts, true, arm);
           break;
         case 'doInOrder':
         case 'while':
         case 'forEach':
         case 'eachTogether':
-          visit(s.body, here, counts, together);
+          visit(s.body, here, counts, together, arm);
           break;
         case 'if':
-          visit(s.then, here, counts, together);
-          visit(s.else, here, counts, together);
+          questions.push(
+            ...question(s.condition, fields).map((q) => ({
+              ...q,
+              id: s.id,
+              mine: world.counts(s.id, around),
+              root: around[0]!,
+              arm,
+            })),
+          );
+          visit(s.then, here, counts, together, { id: s.id, part: 'then' });
+          visit(s.else, here, counts, together, { id: s.id, part: 'else' });
           break;
         default:
           break;
@@ -167,6 +203,38 @@ function calls(world: ProgressWorld, loops: Loop[] = []): Found[] {
   for (const m of world.type.methods) visit(m.body, [m.id], [], false);
   for (const l of world.type.listeners) visit(l.body, [l.id], [], false);
   return found;
+}
+
+/** A Story API question as a step gives one, or none for a condition no step can ask yet. */
+function question(
+  condition: Expression,
+  fields: ReadonlyMap<NodeId, string>,
+): Pick<Asked, 'target' | 'question' | 'values' | 'is'>[] {
+  let is = true;
+  let e = condition;
+  for (; e.kind === 'not'; e = e.value) is = !is;
+  if (e.kind !== 'functionCall' || e.callee.kind !== 'story') return [];
+  const target = plainText(e.target, fields);
+  if (target === null) return [];
+  const values = new Map<string, string>();
+  for (const [name, value] of Object.entries(e.args)) {
+    const plain = plainText(value, fields);
+    if (plain === null) return [];
+    values.set(name, plain);
+  }
+  return [{ target, question: e.callee.name, values, is }];
+}
+
+/** Whether an if block asks a decision's question, with the same answer (section 6.13). */
+function asksIt(step: PlanStep, asked: Asked): boolean {
+  if (asked.target !== step.actor || asked.question !== step.action) return false;
+  const is = step.details.find((d) => d.name === 'is')?.value !== 'false';
+  if (asked.is !== is) return false;
+  const target = targetOf(step);
+  return [...asked.values].every(([name, value]) => {
+    const shown = step.details.find((d) => d.name === name)?.value ?? target;
+    return same(value, shown);
+  });
 }
 
 /**
@@ -284,7 +352,8 @@ function listens(
  */
 export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boolean[] {
   const loops: Loop[] = [];
-  const mine = calls(world, loops).filter((c) => c.mine);
+  const questions: Asked[] = [];
+  const mine = calls(world, loops, questions).filter((c) => c.mine);
   const held = heldBy(steps);
   const used = new Set<NodeId>();
   const chosen = new Map<number, NodeId>();
@@ -302,14 +371,29 @@ export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boo
     if (event < 0) return world.script === undefined || root === world.script;
     return chosen.get(event) === root;
   };
-  return steps.map((step, i) => {
+  // In a plan with a decision, a step is ticked only by a block in the list it belongs in: the
+  // answer it's for, or, for a step of no decision, none (6.13).
+  const decides = steps.some(isDecision);
+  const inList = (i: number, arm: Arm | null) => {
+    if (!decides) return true;
+    let holder = holderOf(steps, i);
+    // A step together with others is where the group's first is.
+    if (holder.kind === 'group') holder = holderOf(steps, holder.of);
+    if (holder.kind !== 'then' && holder.kind !== 'else') return arm === null;
+    const block = chosen.get(holder.of);
+    return arm !== null && arm.id === block && arm.part === holder.kind;
+  };
+  const done = steps.map((step, i) => {
     const holder = held[i];
-    const within = holder === null || holder === undefined ? undefined : steps[holder]!.repeat;
+    const within =
+      holder === null || holder === undefined || isDecision(steps[holder]!)
+        ? undefined
+        : steps[holder]!.repeat;
     switch (step.kind) {
       case 'do':
         return take(
           mine
-            .filter((c) => inPlace(i, c.root))
+            .filter((c) => inPlace(i, c.root) && inList(i, c.arm))
             .filter((c) => matches(step, world.meant?.[i] ?? null, c, world, within))
             .map((c) => c.id),
         );
@@ -325,15 +409,30 @@ export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boo
         return world.staged;
       case 'if':
       case 'otherwise':
-        // No plan has one until the build does (section 6.13).
-        return false;
+        // The learner's own if with its question, in the else of the one above it for an
+        // "Otherwise, if". A plain one has no block: it's ticked below.
+        return (
+          asks(step) &&
+          take(
+            questions
+              .filter((q) => q.mine && inPlace(i, q.root) && inList(i, q.arm) && asksIt(step, q))
+              .map((q) => q.id),
+            i,
+          )
+        );
       case 'repeat':
         // A count of the learner's with the repeat's times (6.8); each count ticks one repeat.
         return take(
           loops
-            .filter((l) => l.mine && l.times === step.repeat && inPlace(i, l.root))
+            .filter(
+              (l) => l.mine && l.times === step.repeat && inPlace(i, l.root) && inList(i, l.arm),
+            )
             .map((l) => l.id),
         );
     }
   });
+  // A plain otherwise is ticked with any of its steps, as only they show it's there.
+  return done.map((d, i) =>
+    isDecision(steps[i]!) && !asks(steps[i]!) ? done.some((x, j) => x && held[j] === i) : d,
+  );
 }
