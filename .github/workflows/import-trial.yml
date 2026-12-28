@@ -62,7 +62,7 @@ jobs:
       - run: |
           adb install "$(find "$RUNNER_TEMP/app" -name '*universal-debug.apk')"
           mkdir -p out
-          node apps/desktop/scripts/android-sizes-trial.mjs out || true
+          for i in 1 2 3; do mkdir -p out/$i; timeout 280 node apps/desktop/scripts/android-saves-check.mjs out/$i || true; adb logcat -c; done
           echo "RESULT files: $(adb shell run-as org.storystage.storystage2 find . -path '*classes*' -type f | tr -d '\r' | tr '\n' ' ')"
           adb exec-out screencap -p > out/screen.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
