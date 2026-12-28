@@ -4,7 +4,7 @@
  * All in the model's axes and units, with no graphics, so both stages agree.
  */
 import type { JointName, Quat, Vec3 } from '@storystage/story-api';
-import { localAfter, lookTurn, reachTurns } from '../ik.ts';
+import { localAfter, lookTurn, reachTurns, turnBetween } from '../ik.ts';
 import { add, axisTurns, conjugate, IDENTITY_Q, mul, rotate, sub, v } from '../math.ts';
 import { HUMAN_BONES, modelTurns, slerp, type HumanPose } from './pose.ts';
 import { restCorrections, tPosePlaces } from './rest.ts';
@@ -190,6 +190,48 @@ export class Body {
       raised = true;
     }
     return raised ? { turns: next, hips: pose.hips } : pose;
+  }
+
+  /**
+   * The pose with any foot that's just above the ground, at height `floor`, lowered to stand on it:
+   * the shins go down as straight as they need to. For somebody on a seat. Feet that couldn't reach
+   * it so, as a child's on a chair, hang as they were.
+   */
+  feetDown(pose: HumanPose, floor: number): HumanPose {
+    const at = this.places(pose);
+    const model = modelTurns(pose);
+    const next = new Map(pose.turns);
+    let lowered = false;
+    for (const side of ['left', 'right'] as const) {
+      const [lower, foot, toes] = ['LowerLeg', 'Foot', 'Toes'].map((part) => J(side + part)) as [
+        JointName,
+        JointName,
+        JointName,
+      ];
+      const knee = at.get(lower);
+      if (!knee) continue;
+      const over = (j: JointName) =>
+        at.has(j) ? at.get(j)!.y - this.rest.get(j)!.y - floor : Infinity;
+      const gap = Math.min(over(foot), over(toes));
+      const shin = sub(at.get(foot)!, knee);
+      const level = Math.hypot(shin.x, shin.z);
+      // How much lower it could be: straight down from the knee.
+      const most = Math.hypot(level, shin.y) + shin.y;
+      if (!(gap > 0 && most > 0 && shin.y < 0)) continue;
+      // Well beyond that, less and less, so that a seat a little higher never makes a jump.
+      const share = Math.max(0, Math.min(1, 2 - gap / (2 * most)));
+      const by = Math.min(gap, most) * share * share * (3 - 2 * share);
+      if (by <= 0) continue;
+      const down = shin.y - by;
+      const out = Math.sqrt(Math.max(0, level * level + shin.y * shin.y - down * down)) / level;
+      const turn = turnBetween(shin, v(shin.x * out, down, shin.z * out));
+      const lowerNow = mul(turn, model.get(lower)!);
+      next.set(lower, mul(conjugate(model.get(PARENT.get(lower)!)!), lowerNow));
+      // The foot stays as flat as it was.
+      next.set(foot, mul(conjugate(lowerNow), model.get(foot)!));
+      lowered = true;
+    }
+    return lowered ? { turns: next, hips: pose.hips } : pose;
   }
 
   /** Where a hand is in a pose. */

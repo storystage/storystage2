@@ -30,6 +30,11 @@ const LEAST = 0.01;
  */
 const MOST_ACROSS = 4;
 
+const THIGHS: ReadonlySet<JointName | null> = new Set([
+  'leftUpperLeg',
+  'rightUpperLeg',
+] as JointName[]);
+
 interface Carrier {
   readonly joint: JointName | null;
   /** The point is on the joint's own bone, not on one that hangs off it. */
@@ -51,6 +56,7 @@ export class ModelRods {
   private readonly least: number;
   private readonly across: number;
   private fitted: readonly Rod[] | null = null;
+  private legs: ReadonlyMap<JointName | null, readonly Vec3[]> | null = null;
 
   /** The model must be at rest, with its root at the origin, unturned, as it's just been placed. */
   constructor(
@@ -108,7 +114,20 @@ export class ModelRods {
     return this.fitted;
   }
 
-  private fit(): Rod[] {
+  /** The points each thigh moves, as the model rests: some of them, if there are many. */
+  thighs(): ReadonlyMap<JointName | null, readonly Vec3[]> {
+    if (!this.legs) {
+      const { own, all } = this.points(THIGHS);
+      this.legs = new Map([...all].map(([j, points]) => [j, thinned(ownOr(own.get(j), points))]));
+    }
+    return this.legs;
+  }
+
+  /**
+   * The model's points, as it rests, by the joint that moves each most: all, and its own only. Those
+   * of `only` these joints, if given.
+   */
+  private points(only?: ReadonlySet<JointName | null>) {
     const own = new Map<JointName | null, Vec3[]>();
     const all = new Map<JointName | null, Vec3[]>();
     const put = (to: typeof all, joint: JointName | null, p: Vec3) => {
@@ -136,6 +155,7 @@ export class ModelRods {
               by = carriers.get(bones[k]!) ?? whole;
             }
         }
+        if (only && !only.has(by.joint)) continue;
         const [x, y, z] = [at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!];
         Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, by.toModel, p);
         const point = { x: p.x, y: p.y, z: p.z };
@@ -143,14 +163,21 @@ export class ModelRods {
         if (by.own) put(own, by.joint, point);
       }
     }
+    return { own, all };
+  }
+
+  private fit(): Rod[] {
+    const { own, all } = this.points();
     return [...all].flatMap(([joint, points]) => {
-      // What hangs off a joint by bones of its own isn't the joint: a robot arm on somebody's back.
-      const mine = own.get(joint) ?? [];
       const { least, across } = this;
-      return fitRods(joint, thinned(mine.length >= ENOUGH ? mine : points), { least, across });
+      return fitRods(joint, thinned(ownOr(own.get(joint), points)), { least, across });
     });
   }
 }
+
+/** What hangs off a joint by bones of its own isn't the joint: a robot arm on somebody's back. */
+const ownOr = (own: readonly Vec3[] = [], all: readonly Vec3[]) =>
+  own.length >= ENOUGH ? own : all;
 
 /** Some of them, evenly, if there are too many. */
 function thinned(points: readonly Vec3[]): readonly Vec3[] {

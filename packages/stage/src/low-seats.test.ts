@@ -114,11 +114,34 @@ describe('somebody on a low seat', () => {
     }
   });
 
-  it('changes nothing on a seat as high as a chair', () => {
-    const [chair, high] = [0.6, 0.69].map((tall) => joints(sitting(tall), 2.5));
+  it('leaves the legs of somebody small as they are, high above the ground', () => {
+    const [chair, high] = [0.6, 0.69].map((tall) => joints(sitting(tall, 0.5), 2.5));
     for (const [j, p] of chair!) {
       const other = high!.get(j)!;
       expect(length(sub(p, v(other.x, other.y - 0.09, other.z)))).toBeLessThan(1e-9);
+    }
+  });
+
+  it('puts feet that are just above the ground on it, and no lower', () => {
+    const soles = (tall: number) => {
+      const at = joints(sitting(tall), 2.5);
+      return Math.min(
+        ...['left', 'right'].flatMap((side) => [
+          at.get(J(`${side}Foot`))!.y - 0.08,
+          at.get(J(`${side}Toes`))!.y - 0.02,
+        ]),
+      );
+    };
+    // Its shins can go 5 cm lower, so there's a seat or two at which it needs all of that.
+    expect(soles(0.58)).toBeCloseTo(0, 3);
+    let last = soles(0.5);
+    for (let tall = 0.5; tall < 0.7; tall += 0.002) {
+      const now = soles(tall);
+      // A centimetre or so at most, as raising them comes in gently.
+      expect(now).toBeGreaterThan(-0.016);
+      // As the seat goes up, they never jump.
+      expect(Math.abs(now - last)).toBeLessThan(0.006);
+      last = now;
     }
   });
 
