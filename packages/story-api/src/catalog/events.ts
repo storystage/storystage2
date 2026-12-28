@@ -123,6 +123,8 @@ export const EVENTS: readonly EventDef[] = [
       { name: 'target', type: 'Model', alice: [] },
     ],
     details: POLICY,
+    // Nothing dropped while the last one's blocks run is lost (S1, 28 Dec 2026; spec 23, section 9).
+    defaults: { multipleEventPolicy: 'enqueue' },
     from: 'dropped',
     alice: [],
     unreal: OVERLAP,

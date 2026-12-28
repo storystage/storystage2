@@ -4,7 +4,7 @@
  * add, typed as `add_model` would type them.
  */
 import type { TypeRef } from '@storystage/ast';
-import type { ApiClass } from '@storystage/story-api';
+import { findEvent, type ApiClass, type TypeName } from '@storystage/story-api';
 import { isVariableType, variableType, variablesIn, type VariableType } from './names.ts';
 import { objectType, ownMove, type OwnMove } from './own-moves.ts';
 import type { PlanStep, PlanWorld } from './plans.ts';
@@ -16,6 +16,8 @@ export interface Stage {
   readonly types: Map<string, TypeRef>;
   /** The scene's variables by name, and those the steps before make (section 6.13). */
   readonly variables: Map<string, VariableType>;
+  /** What the event the next step is in gives, by name; none before the first when step. */
+  readonly given: Map<string, TypeName>;
 }
 
 /** The scene as it is, before any step. */
@@ -29,7 +31,7 @@ export function stageNow(world: PlanWorld): Stage {
   const variables = new Map(
     world.code ? variablesIn(world.code.scene).map((f) => [f.name, variableType(f)] as const) : [],
   );
-  return { objects: new Map(world.objects), types, variables };
+  return { objects: new Map(world.objects), types, variables, given: new Map() };
 }
 
 /** Puts an `add` step's model on the stage. */
@@ -39,10 +41,17 @@ export function stageAdd(stage: Stage, step: PlanStep, world: PlanWorld): void {
   if (made) stage.types.set(step.actor, made.type);
 }
 
-/** Puts what a set-up step makes on the stage: an `add` step's model, or a `variable` step's variable. */
+/**
+ * Puts what a step makes on the stage: an `add` step's model, a `variable` step's variable, or what
+ * a when step's event gives, in place of what the one before it gave.
+ */
 export function stageStep(stage: Stage, step: PlanStep, world: PlanWorld): void {
   if (step.kind === 'add' && !stage.objects.has(step.actor) && world.isBackstageItem(step.action))
     stageAdd(stage, step, world);
+  if (step.kind === 'when') {
+    stage.given.clear();
+    for (const g of findEvent(step.action)?.gives ?? []) stage.given.set(g.name, g.type);
+  }
   if (step.kind !== 'variable' || stage.variables.has(step.action)) return;
   const type = step.details.find((d) => d.name === 'type')?.value ?? '';
   if (isVariableType(type)) stage.variables.set(step.action, type);
