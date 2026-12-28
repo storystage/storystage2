@@ -18,7 +18,7 @@
 // an app without the change. Running it again gives the same manifest.
 //
 //   node apps/desktop/scripts/android-manifest.mjs [<gen/android folder>]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,7 +39,31 @@ const ADDED = `    ${MARK}
         android:xlargeScreens="true" />
 `;
 
+const APPLICATION = '    <application\n';
 const APPLICATION_END = '    </application>\n';
+
+// Films and the class list stay on the device (spec 05, 6.1). `allowBackup` stops the copy in the
+// person's Google account. From Android 12 it doesn't stop a move to a new device: the rules do.
+const NO_BACKUP = `        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
+`;
+
+// Android looks in each of these places by itself, so leaving out `root` alone isn't enough.
+const PLACES = ['root', 'file', 'database', 'sharedpref'];
+const LEFT_OUT = [...PLACES, 'external', ...PLACES.map((place) => `device_${place}`)]
+  .map((place) => `        <exclude domain="${place}" path="." />\n`)
+  .join('');
+
+/** What Android may copy off the device: nothing. */
+export const NO_BACKUP_RULES = `<?xml version="1.0" encoding="utf-8"?>
+${MARK}
+<data-extraction-rules>
+    <cloud-backup>
+${LEFT_OUT}    </cloud-backup>
+    <device-transfer>
+${LEFT_OUT}    </device-transfer>
+</data-extraction-rules>
+`;
 
 const NO_EMOJI_FONT = `        <!-- No emoji font from Google Play services, whose restarts would close the app (spec 05, 4.5). -->
         <provider
@@ -54,7 +78,7 @@ const NO_EMOJI_FONT = `        <!-- No emoji font from Google Play services, who
         </provider>
 `;
 
-/** The manifest with the microphone, the screens the app supports, and no emoji font asked for. */
+/** The manifest with the microphone, the app's screens, no backup, and no emoji font asked for. */
 export function manifestForStores(text) {
   if (text.includes(MARK)) return text;
   if (text.split(INTERNET).length !== 2) {
@@ -70,19 +94,30 @@ export function manifestForStores(text) {
   if (text.split(APPLICATION_END).length !== 2 || text.includes('androidx.startup')) {
     throw new Error("The manifest isn't Tauri's template as expected: check its <application>.");
   }
+  if (
+    text.split(APPLICATION).length !== 2 ||
+    /allowBackup|dataExtractionRules|fullBackupContent/.test(text)
+  ) {
+    throw new Error("The manifest isn't Tauri's template as expected: check its backup settings.");
+  }
   return text
     .split(INTERNET)
     .join(INTERNET + ADDED)
+    .split(APPLICATION)
+    .join(APPLICATION + NO_BACKUP)
     .split(APPLICATION_END)
     .join(NO_EMOJI_FONT + APPLICATION_END);
 }
 
 /** Changes the generated project in `android` (`gen/android`). */
 export function editManifest(android) {
-  const file = join(android, 'app', 'src', 'main', 'AndroidManifest.xml');
+  const main = join(android, 'app', 'src', 'main');
+  const file = join(main, 'AndroidManifest.xml');
   const before = readFileSync(file, 'utf8');
   const after = manifestForStores(before);
   if (after !== before) writeFileSync(file, after);
+  mkdirSync(join(main, 'res', 'xml'), { recursive: true });
+  writeFileSync(join(main, 'res', 'xml', 'no_backup.xml'), NO_BACKUP_RULES);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -90,6 +125,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.argv[2] ?? fileURLToPath(new URL('../src-tauri/gen/android', import.meta.url));
   editManifest(android);
   console.log(
-    `The manifest asks for the microphone, and leaves out phones and the emoji font (${android}).`,
+    `The manifest asks for the microphone, and leaves out phones, backup and the emoji font (${android}).`,
   );
 }

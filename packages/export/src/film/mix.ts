@@ -7,6 +7,8 @@
  *   wherever it stops, as Rehearse's player does.
  * - **Music:** the scenes' cues as `musicPlays` places them, with their fades, loops and
  *   crossfades (S3's `@storystage/sound`), lowered under speech by `duckOf`, as Rehearse plays it.
+ * - **Background sounds:** the same, from their own line, but at the Sound FX track's volume
+ *   (workplan 11.13).
  *
  * Each track plays at the film's volume (`mixOf`), and the sum is kept within ±1. The sounds'
  * files are the studio's to decode (`FilmSounds`), as the voices are. A sound it couldn't decode
@@ -16,7 +18,13 @@
  * tracks were about 690 MB.
  */
 import type { Timeline } from '@storystage/playback';
-import { mixOf, type Production, type SceneId } from '@storystage/production';
+import {
+  SOUND_LINES,
+  mixOf,
+  type Production,
+  type SceneId,
+  type SoundLine,
+} from '@storystage/production';
 import { duckOf, levelsFrom, loopEndOf, musicPlays, type ScenePlace } from '@storystage/sound';
 import type { Micros } from '@storystage/story-api';
 import type { SpokenLine } from './captions.ts';
@@ -89,23 +97,25 @@ const placesOf = (scenes: readonly PlayedScene[], offset: Micros): ScenePlace[] 
     length: seconds(s.length),
   }));
 
-/** The music as played: every scene is given, so no scene before the first is ever asked about. */
-const playsOf = (p: Production, scenes: readonly PlayedScene[], offset: Micros) =>
-  musicPlays(p, placesOf(scenes, offset), () => 0);
+/** A line as played: every scene is given, so no scene before the first is ever asked about. */
+const playsOf = (p: Production, scenes: readonly PlayedScene[], offset: Micros, line: SoundLine) =>
+  musicPlays(p, placesOf(scenes, offset), () => 0, line);
 
-/** Every sound the film plays, once: its Sound FX, then the played scenes' music. */
+/** Every sound the film plays, once: its Sound FX, then the played scenes' music and background. */
 export function soundsToPrepare(
   p: Production,
   sounds: readonly PlayedSound[],
   scenes: readonly PlayedScene[],
 ): string[] {
   const names = new Set(sounds.map((s) => s.sound));
-  for (const play of playsOf(p, scenes, 0)) names.add(play.sound);
+  for (const line of SOUND_LINES)
+    for (const play of playsOf(p, scenes, 0, line)) names.add(play.sound);
   return [...names];
 }
 
 /**
- * Whether the film has anything to hear: a speak line, a sound effect, or a played scene's music. A
+ * Whether the film has anything to hear: a speak line, a sound effect, or a played scene's music or background
+ * sound. A
  * `say` or a `think` is silent. Its sounds may still not play here (`FilmExport.sound`).
  */
 export const hasSound = (
@@ -124,8 +134,14 @@ export function playedSounds(
   sounds: readonly PlayedSound[],
   scenes: readonly PlayedScene[],
 ): { readonly music: readonly string[]; readonly effects: readonly string[] } {
-  const music = [...new Set(playsOf(p, scenes, 0).map((play) => play.sound))];
-  const effects = [...new Set(sounds.map((s) => s.sound))].filter((s) => !music.includes(s));
+  const on = (line: SoundLine) =>
+    playsOf(p, scenes, 0, line).map(({ sound, start }) => ({ sound, start }));
+  const music = [...new Set(on('music').map((play) => play.sound))];
+  const inOrder = [
+    ...sounds.map((s) => ({ sound: s.sound, start: seconds(s.start) })),
+    ...on('background'),
+  ].sort((a, b) => a.start - b.start);
+  const effects = [...new Set(inOrder.map((s) => s.sound))].filter((s) => !music.includes(s));
   return { music, effects };
 }
 
@@ -182,24 +198,26 @@ export function mixFilm(input: MixInput): FilmMix {
     return out;
   };
 
-  // Music: each cue as musicPlays places it, from its file, at its gain.
-  const cues = playsOf(p, input.scenes, offset).flatMap((play) => {
-    const file = input.files?.sound(play.sound);
-    if (!file) {
-      unplayed++;
-      return [];
-    }
-    heard = true;
-    // A loop of the whole file joins where its decoded audio ends (S3's `loopEndOf`, #780).
-    const to = play.loop
-      ? loopEndOf(play.to, { duration: file.samples.length / file.sampleRate })
-      : play.to;
-    const last = Number.isFinite(play.end) ? Math.min(sampleAt(play.end), length) : length;
-    return [{ play, file, part: to - play.from, first: Math.max(0, sampleAt(play.start)), last }];
-  });
-  const musicPiece = (at: number, count: number) => {
+  // Music and background sounds: each cue as musicPlays places it, from its file, at its gain.
+  const cuesOn = (line: SoundLine) =>
+    playsOf(p, input.scenes, offset, line).flatMap((play) => {
+      const file = input.files?.sound(play.sound);
+      if (!file) {
+        unplayed++;
+        return [];
+      }
+      heard = true;
+      // A loop of the whole file joins where its decoded audio ends (S3's `loopEndOf`, #780).
+      const to = play.loop
+        ? loopEndOf(play.to, { duration: file.samples.length / file.sampleRate })
+        : play.to;
+      const last = Number.isFinite(play.end) ? Math.min(sampleAt(play.end), length) : length;
+      return [{ play, file, part: to - play.from, first: Math.max(0, sampleAt(play.start)), last }];
+    });
+  const lines = { music: cuesOn('music'), background: cuesOn('background') };
+  const linePiece = (line: SoundLine, at: number, count: number) => {
     const out = new Float32Array(count);
-    for (const { play, file, part, first, last } of cues) {
+    for (const { play, file, part, first, last } of lines[line]) {
       const gain = levelsFrom(play.gain);
       const until = Math.min(last, at + count);
       for (let i = Math.max(first, at); i < until; i++) {
@@ -213,20 +231,22 @@ export function mixFilm(input: MixInput): FilmMix {
     return out;
   };
 
-  // Together: music lowered under speech, each track at its volume, within ±1.
+  // Together: music and background sounds lowered under speech, each track at its volume, within ±1.
   const ducked = duckOf(speech?.spans ?? []);
   return {
     length,
     piece: (from, count) => {
       const spoken = speech?.piece(from, count);
       const effect = effectsPiece(from, count);
-      const music = musicPiece(from, count);
+      const music = linePiece('music', from, count);
+      const background = linePiece('background', from, count);
       const lowered = levelsFrom(ducked);
       const samples = new Float32Array(count);
       for (let i = 0; i < count; i++) {
         const v =
           (spoken?.[i] ?? 0) * volume.speech +
-          music[i]! * volume.music * lowered((from + i) / TRACK_RATE) +
+          (music[i]! * volume.music + background[i]! * volume.effects) *
+            lowered((from + i) / TRACK_RATE) +
           effect[i]! * volume.effects;
         samples[i] = Math.max(-1, Math.min(1, v));
       }

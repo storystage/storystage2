@@ -228,6 +228,32 @@ describe('validateManifest', () => {
     }
   });
 
+  it('takes the solid parts of a shipped thing with no joints', () => {
+    const at = (x: number, y: number, z: number) => ({ x, y, z });
+    const post = { min: at(-0.1, 0, -0.1), max: at(0, 2, 0.1) };
+    const frame = { ...cat, class: 'Prop', section: 'set', joints: 'prop-only' };
+    for (const solid of [[post], Array.from({ length: 8 }, () => post)])
+      expect(validateManifest(manifest({ ...frame, solid }))).toMatchObject({ ok: true });
+    const boxes = /solid must be 1 to 8 boxes/;
+    for (const [over, why] of [
+      [{ solid: true }, boxes],
+      [{ solid: [] }, boxes],
+      [{ solid: Array.from({ length: 9 }, () => post) }, boxes],
+      [{ solid: [{ min: post.min }] }, boxes],
+      [{ solid: [{ ...post, name: 'post' }] }, boxes],
+      [{ solid: [{ ...post, max: [0, 2, 0.1] }] }, boxes],
+      [{ solid: [{ ...post, max: at(0, NaN, 0.1) }] }, boxes],
+      [{ solid: [{ min: post.max, max: post.min }] }, boxes],
+      [{ solid: [post], section: 'backdrops' }, /solid parts are for a thing/],
+      [{ solid: [post], joints: ['head'] }, /solid parts are for a thing/],
+      [{ solid: [post], origin: 'imported' }, /an imported model cannot list its solid parts/],
+    ] as const) {
+      const r = validateManifest(manifest({ ...frame, ...over }));
+      expect(r.ok, JSON.stringify(over)).toBe(false);
+      if (!r.ok) expect(r.errors.join('\n')).toMatch(why);
+    }
+  });
+
   it('needs a section, a licence and a credit for every item', () => {
     const r = validateManifest(
       manifest({ ...cat, section: 'scenery', licence: 'MIT', credit: ' ' }),

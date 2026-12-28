@@ -1,7 +1,7 @@
 /**
  * The Tauri apps' file picker (spec 05 section 6.5), on desktop and Android: the system's
- * dialog, opened by the native layer, so the webview never holds a path. Bytes cross as raw bodies, and names as
- * headers, encoded with `encodeURIComponent` as a header carries only plain ASCII.
+ * dialog, opened by the native layer, so the webview never holds a path. Bytes cross as raw bodies,
+ * or as text on Android (`bodies.ts`), and names as headers, encoded with `encodeURIComponent` as a header carries only plain ASCII.
  */
 import {
   FILE_ERROR_CODES,
