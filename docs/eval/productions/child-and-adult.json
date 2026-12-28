@@ -1,0 +1,9 @@
+{
+  "title": "Maryam and Hannah",
+  "backdrop": "grass",
+  "objects": [
+    { "name": "maryam", "class": "Biped", "item": "makehuman/Biped/p31", "position": { "x": -1.5, "y": 0, "z": 0 } },
+    { "name": "hannah", "class": "Biped", "item": "makehuman/Biped/p20", "position": { "x": 1.5, "y": 0, "z": 0 } }
+  ],
+  "program": []
+}

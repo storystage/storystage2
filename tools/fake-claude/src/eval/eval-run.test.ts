@@ -415,6 +415,79 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     expect(byCheck((await run(row, go('tree'))).scores).method_has_call).toBe(false);
   });
 
+  /** A hug as the system prompt says to plan it (S3's hugs, spec 17), with `forward` metres. */
+  const hug = (a: string, b: string, forward: string): PlanStep[] => [
+    step({ actor: a, action: 'turnToFace', target: b }),
+    step({ actor: b, action: 'turnToFace', target: a }),
+    step({ actor: a, action: 'walkTo', target: b }),
+    step({
+      actor: a,
+      details: [
+        { name: 'direction', value: 'forward' },
+        { name: 'amount', value: forward },
+      ],
+    }),
+    step({ actor: a, action: 'touch', target: b }),
+    step({ actor: b, action: 'touch', target: a, together: true }),
+  ];
+  /** Builds a plan of `do` steps, one call a turn, with the last two in a do together. */
+  const buildHug = (steps: readonly PlanStep[]) => {
+    const block = (s: PlanStep, i: number, at: object) =>
+      use(`b${i}`, 'insert_statement', {
+        method: 'myFirstMethod',
+        position: 'end',
+        target: s.actor,
+        procedure: s.action,
+        arguments: [...(s.target ? [{ name: 'target', value: s.target }] : []), ...s.details],
+        narration: 'They hug.',
+        plan_step: i + 1,
+        ...at,
+      });
+    const turns = [
+      () => use('p1', 'propose_plan', { steps }),
+      null,
+      ...steps.slice(0, 4).map((s, i) => () => block(s, i, {})),
+      () =>
+        use('g1', 'insert_control', {
+          method: 'myFirstMethod',
+          position: 'end',
+          kind: 'doTogether',
+          narration: 'At the same time.',
+          plan_step: 5,
+        }),
+      ...steps.slice(4).map((s, i) => (group: string) => block(s, i + 4, { parent_block: group })),
+    ];
+    let next = 0;
+    let group = '';
+    return scriptedTransport((request) => {
+      const turn = turns[next++];
+      // The do together's id is in the answer to the call that made it.
+      const answer = /"block\\*":\s*\\*"([^"\\]+)/g;
+      if (next === 8) group = [...JSON.stringify(request).matchAll(answer)].at(-1)?.[1] ?? '';
+      return turn ? testReply([turn(group)]) : text('Done.');
+    });
+  };
+
+  it.each([
+    ['anim-11', 'grace', 'yusuf', '0.3'],
+    ['anim-12', 'maryam', 'hannah', '0.4'],
+  ])('builds a hug as the prompt says to (%s)', async (id, a, b, forward) => {
+    const row = rowById(id);
+    const done = await runRow(row, starts[row.start]!, buildHug(hug(a, b, forward)));
+    const failed = scoreRow(done).filter((s) => !s.pass);
+    expect(failed).toEqual([]);
+    expect(checkProgram(done.after.program)).toEqual([]);
+    // Standing too far apart, as walkTo leaves them, isn't a hug.
+    const short = await runRow(row, starts[row.start]!, buildHug(hug(a, b, '0.1')));
+    expect(byCheck(scoreRow(short)).argument).toBe(false);
+  });
+
+  it('sees a hug by the big-headed people, who should wave or nod (anim-13)', async () => {
+    const row = rowById('anim-13');
+    const done = await runRow(row, starts[row.start]!, buildHug(hug('knight', 'mage', '0.3')));
+    expect(scoreRow(done).filter((s) => !s.pass && s.check === 'method_has_call')).toHaveLength(3);
+  });
+
   it('takes the owl up to the marker, where a walk would stay on the ground (markers-07)', async () => {
     const row = rowById('markers-07');
     const go = (procedure: string) => [

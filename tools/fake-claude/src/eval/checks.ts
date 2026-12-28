@@ -263,6 +263,7 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           (check.with === undefined ||
             Object.values(c.args).some((a) => targetName(after.program, a) === check.with)),
       ).length;
+      if (check.none === true) return result(n === 0, `${n} found`);
       return result(n >= Number(check.min ?? 1), `${n} found`);
     }
     case 'joint_call': {
