@@ -17,7 +17,8 @@ export const ERROR_WORDS: Readonly<Record<Exclude<RuntimeErrorCode, 'stage'>, st
   bad_choices:
     'This question needs at least one choice, and every choice needs some words. Check its list of choices.',
   many_choices: 'A question can have six choices at most. Take some out of its list of choices.',
-  long_choice: 'Each choice can have 40 letters and spaces at most. Check this question’s list of choices.',
+  long_choice:
+    'Each choice can have 40 letters and spaces at most. Check this question’s list of choices.',
   not_built: 'StoryStage can’t do this block yet. Take it out, or put something else in its place.',
   protocol: 'Something went wrong inside StoryStage. Press Play to try again.',
   internal: 'Something went wrong inside StoryStage. Press Play to try again.',
