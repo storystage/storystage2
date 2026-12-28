@@ -1,7 +1,8 @@
 /**
  * What an Alice world's storyboard starts with (the owner, 28 Dec 2026; spec 19, section 8). A world
  * comes in with code and no story, and the Code editor stays closed until a scene has a logline, a
- * synopsis and a frame. So these are there from the start, for the learner to write over.
+ * synopsis and a frame. So these are there from the start: `STARTING_STORY`, for the learner to write
+ * over, and this frame.
  */
 import {
   frameId,
@@ -11,10 +12,6 @@ import {
   type SceneId,
 } from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
-
-/** What the learner is to write there. It's text in the film, not a hint: a hint opens nothing. */
-export const STARTING_LOGLINE = 'Who wants what and what stands in their way?';
-export const STARTING_SYNOPSIS = 'What happens, from the beginning to the end?';
 
 /** A blank frame, as the Storyboard's "Add a frame" makes one. */
 export const firstFrame = (scene: SceneId): Frame => ({

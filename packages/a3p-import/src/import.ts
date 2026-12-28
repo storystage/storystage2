@@ -14,6 +14,7 @@ import {
   filmKindFor,
   FORMAT_VERSION,
   sceneId,
+  STARTING_STORY,
   type PackedModel,
   type PlacedSketch,
   type Production,
@@ -22,7 +23,7 @@ import {
 import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
-import { firstFrame, STARTING_LOGLINE, STARTING_SYNOPSIS } from './first-frame.ts';
+import { firstFrame } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
@@ -245,8 +246,7 @@ export function importDecodedWorld(
     program: built.program,
     scenes: [{ id: scene, setup: world.setup, method: built.sceneMethod }],
     storyboard: {
-      logline: STARTING_LOGLINE,
-      synopsis: STARTING_SYNOPSIS,
+      ...STARTING_STORY,
       arc: { template: 'free', parts: [] },
       cards: [card],
     },
