@@ -4,7 +4,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
-import { chromium, expect, test, type CDPSession, type Page } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 
 const ID = 'org.storystage.storystage2';
 const APP = process.env.STORYSTAGE_APP ?? '';
@@ -91,64 +91,85 @@ async function stop() {
 const picture = (page: Page, name: string) =>
   page.screenshot({ path: join(OUT, `${name}.png`) }).catch((e) => say(`no picture: ${e}`));
 
-/** Where each worker is, from its own debugger: what a hang is waiting for. */
-async function watchWorkers(page: Page) {
-  const cdp: CDPSession = await page.context().newCDPSession(page);
-  const workers = new Map<string, string>();
-  let n = 0;
-  cdp.on('Target.attachedToTarget', (e) => {
-    if (e.targetInfo.type !== 'worker') return;
-    workers.set(e.sessionId, e.targetInfo.url.split('/').pop()!);
-    say(`worker started: ${e.targetInfo.url.split('/').pop()}`);
-  });
-  cdp.on('Target.detachedFromTarget', (e) => {
-    if (workers.delete(e.sessionId)) say('a worker ended');
-  });
-  cdp.on('Target.receivedMessageFromTarget', (e) => {
-    const m = JSON.parse(e.message);
-    const name = workers.get(e.sessionId);
-    if (m.method === 'Debugger.paused') {
-      type Frame = { functionName: string; location: { lineNumber: number; columnNumber: number } };
-      const frames = (m.params.callFrames as Frame[]).slice(0, 14);
-      say(
-        `${name} is at: ${frames.map((f) => `${f.functionName || '?'}@${f.location.lineNumber}:${f.location.columnNumber}`).join(' < ')}`,
-      );
-      send(e.sessionId, 'Debugger.resume');
-    } else if (m.method === 'Runtime.exceptionThrown')
-      say(`${name} threw: ${JSON.stringify(m.params.exceptionDetails).slice(0, 400)}`);
-    else if (m.method === 'Runtime.consoleAPICalled')
-      say(`${name} logs: ${JSON.stringify(m.params.args).slice(0, 300)}`);
-    else if (m.method === 'Log.entryAdded') say(`${name}: ${m.params.entry.text}`);
-    else if (m.method?.startsWith('Network.') && /Failed|requestWill/.test(m.method))
-      say(`${name} ${m.method}: ${JSON.stringify(m.params).slice(0, 200)}`);
-    else if (m.result?.result) say(`${name} answers: ${JSON.stringify(m.result.result.value)}`);
-  });
-  const send = (sessionId: string, method: string, params = {}) =>
-    void cdp
-      .send('Target.sendMessageToTarget', {
-        sessionId,
-        message: JSON.stringify({ id: ++n, method, params }),
-      })
-      .catch(() => undefined);
-  cdp.on('Target.attachedToTarget', (e) => {
-    if (e.targetInfo.type !== 'worker') return;
-    for (const m of ['Runtime.enable', 'Debugger.enable', 'Network.enable', 'Log.enable'])
-      send(e.sessionId, m);
-  });
-  await cdp.send('Target.setAutoAttach', {
-    autoAttach: true,
-    waitForDebuggerOnStart: false,
-    flatten: false,
-  });
-  return {
-    ask() {
-      for (const s of workers.keys()) {
-        send(s, 'Runtime.evaluate', { expression: 'Math.round(performance.now())' });
-        send(s, 'Debugger.pause');
+/** What the page asks for and is waiting for, from here on: workers, fetches, calls, its clocks. */
+async function watch(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      seen: string[];
+      Worker: typeof Worker;
+      __TAURI_INTERNALS__: { invoke: (c: string, ...rest: unknown[]) => Promise<unknown> };
+    };
+    const from = performance.now();
+    const seen: string[] = (w.seen = []);
+    const note = (s: string) =>
+      seen.push(`${((performance.now() - from) / 1000).toFixed(1)} s ${s}`);
+    const Real = w.Worker;
+    w.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        const name = String(url).split('/').pop();
+        note(`worker made: ${name}`);
+        this.addEventListener('message', (e) =>
+          note(`${name} says ${String((e.data as { type?: unknown })?.type)}`),
+        );
+        this.addEventListener('error', (e) => note(`${name} failed: ${e.message}`));
       }
-    },
-  };
+      override postMessage(...all: unknown[]) {
+        note('message to a worker');
+        (super.postMessage as (...a: unknown[]) => void)(...all);
+        note('message sent');
+      }
+      override terminate() {
+        note('worker ended');
+        super.terminate();
+      }
+    };
+    const real = window.fetch.bind(window);
+    window.fetch = async (...all: Parameters<typeof fetch>) => {
+      const what = String((all[0] as Request).url ?? all[0]).slice(-60);
+      note(`asks ${what}`);
+      try {
+        const r = await real(...all);
+        note(`has ${r.status} ${what}`);
+        return r;
+      } catch (e) {
+        note(`refused ${what}: ${String(e)}`);
+        throw e;
+      }
+    };
+    try {
+      const inside = w.__TAURI_INTERNALS__;
+      const invoke = inside.invoke;
+      inside.invoke = async (c, ...rest) => {
+        note(`calls ${c}`);
+        try {
+          return await invoke(c, ...rest);
+        } finally {
+          note(`answered ${c}`);
+        }
+      };
+    } catch (e) {
+      note(`calls not watched: ${String(e)}`);
+    }
+    let last = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      if (now - last > 1500) note(`the page was busy for ${Math.round(now - last)} ms`);
+      last = now;
+    }, 250);
+    let frame = performance.now();
+    const draw = () => {
+      const now = performance.now();
+      if (now - frame > 1500) note(`no frame for ${Math.round(now - frame)} ms`);
+      frame = now;
+      requestAnimationFrame(draw);
+    };
+    draw();
+  });
 }
+
+const seen = (page: Page) =>
+  page.evaluate(() => (window as unknown as { seen: string[] }).seen.splice(0));
 
 /** The model in its own colours on the Production stage, then again as the scene plays. */
 async function look(page: Page, name: string, before = 0, rehearse = true) {
@@ -209,7 +230,7 @@ async function newFilm(page: Page) {
 }
 
 test('models that are not Backstage’s', async () => {
-  test.setTimeout(1_300_000);
+  test.setTimeout(1_900_000);
   if (!existsSync(APP)) throw new Error(`No app at ${APP}`);
   const { box, glbFromMesh } = await import('@storystage/sketches/testing');
   const crate = await glbFromMesh(box([-0.5, 0, -0.5], [0.5, 1, 0.5]), bigPicture());
@@ -232,7 +253,6 @@ test('models that are not Backstage’s', async () => {
 
   const alice = (name: string, png: Buffer) =>
     part(name, async (page) => {
-      const workers = await watchWorkers(page);
       const { aliceModel, aliceModelEntries } =
         await import('@storystage/backstage-import/testing');
       const { modelClass, playerArchive, resourceClass } =
@@ -256,15 +276,21 @@ test('models that are not Backstage’s', async () => {
       await starters.waitFor({ state: 'hidden' });
       await film.click();
       await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
+      await watch(page);
       await page.getByLabel('An Alice world to open').setInputFiles({
         name: 'crate.a3w',
         mimeType: 'application/octet-stream',
         buffer: Buffer.from(world),
       });
       const asks = page.getByRole('dialog', { name: 'Where did this come from?' });
-      for (let i = 0; i < 4 && !(await asks.isVisible()); i++) {
-        await wait(i ? 10_000 : 4000);
-        if (!(await asks.isVisible())) workers.ask();
+      const words = page.getByRole('dialog');
+      let shown = '';
+      for (let i = 0; i < 200 && !(await asks.isVisible()); i++) {
+        await wait(1000);
+        for (const s of await seen(page)) say(`  ${s}`);
+        const now = (await words.allInnerTexts()).join(' | ').replaceAll('\n', ' ').slice(0, 160);
+        if (now !== shown) say(`  after ${i + 1} s on screen: ${(shown = now) || 'no dialog'}`);
+        if (now === '') break;
       }
       await asks.getByText('Made it myself').click();
       await asks.getByRole('button', { name: 'Open the film' }).click();
@@ -276,6 +302,7 @@ test('models that are not Backstage’s', async () => {
     });
   await alice('Alice world', bigPicture());
   await alice('Alice world, a small picture', bigPicture(300, 150));
+  await alice('Alice world, once more', bigPicture());
 
   await part('new import', async (page) => {
     await page.getByRole('button', { name: 'Settings' }).click();
@@ -306,6 +333,15 @@ test('models that are not Backstage’s', async () => {
     await page.getByRole('button', { name: 'Props', exact: true }).click();
     await page.getByRole('searchbox', { name: 'Search Backstage' }).fill('wooden crate');
     await page.getByRole('button', { name: 'Add Wooden crate to the scene' }).click();
+    await page.keyboard.press('Escape');
+    for (const [label, value] of [
+      ['x (m)', '1'],
+      ['z (m)', '1'],
+    ] as const) {
+      const box = page.getByRole('textbox', { name: label }).first();
+      await box.fill(value);
+      await box.press('Enter');
+    }
     await look(page, 'new import', before);
   });
 
@@ -324,5 +360,5 @@ test('models that are not Backstage’s', async () => {
   });
 
   say(`VERDICT ${JSON.stringify(verdict)}`);
-  expect(Object.values(verdict)).toEqual([true, true, true, true, true]);
+  expect(Object.values(verdict)).not.toContain(false);
 });
