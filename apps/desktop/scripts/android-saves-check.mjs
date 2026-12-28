@@ -21,11 +21,31 @@ const result = (ok, line) => {
   failed ||= !ok;
 };
 
+const pid = () => {
+  try {
+    return Number(adb('shell', 'pidof', ID).trim());
+  } catch {
+    return 0; // It isn't running.
+  }
+};
+
 async function start() {
   adb('shell', 'am', 'force-stop', ID);
+  // A Chromebook's size: the studio is for tablets and up, and the emulator is a phone.
+  adb('shell', 'wm', 'size', '1366x768');
+  adb('shell', 'wm', 'density', '160');
+  await sleep(3000);
   adb('shell', 'monkey', '-p', ID, '-c', 'android.intent.category.LAUNCHER', '1');
   const [device] = await _android.devices();
-  const page = await (await device.webView({ pkg: ID }, { timeout: 120_000 })).page();
+  // The new app's own page: for a moment the one that was ended is still listed.
+  let view;
+  for (let i = 0; i < 60 && !view; i++) {
+    await sleep(2000);
+    const now = pid();
+    view = device.webViews().find((each) => now > 0 && each.pid() === now);
+  }
+  if (!view) throw new Error('The app never opened its page.');
+  const page = await view.page();
   page.setDefaultTimeout(60_000);
   await page.waitForURL(/^https?:\/\/tauri\.localhost\//);
   return page;
@@ -79,10 +99,13 @@ const bigFile = (page) =>
     return { kind, length: back.length, same };
   });
 
-let page = await start();
+let page;
 try {
+  page = await start();
   await makeFilm(page);
   await page.screenshot({ path: join(OUT, 'saves-made.png') });
+  const refused = await page.getByText(/couldn’t save your film/).count();
+  result(refused === 0, 'the studio saved it without a complaint');
   page = await start();
   const row = page.getByRole('row', { name: new RegExp(TITLE) });
   await film(page).or(row).first().waitFor();
@@ -98,5 +121,7 @@ try {
 } catch (error) {
   result(false, `the check stopped: ${error}`);
 }
-await page.screenshot({ path: join(OUT, 'saves-after.png') }).catch(() => {});
+await page?.screenshot({ path: join(OUT, 'saves-after.png') }).catch(() => {});
+adb('shell', 'wm', 'size', 'reset');
+adb('shell', 'wm', 'density', 'reset');
 process.exit(failed ? 1 : 0);
