@@ -19,7 +19,7 @@ import {
 } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { EVENTS } from './events.ts';
-import { whatMayBeSaved, type MaySave } from './may-save.ts';
+import { whatMayBeSaved, WORDS_ORDER, type MaySave } from './may-save.ts';
 
 let next = 0;
 const id = () => nodeId(`n${(next++).toString(36).padStart(5, '0')}`);
@@ -469,6 +469,32 @@ describe('a typed number never reaches a saved one', () => {
       const m = method('m', [giveBack(ask())], [], NUMBER);
       return inOne([set(S(), answerOf(m))], { methods: [m] });
     },
+    // S8's: progress is saved as the scene changes, so a search that changes it is an exact clock.
+    'a search that ends the scene, beside a count': () => {
+      const a = local('a', ask());
+      const n = item('n');
+      return inOne([
+        a,
+        together(
+          each(n, numbers(60), when(equal(ref(n), ref(a)), [goTo('s1')]), say(text('.'))),
+          loop(bool(true), point(), say(text('.'))),
+        ),
+      ]);
+    },
+    'a timer that looks for it at random, and a count in a method': () => {
+      const m = method('m', [loop(bool(true), point(), say(text('.')))]);
+      const find = when(equal(random(num(1), num(60)), film(GUESS)), [goTo('s2')]);
+      const every = { ...listener('timer', [find]), args: { seconds: num(1) } };
+      const one = scene('Scene1', [set(film(GUESS), ask()), run(m)], { methods: [m] });
+      return judge({ ...one, listeners: [every] }, scene('Scene2', []));
+    },
+    'a key tested against each digit': () => {
+      const k = param('key', story('Key'));
+      const n = item('n');
+      const same = equal(join(ref(k), text('')), join(ref(n), text('')));
+      const search = each(n, numbers(9), when(same, [set(S(), ref(n))]));
+      return inOne([], { listeners: [listener('keyPress', [search], [k])] });
+    },
     'digits put together from the number keys': () => {
       const n = param('number', story('WholeNumber'));
       const code = set(S(), sum(sum(S(), num(10), 'multiply'), ref(n)));
@@ -569,6 +595,21 @@ describe('the games that are still saved', () => {
     const win = when(equal(ref(pick), ref(roll)), [point()]);
     expect(saves(inOne([count(num(5), pick, roll, win)]), SCORE)).toBe(true);
     expect(saves(inOne([pick, count(num(5), roll, win)]), SCORE)).toBe(false);
+  });
+
+  it('coins counted in a scene that a number opens the way out of', () => {
+    // The viewer decides when to click, so nothing is timed by the number.
+    const door = click(when(equal(film(GUESS), num(1234)), [goTo('s2')]));
+    const coin = click(point());
+    const one = scene('Scene1', [set(film(GUESS), ask())], { listeners: [door, coin] });
+    expect(saves(judge(one, scene('Scene2', [])), SCORE)).toBe(true);
+  });
+
+  it('points for pressing a key, as each press is a new one', () => {
+    const k = param('key', story('Key'));
+    const e: Expression = { id: id(), kind: 'enum', type: 'Key', value: 'E' };
+    const press = listener('keyPress', [when(equal(ref(k), e), [point()])], [k]);
+    expect(saves(inOne([], { listeners: [press] }), SCORE)).toBe(true);
   });
 
   it('a film that asks nothing, whatever it counts', () => {
@@ -693,6 +734,8 @@ describe('words', () => {
       saved: true,
       words: ['red', 'blue', '', 'green', 'nobody'],
     });
+    // Has the order above changed? Then a saved place means another word: raise this by 1.
+    expect(WORDS_ORDER).toBe(1);
   });
 
   it('aren’t, if any of them could be something else', () => {

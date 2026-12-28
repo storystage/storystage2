@@ -139,7 +139,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 *Why the whole film:* S2 ran ten small programs, each with a typed 37, and the score ended at 37 in all ten. A plain "if" was enough: "count 120 times: if score is less than answer, add 1 to score". So did a "return", a method that calls itself, a place in a list, two names for one list, and how long a block takes. Following each of those through a program is hard to get right. Every one of them starts with a use that isn't on this short list, so the check looks for that instead.
 
-**What counts as typed:** the answer to "ask for words", "ask for a number" or "ask for a whole number"; the number that "when a number key is pressed" gives; and a variable that holds one.
+**What counts as typed:** the answer to "ask for words", "ask for a number" or "ask for a whole number"; the number that "when a number key is pressed" gives; the key that "when a key is pressed" gives, as it can be a digit (S8); and a variable that holds one.
 
 **What a loop finds out counts as typed too** (S1, S2). "For each n from 1 to 100: if n = answer, set found to true; if found is false, add 1 to score" would save the typed number less 1, and it's an ordinary program: "how many goes did the computer need?" So:
 - **The rule:** if a test of an answer in a loop can come out differently from one time round to the next, without that question being asked again, every variable changed in the loop counts as typed. The test can change because of the loop's item, a random number, or a variable that changes while the loop runs.
@@ -147,6 +147,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 - **What counts as a loop:** anything that can run again. That's every loop block, an event's code, a method that calls itself, and a scene that the film can come back to. What's changed in the loop includes what's changed in the methods it calls.
 - **The stage counts too.** If such a loop runs any of the stage's blocks but say or think, every number read from the stage counts as typed. Otherwise a cat that moves 1 metre each time round would hold the number.
 - **What the stage sets off counts with it** (S6, found in building it). If such a loop walks a cat along a row of coins, "when the cat touches a coin, add 1 to score" holds the number too. So what's changed in a collision, a "comes near" or a "comes into view" event counts as typed as well.
+- **A loop that can end the scene is a clock** (S8). Progress is saved as the scene changes, so "for each n from 1 to 60: if n = answer, go to scene 2", beside a score that goes up all the time, would save the number. So every film variable changed anywhere in that scene counts as typed. A viewer's own event is let off, as the viewer decides when it happens: "when the door is clicked: if code = 1234, go to scene 2" leaves the scene's coins alone.
 - **"Asked again"** means every time round, not inside an "if" or an inner loop. For "found", it's the question that "found" came from.
 
 **The uses that are fine:**
@@ -192,7 +193,7 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **`progress.json` has a version number of its own,** from the first one written, so its shape can change later without a guess (S2).
 
-**The fingerprint** is made from the whole program as it's played, words and their order included, never from a date or a version. It's checked before anything else is read. It also holds a number for the way places are counted. Otherwise, if an update to StoryStage collected the words in another order, the same film would give the same fingerprint and its places would mean other words.
+**The fingerprint** is made from the whole program as it's played, words and their order included, never from a date or a version. It's checked before anything else is read. It also holds a number for the way places are counted: `WORDS_ORDER`, exported beside `whatMayBeSaved`, which goes up with any change that could put them in another order. Otherwise, if an update to StoryStage collected the words in another order, the same film would give the same fingerprint and its places would mean other words.
 
 **What this doesn't hide:** "if the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a score. S8 accepts that.
 

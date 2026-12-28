@@ -54,6 +54,13 @@ export type MaySave =
   /** `blocks`: the ones that stop it, for "Show me the block". */
   | { readonly saved: false; readonly why: NotSaved; readonly blocks: readonly NodeId[] };
 
+/**
+ * How a saved word's place is counted: in the order of `words`. **It goes up by 1 with any change
+ * that could put a film's words in another order,** so that a place saved before isn't read as
+ * another word (S8). The saved file's fingerprint has it in.
+ */
+export const WORDS_ORDER = 1;
+
 /** Every kind of thing in a program that this file has been written for. */
 const KINDS = {
   type: true,
@@ -106,8 +113,8 @@ const QUESTIONS = {
   getIntegerFromUser: 'typed',
 } satisfies Record<ViewerQuestion, 'picked' | 'typed'>;
 
-/** The one event that gives a number somebody typed. */
-const TYPING_EVENT = 'numberKeyPress';
+/** The events that give what somebody typed: a number, or the key itself, which can be a digit. */
+const TYPING_EVENTS: ReadonlySet<string> = new Set(['numberKeyPress', 'keyPress']);
 /** The blocks that leave the scene. */
 const LEAVING: ReadonlySet<string> = new Set(['goToScene', 'crossfade', 'fadeToBlack']);
 /** Those of them that name the scene to go to. */
@@ -142,7 +149,7 @@ interface Setter {
 
 /**
  * Where an answer comes from, which says whether it's a new one each time round a loop: a question
- * or a number key (its own id), or a variable that a question's answer is kept in (that one's id).
+ * or a key pressed (its own id), or a variable that a question's answer is kept in (that one's id).
  */
 type Origins = ReadonlySet<NodeId>;
 
@@ -152,6 +159,11 @@ interface Region {
   readonly inside: ReadonlySet<AstNode>;
   /** What runs every time round, in order: up to anything that could stop it. */
   readonly always: ReadonlySet<AstNode>;
+  /**
+   * It can end the scene, and the program sets how fast it goes round, not the viewer. So how long
+   * the scene lasts, and what's counted meanwhile, can tell an answer it looks for (S8).
+   */
+  readonly endsScene: boolean;
 }
 
 /** What each of the film's own variables may do, by its id. `scenes`: in running order. */
@@ -291,7 +303,7 @@ class Judge {
       case 'fieldRef':
       case 'filmRef': {
         const variable = variableOf(e)!;
-        if (this.isKeyNumber(variable)) return new Set([variable]);
+        if (this.isKey(variable)) return new Set([variable]);
         const known = this.typed.get(variable);
         if (!known) return null;
         // Kept straight from a question, it's a new answer whenever it's set again.
@@ -308,11 +320,11 @@ class Judge {
     }
   }
 
-  private isKeyNumber(variable: NodeId): boolean {
+  private isKey(variable: NodeId): boolean {
     const node = this.nodes.get(variable);
     if (node?.kind !== 'parameter') return false;
     const owner = this.places.get(node)?.node;
-    return owner?.kind === 'listener' && owner.event === TYPING_EVENT;
+    return owner?.kind === 'listener' && TYPING_EVENTS.has(owner.event);
   }
 
   private mark(variable: NodeId, origins: Iterable<NodeId>, because: NodeId): void {
@@ -359,6 +371,18 @@ class Judge {
         }
         if (movesStage(n)) this.moved(origins);
       }
+      if (region.endsScene)
+        this.rounds.forEach(({ inside }) => {
+          if (inside.has(node)) this.markFilm(inside, origins, node.id);
+        });
+    }
+  }
+
+  /** Every one of the film's variables that's changed in a scene. */
+  private markFilm(inside: ReadonlySet<AstNode>, origins: Origins, because: NodeId): void {
+    for (const n of inside) {
+      const variable = n.kind === 'assign' && changedBy(n.target);
+      if (variable && this.film.has(variable)) this.mark(variable, origins, because);
     }
   }
 
@@ -403,15 +427,24 @@ class Judge {
 
   private regions(): Region[] {
     const regions: Region[] = [];
-    const region = (body: readonly AstNode[], own: NodeId | null = null): Region => ({
-      inside: this.reach(body),
-      always: this.always(body, own),
-    });
+    const region = (
+      body: readonly AstNode[],
+      own: NodeId | null = null,
+      byViewer = false,
+    ): Region => {
+      const inside = this.reach(body);
+      return {
+        inside,
+        always: this.always(body, own),
+        endsScene: !byViewer && [...inside].some(leaves),
+      };
+    };
     for (const node of this.nodes.values()) {
       if (node.kind === 'while') regions.push(region([node.condition, ...node.body]));
       else if (node.kind === 'count' || node.kind === 'forEach' || node.kind === 'eachTogether')
         regions.push(region(node.body));
-      else if (node.kind === 'listener') regions.push(region([...node.params, ...node.body]));
+      else if (node.kind === 'listener')
+        regions.push(region([...node.params, ...node.body], null, isViewerEvent(node.event)));
       else if (node.kind === 'method' && this.reach(node.body).has(node))
         regions.push(region(node.body, node.id));
     }
@@ -512,7 +545,7 @@ class Judge {
     const found = new Set<NodeId>();
     const isNew = (origin: NodeId): boolean => {
       const node = this.nodes.get(origin);
-      // A question asked there and then, or the number of the key just pressed.
+      // A question asked there and then, or the key just pressed.
       if (node?.kind === 'functionCall') return region.inside.has(node);
       if (node?.kind === 'parameter') return region.always.has(node);
       return found.has(origin);
@@ -588,11 +621,7 @@ class Judge {
     const known = new Map<string, boolean>();
     for (const { node, origins } of this.tests(inside)) {
       if ([...origins].every((o) => this.isNewScene(o, node, at, round, known))) continue;
-      for (const i of round)
-        for (const n of this.rounds[i]!.inside) {
-          const variable = n.kind === 'assign' && changedBy(n.target);
-          if (variable && this.film.has(variable)) this.mark(variable, origins, node.id);
-        }
+      for (const i of round) this.markFilm(this.rounds[i]!.inside, origins, node.id);
     }
   }
 
