@@ -141,7 +141,11 @@ describe('the tool list (spec 04, section 3)', () => {
   });
 
   it("uses the Story API's names for events, leaving out the scene start every scene has", () => {
-    expect(LISTENER_EVENTS).toEqual(EVENTS.map((e) => e.name).filter((n) => n !== 'sceneStart'));
+    // Nor the ones nothing runs yet (spec 22, section 5.2).
+    const waiting = EVENTS.filter((e) => e.from.startsWith('needs:')).map((e) => e.name);
+    expect(LISTENER_EVENTS).toEqual(
+      EVENTS.map((e) => e.name).filter((n) => n !== 'sceneStart' && !waiting.includes(n)),
+    );
     expect(schemaOf('add_event_listener').properties?.event?.enum).toEqual(LISTENER_EVENTS);
   });
 });

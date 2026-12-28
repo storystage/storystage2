@@ -1,12 +1,15 @@
 /**
- * What can never run in an event, said beside it by both editors in the same words (spec 23,
+ * What can never run in an event, or never show, said beside it by both editors in the same words (spec 23,
  * sections 3 and 9; the words are D's): blocks in an event that holds none, and a drop that
  * nothing can cause. A click in a linear film is the studio's own note, as only it knows the film.
  */
 import type { Expression, ListenerDecl, NodeId, Program } from '@storystage/ast';
 import { holdsNoBlocks } from '../catalog/interactive.ts';
+import { wordsOnButton, wordsOnButtons } from '../button-words.ts';
 import { indexOf } from './cache.ts';
 import { describer, fill, listenerWords, word, type WordsOptions } from './words.ts';
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The event whose blocks do run at the same moment, where there is one. */
 const RUNS_INSTEAD: Readonly<Record<string, string>> = { moveWithArrowKeys: 'arrowKeyPress' };
@@ -58,6 +61,23 @@ function neverDropped(
   return fill(word('never.dropped'), { names });
 }
 
+/**
+ * "Button 1 already says “Jump”, so it won’t say this.": for the second event in a scene to put
+ * words on a button. One button says one thing, and the first event's words win.
+ */
+function neverNamed(program: Program, listener: ListenerDecl): string | null {
+  const own = wordsOnButton(listener);
+  if (own === null) return null;
+  const index = indexOf(program);
+  const holder = index.get(index.get(listener.id)?.parent ?? ('' as NodeId))?.node;
+  const button = listener.args['button'];
+  if (holder?.kind !== 'type' || button?.kind !== 'enum') return null;
+  const says = wordsOnButtons(holder.listeners).get(button.value);
+  if (says === undefined || says === own) return null;
+  const which = word(`value.JoystickButton.${button.value}`);
+  return fill(word('never.named'), { button: capital(which), words: says });
+}
+
 /** Why some or all of an event never runs, in one line to show beside it; null when it can. */
 export function neverRuns(
   program: Program,
@@ -73,5 +93,6 @@ export function neverRuns(
       ? fill(word('never.insideMove'), { event: listenerWords(instead) })
       : word('never.inside');
   }
+  if (listener.event === 'buttonPress') return neverNamed(program, listener);
   return listener.event === 'droppedOn' ? neverDropped(program, listener, options) : null;
 }

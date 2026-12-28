@@ -48,9 +48,19 @@ export function entriesOf(cls: ApiClass): readonly ApiEntry[] {
 /**
  * Whether anything runs the block. One that waits for something nobody has built (`needs:`) stays
  * in the catalogue, so a film or an Alice world that has it opens, but nothing offers it: it would
- * stop the film (S1, 25 Dec 2026). Today every block is built.
+ * stop the film (S1, 25 Dec 2026). Today that's
+ * `goAlong`, until the stage has it (WP27.3).
  */
 export const isBuilt = (entry: ApiEntry): boolean => !entry.runs.startsWith('needs:');
+
+/**
+ * The events the editors and the Prompter offer, by the same rule. Every scene's own script already
+ * runs when the scene starts, so that one isn't offered either. Today the two for the joystick wait
+ * for the runtime and the stage (WP27.4).
+ */
+export const OFFERED_EVENTS: readonly EventDef[] = EVENTS.filter(
+  (e) => e.name !== 'sceneStart' && !e.from.startsWith('needs:'),
+);
 
 function listEntries(cls: ApiClass): readonly ApiEntry[] {
   const seen = new Set<string>();
@@ -243,6 +253,7 @@ export function catalogText(): string {
     'Each line is an event: what it needs, then its optional settings, each marked ?, then what it gives.',
   );
   for (const event of EVENTS) {
+    if (event.from.startsWith('needs:')) continue;
     const gives = event.gives.length > 0 ? ` gives ${signature(event.gives)}` : '';
     const inside = [signature(event.args), eventSettings(event)].filter(Boolean).join('; ');
     lines.push(`  ${event.name}(${inside})${gives}`);

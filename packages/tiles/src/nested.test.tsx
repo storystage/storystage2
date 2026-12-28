@@ -195,7 +195,11 @@ describe('an item of a list', () => {
       within(list as HTMLElement)
         .getAllByRole('button')
         .map((b) => b.dataset['key']),
-    ).toEqual([LIST, 'chaira', 'chairb']);
+    ).toEqual([LIST, 'chaira', 'chairb', `${LIST}/add`]);
+    // The last adds another item. The list's own words have the list's key.
+    expect(
+      within(list as HTMLElement).getByRole('button', { description: 'add another to list' }),
+    ).toBeTruthy();
   });
 
   it('is changed by making the list again with that item changed, in one step', () => {

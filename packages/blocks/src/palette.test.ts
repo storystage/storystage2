@@ -55,8 +55,10 @@ describe('the palette as a toolbox (3i.2)', () => {
     const toolbox = toolboxFor(program, cat(), scene.id, 'questions');
     const types = toolbox.contents.flatMap((c) => (c.kind === 'block' ? [c.type] : []));
     expect(types.length).toBeGreaterThan(0);
-    // Questions, then the maths and tests (7.18), which are values of their own.
-    const values = new Set(['arithmetic', 'compare', 'logic', 'not', 'join'].map(nodeType));
+    // Questions, then the maths, chance and tests (7.18), which are values of their own.
+    const values = new Set(
+      ['arithmetic', 'compare', 'logic', 'not', 'join', 'randomNumber', 'randomItem'].map(nodeType),
+    );
     expect(types.every((t) => t.startsWith('ss_storyfn_') || values.has(t))).toBe(true);
     expect(types.some((t) => values.has(t))).toBe(true);
   });
@@ -337,7 +339,7 @@ describe('maths and tests on the questions tab (the owner’s choice of 2 Dec 20
 
   it('ends the questions with maths, compare, and/or/not and words, each a value with empty sides', () => {
     const labels = ops().flatMap((c) => (c.kind === 'label' ? [c.text] : []));
-    expect(labels.slice(-4)).toEqual(['maths', 'compare', 'and, or, not', 'words']);
+    expect(labels.slice(-5)).toEqual(['maths', 'random', 'compare', 'and, or, not', 'words']);
     const blocks = ops().flatMap((c) => (c.kind === 'block' ? [c] : []));
     const of = (key: string) => blocks.find((b) => b.data === key);
     expect(of('value:multiply')?.type).toBe(nodeType('arithmetic'));
@@ -345,8 +347,43 @@ describe('maths and tests on the questions tab (the owner’s choice of 2 Dec 20
     expect(of('value:and')?.type).toBe(nodeType('logic'));
     expect(of('value:not')?.type).toBe(nodeType('not'));
     expect(of('value:join')?.type).toBe(nodeType('join'));
+    expect(of('value:randomNumber')?.type).toBe(nodeType('randomNumber'));
+    expect(of('value:randomItem')?.type).toBe(nodeType('randomItem'));
     // Its sides are empty, for the learner to fill.
     expect(JSON.stringify(of('value:add'))).not.toContain('"kind":"number"');
+  });
+
+  it('asks what a random item is from, and then for each item (spec 22, 7.3)', async () => {
+    const say = main.body
+      .flatMap((s) => (s.kind === 'doTogether' ? s.body : [s]))
+      .find((s) => s.kind === 'call' && s.callee.kind === 'story' && s.callee.name === 'say')!;
+    const none = (): Expression => ({ id: mint(), kind: 'none' });
+    const words = (value: string): Expression => ({ id: mint(), kind: 'text', value });
+    const answers: Expression[] = [
+      {
+        ...{ id: mint(), kind: 'arrayOf' },
+        of: { kind: 'story', name: 'Text' },
+        items: [none(), none()],
+      },
+      words('Boo!'),
+      words('Hello'),
+    ];
+    const asked: string[] = [];
+    const outcome = await dropFromPalette(
+      program,
+      {
+        place: { kind: 'value', node: say.id, slot: 'args', param: 'text' },
+        node: withIds(blocks(ops(), 'value:randomItem')),
+      },
+      async ({ label }) => {
+        asked.push(label);
+        return answers.shift() ?? null;
+      },
+    );
+    expect(asked).toEqual(['list', 'item 1', 'item 2']);
+    expect(outcome.kind).toBe('edits');
+    if (outcome.kind !== 'edits') return;
+    expect(outcome.label).toContain('random item from a list of');
   });
 
   it('asks for each side of "??? × ???" put in a number, and a side can be another', async () => {

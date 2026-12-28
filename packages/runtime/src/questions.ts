@@ -3,6 +3,7 @@
  * `docs/spec/18-runtime.md`, section 3.2). The program stops at one until it's answered, and the
  * scene's clock with it. Where nobody can answer, it gets the empty answer.
  */
+import { choicesToShow } from '@storystage/story-api';
 import { RuntimeFault } from './scheduler.ts';
 import type { StoryCall } from './story.ts';
 
@@ -40,10 +41,13 @@ export function questionOf(call: StoryCall): Question {
   if (
     !Array.isArray(choices) ||
     choices.length === 0 ||
-    !choices.every((c) => typeof c === 'string' && c.trim() !== '')
+    !choices.every((c) => typeof c === 'string')
   )
     throw new RuntimeFault('bad_choices', call.node, 'A choice needs a list of words.');
-  return { kind, message, choices: [...new Set(choices as string[])] };
+  // The list may be worked out as the film plays, so it's looked at again here (spec 22, 7.1).
+  const shown = choicesToShow(choices);
+  if (!shown.ok) throw new RuntimeFault('bad_choices', call.node, shown.problem);
+  return { kind, message, choices: shown.choices };
 }
 
 /** What a question gives when nobody can answer: no, nothing, or 0. */

@@ -27,13 +27,13 @@ export const ABSTRACT_CLASSES = [
 ] as const;
 export type AbstractClass = (typeof ABSTRACT_CLASSES)[number];
 
-/** Not gallery classes, but a program can hold one and act on it. */
-export const PART_CLASSES = ['Joint', 'Marker'] as const;
+/** Not gallery classes, but a program can hold one. */
+export const PART_CLASSES = ['Joint', 'Marker', 'Track'] as const;
 export type PartClass = (typeof PART_CLASSES)[number];
 
 export type ApiClass = StoryClass | AbstractClass | PartClass;
 
-/** Every class's parent. A class has its own entries and those of its parents. */
+/** Every class's parent, or null. A class has its own entries and those of its parents. */
 export const CLASS_PARENTS: Readonly<Record<ApiClass, ApiClass | null>> = {
   Thing: null,
   Scene: 'Thing',
@@ -56,6 +56,9 @@ export const CLASS_PARENTS: Readonly<Record<ApiClass, ApiClass | null>> = {
   Flyer: 'JointedModel',
   Swimmer: 'JointedModel',
   Slitherer: 'JointedModel',
+  // Not from Alice (spec 24): a line things go along. It isn't a `Thing`, so nothing runs on it and
+  // nothing takes it but `goAlong`.
+  Track: null,
 };
 
 // ---- Value types -----------------------------------------------------------------------------
@@ -198,6 +201,10 @@ export const ENUMS = {
     'holdB',
     'holdC',
   ],
+  // Spec 24: which way along a track.
+  TrackDirection: ['forwards', 'backwards'],
+  // Spec 22, section 5.2: the two buttons beside the joystick.
+  JoystickButton: ['button1', 'button2'],
   // Spec 21, sections 4.1, 4.2 and 6: what an object gives out, the scene's weather, and the
   // film's colours.
   ParticleEffect: EFFECTS,
@@ -218,6 +225,8 @@ export const ADDED_ENUMS: readonly EnumName[] = [
   'JointChain',
   'Way',
   'BodyMove',
+  'TrackDirection',
+  'JoystickButton',
   'ParticleEffect',
   'Weather',
   'ColorLook',
@@ -265,10 +274,16 @@ export interface DetailDef {
   readonly fromScript?: true;
   /** StoryStage's own, which Alice hasn't got (`keys`, spec 02 section 6a). */
   readonly storystage?: true;
+  /**
+   * The detail a block can't have as well as this one: how fast, and how long (spec 24). It works
+   * both ways, so ask `clashOf`.
+   */
+  readonly notWith?: string;
 }
 
 /** Workplan tasks that implement entries. 4.3 is Alice's own; the others are additions. */
-export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6';
+export type Task =
+  '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6' | '27.3' | '27.6';
 
 export interface EntryBase {
   readonly on: ApiClass;
@@ -276,6 +291,8 @@ export interface EntryBase {
   readonly params: readonly ParamDef[];
   /** Names in `DETAILS`. */
   readonly details: readonly string[];
+  /** What a detail left out means on this block, where it isn't what `DETAILS` says. */
+  readonly leftOut?: Readonly<Record<string, string>>;
   readonly runs: Runs;
   readonly task: Task;
   /** The palette members (`palette.json`) this entry replaces: `SMovableTurnable.move`. */

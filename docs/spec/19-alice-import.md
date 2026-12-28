@@ -113,11 +113,11 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 2. **Colours:** `Color.RED` is `red`; a colour made from numbers is `#rrggbb`.
 3. **A value Alice has and the Story API left out** (`DROPPED_VALUES`) becomes the nearest the report names, or the block's default, and is reported. A colour Alice mixed becomes the Story API's nearest by family first, then by how light or pale it is, so a mid green is green and not dark grey (`colourNamed`; 25 December 2026). That's for blocks only, the sky's among them: an object's paint in the set-up keeps the colour itself.
 
-4. **Random numbers,** which are on no object in Alice, are the scene's `getRandomWholeNumber`. Its ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1". One that isn't whole is reported, and so is one in an object's own procedure, as only the scene has the block.
+4. **Random numbers,** which are on no object in Alice or in StoryStage, are "random whole number from … to …" and "random number with decimals from … to …" (spec 22, section 7.3), whichever object uses them. A whole one's ends are both included, so one Alice leaves the end out of stops one sooner. A random true or false is "a random whole number from 0 to 1 is equal to 1".
 
 5. **A size of 0** (`setHeight` 0, `resize` by 0), which Alice worlds hide things with, is 0.01, too small to see, and reported: the film stops at a size of 0.
 
-6. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
 ### 5.4 The last check
 

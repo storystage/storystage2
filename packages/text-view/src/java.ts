@@ -167,7 +167,9 @@ class JavaWriter {
   }
 
   private operand(e: Expression): void {
-    if (!OPERATORS.has(e.kind)) {
+    // Written as a function, it needs no brackets of its own.
+    const asFunction = e.kind === 'compare' && e.op === 'sameWord';
+    if (asFunction || !OPERATORS.has(e.kind)) {
       this.expression(e);
       return;
     }
@@ -216,6 +218,15 @@ class JavaWriter {
         case 'arithmetic':
         case 'compare':
         case 'logic':
+          // Java's `equalsIgnoreCase` minds spaces and apostrophes, so this isn't called that.
+          if (e.op === 'sameWord') {
+            this.write('sameWord(');
+            this.expression(e.left);
+            this.write(', ');
+            this.expression(e.right);
+            this.write(')');
+            break;
+          }
           this.operand(e.left);
           this.write(` ${SYMBOLS[e.op]!} `);
           this.operand(e.right);
@@ -246,6 +257,18 @@ class JavaWriter {
         case 'arrayLength':
           this.operand(e.array);
           this.write('.length');
+          break;
+        case 'randomNumber':
+          this.write(e.gives === 'WholeNumber' ? 'randomWholeNumber(' : 'randomNumber(');
+          this.expression(e.from);
+          this.write(', ');
+          this.expression(e.to);
+          this.write(')');
+          break;
+        case 'randomItem':
+          this.write('randomItem(');
+          this.expression(e.list);
+          this.write(')');
           break;
         default:
           this.write(NEWER);

@@ -157,6 +157,8 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
 /** Each comparison's words. S6 is to add them to the editors' words, for every reader (6.13). */
 const COMPARED: Readonly<Record<CompareOp, string>> = {
   equal: 'is equal to',
+  // ", ignoring capitals" comes after what it's compared with.
+  sameWord: 'is equal to',
   notEqual: 'isn’t equal to',
   less: 'is less than',
   lessOrEqual: 'is less than or equal to',
@@ -233,7 +235,7 @@ function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanSt
       ? entry?.kind === 'function' && entry.returns === 'Text'
       : variables.get(variable) === 'Text';
   const compared = isCompareOp(is)
-    ? `${COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}`
+    ? `${COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}${is === 'sameWord' ? ', ignoring capitals' : ''}`
     : null;
   let says: string;
   if (compared !== null) says = `${asked} ${compared}`.trim();
