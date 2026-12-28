@@ -377,7 +377,6 @@
   "drop.eventAlone": "This event works by itself, so no blocks go inside it.",
   "never.insideMove": "What’s in here never runs. Move it to “{event}”, or take it out.",
   "never.inside": "What’s in here never runs. Take it out.",
-  "hint.buttonWords": "One or two short words that say what it does, such as Jump or Pick up.",
   "never.named": "{button} already says “{words}”, so it won’t say this.",
   "never.dropped": "The viewer can’t move {names}, so this never runs. Add it to “let the viewer move”.",
   "drop.inside": "Blocks go inside a procedure or event, not on their own.",

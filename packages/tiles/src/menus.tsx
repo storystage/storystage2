@@ -14,7 +14,6 @@ import {
   detailsToAdd,
   isJoint,
   menuFor,
-  hintAt,
   type MenuAction,
   type Ask,
   type CascadeOptions,
@@ -38,7 +37,6 @@ import {
   Radio,
   RadioGroup,
   SubmenuTrigger,
-  Text,
   TextField,
 } from 'react-aria-components';
 import { tileVariables } from './tokens.ts';
@@ -349,7 +347,6 @@ export function AskValue(props: AskProps) {
   const field = useFieldFocus();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const hint = hintAt(place);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const result = answerAt(program, place, ask, text, idMinter(program));
@@ -376,11 +373,6 @@ export function AskValue(props: AskProps) {
               className="tl-ask-input"
               inputMode={ask === 'text' ? 'text' : 'decimal'}
             />
-            {hint ? (
-              <Text slot="description" className="tl-ask-hint">
-                {hint}
-              </Text>
-            ) : null}
           </TextField>
           {problem ? (
             <p role="alert" className="tl-ask-problem">

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BUTTON_WORDS_LIMIT, wordsOnButtons } from '../button-words.ts';
 import { catalogText, EVENTS, OFFERED_EVENTS } from '../catalog/index.ts';
 import { checkProgram } from '../catalog/program-check.ts';
-import { answerAt, cascadeFor, detailsToAdd, hintAt, rangeAt, type Choice } from './cascade.ts';
+import { answerAt, cascadeFor, detailsToAdd, rangeAt, type Choice } from './cascade.ts';
 import { neverRuns } from './never-runs.ts';
 import { choice, field, ID, mint, none, num, scene, text } from './testing.ts';
 import { describer } from './words.ts';
@@ -115,8 +115,6 @@ describe('which button, and its words', () => {
       ok: false,
       reason: `Keep it to ${BUTTON_WORDS_LIMIT} characters or fewer.`,
     });
-    expect(hintAt(place)).toMatch(/such as Jump/);
-    expect(hintAt({ ...place, param: 'heldKeyPolicy' })).toBeNull();
 
     expect(keys(named('button1', 'Pick it up now'))).toEqual(['longButton']);
     expect(keys(named('button1', '   '))).toEqual([]);

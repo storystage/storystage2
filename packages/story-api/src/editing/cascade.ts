@@ -758,10 +758,6 @@ export function answerAt(
   return answer(ask, text, mint, rangeAt(program, place));
 }
 
-/** A line to show under the box for the value at `place`, where one helps. */
-export const hintAt = (place: ValuePlace): string | null =>
-  place.slot === 'details' && place.param === 'buttonWords' ? word('hint.buttonWords') : null;
-
 /** The limit on the value at `place`, if its parameter or detail has one. */
 export function rangeAt(program: Program, place: ValuePlace): NumberRange | undefined {
   if (place.slot === 'details' && place.param) return DETAILS[place.param]?.range;

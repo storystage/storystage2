@@ -132,15 +132,13 @@ describe('the joystick, in Tiles (spec 22, section 5.2)', () => {
     expect(screen.queryByRole('tree')).toBeNull();
   });
 
-  it('asks for a button’s words with a hint, and says when there are too many', async () => {
+  it('asks for a button’s words, and says when there are too many', async () => {
     const { host, user } = setup('buttonPress', { button: button1() }, [hello()]);
     await user.click(screen.getAllByRole('button', { name: /add detail/i })[0]!);
     await user.click(await screen.findByRole('menuitem', { name: 'words on the button' }));
     const other = await screen.findByRole('menuitem', { name: 'Other words…' });
     await user.click(other);
     const box = await screen.findByRole('textbox');
-    const hint = document.getElementById(box.getAttribute('aria-describedby') ?? '');
-    expect(hint?.textContent).toMatch(/One or two short words/);
     await user.type(box, 'Pick it up now{Enter}');
     expect(screen.getByRole('alert').textContent).toBe('Keep it to 12 characters or fewer.');
     await user.clear(box);
