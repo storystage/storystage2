@@ -53,6 +53,7 @@ import { LiveSounds } from '@storystage/sound';
 import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  filmHasKeys,
   playedProgram,
   sceneAsks,
   type FrameId,
@@ -72,6 +73,7 @@ import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
+import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
 import { inWindowsApp } from '../startHost.ts';
@@ -396,6 +398,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
     scene: state.showing?.scene ?? null,
     playing: state.playing,
   });
+
+  const hasKeys = useMemo(() => filmHasKeys(production), [production]);
 
   // The scene has come to wait for its viewer; and for Learn's fifth film, they've clicked it.
   // Paused, a click does nothing in the film, so it isn't an answer.
@@ -755,14 +759,28 @@ export function ScreeningTab(props: ScreeningTabProps) {
             void slot.get()?.seek(t);
           }}
           player={<div ref={canvasRef} className="sr-canvas" />}
-          {...(state.question
+          {...(state.question || hasKeys
             ? {
                 below: (
-                  <QuestionBox
-                    key={state.question.id}
-                    {...state.question}
-                    onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
-                  />
+                  <>
+                    {state.question && (
+                      <QuestionBox
+                        key={state.question.id}
+                        {...state.question}
+                        onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
+                      />
+                    )}
+                    <SceneKeyButtons
+                      host={canvasRef}
+                      production={production}
+                      // Before Play, the first scene's, so the page doesn't move as it starts.
+                      scene={
+                        state.showing?.scene ?? production.manifest.runningOrder[0]?.scene ?? null
+                      }
+                      playing={state.playing}
+                      away={state.question !== null}
+                    />
+                  </>
                 ),
               }
             : {})}

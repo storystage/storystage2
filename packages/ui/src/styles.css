@@ -815,6 +815,115 @@
   margin-top: 10px;
 }
 
+/* Buttons for a scene's keys, under the picture (spec 22 section 5.1). */
+.ss-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ss-text);
+}
+/* The Show buttons button's height, in a scene without keys and before one is known. */
+.ss-keys-room {
+  min-height: 44px;
+}
+.ss-keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+/* The switch and Hide buttons, side by side where there's room. */
+.ss-keys-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+/* A cross, each arrow in its own place whichever of them the scene has. */
+.ss-keys-arrows {
+  display: grid;
+  flex: none;
+  grid-template: repeat(2, 56px) / repeat(3, 56px);
+  gap: 6px;
+}
+.ss-key[data-place='up'] {
+  grid-area: 1 / 2;
+}
+.ss-key[data-place='left'] {
+  grid-area: 2 / 1;
+}
+.ss-key[data-place='down'] {
+  grid-area: 2 / 2;
+}
+.ss-key[data-place='right'] {
+  grid-area: 2 / 3;
+}
+/* Up to ten, in rows of five where there's room for them. */
+.ss-keys-others {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 312px;
+  margin-inline-start: auto;
+}
+.ss-key {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--ss-text);
+  background: var(--ss-panel-3);
+  box-shadow: inset 0 0 0 2px var(--ss-line-2);
+  font: inherit;
+  font-size: calc(17px * var(--ss-text-size, 1));
+  font-weight: 700;
+  cursor: pointer;
+  /* Held with a finger: the page doesn't scroll, nothing is selected, and no menu opens. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ss-key[data-place] {
+  padding: 0;
+}
+.ss-key:active:not([aria-disabled]),
+.ss-key[data-on] {
+  color: var(--ss-stage-0);
+  background: var(--ss-text);
+}
+/* Kept on: a square too, so it isn't said by colour alone. */
+.ss-key[data-on]::after {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--ss-stage-0);
+  content: '';
+}
+.ss-key[aria-disabled] {
+  color: var(--ss-unavailable-text);
+  background: var(--ss-unavailable-bg);
+  cursor: default;
+}
+.ss-key:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--ss-surface),
+    0 0 0 5px var(--ss-focus);
+}
+
 /* Move things (spec 23, section 4): the button, and its strip under the picture. */
 .ss-move {
   display: grid;
