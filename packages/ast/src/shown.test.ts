@@ -1,7 +1,7 @@
 /** A variable the viewer sees (`docs/spec/22-games-and-rides.md`, section 2.1). */
 import { describe, expect, it } from 'vitest';
 import { applyEdit, applyStep, defaultLabel, EditRefused, type EditOperation } from './edits.ts';
-import type { NodeId } from './ids.ts';
+import { nodeId, type NodeId } from './ids.ts';
 import { markAll, withoutShown } from './mark.ts';
 import type { FieldDecl, Program } from './nodes.ts';
 import { serializeProgram } from './serialize.ts';
@@ -77,6 +77,24 @@ describe('a variable the viewer sees', () => {
     expect(withoutShown(start)).toBe(start);
     const on = applyStep(start, [show(filmIds.coins, 'Coins'), show(filmIds.name, 'Word')]);
     expect(withoutShown(on.program)).toEqual(start);
+    // Showing one that's worked out can change when that happens, so it still counts.
+    const scene = applyEdit(sampleProgram(), show(ids.score, 'Points')).program;
+    expect(withoutShown(scene)).toEqual(sampleProgram());
+    const workedOut: Program = {
+      ...scene,
+      types: scene.types.map((t) => ({
+        ...t,
+        fields: t.fields.map((f) =>
+          f.shown === undefined
+            ? f
+            : {
+                ...f,
+                initial: { id: nodeId('workd0'), kind: 'random', from: null, to: null } as never,
+              },
+        ),
+      })),
+    };
+    expect(withoutShown(workedOut)).toBe(workedOut);
   });
 
   it('says what it does', () => {
