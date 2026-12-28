@@ -365,13 +365,17 @@ function MakingVoices({ left }: { readonly left: number }) {
 /** The note for a scene that's waiting, by what it listens for (D's words, 25 and 28 Dec 2026). */
 function waitingFor(p: Production, scene: SceneId): string {
   const { clicks, keys, moves, clickFirst } = viewerActs(p.program, p, scene);
-  if (moves && !clicks && !keys) return words.t('roughCut.waiting.moves');
-  const note = !keys
-    ? words.t('roughCut.waiting.clicks')
-    : clicks
-      ? words.t(clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both')
-      : words.t(clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys');
-  return moves ? `${note} ${words.t('roughCut.waiting.alsoMoves')}` : note;
+  const first = keys && clickFirst;
+  if (moves) {
+    if (!keys) return words.t(clicks ? 'roughCut.waiting.movesClicks' : 'roughCut.waiting.moves');
+    if (clicks)
+      return words.t(first ? 'roughCut.waiting.movesBothClickFirst' : 'roughCut.waiting.movesBoth');
+    return words.t(first ? 'roughCut.waiting.movesKeysClickFirst' : 'roughCut.waiting.movesKeys');
+  }
+  if (!keys) return words.t('roughCut.waiting.clicks');
+  return clicks
+    ? words.t(first ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both')
+    : words.t(first ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys');
 }
 
 /** "red fox", "fox and penguin", "fox, owl and penguin". */

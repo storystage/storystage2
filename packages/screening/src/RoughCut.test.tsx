@@ -160,7 +160,8 @@ describe('RoughCut', () => {
     expect(screen.queryByText(/waiting for the viewer/)).toBeNull();
     // Space and Enter press Pause unless the picture has been clicked, so those say to (D).
     const both = 'Click or tap something in the picture';
-    const drag = 'drag it, or use Move things under the picture.';
+    const drag = 'Drag something in the picture';
+    const all = 'Click, tap or drag something in the picture';
     for (const [events, key, note] of [
       [['clickOnObject'], null, `${both}.`],
       [['numberKeyPress'], null, 'Press a key.'],
@@ -168,14 +169,24 @@ describe('RoughCut', () => {
       [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
       [['keyPress'], 'space', 'Click the picture first, then press a key.'],
       [['clickOnScreen', 'keyPress'], 'enter', `${both}. To use a key, click the picture first.`],
-      [['letViewerMove'], null, `Move something in the picture: ${drag}`],
-      [['letViewerMove', 'droppedOn'], null, `Move something in the picture: ${drag}`],
-      [['clickOnObject', 'letViewerMove'], null, `${both}. You can also move something: ${drag}`],
-      [['letViewerMove', 'keyPress'], 'g', `Press a key. You can also move something: ${drag}`],
+      [['letViewerMove'], null, `${drag}, or use Move things.`],
+      [['letViewerMove', 'droppedOn'], null, `${drag}, or use Move things.`],
+      [['clickOnObject', 'letViewerMove'], null, `${all}, or use Move things.`],
+      [['letViewerMove', 'keyPress'], 'g', `${drag}, use Move things, or press a key.`],
+      [
+        ['letViewerMove', 'keyPress'],
+        'space',
+        `${drag}, or use Move things. To use a key, click the picture first.`,
+      ],
+      [
+        ['clickOnScreen', 'letViewerMove', 'keyPress'],
+        'enter',
+        `${all}, or use Move things. To use a key, click the picture first.`,
+      ],
       [
         ['clickOnScreen', 'keyPress', 'letViewerMove'],
         null,
-        `${both}, or press a key. You can also move something: ${drag}`,
+        `${all}, use Move things, or press a key.`,
       ],
     ] as const) {
       cleanup();
