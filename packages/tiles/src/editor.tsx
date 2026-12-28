@@ -31,6 +31,7 @@ import {
   changeFor,
   copyProblem,
   describer,
+  inEventAlone,
   emptySlots,
   namesAt,
   newAssign,
@@ -520,6 +521,7 @@ export class TileEditor implements CodeEditor {
     const where = whereIs(program, node);
     if (!where || this.method === null) return false;
     const stops = placesIn(program, this.method);
+    if (stops.length === 0) return false;
     const here = placeKey(place(where.parent, where.slot, where.index));
     const at = stops.find((p) => placeKey(p) === here) ?? null;
     this.moving = { node, at, stops };
@@ -648,6 +650,8 @@ export class TileEditor implements CodeEditor {
   private insertControl(kind: BarKind): void {
     const program = this.host!.program();
     if (this.method === null) return;
+    // Said before a question is asked for a tile that couldn't go in (spec 23, section 3).
+    if (inEventAlone(program, this.method)) return this.say(word('drop.eventAlone'));
     const at = insertionPlace(program, this.method, this.focusKey);
     if (asksFirst(kind)) return this.askFirst(kind, at);
     this.begin(newControl(kind, idMinter(program)), at);
@@ -781,6 +785,9 @@ export class TileEditor implements CodeEditor {
           // A question dropped where it can't go goes back, and says why (the owner's choice of
           // 30 Nov): before, nothing on screen did, and it looked broken.
           this.say(word(fits && fits.size > 0 ? 'drop.questionHere' : 'drop.questionNowhere'));
+        } else if (drop && node && this.method && inEventAlone(this.host!.program(), this.method)) {
+          // There's no place for it to be over, so nothing on screen would say why it went back.
+          this.say(word('drop.eventAlone'));
         } else this.render();
       },
     };
