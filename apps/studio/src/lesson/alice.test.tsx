@@ -402,7 +402,7 @@ describe('Open an Alice world (spec 19)', () => {
   it('says why a file isn’t an Alice world, in S6’s words, and stays on the film', async () => {
     await inStudio(aliceWorker());
     await pick('notes.a3p', 'not a zip');
-    expect(await screen.findByText("This isn't a file StoryStage can open.")).toBeTruthy();
+    expect(await screen.findByText('This isn’t a file StoryStage can open.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
   });

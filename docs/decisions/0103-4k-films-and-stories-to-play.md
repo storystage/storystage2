@@ -1,12 +1,13 @@
 # 0103 4K films from the Windows app, and stories to play made easier to find, in this release; an 8K trial and a web page pack on the roadmap
 
-- **Status:** settled
+- **Status:** settled. Changed on 27 Dec 2026 ([0105](0105-release-plan-of-27-december.md)): games (point 5) and films of up to 15 minutes (point 7) come in the bigger release after the first update, the 8K trial in 1.1 and the web page pack in 1.2
 - **Decided:** 25 Dec 2026, by the owner
 - **Source:** the owner's answers in the S1 session to slide 22 of the Master deck ("Linear or interactive: how each production reaches its audience"), and to S1's card on interactive stories
 
 ## Decision
 
 1. **Films can be exported in 4K (3840 × 2160) in this release, from the Windows app only** (11.10). The browser version, the iPad and the Chromebook keep 720p and 1080p. 720p stays the default.
+   - **Added on 27 December 2026** (the owner): a Mac app may offer 4K too, if possible, on Apple silicon with macOS 26 or later ([0106](0106-mac-app.md)).
 2. **A trial of 8K goes on the roadmap** (workplan section 6b). It comes before any promise of 8K.
 3. **A web page pack goes on the roadmap:** a folder that a school puts on its own website, so an interactive production opens in any browser. It could also offer VR in a headset.
 4. **Stories to play are made easier to find in this release** (10.13, 16.12). Choose-your-path stories and click-and-find mysteries already work, but the app hardly says so:

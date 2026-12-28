@@ -26,6 +26,7 @@ import type {
   Vec3,
   Watch,
 } from '@storystage/story-api';
+import type { Overlap } from './rods.ts';
 
 export interface Speech {
   readonly text: string;
@@ -95,6 +96,13 @@ export interface Movable {
    */
   readonly badge: { readonly x: number; readonly y: number } | null;
   readonly held: boolean;
+  /** Whether it's held by a drag on the picture, rather than by the calls below. */
+  readonly dragged: boolean;
+  /**
+   * Whether something is in front of its middle, by their boxes, so whoever is dragging it can't
+   * see it. Only ever true of what's being dragged: it isn't worked out for anything else.
+   */
+  readonly outOfSight: boolean;
 }
 
 /** Where something is, for the sentence a screen reader hears ("... is to the left of ..."). */
@@ -138,6 +146,13 @@ export interface ViewerMoves {
    * but not the camera, a light, what's hidden or what rides on it. Throws `unknown_object`.
    */
   neighbours(object: ObjectId): readonly ObjectId[];
+
+  /**
+   * Listens to what the mouse is over that can be moved, or null: only when that changes, by the
+   * rule a drag uses, and never for a finger. What's being dragged counts as under the mouse.
+   * Returns a function that stops listening.
+   */
+  onHover(listener: (object: ObjectId | null) => void): () => void;
 
   /** What's held, if anything. */
   held(): ObjectId | null;
@@ -234,6 +249,16 @@ export interface Stage {
 
   /** Answers a question at `query.at`, without moving the scene from its last `seek`. */
   answer(query: StageQuery): StageQueryResult;
+
+  /**
+   * How far two characters are in each other after the last `seek`, by the head, neck and trunk of
+   * each: a hand held, or an arm round somebody, doesn't count. Null if they aren't, if either has
+   * no joints of its own to go by, such as a prop or a stand-in, or if either has faded out, as
+   * nobody can see it. For the automatic check's
+   * note; the scene isn't changed, and no program can ask it. Working out a model's shape is left
+   * until the first time it's asked for, so ask only about two that are touching.
+   */
+  overlap(a: ObjectId, b: ObjectId): Overlap | null;
 
   /** Listens for clicks, keys, collisions and proximity. Returns a function that stops listening. */
   onEvent(listener: (event: StageEvent) => void): () => void;

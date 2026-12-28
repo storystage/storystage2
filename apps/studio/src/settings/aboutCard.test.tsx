@@ -4,6 +4,7 @@ import type { OpenLink } from '@storystage/host';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { BROWSER_VERSION } from '../browserVersion.ts';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
 import { AboutCard } from './AboutCard.tsx';
 
@@ -81,7 +82,9 @@ describe('AboutCard', () => {
   });
 
   it('says it’s the browser version when there is no installed version', () => {
-    expect(within(open(CREDITS, null)).getByText('The browser version')).toBeTruthy();
+    expect(
+      within(open(CREDITS, null)).getByText(`The browser version, ${BROWSER_VERSION}`),
+    ).toBeTruthy();
   });
 
   it('links to the privacy notice, opening outside StoryStage (store review, #993)', () => {

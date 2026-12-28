@@ -25,12 +25,13 @@ import {
   FIELD_LIMITS,
   fieldOf,
   nudgeObject,
-  removeMarker,
   withField,
   withMarker,
   withObjectTransform,
   type SetupField,
 } from './setup.ts';
+import { MarkerButtons } from './MarkerButtons.tsx';
+import { removeMarker } from './markers.ts';
 import { refusalWords } from './refusals.ts';
 import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
 import { LightPanel } from './LightPanel.tsx';
@@ -236,13 +237,7 @@ export function ObjectsPanel({
   const remove = (e: Entry) => {
     const name = e.name;
     const label = words.t('production.objects.removeStep', { name });
-    if (!e.object) {
-      studio.commit(label, removeMarker(studio.production, scene, name));
-      setRefusal(null);
-      onChoose(null);
-      return;
-    }
-    const result = removeObject(p, scene, name, label);
+    const result = (e.object ? removeObject : removeMarker)(p, scene, name, label);
     if (!result.ok) return setRefusal({ name, refusal: result.refusal });
     const done = studio.step(result.step);
     if (!done.ok) return setRefusal({ name, refusal: { code: 'refused', reason: done.reason } });
@@ -352,6 +347,19 @@ export function ObjectsPanel({
               }
               isDisabled={readOnly}
               onChoose={(id) => entry.object && paint(entry.object, id)}
+            />
+          )}
+          {!readOnly && !entry.object && (
+            <MarkerButtons
+              studio={studio}
+              scene={scene}
+              name={entry.name}
+              transform={entry.transform}
+              onRenamed={(name) => {
+                setRefusal(null);
+                onChoose(`${MARKER_KEY}${name}`);
+              }}
+              onAnnounce={onAnnounce}
             />
           )}
           {!readOnly && (

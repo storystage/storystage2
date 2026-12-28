@@ -24,5 +24,8 @@
     "@storystage/backstage-import": "workspace:*",
     "@storystage/production": "workspace:*",
     "@storystage/story-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@storystage/runtime": "workspace:*"
   }
 }

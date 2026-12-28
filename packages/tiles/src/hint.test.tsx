@@ -160,7 +160,8 @@ describe('the drop hint (decision 0077, Learn’s "Show me where")', () => {
       act(() => editor.dropHint(hint));
       expect(scroll).toHaveBeenCalledTimes(1);
       expect(scroll.mock.contexts[0]).toBe(shown()?.querySelector('.tl-drop-label'));
-      expect(scroll.mock.calls[0]![0]).toMatchObject({ block: 'nearest' });
+      // At once, not smoothly: the page mustn’t still be sliding as the learner presses a tile.
+      expect(scroll.mock.calls[0]![0]).toEqual({ block: 'nearest' });
       // The same hint, redrawn after a change: not scrolled to again.
       act(() => editor.focus(IDS.say));
       act(() => editor.dropHint(hint));

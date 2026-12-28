@@ -50,6 +50,21 @@ export const aimedAt = (turns: number, tilt: number): Quat => {
   return after(rotationOf(turns), { x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) });
 };
 
+/**
+ * A marker's place put on the ground (WP7.21): straight down to height 0 and level, still facing
+ * the same way. One that faces straight up or down has no way to face, so it keeps its turn.
+ */
+export function onTheGround(t: Transform): Transform {
+  const { x, y, z, w } = t.rotation;
+  // The way it faces is its +Z, seen from above.
+  const [east, north] = [2 * (x * z + w * y), 1 - 2 * (x * x + y * y)];
+  const turns =
+    Math.hypot(east, north) < 1e-6
+      ? turnOf(t.rotation)
+      : Math.round((Math.atan2(east, north) / (2 * Math.PI)) * 1e6) / 1e6;
+  return { ...t, position: { ...t.position, y: 0 }, rotation: rotationOf(turns) };
+}
+
 /** How far up a new light goes, in metres, and how far down a new spotlight points, in degrees. */
 export const LIGHT_UP = 2;
 export const SPOT_TILT = 45;

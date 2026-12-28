@@ -45,6 +45,44 @@ async function opened(canAdd = true) {
   return { onUse, user, show, list: screen.getByRole('grid', { name: 'Props' }) };
 }
 
+describe('the picture of a model the class imported', () => {
+  const row = () => screen.getByRole('row', { name: 'Teapot' });
+  const railOf = (readThumbnail: (id: BackstageItem['id']) => Promise<string | null>) => (
+    <ThemeRoot theme="dark">
+      <BackstageRail
+        film={{}}
+        catalogue={[TEAPOT]}
+        thumbnail={() => null}
+        readThumbnail={readThumbnail}
+        onUse={() => {}}
+        canAdd
+      />
+    </ThemeRoot>
+  );
+
+  it('is read as its card is shown, and an icon stands in until then', async () => {
+    let arrive: (url: string | null) => void = () => {};
+    const read = vi.fn(() => new Promise<string | null>((resolve) => (arrive = resolve)));
+    render(railOf(read));
+    expect(read).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Props' }));
+    expect(read.mock.calls).toEqual([[TEAPOT.id]]);
+    expect(row().querySelector('img')).toBeNull();
+    arrive('blob:teapot');
+    await waitFor(() =>
+      expect(row().querySelector('img')?.getAttribute('src')).toBe('blob:teapot'),
+    );
+  });
+
+  it('stays an icon if it can’t be read', async () => {
+    render(railOf(async () => null));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Props' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(row().querySelector('img')).toBeNull();
+    expect(row().querySelector('.pr-backstage-thumb svg')).not.toBeNull();
+  });
+});
+
 describe('a model’s looks (0096)', () => {
   it('shows each model once, and Looks only where there’s a choice', async () => {
     const { list } = await opened();

@@ -12,7 +12,8 @@
 import type { Transform, Vec3 } from '@storystage/story-api';
 import { FAR, boxPoints, toView, type Pose, type Ray } from './editing.ts';
 import type { Box } from './hull.ts';
-import { add, axisTurns, dot, mul, rotate, scale, sub, v } from './math.ts';
+import { slideFrom, slideTo } from './slide.ts';
+import { add, axisTurns, dot, length, mul, rotate, scale, sub, v } from './math.ts';
 
 export type Handle = 'move' | 'turn' | 'resize';
 
@@ -210,17 +211,22 @@ function onLevel(ray: Ray, height: number): Vec3 | null {
 
 /**
  * Moves along the ground, level with `grab`, where the object was taken hold of: by how far the
- * pointer's line of sight has gone on that level, from `from` to `to`.
+ * pointer's line of sight has gone on that level, from `from` to `to`. It's the viewer's own slide
+ * (`slide.ts`), so something level with the camera moves too. `forward` is the way the view looks,
+ * level, and `foot` the height of its lowest part. Null past what's drawn.
  */
 export function moveAlongGround(
   start: Transform,
   grab: Vec3,
   from: Ray,
   to: Ray,
+  forward: Vec3,
+  foot = grab.y,
 ): Transform | null {
-  const a = onLevel(from, grab.y);
-  const b = onLevel(to, grab.y);
-  if (!a || !b) return null;
+  const slide = slideFrom(from, grab, forward, foot);
+  const a = slideTo(slide, from, grab.y);
+  const b = slideTo(slide, to, grab.y);
+  if (length(sub(b, to.origin)) > FAR) return null;
   return {
     ...start,
     position: v(start.position.x + b.x - a.x, start.position.y, start.position.z + b.z - a.z),

@@ -1,10 +1,11 @@
-import { IDENTITY, type LightLook } from '@storystage/story-api';
+import { IDENTITY, type LightLook, type Quat } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
   aimedAt,
   asNewLight,
   changedLight,
   lightShown,
+  onTheGround,
   rotationOf,
   tiltOf,
   turnOf,
@@ -50,6 +51,40 @@ describe('a new light', () => {
     expect(spot.position.y).toBe(2);
     near(tiltOf(spot.rotation), 45);
     near(turnOf(spot.rotation) % 1, 0);
+  });
+});
+
+describe('a marker put on the ground (WP7.21)', () => {
+  const at = (rotation: Quat) => ({
+    position: { x: 1, y: 1.6, z: -5 },
+    rotation,
+    scale: { x: 1, y: 1, z: 1 },
+  });
+
+  it('goes straight down and level, still facing the same way', () => {
+    for (const turn of [0, 0.125, 0.3, 0.5, 0.875])
+      for (const tilt of [-90, -60, -20, 0, 20, 60, 90]) {
+        const down = onTheGround(at(aimedAt(turn, tilt)));
+        expect(down.position).toEqual({ x: 1, y: 0, z: -5 });
+        expect([down.rotation.x, down.rotation.z]).toEqual([0, 0]);
+        near(turnOf(down.rotation), turn);
+      }
+  });
+
+  it('takes out a lean to one side, as an Alice world’s marker may have', () => {
+    // Turned an eighth, tipped 30 degrees down, then leaning 40 degrees about the way it faces.
+    const lean = (40 * Math.PI) / 360;
+    const { x, y, z, w } = aimedAt(0.125, 30);
+    const [s, c] = [Math.sin(lean), Math.cos(lean)];
+    const leaning = { x: x * c + y * s, y: y * c - x * s, z: w * s + z * c, w: w * c - z * s };
+    const { rotation } = onTheGround(at(leaning));
+    expect([rotation.x, rotation.z]).toEqual([0, 0]);
+    near(turnOf(rotation), 0.125);
+  });
+
+  it('changes nothing done twice', () => {
+    const once = onTheGround(at(aimedAt(0.3, 20)));
+    expect(onTheGround(once)).toEqual(once);
   });
 });
 

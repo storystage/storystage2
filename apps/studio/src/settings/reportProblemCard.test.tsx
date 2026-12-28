@@ -7,6 +7,7 @@ import { STORY_LIBRARY } from '@storystage/story-api';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { BROWSER_VERSION } from '../browserVersion.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import { ReportProblemCard } from './ReportProblemCard.tsx';
 
@@ -48,7 +49,7 @@ describe('Settings › Report a problem', () => {
     });
     const text = screen.getByLabelText('Problem report').textContent ?? '';
     expect(text).toMatch(/^StoryStage problem report, made 2026-11-14T20:00:00.000Z/);
-    expect(text).toContain('StoryStage: the browser version');
+    expect(text).toContain(`StoryStage: the browser version, ${BROWSER_VERSION}`);
     expect(text).toContain('SELFTEST PASS');
     expect(text).toContain('prompter.level: off');
     expect(screen.getByRole('status').textContent).toBe(

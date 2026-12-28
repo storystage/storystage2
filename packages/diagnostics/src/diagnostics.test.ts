@@ -226,6 +226,7 @@ describe('the problem report', () => {
     const text = problemReport({
       when: '2026-11-14T20:00:00.000Z',
       version: null,
+      browserVersion: '0.1.3',
       build: 'abc1234',
       environment,
       policy: BROWSER_POLICY,
@@ -234,7 +235,7 @@ describe('the problem report', () => {
     });
     expect(text).toMatch(/^StoryStage problem report, made 2026-11-14T20:00:00.000Z\n/);
     for (const line of [
-      'StoryStage: the browser version',
+      'StoryStage: the browser version, 0.1.3',
       'Build: abc1234',
       'Can make an MP4 here: yes',
       'Cross-origin isolated (needed for speech): no',
@@ -251,6 +252,7 @@ describe('the problem report', () => {
       problemReport({
         when: '2026-12-26T10:00:00.000Z',
         version: '1.0.0',
+        browserVersion: '0.1.3',
         environment,
         policy: { ...BROWSER_POLICY, update: { channel: 'stable', pin: null, automatic } },
         selftest: null,
@@ -269,6 +271,7 @@ describe('the problem report', () => {
     const text = problemReport({
       when: '2026-11-14T20:00:00.000Z',
       version: '2.0.0',
+      browserVersion: '0.1.3',
       environment,
       policy: { ...BROWSER_POLICY, diagnostic: `line 3: ${KEY} isn't a setting` },
       selftest: 'Sam’s film opened differently',
@@ -284,6 +287,7 @@ describe('the problem report', () => {
     const base = {
       when: '2026-11-14T20:00:00.000Z',
       version: null,
+      browserVersion: '0.1.3',
       environment,
       policy: BROWSER_POLICY,
     };
@@ -299,6 +303,7 @@ describe('the problem report', () => {
     const base = {
       when: '2026-11-14T20:00:00.000Z',
       version: null,
+      browserVersion: '0.1.3',
       policy: BROWSER_POLICY,
       selftest: null,
       problems: [],

@@ -1,7 +1,7 @@
 import { applyEdits } from '@storystage/ast';
 import type { NodeId } from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TileEditor } from './editor.tsx';
@@ -100,14 +100,21 @@ describe('the object a tile’s block is on', () => {
       fireEvent.pointerDown(cat, { button: 0, clientX: 10, clientY: 10 });
       fireEvent.pointerMove(window, { clientX: 60, clientY: 40 });
       fireEvent.pointerMove(window, { clientX: 10, clientY: 10 });
-      fireEvent.pointerUp(window);
+      const up = createEvent.pointerUp(window);
+      fireEvent(window, up);
+      return up.timeStamp;
     };
-    drag();
-    fireEvent.click(cat);
+    // Each click has a time of its own, so a slow computer can't make the drag's look like the next.
+    const clickAt = (timeStamp: number) => {
+      const click = createEvent.click(cat);
+      Object.defineProperty(click, 'timeStamp', { value: timeStamp });
+      fireEvent(cat, click);
+    };
+    const dropped = drag();
+    clickAt(dropped + 1);
     expect(screen.queryByRole('menu')).toBeNull();
     // The next click, which isn't the drag's, opens it.
-    await act(() => new Promise((done) => setTimeout(done, 60)));
-    fireEvent.click(cat);
+    clickAt(dropped + 60);
     expect(await screen.findByRole('menu', { name: 'who or what does it' })).toBeTruthy();
   });
 

@@ -22,7 +22,7 @@ import {
   type Value,
 } from '@storystage/starters/build';
 import { DETAILS, findEntry, type LightChange, type Transform } from '@storystage/story-api';
-import type { CatalogueItem } from './catalogue.ts';
+import { PLAIN, type CatalogueItem } from './catalogue.ts';
 import type { SceneCode, StagedObject, VariableSpec } from './film.ts';
 import {
   ROOM_SIZE,
@@ -534,7 +534,8 @@ export class Shot {
   }
   /**
    * Bends joints, in degrees from where they are: `forward` (minus: backward), `right` (a tilt to
-   * its right; minus: left), `turn` (to its left; minus: right).
+   * its right; minus: left), `turn` (to its left; minus: right). It's the top of the part that goes
+   * that way, so a leg bent `forward` swings back.
    */
   pose(
     who: string,
@@ -545,27 +546,27 @@ export class Shot {
     this.m.bent.add(t.name);
     this.rich.acting.add(t.name);
     const d = { duration: seconds };
-    const way = t.item.backToFront ? -1 : 1;
-    const part = (
-      joint: string,
-      block: string,
-      [plus, minus]: [string, string],
-      degrees?: number,
-    ): Code[] =>
-      degrees
-        ? [this.jointDo(t.name, joint, block, [degrees > 0 ? plus : minus, turns(degrees)], d)]
-        : [];
+    const part = (joint: string, word: number, degrees = 0): Code[] => {
+      if (degrees === 0) return [];
+      const [block, plus, minus] = WORDS[Math.abs(word)]!;
+      const way = degrees * word > 0 ? plus : minus;
+      return [this.jointDo(t.name, joint, block, [way, turns(degrees)], d)];
+    };
     return together(
-      ...Object.entries(joints).flatMap(([j, a]) => [
-        ...part(j, 'turn', ['forward', 'backward'], way * (a.forward ?? 0)),
-        ...part(j, 'turn', ['left', 'right'], a.turn),
-        ...part(j, 'roll', ['right', 'left'], way * (a.right ?? 0)),
-      ]),
+      ...Object.entries(joints).flatMap(([j, a]) => {
+        // Each maker's joints turn their own way (`bending.ts`).
+        const [forward, right, left] = t.item.words?.[j] ?? PLAIN;
+        return [
+          ...part(j, forward, a.forward),
+          ...part(j, left, a.turn),
+          ...part(j, right, a.right),
+        ];
+      }),
     );
   }
   /**
    * Lifts a person's arms, in degrees from hanging: `out` to the side (90 is level, 160 is up) or
-   * `ahead`. Both arms, or `only` one. An arm hangs, so its joint's own words turn it the other way.
+   * `ahead`. Both arms, or `only` one. An arm hangs, so its hand goes the other way from its top.
    */
   arms(
     who: string,
@@ -578,7 +579,7 @@ export class Shot {
       if (lift.only && lift.only !== side) continue;
       joints[`${side}UpperArm`] = {
         ...(out ? { right: side === 'left' ? out : -out } : {}),
-        ...(ahead ? { forward: ahead } : {}),
+        ...(ahead ? { forward: -ahead } : {}),
       };
     }
     return this.pose(who, joints, seconds);
@@ -813,6 +814,12 @@ export class Shot {
   }
 }
 
+/** A joint's blocks, by the numbers in `bending.ts`: the block, its word, and the opposite one. */
+const WORDS: Readonly<Record<number, readonly [string, string, string]>> = {
+  1: ['turn', 'forward', 'backward'],
+  2: ['turn', 'left', 'right'],
+  3: ['roll', 'right', 'left'],
+};
 const share = (what: string, n: number | undefined) => {
   if (n !== undefined && !(n >= 0 && n <= 1)) throw new Error(`${what} goes from 0 to 1.`);
 };

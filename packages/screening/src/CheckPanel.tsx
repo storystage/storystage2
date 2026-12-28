@@ -1,10 +1,11 @@
 /**
  * **Check the whole film** in the Screening room (spec 08 section 9.1, WP11c): under Compare, a
  * button that runs the automatic check over every scene, its progress, and every current flag in
- * plain words, each of which the learner can keep. The words are drawn as plain text: in a file
+ * plain words, each of which the learner can keep. Two characters in each other are listed too:
+ * only a note, so there's nothing to keep (the owner, 27 Dec 2026). The words are drawn as plain text: in a file
  * edited by hand they could say anything (section 9.6).
  */
-import { checkState } from '@storystage/check';
+import { checkState, isOverlap } from '@storystage/check';
 import type { FrameId, Production } from '@storystage/production';
 import { Button } from '@storystage/ui';
 import { framesInOrder } from './Compare.tsx';
@@ -18,9 +19,11 @@ export interface FilmFlag {
   readonly id: string;
   readonly words: string;
   readonly kept: boolean;
+  /** Only a note: it doesn't hold the frame back. */
+  readonly note?: true;
 }
 
-/** Every current flag in running order, and how many frames have no current result. */
+/** Every current flag and overlap in running order, and how many frames have no current result. */
 export function filmFlags(production: Production): {
   readonly flags: readonly FilmFlag[];
   readonly unchecked: number;
@@ -36,13 +39,14 @@ export function filmFlags(production: Production): {
     const scene = production.manifest.runningOrder.findIndex((r) => r.scene === frame.scene) + 1;
     const kept = new Set(frame.check.kept);
     for (const item of frame.check.items)
-      if (item.outcome === 'flag')
+      if (item.outcome === 'flag' || isOverlap(item))
         flags.push({
           frame: frame.id,
           frameNumber: `${scene}.${frame.order + 1}`,
           id: item.id,
           words: item.words,
-          kept: kept.has(item.id),
+          kept: item.outcome === 'flag' && kept.has(item.id),
+          ...(item.outcome === 'note' ? { note: true as const } : {}),
         });
   }
   return { flags, unchecked };
@@ -97,7 +101,7 @@ export function CheckPanel(props: CheckPanelProps) {
           {flags.map((f) => (
             <li key={`${f.frame}/${f.id}`} data-kept={f.kept || undefined}>
               <span>{words.t('check.flag', { frame: f.frameNumber, words: f.words })}</span>
-              {!props.readOnly && (
+              {!props.readOnly && !f.note && (
                 <Button
                   variant="quiet"
                   aria-label={words.t(f.kept ? 'check.keptLabel' : 'check.keepLabel', {
@@ -112,8 +116,10 @@ export function CheckPanel(props: CheckPanelProps) {
           ))}
         </ul>
       )}
-      {!running && frames > 0 && unchecked === 0 && flags.length === 0 && (
-        <p className="sr-side-note">{words.t('check.allGood')}</p>
+      {!running && frames > 0 && unchecked === 0 && flags.every((f) => f.note) && (
+        <p className="sr-side-note">
+          {words.t(flags.length > 0 ? 'check.goodWithNotes' : 'check.allGood')}
+        </p>
       )}
     </section>
   );

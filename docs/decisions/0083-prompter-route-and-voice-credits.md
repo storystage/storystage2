@@ -23,7 +23,7 @@
 - **WP24.3:**
   - It stays open until B is decided after 1.11.
   - **If B goes ahead:** it is built as the spike's section 6 says, for laptops as the teacher's device.
-  - **Otherwise:** the classroom relay stays on the roadmap for release 1.1.
+  - **Otherwise:** the classroom relay stays on the roadmap for release 1.1 (still so in [0105](0105-release-plan-of-27-december.md)).
 - **Credits:**
   - S7 adds the two lines to `@storystage/export`'s credits (`VOICE_TRAINING_CREDITS`, `VOICES_CREDITS`), and S2 reviews them.
   - `NOTICE` names each recording's source, creators and licence.

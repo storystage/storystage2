@@ -93,6 +93,77 @@ describe('an add is all or nothing', () => {
   });
 });
 
+describe('reading a class’s models one by one', () => {
+  /** Two windows on the same class, with every read of the store counted. */
+  const setUp = async (models: number) => {
+    const store = memoryStore();
+    const counted = { reads: 0 };
+    const counting: FileStore = {
+      ...store,
+      read: (path) => {
+        counted.reads += 1;
+        return store.read(path);
+      },
+    };
+    const backstage = storedClassFolders(counting).backstage();
+    for (let n = 0; n < models; n += 1) {
+      await backstage.add('class', `m${n}`, record, [
+        { path: 't.webp', bytes: new Uint8Array([n]) },
+      ]);
+    }
+    counted.reads = 0;
+    const picture = async (id: string) => [...(await backstage.read(id, 't.webp'))];
+    return { backstage, other: storedClassFolders(counting).backstage(), store, counted, picture };
+  };
+
+  it('lists the class once, not once for each', async () => {
+    const { counted, picture } = await setUp(50);
+    for (let n = 0; n < 50; n += 1) expect(await picture(`m${n}`)).toEqual([n]);
+    // One listing, then each item's own record and its picture.
+    expect(counted.reads).toBeLessThanOrEqual(150);
+  });
+
+  it('sees what another window does to a model it has read', async () => {
+    const { backstage, other, picture } = await setUp(3);
+    expect(await picture('m1')).toEqual([1]);
+    await other.remove('m1');
+    await expect(picture('m1')).rejects.toMatchObject({ code: 'not_found' });
+    await other.restore('m1');
+    expect(await picture('m1')).toEqual([1]);
+    await other.remove('m1');
+    await backstage.restore('m1');
+    expect(await picture('m1')).toEqual([1]);
+    await backstage.remove('m1');
+    await other.emptyBin();
+    await expect(picture('m1')).rejects.toMatchObject({ code: 'not_found' });
+    await expect(backstage.restore('m1')).rejects.toMatchObject({ code: 'not_found' });
+    expect(await picture('m2')).toEqual([2]);
+  });
+
+  it('keeps to the first of two folders with one id, as two windows adding at once can leave', async () => {
+    const { store, picture } = await setUp(1);
+    const names = [...store.files.keys()].filter((name) => name.startsWith('backstage/items/'));
+    for (const name of names) {
+      const [area, items, , file] = name.split('/');
+      const bytes = file === 'item.json' ? store.files.get(name)! : new Uint8Array([9]);
+      await store.write([area!, items!, 'model-zzz', file!], bytes);
+    }
+    const [first] = await picture('m0');
+    expect([await picture('m0'), await picture('m0')]).toEqual([[first], [first]]);
+  });
+
+  it('says a model is gone when its record can’t be read any more', async () => {
+    const { store, picture } = await setUp(2);
+    expect(await picture('m0')).toEqual([0]);
+    const path = [...store.files.keys()].find(
+      (name) => name.endsWith('/item.json') && name.startsWith('backstage/items/'),
+    )!;
+    await store.write(path.split('/'), new TextEncoder().encode('{'));
+    const read = await Promise.allSettled([picture('m0'), picture('m1')]);
+    expect(read.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+  });
+});
+
 describe('model paths', () => {
   it.each(['model.glb', 'models/robot/model.glb', 'sketches/front.svg', 'Robot (2).glb'])(
     'allows %j',

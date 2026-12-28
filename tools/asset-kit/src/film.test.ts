@@ -366,6 +366,21 @@ describe('the production', () => {
     // The bear lies lower than it stands, and gets up in 2.1.
     expect(JSON.stringify(production)).toContain('-0.37');
   });
+  test('somebody whose joints turn the other way gets the opposite word, and bends the same', () => {
+    const words = { chest: [-1, -3, 2] as const };
+    const turned = (model: string) => {
+      const item = find(model);
+      return typeof item === 'string' ? item : { ...item, words };
+    };
+    const made = (f: typeof find) => {
+      const { film } = planFilm(LINEAR.plan(), readScript(LINEAR.words).script!, f);
+      return JSON.stringify(makeFilm(film!, codeFilm(film!, LINEAR.code, f, sounds)).production);
+    };
+    const bends = (all: string) => all.match(/"value":"(forward|backward)"/g);
+    // Nan bends down to the lamp in the example.
+    expect(bends(made(find))![0]).toContain('forward');
+    expect(bends(made(turned))![0]).toContain('backward');
+  });
   test('a bird spreads its wings to fly, and folds them as it lands', () => {
     const { production } = makeFilm(planned(LINEAR).film!, coded(LINEAR));
     const all = JSON.stringify(production);

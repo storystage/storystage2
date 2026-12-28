@@ -160,6 +160,7 @@ export class Rehearsal {
    * the run would stay at `starting` (S2's finding, 18 Nov).
    */
   private setupLoad: Promise<void> | null = null;
+  private disposed = false;
   /**
    * The export's caption naming, loaded as the first run starts: `@storystage/export` also holds
    * the film encoder, which the scene view mustn't load as it opens (S7's review of #909).
@@ -295,6 +296,7 @@ export class Rehearsal {
 
   /** Lets the worker go: for when the scene view closes. The stage is the view's to dispose. */
   dispose(): void {
+    this.disposed = true;
     this.end();
     this.sounds?.dispose();
     this.playback?.dispose();
@@ -312,8 +314,9 @@ export class Rehearsal {
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
     if (!setup) return;
     const loading = stage.load(setup).then(() => {
-      // A run that began while this loaded draws its own first moment.
-      if (!this.active) stage.seek(0);
+      // A run that began while this loaded draws its own first moment, and once this is disposed
+      // the stage is another scene's, which may be playing.
+      if (!this.active && !this.disposed) stage.seek(0);
     });
     this.setupLoad = loading;
     try {

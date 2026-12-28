@@ -15,6 +15,7 @@ import {
 import { checkState } from '@storystage/check';
 import {
   isInteractive,
+  isMarkerField,
   type Frame,
   type Production,
   type SceneCard,
@@ -24,6 +25,7 @@ import type { ExportJobState } from '@storystage/screening';
 import { sceneType } from '@storystage/staging';
 import type { BackstageId, StandIn } from '@storystage/story-api';
 import type { Mode } from '@storystage/ui';
+import { groundedPlace } from '../production/markers.ts';
 import type { Screen } from './signals.ts';
 
 /** What a check can look at: the film, and what the screen shows. */
@@ -40,12 +42,17 @@ export interface LearnView {
 
 export type StepCheck =
   | { readonly kind: 'now'; readonly test: (v: LearnView) => boolean }
-  | { readonly kind: 'changed'; readonly value: (v: LearnView) => unknown };
+  | {
+      readonly kind: 'changed';
+      readonly value: (v: LearnView) => unknown;
+      /** What must be true as Check my step is pressed, besides the change. */
+      readonly and?: (v: LearnView) => boolean;
+    };
 
 /** Whether `check` passes now; `seen` is a change the card saw while the step was open. */
 export function passes(check: StepCheck, now: LearnView, start: LearnView, seen = false): boolean {
   if (check.kind === 'now') return check.test(now);
-  return seen || changedFrom(check, now, start);
+  return (seen || changedFrom(check, now, start)) && (check.and?.(now) ?? true);
 }
 
 /** Whether a `changed` check's value differs now from the step's start. */
@@ -161,8 +168,10 @@ function answers(p: Production, scene: SceneId): boolean {
     .some((u) => (u.name === 'say' || u.name === 'speakLine') && cast.has(u.field) && worded(u));
 }
 
-/** Scene 1 has done this since the step began: been rehearsed, waited, or been answered. */
-const sceneOneHas = (count: 'rehearsed' | 'waited' | 'answered'): StepCheck => ({
+/** Scene 1 has done this since the step began: been rehearsed, waited, been answered, looked around or seen closer. */
+const sceneOneHas = (
+  count: 'rehearsed' | 'waited' | 'answered' | 'lookedAround' | 'wentCloser',
+): Extract<StepCheck, { kind: 'changed' }> => ({
   kind: 'changed',
   value: ({ production: p, screen }) => {
     const scene = sceneOne(p);
@@ -182,6 +191,41 @@ const blocksForCast = now(({ production: p, screen }) => {
     castFields(p, scene).has(shown.field)
   );
 });
+
+/** The Production stage is on scene 1, with one of its cast there. */
+const castOnStage = inScene1(
+  (p, s) => castFields(p, s).size > 0,
+  (v) => v.mode === 'production' && v.scene === sceneOne(v.production),
+);
+
+/** Scene 1's view is this one: Look around, or Camera view. */
+const viewIs =
+  (looking: boolean) =>
+  ({ production: p, screen }: LearnView): boolean =>
+    screen.view !== null && screen.view.scene === sceneOne(p) && screen.view.looking === looking;
+
+/** Scene 1's markers. */
+export const markersOf = (p: Production, scene: SceneId) =>
+  p.scenes.find((s) => s.id === scene)?.setup.markers ?? [];
+
+/** A marker still has the name it was given: `marker1`, `marker2` and so on. */
+const AS_ADDED = /^marker\d+$/;
+
+/** The blocks film 6 takes: which of them a character has depends on its class. */
+export const GOES = ['walkTo', 'runTo', 'moveTo'] as const;
+
+/** One of scene 1's cast walks, runs or moves to a marker. */
+function goesToMarker(p: Production, scene: SceneId): boolean {
+  const markers = new Set(
+    (sceneType(p, scene)?.fields ?? []).filter(isMarkerField).map((f) => f.id),
+  );
+  return GOES.some((name) =>
+    castUses(p, scene, name).some(({ call }) => {
+      const to = call.args['target'];
+      return to?.kind === 'fieldRef' && markers.has(to.field);
+    }),
+  );
+}
 
 /** Each film's checks, by step id, as D's `check` words them. */
 export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>>> = {
@@ -262,14 +306,23 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
   'make-it-interactive': {
     'open-storyboard': now((v) => v.mode === 'storyboard'),
     interactive: now((v) => isInteractive(v.production)),
-    'open-production': inScene1(
-      (p, s) => castFields(p, s).size > 0,
-      (v) => v.mode === 'production' && v.scene === sceneOne(v.production),
-    ),
+    'open-production': castOnStage,
     event: now((v) => clickEvent(v.production) !== undefined),
     'blocks-for': blocksForCast,
     answer: inScene1(answers),
     play: sceneOneHas('waited'),
     click: sceneOneHas('answered'),
+  },
+  'mark-the-spot': {
+    'open-production': castOnStage,
+    'look-around': { ...sceneOneHas('lookedAround'), and: viewIs(true) },
+    'zoom-in': { ...sceneOneHas('wentCloser'), and: viewIs(true) },
+    add: inScene1((p, s) => markersOf(p, s).length > 0),
+    ground: inScene1((p, s) => markersOf(p, s).some((m) => groundedPlace(m.transform) === null)),
+    'camera-view': now(viewIs(false)),
+    rename: inScene1((p, s) => markersOf(p, s).some((m) => !AS_ADDED.test(m.id))),
+    'blocks-for': blocksForCast,
+    go: inScene1(goesToMarker),
+    rehearse: rehearsed,
   },
 };

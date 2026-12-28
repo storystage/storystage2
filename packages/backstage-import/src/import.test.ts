@@ -104,7 +104,7 @@ describe('importModel (spec 17, section 5)', () => {
     expect(new Set(named)).toEqual(new Set(fileNames(r)));
     expect(r.report.lines).toEqual([
       '12 triangles: no simplifying needed.',
-      "It's 1.2 metres tall.",
+      'It’s 1.2 metres tall.',
       'Credit: "Robot by A. Maker, CC BY 4.0, changed for StoryStage".',
     ]);
     expect(r.report.skeleton).toBeNull();
@@ -153,10 +153,10 @@ describe('importModel (spec 17, section 5)', () => {
         await imported({ 'dog.glb': glb }, { ...person, class: 'Quadruped', name: 'Dog' })
       ).report.lines.find((l) => l.startsWith('Prop only'));
     expect(await line(await glbFromMesh(box([0, 0, 0], [0.5, 0.5, 1])))).toBe(
-      "Prop only: it has no skeleton, so it glides when it walks, and can't be posed.",
+      'Prop only: it has no skeleton, so it glides when it walks, and can’t be posed.',
     );
     expect(await line(await glbFromMesh(figure()))).toMatch(
-      /^Prop only: it glides when it walks, and can't be posed\. Its skeleton has no /,
+      /^Prop only: it glides when it walks, and can’t be posed\. Its skeleton has no /,
     );
   });
 
@@ -237,7 +237,7 @@ describe('importModel (spec 17, section 5)', () => {
       { ...prop, name: 'Rail' },
     );
     expect(r.item.defaultSize.height).toBe(0.0228);
-    expect(r.report.lines).toContain("It's 0.02 metres tall.");
+    expect(r.report.lines).toContain('It’s 0.02 metres tall.');
   });
 
   it('flags a model that must stay in school', async () => {
@@ -246,7 +246,7 @@ describe('importModel (spec 17, section 5)', () => {
       { ...prop, licence: { choice: 'not-sure', sourceUrl: 'https://example.org/r' } },
     );
     expect(r.report.staysInClass).toMatch(/shown in school but not shared outside it/);
-    expect(r.report.lines).toContain("It's 1 metre tall.");
+    expect(r.report.lines).toContain('It’s 1 metre tall.');
     expect(r.report.lines.at(-1)).toBe(r.report.staysInClass);
   });
 });
