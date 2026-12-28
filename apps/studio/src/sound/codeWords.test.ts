@@ -1,5 +1,5 @@
 import { nodeId, type Statement } from '@storystage/ast';
-import { exampleProduction, type Production } from '@storystage/production';
+import { exampleProduction, type Production, type SoundLine } from '@storystage/production';
 import type { BackstageItem } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
 import { poseJoints } from '../production/pose.ts';
@@ -15,10 +15,10 @@ const withRain = (p: Production): Production => ({
 });
 
 /** The example with Rain imported and, if given, a shelf sound cued in its first scene. */
-function film(cued?: typeof SHELF_WAVES): Production {
+function film(cued?: typeof SHELF_WAVES, line?: SoundLine): Production {
   const p = withRain(exampleProduction());
   if (!cued) return p;
-  const added = addCue(p, p.scenes[0]!.id, shelfCueSound(cued), 0);
+  const added = addCue(p, p.scenes[0]!.id, shelfCueSound(cued), 0, line);
   if (!added.ok) throw new Error('not cued');
   return added.production;
 }
@@ -70,6 +70,14 @@ describe('soundWords', () => {
       { value: SHELF_WAVES.id, words: 'Waves' },
     ]);
     expect(words.referenceWord?.('Audio', SHELF_DOOR.id)).toBe('Door creak');
+  });
+
+  it('offers a shelf sound used only as a background sound', () => {
+    const words = soundWords(() => ({
+      production: film(SHELF_WAVES, 'background'),
+      shelf: [SHELF_WAVES],
+    }));
+    expect(words.references?.('Audio')).toContainEqual({ value: SHELF_WAVES.id, words: 'Waves' });
   });
 
   it('offers a shelf sound a block plays, as it does one a cue plays', () => {
