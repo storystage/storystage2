@@ -5,6 +5,7 @@
  */
 import type { NodeId } from './ids.ts';
 import type {
+  AiMark,
   AstNode,
   Declaration,
   Expression,
@@ -15,6 +16,7 @@ import type {
 } from './nodes.ts';
 import { isStatement } from './nodes.ts';
 import { addsTooDeep, rulesStillHold } from './cheap.ts';
+import { aiChanges, isMarkable } from './mark.ts';
 import { validateSchemaPart } from './schema.ts';
 import {
   TOO_DEEP,
@@ -95,9 +97,27 @@ export interface Retype extends Labelled {
   readonly node: NodeId;
   readonly type: TypeRef;
 }
+/**
+ * Marks a node as made with AI, as changed since, or as neither (spec section 4.7). The sessions
+ * add these themselves after a change (`aiChanges`), so an editor never has to.
+ */
+export interface SetAi extends Labelled {
+  readonly kind: 'setAi';
+  readonly node: NodeId;
+  readonly ai: AiMark | null;
+}
 
 export type EditOperation =
-  Insert | Remove | Move | SetArgument | Declare | Rename | SetEnabled | SetComment | Retype;
+  | Insert
+  | Remove
+  | Move
+  | SetArgument
+  | Declare
+  | Rename
+  | SetEnabled
+  | SetComment
+  | Retype
+  | SetAi;
 
 // ---- Refusals --------------------------------------------------------------------------------
 
@@ -466,6 +486,17 @@ function setComment(program: Program, index: Index, edit: SetComment) {
   };
 }
 
+function setAi(program: Program, index: Index, edit: SetAi) {
+  const { node } = found(index, edit.node);
+  if (!isMarkable(node)) throw new EditRefused('not_here');
+  return {
+    program: update(program, index, edit.node, (n) =>
+      edit.ai === null ? without(n, 'ai') : ({ ...n, ai: edit.ai } as AstNode),
+    ),
+    inverse: { ...edit, ai: node.ai ?? null } as EditOperation,
+  };
+}
+
 function perform(program: Program, index: Index, edit: EditOperation) {
   switch (edit.kind) {
     case 'insert':
@@ -486,6 +517,8 @@ function perform(program: Program, index: Index, edit: EditOperation) {
       return setComment(program, index, edit);
     case 'retype':
       return retype(program, index, edit);
+    case 'setAi':
+      return setAi(program, index, edit);
     default:
       throw new EditRefused('would_break');
   }
@@ -528,6 +561,8 @@ function newParts(edit: EditOperation, index: Index): [unknown, string, string?]
       return [[edit.text, 'textValue']];
     case 'retype':
       return [[edit.type, 'typeRef']];
+    case 'setAi':
+      return edit.ai === null ? [] : [[edit.ai, 'aiMark']];
     default:
       return [];
   }
@@ -538,7 +573,7 @@ function newParts(edit: EditOperation, index: Index): [unknown, string, string?]
  * or takes away: the rest is the same objects, which were valid (spec section 4.2). The schema
  * and the depth are checked against what the edit adds. The rules a schema can't state are
  * checked over the whole program unless what the edit changed can't break one (`cheap.ts`); the
- * check from outside always is (`madeOutside`).
+ * check from outside always is (`madeOutside`), but for a mark, which it may not read.
  */
 function validateEdited(program: Program, edit: EditOperation, index: Index): Problem[] {
   if (addsTooDeep(edit, index)) return [TOO_DEEP];
@@ -561,6 +596,8 @@ function madeOutside(
   edit: EditOperation,
   check: ValidateOptions['check'],
 ): readonly Problem[] {
+  // A step can mark many blocks, and each would check the whole film again (spec section 4.7).
+  if (edit.kind === 'setAi') return [];
   const found = check?.(after) ?? [];
   return found.length === 0 ? [] : addedProblems(check!(before), found, edit.kind === 'rename');
 }
@@ -617,6 +654,31 @@ export function applyAll(
     inverses.push(applied.inverse);
   }
   return { program: current, inverses };
+}
+
+/**
+ * One step, as a session makes it: the edits asked for, then the marks they need on blocks made
+ * with AI that they changed (spec section 4.7). All or nothing. `edits` and `inverses` hold the
+ * marks too, last, so that undo takes them back first and redo never works them out afresh.
+ */
+export function applyStep(
+  program: Program,
+  edits: readonly EditOperation[],
+  options: ValidateOptions = {},
+): {
+  readonly program: Program;
+  readonly edits: readonly EditOperation[];
+  readonly inverses: readonly EditOperation[];
+} {
+  const asked = applyAll(program, edits, options);
+  const marks = aiChanges(program, asked.program, edits);
+  if (marks.length === 0) return { ...asked, edits };
+  const marked = applyAll(asked.program, marks);
+  return {
+    program: marked.program,
+    edits: [...edits, ...marks],
+    inverses: [...asked.inverses, ...marked.inverses],
+  };
 }
 
 /** Applies several edits, all or nothing. Throws `EditRefused` if any is refused. */
@@ -708,5 +770,8 @@ export function defaultLabel(program: Program, edit: EditOperation): string {
       return 'Change comment';
     case 'retype':
       return `Change ${target(edit.node)}'s type`;
+    case 'setAi':
+      if (edit.ai === null) return `Take the AI mark off ${target(edit.node)}`;
+      return `Mark ${target(edit.node)} as ${edit.ai === 'made' ? 'made with AI' : 'changed'}`;
   }
 }
