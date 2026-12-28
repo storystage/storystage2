@@ -102,7 +102,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **A choice is saved as its place in the maker's list,** never as its words. A number, or a yes or no, is saved only where 3.1 allows it. The runtime holds to that, as the storage can't tell.
 - **A fingerprint of the film** is saved with it. If the film has changed, play starts again and says so.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
-- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
+- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy from the school that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
 
 **The threats it must meet,** as rows for spec 15 (S8):
 
@@ -120,9 +120,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 **Settled by the owner, 28 Dec 2026:**
 - **The DPIA's section on saved progress (D) is approved,** so this section can be built.
-- **A school's "off" also deletes what's already saved.**
-
-**To settle:** whether an "off" in a file that a learner made deletes too, or only stops saving. The owner was asked about a school's (S6, for S8 and D).
+- **A school's "off" also deletes what's already saved.** Only a setting from the school deletes anything. An "off" in a file that a learner made stops saving, and deletes nothing (S1).
 
 ### 3.1 Which variables may be saved (S8's conditions, S6's rule)
 
