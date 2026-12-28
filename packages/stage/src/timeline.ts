@@ -1473,7 +1473,12 @@ export class Timeline {
   }
 
   /** A "place" that `facingThen` is looking past, and the turns that start with it. */
-  private placing: { readonly at: number; readonly turns: ReadonlySet<number> } | null = null;
+  private placing: {
+    readonly at: number;
+    readonly turns: ReadonlySet<number>;
+    /** The turns as they are without the "place", kept for this look only. */
+    readonly resolved: Map<number, Resolved>;
+  } | null = null;
 
   /**
    * How what "place" moves (command `i`) will face, once it and any turn of its own that starts at
@@ -1490,7 +1495,7 @@ export class Timeline {
     const own = this.commands.filter((o) => o.start === c.start && o.object === c.object);
     const end = Math.max(...own.map((o) => o.start + o.duration)) as Micros;
     const was = this.placing;
-    this.placing = { at: i, turns: new Set(turns) };
+    this.placing = { at: i, turns: new Set(turns), resolved: new Map() };
     try {
       const then = this.evaluate(end, Math.max(i, ...turns) + 1);
       return mul(carrier, then.get(c.object)!.rotation);
@@ -1724,7 +1729,7 @@ export class Timeline {
   /** Works out what command `i` means in scene terms, from the scene just before it starts. */
   private resolve(i: number): Resolved {
     const c = this.commands[i]!;
-    const cached = this.resolved.get(c.seq);
+    const cached = this.resolved.get(c.seq) ?? this.placing?.resolved.get(c.seq);
     if (cached) return cached;
     const before = this.evaluate(c.start, i);
     const self = before.get(c.object)!;
@@ -1926,8 +1931,8 @@ export class Timeline {
       this.fliesBy(c.object, self.scale.y, here, rotate(carrier.rotation, r.delta))
     )
       r = { ...r, flies: true };
-    // What `facingThen` works out leaves a "place" out, so it isn't kept.
-    if (!this.placing) this.resolved.set(c.seq, r);
+    // What `facingThen` works out leaves a "place" out, so it's kept only until that's done.
+    (this.placing?.resolved ?? this.resolved).set(c.seq, r);
     return r;
   }
 

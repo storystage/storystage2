@@ -436,6 +436,13 @@ describe('"place" beside a whole thing', () => {
     }
   });
 
+  it('takes no longer for each turn that starts with it', () => {
+    // As a loop might write them. Each once doubled the work, so forty would never end.
+    const turns = Array.from({ length: 40 }, () => ({ ...quarter, turns: 0.25 / 40 }));
+    expect(far([put, ...turns])).toBeCloseTo(sideOn, 6);
+    expect(far(turns.flatMap((turn) => [put, turn]))).toBeCloseTo(sideOn, 6);
+  });
+
   it('turns nothing itself', () => {
     const t = scene({ sofa: { at: v(0, 0, 0), turn: 40 }, bench: { at: v(3, 0, 3), turn: 90 } }, [
       put,
