@@ -248,6 +248,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 | `Way` | usual, briskly, slowly, sneaking, crawling, backwards, sidewaysLeft, sidewaysRight | StoryStage |
 | `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
 | `TrackDirection` | forwards, backwards | StoryStage |
+| `JoystickButton` | button1, button2 | StoryStage |
 | `ParticleEffect` | smoke, sparkles, snow, embers, splash, bubbles | StoryStage |
 | `Weather` | clear, rain, snow, embers, sparkles, bubbles | StoryStage |
 | `ColorLook` | natural, blackAndWhite, sepia, night, warm, cool | StoryStage |
@@ -296,6 +297,7 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `trackDirection` | `TrackDirection` | `forwards` | — | which way |
 | `laps` | `Number` | `1` | positive | how many times round |
 | `faceAlong` | `Boolean` | `true` | — | face along the track |
+| `buttonWords` | `Text` | its number | — | words on the button |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -331,6 +333,8 @@ An event kind is the `event` of a `listener` in the AST.
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | `key` | move {object} with the arrow keys |
+| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | `needs:joystick` | steer {object} with the joystick |
+| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | `needs:joystick` | when {button} is pressed |
 | `letViewerMove` | `objects: Model[]` | — | — | `drag` | let the viewer move {objects} |
 | `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | `dropped` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | `runtime` | every {seconds} seconds |
@@ -351,7 +355,12 @@ An event kind is the `event` of a `listener` in the AST.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the five "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** a "follow the track" block (in the catalogue, not run yet); and the five "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+
+**The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** `steerWithJoystick` and `buttonPress` are in the catalogue, but nothing runs them yet, so no menu offers them (`OFFERED_EVENTS`, one list for both editors and the Prompter). What's particular to them:
+- **Which button, and the words on it, are fixed before the scene starts,** as its strip is drawn first. The check refuses a value that would be worked out as the scene plays, and the menus don't offer one.
+- **The words** are 12 characters at most, spaces at the ends not counted (`buttonWordsFit`), and none means the button's number. If two events in a scene put different words on one button, the first event's show (`wordsOnButtons`), and both editors say so beside the other.
+- **`buttonPress` and not `controlButtonPress`:** `Key` has `control`, the Ctrl key.
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 
@@ -528,6 +537,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 | --- | --- | --- |
 | `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`, `getChoiceFromUser` |
 | `goAlong` | Go along one of the scene’s tracks (spec 24, section 3) | `goAlong` |
+| `joystick` | The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2) | `steerWithJoystick`, `buttonPress` |
 <!-- /catalog:stage -->
 
 ## 9a. The program check
@@ -690,6 +700,8 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `arrowKeyPress` | — | Input actions |
 | `numberKeyPress` | — | Input actions |
 | `moveWithArrowKeys` | — | Input actions with Add Movement Input |
+| `steerWithJoystick` | — | Input actions with Add Movement Input |
+| `buttonPress` | — | Input actions |
 | `letViewerMove` | — | Input actions with a Physics Handle |
 | `droppedOn` | — | Actor overlap and hit events |
 | `timer` | — | Set Timer by Event |

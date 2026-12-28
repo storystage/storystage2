@@ -8,13 +8,13 @@
 import { idMinter, indexProgram } from '@storystage/ast';
 import type { Expression, NodeId, Program } from '@storystage/ast';
 import {
-  answer,
+  answerAt,
   cascadeFor,
   describer,
   detailsToAdd,
   isJoint,
   menuFor,
-  rangeAt,
+  hintAt,
   type MenuAction,
   type Ask,
   type CascadeOptions,
@@ -38,6 +38,7 @@ import {
   Radio,
   RadioGroup,
   SubmenuTrigger,
+  Text,
   TextField,
 } from 'react-aria-components';
 import { tileVariables } from './tokens.ts';
@@ -348,9 +349,10 @@ export function AskValue(props: AskProps) {
   const field = useFieldFocus();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const hint = hintAt(place);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = answer(ask, text, idMinter(program), rangeAt(program, place));
+    const result = answerAt(program, place, ask, text, idMinter(program));
     if (result.ok) props.onAnswer(result.value);
     else setProblem(result.reason);
   };
@@ -374,6 +376,11 @@ export function AskValue(props: AskProps) {
               className="tl-ask-input"
               inputMode={ask === 'text' ? 'text' : 'decimal'}
             />
+            {hint ? (
+              <Text slot="description" className="tl-ask-hint">
+                {hint}
+              </Text>
+            ) : null}
           </TextField>
           {problem ? (
             <p role="alert" className="tl-ask-problem">

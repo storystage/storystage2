@@ -512,6 +512,10 @@
   outline-offset: 2px;
 }
 
+.tl-ask-hint {
+  max-inline-size: 18rem;
+}
+
 .tl-ask-problem {
   margin: 0;
   color: var(--tl-error);

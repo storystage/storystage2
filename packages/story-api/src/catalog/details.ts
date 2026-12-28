@@ -62,6 +62,13 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
   trackDirection: { type: 'TrackDirection', default: 'forwards', storystage: true },
   laps: { type: 'Number', default: 1, range: 'positive', storystage: true },
   faceAlong: { type: 'Boolean', default: true, storystage: true },
+  // Spec 22, section 5.2: written words only, as the button is there before the scene runs.
+  buttonWords: {
+    type: 'Text',
+    default: null,
+    defaultMeans: 'its number',
+    storystage: true,
+  },
   setOfVisuals: { type: 'Thing[]', default: null, defaultMeans: 'every object' },
   // Spec 06, 4.1: the script line a speak line came from, as the production's `LineId`.
   line: {

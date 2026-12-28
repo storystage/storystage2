@@ -1149,6 +1149,20 @@
       ]
     },
     {
+      "name": "JoystickButton",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "button1",
+          "words": "button 1"
+        },
+        {
+          "name": "button2",
+          "words": "button 2"
+        }
+      ]
+    },
+    {
       "name": "ParticleEffect",
       "origin": "storystage",
       "values": [
@@ -1432,6 +1446,13 @@
       "type": "Boolean",
       "default": true,
       "words": "face along the track"
+    },
+    {
+      "name": "buttonWords",
+      "type": "Text",
+      "default": null,
+      "defaultMeans": "its number",
+      "words": "words on the button"
     },
     {
       "name": "setOfVisuals",
@@ -4505,6 +4526,49 @@
       ],
       "crosswalk": {
         "unreal": "Input actions with Add Movement Input"
+      }
+    },
+    {
+      "name": "steerWithJoystick",
+      "needs": [
+        {
+          "name": "object",
+          "type": "MovableTurnable",
+          "words": "what moves"
+        }
+      ],
+      "gives": [],
+      "details": [
+        "speed"
+      ],
+      "words": "steer {object} with the joystick",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Input actions with Add Movement Input"
+      }
+    },
+    {
+      "name": "buttonPress",
+      "needs": [
+        {
+          "name": "button",
+          "type": "JoystickButton",
+          "words": "which button"
+        }
+      ],
+      "gives": [],
+      "details": [
+        "buttonWords",
+        "heldKeyPolicy",
+        "multipleEventPolicy"
+      ],
+      "defaults": {
+        "heldKeyPolicy": "fireOnceOnPress"
+      },
+      "words": "when {button} is pressed",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Input actions"
       }
     },
     {

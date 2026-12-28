@@ -14,6 +14,7 @@ import {
   isEnumName,
   isKindOf,
 } from '../catalog/catalog.ts';
+import { buttonWordsFit } from '../button-words.ts';
 import { clashOf, DETAILS } from '../catalog/details.ts';
 import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
@@ -658,6 +659,13 @@ export function cascadeFor(
     ];
   }
 
+  // Which of the joystick's buttons, and the words on it, are known before the scene runs (spec 22,
+  // section 5.2), so nothing worked out as it plays is offered.
+  const button = node.kind === 'listener' && node.event === 'buttonPress' ? place.param : null;
+  if (button === 'buttonWords') return valuesFor(wanted, undefined).filter((c) => c.ask === 'text');
+  if (button === 'button')
+    return valuesFor(wanted, undefined).filter((c) => c.value?.kind === 'enum');
+
   // In a listener's keys or objects, those it has already aren't offered again ("W or W").
   const taken = takenIn(program, node, place);
   const fitting = valuesFor(wanted, keysOf(program, node)).filter(
@@ -736,6 +744,23 @@ export function answer(ask: Ask, text: string, mint: () => NodeId, range?: Numbe
     value: { id: mint(), kind: ask === 'wholeNumber' ? 'wholeNumber' : 'number', value: n },
   };
 }
+
+/** `answer`, checked against whatever limit the place itself has. */
+export function answerAt(
+  program: Program,
+  place: ValuePlace,
+  ask: Ask,
+  text: string,
+  mint: () => NodeId,
+): Answer {
+  if (place.slot === 'details' && place.param === 'buttonWords' && !buttonWordsFit(text))
+    return { ok: false, reason: word('check.longButton') };
+  return answer(ask, text, mint, rangeAt(program, place));
+}
+
+/** A line to show under the box for the value at `place`, where one helps. */
+export const hintAt = (place: ValuePlace): string | null =>
+  place.slot === 'details' && place.param === 'buttonWords' ? word('hint.buttonWords') : null;
 
 /** The limit on the value at `place`, if its parameter or detail has one. */
 export function rangeAt(program: Program, place: ValuePlace): NumberRange | undefined {
