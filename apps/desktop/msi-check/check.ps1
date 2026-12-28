@@ -13,6 +13,7 @@ $sums = @{
 }
 $usual = 'C:\Program Files\StoryStage 2'
 $chosen = 'C:\School apps\StoryStage'
+$picked = 'C:\Another place\StoryStage'
 $note = 'Software\storystage\StoryStage 2'
 $films = "$env:LOCALAPPDATA\org.storystage.storystage2"
 
@@ -33,7 +34,7 @@ function Get-Note([string]$hive) {
   (Get-ItemProperty "${hive}:\$note" -ErrorAction SilentlyContinue).InstallDir
 }
 function Get-Apps {
-  @(@($usual, $chosen, "$env:LOCALAPPDATA\StoryStage 2") | Where-Object { Test-Path "$_\storystage-desktop.exe" })
+  @(@($usual, $chosen, $picked, "$env:LOCALAPPDATA\StoryStage 2") | Where-Object { Test-Path "$_\storystage-desktop.exe" })
 }
 function Show-State([string]$when) {
   Write-Output "RESULT $when | for everyone: $((Get-Listed HKLM).DisplayVersion) | their own: $((Get-Listed HKCU).DisplayVersion) | app in: $((Get-Apps) -join ', ') | written down for everyone: $(Get-Note HKLM) | for one: $(Get-Note HKCU)"
@@ -64,6 +65,48 @@ function Install-Msi([string]$msi, [string]$folder = '', [switch]$BySystem) {
     $code = (Get-ScheduledTaskInfo school).LastTaskResult
   } else { $code = (Start-Process msiexec -ArgumentList $say -Wait -PassThru).ExitCode }
   if ($code) { throw "msiexec said $code" }
+}
+function Install-InWindow([string]$msi, [string]$folder) {
+  # As a person does it, in the installer's own window: Next, a folder typed in, Next, Install, Finish.
+  $logs = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\logs"
+  $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /norestart /l*v `"$logs\window.log`"" -PassThru
+  $n = 0
+  foreach ($step in @(
+      @('^&?Next', 'click', 'Button', 180, ''), @('.*', 'type', 'Edit|Document', 60, $folder),
+      @('^&?Next', 'click', 'Button', 60, ''), @('^&?Install$', 'click', 'Button', 60, ''),
+      @('^&?Finish', 'click', 'Button', 600, ''))) {
+    $n++
+    $say = @('-App', $p.Id, '-Name', $step[0], '-Do', $step[1], '-Kind', $step[2], '-Within', $step[3], '-Picture', "$logs\$n.png")
+    if ($step[4]) { $say += @('-Text', $step[4]) }
+    $said = powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'window.ps1') @say
+    if ($LASTEXITCODE) { throw "The installer's window, step ${n}: $said" }
+    Start-Sleep 2
+  }
+  if (!$p.WaitForExit(60000)) { throw 'The installer did not close' }
+  # Its last page opens the app, as its box is ticked.
+  Start-Sleep 5
+  Get-Process storystage-desktop -ErrorAction SilentlyContinue | Stop-Process
+}
+function Install-AsOrdinary([string]$msi, [string]$folder) {
+  # Without an administrator's rights, where the school's policy lets anyone's .msi install.
+  $here = New-Item -ItemType Directory -Force 'C:\Users\Public\msi-check'
+  $file = Join-Path $here (Split-Path $msi -Leaf); Copy-Item $msi $file
+  $log = Join-Path $here "$([guid]::NewGuid()).log"; $cmd = Join-Path $here 'install.cmd'
+  Set-Content $cmd "@msiexec /i `"$file`" /qn /norestart /l*v `"$log`" INSTALLDIR=`"$folder`"" -Encoding ascii
+  runas /machine:amd64 /trustlevel:0x20000 "cmd /c $cmd" | Out-Null
+  $until = (Get-Date).AddMinutes(10)
+  do { Start-Sleep 3; $end = Select-String -Path $log -Pattern 'MainEngineThread is returning (\d+)' -ErrorAction SilentlyContinue | Select-Object -Last 1 } until ($end -or (Get-Date) -gt $until)
+  New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\logs" | Out-Null
+  if (Test-Path $log) { Copy-Item $log "$env:RUNNER_TEMP\logs" }
+  $code = if ($end) { $end.Matches[0].Groups[1].Value } else { 'nothing' }
+  if ($code -ne '0') { throw "msiexec said $code to an ordinary user" }
+  Select-String -Path $log -Pattern 'disallowed property|Privileged = |AdminUser = ' | ForEach-Object { "RESULT log: $($_.Line.Trim())" } | Select-Object -Unique
+}
+function Get-Secure([string]$msi) {
+  $installer = New-Object -ComObject WindowsInstaller.Installer
+  $view = $installer.OpenDatabase($msi, 0).OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'SecureCustomProperties'")
+  $view.Execute() | Out-Null
+  $view.Fetch().StringData(1) -split ';'
 }
 function Assert-School([string]$version, [string]$folder) {
   $listed = Get-Listed HKLM
@@ -98,6 +141,7 @@ if ($startsWithOwn) { Install-Own $From; if (!(Test-Path "$own\storystage-deskto
 $old = if ($How -like 'first*') { $null } else { Get-Public $From msi }
 $new4 = Get-New 0.1.4
 $new5 = Get-New 0.1.5
+if ('INSTALLDIR' -notin (Get-Secure $new4)) { throw 'Windows Installer may drop the folder someone picks' }
 Show-State 'Before'
 
 switch ($How) {
@@ -135,6 +179,23 @@ switch ($How) {
   'update, folder named' {
     Install-Msi $old; Install-Msi $new4 $chosen; Show-State 'Named'; Assert-School 0.1.4 $chosen
     Install-Msi $new5 $usual; Show-State 'Named again'; Assert-School 0.1.5 $usual
+  }
+  'update, another folder in its window' {
+    Install-Msi $old $chosen; Install-Msi $new4; Show-State 'Chosen earlier'; Assert-School 0.1.4 $chosen
+    Install-InWindow $new5 $picked; Show-State 'Another picked in the window'; Assert-School 0.1.5 $picked
+    if ((Get-Apps) -ne $picked) { throw "Also in: $(Get-Apps)" }
+  }
+  'update, folder named by an ordinary user' {
+    foreach ($hive in 'HKLM', 'HKCU') {
+      New-Item -Force "${hive}:\Software\Policies\Microsoft\Windows\Installer" |
+        New-ItemProperty -Name AlwaysInstallElevated -Value 1 -PropertyType DWord | Out-Null
+    }
+    # The public one first, only to show what happens without `Secure`: nothing here depends on it.
+    Install-AsOrdinary $old $chosen; Show-State 'The public .msi'
+    $code = (Start-Process msiexec -ArgumentList "/x `"$old`" /qn /norestart" -Wait -PassThru).ExitCode
+    if ($code) { throw "Removing said $code" }
+    Install-Msi $new4; Show-State 'In the usual folder'; Assert-School 0.1.4 $usual
+    Install-AsOrdinary $new5 $chosen; Show-State 'Another named by an ordinary user'; Assert-School 0.1.5 $chosen
   }
   'shared, the tool misled' {
     # The school put 0.1.1 or 0.1.2 on again with its tool, to mend a shared folder. It went back into

@@ -76,7 +76,10 @@
              0.1.2 and older could go into the folder of the person's own copy, in AppData. The .msi
              leaves it once that copy has gone, and not before: moving out takes the files they share.
              Tauri's template also takes the folder of the person's own copy, from the setup .exe,
-             and lets what it finds overrule the command line. -->
+             and lets what it finds overrule the command line.
+             Secure: Windows Installer may otherwise drop the folder someone who isn't an administrator
+             named or picked, before the part that installs, and one written down would win. -->
+        <Property Id="INSTALLDIR" Secure="yes" />
         <Property Id="FOLDERFORALL">
           <RegistrySearch Id="PrevInstallDirAll" Root="HKLM" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="InstallDir" Type="raw" />
         </Property>

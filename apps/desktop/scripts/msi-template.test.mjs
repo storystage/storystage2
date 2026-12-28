@@ -58,4 +58,8 @@ describe('the template the .msi is built from', () => {
     expect(searches).toHaveLength(2);
     for (const search of searches) expect(search).toContain('Name="InstallDir"');
   });
+
+  test('keeps the folder somebody picks who isn’t an administrator', () => {
+    expect(template.match(OURS)[0]).toContain('<Property Id="INSTALLDIR" Secure="yes" />');
+  });
 });
