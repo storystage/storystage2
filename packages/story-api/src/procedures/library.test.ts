@@ -181,6 +181,70 @@ describe('procedures', () => {
     expect(() => run('playAudio', { args: { audioSource: 3 } }, none, sounds)).toThrow(StoryFault);
   });
 
+  it('play audio: a part of the sound, at its own volume and with its fades (11.13)', () => {
+    const none = () => {
+      throw new Error('No questions expected.');
+    };
+    const play = (details: Record<string, number>, sound = 'sn1') =>
+      run('playAudio', { args: { audioSource: sound }, details }, none, { sn1: 4 }).sent[0] as {
+        duration: number;
+        playFrom?: number;
+        level?: readonly (readonly [number, number])[];
+        missing?: true;
+      };
+    const seconds = (level?: readonly (readonly [number, number])[]) =>
+      level?.map(([t, v]) => [t / 1_000_000, v]);
+    // The block waits only for what it plays.
+    const part = run(
+      'playAudio',
+      { args: { audioSource: 'sn1' }, details: { playFrom: 1, playTo: 3 } },
+      none,
+      { sn1: 4 },
+    );
+    expect(part.sent[0]).toMatchObject({ playFrom: micros(1), duration: micros(2) });
+    expect(part.sent[0]).not.toHaveProperty('level');
+    expect(part.waits).toEqual([{ kind: 'sleep', duration: micros(2) }]);
+    // An end past the sound's is its end.
+    expect(play({ playTo: 9 }).duration).toBe(micros(4));
+    expect(play({ playTo: 9 })).not.toHaveProperty('playFrom');
+    expect(seconds(play({ volume: 0.5 }).level)).toEqual([[0, 0.5]]);
+    expect(seconds(play({ volume: 0.5, fadeIn: 1, fadeOut: 2, playFrom: 0.5 }).level)).toEqual([
+      [0, 0],
+      [1, 0.5],
+      [1.5, 0.5],
+      [3.5, 0],
+    ]);
+    // Together longer than the part: both shortened, 3 to 1.
+    expect(seconds(play({ fadeIn: 6, fadeOut: 2 }).level)).toEqual([
+      [0, 0],
+      [3, 1],
+      [4, 0],
+    ]);
+    // The usual values send just what a block without them does.
+    expect(play({ volume: 1, fadeIn: 0, fadeOut: 0, playFrom: 0 })).toEqual(play({}));
+    // Nothing left to play: silent and instant, and not missing.
+    for (const details of [{ playFrom: 4 }, { playFrom: 3, playTo: 2 }] as Record<
+      string,
+      number
+    >[]) {
+      const nothing = play({ ...details, fadeIn: 1, volume: 0.2 });
+      expect(nothing).toMatchObject({ duration: 0 });
+      for (const key of ['missing', 'playFrom', 'level']) expect(nothing).not.toHaveProperty(key);
+    }
+    const bad: Record<string, number>[] = [
+      { volume: 1.5 },
+      { volume: -1 },
+      { fadeIn: -1 },
+      { fadeOut: Number.NaN },
+      { playFrom: -0.1 },
+      { playTo: 0 },
+    ];
+    for (const details of bad) {
+      expect(() => play(details)).toThrow(StoryFault);
+      expect(() => play(details, 'gone')).toThrow(StoryFault);
+    }
+  });
+
   it('play audio: a sound the film hasn’t got is missing, silent and instant', () => {
     const none = () => {
       throw new Error('No questions expected.');

@@ -20,6 +20,7 @@ import {
   type LampLook,
   type Look,
   type SceneLook,
+  type SoundPart,
   type StageCommand,
   type StageQuery,
   type StageQueryResult,
@@ -31,6 +32,7 @@ import {
   micros,
   type AnimationStyle,
   type JointName,
+  type Micros,
   type ObjectId,
   type Quat,
   type Transform,
@@ -122,6 +124,37 @@ const enumDetail = <K extends EnumName>(call: StoryCall, name: string, type: K):
 
 /** The object the block is called on: the scene's blocks are on `SCENE`. */
 const self = (call: StoryCall) => object(call.target, 'The object');
+
+/**
+ * How a `playAudio` block plays a sound of `seconds` (workplan 11.13): the part from `playFrom` to
+ * `playTo`, at `volume`, with its fades. Fades longer than the part are both shortened to fit it.
+ */
+function playedPart(call: StoryCall, seconds: number): SoundPart & { readonly duration: Micros } {
+  const atLeast0 = (name: string) => {
+    const n = number(detail(call, name) ?? 0, name);
+    if (n < 0) throw new StoryFault(`${name} must be 0 or more.`);
+    return n;
+  };
+  const from = atLeast0('playFrom');
+  const to = detail(call, 'playTo');
+  const end = Math.min(seconds, to === undefined ? Infinity : positive(to, 'playTo'));
+  const volume = portion(detail(call, 'volume') ?? 1, 'volume');
+  const fadeIn = atLeast0('fadeIn');
+  const fadeOut = atLeast0('fadeOut');
+  const plays = Math.max(0, end - from);
+  const fit = Math.min(1, plays / (fadeIn + fadeOut || 1));
+  const points: [Micros, number][] = [];
+  if (fadeIn > 0) points.push([0, 0]);
+  points.push([micros(fadeIn * fit), volume]);
+  if (fadeOut > 0) points.push([micros(plays - fadeOut * fit), volume], [micros(plays), 0]);
+  return {
+    ...(from > 0 ? { playFrom: micros(from) } : {}),
+    ...(volume < 1 || points.length > 1
+      ? { level: points.filter(([t], i) => i === 0 || t > points[i - 1]![0]) }
+      : {}),
+    duration: micros(plays),
+  };
+}
 
 /** A block's timing details: `duration` (seconds, 0 or more) and `animationStyle`. */
 function timing(call: StoryCall) {
@@ -577,17 +610,22 @@ export const STORY_LIBRARY: StoryLibrary = {
   think: say('think'),
   // Decision 0076: a sound plays for the part the film uses, and the block waits for it, as
   // Alice's does. One the film hasn't got is missing: silent, instant, and the stage lists it.
+  // A block can play less of it, at its own volume and with fades (workplan 11.13), and then takes
+  // only as long as that. With nothing left to play, it's silent and instant, but not missing.
   playAudio: (call, context) => {
     const sound = words(call.args.audioSource, 'The sound');
     const seconds = Object.hasOwn(context.sounds ?? {}, sound) ? context.sounds![sound]! : null;
     const found = seconds !== null && Number.isFinite(seconds) && seconds > 0;
+    // Read for a missing sound too, so a wrong number is a fault either way.
+    const { duration, ...part } = playedPart(call, found ? seconds : 0);
     return perform(context, {
       object: self(call),
       kind: 'sound',
       sound,
       ...(found ? {} : { missing: true as const }),
+      ...(duration > 0 ? part : {}),
       node: call.node,
-      duration: found ? micros(seconds) : 0,
+      duration,
       style: 'beginAndEndGently',
     });
   },
