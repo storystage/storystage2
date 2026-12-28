@@ -15,6 +15,7 @@ export const APP_WORDS = {
   production: 'Production stage',
   voices: 'Download the voices',
   voicesComing: 'Downloading the voices',
+  voicesNone: 'Speak lines are silent on this device',
   screening: 'Screening room',
   /** The button above the film, the window it opens, and the button that starts it. */
   exportFilm: 'Export film',
