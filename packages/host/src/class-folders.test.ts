@@ -837,4 +837,65 @@ describe('where somebody had got to, on the device (spec 05 section 6.8)', () =>
     await folders.clearAllProgress();
     expect(saved()).toEqual([]);
   });
+
+  it('goes from everybody else’s films when one folder can’t be listed', async () => {
+    const { store, folders, ava, key, saved } = await setUp();
+    const ben = await folders.addPupil('Ben');
+    const bens = await folders.open(ben.id);
+    const { key: his } = await bens.write(null, 'Ben’s', bytes('two'));
+    await bens.saveProgress(his, place);
+    for (const bad of [ava.id, 'stray.txt']) {
+      const listing: FileStore = {
+        ...store,
+        list: async (path) => {
+          if (path.length === 1 && path[0] === 'pupils') return ['stray.txt', ava.id, ben.id];
+          if (path[1] === bad) throw new FileError(bad === ava.id ? 'locked' : 'unreadable');
+          return path[1] === 'stray.txt' ? [] : store.list(path);
+        },
+      };
+      await expect(storedClassFolders(listing).clearAllProgress()).rejects.toBeInstanceOf(
+        FileError,
+      );
+      expect(saved()).toEqual(bad === ava.id ? [`pupils/${ava.id}/${key}/progress.json`] : []);
+    }
+  });
+
+  it('lets a film open while a big class’s are being cleared', async () => {
+    const { store, folder } = await setUp();
+    for (let i = 0; i < 40; i++) {
+      const { key } = await folder.write(null, `Film ${i}`, bytes('x'));
+      await folder.saveProgress(key, place);
+    }
+    const done: string[] = [];
+    const slow: FileStore = {
+      ...store,
+      remove: async (path) => {
+        await new Promise((wait) => setTimeout(wait, 1));
+        await store.remove(path);
+        done.push('deleted');
+      },
+    };
+    const folders = storedClassFolders(slow);
+    const clearing = folders.clearAllProgress();
+    await folders.addPupil('Ben');
+    expect(done.length).toBeLessThan(20);
+    await clearing;
+    expect(done.length).toBe(41);
+  });
+
+  it.each(['whole', 'damaged'])(
+    'never stops a %s film coming back from the bin, saved from another window as it went',
+    async (how) => {
+      const { store, folders, ava, folder, key } = await setUp();
+      await folder.write(key, 'Film', bytes('two'));
+      if (how === 'damaged') await store.write(['pupils', ava.id, key, 'meta.json'], bytes('{'));
+      await folder.remove(key);
+      await store.write(['pupils', ava.id, key, 'progress.json'], bytes('{}'));
+
+      await folders.restore(ava.id, key);
+      expect(store.files.has(`pupils/${ava.id}/${key}/meta.json`)).toBe(true);
+      expect([...store.files.keys()].filter((name) => name.startsWith('bin/'))).toEqual([]);
+      if (how === 'whole') expect(await folder.progress(key)).toEqual(place);
+    },
+  );
 });

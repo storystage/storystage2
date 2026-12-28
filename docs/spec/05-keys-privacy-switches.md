@@ -722,9 +722,9 @@ Built in the folders and the policy; the studio doesn't use it yet (27.2, decisi
 - **It isn't in `meta.json`,** so playing a film never writes the film's own record. A save's tidy keeps it.
 - **It goes where the film goes in the same folder:** to the bin, back from it, and away for good when the bin is emptied. It's **deleted when a film moves to somebody else's folder** (`moveDeviceFilms`), as nobody can tell whose place it was.
 - **"Start again" is `clearProgress`,** which deletes it at once, and works when saving is off.
-- **`saveProgress` is for a real play only,** at a change of scene, never for Rehearse. If it fails, the film plays on.
+- **`saveProgress` is for a real play only,** at a change of scene, with the film variables as they are as the new scene begins, never for Rehearse. If it fails, the film plays on.
 - **Saving off** (`progress.save`, 3.3): nothing is read or written, and `saveProgress` gives `false`.
-- **Turned off by the school** (`progress.clear`, 3.8): the host calls `clearAllProgress` as the app starts, for every folder and the bin. It does every film it can. One held by another program isn't read, and goes at a later start.
+- **Turned off by the school** (`progress.clear`, 3.8): the host calls `clearAllProgress` as the app starts, for every folder and the bin, a few films at a time so a film being opened needn't wait for all of them. It does every film it can, and one folder that can't be listed doesn't stop the others. One held by another program isn't read, and goes at a later start.
 - **It never leaves the device:** it isn't in the `.storystage` file, an export, Collect, Hand back, a report, a study log or a request to the Prompter.
 - **The browser version** keeps it in the browser's own storage with the film. It has no school policy, so saving is always on there, and the browser may clear it.
 

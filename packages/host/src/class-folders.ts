@@ -881,6 +881,12 @@ export function storedClassFolders(
         if (pupil !== DEVICE_PUPIL.id) await pupilById(pupil);
         const binned = home('bin', pupil, key);
         const film = await lookIn(binned);
+        // Another window may have saved a place just as this film went to the bin, which leaves a
+        // folder with nothing else in it where the film is going (S4's review of #1611).
+        const to = home('pupils', pupil, key);
+        const there = await store.list(to);
+        if (film !== null && there.length > 0 && there.every((name) => name === PROGRESS_FILE))
+          await store.remove(to);
         if (film !== null && !('meta' in film)) {
           await moveUnread([{ pupil, key }], 'bin', 'pupils', pupil);
           return;
@@ -889,7 +895,7 @@ export function storedClassFolders(
         const restored: Record<string, unknown> = { ...(await readMeta(binned)) };
         delete restored.binnedAt;
         await store.write(checkPath([...binned, META]), toJson(restored));
-        await store.move(binned, home('pupils', pupil, key));
+        await store.move(binned, to);
       });
     },
 
@@ -934,21 +940,31 @@ export function storedClassFolders(
       });
     },
 
-    clearAllProgress() {
-      return queue(async () => {
-        const failed: unknown[] = [];
-        for (const area of ['pupils', 'bin'] as const) {
-          for (const pupil of (await store.list([area])).filter(isSafePart)) {
-            const keys = (await store.list(checkPath([area, pupil]))).filter(isSafePart);
-            for (let from = 0; from < keys.length; from += LOOK_AT_ONCE) {
-              const some = keys.slice(from, from + LOOK_AT_ONCE);
+    async clearAllProgress() {
+      const failed: unknown[] = [];
+      /** What's in a folder: none, and noted, if it can't be listed, so the others still go. */
+      const within = (path: StorePath) =>
+        store.list(path).then(
+          (names) => names.filter(isSafePart),
+          (error: unknown) => {
+            failed.push(error);
+            return [];
+          },
+        );
+      for (const area of ['pupils', 'bin'] as const) {
+        for (const pupil of await within([area])) {
+          const keys = await within(checkPath([area, pupil]));
+          for (let from = 0; from < keys.length; from += LOOK_AT_ONCE) {
+            const some = keys.slice(from, from + LOOK_AT_ONCE);
+            // A few at a time, so a film being opened as the app starts waits for no more than that.
+            await queue(async () => {
               const done = await Promise.allSettled(some.map((key) => forget([area, pupil, key])));
               for (const each of done) if (each.status === 'rejected') failed.push(each.reason);
-            }
+            });
           }
         }
-        if (failed.length > 0) throw failed[0];
-      });
+      }
+      if (failed.length > 0) throw failed[0];
     },
 
     backstage: () => backstage,
