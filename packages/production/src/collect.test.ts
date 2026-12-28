@@ -216,6 +216,87 @@ describe('collectClass', () => {
     });
   });
 
+  /** The class, with these pupils' folders changed. */
+  const changed = (
+    classes: CollectClass,
+    how: (id: string, folder: CollectFolder) => Partial<CollectFolder> | Error,
+  ): CollectClass => ({
+    ...classes,
+    async folder(id) {
+      const folder = await classes.folder(id);
+      const change = how(id, folder);
+      if (change instanceof Error) throw change;
+      return { ...folder, ...change };
+    },
+  });
+  const hostError = (code: string) => Object.assign(new Error(`Files: ${code}`), { code });
+
+  // One film that another program held stopped the whole class's Collect.
+  it('collects the rest when a film fails as it is read, and says whose it was', async () => {
+    const { classes } = fakeClass([
+      { id: 'a', name: 'Amara', films: ['Pip', 'Pip', 'The Ice'] },
+      { id: 'b', name: 'Kai', films: ['Space'] },
+    ]);
+    const [first] = await (await classes.folder('a')).list();
+    const failing = (code: string) =>
+      changed(classes, (_id, folder) => ({
+        read: (key) => (key === first!.key ? Promise.reject(hostError(code)) : folder.read(key)),
+      }));
+    for (const [code, state] of [
+      ['locked', 'held'],
+      ['internal', 'damaged'],
+    ] as const) {
+      const { picker, collected } = fakePicker();
+      expect(await collectClass(failing(code), picker)).toEqual({
+        ok: true,
+        count: 3,
+        unopened: [{ pupil: 'Amara', state }],
+        unchecked: false,
+      });
+      expect(collected.map((c) => `${c.folder}/${c.file}`)).toEqual([
+        'Amara/Pip.storystage',
+        'Amara/The Ice.storystage',
+        'Kai/Space.storystage',
+      ]);
+    }
+  });
+
+  it("carries on past a pupil's folder that can't be opened or listed, and says so", async () => {
+    const { classes } = fakeClass([
+      { id: 'a', name: 'Amara', films: ['The Ice'] },
+      { id: 'b', name: 'Kai', films: ['Space'] },
+      { id: 'c', name: 'Mei', films: ['Lost'] },
+    ]);
+    const { picker, collected } = fakePicker();
+    const outcome = await collectClass(
+      changed(classes, (id) =>
+        id === 'a'
+          ? hostError('locked')
+          : id === 'b'
+            ? { list: () => Promise.reject(hostError('internal')) }
+            : {},
+      ),
+      picker,
+    );
+    expect(outcome).toEqual({ ok: true, count: 1, unopened: [], unchecked: true });
+    expect(collected.map((c) => c.folder)).toEqual(['Mei']);
+  });
+
+  it("doesn't ask for a folder when no film could be read", async () => {
+    const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['The Ice'] }]);
+    const picker: CollectPicker = {
+      collect: () => Promise.reject(new Error('asked')),
+      handBack: async () => [],
+    };
+    const held = changed(classes, () => ({ read: () => Promise.reject(hostError('locked')) }));
+    expect(await collectClass(held, picker)).toEqual({
+      ok: true,
+      count: 0,
+      unopened: [{ pupil: 'Amara', state: 'held' }],
+      unchecked: false,
+    });
+  });
+
   it("gives the host's error code back", async () => {
     const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['x'] }]);
     const picker: CollectPicker = {
