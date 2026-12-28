@@ -86,7 +86,7 @@ describe('checkFilmModels (spec 03, section 1.3)', () => {
     };
     expect(
       (await checkFilmModels([{ folder: 'prop-crate', item: shipped }], files)).refused[0]!.reason,
-    ).toMatch(/isn't a class's imported model/);
+    ).toMatch(/isn’t a class’s imported model/);
     expect((await checkFilmModels([{ folder: '../x', item }], files)).refused[0]!.reason).toMatch(
       /damaged/,
     );

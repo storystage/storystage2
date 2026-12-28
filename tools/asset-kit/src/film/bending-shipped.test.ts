@@ -30,8 +30,6 @@ const WRONG_WAY: readonly string[] = [
   // It holds its lower arms well up, where the kit takes them to hang.
   'alice/Biped/cheshire-cat-cheshire-cat-grin leftLowerArm',
   'alice/Biped/cheshire-cat-cheshire-cat-grin rightLowerArm',
-  // The stage's fault, not the kit's: it takes the mesh called `Tail` for the bone called `tail`.
-  'sketchfab/Quadruped/horse tail',
 ];
 
 const folder = process.env.BACKSTAGE_DIR;

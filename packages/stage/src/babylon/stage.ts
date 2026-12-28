@@ -100,6 +100,7 @@ import { hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
 import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
+import { isCore, overlap, type Overlap, type Rod } from '../rods.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
 import { ViewerMover } from '../viewer-moves.ts';
@@ -222,6 +223,8 @@ export class BabylonStage implements EditableStage {
   private library: ModelLibrary | null = null;
   private camera: FreeCamera | null = null;
   private views = new Map<ObjectId, ObjectView>();
+  /** What `overlap` has worked out of the scene as it's shown now. */
+  private readonly cores = new Map<ObjectId, readonly Rod[]>();
   private owners = new Map<AbstractMesh, ObjectId>();
   private showSky: ShowSky | null = null;
   private showFade: ((amount: number) => void) | null = null;
@@ -605,6 +608,21 @@ export class BabylonStage implements EditableStage {
 
   answer(query: StageQuery): StageQueryResult {
     return this.timeline.answer(query, this.touching);
+  }
+
+  overlap(a: ObjectId, b: ObjectId): Overlap | null {
+    return overlap(this.coreOf(a), this.coreOf(b));
+  }
+
+  /** The head, neck and trunk of a character, as it's posed now. None if it can't be seen. */
+  private coreOf(object: ObjectId): readonly Rod[] {
+    let core = this.cores.get(object);
+    if (!core) {
+      const view = this.views.get(object);
+      core = view?.shows() ? view.rods().filter(isCore) : [];
+      this.cores.set(object, core);
+    }
+    return core;
   }
 
   onEvent(listener: (event: StageEvent) => void): () => void {
@@ -1005,6 +1023,7 @@ export class BabylonStage implements EditableStage {
 
   /** Copies the timeline's state onto the scene. */
   private show(): void {
+    this.cores.clear();
     showScene({
       timeline: this.timeline,
       views: this.views,
@@ -1358,7 +1377,7 @@ export class BabylonStage implements EditableStage {
     for (const [mesh, id] of this.owners) {
       if (!mesh.skeleton || !mesh.isEnabled() || this.skinned.get(mesh) === now) continue;
       const box = this.views.get(id)?.box;
-      if (ray && box && rayHitsBox(ray, grown(box), this.timeline.transform(id)) === null) continue;
+      if (ray && box && rayHitsBox(ray, grown(box), this.timeline.drawn(id)) === null) continue;
       mesh.skeleton.prepare(true);
       mesh.refreshBoundingInfo({ applySkeleton: true, applyMorph: true });
       this.skinned.set(mesh, now);
@@ -1515,7 +1534,7 @@ export class BabylonStage implements EditableStage {
     }
     const view = this.views.get(target.object);
     if (!view) return null;
-    const transform = this.timeline.transform(target.object);
+    const transform = this.timeline.drawn(target.object);
     // A light has no size of its own to change.
     const light = this.timeline.isLight(target.object);
     const at = light ? { ...transform, scale: v(1, 1, 1) } : transform;
@@ -1939,7 +1958,7 @@ function showScene(s: Showing): void {
   const state = s.timeline.current();
   for (const [id, view] of s.views) {
     const shown = s.timeline.shown(id);
-    view.show(state.get(id)!, s.timeline.transform(id), {
+    view.show(state.get(id)!, s.timeline.drawn(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),
       ...(shown.joints ? { joints: shown.joints } : {}),
@@ -1967,7 +1986,7 @@ function showScene(s: Showing): void {
 function reachOf(timeline: Timeline, views: ReadonlyMap<ObjectId, ObjectView>, from: Vec3): number {
   return reachFrom(
     from,
-    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.transform(id))),
+    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.drawn(id))),
   );
 }
 

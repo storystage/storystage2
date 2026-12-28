@@ -68,7 +68,7 @@ import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.
 import { useAppearance } from './settings/appearance.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
-import { Shell } from './shell/Shell.tsx';
+import { Shell, type Overlay } from './shell/Shell.tsx';
 import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
 import { useModelSource } from './stage/useModelSource.ts';
 import { useVoices } from './speech/useVoices.ts';
@@ -257,6 +257,7 @@ export function App({
   const [mode, setMode] = useState<Mode>('storyboard');
   // Learn or Settings over the panels: the Screening room pauses under them.
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const overlayShown = useRef<Overlay | null>(null);
   // One model source for every stage, and the running export, above the tabs (S5's review of
   // #317), so an export goes on when the learner changes tab, and stops when the studio closes.
   // A study task's film is in memory only, with the shipped Backstage's models (spec 14 6.4).
@@ -748,7 +749,10 @@ export function App({
               <Button
                 variant="quiet"
                 icon="arrow_back"
-                onPress={() => setPhase({ kind: 'starting' })}
+                onPress={() => {
+                  void models.relistClass();
+                  setPhase({ kind: 'starting' });
+                }}
               >
                 {words.t('lesson.backToNames')}
               </Button>
@@ -910,6 +914,9 @@ export function App({
             }
             onOverlayChange={(open, overlay) => {
               setOverlayOpen(open);
+              // Settings may have changed the class's models, so Backstage lists them as it closes.
+              if (overlayShown.current === 'settings') void models.relistClass();
+              overlayShown.current = overlay;
               if (overlay === 'learn') study.learnOpened();
             }}
             learn={(close) => (

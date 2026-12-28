@@ -40,7 +40,7 @@ describe('the light subpaths the studio loads (S5)', () => {
     expect(packagesOf(all)).toEqual(new Set(['@storystage/backstage']));
     const client = await import('@storystage/backstage-import/worker-client');
     expect(typeof client.importInWorker).toBe('function');
-    expect(client.LICENCE_PROBLEMS.needsSource).toMatch(/model's own page/);
+    expect(client.LICENCE_PROBLEMS.needsSource).toMatch(/model’s own page/);
   });
 
   it('notices code loaded through a re-export, so the check can’t be fooled', () => {

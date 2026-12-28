@@ -289,7 +289,7 @@ export function withObject(
   if (change.opacity !== undefined && !(change.opacity >= 0 && change.opacity <= 1))
     return { code: 'refused', reason: 'Opacity goes from 0 (invisible) to 1.' };
   if (change.light !== undefined) {
-    if (object.class !== 'Light') return { code: 'refused', reason: "It isn't a light." };
+    if (object.class !== 'Light') return { code: 'refused', reason: 'It isn’t a light.' };
     const [problem] = lightChangeProblems(change.light);
     if (problem) return { code: 'refused', reason: problem };
   }
@@ -305,7 +305,7 @@ export function withObject(
         code: 'refused',
         reason:
           typeof object.model !== 'string'
-            ? "A stand-in has no joints to pose: it's waiting for its model."
+            ? 'A stand-in has no joints to pose: it’s waiting for its model.'
             : skeletonOf(object.class) === null
               ? `A ${object.class} has no joints to pose.`
               : 'A pose turns joints by their names, each by a unit quaternion.',

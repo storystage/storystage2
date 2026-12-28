@@ -288,14 +288,14 @@ export function wholeFilm(
 
 // ---- Opening ---------------------------------------------------------------------------------
 
-const DAMAGED = "This file can't be opened: part of it is damaged.";
-const TOO_OLD = "This film was made with a very old StoryStage, so this one can't open it.";
-const NOT_A_FILM = "This isn't a StoryStage film.";
+const DAMAGED = 'This file can’t be opened: part of it is damaged.';
+const TOO_OLD = 'This film was made with a very old StoryStage, so this one can’t open it.';
+const NOT_A_FILM = 'This isn’t a StoryStage film.';
 const TOO_BIG = 'This film is too big to open.';
 const NEWER =
   'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
 const TOO_NEW =
-  "This film was made with a newer StoryStage, and this one can't open it. Update StoryStage to open it.";
+  'This film was made with a newer StoryStage, and this one can’t open it. Update StoryStage to open it.';
 
 /** A film's program and its scenes, which a step up may have to change together. */
 export interface ProgramAndScenes {
@@ -576,7 +576,7 @@ const FOUNTAIN_WORDS: Readonly<Record<FountainProblem['code'], string>> = {
   tooManyLines: 'its script has too many lines',
   lineTooLong: 'a line in its script is too long',
   headingTooLong: 'a scene heading in its script is too long',
-  nameTooLong: "a speaker's name in its script is too long",
+  nameTooLong: 'a speaker’s name in its script is too long',
 };
 
 /**
@@ -735,7 +735,7 @@ export function openProduction(
     if (source !== null) {
       const result = readFountain(source, freshIds());
       if (!result.ok)
-        return broken(`This film can't be opened: ${FOUNTAIN_WORDS[result.problem.code]}.`, [
+        return broken(`This film can’t be opened: ${FOUNTAIN_WORDS[result.problem.code]}.`, [
           `script.fountain: ${result.problem.code}`,
         ]);
       script = result.script.lines;

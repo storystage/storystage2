@@ -322,7 +322,7 @@ describe('choices', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatchObject({
       name: 'scene',
-      reason: 'There’s no scene called Beach. Choose another one.'.replace('’', "'"),
+      reason: 'There’s no scene called Beach. Choose another one.',
     });
     expect(checkProgram(programWith(body()))).toEqual([]);
   });

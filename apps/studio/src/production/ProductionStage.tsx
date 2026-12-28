@@ -54,6 +54,8 @@ import {
   sketchedModels,
   storyboardPlan,
   type PlanBackstage,
+  partOfBackdrop,
+  withChosenBackdrop,
 } from '@storystage/staging';
 import { StoryboardSetup } from './StoryboardSetup.tsx';
 import { liveLinks, withLink } from './links.ts';
@@ -61,7 +63,6 @@ import { addMarker } from './markers.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
-import { partOfBackdrop, withChosenBackdrop } from './backdrops.ts';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
@@ -709,6 +710,7 @@ export function ProductionStage({
                 film={studio.session}
                 catalogue={models.catalogue}
                 thumbnail={(id) => models.thumbnail(id)}
+                readThumbnail={models.readThumbnail}
                 canAdd={studio.readOnly === null}
                 onUse={(item) => use(item)}
               />

@@ -87,6 +87,16 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
       close(stage.transform(cat).position.z, 2);
     });
 
+    it('says nothing of blocks being in each other, and asking changes nothing', async () => {
+      const stage = await loaded();
+      stage.schedule([cmd(0, 1, { object: cat, kind: 'moveTo', target: dog })]);
+      stage.seek(micros(1));
+      const before = stage.stateHash();
+      expect(stage.overlap(cat, dog)).toBeNull();
+      expect(stage.overlap(cat, objectId('nobody'))).toBeNull();
+      expect(stage.stateHash()).toBe(before);
+    });
+
     it('seeks purely: back and forth gives the same scene, and so does a fresh stage', async () => {
       const commands = [
         cmd(0, 1, { object: cat, kind: 'translate', by: { x: 1, y: 0, z: 0 }, space: 'scene' }),

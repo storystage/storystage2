@@ -23,7 +23,12 @@ import { fitName, nameSounds, plainName, readWholeFilm, type SaveFolder } from '
 /** A pupil's folder, as Collect and Hand back need it. The host's `PupilFolder` fits. */
 export interface CollectFolder extends SaveFolder {
   list(): Promise<readonly { readonly key: string; readonly name: string }[]>;
+  /** The films here that `list` leaves out, because they can't be opened (issue 1496). */
+  unread(): Promise<readonly { readonly key: string; readonly state: UnopenedState }[]>;
 }
+
+/** Why a film can't be opened: the host's `UnreadState`. */
+export type UnopenedState = 'damaged' | 'held' | 'newer';
 
 /** The class, as Collect and Hand back need it. The host's `ClassFolders` fits. */
 export interface CollectClass {
@@ -64,33 +69,61 @@ function unique(name: string, taken: Set<string>, ending = ''): string {
 }
 
 /** Each pupil's folder name, in class-list order: the same list always gives the same names. */
-async function pupilFolders(classes: CollectClass): Promise<{ id: string; folder: string }[]> {
+async function pupilFolders(
+  classes: CollectClass,
+): Promise<{ id: string; name: string; folder: string }[]> {
   const taken = new Set<string>();
   return (await classes.pupils()).map((p) => ({
     id: p.id,
+    name: p.name,
     folder: unique(plainName(p.name, 'Pupil'), taken),
   }));
 }
 
 export type CollectOutcome =
-  { readonly ok: true; readonly count: number } | { readonly ok: false; readonly code: string };
+  | {
+      readonly ok: true;
+      readonly count: number;
+      /** The films left behind because they can't be opened, with whose each is. */
+      readonly unopened: readonly { readonly pupil: string; readonly state: UnopenedState }[];
+      /** Whether a pupil's folder couldn't be checked for them. */
+      readonly unchecked: boolean;
+    }
+  | { readonly ok: false; readonly code: string };
 
-/** Collect: every pupil's productions, as saved, one folder per pupil. */
+/**
+ * Collect: every pupil's productions, as saved, one folder per pupil. A film that can't be opened
+ * is left where it is, and the outcome says so.
+ */
 export async function collectClass(
   classes: CollectClass,
   picker: CollectPicker,
 ): Promise<CollectOutcome> {
   try {
     const files: CollectedFile[] = [];
-    for (const { id, folder } of await pupilFolders(classes)) {
+    const unopened: { pupil: string; state: UnopenedState }[] = [];
+    let unchecked = false;
+    for (const { id, name: owner, folder } of await pupilFolders(classes)) {
       const pupil = await classes.folder(id);
       const taken = new Set<string>();
-      for (const { key, name } of await pupil.list()) {
+      const look = () =>
+        pupil.unread().catch(() => {
+          unchecked = true;
+          return [];
+        });
+      // Before the list and again after, so a film another program lets go of or takes meanwhile
+      // is either collected or said to be left, once (S8's review of #1519).
+      const before = await look();
+      const films = await pupil.list();
+      const unread = new Map([...before, ...(await look())].map((film) => [film.key, film.state]));
+      for (const film of films) unread.delete(film.key);
+      for (const state of unread.values()) unopened.push({ pupil: owner, state });
+      for (const { key, name } of films) {
         const file = unique(plainName(name, 'My film'), taken, EXTENSION);
         files.push({ folder, file, bytes: await readWholeFilm(pupil, key) });
       }
     }
-    return { ok: true, count: await picker.collect(files) };
+    return { ok: true, count: await picker.collect(files), unopened, unchecked };
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
     return { ok: false, code: typeof code === 'string' ? code : 'internal' };
@@ -132,7 +165,7 @@ export async function handBackClass(
     const skip = (reason: string) => skipped.push({ folder, file, reason });
     const pupil = byFolder.get(folder.toLowerCase());
     if (!pupil) {
-      skip(`There's no pupil called ${folder} in this class.`);
+      skip(`There’s no pupil called ${folder} in this class.`);
       continue;
     }
     const opened = openProduction(bytes);
@@ -163,7 +196,7 @@ export async function handBackClass(
       written++;
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
-      skip(code === 'full' ? "There's no room left on this device." : "It couldn't be saved.");
+      skip(code === 'full' ? 'There’s no room left on this device.' : 'It couldn’t be saved.');
     }
   }
   return { written, skipped };

@@ -360,6 +360,7 @@ export function CodeEditor({
   const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
     <CantShow
       what={what}
+      others={methods.length > 1}
       alice={p.manifest.origin === 'alice'}
       takeFocus={takeFocus}
       onSeeInTiles={() => {

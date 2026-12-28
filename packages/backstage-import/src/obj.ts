@@ -28,7 +28,7 @@ export interface ObjResult {
 
 const DAMAGED: ImportProblem = {
   code: 'damaged',
-  message: "This file is damaged, or it isn't a model.",
+  message: 'This file is damaged, or it isn’t a model.',
 };
 
 /** What each left-out OBJ or MTL keyword is, in plain words. */

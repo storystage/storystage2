@@ -797,7 +797,7 @@ describe('PrompterRunner: stage_scene (spec 04, section 3.2)', () => {
     runner.begin('set the stage', agreed([stageStep]));
     expect(run('stage_scene', stage())).toMatchObject({
       ok: true,
-      summary: 'Placed owl from the storyboard.',
+      summary: 'From the storyboard: placed owl.',
     });
     runner.end();
     expect(calls).toEqual(['s2: Set up Forest, night from the storyboard']);
@@ -805,6 +805,63 @@ describe('PrompterRunner: stage_scene (spec 04, section 3.2)', () => {
     expect(session.history()).toHaveLength(1);
     session.undo();
     expect(session.production()).toEqual(before);
+  });
+
+  it('names the ground, sky and lighting it changed, by their Backstage names, and no others', () => {
+    const night = { sky: 'storystage/Sky/night', lighting: 'storystage/Lighting/night' };
+    const floor = { ground: 'storystage/Ground/darkForestFloor' };
+    /** The answer when the studio's step sets this backdrop, with or without the owl. */
+    const answer = (backdrop: object, owl: boolean, camera?: object) => {
+      const { runner, run } = setUp('s2', exampleProduction(), {
+        stageFromStoryboard: (p, scene, label) => {
+          const placed = owl
+            ? owlFromStoryboard()(p, scene, label)
+            : { ok: true as const, step: { label, production: p, edits: [], inverses: [] } };
+          if (!placed.ok) return placed;
+          const production = {
+            ...placed.step.production,
+            scenes: placed.step.production.scenes.map((s) =>
+              s.id === scene
+                ? {
+                    ...s,
+                    setup: {
+                      ...s.setup,
+                      backdrop: { ...s.setup.backdrop, ...backdrop },
+                      camera: { ...s.setup.camera, ...camera },
+                    },
+                  }
+                : s,
+            ),
+          } as Production;
+          return { ok: true, step: { ...placed.step, production } };
+        },
+      });
+      runner.begin('set the stage', agreed([stageStep]));
+      const result = run('stage_scene', stage());
+      runner.end();
+      expect(result).toMatchObject({ ok: true });
+      return (result as { summary: string }).summary;
+    };
+
+    expect(answer({}, true)).toBe('From the storyboard: placed owl.');
+    expect(answer(night, false)).toBe(
+      'From the storyboard: set the sky to Night with its lighting.',
+    );
+    expect(answer(floor, false)).toBe('From the storyboard: set the ground to Dark forest floor.');
+    expect(answer({ ...floor, ...night }, true)).toBe(
+      'From the storyboard: placed owl; set the ground to Dark forest floor; set the sky to Night with its lighting.',
+    );
+    expect(answer({ sky: 'storystage/Sky/night' }, true)).toBe(
+      'From the storyboard: placed owl; set the sky to Night.',
+    );
+    // A backdrop Backstage has no name for, a lighting by itself, and the camera.
+    expect(answer({ ground: 'other/Ground/lawn' }, false)).toBe(
+      'From the storyboard: changed the ground.',
+    );
+    expect(answer({ lighting: 'storystage/Lighting/night' }, false)).toBe(
+      'From the storyboard: changed the lighting.',
+    );
+    expect(answer({}, false, { fieldOfView: 12 })).toBe('From the storyboard: moved the camera.');
   });
 
   it('says when there is nothing to place, changing nothing', () => {

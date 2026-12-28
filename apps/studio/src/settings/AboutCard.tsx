@@ -24,6 +24,7 @@ import {
 import type { OpenLink } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
 import { useState } from 'react';
+import { BROWSER_VERSION } from '../browserVersion.ts';
 import type { ShippedCredits } from '../stage/useModelSource.ts';
 import { words } from '../strings.ts';
 import HELP_LINKS from './help-links.json';
@@ -151,7 +152,9 @@ export function AboutCard({ version, credits, openLink }: AboutCardProps) {
         {/* The owner's dedication, first on the card (29 Nov 2026). */}
         <p className="st-dedication">{words.t('about.dedication')}</p>
         <p className="st-note">
-          {version === null ? words.t('about.browser') : words.t('about.version', { version })}
+          {version === null
+            ? words.t('about.browser', { version: BROWSER_VERSION })
+            : words.t('about.version', { version })}
         </p>
         <p className="st-note">{words.t('about.help')}</p>
         {credits.alice && (

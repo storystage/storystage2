@@ -7,7 +7,7 @@
 
 ## 0. Decisions this spec relies on
 
-- [0051](../decisions/0051-joints-and-optional-events.md), changed on 25 and 26 Dec 2026: dragging comes in the first update after this release, "with a keyboard way to do the same thing" (the owner), and "when {this} is dropped on {that}" comes with it.
+- [0051](../decisions/0051-joints-and-optional-events.md), changed on 25 and 26 Dec 2026: dragging comes in the bigger release after the first update (0105), "with a keyboard way to do the same thing" (the owner), and "when {this} is dropped on {that}" comes with it.
 - [0097](../decisions/0097-scene-lengths-and-film-kind.md): films are linear or interactive. Dragging is for interactive films only.
 - [Spec 22](22-games-and-rides.md), section 1, rule 4: nothing needs a drag. The keyboard way is also a way with plain buttons, so it works for touch, a switch and a screen reader.
 

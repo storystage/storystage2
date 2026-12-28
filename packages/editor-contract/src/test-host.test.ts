@@ -42,7 +42,7 @@ describe('TestHost', () => {
     const host = new TestHost(start, { apply });
     expect(host.apply([add('addaaa'), refused], 'Add', 'blocks')).toEqual({
       ok: false,
-      reason: "That block isn't there any more.",
+      reason: 'That block isn’t there any more.',
     });
     expect(count(host)).toBe(0);
     expect(host.undoLabel()).toBeNull();

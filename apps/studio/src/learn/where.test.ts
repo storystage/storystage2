@@ -69,6 +69,16 @@ describe('Show me where', () => {
     expect(found('first-frame', 'add-scene')).toBeNull();
   });
 
+  // The scene view keeps room for its controls with unseen copies of them (27 Dec 2026).
+  it('finds the Rehearse a learner can see, never the copy that keeps its room', () => {
+    const copy = '<div style="visibility: hidden" inert><button>Rehearse</button></div>';
+    page(`${copy}<button id="real">Rehearse</button>`);
+    expect(found('make-them-speak', 'rehearse')?.id).toBe('real');
+    // While the scene plays there's no Rehearse to press.
+    page(`${copy}<button>Pause</button>`);
+    expect(found('make-them-speak', 'rehearse')).toBeNull();
+  });
+
   it('finds Blocks for, whose picker is named by its choice and then its label', () => {
     page(`
       <button id="bf" aria-labelledby="v l"><span id="v">the scene</span></button>
