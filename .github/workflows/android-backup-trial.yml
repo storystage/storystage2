@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
-          run=$(gh run list -R "$GITHUB_REPOSITORY" --branch s8/android-emoji --workflow mobile.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --branch s8/android-no-backup --workflow mobile.yml --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n storystage2-android -D "$RUNNER_TEMP/app"
           find "$RUNNER_TEMP/app" -name '*.aab' -delete
           ls -lR "$RUNNER_TEMP/app"
@@ -62,12 +62,14 @@ jobs:
           echo "RESULT flags: $(adb shell dumpsys package $app | grep -m1 'pkgFlags=\|flags=\[')"
           adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 40
           echo "RESULT folders the app made: $(adb shell run-as $app ls | tr -d '\r' | tr '\n' ' ')"
+          echo "RESULT before Home: $(adb shell pidof $app)"
           # Left in the background: Android backs up nothing that has been force-stopped.
           adb shell input keyevent KEYCODE_HOME; sleep 5
           # Made-up names, where the app keeps its class list and films (app_local_data_dir/classes).
           adb shell "run-as $app sh -c 'mkdir -p classes/pupils/p1/f1 no_backup; echo MADE-UP-CLASS-LIST > classes/class.json; echo MADE-UP-FILM > classes/pupils/p1/f1/v-1.storystage; echo MADE-UP-KEY > no_backup/key.bin'"
           adb shell bmgr enable true
           adb shell bmgr transport com.android.localtransport/.LocalTransport
+          adb shell dumpsys activity exit-info $app | grep -E "reason=|description=" | sed "s/^/RESULT ended: /" | head -6
           for kind in cloud transfer; do
             [ $kind = transfer ] && adb shell settings put secure backup_local_transport_parameters 'is_device_transfer=true'
             echo "RESULT still running: $(adb shell pidof $app)"
