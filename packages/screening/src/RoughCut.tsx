@@ -234,7 +234,7 @@ export function RoughCut(props: RoughCutProps) {
           {/* Always there, so a screen reader hears it when it's filled. */}
           <div role="status">
             {voices && <MakingVoices left={voices.of - voices.made} />}
-            {props.waiting && scene && <NeutralNote>{words.t(waitingFor(p, scene))}</NeutralNote>}
+            {props.waiting && scene && <NeutralNote>{waitingFor(p, scene)}</NeutralNote>}
           </div>
           {voices && (
             <div
@@ -352,12 +352,16 @@ function MakingVoices({ left }: { readonly left: number }) {
   );
 }
 
-/** The note for a scene that's waiting, by what it listens for (D's words, 25 Dec 2026). */
-function waitingFor(p: Production, scene: SceneId) {
-  const { clicks, keys, clickFirst } = viewerActs(p.program, p, scene);
-  if (!keys) return 'roughCut.waiting.clicks';
-  if (clicks) return clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both';
-  return clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys';
+/** The note for a scene that's waiting, by what it listens for (D's words, 25 and 28 Dec 2026). */
+function waitingFor(p: Production, scene: SceneId): string {
+  const { clicks, keys, moves, clickFirst } = viewerActs(p.program, p, scene);
+  if (moves && !clicks && !keys) return words.t('roughCut.waiting.moves');
+  const note = !keys
+    ? words.t('roughCut.waiting.clicks')
+    : clicks
+      ? words.t(clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both')
+      : words.t(clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys');
+  return moves ? `${note} ${words.t('roughCut.waiting.alsoMoves')}` : note;
 }
 
 /** "red fox", "fox and penguin", "fox, owl and penguin". */
