@@ -362,7 +362,7 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     const sun = field('sun', javaType('SSun'));
     const w = importSetUp(world([sun], []));
     expect(w.setup.objects).toEqual([]);
-    expect(w.gaps).toEqual([expect.objectContaining({ kind: 'class', what: "sun, Alice's SSun" })]);
+    expect(w.gaps).toEqual([expect.objectContaining({ kind: 'class', what: 'sun, Alice’s SSun' })]);
   });
 });
 
@@ -599,7 +599,7 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       2,
     );
     const what = w.gaps.map((g) => g.what);
-    expect(what).toContain("cat: Alice's straightenOutJoints");
+    expect(what).toContain('cat: Alice’s straightenOutJoints');
     expect(what).toContain('the ground, moon');
     expect(what.some((x) => x.includes('setAtmosphereColor'))).toBe(false);
   });

@@ -45,6 +45,15 @@ export interface ScreeningSpeechOptions {
   readonly lines: readonly SpokenLine[];
 }
 
+/** How many of the film's speak lines have been made, while the rest are. */
+export interface LinesMade {
+  readonly made: number;
+  readonly of: number;
+}
+
+/** Lines made sooner than this say nothing about it: the words would only flash. */
+const SOON_MS = 300;
+
 /** A cut, or a start part-way through a line, fades over this long, so it doesn't click. */
 const FADE_SECONDS = 0.01;
 const MICROS = 1_000_000;
@@ -78,9 +87,28 @@ export class ScreeningSpeech {
     this.#parts = speechParts(options.lines);
   }
 
-  /** Has every line made that isn't yet, as the export does before it starts. */
-  async prepare(): Promise<void> {
-    await this.#options.voices.prepare(voicedLines(this.#options.lines));
+  /**
+   * Has every line made that isn't yet, as the export does before it starts. `onMade` is told how
+   * many of the film's lines are made, first after `SOON_MS`, so a short wait says nothing.
+   */
+  async prepare(onMade?: (made: LinesMade) => void): Promise<void> {
+    const { voices } = this.#options;
+    const lines = voicedLines(this.#options.lines);
+    let stop: (() => void) | undefined;
+    const timer = setTimeout(() => {
+      const tell = () => {
+        const made = lines.filter((l) => voices.sound(l) !== undefined).length;
+        if (made < lines.length) onMade?.({ made, of: lines.length });
+      };
+      stop = voices.subscribe?.(tell);
+      tell();
+    }, SOON_MS);
+    try {
+      await voices.prepare(lines);
+    } finally {
+      clearTimeout(timer);
+      stop?.();
+    }
   }
 
   /** The lines with sound, for as long as each sounds: up to its cut, or its sound's end. */
