@@ -6,6 +6,7 @@ import {
   type CollectFolder,
   type CollectPicker,
   type CollectedFile,
+  type UnopenedState,
 } from './collect.ts';
 import { exampleProduction } from './example.ts';
 import { readArchive } from './archive.ts';
@@ -238,19 +239,32 @@ describe('collectClass', () => {
       { id: 'b', name: 'Kai', films: ['Space'] },
     ]);
     const [first] = await (await classes.folder('a')).list();
-    const failing = (code: string) =>
-      changed(classes, (_id, folder) => ({
-        read: (key) => (key === first!.key ? Promise.reject(hostError(code)) : folder.read(key)),
-      }));
-    for (const [code, state] of [
-      ['locked', 'held'],
-      ['internal', 'damaged'],
+    const failing = (code: string, after: UnopenedState | null) =>
+      changed(classes, (_id, folder) => {
+        let tried = false;
+        return {
+          unread: async () => (tried && after ? [{ key: first!.key, state: after }] : []),
+          read: (key) => {
+            if (key !== first!.key) return folder.read(key);
+            tried = true;
+            return Promise.reject(hostError(code));
+          },
+        };
+      });
+    // What the folder says of it by then comes first. One that has gone isn't called damaged.
+    for (const [code, after, state] of [
+      ['locked', null, 'held'],
+      ['unreadable', null, 'damaged'],
+      ['internal', null, 'damaged'],
+      ['unreadable', 'newer', 'newer'],
+      ['not_found', 'held', 'held'],
+      ['not_found', null, null],
     ] as const) {
       const { picker, collected } = fakePicker();
-      expect(await collectClass(failing(code), picker)).toEqual({
+      expect(await collectClass(failing(code, after), picker)).toEqual({
         ok: true,
         count: 3,
-        unopened: [{ pupil: 'Amara', state }],
+        unopened: state ? [{ pupil: 'Amara', state }] : [],
         unchecked: false,
       });
       expect(collected.map((c) => `${c.folder}/${c.file}`)).toEqual([
