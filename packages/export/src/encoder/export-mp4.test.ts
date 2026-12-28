@@ -5,7 +5,7 @@ import type {
   EncoderBackend,
   Frame,
   SessionConfig,
-  FilmFile,
+  FilmTarget,
 } from './backend.ts';
 import { ExportError, exportMp4, probeExport } from './export-mp4.ts';
 
@@ -224,18 +224,17 @@ describe('exportMp4', () => {
     function place(failAt = Infinity) {
       const calls: unknown[] = [];
       let writes = 0;
-      const file: FilmFile = {
+      const file: FilmTarget = {
         write: async (at, bytes) => {
           if (writes++ === failAt) throw new Error('disk full');
           calls.push([at, bytes.byteLength]);
         },
-        finish: async () => void calls.push('finish'),
         discard: async () => void calls.push('discard'),
       };
       return { file, calls };
     }
 
-    it('writes each piece where it goes, then finishes the file, and keeps nothing', async () => {
+    it('writes each piece where it goes, keeps nothing, and leaves finishing to the caller', async () => {
       const { backend } = fakeBackend();
       const { file, calls } = place();
       const result = await exportMp4({
@@ -244,7 +243,12 @@ describe('exportMp4', () => {
         renderFrame: () => rgba(),
         file,
       });
-      expect(calls).toEqual([[0, 10], [10, 10], [20, 10], [0, 4], 'finish']);
+      expect(calls).toEqual([
+        [0, 10],
+        [10, 10],
+        [20, 10],
+        [0, 4],
+      ]);
       expect(result).toMatchObject({ bytes: null, size: 30, frames: 3 });
     });
 

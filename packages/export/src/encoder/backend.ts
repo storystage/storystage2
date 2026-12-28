@@ -29,21 +29,23 @@ export interface AudioChunk {
 }
 
 /**
- * Where a film is written as it's made, so a long one is never all in memory (11.11). Most writes
- * follow on from the last; a few go back, as an MP4's tables are filled in at the end.
+ * Where a film is written as it's made, so a long one is never all in memory (11.11): the part of
+ * the host's `FilmWriter` the exporter uses. Finishing the file is the studio's, as its captions
+ * go with it, and a film that can't be finished yet is kept, to try again.
  */
-export interface FilmFile {
-  /** Writes `bytes` at `at`, from the file's start. Awaited one at a time. */
+export interface FilmTarget {
+  /**
+   * Writes `bytes` at `at`, from the file's start. One at a time, up to 4 MB, and never past the
+   * end of what's written. Only the MP4's tables go back, into room kept for them at the start.
+   */
   write(at: number, bytes: Uint8Array): Promise<void>;
-  /** The film is whole. */
-  finish(): Promise<void>;
   /** The export was stopped, or failed: what was written goes. */
   discard(): Promise<void>;
 }
 
 export interface SessionConfig {
   /** Writes the file here as it's made, instead of keeping it for `finish`. */
-  readonly write?: FilmFile['write'];
+  readonly write?: FilmTarget['write'];
   /** How long the film is, in seconds: how much room to keep for its tables, with `write`. */
   readonly seconds: number;
   readonly width: number;

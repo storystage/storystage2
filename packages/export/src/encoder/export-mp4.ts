@@ -12,7 +12,7 @@ import type {
   AudioCodecChoice,
   EncoderBackend,
   EncoderSession,
-  FilmFile,
+  FilmTarget,
   Frame,
 } from './backend.ts';
 import { mediabunnyBackend } from './mediabunny-backend.ts';
@@ -44,10 +44,10 @@ export interface ExportOptions {
   /** Audio codecs to try, in order. Default AAC only; see the header. */
   readonly audioCodecs?: readonly AudioCodecChoice[];
   /**
-   * Writes the film here as it's made, so it's never all in memory (11.11). It's finished once
-   * the film is whole, and discarded if the export stops for any reason.
+   * Writes the film here as it's made, so it's never all in memory (11.11). It's discarded if
+   * the export stops for any reason; once this returns, the caller finishes it.
    */
-  readonly file?: FilmFile;
+  readonly file?: FilmTarget;
   readonly onProgress?: (progress: {
     readonly frame: number;
     readonly frames: number;
@@ -155,9 +155,7 @@ export function exportMp4(options: ExportOptions): Promise<ExportResult>;
 export async function exportMp4(options: ExportOptions): Promise<ExportResult> {
   const { file } = options;
   try {
-    const result = await makeMp4(options);
-    await file?.finish();
-    return result;
+    return await makeMp4(options);
   } catch (e) {
     await file?.discard().catch(() => undefined);
     throw e;
