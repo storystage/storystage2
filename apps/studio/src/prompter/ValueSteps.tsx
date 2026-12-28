@@ -481,6 +481,7 @@ export function SetFields({ draft, set, choices }: FieldsProps) {
               words: words.t(SET_WORDS[d.name] ?? 'prompter.step.compared'),
               type: typeOf(d.name),
               objects: null,
+              ...(d.name === 'by' ? { help: words.t('prompter.step.takeAway') } : {}),
             }}
             // Words can be added to themselves ("{reply}!"); a number set to itself does nothing.
             names={

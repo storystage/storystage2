@@ -1258,9 +1258,9 @@ Nothing is built here until 27.6 is. Then:
 - **As built (S5, 28 Dec 2026)** (`PlanSteps.tsx`, `PrompterAside.tsx`, `StepEditor.tsx`, and the new forms in `ValueSteps.tsx`), from the lists `step-menus.ts` gives:
     - **Question** is left out where there's nothing to choose: a variable or a value the event gives has only itself to ask about. For someone the event gives, its first line is "who or what it is".
     - **Yes or no** is for a question. A variable that holds true or false has **Comparison**, "true" or "false".
-    - **Value** is a list with "A number you type" and the names that fit, with the typed number under it. Where no name is in scope, it's the plain field it always was. For words, each name that fits is a button under the field, "Put in: guesses", which adds it at the end. A `speakLine` has none, as its voice is made before the scene runs.
+    - **Value** is a list with "A number you type" and the names that fit, with the typed number under it. Where no name is in scope, it's the plain field it always was. For words, each name that fits is a button under the field, "Add a variable: guesses", which adds it at the end. A `speakLine` has none, as its voice is made before the scene runs.
     - **Who** in a block step also lists who the event gives, "the one clicked".
-    - **Steps inside** can't be changed while an "Otherwise" comes after them, so the form says "Holds steps 7 and 8. To change that, move a step in or out in the plan."
+    - **Steps inside** can't be changed while an "Otherwise" comes after them, so the form says "This step has steps 7 and 8 inside. To change that, move a step in or out in the plan."
     - **A plain "Otherwise"** gets a question back when the learner chooses who it's about. One that has another part after it doesn't offer "No question".
     - **What the panel says about an edit is shown too,** under the plan, not only read out: why an "Otherwise" stays where it is, or that a deleted "If" leaves its steps always happening. It goes at the next edit.
     - At large text each name in the form goes above its field, as a list beside it cut "is less than or equal to" short.

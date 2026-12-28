@@ -63,6 +63,8 @@ export interface Shown {
   readonly isTarget?: boolean;
   /** Whether only a fixed value will do: no variable, nor anything an event gives. */
   readonly fixed?: boolean;
+  /** A line of help under the field. */
+  readonly help?: string;
 }
 
 /** A first value for a setting a block needs, as `propose_plan` would write it. */
@@ -170,6 +172,11 @@ export function Setting({
   const id = useId();
   const { type, objects } = shown;
   const fitting = type && !shown.fixed ? namesFor(type, names) : [];
+  const help = shown.help && (
+    <p className="pm-field-note" id={`${id}-help`}>
+      {shown.help}
+    </p>
+  );
   let control;
   const select = (options: readonly (readonly [string, string])[]) => (
     <select id={id} className="pm-select" value={value} onChange={(e) => onChange(e.target.value)}>
@@ -255,6 +262,7 @@ export function Setting({
     const input = (label?: string) => (
       <input
         {...(label ? { 'aria-label': label } : { id })}
+        {...(shown.help ? { 'aria-describedby': `${id}-help` } : {})}
         className="pm-input"
         type={number ? 'number' : 'text'}
         {...(number ? { step: type === 'WholeNumber' ? 1 : 'any' } : {})}
@@ -290,6 +298,7 @@ export function Setting({
             ))}
           </select>
           {!isNamed && input(words.t('prompter.step.typedName', { setting: shown.words }))}
+          {!isNamed && help}
         </div>
       );
     }
@@ -299,6 +308,7 @@ export function Setting({
     <div className="pm-field">
       <label htmlFor={id}>{shown.words}</label>
       {control}
+      {help}
     </div>
   );
 }

@@ -259,7 +259,7 @@ describe('Change step on a decision', () => {
     expect(chosen(list(dialog, 'Value'))).toBe('secret');
     // Its Otherwise comes straight after, so what's inside changes in the plan.
     expect(dialog.queryByRole('spinbutton', { name: /Steps inside/ })).toBeNull();
-    expect(dialog.getByText(/^Holds steps 4 and 5\./)).toBeTruthy();
+    expect(dialog.getByText(/^This step has steps 4 and 5 inside\./)).toBeTruthy();
     expect(dialog.queryByRole('checkbox')).toBeNull();
     expect(screen.getByRole('dialog').textContent).not.toMatch(/[{}]/);
   });
@@ -270,8 +270,8 @@ describe('Change step on a decision', () => {
     await user.selectOptions(list(dialog, 'Who or what'), 'penguin');
     await user.selectOptions(list(dialog, 'Question'), 'isFacing');
     // Nobody is asked about themselves.
-    expect(offered(list(dialog, 'On what'))).not.toContain('penguin');
-    await user.selectOptions(list(dialog, 'On what'), 'fox');
+    expect(offered(list(dialog, 'Who or what else'))).not.toContain('penguin');
+    await user.selectOptions(list(dialog, 'Who or what else'), 'fox');
     expect(offered(list(dialog, 'Yes or no'))).toEqual(['Yes', 'No']);
     await user.selectOptions(list(dialog, 'Yes or no'), 'No');
     expect(dialog.queryByLabelText('Value')).toBeNull();
@@ -310,7 +310,7 @@ describe('Change step on a decision', () => {
     const inside = dialog.getByRole('spinbutton', { name: /Steps inside/ });
     await user.clear(inside);
     await user.type(inside, '2');
-    expect(dialog.getByText('Holds steps 3 and 4.')).toBeTruthy();
+    expect(dialog.getByText('This step has steps 3 and 4 inside.')).toBeTruthy();
     await save();
     expect(panel.state.plan!.problems).toEqual([]);
     expect(panel.state.plan!.steps[1]).toMatchObject({ holds: 2 });
@@ -424,6 +424,17 @@ describe('Change step on a variable, and on setting one', () => {
     ]);
     let dialog = await change(4);
     expect(chosen(list(dialog, 'Does what'))).toBe('Add a number to it');
+    // D's words: taking a life away is one of the first things a learner tries.
+    const by = dialog.getByRole('spinbutton', {
+      name: 'Number to add, typed',
+      description: 'To take away, use a minus number, such as -1.',
+    });
+    await user.clear(by);
+    await user.type(by, '-1');
+    await save();
+    expect(panel.state.plan!.steps[3]!.words).toBe('Take 1 from score.');
+    expect(panel.state.plan!.problems).toEqual([]);
+    dialog = await change(4);
     await user.selectOptions(list(dialog, 'Number to add'), 'bonus');
     await save();
     expect(panel.state.plan!.steps[3]!.words).toBe('Add bonus to score.');
@@ -470,11 +481,11 @@ describe('Change step with what an event gives', () => {
       step({ action: 'say' }, { text: 'You took' }),
     ]);
     const dialog = await change(2);
-    const names = dialog.getByRole('group', { name: /^Put in: / });
+    const names = dialog.getByRole('group', { name: /^Add a variable: / });
     await user.click(within(names).getByRole('button', { name: 'guesses' }));
     expect(dialog.getByRole('textbox')).toHaveProperty('value', 'You took {guesses}');
     await user.selectOptions(list(dialog, 'Does what'), 'speakLine');
-    expect(dialog.queryByRole('group', { name: /^Put in: / })).toBeNull();
+    expect(dialog.queryByRole('group', { name: /^Add a variable: / })).toBeNull();
   });
 
   it('keeps a number a plain field where no variable is there', async () => {
