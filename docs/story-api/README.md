@@ -329,7 +329,7 @@ Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bon
 | `viewExit` | `set: Model[]` | `model: Model` | `multipleEventPolicy` | when {set} leaves shot |
 <!-- /reference:events -->
 
-A handler receives what the event gives by name, rather than an event object. `timer` always has a number of seconds. `multipleEventPolicy` says what happens if the event fires again while its handler is running; the default is to ignore it.
+A handler receives what the event gives by name, rather than an event object. `timer` always has a number of seconds. `multipleEventPolicy` says what happens if the event fires again while its handler is running; the default is to ignore it, or for `droppedOn`, to run it again afterwards.
 
 ## 8. Programs
 

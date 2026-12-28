@@ -13,6 +13,7 @@ import {
   canAct,
   classOfType,
   enumValues,
+  eventDefault,
   findEntry,
   findEvent,
   isBuilt,
@@ -847,7 +848,7 @@ export function listenerFits(
   for (const d of step.details) {
     if (!eventSettings(event).includes(d.name) || d.name === 'keys') continue;
     const set = listener.details[d.name];
-    const value = set?.kind === 'enum' ? set.value : String(DETAILS[d.name]?.default ?? '');
+    const value = set?.kind === 'enum' ? set.value : String(eventDefault(event.name, d.name) ?? '');
     if (value !== d.value) return false;
   }
   return true;
