@@ -278,7 +278,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 **Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
 - **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
 - **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
-- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." The hint is a note under the code while the button's event is open, where the notes about keys and questions are, so it's the same in both editors (S5).
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "Say what it does in one or two short words, such as Jump or Pick up." (D) The hint is a note under the code while the button's event is open, where the notes about keys and questions are, so it's the same in both editors (S5).
 - **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
 - **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
 - **A screen reader hears the maker's words alone,** without "Button 1" before them.
@@ -312,7 +312,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | Button 1 | Its button | Space, or 1 | The lowest of the four buttons on the right (A, or a cross) |
 | Button 2 | Its button | Enter, or 2 | The one to its right (B, or a circle) |
 
-- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none. So "press any key to start" still leaves the joystick its keys, and both happen (S6).
+- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. The scene can still be played with a keyboard: Tab goes to "Use arrow buttons instead" and to the arrows, and Enter or Space holds one. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none. So "press any key to start" still leaves the joystick its keys, and both happen (S6).
 - **Space and Enter keep their own work** when the focus is on a control of StoryStage's. 1 and 2 still reach the film then, as numbers do now.
 - **A gamepad works with these events only,** in the first version. It doesn't press a film's keys.
 

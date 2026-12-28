@@ -361,10 +361,14 @@ const joystickGame = () =>
     onKeys(['e'], 'fireOnceOnPress', [say('Hop!')]),
   ]);
 
-test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec 22, 5.2)', async ({
-  page,
-}) => {
-  // What the film's worker is told of them, and a gamepad the test can press.
+interface Tried {
+  told: string[];
+  pad: { axes: number[]; buttons: { pressed: boolean }[] };
+  plug(on: boolean): void;
+}
+
+/** What the film's worker is told of the controls since the last look, and a gamepad to press. */
+async function watchControls(page: Page) {
   await page.addInitScript(() => {
     const told: string[] = [];
     const pad = {
@@ -394,16 +398,17 @@ test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec
       return post.apply(this, args);
     } as typeof post;
   });
-  interface Tried {
-    told: string[];
-    pad: { axes: number[]; buttons: { pressed: boolean }[] };
-    plug(on: boolean): void;
-  }
-  const told = () => page.evaluate(() => (window as unknown as Tried).told.splice(0));
+  return () => page.evaluate(() => (window as unknown as Tried).told.splice(0));
+}
+
+test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec 22, 5.2)', async ({
+  page,
+}) => {
+  const told = await watchControls(page);
 
   await openFilm(page, joystickGame(), 'Blocks');
   // The maker is told what the words on a button are for, beside its event.
-  const hint = page.getByText(/^Words on the button: one or two short words/);
+  const hint = page.getByText(/^Words on the button: say what it does in one or two short words/);
   await expect(hint).toHaveCount(0);
   await page.getByRole('tab', { name: /button 1/i }).click();
   await expect(hint).toBeVisible();
@@ -466,4 +471,58 @@ test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec
     'steer 0 0',
     'buttonRelease 2',
   ]);
+});
+
+test('a keyboard alone can steer where the scene’s own events have its keys (spec 22, 5.2)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const told = await watchControls(page);
+  const steers = (key: string) =>
+    film((say) => [
+      {
+        id: id(),
+        kind: 'listener',
+        event: 'steerWithJoystick',
+        args: { object: (say('') as Extract<Statement, { kind: 'call' }>).target },
+        details: {},
+        params: [],
+        body: [],
+      },
+      onKeys(['up', key], 'fireOnceOnPress', [say('Hop!')]),
+    ]);
+  await openFilm(page, steers('w'), 'Blocks');
+  const note = page.getByText(/^The arrow keys and W, A, S and D can’t steer in this scene/);
+  await expect(note).toHaveCount(0);
+  await page.getByRole('tab', { name: /joystick/ }).click();
+  await expect(note).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await expect(button('Play')).toBeEnabled({ timeout: 60_000 });
+  const reach = async (what: ReturnType<typeof button>) => {
+    for (let i = 0; i < 25; i++) {
+      if (await what.evaluate((e) => e === document.activeElement)) return;
+      await page.keyboard.press('Shift+Tab');
+    }
+    throw new Error('It can’t be reached with Tab.');
+  };
+  await button('Play').focus();
+  await page.keyboard.press('Enter');
+  await expect(button('Pause')).toBeVisible();
+  // Up and W are the event's now, so nothing steers.
+  await page.keyboard.press('d');
+  expect(await told()).toEqual([]);
+
+  await reach(button('Show buttons'));
+  await page.keyboard.press('Enter');
+  await reach(button('Use arrow buttons instead'));
+  await page.keyboard.press('Enter');
+  // The scene has buttons for its own keys too, so there are two for Up: the joystick's is first.
+  await reach(button('Right arrow'));
+  await page.keyboard.down('Enter');
+  await expect.poll(told).toEqual(['steer 1 0']);
+  await page.keyboard.up('Enter');
+  await expect.poll(told).toEqual(['steer 0 0']);
 });

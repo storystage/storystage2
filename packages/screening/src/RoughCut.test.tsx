@@ -163,8 +163,18 @@ describe('RoughCut', () => {
     for (const [events, key, note] of [
       [['clickOnObject'], null, `${both}.`],
       [['numberKeyPress'], null, 'Press a key.'],
-      [['steerWithJoystick', 'keyPress'], 'g', 'Use the controls under the picture.'],
+      [['steerWithJoystick'], null, 'Use the controls under the picture.'],
+      [
+        ['steerWithJoystick', 'keyPress'],
+        'g',
+        'Use the controls under the picture, or press a key.',
+      ],
       [['buttonPress', 'clickOnObject'], null, `${both}, or use the controls under it.`],
+      [
+        ['buttonPress', 'clickOnObject', 'numberKeyPress'],
+        null,
+        `${both}, use the controls under it, or press a key.`,
+      ],
       [['keyPress'], 'g', 'Press a key.'],
       [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
       [['keyPress'], 'space', 'Click the picture first, then press a key.'],

@@ -3,7 +3,8 @@
  * `docs/spec/18-runtime.md`, section 3.2). The program stops at one until it's answered, and the
  * scene's clock with it. Where nobody can answer, it gets the empty answer.
  */
-import { choicesToShow } from '@storystage/story-api';
+import { choicesToShow, type ChoicesProblem } from '@storystage/story-api';
+import type { RuntimeErrorCode } from './messages.ts';
 import { RuntimeFault } from './scheduler.ts';
 import type { StoryCall } from './story.ts';
 
@@ -13,7 +14,7 @@ export interface Question {
   readonly kind: QuestionKind;
   /** The maker's words. */
   readonly message: string;
-  /** For `choice`: at least one, none empty, each different, in the maker's order. */
+  /** For `choice`: the ones to show, 1 to 6, in the maker's order (`choicesToShow`). */
   readonly choices: readonly string[];
 }
 
@@ -31,6 +32,12 @@ const KINDS: Readonly<Record<string, QuestionKind>> = {
 
 export const isQuestion = (name: string): boolean => Object.hasOwn(KINDS, name);
 
+/** The fault for a list the program check couldn't see: too long, or with too long a choice. */
+const FAULTS: Readonly<Partial<Record<ChoicesProblem, RuntimeErrorCode>>> = {
+  tooManyChoices: 'many_choices',
+  longChoice: 'long_choice',
+};
+
 /** What a call to one of them asks. Throws a fault at its block if it can't be asked. */
 export function questionOf(call: StoryCall): Question {
   const kind = KINDS[call.name]!;
@@ -38,16 +45,16 @@ export function questionOf(call: StoryCall): Question {
   if (typeof message !== 'string')
     throw new RuntimeFault('bad_value', call.node, 'A question needs its words.');
   if (kind !== 'choice') return { kind, message, choices: [] };
-  if (
-    !Array.isArray(choices) ||
-    choices.length === 0 ||
-    !choices.every((c) => typeof c === 'string')
-  )
+  if (!Array.isArray(choices) || !choices.every((c) => typeof c === 'string'))
     throw new RuntimeFault('bad_choices', call.node, 'A choice needs a list of words.');
-  // The list may be worked out as the film plays, so it's looked at again here (spec 22, 7.1).
-  const shown = choicesToShow(choices);
-  if (!shown.ok) throw new RuntimeFault('bad_choices', call.node, shown.problem);
-  return { kind, message, choices: shown.choices };
+  const list = choicesToShow(choices);
+  if (!list.ok)
+    throw new RuntimeFault(
+      FAULTS[list.problem] ?? 'bad_choices',
+      call.node,
+      `The choices can't be shown: ${list.problem}.`,
+    );
+  return { kind, message, choices: list.choices };
 }
 
 /** What a question gives when nobody can answer: no, nothing, or 0. */
