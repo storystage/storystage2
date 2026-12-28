@@ -185,7 +185,7 @@ describe('a film that can’t be read is kept until the bin is emptied (spec 05 
 
       await folders.removePupil(ava.id);
       if (how === 'held') letGo();
-      await folders.emptyBin();
+      await folders.emptyBin(await folders.unreadInBin());
       expect([...store.files.keys()].filter((name) => name.startsWith('bin'))).toEqual([]);
       expect(where(key)).toEqual({ places: [], versions: [] });
     });
@@ -227,11 +227,13 @@ describe('a film that can’t be read is kept until the bin is emptied (spec 05 
       (name) => name.includes(key) && name.endsWith('.storystage'),
     );
     hold(version ?? '');
-    await expect(folders.emptyBin()).rejects.toMatchObject({ code: 'locked' });
+    await expect(folders.emptyBin(await folders.unreadInBin())).rejects.toMatchObject({
+      code: 'locked',
+    });
     expect((await folders.bin()).map((film) => film.name)).toContain('Damaged');
     expect((await folders.binnedPupils()).map(({ pupil }) => pupil.name)).toEqual(['Ava']);
     letGo();
-    await folders.emptyBin();
+    await folders.emptyBin(await folders.unreadInBin());
     expect([...store.files.keys()].filter((name) => name.startsWith('bin'))).toEqual([]);
   });
 
