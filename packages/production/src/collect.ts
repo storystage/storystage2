@@ -33,7 +33,6 @@ export type UnopenedState = 'damaged' | 'held' | 'newer';
 /** The host's codes for a listed film that can't be read, and what that makes it. */
 const LEFT: Readonly<Record<string, UnopenedState | undefined>> = {
   locked: 'held',
-  not_found: 'damaged',
   unreadable: 'damaged',
 };
 
@@ -130,10 +129,12 @@ export async function collectClass(
         try {
           bytes = await readWholeFilm(pupil, key);
         } catch (error) {
-          // Listed, but its film can't be read: left behind, and the rest are still collected.
-          const state = LEFT[(error as { code?: unknown } | null)?.code as string];
-          if (!state) throw error;
-          unopened.push({ pupil: owner, state });
+          // Listed, but its film can't be read: left behind, and the rest are still collected. It
+          // may have changed since it was listed, or gone, which there's no need to say.
+          const code = (error as { code?: unknown } | null)?.code as string;
+          if (code !== 'not_found' && !LEFT[code]) throw error;
+          const state = (await look()).find((film) => film.key === key)?.state ?? LEFT[code];
+          if (state) unopened.push({ pupil: owner, state });
           continue;
         }
         const file = unique(plainName(name, 'My film'), taken, EXTENSION);

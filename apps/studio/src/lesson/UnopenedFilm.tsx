@@ -14,6 +14,7 @@ import { openUnreadVersion } from '@storystage/production';
 import { Button } from '@storystage/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { words } from '../strings.ts';
+import { askWho } from './askWho.ts';
 import { KeepVersion, type OpenedVersion } from './keepVersion.ts';
 import { sinceWords } from './LessonPages.tsx';
 
@@ -50,11 +51,14 @@ function Heading({ children }: { children: ReactNode }) {
 export function UnopenedFilm({
   folder,
   film,
+  atHome,
   onKept,
   onBack,
 }: {
   folder: PupilFolder;
   film: UnreadProduction;
+  /** There's no class list, so there may be no teacher to ask. */
+  atHome: boolean;
   /** The version is a new film: open it. `message` is for its first note. */
   onKept: (version: OpenedVersion, keeping: KeepVersion, message: string) => void;
   /** Back to My films, which looks in the folder again. */
@@ -119,7 +123,7 @@ export function UnopenedFilm({
     setProblem(
       outcome.kind === 'notBinned'
         ? words.t('lesson.unopened.notBinned')
-        : (outcome.message ?? words.t('lesson.unopened.full')),
+        : askWho(outcome.message ?? words.t('lesson.unopened.full'), atHome),
     );
   };
 
@@ -165,7 +169,13 @@ export function UnopenedFilm({
           </>
         )}
         <p className="ls-problem">
-          {words.t(version ? 'lesson.unopened.willKeep' : 'lesson.unopened.cantKeep')}
+          {words.t(
+            version
+              ? 'lesson.unopened.willKeep'
+              : atHome
+                ? 'lesson.unopened.cantKeep'
+                : 'lesson.unopened.cantKeepInClass',
+          )}
         </p>
         {says(problem)}
         <p role="status" className="ls-said">
@@ -216,18 +226,28 @@ export function UnopenedFilm({
       <Heading>{words.t('lesson.unopened.title')}</Heading>
       {heldNow || film.state === 'newer' ? (
         <p className="ls-problem">
-          {words.t(heldNow ? 'lesson.unopened.held' : 'lesson.unopened.newer')}
+          {words.t(
+            heldNow
+              ? 'lesson.unopened.held'
+              : atHome
+                ? 'lesson.unopened.newer'
+                : 'lesson.unopened.newerInClass',
+          )}
         </p>
       ) : (
         <>
           <p className="ls-problem">
-            {words.t(
-              choices.length === 0
-                ? 'lesson.unopened.noVersions'
-                : left.length === 0
-                  ? 'lesson.unopened.noneOpen'
-                  : 'lesson.unopened.choose',
-            )}
+            {left.length > 0
+              ? words.t('lesson.unopened.choose')
+              : askWho(
+                  words.t(
+                    choices.length === 0
+                      ? 'lesson.unopened.noVersions'
+                      : 'lesson.unopened.noneOpen',
+                  ),
+                  atHome,
+                )}
+            {left.length === 0 && atHome && ` ${words.t('lesson.unopened.email')}`}
           </p>
           {left.length > 0 && says(problem)}
           {left.length > 0 && (

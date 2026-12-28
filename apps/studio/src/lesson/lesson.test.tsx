@@ -187,7 +187,9 @@ describe('My films (07-ux 9.1)', () => {
       );
       await userEvent.click(looks()[0]!);
       expect(
-        await screen.findByText('None of its versions can be opened. Ask your teacher.'),
+        await screen.findByText(
+          'StoryStage can’t open any of its earlier versions either. Ask your teacher.',
+        ),
       ).toBeTruthy();
       expect(screen.queryByRole('alert')).toBeNull();
     });
@@ -217,8 +219,38 @@ describe('My films (07-ux 9.1)', () => {
 
       const newer = await withDamaged('{"layout":99}');
       await openIt(newer.classes, 'A film made with a newer StoryStage');
-      expect(screen.getByText(/Update StoryStage to open it/)).toBeTruthy();
+      expect(screen.getByText(/Ask your teacher to update StoryStage/)).toBeTruthy();
       expect(looks()).toEqual([]);
+    });
+
+    // D, 28 Dec: a learner at home may have no teacher.
+    it('says to ask an adult when there’s no class list', async () => {
+      const store = memoryStore();
+      const classes = memoryClassFolders(undefined, undefined, store);
+      const device = await classes.openDevice();
+      const { key } = await device.write(null, 'Lost', new TextEncoder().encode('not a film'));
+      await classes.close();
+      const record = (text: string) =>
+        store.write(['pupils', device.pupil.id, key, 'meta.json'], new TextEncoder().encode(text));
+      await record('{');
+      render(<App host={hostWith(classes)} />);
+      // It's there to choose, and to move to the bin; no new film starts in its place.
+      expect(
+        await screen.findByRole('button', { name: /^Move to the bin: A film StoryStage/ }),
+      ).toBeTruthy();
+      await userEvent.click(screen.getByRole('row', { name: /^A film StoryStage can’t open/ }));
+      await userEvent.click(looks()[0]!);
+      expect(
+        await screen.findByText(
+          'StoryStage can’t open any of its earlier versions either. Ask an adult for help. They can email feedback@storystage.org.',
+        ),
+      ).toBeTruthy();
+      await record('{"layout":99}');
+      await userEvent.click(screen.getByRole('button', { name: 'Back to my films' }));
+      await userEvent.click(
+        await screen.findByRole('row', { name: 'A film made with a newer StoryStage' }),
+      );
+      expect(screen.getByText(/ Update StoryStage to open it\.$/)).toBeTruthy();
     });
 
     it('shows My films, not a new film, when it can’t check for them', async () => {
@@ -229,7 +261,7 @@ describe('My films (07-ux 9.1)', () => {
       });
       render(<App host={hostWith({ ...classes, open })} />);
       await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
-      expect(await screen.findByText(/^StoryStage couldn’t check for films/)).toBeTruthy();
+      expect(await screen.findByText(/^StoryStage couldn’t check all your films/)).toBeTruthy();
     });
   });
 
