@@ -253,7 +253,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **Old films** open without marks, and nothing guesses.
 
-**Versions.** `SCHEMA_VERSION` becomes `1.1.0`: a minor, as an older reader can skip it. No migration is needed. **It has to go up:** tried on 26 Dec on today's code, a marked film whose program still says `1.0.0` doesn't open at all in an older StoryStage, even with a newer film format (a build before #1403 also calls it damaged). One that says `1.1.0` opens to watch, with "This film was made with a newer StoryStage". The production's format version goes up as well, in the same release (S4), after the markers' 1.20.0 and dragging's 1.21.0.
+**Versions.** `SCHEMA_VERSION` becomes `1.1.0`: a minor, as an older reader can skip it. No migration is needed. **It has to go up:** tried on 26 Dec on today's code, a marked film whose program still says `1.0.0` doesn't open at all in an older StoryStage, even with a newer film format (a build before #1403 also calls it damaged). One that says `1.1.0` opens to watch, with "This film was made with a newer StoryStage". The production's format goes up as well: the mark is part of 1.21.0, the one version for everything the next release adds (`03-production-format.md`, section 1.2).
 
 **Every film the new version saves says `1.1.0`,** marked or not. Raising it only for a film with a mark would gain nothing: every saved film already carries the build's own film format version, and an older StoryStage opens any film with a newer one only to watch (`03-production-format.md` section 1.2).
 
