@@ -5,7 +5,7 @@ import type { SpokenLine } from './captions.ts';
 import {
   FADE,
   TRACK_RATE,
-  soundtrack,
+  soundtrack as track,
   speechParts,
   voicedLines,
   type FilmVoices,
@@ -39,6 +39,11 @@ function voices(lengths: Record<string, number | undefined> = {}, rate = TRACK_R
   return { voices: v, asked };
 }
 
+/** The whole track, as one piece. */
+const soundtrack = (...args: Parameters<typeof track>) => {
+  const made = track(...args);
+  return { ...made, samples: made.piece(0, made.length) };
+};
 const at = (seconds: number) => Math.round(seconds * TRACK_RATE);
 
 describe('soundtrack', () => {

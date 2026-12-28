@@ -23,7 +23,7 @@ import { VIEWER_WAIT, type Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
-import { ExportError, exportMp4, probeExport } from '../encoder/export-mp4.ts';
+import { ExportError, exportMp4, probeExport, type AudioPieces } from '../encoder/export-mp4.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
 import {
   filmCredits,
@@ -299,7 +299,7 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
 
   // The sound: the sound files prepared (the voices are, above), then one track (section 4).
   const files = soundsToPrepare(production, timeline.sounds ?? [], timeline.scenes);
-  let audio: { channels: Float32Array[]; sampleRate: number } | null = null;
+  let audio: AudioPieces | null = null;
   let sound: FilmExport['sound'] = null;
   if (speaking.length > 0 || files.length > 0) {
     if (sounds && files.length > 0) {
@@ -324,7 +324,13 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
         ...(options.backend ? { backend: options.backend } : {}),
         ...(options.audioCodecs ? { audioCodecs: options.audioCodecs } : {}),
       });
-      if (probe.audioCodec) audio = { channels: [track.samples], sampleRate: TRACK_RATE };
+      if (probe.audioCodec)
+        audio = {
+          channels: 1,
+          sampleRate: TRACK_RATE,
+          length: track.length,
+          piece: (from, count) => [track.piece(from, count)],
+        };
       else unencoded = true;
     }
     sound = { voiced: track.voiced, silent: track.silent, unencoded, unplayed: track.unplayed };
