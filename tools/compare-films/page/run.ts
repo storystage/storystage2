@@ -1,0 +1,58 @@
+/** What one version of StoryStage did with one film. Times are in microseconds. */
+export interface FilmRun {
+  readonly opened: 'open' | 'broken';
+  /** Why it didn't open, or what stopped it. */
+  readonly problems: readonly string[];
+  readonly length: number;
+  readonly end: string;
+  readonly scenes: readonly {
+    readonly scene: string;
+    readonly start: number;
+    readonly length: number;
+    readonly own: number;
+  }[];
+  readonly blocks: readonly {
+    readonly scene: string;
+    readonly node: string;
+    readonly at: number;
+  }[];
+  /** What the film couldn't find, so shows as an outline or plays as silence. */
+  readonly missing: readonly string[];
+  /** Where each thing is, thirty times a second, scene by scene. */
+  readonly places: readonly ScenePlaces[];
+  readonly checks: readonly {
+    readonly frame: string;
+    readonly id: string;
+    readonly outcome: string;
+    readonly words: string;
+  }[];
+  readonly pictures: {
+    /** A hash of each picture's pixels, in the film's order. */
+    readonly hashes: readonly string[];
+    /** The average colour of each block of each picture, one after another, in base 64. */
+    readonly grids: string;
+  };
+}
+
+export interface ScenePlaces {
+  readonly scene: string;
+  readonly times: readonly number[];
+  /**
+   * By object, `camera` included: ten numbers a time (place, turn as a quaternion, size), then
+   * whether it shows.
+   */
+  readonly things: Readonly<Record<string, readonly number[]>>;
+}
+
+export const ACROSS = 64;
+export const DOWN = 36;
+/** Bytes a picture's blocks take: red, green and blue of each. */
+export const GRID = ACROSS * DOWN * 3;
+/** Numbers kept of a thing at each time. */
+export const EACH = 11;
+/** One picture in this many is drawn: software drawing manages two or three a second. */
+export const EVERY = 3;
+/** Pictures for each second of the film. */
+export const A_SECOND = 30 / EVERY;
+/** A whole picture is kept this often, when they're asked for: twice a second. */
+export const KEEP_EVERY = A_SECOND / 2;
