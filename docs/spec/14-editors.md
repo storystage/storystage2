@@ -83,7 +83,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 |---|---|
 | A class (`Biped`, `Thing`) | The scene's objects of that class, by name; then for each jointed one, a submenu of its joints; then `this` where it fits |
 | A value type (`MoveDirection`) | Its values, in its words |
-| `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
+| `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number; 0, 0.25, 0.5, 0.75, 1 where only 0 to 1 works, as for opacity, since 28 Dec 2026), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
 | `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
@@ -295,7 +295,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 ### 3j. The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec); nothing is shown yet.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
 
 1. **Two marks, never both on one block.**
 

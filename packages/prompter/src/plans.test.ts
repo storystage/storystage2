@@ -71,7 +71,7 @@ describe('checkPlan (spec 04, section 6.3)', () => {
     expect(checkPlan([step({}), step({ actor: 'fox' })], world)).toEqual([
       {
         step: 2,
-        message: "There's no fox in this scene yet. Add one first, or change who does this.",
+        message: 'There’s no fox in this scene yet. Add one first, or change who does this.',
       },
     ]);
   });
@@ -118,11 +118,11 @@ describe('checkPlan (spec 04, section 6.3)', () => {
       move({ amount: '-0.5', duration: '2', animationStyle: 'beginGentlyAndEndAbruptly' }),
     ).toBeNull();
     expect(move({ asSeenBy: 'cat' })).toBeNull();
-    expect(move({ amount: 'score' })).toBe("A move block's amount can't be score.");
-    expect(move({ amount: '1 metre' })).toBe("A move block's amount can't be 1 metre.");
-    expect(move({ direction: 'sideways' })).toBe("A move block's direction can't be sideways.");
-    expect(move({ duration: 'slow' })).toMatch(/^A move block's .+ can't be slow\.$/);
-    expect(move({ asSeenBy: 'dragon' })).toMatch(/^A move block's .+ can't be dragon\.$/);
+    expect(move({ amount: 'score' })).toBe('A move block’s amount can’t be score.');
+    expect(move({ amount: '1 metre' })).toBe('A move block’s amount can’t be 1 metre.');
+    expect(move({ direction: 'sideways' })).toBe('A move block’s direction can’t be sideways.');
+    expect(move({ duration: 'slow' })).toMatch(/^A move block’s .+ can’t be slow\.$/);
+    expect(move({ asSeenBy: 'dragon' })).toMatch(/^A move block’s .+ can’t be dragon\.$/);
   });
 
   it('wants every setting the block needs, each with a value; the target and line fill theirs', () => {
@@ -168,11 +168,11 @@ describe('checkPlan (spec 04, section 6.3)', () => {
       world,
     );
     expect(problems.map((p) => p.message)).toEqual([
-      "Dragon/Red isn't in Backstage.",
-      "There's already something called cat here.",
-      "logline isn't something a step can set.",
-      "There's no scene s9.",
-      "There's no mouse_click_on_object event.",
+      'Dragon/Red isn’t in Backstage.',
+      'There’s already something called cat here.',
+      'logline isn’t something a step can set.',
+      'There’s no scene s9.',
+      'There’s no mouse_click_on_object event.',
     ]);
   });
 
@@ -368,7 +368,7 @@ describe('a plan that repeats several steps (spec 04, section 6.8)', () => {
       '1: A repeat step only says how many times, and which steps are inside.',
     ]);
     expect(messages([step({ holds: 1 }), step({})])).toEqual([
-      '1: Only a repeat step can hold other steps.',
+      '1: This kind of step can’t hold other steps.',
     ]);
   });
 
@@ -377,14 +377,14 @@ describe('a plan that repeats several steps (spec 04, section 6.8)', () => {
       messages([loop(), step({ kind: 'when', action: 'clickOnObject', target: '' }), step({})]),
     ).toEqual(['2: A repeat can only hold steps that are blocks.']);
     expect(messages([loop(), step({ repeat: 2 }), step({})])).toEqual([
-      "2: A step inside a repeat can't repeat on its own as well.",
+      '2: A step inside a repeat can’t repeat on its own as well.',
     ]);
     expect(messages([loop(), step({ together: true }), step({})])).toEqual([
-      "2: The first step inside a repeat can't happen at the same time as the step before it.",
+      '2: The first step inside a repeat can’t happen at the same time as the step before it.',
     ]);
     expect(messages([loop(), step({}), step({ together: true })])).toEqual([]);
     expect(messages([loop(), loop({ holds: 1 }), step({})])).toEqual([
-      "2: A repeat can't go inside another repeat yet.",
+      '2: A repeat can’t go inside another repeat yet.',
     ]);
   });
 
@@ -446,7 +446,7 @@ describe('a joint does a step (spec 04, section 6.11)', () => {
     expect(checkPlan([turn({ actor: 'fox.head' })], jointed)).toEqual([
       {
         step: 1,
-        message: "There's no fox in this scene yet. Add one first, or change who does this.",
+        message: 'There’s no fox in this scene yet. Add one first, or change who does this.',
       },
     ]);
     const move = turn({
@@ -459,7 +459,7 @@ describe('a joint does a step (spec 04, section 6.11)', () => {
     expect(checkPlan([move], jointed)).toEqual([
       {
         step: 1,
-        message: "A joint can turn, but it can't move. Turn it, or have the whole owl do it.",
+        message: 'A joint can turn, but it can’t move. Turn it, or have the whole owl do it.',
       },
     ]);
   });

@@ -19,6 +19,7 @@ import {
 } from '@storystage/story-api';
 import type { Expression, NodeId } from '@storystage/ast';
 import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing';
+import { asks } from './decisions.ts';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
@@ -128,6 +129,28 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   return [`${who(step.actor, classOf)} ${phrase}`, ...extra].join(', ');
 }
 
+/**
+ * A decision's words (section 6.13): "If penguin is facing tree:", "Otherwise, if …:" or
+ * "Otherwise:". For the answer no, "is" becomes "isn’t": every yes-or-no question starts so.
+ */
+function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]): string {
+  if (!asks(step)) return 'Otherwise:';
+  const { objects } = stageAfter(before, world);
+  const cls = splitJoint(step.actor) ? 'Joint' : objects.get(step.actor);
+  const entry = cls ? findEntry(cls, step.action) : undefined;
+  const values: Record<string, string> = {};
+  for (const p of entry?.params ?? [])
+    values[p.name] = step.details.find((d) => d.name === p.name)?.value ?? targetOf(step);
+  const asked = entry
+    ? fill(word(`entry.${entry.on}.${entry.name}`), values)
+    : `${step.action} ${targetOf(step)}`.trim();
+  const no = step.details.some((d) => d.name === 'is' && d.value === 'false');
+  const says = no ? asked.replace(/^is\b/, 'isn’t') : asked;
+  const start = step.kind === 'if' ? 'If' : 'Otherwise, if';
+  const all = `${start} ${who(step.actor, (name) => objects.get(name))} ${says}`;
+  return all.length > PLAN_LIMITS.text - 1 ? `${all.slice(0, PLAN_LIMITS.text - 2)}…:` : `${all}:`;
+}
+
 /** The step's words, from what it does, after the steps before it. */
 export function stepWords(
   step: PlanStep,
@@ -156,6 +179,9 @@ export function stepWords(
     case 'repeat':
       // Spec 04 section 6.8: it heads the steps it holds.
       return `Repeat ${step.repeat} times:`;
+    case 'if':
+    case 'otherwise':
+      return decisionWords(step, world, before);
   }
   if (step.repeat > 1) words += `, ${step.repeat} times`;
   if (step.together) words += ', at the same time as the step before';

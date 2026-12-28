@@ -77,7 +77,7 @@ export function checkLamp(look: {
   if (colour !== undefined && !paintColour(colour))
     throw bad(`There is no paint called ${colour}.`);
   if (reach !== undefined && !(Number.isFinite(reach) && reach > 0))
-    throw bad("A light's reach is more than 0 metres.");
+    throw bad('A light’s reach is more than 0 metres.');
 }
 
 /** A light from its item's values and the set-up's over them. */
@@ -85,9 +85,9 @@ export function lampOf(item: LightLook, own: LightChange = {}): Lamp {
   const look = { ...item, ...own };
   checkLamp(look);
   const { kind, brightness, reach, coneDegrees = CONE } = look;
-  if (kind !== 'point' && kind !== 'spot') throw bad(`There's no light called ${String(kind)}.`);
+  if (kind !== 'point' && kind !== 'spot') throw bad(`There’s no light called ${String(kind)}.`);
   if (!(coneDegrees >= NARROWEST && coneDegrees <= WIDEST))
-    throw bad(`A spotlight's cone is from ${NARROWEST} to ${WIDEST} degrees.`);
+    throw bad(`A spotlight’s cone is from ${NARROWEST} to ${WIDEST} degrees.`);
   return { kind, colour: paintColour(look.colour)!, brightness, reach, coneDegrees };
 }
 

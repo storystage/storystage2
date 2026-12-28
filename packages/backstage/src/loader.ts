@@ -47,6 +47,8 @@ export interface BackstageModel {
   readonly glows?: true;
   /** For a light the learner places: what it gives out to start with (spec 21, section 5). */
   readonly light?: BackstageItem['light'];
+  /** The parts of it people walk round, if that isn't its whole box: a door frame's posts and top. */
+  readonly solid?: BackstageItem['solid'];
 }
 
 /** What a player needs of a shelf sound (spec 17 section 2b, rule 9). */
@@ -101,9 +103,9 @@ export class BackstageError extends Error {
 }
 
 const MISSING =
-  "Backstage couldn't be opened: its list of models is missing. Try installing StoryStage again.";
+  'Backstage couldn’t be opened: its list of models is missing. Try installing StoryStage again.';
 const DAMAGED =
-  "Backstage couldn't be opened: its list of models is damaged or out of date. Try installing StoryStage again.";
+  'Backstage couldn’t be opened: its list of models is damaged or out of date. Try installing StoryStage again.';
 
 /** The folder without trailing slashes. A loop, not a regular expression: linear on any input. */
 function trimSlash(folder: string): string {
@@ -157,6 +159,7 @@ export function backstageFrom(manifest: BackstageManifest, folder: string): Back
         ...(i.gait ? { gait: i.gait } : {}),
         ...(i.glows ? { glows: i.glows } : {}),
         ...(i.light ? { light: i.light } : {}),
+        ...(i.solid ? { solid: i.solid } : {}),
       };
     },
     thumbnail(id) {

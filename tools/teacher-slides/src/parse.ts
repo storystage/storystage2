@@ -58,7 +58,10 @@ export interface Slide {
 }
 
 export interface Deck {
+  /** The number its file starts with: the use case's, or the next one for an extra lesson. */
   readonly useCase: number;
+  /** What the title slide calls it, when it isn't a use case: `label: Extra lesson`. */
+  readonly label?: string;
   readonly title: string;
   readonly ages: string;
   /** The title slide's words under the title. */
@@ -177,6 +180,7 @@ export function parseDeck(markdown: string, file = 'slides'): Deck {
   }
   return {
     useCase,
+    ...(head.label ? { label: head.label } : {}),
     title: head.title as string,
     ages: head.ages as string,
     summary: summary.join(' '),

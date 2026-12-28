@@ -59,6 +59,8 @@ import {
   FAR as VIEW_FAR,
   MARKER_BOX,
   markerFillsView,
+  nearestMarker,
+  rayHitsMarker,
   boxPoints,
   groundPoint,
   rayHitsBox,
@@ -116,6 +118,7 @@ import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { QUALITY, type Quality, type Renderer } from './quality.ts';
+import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
 import { setRotation, type ObjectView } from './view.ts';
@@ -657,6 +660,9 @@ export class BabylonStage implements EditableStage {
     }
     this.watches = structuredClone(watches);
     this.viewer.watch(watches);
+    // Measured now, not in the middle of the film as they first sit down.
+    for (const w of watches)
+      if (w.kind === 'view') for (const id of w.objects) this.views.get(id)?.jointBoxes().next();
     this.notice(false);
   }
 
@@ -901,6 +907,7 @@ export class BabylonStage implements EditableStage {
     }
     const seen = this.visible(
       new Set(this.watches.flatMap((w) => (w.kind === 'view' ? w.objects : []))),
+      announce ? this.inView : undefined,
     );
     if (announce) {
       for (const [pair, [a, b]] of touching)
@@ -923,7 +930,7 @@ export class BabylonStage implements EditableStage {
   }
 
   /** Which of these objects the camera can see any part of. Faded away is out of sight. */
-  private visible(objects: ReadonlySet<ObjectId>): Set<ObjectId> {
+  private visible(objects: ReadonlySet<ObjectId>, held?: ReadonlySet<ObjectId>): Set<ObjectId> {
     const out = new Set<ObjectId>();
     if (!this.camera || objects.size === 0) return out;
     // Never nearer than it's drawn: Look around may have it see further. When an object has gone
@@ -939,13 +946,26 @@ export class BabylonStage implements EditableStage {
       this.camera.getViewMatrix(true).multiply(this.camera.getProjectionMatrix(true)),
     );
     for (const id of objects) {
-      const meshes = this.views.get(id)?.meshes ?? [];
-      const showing = (m: AbstractMesh) => {
-        if (!m.isEnabled() || m.visibility <= 0) return false;
-        m.computeWorldMatrix(true);
-        return m.isInFrustum(planes);
-      };
-      if (meshes.some(showing)) out.add(id);
+      const view = this.views.get(id);
+      const drawn = (view?.meshes ?? []).filter((m) => m.isEnabled() && m.visibility > 0);
+      if (!view || drawn.length === 0) continue;
+      for (const m of drawn) m.computeWorldMatrix(true);
+      const off = view.hipsOff();
+      const seen =
+        off && unlikeStanding(off) > 0
+          ? showsInView(
+              planes,
+              () =>
+                drawn.map((m) => {
+                  const { centerWorld, radiusWorld } = m.getBoundingInfo().boundingSphere;
+                  return { middle: centerWorld, radius: radiusWorld };
+                }),
+              view.jointBoxes(),
+              off,
+              held?.has(id),
+            )
+          : drawn.some((m) => m.isInFrustum(planes));
+      if (seen) out.add(id);
     }
     return out;
   }
@@ -1247,11 +1267,14 @@ export class BabylonStage implements EditableStage {
     }
     // A press that never became a drag is a tap; so is a press on the chosen object itself.
     // A press to pan (Shift or the right button) chooses nothing.
-    const tapped = (g.kind === 'press' && !g.pan) || (g.kind === 'drag' && g.handle === 'move');
-    if (tapped && this.isEditing) {
-      const picked = this.pick(x, y);
-      for (const l of [...this.tapListeners]) l(picked);
-    }
+    if (!this.isEditing || (g.kind === 'press' && g.pan)) return;
+    const picked = this.pick(x, y);
+    // On the ring or the knob, it's a tap on whatever else shows there: they cross other things
+    // (S5). Over bare ground, or its own object, nothing changes.
+    const { target } = picked;
+    const handle = g.kind === 'drag' && g.handle !== 'move';
+    if (handle && (!target || sameTarget(target, g.target))) return;
+    for (const l of [...this.tapListeners]) l(picked);
   }
 
   /** A pointer the browser took back: a drag ends where it got to. */
@@ -1403,7 +1426,7 @@ export class BabylonStage implements EditableStage {
     const middle = view.jointPlace(limb.middle);
     const end = view.jointPlace(limb.end);
     if (!root || !middle || !end)
-      throw new StageError('unknown_joint', `${object} can't be posed by its ${handle}.`);
+      throw new StageError('unknown_joint', `${object} can’t be posed by its ${handle}.`);
     return { root, middle, end };
   }
 
@@ -1485,8 +1508,11 @@ export class BabylonStage implements EditableStage {
     return viewRay(pose, lens, width, height, x, y);
   }
 
-  /** The nearest object (or, while editing, marker) along a ray, by what's drawn. */
-  private hit(ray: Ray): { target: EditTarget; distance: number } | null {
+  /**
+   * What a ray lands on, by what's drawn: while editing, a lamp and then a marker, as they're drawn
+   * over everything, and otherwise the nearest object. `past` the markers for what is behind them.
+   */
+  private hit(ray: Ray, past = false): { target: EditTarget; distance: number } | null {
     let nearest: { target: EditTarget; distance: number } | null = null;
     // The lamps first: they're drawn over everything, so one inside a lantern can be chosen.
     if (this.isEditing)
@@ -1496,18 +1522,26 @@ export class BabylonStage implements EditableStage {
           nearest = { target: { object }, distance };
       }
     if (nearest) return nearest;
-    if (this.scene) {
-      this.placeForPicking(this.scene, ray);
-      const hit = this.meshHit(this.scene, ray);
-      if (hit) nearest = { target: { object: hit.object }, distance: hit.distance };
+    const on = this.isEditing && !past ? nearestMarker(ray, this.markersShown()) : null;
+    if (on) return { target: { marker: on.marker }, distance: on.distance };
+    if (!this.scene) return null;
+    this.placeForPicking(this.scene, ray);
+    const hit = this.meshHit(this.scene, ray);
+    return hit && { target: { object: hit.object }, distance: hit.distance };
+  }
+
+  /**
+   * How far along a ray a press takes hold of the chosen thing, or null if it isn't on it. The
+   * chosen marker is held wherever it shows, and the chosen object through a marker over it, so
+   * somebody standing on their marker can still be dragged by the feet.
+   */
+  private holds(ray: Ray, chosen: EditTarget): number | null {
+    if ('marker' in chosen) {
+      const marker = this.markersShown().get(chosen.marker);
+      return marker ? rayHitsMarker(ray, marker) : null;
     }
-    if (this.isEditing)
-      for (const [marker, pose] of this.markersShown()) {
-        const distance = rayHitsBox(ray, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
-        if (distance !== null && (!nearest || distance < nearest.distance))
-          nearest = { target: { marker }, distance };
-      }
-    return nearest;
+    const hit = this.hit(ray, true);
+    return hit && sameTarget(hit.target, chosen) ? hit.distance : null;
   }
 
   /** The markers there are to see and to pick: not one that would fill the view. */
@@ -1573,9 +1607,8 @@ export class BabylonStage implements EditableStage {
     });
     // The knob as drawn, then the thing itself, then the handles' reach, from outside the thing.
     if (onKnob(chosen.places, view, x, y)) return begin('resize', chosen.places.ring.centre);
-    const hit = this.hit(ray);
-    if (hit && sameTarget(hit.target, target))
-      return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    const held = this.holds(ray, target);
+    if (held !== null) return begin('move', add(ray.origin, scale(ray.direction, held)));
     if (onSmall(chosen.box, chosen.transform, view, x, y, this.reach)) {
       const middle = boxPoints(chosen.box, chosen.transform)[8]!;
       const { x: dx, y: dy, z: dz } = sub(middle, ray.origin);
