@@ -208,9 +208,9 @@ describe('RoughCut', () => {
     const node = nodeId('badblk');
     const props = setup({
       time: micros(21),
-      error: { words: "This block got something it can't use.", node },
+      error: { words: 'This block got something it can’t use.', node },
     });
-    expect(screen.getByRole('alert').textContent).toBe("This block got something it can't use.");
+    expect(screen.getByRole('alert').textContent).toBe('This block got something it can’t use.');
     await userEvent.click(screen.getByRole('button', { name: 'Fix on the Production stage' }));
     expect(props.onOpenProductionStage).toHaveBeenCalledWith(node, { scene: S2, frame: 'f2' });
   });
@@ -245,10 +245,10 @@ describe('RoughCut', () => {
     });
     expect(
       screen.getByText(
-        "Scene 2 uses red fox, which this device can't find, so it shows as an outline. Choose it again in Backstage.",
+        'Scene 2 uses red fox, which this device can’t find, so it shows as an outline. Choose it again in Backstage.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/Scene 2's backdrop isn't all here/)).toBeTruthy();
+    expect(screen.getByText(/Scene 2’s backdrop isn’t all here/)).toBeTruthy();
   });
 
   it("names the joints a model hasn't got, and says nothing empty (S3's #542)", () => {
@@ -268,15 +268,15 @@ describe('RoughCut', () => {
     });
     expect(
       screen.getByText(
-        "In scene 1, owl has no joints called tailFan and crest, so those parts of its pose aren't shown.",
+        'In scene 1, owl has no joints called tailFan and crest, so those parts of its pose aren’t shown.',
       ),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "In scene 1, pip has no joint called wing, so that part of its pose isn't shown.",
+        'In scene 1, pip has no joint called wing, so that part of its pose isn’t shown.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/which this device can't find/)).toBeNull();
+    expect(screen.queryByText(/which this device can’t find/)).toBeNull();
   });
 
   it('says how many sounds a scene plays that the film hasn’t got (decision 0076)', () => {
@@ -295,11 +295,11 @@ describe('RoughCut', () => {
       }),
     });
     expect(
-      screen.getByText("In scene 1, a sound that's played isn't in this film, so it's silent."),
+      screen.getByText('In scene 1, a sound that’s played isn’t in this film, so it’s silent.'),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "In scene 2, 2 sounds that are played aren't in this film, so they're silent.",
+        'In scene 2, 2 sounds that are played aren’t in this film, so they’re silent.',
       ),
     ).toBeTruthy();
   });
@@ -320,7 +320,7 @@ describe('RoughCut', () => {
     });
     expect(
       screen.getByText(
-        "Scene 1 uses fox and penguin, which this device can't find, so they show as outlines. Choose them again in Backstage.",
+        'Scene 1 uses fox and penguin, which this device can’t find, so they show as outlines. Choose them again in Backstage.',
       ),
     ).toBeTruthy();
   });

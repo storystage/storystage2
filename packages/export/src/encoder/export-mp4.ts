@@ -67,9 +67,9 @@ export type ExportErrorCode = (typeof EXPORT_ERROR_CODES)[number];
 /** What the learner or teacher is told, in plain words. */
 const MESSAGES: Record<ExportErrorCode, string> = {
   no_video_encoder:
-    "This device can't make video files. Try exporting the film on another computer or tablet.",
+    'This device can’t make video files. Try exporting the film on another computer or tablet.',
   no_audio_encoder:
-    "This device can't make the film's sound. Try exporting on another computer or tablet.",
+    'This device can’t make the film’s sound. Try exporting on another computer or tablet.',
   bad_frame: 'Something went wrong drawing the film, so it was not saved. Try again.',
   cancelled: 'Export stopped. Nothing was saved.',
   encode_failed: 'Something went wrong making the video file, so it was not saved. Try again.',

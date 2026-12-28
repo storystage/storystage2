@@ -1432,6 +1432,6 @@ describe('ScreeningTab', () => {
 
   it("says so in plain words when this device can't make a stage", async () => {
     harness({ stage: async () => Promise.reject(new Error('no WebGL')) });
-    expect(await screen.findByText(/can't show the film here/)).toBeTruthy();
+    expect(await screen.findByText(/can’t show the film here/)).toBeTruthy();
   });
 });
