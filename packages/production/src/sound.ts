@@ -8,7 +8,16 @@
  * bytes whatever its name says, and its length as the device decodes it.
  */
 import { captureLicence, type LicenceAnswers, type LicenceProblem } from '@storystage/backstage';
-import type { MusicCue, Production, SoundClip, SoundMix } from './types.ts';
+import {
+  SOUND_LINES,
+  type MusicCue,
+  type Production,
+  type Scene,
+  type SoundClip,
+  type SoundLine,
+  type SoundMix,
+  type SoundStop,
+} from './types.ts';
 
 /** The types a sound may be, by file extension, with the media type it's served as. */
 export const SOUND_TYPES = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' } as const;
@@ -223,7 +232,8 @@ export function withSound(p: Production, clip: SoundClip): Production {
 }
 
 /**
- * The production without the clip `id`, and without the music cues that play it. A pure change;
+ * The production without the clip `id`, and without the music and background cues that play it. A
+ * scene's stops stay: they may silence another sound. A pure change;
  * a speak line or playAudio block that names it plays silence until it's changed.
  */
 export function withoutSound(p: Production, id: string): Production {
@@ -236,24 +246,38 @@ export function withoutSound(p: Production, id: string): Production {
   return {
     ...p,
     manifest,
-    scenes: p.scenes.map((s) =>
-      s.music?.some((cue) => cue.sound === id)
-        ? sceneWithMusic(
-            s,
-            s.music.filter((cue) => cue.sound !== id),
-          )
-        : s,
+    scenes: p.scenes.map((scene) =>
+      SOUND_LINES.reduce((s, line) => {
+        const cues = cuesOf(s, line);
+        const left = cues.filter((cue) => cue.sound !== id);
+        return left.length === cues.length ? s : sceneWithCues(s, line, left);
+      }, scene),
     ),
   };
 }
 
-/** A scene with `music`, or with none when it's empty. */
-function sceneWithMusic(
-  s: Production['scenes'][number],
-  music: readonly MusicCue[],
-): Production['scenes'][number] {
-  const scene: { -readonly [K in keyof typeof s]: (typeof s)[K] } = { ...s, music };
-  if (music.length === 0) delete scene.music;
+/** A scene's cues on `line`, by start; none is an empty list. */
+export const cuesOf = (scene: Scene, line: SoundLine): readonly MusicCue[] => scene[line] ?? [];
+
+/** Where what an earlier scene carries on into this one on `line` stops, or `null`. */
+export const stopOf = (scene: Scene, line: SoundLine): SoundStop | null =>
+  scene[`${line}Stop`] ?? null;
+
+/** What a scene holds for its sound: its cues and stops, each only if it's there. */
+export function soundOfScene(scene: Scene): Partial<Scene> {
+  const { music, musicStop, background, backgroundStop } = scene;
+  return {
+    ...(music ? { music } : {}),
+    ...(musicStop ? { musicStop } : {}),
+    ...(background ? { background } : {}),
+    ...(backgroundStop ? { backgroundStop } : {}),
+  };
+}
+
+/** A scene with `cues` on `line`, or without the line's list when there are none. */
+function sceneWithCues(s: Scene, line: SoundLine, cues: readonly MusicCue[]): Scene {
+  const scene: { -readonly [K in keyof Scene]: Scene[K] } = { ...s, [line]: cues };
+  if (cues.length === 0) delete scene[line];
   return scene;
 }
 
@@ -263,17 +287,48 @@ export function withMix(p: Production, mix: SoundMix): Production {
 }
 
 /**
- * The production with scene `scene`'s music `cues`, in start order; an empty list leaves the
- * scene with none. A pure change, as the Sound view writes it (S5).
+ * The production with scene `scene`'s `cues` on `line`, in start order; an empty list leaves the
+ * line with none. Its stop is left as it is. A pure change, as the Sound view writes it (S5).
  */
-export function withSceneMusic(
+export function withSceneCues(
   p: Production,
-  scene: Production['scenes'][number]['id'],
+  scene: Scene['id'],
+  line: SoundLine,
   cues: readonly MusicCue[],
 ): Production {
   const sorted = [...cues].sort((a, b) => a.start - b.start);
   return {
     ...p,
-    scenes: p.scenes.map((s) => (s.id === scene ? sceneWithMusic(s, sorted) : s)),
+    scenes: p.scenes.map((s) => (s.id === scene ? sceneWithCues(s, line, sorted) : s)),
+  };
+}
+
+/** `withSceneCues` for music. */
+export const withSceneMusic = (
+  p: Production,
+  scene: Scene['id'],
+  cues: readonly MusicCue[],
+): Production => withSceneCues(p, scene, 'music', cues);
+
+/**
+ * The production with "Stop here" on scene `scene`'s `line` (format 1.21.0), or without it for
+ * `null`. A pure change.
+ */
+export function withSceneStop(
+  p: Production,
+  scene: Scene['id'],
+  line: SoundLine,
+  stop: SoundStop | null,
+): Production {
+  const key = `${line}Stop` as const;
+  return {
+    ...p,
+    scenes: p.scenes.map((s) => {
+      if (s.id !== scene) return s;
+      const next: { -readonly [K in keyof Scene]: Scene[K] } = { ...s };
+      if (stop === null) delete next[key];
+      else next[key] = stop;
+      return next;
+    }),
   };
 }
