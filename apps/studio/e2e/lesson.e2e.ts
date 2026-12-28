@@ -237,6 +237,15 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
   await expect(report.getByRole('region', { name: /^Sounds that came across/ })).toBeVisible();
   await report.getByRole('button', { name: 'Start working' }).click();
   await expect(page.getByRole('button', { name: 'Film: player · Sam' })).toBeVisible();
+  // Something to write over, and a first frame with the world's own models drawn on it.
+  await expect(page.getByLabel('Logline', { exact: true })).toHaveValue(
+    'Who wants what and what stands in their way?',
+  );
+  await expect(page.getByLabel('Synopsis', { exact: true })).toHaveValue(
+    'What happens, from the beginning to the end?',
+  );
+  for (const name of ['Tiger', 'Robot'])
+    await expect(page.getByRole('option', { name: new RegExp(`^${name}, `) })).toBeVisible();
   // Saved with its models and sound: it opens whole after a reload.
   await page.reload();
   await page.getByRole('row', { name: 'Sam' }).click();

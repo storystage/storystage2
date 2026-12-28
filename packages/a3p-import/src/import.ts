@@ -15,12 +15,14 @@ import {
   FORMAT_VERSION,
   sceneId,
   type PackedModel,
+  type PlacedSketch,
   type Production,
   type SceneCard,
 } from '@storystage/production';
 import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
+import { firstFrame, STARTING_LOGLINE, STARTING_SYNOPSIS } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
@@ -202,7 +204,11 @@ export function importDecodedWorld(
   alice: AliceNode,
   options: ImportOptions = {},
   /** What an `.a3w` carries besides: its models, packed for the film, and its sounds. */
-  carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
+  carried: BuildOptions & {
+    readonly models?: readonly PackedModel[];
+    /** Those models' drawings, for the first frame. */
+    readonly sketches?: readonly PlacedSketch[];
+  } = {},
 ): Extract<ImportResult, { ok: true }> {
   const world = importSetUp(alice, {
     grounds: ALICE_GROUNDS,
@@ -238,9 +244,14 @@ export function importDecodedWorld(
     },
     program: built.program,
     scenes: [{ id: scene, setup: world.setup, method: built.sceneMethod }],
-    storyboard: { logline: '', synopsis: '', arc: { template: 'free', parts: [] }, cards: [card] },
+    storyboard: {
+      logline: STARTING_LOGLINE,
+      synopsis: STARTING_SYNOPSIS,
+      arc: { template: 'free', parts: [] },
+      cards: [card],
+    },
     script: [],
-    frames: [],
+    frames: [{ ...firstFrame(scene), sketches: carried.sketches ?? [] }],
   };
 
   // The import makes what `checkReferences` asks for; anything else is a bug here, not the file's.
