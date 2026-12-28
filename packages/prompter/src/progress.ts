@@ -323,6 +323,10 @@ export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boo
         return take(listens(step, world.type.listeners, world), i);
       case 'stage':
         return world.staged;
+      case 'if':
+      case 'otherwise':
+        // No plan has one until the build does (section 6.13).
+        return false;
       case 'repeat':
         // A count of the learner's with the repeat's times (6.8); each count ticks one repeat.
         return take(
