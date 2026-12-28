@@ -630,10 +630,12 @@ function blocksTheOtherWay(
     const target = call.args['target'];
     if (!target) return;
     const at = [...values.of(target, type).values()];
-    say(
-      at.filter((i) => i.joint),
-      'aimedAtJoint',
-    );
+    // The one that goes there or faces it is the one that looks different, not the one whose joint
+    // it is (S3). If nobody can tell which that is, the joint's owner is said instead.
+    const joints = at.filter((i) => i.joint);
+    const aimed = new Set(joints.map((i) => i.scene));
+    const aiming = on.filter((i) => aimed.has(i.scene));
+    say(aiming.length > 0 ? aiming : joints, 'aimedAtJoint');
     if (call.name !== 'place') return;
     const relation = call.args['spatialRelation'];
     const known = new Map<string, Turned>();

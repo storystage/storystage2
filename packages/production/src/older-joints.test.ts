@@ -391,7 +391,7 @@ describe('what may look different, by the owner’s choice, is said', () => {
       whys(
         run(film([agnes, pat], (m) => [call(m.the('agnes'), name, { target: target(m) })])).left,
       );
-    expect(at(({ the }) => joint(the('pat')))).toEqual(['pat: aimedAtJoint']);
+    expect(at(({ the }) => joint(the('pat')))).toEqual(['agnes: aimedAtJoint']);
     expect(at(({ the }) => the('pat'))).toEqual([]);
   });
 
@@ -409,6 +409,13 @@ describe('what may look different, by the owner’s choice, is said', () => {
     const f = film([agnes, pat], ({ the }) =>
       [1, 2].map(() => call(the('agnes'), 'lookAt', { target: joint(the('pat')) })),
     );
+    expect(run(f).left).toEqual([{ scene: 'one', object: 'agnes', why: 'aimedAtJoint' }]);
+  });
+
+  it('the joint’s owner, if nobody can tell who aims at it', () => {
+    const f = film([agnes, pat], ({ the }) => [
+      call({ id: id(), kind: 'none' }, 'lookAt', { target: joint(the('pat')) }),
+    ]);
     expect(run(f).left).toEqual([{ scene: 'one', object: 'pat', why: 'aimedAtJoint' }]);
   });
 });
@@ -597,7 +604,7 @@ describe('a thing placed at an angle to another', () => {
         target: joint(the('pat')),
       }),
     ]);
-    expect(whys(run(f).left)).toEqual(['pat: aimedAtJoint']);
+    expect(whys(run(f).left)).toEqual(['bench: aimedAtJoint']);
   });
 });
 

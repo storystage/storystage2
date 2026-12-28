@@ -22,7 +22,7 @@ export interface LeftAsItWas {
    * - `twoKinds`: one block turns joints of models that were turned round and of others.
    * - `workedOut`: which way a joint turns is worked out as the film plays.
    * - `jointPoints`: a joint of a model that was turned round points at something.
-   * - `aimedAtJoint`: something goes to, faces or reaches for one of its joints.
+   * - `aimedAtJoint`: it goes to, faces or reaches for a joint.
    * - `placedAtAngle`: it's put beside something that it stands at an angle to.
    */
   readonly why:
