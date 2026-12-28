@@ -10,6 +10,7 @@
  */
 export * from './vocabulary.ts';
 export { sameWords } from './same-words.ts';
+export { CHOICES, choicesProblem, type ChoicesProblem } from './choices.ts';
 export * from './stage-commands.ts';
 export * from './catalog/index.ts';
 export * from './procedures/index.ts';

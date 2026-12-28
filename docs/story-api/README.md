@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.20.0, a draft for comment.** 131 blocks, 16 events, 26 details and 25 value types.
+**Version 0.20.0, a draft for comment.** 132 blocks, 16 events, 26 details and 25 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -242,9 +242,12 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 
 ### 6.2 Added by StoryStage
 
+StoryStage can't run one of these yet: `getChoiceFromUser`, as with the four questions above.
+
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Thing` | `getChoiceFromUser` | function | `message: Text`, `choices: Text[]` | `Text` | — | ask to choose: {message} from {choices} |
 | `Scene` | `setWeather` | procedure | `weather: Weather` | — | `duration`, `animationStyle`, `heaviness` | change the weather to {weather} |
 | `Scene` | `goToScene` | procedure | `scene: SceneId` | — | — | go to {scene} |
 | `Scene` | `fadeToBlack` | procedure | — | — | `duration` | fade to black |

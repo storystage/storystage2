@@ -123,7 +123,14 @@ export const CATEGORIES: readonly Category[] = [
   {
     tab: 'questions',
     key: 'askTheAudience',
-    blocks: ['getBooleanFromUser', 'getStringFromUser', 'getDoubleFromUser', 'getIntegerFromUser'],
+    // The one to choose from comes first: it needs no typing (spec 22, section 7.1).
+    blocks: [
+      'getChoiceFromUser',
+      'getBooleanFromUser',
+      'getStringFromUser',
+      'getDoubleFromUser',
+      'getIntegerFromUser',
+    ],
   },
   { tab: 'questions', key: 'chance', blocks: ['getRandomWholeNumber'] },
   {

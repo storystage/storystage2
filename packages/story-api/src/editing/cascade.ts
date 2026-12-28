@@ -3,6 +3,7 @@
  * only values that fit. After a drop, `emptySlots` says what to ask, in order; Escape at any
  * point cancels the whole drop, which is the editor's business.
  */
+import { walkProgram } from '@storystage/ast';
 import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
 import {
   entriesOf,
@@ -335,6 +336,47 @@ export function jointedSubject(
 export const isJoint = (e: Expression): e is Extract<Expression, { kind: 'functionCall' }> =>
   e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
 
+/** The choices written in a question that has them, in order, or none. A blank one isn't offered. */
+const choicesIn = (e: Expression | null): readonly string[] =>
+  e?.kind === 'functionCall' &&
+  e.callee.kind === 'story' &&
+  e.callee.name === 'getChoiceFromUser' &&
+  e.args['choices']?.kind === 'arrayOf'
+    ? e.args['choices'].items.flatMap((c) =>
+        c.kind === 'text' && c.value.trim() !== '' ? [c.value] : [],
+      )
+    : [];
+
+/**
+ * For one side of a comparison of words, what the other side can be when it's the answer to a
+ * question with choices: the question itself, or a variable that starts as one's answer or is set
+ * to it anywhere.
+ */
+function comparedChoices(program: Program, node: AstNode, place: ValuePlace): readonly string[] {
+  if (node.kind !== 'compare') return [];
+  const other = place.slot === 'left' ? node.right : node.left;
+  const variable =
+    other.kind === 'variableRef'
+      ? other.variable
+      : other.kind === 'fieldRef' && other.target.kind === 'this'
+        ? other.field
+        : null;
+  if (variable === null) return choicesIn(other);
+  const found = new Set<string>();
+  const take = (e: Expression | null) => choicesIn(e).forEach((c) => found.add(c));
+  walkProgram(program, (n) => {
+    if (n.kind === 'local' && n.id === variable) take(n.value);
+    if (n.kind !== 'assign') return;
+    const to = n.target;
+    if (
+      (to.kind === 'variableRef' && to.variable === variable) ||
+      (to.kind === 'fieldRef' && to.field === variable)
+    )
+      take(n.value);
+  });
+  return [...found];
+}
+
 /** The menu for one value slot. Every value in it fits the slot. */
 export function cascadeFor(
   program: Program,
@@ -481,6 +523,12 @@ export function cascadeFor(
     }
     if (name === 'Text')
       return [
+        // Compared with the answer to a question that has choices: the choices, so nobody mistypes
+        // one and makes an "if" that's never true (spec 22, section 7.1).
+        ...comparedChoices(program, node, place).map((c): Choice => ({
+          words: c,
+          value: { id: mint(), kind: 'text', value: c },
+        })),
         { words: word('cascade.otherWords'), ask: 'text' },
         ...variables,
         joined(),
@@ -594,12 +642,14 @@ export function cascadeFor(
       ];
     }
     // One to choose from at random starts with two things in it: an empty one would stop the film.
-    const ofChance = node.kind === 'randomItem';
-    const items = ofChance ? [1, 2].map(() => blank(mint)) : [];
+    // So does a question's choices: one with fewer than two is no question.
+    const ofTwo =
+      node.kind === 'randomItem' || (node.kind === 'functionCall' && place.param === 'choices');
+    const items = ofTwo ? [1, 2].map(() => blank(mint)) : [];
     return [
       ...variablesFor(wanted),
       {
-        words: word(ofChance ? 'cascade.newListOfTwo' : 'cascade.newList'),
+        words: word(ofTwo ? 'cascade.newListOfTwo' : 'cascade.newList'),
         value: { id: mint(), kind: 'arrayOf', of: wanted.of, items },
       },
     ];

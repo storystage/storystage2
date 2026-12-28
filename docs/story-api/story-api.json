@@ -1571,6 +1571,31 @@
       }
     },
     {
+      "class": "Thing",
+      "name": "getChoiceFromUser",
+      "kind": "function",
+      "params": [
+        {
+          "name": "message",
+          "type": "Text",
+          "words": "question"
+        },
+        {
+          "name": "choices",
+          "type": "Text[]",
+          "words": "choices"
+        }
+      ],
+      "returns": "Text",
+      "details": [],
+      "words": "ask to choose: {message} from {choices}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "A UI widget that waits for input"
+      }
+    },
+    {
       "class": "Turnable",
       "name": "turn",
       "kind": "procedure",
