@@ -14,7 +14,7 @@ Not released yet. One version for everything the next release adds to a film. An
 
 What it adds:
 
-- Nothing yet.
+- **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
 
 ## 1.20.0
 
