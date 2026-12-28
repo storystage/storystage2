@@ -189,7 +189,9 @@ function PupilList({
               <Icon name="folder" />
               <span className="st-row-name">{p.pupil.name}</span>
               <span className="st-row-count">
-                {words.plural('settings.filmCount', p.films.length + (p.unopened?.length ?? 0))}
+                {/* No count that could be too few, when the folder couldn't be checked (D). */}
+                {p.unopened &&
+                  words.plural('settings.filmCount', p.films.length + p.unopened.length)}
               </span>
               <Icon name="chevron_right" />
             </GridListItem>

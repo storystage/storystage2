@@ -92,12 +92,6 @@ export function emptyBinWords({
       models > 0 ? words.plural('settings.bin.emptyModels', models) : '',
       words.t('settings.bin.cantUndo'),
     ]),
-    held > 0
-      ? join([
-          words.plural('settings.heldFilms', held),
-          words.plural('settings.bin.heldHelp', held),
-        ])
-      : '',
     cant === 0
       ? ''
       : madeWith === 'both'
@@ -106,6 +100,13 @@ export function emptyBinWords({
             madeWith === 'newer' ? 'settings.bin.newerHelp' : 'settings.bin.unopenedHelp',
             cant,
           ),
+    // Last, so each "it" follows the films it means (D).
+    held > 0
+      ? join([
+          words.plural('settings.heldFilms', held),
+          words.plural('settings.bin.heldHelp', held),
+        ])
+      : '',
   ].filter(Boolean);
 }
 

@@ -331,6 +331,8 @@ describe('films StoryStage can’t open', () => {
       unread: () => Promise.reject(new Error('locked')),
     });
     await show({ ...classes, folder });
+    // Not "0 films": it doesn't know.
+    expect(screen.getByRole('row', { name: 'Open Sam’s folder' }).textContent).not.toMatch(/film/);
     await openSam();
     expect(screen.queryByText('No films yet.')).toBeNull();
     const box = await removeBox();
@@ -374,8 +376,8 @@ describe('films StoryStage can’t open', () => {
     await show(classes);
     expect(paragraphs(await emptyBox())).toEqual([
       'The film in the bin will be deleted. 3 more films, which StoryStage can’t open, will be deleted too. This can’t be undone.',
-      'StoryStage can’t open 1 film just now, but it’s probably fine: another program may be using it. To keep it, choose Cancel. To check again, close other programs first.',
       'Some were made with a newer StoryStage. To keep them all, choose Cancel, then update StoryStage. If any still won’t open, email feedback@storystage.org.',
+      'StoryStage can’t open 1 film just now, but it’s probably fine: another program may be using it. To keep it, choose Cancel. To check again, close other programs first.',
     ]);
     expect(within(bin()).getAllByText('A film made with a newer StoryStage')).toHaveLength(2);
     expect(within(bin()).getByText('A film StoryStage can’t open just now')).toBeTruthy();
