@@ -219,7 +219,7 @@ test.describe('models that aren’t Backstage’s', () => {
   }
   /** How many of the picture's pixels are magenta, dark or light. */
   async function magenta(page: Page): Promise<number> {
-    const png = await page.locator('canvas').first().screenshot();
+    const png = await page.locator('canvas:visible').first().screenshot();
     return page.evaluate(async (base64) => {
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
       const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -234,6 +234,11 @@ test.describe('models that aren’t Backstage’s', () => {
       return n;
     }, png.toString('base64'));
   }
+  /** The crate is drawn with its own picture, and nothing says a model is missing. */
+  async function showsCrate(page: Page) {
+    await expect.poll(() => magenta(page), { timeout: 60_000 }).toBeGreaterThan(200);
+    await expect(page.getByText(/shown? as outlines/)).toHaveCount(0);
+  }
   /** Goes to the Production stage; by the end, a model of the film's own is drawn on it. */
   async function onStage(page: Page, add?: () => Promise<void>) {
     await page.getByRole('tab', { name: /Production stage/ }).click();
@@ -242,8 +247,7 @@ test.describe('models that aren’t Backstage’s', () => {
       expect(await magenta(page)).toBe(0);
       await add();
     }
-    await expect.poll(() => magenta(page), { timeout: 60_000 }).toBeGreaterThan(200);
-    await expect(page.getByText(/shown as outlines/)).toHaveCount(0);
+    await showsCrate(page);
   }
 
   test('one is imported and shown, and travels in a film and in a model pack', async ({
@@ -300,6 +304,8 @@ test.describe('models that aren’t Backstage’s', () => {
     await chooser.setFiles({ ...film, mimeType: 'application/octet-stream' });
     await expect(second.page.getByRole('button', { name: /^Film: The lost crate/ })).toBeVisible();
     await onStage(second.page);
+    await second.page.getByRole('tab', { name: /Screening room/ }).click();
+    await showsCrate(second.page);
     expect(second.refused).toEqual([]);
     await second.page.context().close();
 
