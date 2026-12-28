@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         from: [0.1.1, 0.1.2]
-        how: [by the system, by hand]
+        how: [tool removes, tool removes after the mistake, person removes after the mistake and note cleared]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - shell: pwsh
@@ -22,4 +22,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory new | Out-Null
-          ./apps/desktop/msi-check/check.ps1 -From '${{ matrix.from }}' -How 'public again, ${{ matrix.how }}' -New new
+          ./apps/desktop/msi-check/check.ps1 -From '${{ matrix.from }}' -How 'public, ${{ matrix.how }}' -New new

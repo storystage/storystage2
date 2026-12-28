@@ -134,19 +134,29 @@ switch ($How) {
     Install-Msi $old; Install-Msi $new4 $chosen; Show-State 'Named'; Assert-School 0.1.4 $chosen
     Install-Msi $new5 $usual; Show-State 'Named again'; Assert-School 0.1.5 $usual
   }
-  { $_ -like 'public again*' } {
-    $bySystem = $How -like '*system'
-    function Remove-School {
-      $code = (Start-Process msiexec -ArgumentList "/x `"$old`" /qn /norestart" -Wait -PassThru).ExitCode
+  { $_ -like 'public*' } {
+    function Remove-School([switch]$BySystem) {
+      $say = "/x `"$old`" /qn /norestart"
+      if ($BySystem) {
+        Register-ScheduledTask -TaskName gone -Action (New-ScheduledTaskAction -Execute msiexec.exe -Argument $say) -User 'NT AUTHORITY\SYSTEM' -RunLevel Highest -Force | Out-Null
+        Start-ScheduledTask gone
+        $until = (Get-Date).AddMinutes(8)
+        do { Start-Sleep 3 } while ((Get-ScheduledTask gone).State -eq 'Running' -and (Get-Date) -lt $until)
+        $code = (Get-ScheduledTaskInfo gone).LastTaskResult
+      } else { $code = (Start-Process msiexec -ArgumentList $say -Wait -PassThru).ExitCode }
       if ($code) { throw "Removing said $code" }
     }
+    $toolNote = 'Registry::HKEY_USERS\S-1-5-18\Software\storystage\StoryStage 2'
+    function Show-Tool { Write-Output "RESULT the tool's own note: $((Get-ItemProperty $toolNote -ErrorAction SilentlyContinue).InstallDir)" }
     Install-Msi $old; Show-State 'Shared'
-    Remove-Own; Show-State 'Only their own copy removed'
-    try { Install-Msi $old -BySystem:$bySystem } catch { Write-Output "RESULT the same .msi again: $_" }
-    Show-State 'The same .msi again'
-    Remove-School; Show-State 'The .msi removed as well'
-    Install-Msi $old -BySystem:$bySystem; Show-State 'The .msi put on again'
-    if (Test-Path "$usual\storystage-desktop.exe") { Test-Films $usual 'Both removed, then the .msi' }
+    Remove-Own; Show-State 'Their own copy removed'
+    if ($How -like '*after the mistake*') { Install-Msi $old -BySystem; Show-State 'The mistake: the same .msi again'; Show-Tool }
+    if ($How -like '*tool removes*') { Remove-School -BySystem } else { Remove-School }
+    Show-State 'The .msi removed'; Show-Tool
+    if ($How -like '*note cleared*') { Remove-Item $toolNote -Recurse; Show-Tool }
+    Install-Msi $old -BySystem; Show-State 'Installed by the tool'
+    if (!(Test-Path "$usual\storystage-desktop.exe") -or (Test-Path "$own\storystage-desktop.exe")) { throw 'RESULT it did not put it right' }
+    Test-Films $usual 'Put right'
     break
   }
   'shared, the same .msi again' {
