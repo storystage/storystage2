@@ -103,6 +103,11 @@ export const PROGRAM_SCHEMA = {
   properties: {
     schemaVersion: { type: 'string', pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$' },
     types: listOf('type'),
+    variables: {
+      ...listOf('field'),
+      description:
+        "The film's own variables, left out when there are none. Each is a Number, WholeNumber, Text or Boolean, and starts with one written value.",
+    },
   },
   $defs: {
     id: { type: 'string', pattern: NODE_ID_PATTERN },
@@ -179,6 +184,7 @@ export const PROGRAM_SCHEMA = {
     none: node('none', {}),
     this: node('this', {}),
     fieldRef: node('fieldRef', { target: EXPRESSION, field: ref('id') }),
+    filmRef: node('filmRef', { field: ref('id') }),
     variableRef: node('variableRef', { variable: ref('id') }),
     functionCall: node('functionCall', CALL_PARTS),
     arithmetic: binary('arithmetic', ARITHMETIC_OPS),

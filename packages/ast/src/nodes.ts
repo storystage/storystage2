@@ -10,6 +10,11 @@ export interface Program {
   /** Semantic version of the program format (spec section 7). */
   readonly schemaVersion: string;
   readonly types: readonly TypeDecl[];
+  /**
+   * The film's own variables, which every scene reads and sets (spec section 1.1). Left out when
+   * there are none, never empty.
+   */
+  readonly variables?: readonly FieldDecl[];
 }
 
 interface NodeBase {
@@ -233,6 +238,11 @@ export interface FieldRef extends NodeBase {
   readonly target: Expression;
   readonly field: NodeId;
 }
+/** One of the film's own variables. It needs no target, so it's never taken for a scene's object. */
+export interface FilmRef extends NodeBase {
+  readonly kind: 'filmRef';
+  readonly field: NodeId;
+}
 export interface VariableRef extends NodeBase {
   readonly kind: 'variableRef';
   /** A `local`, `parameter` or `loopItem` in scope. */
@@ -296,6 +306,7 @@ export type Expression =
   | NoneLiteral
   | This
   | FieldRef
+  | FilmRef
   | VariableRef
   | FunctionCall
   | Arithmetic
@@ -334,6 +345,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'functionCall',
   'arithmetic',

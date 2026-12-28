@@ -325,6 +325,8 @@ export class ScreeningPlayer {
     const segment = sceneAt(all, t);
     if (!segment) return;
     const waits = all.some((s) => s.waits);
+    // As the measured film left them, so a jump shows what playing up to there would.
+    const { variables } = timeline.scenes[all.indexOf(segment)]!;
     this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
@@ -338,6 +340,7 @@ export class ScreeningPlayer {
         viewer: true,
         seed: this.options.seed,
         from: segment.scene,
+        ...(variables ? { variables } : {}),
         // Every block's start, for the frame a click leads to.
         ...(waits ? { trace: true } : {}),
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),

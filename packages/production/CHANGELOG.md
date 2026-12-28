@@ -16,6 +16,7 @@ What it adds:
 
 - **"Made with AI"** (S2; `01-ast.md` section 4.7): a block, a procedure, an event or a scene variable can say that AI made it, and that it's been changed since. The program inside goes to 1.1.0. Nothing sets the mark yet.
 - **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
+- **Film variables** (S2; `01-ast.md` section 1.1): variables that belong to the film, which every scene reads and sets, and which last from scene to scene. No block uses them yet.
 
 ## 1.20.0
 

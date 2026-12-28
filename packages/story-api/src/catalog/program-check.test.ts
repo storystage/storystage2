@@ -4,12 +4,13 @@ import {
   type Expression,
   type ListenerDecl,
   type MethodDecl,
+  type NodeId,
   type Program,
   type Statement,
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
-import { ids, sampleProgram } from '@storystage/ast/testing';
+import { filmIds, filmProgram, ids, sampleProgram } from '@storystage/ast/testing';
 import { describe, expect, it } from 'vitest';
 import { checkProgram } from './program-check.ts';
 
@@ -616,5 +617,36 @@ describe('checking only some methods (canDrop, spec 14 3h)', () => {
     const program = programWith([], { methods: [answer] });
     expect(checkProgram(program, {}, new Set([answer.id]))).toHaveLength(1);
     expect(checkProgram(program, {}, new Set([program.types[0]!.methods[0]!.id]))).toEqual([]);
+  });
+});
+
+describe('the film’s own variables (spec 22, section 2)', () => {
+  const setTo = (field: NodeId, value: Expression): Program => {
+    const p = filmProgram();
+    const node: Statement = {
+      id: nodeId('setfil'),
+      kind: 'assign',
+      target: { id: nodeId('setflt'), kind: 'filmRef', field },
+      value,
+    };
+    return {
+      ...p,
+      types: p.types.map((t) => ({
+        ...t,
+        methods: t.methods.map((m) => (m.id === ids.main ? { ...m, body: [node] } : m)),
+      })),
+    };
+  };
+  const words: Expression = { id: nodeId('wordsx'), kind: 'text', value: 'a' };
+
+  it('are used as their type says', () => {
+    expect(checkProgram(filmProgram())).toHaveLength(checkProgram(sampleProgram()).length);
+    // The sample's own two problems aren't in what's compared.
+    const check = (p: Program) => checkProgram(p).filter((x) => x.node !== ids.answer);
+    expect(check(setTo(filmIds.name, words))).toEqual([]);
+    expect(check(setTo(filmIds.coins, words))).toMatchObject([{ node: 'setfil' }]);
+    // A film variable's value has its type too.
+    const coins: Expression = { id: nodeId('coinsr'), kind: 'filmRef', field: filmIds.coins };
+    expect(check(setTo(filmIds.found, coins))).toMatchObject([{ node: 'setfil' }]);
   });
 });

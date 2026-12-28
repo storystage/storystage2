@@ -1,6 +1,6 @@
 import type { ListenerDecl, MethodDecl, Program, Statement } from '@storystage/ast';
 import { nodeId } from '@storystage/ast';
-import { sampleProgram } from '@storystage/ast/testing';
+import { filmProgram, sampleProgram } from '@storystage/ast/testing';
 import * as Blockly from 'blockly/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defineBlocks } from './definitions.ts';
@@ -89,6 +89,14 @@ describe('a method as blocks and back (3i.8)', () => {
   it('gives back exactly the same method, for every method and listener', () => {
     for (const owner of owners(program))
       expect(fromBlocks(toBlocks(program, owner))).toEqual(expected(owner));
+  });
+
+  it('gives back a block that uses one of the film’s variables, and shows its name', () => {
+    const film = filmProgram();
+    const owner = owners(film).find((o) => JSON.stringify(o.body).includes('filmRef'))!;
+    const blocks = throughBlockly(toBlocks(film, owner));
+    expect(fromBlocks(blocks)).toEqual(expected(owner));
+    expect(JSON.stringify(blocks)).toContain('"label":"coins"');
   });
 
   it('gives back the same method after Blockly has loaded and saved the blocks', () => {

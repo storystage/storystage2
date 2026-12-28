@@ -238,6 +238,8 @@ function describe(program: Program, options: WordsOptions): Describer {
           ? field
           : fill(word('words.of'), { owner: value(e.target, self), part: field });
       }
+      case 'filmRef':
+        return nameOf(e.field);
       case 'variableRef':
         return nameOf(e.variable);
       case 'functionCall':

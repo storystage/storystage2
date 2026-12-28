@@ -9,7 +9,7 @@ import {
   type ToRuntime,
 } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY, micros, StageError } from '@storystage/story-api';
+import { STORY_LIBRARY, micros, StageError, type StageCommand } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { Timeline } from '@storystage/playback';
 import { sceneId } from '@storystage/production';
@@ -151,6 +151,53 @@ describe('ScreeningPlayer', () => {
     expect(player.state.time).toBe(s2.start + micros(0.2));
     const loads = shown.calls.filter((c) => c.method === 'load');
     expect(loads.length).toBeGreaterThan(0);
+  });
+
+  it('jumps to a scene with what the film’s variables hold there, as playing to it does', async () => {
+    const COINS = nodeId('coinsv');
+    const coins = (id: string): Expression => ({ id: nodeId(id), kind: 'filmRef', field: COINS });
+    const whole = (id: string, value: number): Expression => ({
+      id: nodeId(id),
+      kind: 'wholeNumber',
+      value,
+    });
+    const p = exampleProduction();
+    const [one, two] = p.scenes.map((s) => s.method);
+    const words: Expression = {
+      id: nodeId('joined'),
+      kind: 'join',
+      left: coins('coinsb'),
+      right: { id: nodeId('nowrds'), kind: 'text', value: '' },
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => {
+        const set = {
+          id: nodeId('setcns'),
+          kind: 'assign',
+          target: coins('coinsa'),
+          value: whole('threea', 3),
+        } as const;
+        if (m.id === one) return { ...m, body: [...m.body, set] };
+        if (m.id !== two) return m;
+        const body = m.body.map((s) =>
+          s.kind === 'call' && s.args.text ? { ...s, args: { text: words } } : s,
+        );
+        return { ...m, body };
+      }),
+    }));
+    const start = whole('zeroaa', 0);
+    const type = { kind: 'story', name: 'WholeNumber' } as const;
+    const variables = [{ id: COINS, kind: 'field', name: 'coins', type, initial: start } as const];
+    await settle();
+    const { player, shown } = setup({ ...p, program: { ...p.program, types, variables } });
+    const timeline = (await player.prepare())!;
+    await player.seek(timeline.scenes[1]!.start + micros(0.2));
+    const said = shown.calls
+      .filter((c) => c.method === 'schedule')
+      .flatMap((c) => c.args[0] as StageCommand[])
+      .flatMap((c) => (c.kind === 'say' ? [c.text] : []));
+    expect(said).toEqual(['3']);
   });
 
   it('stops at the end of the film', async () => {
