@@ -686,6 +686,11 @@ Before a plan is shown, and again when the learner presses **Build these steps**
 
 **A step's words and its side.** A plan the Prompter proposes or revises is also refused, to the Prompter, when a step's words put a model on one side of the picture and its position is on the other ("Add a fox on the left", at x -1). The owner's rerun of 22 Nov showed a learner that step, and the learner agrees to the words. The check reads plain phrases only: "on the left" before a stop or a comma, "the left side", "to the left of the picture". A side of another object or of a row isn't read, and nor is any plan while the camera isn't at the start's middle with no turn, or a step moves it. On the 261 plan steps in that day's and earlier runs, it refused that step and no other. It doesn't check the learner's own edits, whose words code writes.
 
+**A setting's limits and its sound** (S7, 28 Dec 2026). A Story API block's step is refused, and so not built:
+
+- when a number is outside the limits its setting has in the catalog (`range`), as the editors refuse it when it's typed: "A setOpacity block’s … can’t be 7. That needs a number from 0 to 1." A name in braces isn't checked, as its number is known only as the film plays;
+- when it plays a sound the film doesn't have (`hasSound`). It takes one of the film's own by its id, or a shelf sound the code already plays. Claude isn't told a film's sounds, so any other id is made up, and that block would be silent. The system prompt says so, and to send the learner to a “play” block, or to Sound for music.
+
 **A step's words in the film** keep section 6.5's rule, as the build does (the owner's choice of 26 Nov 2026). That covers say, think and speak line, on-screen text, and every text input of a learner's procedure. Each must be its script line's exact words, or, outside a frame, the learner's own. Before, only the build held them, so a plan with the Prompter's own words could be shown and agreed, and then the build was refused at its first such step (the rerun of 25 Nov, own-03). Now the plan isn't shown, and the Prompter is told why:
 
 - a step with a line, but with other words: "These words must match the script line: …";

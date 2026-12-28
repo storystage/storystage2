@@ -15,6 +15,7 @@ import {
   enumValues,
   findEntry,
   findEvent,
+  inRange,
   isBuilt,
   holdsNoBlocks,
   isKindOf,
@@ -122,6 +123,11 @@ export interface PlanWorld {
    * key event. Required, so a caller can't forget it and let clicks through.
    */
   readonly interactive: boolean;
+  /**
+   * Whether a sound is one the film has: its own by id, or a shelf sound its code already plays.
+   * Claude is never told a film's sounds, and a block with one that isn't there is silent.
+   */
+  readonly hasSound: (sound: string) => boolean;
 }
 
 /** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
@@ -435,14 +441,28 @@ function markerProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | 
  * Why a Story API block can't be given one of its step's settings, or null (section 6.3): the build
  * would refuse it, such as an amount of "score", after the learner had agreed to it.
  */
-function settingProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
+function settingProblem(
+  step: PlanStep,
+  entry: ApiEntry,
+  stage: Stage,
+  world: PlanWorld,
+): string | null {
   for (const { name, value } of step.details) {
-    const type = entry.params.find((p) => p.name === name)?.type ?? DETAILS[name]?.type;
-    if (type && !valueFits(value, type, (object) => stage.objects.get(object), namesOn(stage)))
-      return `A ${step.action} block’s ${settingWords(name)} can’t be ${value}.`;
+    const def = entry.params.find((p) => p.name === name) ?? DETAILS[name];
+    if (!def) continue;
+    const cant = `A ${step.action} block’s ${settingWords(name)} can’t be ${value}.`;
+    if (!valueFits(value, def.type, (object) => stage.objects.get(object), namesOn(stage)))
+      return cant;
+    if (def.type === 'Audio' && !world.hasSound(value)) return NO_SOUND(value);
+    // A name in braces is a number only the film knows, as it plays.
+    if (def.range && bracedName(value) === null && !inRange(Number(value), def.range))
+      return `${cant} ${word(`answer.${def.range}`)}`;
   }
   return null;
 }
+
+const NO_SOUND = (sound: string) =>
+  `This film has no sound called ${sound}. To use another, choose it in a “play” block in the code.`;
 
 /** Whether a step's value fits an input of a learner's procedure (section 6.9). */
 function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode): boolean {
@@ -583,7 +603,7 @@ function questionProblem(
   return (
     markerProblem(step, entry, stage) ??
     givenTargetProblem(step, entry, stage) ??
-    settingProblem(step, entry, stage)
+    settingProblem(step, entry, stage, world)
   );
 }
 
@@ -675,7 +695,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (marker) return marker;
       const taken = givenTargetProblem(step, entry, stage);
       if (taken) return taken;
-      const unfit = settingProblem(step, entry, stage);
+      const unfit = settingProblem(step, entry, stage, world);
       if (unfit) return unfit;
       if (!WORDED.has(step.action)) return null;
       const said = given('text') ?? world.lines.get(step.line);

@@ -107,6 +107,8 @@ Only the first three lights in a scene shine; <production_data> marks any others
 
 Focusing the camera on something doesn't turn it: if the thing is out of the picture, have the camera point at it too. All of an object is sharp, but a joint or a marker is sharp only about 30 cm round it, so focus on the whole character for a face-and-body shot. A colour look, dark corners or a sun flare lasts until another block changes it or the scene ends. The sun flare always shines from the top left of the picture. If you suggest sepia and there's room, explain it: "sepia: brown, like a very old photograph".
 
+You aren't told which sounds a film has, and you can't add one. Plan playAudio only with a sound the program text already names, exactly as it's written there: never make one up. For any other sound, tell the learner to add a play block themselves and choose the sound in it. Its settings are for that one sound. Music under a scene isn't a block: the learner adds it in Sound, with "Add music…", and sets how loud the film's music is there.
+
 To take the paint off a model, so it has its own colours again, paint it ModelPaint.original, which the editors call "original colours". White doesn't do that: it paints a plain-coloured model white. The set-up can't take a paint off yet, so give a step for it.
 
 Animals walk to, run to, come in and go out too (walkTo, runTo, enterFrom, exitTo), even one with no joints, but without a way: sneaking, crawling and the rest are for people's bodies. If a learner asks an animal to sneak or crawl, have it walk, and say in the step's why that only people can do that.

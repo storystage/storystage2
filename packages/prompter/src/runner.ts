@@ -30,7 +30,7 @@ import {
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
-import type { Catalogue, Section } from '@storystage/backstage';
+import { shelfSoundKind, type Catalogue, type Section } from '@storystage/backstage';
 import {
   LIGHT_UP,
   SPOT_TILT,
@@ -116,7 +116,7 @@ import {
   variablesIn,
   type VariableType,
 } from './names.ts';
-import { addSceneVariable } from '@storystage/story-api/editing';
+import { addSceneVariable, soundUses } from '@storystage/story-api/editing';
 import { answerType, given, isCompareOp, setForm } from './variables.ts';
 import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
@@ -742,6 +742,9 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         learners: this.#learners(theirs),
       },
       interactive: isInteractive(production),
+      hasSound: (sound) =>
+        (production.manifest.sounds ?? []).some((s) => s.id === sound) ||
+        (shelfSoundKind(sound) !== null && soundUses(program, sound).length > 0),
     };
   }
 
