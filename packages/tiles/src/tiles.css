@@ -27,6 +27,14 @@
   margin-bottom: 8px;
 }
 
+/* Why what's in an event, or the event itself, never runs (spec 23). */
+.tl-never {
+  margin: 0 0 8px;
+  padding: 6px 12px;
+  border-left: 4px solid var(--tl-ink-2);
+  color: var(--tl-ink);
+}
+
 /* A method's inputs, after its name (0074). */
 .tl-inputs {
   display: inline-flex;

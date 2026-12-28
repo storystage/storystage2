@@ -3,8 +3,14 @@ import type { NameTypes } from './names.ts';
 import { theirOwn } from './own-words.ts';
 
 const names: NameTypes = (name) =>
-  ({ e: 'Text', reply: 'Text', guesses: 'WholeNumber', n: 'Number', total: 'Number' })[name] as
-    ReturnType<NameTypes> | undefined;
+  ({
+    e: 'Text',
+    reply: 'Text',
+    guesses: 'WholeNumber',
+    n: 'Number',
+    total: 'Number',
+    model: 'Model',
+  })[name] as ReturnType<NameTypes> | undefined;
 const wizard = 'make a guessing game where the wizard says something when you win';
 
 describe('whose words they are (sections 6.5 and 6.13)', () => {
@@ -81,5 +87,7 @@ describe('whose words they are (sections 6.5 and 6.13)', () => {
   it('reads braces round anything else as words', () => {
     expect(theirOwn('{door}', names, [wizard])).toBe(false);
     expect(theirOwn('{door}', names, ['say {door}'])).toBe(true);
+    // Who an event gives can't be said (section 6.13).
+    expect(theirOwn('you {model} win', names, ['you 5 win'])).toBe(false);
   });
 });

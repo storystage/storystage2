@@ -626,3 +626,27 @@ test('a question dropped where it can’t go goes back and says why (the owner�
   await expect(page.locator('.tl-drop-fits')).toHaveCount(0);
   await expect(item(page, 'cat say Hello add detail')).toBeVisible();
 });
+
+test('what the viewer moves is chosen by keyboard alone, one after another (spec 23)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'add event' }).click();
+  await page.getByRole('menuitem', { name: /^let the viewer move/ }).click();
+  await expect(page.getByRole('tab', { name: 'let the viewer move ???' })).toBeVisible();
+  // It works by itself, so there's no place for a block.
+  await expect(page.getByText('drop statement here')).toHaveCount(0);
+  await page.getByRole('button', { name: '???, what the viewer moves' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'cat' })).toBeFocused();
+  expect(await seriousWithMenuOpen(page)).toEqual([]);
+  await page.keyboard.press('Enter');
+  // Focus waits at "and ▾", ready for the next one.
+  const another = page.getByRole('button', { name: /add another to what the viewer moves/ });
+  await expect(another).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'chair' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'let the viewer move cat and chair' })).toBeVisible();
+  await expect(another).toBeFocused();
+});

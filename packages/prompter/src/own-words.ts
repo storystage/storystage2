@@ -8,7 +8,7 @@
  * text of the learner's, as whole words, in the same order, and what stood between them there is
  * the name, or a short gap where a value would be.
  */
-import { bracedName, piecesOf, type NameTypes } from './names.ts';
+import { bracedName, canBeSaid, piecesOf, type NameTypes } from './names.ts';
 
 export const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -50,7 +50,7 @@ export function theirOwn(words: string, names: NameTypes, texts: readonly string
   // As they wrote it, names and all.
   if (has(squash(words))) return true;
 
-  const pieces = piecesOf(words, (name) => names(name) !== undefined);
+  const pieces = piecesOf(words, (name) => canBeSaid(names(name)));
   /** Each piece, with the names looked up between it and the one before. */
   const said: { readonly words: string; readonly after: string[] }[] = [];
   let run: string[] = [];
