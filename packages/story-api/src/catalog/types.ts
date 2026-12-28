@@ -313,6 +313,8 @@ export interface EventDef {
   readonly keys?: readonly string[];
   /** The stage event that fires it, or what the contract doesn't have yet. */
   readonly from: StageEvent['kind'] | 'runtime' | `needs:${string}`;
+  /** It does what it says by itself: blocks inside it never run, so none can be put there. */
+  readonly alone?: true;
   readonly alice: readonly string[];
   readonly unreal: string;
 }
