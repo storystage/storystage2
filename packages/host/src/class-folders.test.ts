@@ -240,7 +240,8 @@ describe('a film that can’t be read is kept until the bin is emptied (spec 05 
   it('goes with the device’s other films to a pupil', async () => {
     const { folders, ava, own, damage, where } = await setUp('cut short');
     await damage('device', own.key);
-    expect(await folders.moveDeviceFilms(ava.id)).toBe(0);
+    // Counted, so the teacher isn't told that nothing moved.
+    expect(await folders.moveDeviceFilms(ava.id)).toBe(1);
     expect(where(own.key)).toEqual({ places: [`pupils/${ava.id}`], versions: ['device'] });
   });
 

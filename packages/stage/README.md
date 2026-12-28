@@ -116,7 +116,7 @@ A clip made once plays on any humanoid, as Unity's Mecanim Humanoid does.
   - They're kept to a hundredth of a degree in about 770 kB (250 kB compressed), which loads only when a scene first has a humanoid in it (`loadHumanLibrary`).
 - **A spine beside the hips:** in Alice 3's skeletons the spine doesn't hang from the pelvis; both hang from a root, sometimes with a skirt or a tail. When other humanoid bones hang from a node above the hips, `HumanoidRig` moves and turns that node in place of the hips, so the whole body goes with them, as `Body.places` works it out.
 - **Walking speed:** a walk's and a run's speed is measured from their feet: about 1.9 and 3.7 hips' heights a second.
-- **VRM 0.x avatars face -Z** (spec 17, section 3), so the stage turns them to face +Z when it places them. It knows one from its file.
+- **VRM 0.x avatars face -Z** (spec 17, section 3), so the stage turns them to face +Z when it places them. It knows one from its file. On these, and on Alice's characters, whose files are turned round already, a learner's turn of a joint goes in with half a turn about Y each side (`inOwnAxes`), so forwards is forwards on everybody.
 - **Rest poses:** a pose is measured from a T-pose, but not every model rests in one. MakeHuman's people rest in an A-pose, their arms 48° below level and their legs a little apart. So the stage works out, from where a model's joints rest, the turn that sets each arm and leg bone straight as a T-pose has it (`humanoid/rest.ts`); hands, feet and fingers turn with them. The rig and the body both use it, so a model posed from a T-pose looks the same whatever it rests in. KayKit's and 100Avatars' models need none.
 - **The gestures and the fall** are written in code (`humanoid/gestures.ts`): wave, nod, shrug, clap and point, and a fall onto the back that ends as KayKit's lying begins. A gesture turns only the bones it names, so it plays over whatever the legs are doing. The wave is in front of the shoulder, so it shows on a character whose head is wider than its arms are long, as KayKit's are.
 
@@ -130,6 +130,7 @@ The contract's `walk`, `enter`, `posture`, `reach`, `pickUp`, `putDown`, `clip`,
   - A body stands at rest from the start, with KayKit's `idle`.
 - **Walking.** A walk goes the shortest way round what's in the way where things are when it starts (5.8's walkable area, made again only when something that stays put has moved). Something being carried isn't in the way.
   - **Animals go round too** (`walk-way.ts`, S1's decision of 26 Dec 2026), whoever else is in the scene. They leave room for half their own width, never less than a person's 25 cm, and squeeze through as a person would where nothing that wide gets through. The width is never taken as more than the length, as wings can be held out in a model. They stop where they'd have stopped anyway. A bird up in the air and a fish go straight.
+  - A thing can list its solid parts (`Shape.solid`), as boxes in its own space that turn and grow with it: a door frame's posts and top, and an open door's leaf. People then walk between them. The walkable area is worked out a little finer in a scene with one (8.3 cm, not 10), so a person fits through a 92 cm door wherever it stands, open by 65 degrees or more. Without a list, its whole box is in the way.
   - An animal with a clear way walks straight without a walkable area being made, as making one takes a while.
   - To a thing, it stops a step (0.35 m) from its box, facing it; to a marker, on it.
   - An animal stops with its nose up to 15 cm short of the thing, and goes past the picture's edge by its own length ahead or behind, whichever is more, so none of it still shows.
@@ -209,7 +210,7 @@ Measured on the owner's PC, 9 Nov 2026 (Edge, 640 × 360), in milliseconds a fra
 - **What it can't find.** A model Backstage hasn't got, or a file that won't load, shows as a stand-in labelled with the model's name, with its class's joints; a backdrop's ground, sky or lighting it doesn't know is the default. The scene loads and plays on, and `missing()` says what wasn't found, for the studio to show (spec 03 section 1.3, the owner's choice of 10 Nov 2026). `load` still rejects a set-up it can't make sense of, such as a paint with no name, with `bad_argument`.
 - **Bubbles and captions.** The stage draws no bubbles: `speech(object)` says what each object is saying, and the studio draws it. A speak line is a `say` whose bubble is `caption`, with the script line's id (spec 06 section 4.7); the studio shows it as a film subtitle and plays the line's sound. Both are in the state hash.
 - **Vehicles.** A rider keeps its pose relative to its vehicle. `transform` is still relative to the scene. Scale isn't carried, as in Alice.
-- **Targets.** A target may be a marker or a joint as well as an object. Markers aren't in `objects()`. A joint target is where the joint rests in the model, carried by its object; turning the joints above it doesn't move it, and asking a joint's size isn't done yet.
+- **Targets.** A target may be a marker or a joint as well as an object. Markers aren't in `objects()`. A command aimed at a joint goes to where it's drawn (`Timeline.targetNow`, #1488; spec 02, section 2b). The camera's shots and the questions go by where it rests in the model, carried by its object (`targetPose`), and asking a joint's size isn't done yet.
 - **Sizes.** `load` gives the timeline each object's box and its joints' resting places (`Shape`). A stand-in is the same block on both stages: `STAND_IN_BOX`, or the size it carries (`StandIn.size`, for an imported Alice object), standing on its origin (`standInBox`), and `FakeStage` gives every object that block, so the two agree.
 - **The scene and the camera.** The sky, light and fog are `SCENE`'s, and only it takes `atmosphere`, `light` and `fog`; only the camera takes `lens`. `SCENE` isn't in `objects()`.
 - **Good view.** `moveAndOrientTo` with `goodView` puts the camera in front of its target, a little above, at two and a half times its largest size, looking at its middle.
@@ -285,6 +286,16 @@ On the Babylon.js stage:
 - **What a press takes hold of** is what's drawn there if it can be moved, then the nearest middle within 22 pixels, then a box with nothing drawn in front. `onHover` uses the same rule, but takes characters by their boxes, as posing a character's mesh for every frame of a moving mouse would be slow.
 - **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).
 - **A finger scrolls the page** except from something that can be moved, where the browser's `touchmove` is stopped.
+
+## Tracks (27.3)
+
+`track.ts` has a track's curve, and `track-run.ts` has going along one. No block, format or picture uses them yet. They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
+
+- **`trackCurve(track)`** gives its length, the place any distance along it, and the nearest place to something. The bends are worked out as seen from above, and the height apart from them, so a climbing hairpin never goes nearly straight up.
+- **`moveTrackPoint` and `resizeTrack`** go as far as `TRACK_LIMITS` lets them; **`addTrackPoint`, `removeTrackPoint`, `turnTrackPoint` and `loopTrack`** do all of a change or none. Each says which limit stopped it. A track that's past a limit already can be mended, but not made worse.
+- **`trackDirection` and `placeAfter`** give the direction worked out at a point, and where a point added after it goes.
+- **`newTrack`** makes the four starting shapes.
+- **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round. `along` says how far along the track it got. The next run takes that as `was`, so it stays on its own line where a track crosses itself, even if it doesn't face along.
 
 ## Shots (4.10)
 

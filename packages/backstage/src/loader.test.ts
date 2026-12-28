@@ -107,6 +107,16 @@ describe('backstageFrom', () => {
   });
 
   // The owner, 22 Dec 2026; decision 0093.
+  it('passes on a door frame’s solid parts, so people walk between them', () => {
+    const solid = [{ min: { x: 0, y: 0, z: 0 }, max: { x: 0.1, y: 2, z: 0.1 } }];
+    const b = backstageFrom(
+      manifest(item('storystage/Prop/frame', { class: 'Prop', joints: 'prop-only', solid })),
+      'backstage',
+    );
+    expect(b.find('storystage/Prop/frame' as never)?.solid).toEqual(solid);
+    expect('solid' in backstage.find('kaykit/Biped/knight' as never)!).toBe(false);
+  });
+
   it('passes on that an item glows, so the stage glows it and nothing else', () => {
     const b = backstageFrom(
       manifest(item('solar-system/Prop/sun', { class: 'Prop', joints: 'prop-only', glows: true })),

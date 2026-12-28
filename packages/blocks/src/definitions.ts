@@ -10,6 +10,7 @@ import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
 import { NoteField } from './noteField.ts';
+import { NumberField } from './numberField.ts';
 import { ChoiceField } from './pictures.ts';
 import { jointChoices, soundChoices, soundPicker } from './sounds.ts';
 import {
@@ -125,7 +126,7 @@ function build(block: StoryBlock, shape: Shape) {
         pending.push(new Blockly.FieldLabel(block.ssExtra.label ?? ''));
         break;
       case 'number': {
-        const f = new Blockly.FieldNumber(0, undefined, undefined, part.whole ? 1 : 0);
+        const f = new NumberField(0, undefined, undefined, part.whole ? 1 : 0);
         f.name = part.field;
         pending.push(f);
         break;
