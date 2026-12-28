@@ -36,6 +36,25 @@ These are the ideas the computing curricula ask for at primary and early seconda
 
 **Blocks go inside a method.** A block dropped anywhere else goes back where it came from, so nothing is ever left loose. Blocks can be **copied and pasted**, in both editors.
 
+## Markers: send a character to a place
+
+A character can walk to a prop or to another character. To send one to an empty place, use a **marker**, like the mark on the floor of a film set that shows an actor where to stop.
+
+1. On the Production stage, press **Look around**. Hold down **Circle round** to the right until you see the stage from the back, then press **Zoom in** four times.
+2. Press **Add a marker here**. The marker goes where you are, up in the air.
+3. In **Objects in this scene**, press **Put on the ground**. Then press **Rename** and give it a name, such as "by the tree". StoryStage makes it one word: byTheTree.
+4. Drag in a **walk to** block, and choose the marker from the list that opens.
+
+**Move the marker, and the code still works.** The character goes to the marker's new place, with no blocks to change.
+
+**A marker is only a place to go to or face.** It can't move, speak or be sat on, and it never shows in Rehearse or in the finished film.
+
+**If a character hangs in the air,** its marker is off the ground, and the block is **move to**. Press **Put on the ground**, or use **walk to** instead.
+
+**The camera can have a marker too.** Find a good view with **Look around** and add a marker there, but leave it in the air. Then use the camera's **move to and line up with** block.
+
+Guided film 6 in **Learn**, Mark the spot, teaches this step by step.
+
 ## The text view
 
 A **text view** shows the same program as text, in a style like Python, and lights up each line as it runs. Learners can't type in it. It's a bridge to text programming at KS3 and beyond, not a replacement for it.
