@@ -14,15 +14,24 @@
  *   Nov). A cue stopped at full loudness ramps down over `CLICK_FREE_SECONDS`, so nothing clicks.
  * - A cue's loudness is its `volume` and its fades. The music track's volume, and the export
  *   lowering music under speech, are the player's and the mix's (`mixOf`), not these.
+ * - Background sounds are a second line by the same rules, worked out on its own: neither line ever
+ *   fades the other (workplan 11.13).
+ * - "Stop here" ends what carries on into its scene, over its own fade, unless a cue of the scene's
+ *   own starts first. One at 0 ends it with the scene before in the running order, wherever the film
+ *   goes from there, as if the cue didn't carry on. A film that jumps to such a scene from another
+ *   one stops it at the join.
  */
 import {
   MUSIC_CROSSFADE_SECONDS,
   type MusicCue,
   type Production,
+  stopOf,
   type SceneId,
+  type SoundLine,
   type SoundRef,
+  type SoundStop,
 } from '@storystage/production';
-import { carriedInto, musicOf, partOf } from './music.ts';
+import { carriedInto, musicOf, partOf, stopAtEnd } from './music.ts';
 
 const round = (seconds: number) => Math.round(seconds * 1000) / 1000;
 
@@ -37,8 +46,9 @@ export interface ScenePlace {
   readonly start: number;
   readonly length: number;
   /**
-   * While `length` is `Infinity`: the length its last whole run had, if it has one. A cue that
-   * would stop at the scene's end fades out by then, as it will at the real end. Live play only.
+   * The length its last whole run had, if it has one. A cue that would stop at the scene's end
+   * fades out by then, as it will at the real end, and stays silent if the scene goes on. Live
+   * play only.
    */
   readonly expected?: number;
 }
@@ -79,36 +89,38 @@ interface Placed {
   readonly sceneEnd: number;
   /** Where its fade out ends if nothing else stops it: `limit`, or the expected scene end. */
   readonly fadeBy: number;
+  /** "Stop here", if that's what ends it at `limit`: its fade, from no sooner than `from`. */
+  readonly stop: { readonly fadeOut: number; readonly from: number } | null;
 }
 
 /**
  * The music of `scenes`, played one after another from their starts, in film order. The cue
  * carried into the first comes from the running order, as the Sound view draws it, placed by
  * `lengthOf` each earlier scene (the studio's last whole run of each, or the storyboard's plan).
- * A cue the film hasn't got is still placed: the player plays it as silence.
+ * A cue the film hasn't got is still placed: the player plays it as silence. `line`: background
+ * sounds instead, on their own.
  */
 export function musicPlays(
   p: Production,
   scenes: readonly ScenePlace[],
   lengthOf: (scene: SceneId) => number,
+  line: SoundLine = 'music',
 ): MusicPlay[] {
   if (scenes.length === 0) return [];
-  const filmEnd = scenes[scenes.length - 1]!.start + scenes[scenes.length - 1]!.length;
   const placed: Placed[] = [];
   const first = scenes[0]!;
-  const into = carriedIn(p, first, lengthOf);
+  const into = carriedIn(p, first, lengthOf, line);
   if (into)
     placed.push({
       ...into,
       start: first.start,
-      limit: filmEnd,
       sceneEnd: first.start + first.length,
-      fadeBy: filmEnd,
+      ...endOf(p, scenes, 0, true, line),
     });
-  for (const { scene, start, length, expected } of scenes) {
-    const music = musicOf(p, scene);
+  for (const [i, place] of scenes.entries()) {
+    const { scene, start, length } = place;
+    const music = musicOf(p, scene, line);
     const sceneEnd = start + length;
-    const fadeBy = Number.isFinite(length) ? sceneEnd : start + (expected ?? Infinity);
     for (const [index, cue] of music.entries()) {
       if (cue.start >= length) continue;
       const carries = cue.carriesOn && index === music.length - 1;
@@ -119,9 +131,10 @@ export function musicPlays(
         cue,
         cueStart: at,
         start: at,
-        limit: carries ? filmEnd : sceneEnd,
         sceneEnd,
-        fadeBy: carries ? filmEnd : fadeBy,
+        ...(carries
+          ? endOf(p, scenes, i, false, line)
+          : { limit: sceneEnd, fadeBy: expectedEnd(place), stop: null }),
       });
     }
   }
@@ -153,10 +166,54 @@ export function musicPlays(
       from: round(from),
       to: round(from + part),
       loop: c.cue.loop,
-      gain: gainOf(c, end, crossIn, cut ? next.start : null),
+      gain: gainOf(c, own, end, crossIn, cut ? next.start : null),
     });
   }
   return plays;
+}
+
+/** A scene's end, or where its last whole run said it would be, if a live run went on past that. */
+const expectedEnd = ({ start, length, expected }: ScenePlace): number =>
+  start + Math.min(length, expected ?? Infinity);
+
+/**
+ * What ends a cue that carries on, from `scenes[at]`, where it starts or is `carried` in: the first
+ * "Stop here" it comes to, or the film's end. The next cue on its line may take over before that.
+ */
+function endOf(
+  p: Production,
+  scenes: readonly ScenePlace[],
+  at: number,
+  carried: boolean,
+  line: SoundLine,
+): Pick<Placed, 'limit' | 'fadeBy' | 'stop'> {
+  for (const [k, place] of scenes.slice(at).entries()) {
+    const { scene, start, length } = place;
+    const sceneEnd = start + length;
+    if (carried || k > 0) {
+      const own = musicOf(p, scene, line)[0]?.start ?? Infinity;
+      const stop = stopHere(p, scene, line);
+      if (stop && stop.at <= own) {
+        const limit = Math.min(start + stop.at, sceneEnd);
+        const fadeBy = Math.min(limit, expectedEnd(place));
+        return { limit, fadeBy, stop: { fadeOut: stop.fadeOut, from: start } };
+      }
+      if (own < length) break;
+    }
+    const next = stopAtEnd(p, scene, line);
+    if (next) {
+      const stop = { fadeOut: next.fadeOut, from: start };
+      return { limit: sceneEnd, fadeBy: expectedEnd(place), stop };
+    }
+  }
+  const last = scenes[scenes.length - 1]!;
+  const filmEnd = last.start + last.length;
+  return { limit: filmEnd, fadeBy: filmEnd, stop: null };
+}
+
+function stopHere(p: Production, scene: SceneId, line: SoundLine): SoundStop | null {
+  const own = p.scenes.find((s) => s.id === scene);
+  return own ? stopOf(own, line) : null;
 }
 
 /** The cue carried into `first` from the running order, placed by the earlier scenes' lengths. */
@@ -164,8 +221,9 @@ function carriedIn(
   p: Production,
   first: ScenePlace,
   lengthOf: (scene: SceneId) => number,
-): Omit<Placed, 'start' | 'limit' | 'sceneEnd' | 'fadeBy'> | null {
-  const from = carriedInto(p, first.scene);
+  line: SoundLine,
+): Pick<Placed, 'scene' | 'index' | 'cue' | 'cueStart'> | null {
+  const from = carriedInto(p, first.scene, line);
   if (!from) return null;
   const order = p.manifest.runningOrder.map((r) => r.scene);
   let before = 0;
@@ -173,7 +231,7 @@ function carriedIn(
     before += lengthOf(order[i]!);
   const length = lengthOf(from.scene);
   if (!(from.cue.start < length)) return null;
-  const music = musicOf(p, from.scene);
+  const music = musicOf(p, from.scene, line);
   return {
     scene: from.scene,
     index: music.length - 1,
@@ -197,6 +255,7 @@ function ramp(a: number, b: number, down: boolean, power: boolean): Fade {
 /** A cue's loudness as points: its volume times the quietest of its fades at each. */
 function gainOf(
   c: Placed,
+  own: number,
   end: number,
   crossIn: boolean,
   next: number | null,
@@ -213,8 +272,13 @@ function gainOf(
   if (crossIn) add(c.start, c.start + MUSIC_CROSSFADE_SECONDS, false, true);
   if (next !== null) add(next, next + MUSIC_CROSSFADE_SECONDS, true, true);
   else {
-    const stop = Math.min(end, c.fadeBy);
-    if (cue.fadeOut > 0 && Number.isFinite(stop)) add(stop - cue.fadeOut, stop, true, false);
+    const by = Math.min(end, c.fadeBy);
+    // Its own end comes first at the same moment, as the Sound view draws it.
+    const stopped = c.stop && by < own ? c.stop : null;
+    const fadeOut = stopped
+      ? Math.min(stopped.fadeOut, by - Math.max(stopped.from, c.start))
+      : cue.fadeOut;
+    if (fadeOut > 0 && Number.isFinite(by)) add(by - fadeOut, by, true, false);
   }
   const level = (t: number) => cue.volume * Math.min(1, ...fades.map((f) => f(t)));
   if (Number.isFinite(end)) {

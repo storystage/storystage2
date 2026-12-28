@@ -86,14 +86,16 @@ export type CollectOutcome =
       readonly count: number;
       /** The films left behind because they can't be opened, with whose each is. */
       readonly unopened: readonly { readonly pupil: string; readonly state: UnopenedState }[];
-      /** Whether a pupil's folder couldn't be checked for them. */
+      /** Whether a pupil's folder couldn't be looked in, so some films may be left behind too. */
       readonly unchecked: boolean;
     }
   | { readonly ok: false; readonly code: string };
 
 /**
- * Collect: every pupil's productions, as saved, one folder per pupil. A film that can't be opened
- * is left where it is, and the outcome says so.
+ * Collect: every pupil's productions, as saved, one folder per pupil. A film that can't be opened,
+ * or a pupil's folder that can't be looked in, is left where it is, and the outcome says so: it
+ * never stops the rest of the class's films. With nothing to copy because of those, the teacher
+ * isn't asked for a folder.
  */
 export async function collectClass(
   classes: CollectClass,
@@ -103,8 +105,13 @@ export async function collectClass(
     const files: CollectedFile[] = [];
     const unopened: { pupil: string; state: UnopenedState }[] = [];
     let unchecked = false;
+    const unlisted = () => {
+      unchecked = true;
+      return null;
+    };
     for (const { id, name: owner, folder } of await pupilFolders(classes)) {
-      const pupil = await classes.folder(id);
+      const pupil = await classes.folder(id).catch(unlisted);
+      if (!pupil) continue;
       const taken = new Set<string>();
       const look = () =>
         pupil.unread().catch(() => {
@@ -114,15 +121,27 @@ export async function collectClass(
       // Before the list and again after, so a film another program lets go of or takes meanwhile
       // is either collected or said to be left, once (S8's review of #1519).
       const before = await look();
-      const films = await pupil.list();
+      const films = (await pupil.list().catch(unlisted)) ?? [];
       const unread = new Map([...before, ...(await look())].map((film) => [film.key, film.state]));
       for (const film of films) unread.delete(film.key);
       for (const state of unread.values()) unopened.push({ pupil: owner, state });
       for (const { key, name } of films) {
-        const file = unique(plainName(name, 'My film'), taken, EXTENSION);
-        files.push({ folder, file, bytes: await readWholeFilm(pupil, key) });
+        let bytes: Uint8Array;
+        try {
+          bytes = await readWholeFilm(pupil, key);
+        } catch (error) {
+          // It may have changed since it was listed, or gone, which there's no need to say.
+          const code = (error as { code?: unknown } | null)?.code;
+          const now = (await look()).find((film) => film.key === key)?.state;
+          if (now || code !== 'not_found')
+            unopened.push({ pupil: owner, state: now ?? (code === 'locked' ? 'held' : 'damaged') });
+          continue;
+        }
+        files.push({ folder, file: unique(plainName(name, 'My film'), taken, EXTENSION), bytes });
       }
     }
+    if (files.length === 0 && (unopened.length > 0 || unchecked))
+      return { ok: true, count: 0, unopened, unchecked };
     return { ok: true, count: await picker.collect(files), unopened, unchecked };
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;

@@ -60,8 +60,10 @@ export function Volumes({ studio, readOnly }: VolumesProps) {
               onChange={(percent) => set(track, percent)}
               onDragEnd={() => studio.seal()}
             />
-            {track === 'music' && (
-              <p className="sd-note sd-volume-note">{words.t('sound.volumes.ducking')}</p>
+            {track !== 'speech' && (
+              <p className="sd-note sd-volume-note">
+                {words.t(track === 'music' ? 'sound.volumes.ducking' : 'sound.volumes.background')}
+              </p>
             )}
           </div>
         );
