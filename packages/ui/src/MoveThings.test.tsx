@@ -129,8 +129,8 @@ describe('moving', () => {
     ['Slide right', 'right'],
     ['Slide further away', 'away'],
     ['Slide nearer', 'nearer'],
-    ['Up', 'up'],
-    ['Down', 'down'],
+    ['Move up', 'up'],
+    ['Move down', 'down'],
     ['Turn left', 'turnLeft'],
     ['Turn right', 'turnRight'],
   ])('%s is one step', (name, step) => {
@@ -330,7 +330,7 @@ describe('focus', () => {
     open('Old brass key');
     act(() => button('Slide left').focus());
     again({ things: [LAMP] });
-    expect(said()).toBe('Old brass key can’t be seen now, so it can’t be moved.');
+    expect(said()).toBe('Old brass key is hidden now, so it can’t be moved.');
     expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Choose what to move' }));
   });
 
@@ -381,8 +381,8 @@ it('gives each group of directions its own label, so a hidden caption loses noth
     'Slide right',
     'Slide further away',
     'Slide nearer',
-    'Up',
-    'Down',
+    'Move up',
+    'Move down',
     'Turn left',
     'Turn right',
     'Big steps',

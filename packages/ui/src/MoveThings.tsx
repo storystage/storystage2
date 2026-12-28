@@ -87,8 +87,11 @@ const GROUPS: readonly {
   readonly name: MessageKey;
   readonly steps: readonly {
     readonly step: MoveStep;
+    /** What a screen reader hears. */
     readonly words: MessageKey;
     readonly icon?: IconName;
+    /** What's on the button, where that isn't an icon. */
+    readonly shows?: MessageKey;
   }[];
 }[] = [
   {
@@ -104,8 +107,8 @@ const GROUPS: readonly {
     // In words, as these would be the same two arrows again.
     name: 'move.height',
     steps: [
-      { step: 'up', words: 'move.up' },
-      { step: 'down', words: 'move.down' },
+      { step: 'up', words: 'move.moveUp', shows: 'move.up' },
+      { step: 'down', words: 'move.moveDown', shows: 'move.down' },
     ],
   },
   {
@@ -214,7 +217,7 @@ function StepButton(p: {
       data-disabled={p.off || undefined}
       data-icon-only={p.icon || undefined}
       aria-disabled={p.off || undefined}
-      aria-label={p.icon ? p.label : undefined}
+      aria-label={p.label}
       title={p.icon ? p.label : undefined}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -543,7 +546,7 @@ export function MoveThings(props: MoveThingsProps) {
                         off={!active}
                         onStep={(again) => step(s.step, big, again)}
                       >
-                        {s.icon ? <Icon name={s.icon} /> : messages.t(s.words)}
+                        {s.icon ? <Icon name={s.icon} /> : messages.t(s.shows ?? s.words)}
                       </StepButton>
                     ))}
                   </div>

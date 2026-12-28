@@ -69,7 +69,7 @@ describe('the strip on a stage', () => {
     press('Move things');
     press('Move Old brass key');
     const before = stage.transform(objectId('key')).position;
-    press('Up');
+    press('Move up');
     expect(stage.transform(objectId('key')).position.y).toBeCloseTo(before.y + 0.1, 4);
     press('Move it to…');
     press('Move it to Treasure chest');
@@ -84,7 +84,7 @@ describe('the strip on a stage', () => {
     render(<Both stage={stage} />);
     press('Move things');
     press('Move Old brass key');
-    press('Down');
+    press('Move down');
     expect(said()).toBe('Old brass key can’t go any further that way.');
     press('Move it to…');
     press('Move it to Barn (out of the picture)');
@@ -98,7 +98,7 @@ describe('the strip on a stage', () => {
     press('Move Old brass key');
     press('Put it back');
     expect(said()).toBe('There’s nothing to put back.');
-    press('Up');
+    press('Move up');
     stage.viewer.allow(false);
     stage.viewer.allow(true);
     press('Put it back');
