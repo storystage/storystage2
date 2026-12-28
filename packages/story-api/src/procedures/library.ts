@@ -143,10 +143,15 @@ function playedPart(call: StoryCall, seconds: number): SoundPart & { readonly du
   const fadeOut = atLeast0('fadeOut');
   const plays = Math.max(0, end - from);
   const fit = Math.min(1, plays / (fadeIn + fadeOut || 1));
-  const points: [Micros, number][] = [];
-  if (fadeIn > 0) points.push([0, 0]);
-  points.push([micros(fadeIn * fit), volume]);
-  if (fadeOut > 0) points.push([micros(plays - fadeOut * fit), volume], [micros(plays), 0]);
+  // Rounded first: a fade in too short to have a length mustn't leave the sound at 0.
+  const [up, down, over] = [fadeIn * fit, plays - fadeOut * fit, plays].map(micros) as [
+    Micros,
+    Micros,
+    Micros,
+  ];
+  const points: [Micros, number][] = up > 0 ? [[0, 0]] : [];
+  points.push([up, volume]);
+  if (down < over) points.push([down, volume], [over, 0]);
   return {
     ...(from > 0 ? { playFrom: micros(from) } : {}),
     ...(volume < 1 || points.length > 1

@@ -87,7 +87,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | Class | Block | Parameters | Details | On screen | Runs |
 | --- | --- | --- | --- | --- | --- |
 | `Thing` | `delay` | `duration: Number` (positiveOrZero) | — | wait {duration} seconds | `runtime` |
-| `Thing` | `playAudio` | `audioSource: Audio` | — | play {audioSource} | `command:sound` |
+| `Thing` | `playAudio` | `audioSource: Audio` | `volume`, `fadeIn`, `fadeOut`, `playFrom`, `playTo` | play {audioSource} | `command:sound` |
 | `Turnable` | `turn` | `direction: TurnDirection`, `amount: Number` | `duration`, `animationStyle`, `asSeenBy` | turn {direction} {amount} | `command:rotate` |
 | `Turnable` | `roll` | `direction: RollDirection`, `amount: Number` | `duration`, `animationStyle`, `asSeenBy` | roll {direction} {amount} | `command:rotate` |
 | `Turnable` | `turnToFace` | `target: Thing` | `duration`, `animationStyle` | turn to face {target} | `command:turnToFace` |
@@ -265,6 +265,11 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `blur` | `Number` | `0.5` | portion | how blurry the rest is |
+| `volume` | `Number` | `1` | portion | how loud |
+| `fadeIn` | `Number` | `0` | positiveOrZero | fade in for |
+| `fadeOut` | `Number` | `0` | positiveOrZero | fade out for |
+| `playFrom` | `Number` | `0` | positiveOrZero | start at |
+| `playTo` | `Number` | the sound’s end | positive | stop at |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->

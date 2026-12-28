@@ -291,6 +291,51 @@ describe('the automatic check (WP11 done-when)', () => {
     expect(result.items.filter((i) => i.outcome === 'flag')).toEqual([]);
   });
 
+  it('notes a sound whose block stops it before it starts, at its block', async () => {
+    await settle();
+    const seconds = (id: string, value: number) => ({
+      id: nodeId(id),
+      kind: 'number' as const,
+      value,
+    });
+    const play = (id: string, from: number, to: number): Statement => ({
+      id: nodeId(id),
+      kind: 'call',
+      target: { id: nodeId(`${id}t`), kind: 'this' },
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: { id: nodeId(`${id}u`), kind: 'text', value: 'sn1' } },
+      details: { playFrom: seconds(`${id}f`, from), playTo: seconds(`${id}e`, to) },
+    });
+    const clip = {
+      id: 'sn1',
+      file: 'sn1.mp3',
+      label: 'Bell',
+      length: 4,
+      bytes: 1000,
+      trim: { start: 0, end: 4 },
+      licence: 'not-sure' as const,
+      credit: 'A sound, source not checked',
+    };
+    const p = film({
+      body: [play('sound1p', 1, 3), play('sound1n', 3, 1), say('Here is the key.', 6)],
+    });
+    const result = await checkFrame({
+      production: { ...p, manifest: { ...p.manifest, sounds: [clip] } },
+      stage: new FakeStage(),
+      startWorker: workers().start,
+      frame: F1,
+    });
+    expect(result.items.filter((i) => i.kind === 'missing')).toEqual([
+      {
+        id: 'emptySound:sound1n',
+        kind: 'missing',
+        outcome: 'note',
+        words: 'A sound here has nothing to play. Check where it starts and stops.',
+        node: 'sound1n',
+      },
+    ]);
+  });
+
   it('flags a missing character', async () => {
     expect(await flagsFor(film({ noFox: true }))).toMatchObject([
       { kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame', sketch: 'k2' },

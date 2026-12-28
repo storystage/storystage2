@@ -18,6 +18,7 @@ What it adds:
 - **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
 - **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
 - **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
+- **How a "play" sound block plays** (workplan 11.13; Story API 0.20.0; S2 and S6): `playAudio` takes the details `volume`, `fadeIn`, `fadeOut`, `playFrom` and `playTo`, each optional. A block without them plays as before.
 
 ## 1.20.0
 

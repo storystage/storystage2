@@ -220,6 +220,9 @@ describe('procedures', () => {
       [3, 1],
       [4, 0],
     ]);
+    // A fade too short to have a length is none: it doesn't leave the sound at 0 (S3).
+    expect(seconds(play({ fadeIn: 1e-7, fadeOut: 1e-7, volume: 0.5 }).level)).toEqual([[0, 0.5]]);
+    expect(play({ fadeIn: 1e-7 })).toEqual(play({}));
     // The usual values send just what a block without them does.
     expect(play({ volume: 1, fadeIn: 0, fadeOut: 0, playFrom: 0 })).toEqual(play({}));
     // Nothing left to play: silent and instant, and not missing.
