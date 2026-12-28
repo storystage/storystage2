@@ -9,12 +9,12 @@ import type { Catalogue } from '@storystage/backstage';
 import {
   isFramePlan,
   type FrameId,
-  type FramePlan,
   type ProductionSession,
   type SceneId,
 } from '@storystage/production';
 import { backstageCandidates } from './backstage-data.ts';
 import { productionData, storyboardData } from './context.ts';
+import { askBeforeDelete, type DeleteQuestion } from './decisions.ts';
 import { modesAt, type PrompterLevel } from './levels.ts';
 import { outcomeMessage, type OutcomeAction } from './outcomes.ts';
 import type { PlanProblem, PlanStep } from './plans.ts';
@@ -27,6 +27,7 @@ import {
   deleteStep as deleteSteps,
   heldBy,
   moveStep as moveSteps,
+  placeToAdd,
   repeatFits,
   stepsInsideMax,
   type AddRepeat,
@@ -535,7 +536,7 @@ export class PrompterPanel<S extends string = string> {
     const key = JSON.stringify([plan.shown, plan.steps, done]);
     if (this.#kept?.key === key) return;
     const agreedAt = this.#kept?.agreedAt ?? (this.#setup.now?.() ?? new Date()).toISOString();
-    const kept: FramePlan = { agreedAt, shown: plan.shown, agreed: plan.steps, done };
+    const kept = { agreedAt, shown: plan.shown, agreed: plan.steps, done };
     if (!isFramePlan(kept)) return;
     const result = this.#setup.production.keepPlans(new Map([[plan.frame as FrameId, kept]]));
     if (result.ok) this.#kept = { agreedAt, key };
@@ -562,6 +563,14 @@ export class PrompterPanel<S extends string = string> {
     if (added && added.index === index && added.after === this.#state.plan?.steps)
       return this.#edit(() => [...added.before]);
     return this.#edit((steps) => deleteSteps(steps, index));
+  }
+
+  /**
+   * What to ask before `deleteStep`, or null when the step can go at once (section 6.13): deleting
+   * a decision can take other steps too, and nothing brings them back.
+   */
+  askBeforeDelete(index: number): DeleteQuestion | null {
+    return askBeforeDelete(this.#state.plan?.steps ?? [], index);
   }
 
   /** The last Repeat…: the steps either side of it, for Cancel straight after. */
@@ -616,10 +625,8 @@ export class PrompterPanel<S extends string = string> {
   /** Adds a step. One with no words gets them from what it does. */
   addStep(step: PlanStep, at = Infinity): PlanEdit {
     return this.#edit((steps) => {
-      let place = Math.min(at, steps.length);
-      // A new step doesn't land inside a repeat: it goes after it (section 6.8).
-      const holder = heldBy(steps)[place];
-      if (holder !== null && holder !== undefined) place = holder + steps[holder]!.holds + 1;
+      // A new step doesn't land inside a repeat or a decision: it goes after it (section 6.8).
+      const place = placeToAdd(steps, at);
       const before = steps.slice(0, place);
       // A copy: the step is new here, whatever it meant where it came from (6.9).
       steps.splice(place, 0, this.#worded({ ...step }, step.words.trim() !== '', before));

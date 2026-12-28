@@ -9,12 +9,15 @@ import { useState, type FormEvent } from 'react';
 import { GridList, GridListItem, type Key } from 'react-aria-components';
 import { sinceWords } from '../lesson/LessonPages.tsx';
 import { words } from '../strings.ts';
+import { lookForFilms, removeWords, unopenedRow, type Unopened } from './unopened.ts';
 import { PUPIL_NAME_LIMIT, nameProblem, readPastedNames, type NameProblem } from './names.ts';
 
 /** A pupil and their films, newest first. */
 export interface PupilFilms {
   readonly pupil: Pupil;
   readonly films: readonly ProductionInfo[];
+  /** The films in their folder that StoryStage can't open. */
+  readonly unopened: Unopened;
 }
 
 /** What's open in the studio now, which Settings won't remove or move to the bin. */
@@ -186,7 +189,9 @@ function PupilList({
               <Icon name="folder" />
               <span className="st-row-name">{p.pupil.name}</span>
               <span className="st-row-count">
-                {words.plural('settings.filmCount', p.films.length)}
+                {/* No count that could be too few, when the folder couldn't be checked (D). */}
+                {p.unopened &&
+                  words.plural('settings.filmCount', p.films.length + p.unopened.length)}
               </span>
               <Icon name="chevron_right" />
             </GridListItem>
@@ -217,9 +222,21 @@ function PupilPage({
   onBack: () => void;
   onRemoved: (id: string) => void;
 }) {
-  const { pupil, films } = entry;
+  const { pupil, films, unopened } = entry;
   const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  // What the Remove box says, from a fresh look as it opens (issue 1496).
+  const [removeSays, setRemoveSays] = useState<readonly string[]>([]);
+  const askToRemove = () =>
+    act(async () => {
+      const folder = await classes.folder(pupil.id);
+      const found = await lookForFilms(
+        () => folder.unread(),
+        () => folder.list(),
+      );
+      setRemoveSays(removeWords(pupil.name, found.films.length, found.unopened));
+      setRemoving(true);
+    });
   const isOpen = open.pupil === pupil.id;
   return (
     <div className="st-pupil">
@@ -235,16 +252,18 @@ function PupilPage({
           variant="secondary"
           icon="person_remove"
           isDisabled={isOpen}
-          onPress={() => setRemoving(true)}
+          onPress={() => void askToRemove()}
         >
           {words.t('settings.remove')}
         </Button>
       </div>
       {isOpen && <NeutralNote>{words.t('settings.removeOpen', { name: pupil.name })}</NeutralNote>}
       <h5 className="st-subtitle">{words.t('settings.pupilFilms')}</h5>
-      {films.length === 0 ? (
+      {unopened === null && <p className="st-note">{words.t('settings.filmsUnchecked')}</p>}
+      {films.length === 0 && unopened?.length === 0 && (
         <p className="st-note">{words.t('settings.noFilms')}</p>
-      ) : (
+      )}
+      {(films.length > 0 || (unopened && unopened.length > 0)) && (
         <ul className="st-films">
           {films.map((film) => {
             const filmOpen = isOpen && open.film === film.key;
@@ -271,6 +290,12 @@ function PupilPage({
               </li>
             );
           })}
+          {unopened?.map((film) => (
+            <li key={film.key} className="st-film">
+              <Icon name="movie" />
+              <span className="st-row-name">{unopenedRow(film.state)}</span>
+            </li>
+          ))}
         </ul>
       )}
       <NameDialog
@@ -289,12 +314,11 @@ function PupilPage({
         title={words.t('settings.removeTitle', { name: pupil.name })}
         icon="person_remove"
       >
-        <p className="st-dialog-text">
-          {films.length === 0
-            ? words.t('settings.removeNoFilms', { name: pupil.name })
-            : words.plural('settings.removeFilms', films.length, { name: pupil.name })}{' '}
-          {words.t('settings.removeUndo')}
-        </p>
+        {removeSays.map((paragraph) => (
+          <p key={paragraph} className="st-dialog-text">
+            {paragraph}
+          </p>
+        ))}
         <div className="st-actions">
           <Button
             variant="stop"

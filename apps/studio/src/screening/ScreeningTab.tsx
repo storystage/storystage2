@@ -10,8 +10,10 @@ import type { NodeId } from '@storystage/ast';
 import {
   RESOLUTIONS,
   canMake4K,
+  canMakeSound,
   distributionProblems,
   exportFilm,
+  hasSound,
   usedModels,
   type FilmExport,
   type FilmVoices,
@@ -141,6 +143,7 @@ const NOT_YET: ScreeningState = {
   timeline: null,
   time: 0,
   playing: false,
+  starting: null,
   showing: null,
   waiting: false,
   changed: false,
@@ -400,6 +403,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
     return () => host?.removeEventListener('click', clicked, true);
   }, [waitingIn]);
 
+  // Playing, or on its way to: what Pause stops, and what gives nothing else the film's worker.
+  const going = state.playing || state.starting !== null;
+
   // Compare (11.2): the frame chosen with its arrows, or else the frame playing now.
   const drawFrame = useMemo(() => frameDrawer(production), [production]);
   const picked = chosen && production.frames.some((f) => f.id === chosen) ? chosen : null;
@@ -421,7 +427,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     movedSince.current = false;
     byButton.current = false;
     // A still moves the film to its frame, so the film stops there rather than jumping on.
-    if (state.playing) slot.get()?.pause();
+    if (going) slot.get()?.pause();
   };
   // The chosen frame's still, once the film is ready: chosen before then, or before the film
   // changed, it's drawn when the new one is (S5's find). A slower answer for an earlier frame is
@@ -588,6 +594,24 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask4K]);
 
+  // Whether this device can put sound into a film, asked once, the first time the dialog opens for
+  // a film with some: where it can't, the dialog says so before a long export (spec 08 section 4).
+  const [canSound, setCanSound] = useState<boolean | null>(null);
+  const { timeline } = state;
+  const askSound =
+    exportOpen && canSound === null && timeline !== null && hasSound(production, timeline);
+  useEffect(() => {
+    if (!askSound) return;
+    let live = true;
+    const backend = props.exportOptions?.backend;
+    void canMakeSound(backend ? { backend } : {}).then((can) => live && setCanSound(can));
+    return () => {
+      live = false;
+    };
+    // How films are encoded lasts as long as the tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askSound]);
+
   // Check the whole film (WP11c, spec 08 section 9.1), on the studio's one check run: a hidden
   // stage for the run, results saved with `annotate` (no undo step), and Keep as an undo step.
   const readOnly = studio.readOnly !== null;
@@ -613,7 +637,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     makeStage: make,
     startWorker,
     seed: SEED,
-    busy: !active || state.playing || check.running !== null || exportState.kind === 'running',
+    busy: !active || going || check.running !== null || exportState.kind === 'running',
   });
   const runFilmCheck = () => check.run({ kind: 'film' });
   const flagged = filmFlags(production);
@@ -669,6 +693,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onCheck={() => void runFilmCheck()}
           credits={mandatory.kind === 'ready' ? mandatory.roll : null}
           fourK={fourK}
+          canSound={canSound}
           job={exportState}
           onExport={(chosen) => job.start(exportRun(chosen))}
           onStop={() => job.stop()}
@@ -695,11 +720,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           timeline={state.timeline}
           time={state.time}
           playing={state.playing}
+          starting={state.starting}
           showing={state.showing}
           waiting={state.waiting}
           onPlayPause={() => {
             const player = slot.get();
-            if (state.playing) player?.pause();
+            if (going) player?.pause();
             else {
               // Playing again: Compare follows the film rather than the frame chosen. The film
               // plays from that frame's start, not its end, where its still left the film.

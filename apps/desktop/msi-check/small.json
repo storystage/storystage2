@@ -1,0 +1,4 @@
+{
+  "build": { "beforeBuildCommand": "", "frontendDist": "../msi-check/page" },
+  "bundle": { "resources": null }
+}
