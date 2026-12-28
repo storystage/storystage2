@@ -4,10 +4,18 @@
  * step are shown to the learner on it, so they're in plain words.
  */
 import { COMPARE_OPS } from '@storystage/ast';
-import type { TypeName } from '@storystage/story-api';
-import { sceneVariableNameProblem } from '@storystage/story-api/editing';
+import {
+  classOfType,
+  findEvent,
+  type ApiClass,
+  type ApiEntry,
+  type TypeName,
+} from '@storystage/story-api';
+import { sceneVariableNameProblem, word } from '@storystage/story-api/editing';
 import {
   bracedName,
+  canBeSaid,
+  canStandFor,
   isNumeric,
   isVariableType,
   looksUp,
@@ -17,6 +25,7 @@ import {
 } from './names.ts';
 import type { Stage } from './plan-stage.ts';
 import { targetOf, type PlanStep, type PlanWorld } from './plans.ts';
+import { LISTENER_EVENTS } from './tools.ts';
 import { valueFits } from './values.ts';
 
 export type CompareOp = (typeof COMPARE_OPS)[number];
@@ -34,12 +43,110 @@ const HOLDS: Readonly<Record<VariableType, string>> = {
   Boolean: 'true or false',
 };
 /** What a variable holds, in words. */
-export const holdsWords = (type: VariableType): string => HOLDS[type];
+const holdsWords = (type: TypeName): string =>
+  isVariableType(type) ? HOLDS[type] : classOfType(type) ? 'someone or something' : `a ${type}`;
 
+/** What a name in braces stands for at a step: what its event gives, or a variable. */
 export const namesOn =
   (stage: Stage): NameTypes =>
   (name) =>
-    stage.variables.get(name);
+    stage.given.get(name) ?? stage.variables.get(name);
+/** Whether a name in braces is looked up among words. */
+export const saidOn = (stage: Stage) => (name: string) => canBeSaid(namesOn(stage)(name));
+
+/** The class of who a name stands for: an object's, or one an event gives, in braces. */
+export function classOn(stage: Stage, name: string): ApiClass | null | undefined {
+  const given = bracedName(name);
+  if (given === null) return stage.objects.get(name);
+  const type = stage.given.get(given);
+  return type === undefined ? undefined : (classOfType(type) ?? undefined);
+}
+/** Whether someone or something goes by this name at a step. */
+export const isHere = (stage: Stage, name: string): boolean =>
+  stage.objects.has(name) || classOn(stage, name) !== undefined;
+
+/** Every value an event gives, in small letters. */
+const GIVES: ReadonlySet<string> = new Set(
+  LISTENER_EVENTS.flatMap((e) => findEvent(e)?.gives.map((g) => g.name.toLowerCase()) ?? []),
+);
+/** Why a name in braces stands for nothing here. */
+export const notHere = (name: string): string =>
+  GIVES.has(name.toLowerCase())
+    ? `Nothing gives ${name} here. A step can use it only inside an event that gives it.`
+    : NO_VARIABLE(name);
+
+/** Why someone an event gives, named in braces, can't do or be asked something, or null. */
+export function givenActorProblem(actor: string, stage: Stage): string | null {
+  const name = bracedName(actor);
+  if (name === null || classOn(stage, actor) !== undefined) return null;
+  const held = namesOn(stage)(name);
+  return held === undefined
+    ? notHere(name)
+    : `${name} is ${holdsWords(held)}, so it can’t do a step.`;
+}
+
+/** Why a block can't take who an event gives as its object, or null. */
+export function givenTargetProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
+  const target = targetOf(step);
+  const name = bracedName(target);
+  const type = name === null ? undefined : stage.given.get(name);
+  if (type === undefined) return null;
+  const takes = entry.params.some(
+    (p) =>
+      classOfType(p.type) !== null &&
+      canStandFor(type, p.type) &&
+      (given(step, p.name) ?? target) === target,
+  );
+  return takes
+    ? null
+    : `A ${step.action} block can’t use ${name}, as it could be anything in the scene.`;
+}
+
+/** The names in braces a step has, wherever they are. */
+const namesIn = (step: PlanStep): string[] =>
+  [step.actor, step.target, ...step.details.map((d) => d.value)].flatMap((v) =>
+    [...v.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!),
+  );
+
+/**
+ * One name, one thing (S6's rule): why a variable's name and an event's are the same, by step
+ * index. The plan makes its variables before its events, so nothing else can see it.
+ */
+export function sameNames(steps: readonly PlanStep[], stage: Stage): Map<number, string> {
+  const found = new Map<number, string>();
+  const has = [...stage.variables.keys()];
+  let gives: readonly string[] = [];
+  const first = new Map<string, string>();
+  for (const s of steps)
+    if (s.kind === 'when')
+      for (const g of findEvent(s.action)?.gives ?? [])
+        if (!first.has(g.name.toLowerCase())) first.set(g.name.toLowerCase(), s.action);
+  steps.forEach((s, i) => {
+    if (s.kind === 'when') gives = findEvent(s.action)?.gives.map((g) => g.name) ?? [];
+    if (s.kind === 'variable') {
+      const event = first.get(s.action.toLowerCase());
+      if (event !== undefined)
+        found.set(
+          i,
+          `“${eventWords(event)}” already gives a value called ${s.action.toLowerCase()}. Choose another name.`,
+        );
+      return;
+    }
+    const used = namesIn(s).find((n) => gives.includes(n));
+    const variable = has.find((v) => v.toLowerCase() === used?.toLowerCase());
+    if (variable !== undefined)
+      found.set(
+        i,
+        `This scene has a variable called ${variable}, and this event gives a ${used} too. Rename the variable first.`,
+      );
+  });
+  return found;
+}
+/** An event's words before any of its own values: "when a number key is pressed". */
+const eventWords = (event: string): string => {
+  const words = word(`event.${event}`);
+  return words.includes('{') ? event : words[0]!.toUpperCase() + words.slice(1);
+};
 
 /** Something in the scene with this name in any case: an object, or a variable. */
 export const nameTaken = (stage: Stage, name: string): boolean =>
@@ -56,7 +163,7 @@ export function theirWords(value: string, stage: Stage, world: PlanWorld): boole
   const { words } = world;
   if (!words) return true;
   if ([...world.lines.values()].includes(value)) return true;
-  return piecesOf(value, (name) => stage.variables.has(name)).every(
+  return piecesOf(value, saidOn(stage)).every(
     (p) => 'name' in p || !/[\p{L}\p{N}]/u.test(p.words) || words.learners(p.words),
   );
 }
@@ -66,15 +173,16 @@ const NOT_THEIRS =
 /** Why a value can't be the given type, or null: a name of a variable of another type, or no such. */
 function valueProblem(value: string, type: VariableType, stage: Stage): string | null {
   const name = bracedName(value);
-  const held = name === null ? undefined : stage.variables.get(name);
-  if (name !== null && held === undefined && type !== 'Text') return NO_VARIABLE(name);
+  const held = name === null ? undefined : namesOn(stage)(name);
+  if (name !== null && held === undefined && type !== 'Text') return notHere(name);
   if (valueFits(value, type, () => undefined, namesOn(stage))) return null;
   return held === undefined
     ? `${value.trim() === '' ? 'Nothing' : value} isn’t ${HOLDS[type]}.`
-    : `${name} holds ${HOLDS[held]}, and this needs ${HOLDS[type]}.`;
+    : `${name} ${stage.given.has(name!) ? 'is' : 'holds'} ${holdsWords(held)}, and this needs ${HOLDS[type]}.`;
 }
-const NO_VARIABLE = (name: string) =>
-  `There’s no variable called ${name} yet. Make it first, or choose another.`;
+function NO_VARIABLE(name: string): string {
+  return `There’s no variable called ${name} yet. Make it first, or choose another.`;
+}
 
 /** Why a step has settings it can't, or null: only these, each once. */
 function onlySettings(step: PlanStep, names: readonly string[], what: string): string | null {
@@ -190,12 +298,22 @@ export function compareProblem(
     if (is !== 'equal' && is !== 'notEqual')
       return `${asked} holds words, so it can’t be less or more than something.`;
     const name = bracedName(value);
-    const other = name === null ? undefined : stage.variables.get(name);
+    const other = name === null ? undefined : namesOn(stage)(name);
     if (other !== undefined && other !== 'Text')
-      return `${asked} holds words and ${name} holds ${HOLDS[other]}, so they’re never equal.`;
+      return `${asked} holds words and ${name} is ${holdsWords(other)}, so they’re never equal.`;
     return value === '' || theirWords(value, stage, world) ? null : NOT_THEIRS;
   }
   return valueProblem(value, 'Number', stage);
+}
+
+/** Why a question of whether someone an event gives is somebody can't be asked, or null (part C). */
+export function sameOneProblem(step: PlanStep, name: string, stage: Stage): string | null {
+  const is = given(step, 'is');
+  const other = given(step, 'value') ?? '';
+  if ((is !== 'equal' && is !== 'notEqual') || other === '')
+    return `Say who or what to compare ${name} with, and whether they’re equal.`;
+  if (bracedName(other) !== null) return givenActorProblem(other, stage);
+  return stage.objects.has(other) && other !== 'this' ? null : `There’s no ${other} in this scene.`;
 }
 
 /** A function's answer as a step can compare it, or null for one it can't. */

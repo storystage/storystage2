@@ -47,9 +47,17 @@ import { heldBy, holdable, holderWords } from './repeats.ts';
 import { LISTENER_EVENTS, type OfferedStepKind } from './tools.ts';
 import {
   answerType,
+  classOn,
   compareProblem,
+  givenActorProblem,
+  givenTargetProblem,
+  isHere,
   nameTaken,
   namesOn,
+  notHere,
+  saidOn,
+  sameNames,
+  sameOneProblem,
   setProblem,
   theirWords,
   variableProblem,
@@ -468,23 +476,27 @@ function questionProblem(
   if (!asks(step)) return null;
   const { actor, action } = step;
   if (actor.trim() === '') return 'Say who or what this question is about.';
+  // A variable, or what the event gives (section 6.13): asked about its value, not by a block.
   const variable = bracedName(actor);
-  if (variable !== null) {
-    const holds = stage.variables.get(variable);
-    if (holds === undefined)
-      return `There’s no variable called ${variable} yet. Make it first, or choose another.`;
+  const twice = givenTwice(step.details);
+  if (twice !== undefined) return `A question can have ${settingWords(twice)} only once.`;
+  if (variable !== null && (action === '' || classOn(stage, actor) === undefined)) {
+    const holds = namesOn(stage)(variable);
+    if (holds === undefined) return notHere(variable);
     if (action !== '' || targetOf(step) !== '')
       return `A question about ${variable} is about its value, so it needs no block and no object.`;
     const other = step.details.find((d) => d.name !== 'is' && d.name !== 'value');
     if (other) return `A question has no ${other.name} setting.`;
-    const twice = givenTwice(step.details);
-    if (twice !== undefined) return `A question can have ${settingWords(twice)} only once.`;
-    return compareProblem(step, variable, holds, stage, world);
+    if (classOn(stage, actor) !== undefined) return sameOneProblem(step, variable, stage);
+    const answer = answerType(holds);
+    return answer === null
+      ? `A step can’t compare ${variable} yet.`
+      : compareProblem(step, variable, answer, stage, world);
   }
   if (action.trim() === '') return 'Say what this step asks.';
   const joint = splitJoint(actor);
   const whose = joint ? joint.object : actor;
-  if (!stage.objects.has(whose)) return missing(whose);
+  if (!isHere(stage, whose)) return missing(whose);
   if (joint) {
     const known = world.jointsOf?.(whose) ?? 'unknown';
     const problem = jointProblem(whose, joint.joint, stage.objects.get(whose) ?? null, known);
@@ -493,10 +505,8 @@ function questionProblem(
   if (isMarker(actor, stage))
     return `${ONLY_A_PLACE(actor)} Ask about someone else, such as whether they’re facing it.`;
   const target = targetOf(step);
-  if (target !== '' && !stage.objects.has(target)) return `There’s no ${target} in this scene.`;
-  const twice = givenTwice(step.details);
-  if (twice !== undefined) return `A question can have ${settingWords(twice)} only once.`;
-  const cls = joint ? 'Joint' : stage.objects.get(actor);
+  if (target !== '' && !isHere(stage, target)) return noTarget(target);
+  const cls = joint ? 'Joint' : classOn(stage, actor);
   // An object added earlier in the plan, with no code to give its class: checked as it's built.
   if (cls === null || cls === undefined) return null;
   const who = actor === 'this' ? 'scene' : actor;
@@ -518,8 +528,18 @@ function questionProblem(
       (classOfType(p.type) === null || target === ''),
   );
   if (empty) return `This question needs a value for ${settingWords(empty.name)}.`;
-  return markerProblem(step, entry, stage) ?? settingProblem(step, entry, stage);
+  return (
+    markerProblem(step, entry, stage) ??
+    givenTargetProblem(step, entry, stage) ??
+    settingProblem(step, entry, stage)
+  );
 }
+
+/** Why a step's object isn't there. */
+const noTarget = (target: string): string => {
+  const name = bracedName(target);
+  return name === null ? `There’s no ${target} in this scene.` : notHere(name);
+};
 
 /** The problem with one step, given what the steps before it leave in the scene. */
 function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | null {
@@ -539,7 +559,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
   if (step.sketch !== '' && !world.sketches.has(step.sketch))
     return 'That sketch isn’t on this frame.';
   const target = targetOf(step);
-  if (target !== '' && !has(target)) return `There’s no ${target} in this scene.`;
+  if (target !== '' && !isHere(stage, target)) return noTarget(target);
 
   switch (step.kind) {
     case 'do': {
@@ -555,7 +575,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
           known,
         );
         if (problem) return problem;
-      } else if (!has(step.actor)) return missing(step.actor);
+      } else if (!isHere(stage, step.actor))
+        return givenActorProblem(step.actor, stage) ?? missing(step.actor);
       if (isMarker(step.actor, stage))
         return `${ONLY_A_PLACE(step.actor)} Have someone else do this, or go to the marker or face it.`;
       const move = joint ? null : stepMove(step, stage, world);
@@ -566,7 +587,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         return `A ${step.action} block can have ${setting} only once.`;
       }
       if (move) return ownProblem(step, move, stage, world.code!, world);
-      const cls = joint ? 'Joint' : objects.get(step.actor);
+      const cls = joint ? 'Joint' : classOn(stage, step.actor);
       // Without the code, an object added earlier in the plan has no class yet: its blocks are
       // checked as it's built.
       if (cls === null || cls === undefined) return null;
@@ -577,6 +598,10 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       const notYet = entry ? unbuilt(entry) : null;
       if (notYet) return notYet;
       if (!entry || entry.kind !== 'procedure') {
+        const given = bracedName(step.actor);
+        // What an event gives is only as much as every one of them can do.
+        if (given !== null)
+          return `${given} could be a thing or a person, so a step can’t have it ${step.action}. Name who does this instead.`;
         const who = step.actor === 'this' ? 'scene' : step.actor;
         return `The ${who} has no ${step.action} block.`;
       }
@@ -597,12 +622,14 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       const given = (name: string) => step.details.find((d) => d.name === name)?.value;
       const marker = markerProblem(step, entry, stage);
       if (marker) return marker;
+      const taken = givenTargetProblem(step, entry, stage);
+      if (taken) return taken;
       const unfit = settingProblem(step, entry, stage);
       if (unfit) return unfit;
       if (!WORDED.has(step.action)) return null;
       const said = given('text') ?? world.lines.get(step.line);
       // A script line's voice is made before the scene runs, so nothing can be looked up in it.
-      if (step.action === 'speakLine' && looksUp(said ?? '', (name) => stage.variables.has(name)))
+      if (step.action === 'speakLine' && looksUp(said ?? '', saidOn(stage)))
         return 'Speak line says a line exactly as it’s written. Use say for words with a variable in them.';
       return wordsProblem(given('text'), step, true, world, stage);
     }
@@ -658,6 +685,7 @@ export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanPro
   const stage = stageNow(world);
   const holding = holdProblems(steps);
   const stranded = neverRuns(steps);
+  const named = sameNames(steps, stage);
   const firstWhen = steps.findIndex((s) => s.kind === 'when');
   return steps.flatMap((step, i) => {
     // A set-up step sets how the scene starts, so inside an event it would read as something the
@@ -666,7 +694,8 @@ export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanPro
       firstWhen >= 0 && i > firstWhen && ['add', 'change', 'stage', 'variable'].includes(step.kind)
         ? 'Steps that set up the scene go before any when step.'
         : null;
-    const message = holding.get(i) ?? late ?? stranded.get(i) ?? stepProblem(step, stage, world);
+    const message =
+      holding.get(i) ?? late ?? stranded.get(i) ?? named.get(i) ?? stepProblem(step, stage, world);
     // What it makes is there for the steps after it, so a problem with one isn't said again on each.
     stageStep(stage, step, world);
     return message === null ? [] : [{ step: i + 1, message }];

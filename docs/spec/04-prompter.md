@@ -1150,6 +1150,8 @@ With its three sounds, as the film has them, it's 15 steps.
 
 Part B's rules, build and ticks (28 Dec 2026): `names.ts` has the names in braces, `variables.ts` checks the `variable` and `set` steps and a question that compares, and the same files as part A build and tick them. A `set` step is an `insert_statement` with the target `{score}`, the procedure `set` and the step's settings as its arguments, so no tool gains a field. A `variable` step has a tool of its own, `add_variable`, which isn't sent to Claude yet; it won't be strict, as no change tool is, so the grammar doesn't grow. Names aren't looked up in **speak line**, as its voice is made before the scene runs; the message says to use say. The words for the comparisons are in `step-words.ts` until S6 has them in the editors' words.
 
+Part C's rules, build and ticks (28 Dec 2026), in the same files. A name in braces is a scene variable or, inside an event, what the event gives. `{model}`, `{a}` and `{b}` can act, be a block's object and be compared with somebody; `{number}` and the other numbers can be a value or be said; `{moveDirection}` and `{turnDirection}` can be a direction. Not yet: comparing `{key}`, as a key event can say which keys it's for, and giving `{model}` to one of the learner's own blocks. The Gate, built from its plan, was played in the real runtime with three seeds: it answered every guess rightly and counted them.
+
 #### The shape: the same 12 fields
 
 A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:

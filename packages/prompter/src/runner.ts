@@ -107,8 +107,10 @@ import { heldBy } from './repeats.ts';
 import { asks, isDecision } from './decisions.ts';
 import {
   bracedName,
+  canBeSaid,
   isVariableType,
   piecesOf,
+  readableIn,
   readVariable,
   variableType,
   variablesIn,
@@ -116,7 +118,7 @@ import {
 } from './names.ts';
 import { addSceneVariable } from '@storystage/story-api/editing';
 import { answerType, given, isCompareOp, setForm } from './variables.ts';
-import { chainOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
+import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
 import { SHIPPED_CATALOGUE } from './shipped-catalogue.ts';
 import { sideProblems } from './sides.ts';
@@ -902,7 +904,13 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const program = this.#setup.session.program();
     const type = this.#sceneType(program);
     if (!type) return fail('unknown_method', "This scene can't be found in the program.");
-    const scene = this.#sceneObjects(type, program);
+    // Inside an event, a step can use what the event gives (section 6.13).
+    const listener = this.#listeners.get(eventOf(steps, number - 1));
+    const handler = listener ? indexProgram(program).get(listener)?.node : undefined;
+    const scene: SceneObjects = {
+      ...this.#sceneObjects(type, program),
+      given: handler?.kind === 'listener' ? handler.params : [],
+    };
     const mint = idMinter(program, this.#setup.random);
 
     switch (name) {
@@ -1295,7 +1303,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     ]);
     if (unseen) return fail('not_in_plan', unseen);
     const words = pairs(input.arguments).find((a) => a.name === 'text')?.value;
-    const said = WORDED.has(procedure) ? this.#speech(input, words, true, scene.type) : null;
+    const said = WORDED.has(procedure) ? this.#speech(input, words, true, scene) : null;
     if (said) return said;
     // Spec 06 section 4.1: a speak line built from a script line keeps the line's id, so the
     // check can say when the line changes later. #speech has checked the id and the words.
@@ -1351,7 +1359,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     for (const param of move.inputs) {
       if (param.kind !== 'text') continue;
       const words = pairs(input.arguments).find((a) => a.name === param.name)?.value;
-      const said = this.#speech(input, words, param === lined, scene.type);
+      const said = this.#speech(input, words, param === lined, scene);
       if (said) return said;
     }
     // The Prompter's own rule: no new loop by calling, though the editors allow one.
@@ -1383,7 +1391,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
    * Words in the film come from the script or the learner's own words (section 6.5): what a
    * character says or thinks, on-screen text, and a learner's text input (6.9).
    */
-  #speech(input: Input, words = '', lineFills: boolean, scene: TypeDecl): Result | null {
+  #speech(input: Input, words = '', lineFills: boolean, scene: SceneObjects): Result | null {
     const lineId = lineFills ? text(input.line) : '';
     if (lineId) {
       const line = this.#setup.session.production().script.find((l) => l.id === lineId);
@@ -1398,8 +1406,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         'In a frame, words in the film are a script line: give its exact words and its id in line.',
       );
     // Between the variables looked up in them, every piece is the learner's (section 6.13).
-    const names = new Set(variablesIn(scene).map((f) => f.name));
-    const theirs = piecesOf(words, (n) => names.has(n)).every(
+    const names = readableIn(scene.type, scene.given);
+    const theirs = piecesOf(words, (n) => canBeSaid(names.get(n)?.type)).every(
       (p) => 'name' in p || !/[\p{L}\p{N}]/u.test(p.words) || this.#learners(p.words),
     );
     return theirs && words.trim() !== ''
@@ -1539,11 +1547,27 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if (text(c.target) === '' && (fn === 'true' || fn === 'false'))
       return { id: mint(), kind: 'boolean', value: fn === 'true' };
     const variable = bracedName(text(c.target));
-    if (variable !== null) {
-      const field = variablesIn(scene.type).find((f) => f.name === variable);
-      return field
-        ? this.#compared(c, variable, readVariable(field, mint), variableType(field), scene, mint)
-        : fail('unknown_object', `There's no variable called ${variable} in this scene.`);
+    if (variable !== null && fn === '') {
+      const named = readableIn(scene.type, scene.given).get(variable);
+      if (!named)
+        return fail('unknown_object', `There's nothing called ${variable} to look up here.`);
+      const holds = answerType(named.type);
+      if (holds !== null) return this.#compared(c, variable, named.read(mint), holds, scene, mint);
+      // Whether who the event gives is somebody.
+      const is = text(c.is);
+      const other = objectRef(text(c.value), scene, mint);
+      if ((is !== 'equal' && is !== 'notEqual') || !other)
+        return fail(
+          'bad_argument',
+          `Compare ${variable} with an object: is equal or notEqual, and its name as value.`,
+        );
+      return {
+        id: mint(),
+        kind: 'compare',
+        op: is,
+        left: named.read(mint),
+        right: other.expression,
+      };
     }
     const joint = splitJoint(text(c.target))
       ? jointRef(text(c.target), scene, mint, (object) => this.#jointsOf(object))
