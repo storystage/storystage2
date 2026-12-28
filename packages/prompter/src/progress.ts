@@ -12,6 +12,8 @@ import { asks, isDecision } from './decisions.ts';
 import { targetOf, type PlanStep } from './plans.ts';
 import { heldBy } from './repeats.ts';
 import { eventOf, holderOf } from './shape.ts';
+import { inBraces, variableType, variablesIn } from './names.ts';
+import { given, isCompareOp, type CompareOp } from './variables.ts';
 import { listText, paintName, plainText } from './values.ts';
 
 /** What the ticks are worked out against: the scene now, and what counts as the learner's. */
@@ -70,8 +72,9 @@ interface Asked {
   readonly target: string;
   readonly question: string;
   readonly values: ReadonlyMap<string, string>;
-  /** Whether its steps happen when the answer is yes. */
-  readonly is: boolean;
+  /** As a step's `is`: `true` or `false`, or how the answer is compared with `value`. */
+  readonly is: string;
+  readonly value: string;
   readonly mine: boolean;
   readonly root: NodeId;
   readonly arm: Arm | null;
@@ -100,7 +103,11 @@ interface Loop {
 }
 
 function calls(world: ProgressWorld, loops: Loop[] = [], questions: Asked[] = []): Found[] {
-  const fields = new Map(world.type.fields.map((f) => [f.id, f.name] as const));
+  // A variable reads as a step gives it, in braces (6.13).
+  const variables = new Set(variablesIn(world.type));
+  const fields = new Map(
+    world.type.fields.map((f) => [f.id, variables.has(f) ? inBraces(f.name) : f.name] as const),
+  );
   const found: Found[] = [];
   const visit = (
     body: readonly Statement[],
@@ -145,6 +152,24 @@ function calls(world: ProgressWorld, loops: Loop[] = [], questions: Asked[] = []
             target,
             procedure,
             move,
+            values,
+            counts,
+            together,
+            mine: world.counts(s.id, around),
+            root: around[0]!,
+            arm,
+          });
+          break;
+        }
+        case 'assign': {
+          const target = plainText(s.target, fields);
+          const values = target === null ? null : setValues(target, s.value, fields);
+          if (target === null || values === null) break;
+          found.push({
+            id: s.id,
+            target,
+            procedure: 'set',
+            move: null,
             values,
             counts,
             together,
@@ -205,14 +230,87 @@ function calls(world: ProgressWorld, loops: Loop[] = [], questions: Asked[] = []
   return found;
 }
 
-/** A Story API question as a step gives one, or none for a condition no step can ask yet. */
-function question(
-  condition: Expression,
+/** What a set block does, as a `set` step's settings say it (6.13), or null for what none can. */
+function setValues(
+  target: string,
+  value: Expression,
   fields: ReadonlyMap<NodeId, string>,
-): Pick<Asked, 'target' | 'question' | 'values' | 'is'>[] {
+): ReadonlyMap<string, string> | null {
+  const plain = plainText(value, fields);
+  if (plain !== null) return new Map([['to', plain]]);
+  if (value.kind === 'arithmetic' && (value.op === 'add' || value.op === 'subtract')) {
+    const left = plainText(value.left, fields);
+    const right = plainText(value.right, fields);
+    if (left === null || right === null) return null;
+    if (value.op === 'add' && right === target) return new Map([['by', left]]);
+    if (left !== target) return null;
+    if (value.op === 'add') return new Map([['by', right]]);
+    // Taking 1 away is adding -1; taking a variable away has no step yet.
+    return Number.isFinite(Number(right)) ? new Map([['by', String(-Number(right))]]) : null;
+  }
+  if (
+    value.kind === 'functionCall' &&
+    value.callee.kind === 'story' &&
+    value.callee.name === 'getRandomWholeNumber'
+  ) {
+    const lowest = value.args.a ? plainText(value.args.a, fields) : null;
+    const highest = value.args.b ? plainText(value.args.b, fields) : null;
+    if (lowest !== null && highest !== null)
+      return new Map([
+        ['lowest', lowest],
+        ['highest', highest],
+      ]);
+  }
+  return null;
+}
+
+type Question = Pick<Asked, 'target' | 'question' | 'values' | 'is' | 'value'>;
+/** Each comparison's opposite, and the same one read from the other side. */
+const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
+  equal: 'notEqual',
+  notEqual: 'equal',
+  less: 'greaterOrEqual',
+  greaterOrEqual: 'less',
+  greater: 'lessOrEqual',
+  lessOrEqual: 'greater',
+};
+const FLIPPED: Readonly<Record<CompareOp, CompareOp>> = {
+  equal: 'equal',
+  notEqual: 'notEqual',
+  less: 'greater',
+  greater: 'less',
+  lessOrEqual: 'greaterOrEqual',
+  greaterOrEqual: 'lessOrEqual',
+};
+
+/**
+ * A condition as a step asks it, or none for one no step can ask yet. One that compares reads
+ * either way round: "9 is less than score" is "score is more than 9".
+ */
+function question(condition: Expression, fields: ReadonlyMap<NodeId, string>): Question[] {
   let is = true;
   let e = condition;
   for (; e.kind === 'not'; e = e.value) is = !is;
+  if (e.kind === 'compare') {
+    const op = is ? e.op : OPPOSITE[e.op];
+    const side = (asked: Expression, other: Expression, read: CompareOp): Question[] => {
+      const value = plainText(other, fields);
+      return value === null ? [] : askedOf(asked, fields).map((q) => ({ ...q, is: read, value }));
+    };
+    return [...side(e.left, e.right, op), ...side(e.right, e.left, FLIPPED[op])];
+  }
+  return askedOf(e, fields).map((q) => ({ ...q, is: String(is), value: '' }));
+}
+
+/** What a question asks about: a variable, or a Story API function of somebody's. */
+function askedOf(
+  e: Expression,
+  fields: ReadonlyMap<NodeId, string>,
+): Pick<Asked, 'target' | 'question' | 'values'>[] {
+  if (e.kind === 'fieldRef') {
+    const target = plainText(e, fields);
+    return target === null ? [] : [{ target, question: '', values: new Map() }];
+  }
   if (e.kind !== 'functionCall' || e.callee.kind !== 'story') return [];
   const target = plainText(e.target, fields);
   if (target === null) return [];
@@ -222,14 +320,14 @@ function question(
     if (plain === null) return [];
     values.set(name, plain);
   }
-  return [{ target, question: e.callee.name, values, is }];
+  return [{ target, question: e.callee.name, values }];
 }
 
 /** Whether an if block asks a decision's question, with the same answer (section 6.13). */
 function asksIt(step: PlanStep, asked: Asked): boolean {
   if (asked.target !== step.actor || asked.question !== step.action) return false;
-  const is = step.details.find((d) => d.name === 'is')?.value !== 'false';
-  if (asked.is !== is) return false;
+  if (asked.is !== (given(step, 'is') ?? 'true')) return false;
+  if (isCompareOp(asked.is) && !same(asked.value, given(step, 'value') ?? '')) return false;
   const target = targetOf(step);
   return [...asked.values].every(([name, value]) => {
     const shown = step.details.find((d) => d.name === name)?.value ?? target;
@@ -251,7 +349,10 @@ function matches(
   // The learner's own is matched by id, and still by its name; a built-in only by a built-in.
   if ((call.move?.method.id ?? null) !== meant) return false;
   if (within !== undefined && !call.counts.includes(within)) return false;
-  if (call.target !== step.actor || call.procedure !== step.action) return false;
+  // A set step's own name for its block (6.13): the variable, and set.
+  const [who, what] =
+    step.kind === 'set' ? [inBraces(step.action), 'set'] : [step.actor, step.action];
+  if (call.target !== who || call.procedure !== what) return false;
   for (const d of step.details) {
     const v = call.values.get(d.name);
     if (v === undefined || !same(v, d.value)) return false;
@@ -274,7 +375,7 @@ function matches(
     }
   }
   // The block's own settings a step left out are its object and words, filled by target and line.
-  const cls = world.classOf(step.actor);
+  const cls = step.kind === 'set' ? null : world.classOf(step.actor);
   const entry = cls && !call.move ? findEntry(cls, step.action) : undefined;
   if (entry)
     for (const p of entry.params) {
@@ -391,6 +492,7 @@ export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boo
         : steps[holder]!.repeat;
     switch (step.kind) {
       case 'do':
+      case 'set':
         return take(
           mine
             .filter((c) => inPlace(i, c.root) && inList(i, c.arm))
@@ -400,6 +502,13 @@ export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boo
       case 'add':
         return world.objects.some(
           (o) => o.id === step.actor && typeof o.model === 'string' && o.model === step.action,
+        );
+      case 'variable':
+        return variablesIn(world.type).some(
+          (f) =>
+            f.name === step.action &&
+            variableType(f) === given(step, 'type') &&
+            same(plainText(f.initial!, new Map()) ?? '', given(step, 'value') ?? ''),
         );
       case 'change':
         return starts(step, world);

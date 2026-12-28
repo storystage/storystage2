@@ -14,6 +14,17 @@ import {
   type TypeName,
 } from '@storystage/story-api';
 
+import {
+  bracedName,
+  canStandFor,
+  isVariableType,
+  readVariable,
+  variableType,
+  variablesIn,
+  wordsWith,
+  type NameTypes,
+} from './names.ts';
+
 export type Converted =
   | { readonly ok: true; readonly expression: Expression }
   | { readonly ok: false; readonly message: string };
@@ -142,6 +153,12 @@ export function plainText(e: Expression, fields: ReadonlyMap<NodeId, string>): s
       const object = plainText(e.target, fields);
       return object === null || object === 'this' ? null : `${object}.${joint.value}`;
     }
+    case 'join': {
+      // Words with a variable looked up in them, as `You have {score}.` (section 6.13).
+      const left = plainText(e.left, fields);
+      const right = plainText(e.right, fields);
+      return left === null || right === null ? null : left + right;
+    }
     case 'arrayOf': {
       const items = e.items.map((item) => plainText(item, fields));
       return items.every((item) => item !== null) ? items.join(', ') : null;
@@ -181,12 +198,19 @@ const NOWHERE: SceneObjects = {
 /**
  * Whether a plan's value can be built as the given type (section 6.3), by `toValue`'s own rule.
  * `classOf` gives an object's class: null when it isn't known yet, undefined when it isn't there.
+ * `names` gives a variable's type, for a name in braces (section 6.13).
  */
 export function valueFits(
   value: string,
   type: TypeName,
   classOf: (name: string) => ApiClass | null | undefined,
+  names: NameTypes = () => undefined,
 ): boolean {
+  const name = bracedName(value);
+  if (name !== null && type !== 'Text' && isVariableType(type)) {
+    const held = names(name);
+    return held !== undefined && canStandFor(held, type);
+  }
   const list = type.endsWith('[]');
   const itemType = (list ? type.slice(0, -2) : type) as TypeName;
   const items = list ? listItems(value) : [value];
@@ -232,6 +256,15 @@ export function toValue(
       items: expressions,
     });
   }
+  // A variable's value, looked up as the scene runs (section 6.13).
+  const name = bracedName(value);
+  if (name !== null && type !== 'Text' && isVariableType(type)) {
+    const field = variablesIn(scene.type).find((f) => f.name === name);
+    if (!field) return no(`There's no variable called ${name} in this scene.`);
+    return canStandFor(variableType(field), type)
+      ? ok(readVariable(field, mint))
+      : no(`${name} is a ${variableType(field)}, and this needs a ${type}.`);
+  }
   switch (type) {
     case 'Number':
       return NUMBER.test(value)
@@ -242,7 +275,7 @@ export function toValue(
         ? ok({ id: mint(), kind: 'wholeNumber', value: Number(value) })
         : no(`"${value}" should be a whole number, such as 3.`);
     case 'Text':
-      return ok({ id: mint(), kind: 'text', value });
+      return ok(wordsWith(value, scene.type, mint));
     case 'Boolean':
       return value === 'true' || value === 'false'
         ? ok({ id: mint(), kind: 'boolean', value: value === 'true' })
