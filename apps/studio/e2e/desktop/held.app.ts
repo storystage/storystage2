@@ -42,15 +42,11 @@ async function hold(path: string): Promise<() => Promise<void>> {
   shell.stderr.on('data', (d) => (said += d));
   const ended = new Promise((done) => shell.on('exit', done));
   await expect.poll(() => said, { timeout: 30_000 }).toContain('held');
-  // Or the test would show nothing.
-  const refused = () => {
-    try {
-      return `read ${readFileSync(path).length} bytes of ${path}; ${shell.exitCode}; ${said}`;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code;
-    }
-  };
-  await expect.poll(refused, { timeout: 10_000 }).toBe('EBUSY');
+  // Or the test would show nothing. Not by reading it here: Git's bash, which starts this on GitHub,
+  // turns on Windows' right to back up files, and with that Node reads a held file. The app doesn't
+  // ask for files that way.
+  const read = spawnSync('cmd', ['/d', '/c', 'type', path]);
+  expect(read.status, `${path} can still be read, though the helper said: ${said}`).toBe(1);
   const letGo = async () => {
     if (shell.exitCode === null) shell.stdin.end('\n');
     await ended;
