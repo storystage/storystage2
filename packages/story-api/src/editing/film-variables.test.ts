@@ -250,7 +250,7 @@ describe('a score the viewer sees (spec 22, section 2.1)', () => {
     expect(shownProblem('é'.repeat(30))).toBeNull();
     expect(showVariable(program, id, ' ')).toBeNull();
     expect(shownProblemWords('long', 'coins')).toBe(
-      'The words beside coins can have 30 letters and spaces at most. Make them shorter.',
+      'The words the viewer sees for coins can have 30 letters and spaces at most. Make them shorter.',
     );
   });
 
