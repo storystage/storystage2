@@ -458,6 +458,56 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
       expect(events.filter((e) => e.kind === 'dropped')).toEqual([]);
     });
 
+    it('drops it on Done after a pause, if it is still where the viewer left it (S5)', async () => {
+      const { stage, viewer, events, steps } = await playing(SETUP, [cat, dog]);
+      const drops = () => events.filter((e) => e.kind === 'dropped').length;
+      const onDogThenPause = () => {
+        viewer.pickUp(cat);
+        steps('left', 16);
+        viewer.allow(false);
+        viewer.putDown();
+        viewer.allow(true);
+      };
+      onDogThenPause();
+      expect(drops()).toBe(0);
+      viewer.putDown();
+      expect(events.at(-1)).toMatchObject({ kind: 'dropped', object: cat, onto: [dog] });
+      viewer.putDown();
+      expect(drops()).toBe(1);
+      // The same if it's picked up again first, but not once it's put back.
+      stage.reset();
+      onDogThenPause();
+      viewer.pickUp(cat);
+      viewer.putDown();
+      expect(drops()).toBe(2);
+      stage.reset();
+      onDogThenPause();
+      viewer.pickUp(cat);
+      expect(viewer.putBack()).toBe(true);
+      viewer.putDown();
+      // Nor if another is picked up meanwhile, it starts again, or a block has moved it.
+      stage.reset();
+      onDogThenPause();
+      viewer.pickUp(dog);
+      viewer.putDown();
+      viewer.putDown();
+      onDogThenPause();
+      stage.reset();
+      viewer.putDown();
+      onDogThenPause();
+      stage.schedule([
+        cmd(0, 0.5, {
+          object: cat,
+          kind: 'translate',
+          by: { x: 0.01, y: 0, z: 0 },
+          space: 'scene',
+        }),
+      ]);
+      stage.seek(micros(2));
+      viewer.putDown();
+      expect(drops()).toBe(2);
+    });
+
     it('gives the screen each badge at every seek, over the top of its object', async () => {
       const { stage, viewer } = await playing();
       const heard: unknown[] = [];
