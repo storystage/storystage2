@@ -1383,9 +1383,58 @@ describe('what the viewer moves (spec 23)', () => {
     const policy = (value: string): Args => ({
       multipleEventPolicy: { id: id(), kind: 'enum', type: 'MultipleEventPolicy', value },
     });
-    expect(await heardAt([drop([CAT], [DOG], 'in')], ...twice)).toEqual(['0:cat in']);
-    const queued = drop([CAT], [DOG], 'in', policy('enqueue'));
-    expect(await heardAt([queued], ...twice)).toEqual(['0:cat in', '1:cat in']);
+    const ignoring = drop([CAT], [DOG], 'in', policy('ignore'));
+    expect(await heardAt([ignoring], ...twice)).toEqual(['0:cat in']);
+    const together = drop([CAT], [DOG], 'in', policy('combine'));
+    expect(await heardAt([together], ...twice)).toEqual(['0:cat in', '0:cat in']);
+    // Unless it says, each drop has its turn.
+    expect(await heardAt([drop([CAT], [DOG], 'in')], ...twice)).toEqual(['0:cat in', '1:cat in']);
+  });
+
+  it('keeps what each waiting drop was, and what it was on', async () => {
+    const [object, target] = [param('object'), param('target')];
+    const l = listener(
+      'droppedOn',
+      [say(ref(object), text('on')), say(ref(target), text('under'))],
+      {
+        args: { objects: list(of(CAT), of(PIG)), onto: list(of(DOG), of(PIG)) },
+        params: [object, target],
+      },
+    );
+    expect(await heardAt([l], dropped('pig', 'dog'), dropped('cat', 'pig'))).toEqual([
+      '0:pig on',
+      '1:dog under',
+      '2:cat on',
+      '3:pig under',
+    ]);
+  });
+
+  it('forgets the drops still waiting when the scene ends, or starts again', async () => {
+    const goTo: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: text('s2') },
+      details: {},
+    };
+    const ends = listener('droppedOn', [say(of(CAT), text('in')), goTo], {
+      args: { objects: list(of(CAT)), onto: list(of(DOG)) },
+    });
+    const w = await run([ends], [dropped('cat', 'dog'), dropped('cat', 'dog')]);
+    expect(said(w.heard)).toEqual(['0:cat in']);
+    expect(of_(w.heard, 'sceneChange')).toHaveLength(1);
+
+    const film = farm([drop([CAT], [DOG], 'in')]);
+    const again = await started(film);
+    await again.send({ type: 'advance', until: 0 });
+    for (let i = 0; i < 3; i++) await again.send(dropped('cat', 'dog'));
+    await again.send({ type: 'stop' });
+    const before = again.heard.length;
+    await again.send(load(film));
+    await again.send({ type: 'start', mode: FIXED });
+    await again.send({ type: 'advance', until: micros(5) });
+    expect(said(again.heard.slice(before))).toEqual([]);
   });
 });
 
