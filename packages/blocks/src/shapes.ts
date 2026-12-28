@@ -203,24 +203,26 @@ export function listenerShape(
   const template = STORY[`listener.${event}`] ?? STORY[`event.${event}`] ?? event;
   // A detail with a phrase of its own goes in it: "when {keys} is pressed" (24 Nov 2026).
   const named = details.filter((d) => phrase?.includes(`{${d}}`));
-  const opening: Part[] =
-    phrase && named.length > 0
-      ? partsFrom(phrase, (name) =>
-          named.includes(name)
-            ? { kind: 'value', input: detailInput(name), check: detailCheck(name) }
-            : { kind: 'words', text: `{${name}}` },
-        )
-      : [{ kind: 'words', text: template }];
+  // So does what the event needs: "every {seconds} seconds".
+  const args = new Map(
+    (def?.args ?? []).map((a): [string, Part] => [
+      a.name,
+      { kind: 'value', input: argInput(a.name), check: inputCheck(a.type) },
+    ]),
+  );
+  const opening = partsFrom(phrase && named.length > 0 ? phrase : template, (name) => {
+    const arg = args.get(name);
+    if (!arg) return { kind: 'value', input: detailInput(name), check: detailCheck(name) };
+    args.delete(name);
+    return arg;
+  });
   return {
     type: LISTENER,
     role: 'header',
     parts: [
       ...opening,
-      ...(def?.args ?? []).map((a): Part => ({
-        kind: 'value',
-        input: argInput(a.name),
-        check: inputCheck(a.type),
-      })),
+      // Any its words leave out.
+      ...args.values(),
       ...details.filter((d) => !named.includes(d)).flatMap(detailParts),
       { kind: 'statements', input: 'BODY' },
     ],
