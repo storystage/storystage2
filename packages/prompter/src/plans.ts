@@ -47,13 +47,10 @@ import {
 } from './values.ts';
 
 /**
- * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the production
- * format's own type (1.6.0), since a frame keeps its plan (6.7), so there is one type.
- */
-/**
- * A step the Prompter plans: the format's step, of a kind Claude is offered. Every one of these
- * can be kept with its frame. A kept step isn't always one of these, as the format may have a kind
- * the Prompter doesn't know yet, and a kept plan never comes back here (spec 04, 6.6 and 6.13).
+ * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the format's step
+ * (1.6.0), of a kind Claude is offered, so each of these can be kept with its frame (6.7). A kept
+ * step isn't always one of these, as the format may have a kind the Prompter doesn't know yet, and
+ * a kept plan never comes back here (6.6 and 6.13).
  */
 export interface PlanStep extends KeptStep {
   readonly kind: OfferedStepKind;
