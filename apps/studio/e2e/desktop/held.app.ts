@@ -43,7 +43,14 @@ async function hold(path: string): Promise<() => Promise<void>> {
   const ended = new Promise((done) => shell.on('exit', done));
   await expect.poll(() => said, { timeout: 30_000 }).toContain('held');
   // Or the test would show nothing.
-  expect(() => readFileSync(path)).toThrow();
+  const refused = () => {
+    try {
+      return `read ${readFileSync(path).length} bytes of ${path}; ${shell.exitCode}; ${said}`;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code;
+    }
+  };
+  await expect.poll(refused, { timeout: 10_000 }).toBe('EBUSY');
   const letGo = async () => {
     if (shell.exitCode === null) shell.stdin.end('\n');
     await ended;
