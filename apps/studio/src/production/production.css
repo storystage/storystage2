@@ -867,6 +867,11 @@
   inset: 0;
 }
 
+/* The Move things button's height (spec 23), before a run. */
+.pr-move-room {
+  min-height: 44px;
+}
+
 /* What's said, over the picture's foot, as the Screening room shows its captions. */
 .pr-captions {
   position: absolute;

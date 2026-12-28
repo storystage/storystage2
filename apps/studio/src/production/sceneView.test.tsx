@@ -2,6 +2,7 @@ import { applyAll, nodeId, type Expression, type NodeId, type Statement } from '
 import type { EditorHost, HighlightKind, HighlightMark } from '@storystage/editor-contract';
 import {
   exampleProduction,
+  withFilmKind,
   withMix,
   withSceneMusic,
   type Production,
@@ -10,10 +11,10 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY, type BackstageId } from '@storystage/story-api';
+import { micros, objectId, STORY_LIBRARY, type BackstageId } from '@storystage/story-api';
 import { addSceneVariable } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -405,6 +406,131 @@ describe('Rehearse (07-ux 7.4)', () => {
     expect(said(onAnnounce)).toContain('Rehearse stopped because the music changed.');
     expect(said(onAnnounce)).not.toContain('Rehearse stopped because the code changed.');
     expect(ended()).toBe(1);
+  });
+});
+
+describe('moving things in Rehearse (spec 23)', () => {
+  /** Scene 1 lets the viewer move the penguin and the fox, and waits for them to. */
+  function withMoving(body: readonly Statement[]) {
+    const p = withFilmKind(withSceneOne(body), 'interactive');
+    const [first, ...rest] = p.program.types;
+    const names = ['penguin', 'fox'].map((name): Expression => {
+      const field = first!.fields.find((f) => f.name === name)!;
+      return { id: id(), kind: 'fieldRef', target: self(), field: field.id };
+    });
+    const objects: Expression = {
+      id: id(),
+      kind: 'arrayOf',
+      of: { kind: 'story', name: 'Model' },
+      items: names,
+    };
+    const listener = {
+      id: id(),
+      kind: 'listener' as const,
+      event: 'letViewerMove',
+      args: { objects },
+      details: {},
+      params: [],
+      body: [],
+    };
+    return {
+      ...p,
+      program: { ...p.program, types: [{ ...first!, listeners: [listener] }, ...rest] },
+    };
+  }
+  const onScene = (name: string, args: Record<string, Expression>): Statement => ({
+    id: id(),
+    kind: 'call',
+    target: self(),
+    callee: { kind: 'story', name },
+    args,
+    details: {},
+  });
+  const button = () => screen.queryByRole('button', { name: 'Move things' });
+  /** Rehearse, playing, with the two to move on the stage. */
+  async function playing(body: readonly Statement[] = []) {
+    const user = userEvent.setup();
+    const shown = harness(withMoving(body));
+    // The first to run loads the view and the editor, which can take over a second.
+    const slow = { timeout: 5_000 };
+    const rehearse = await screen.findByRole('button', { name: 'Rehearse' }, slow);
+    await waitFor(() => expect(rehearse.hasAttribute('disabled')).toBe(false), slow);
+    expect(button()).toBeNull();
+    expect(document.querySelector('.pr-move-room')).toBeTruthy();
+    await user.click(rehearse);
+    await screen.findByRole('button', { name: 'Pause' }, slow);
+    const stage = shown.stages[0]!;
+    const watch = () =>
+      act(() => {
+        stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+        stage.seek(micros(1));
+      });
+    watch();
+    return { ...shown, user, stage, watch };
+  }
+  const badges = () => document.querySelectorAll('.mv-badge').length;
+
+  it('has the strip under the picture and the badges on it, as the scene plays', async () => {
+    const { user, stage } = await playing();
+    expect(document.querySelector('.pr-move-room')).toBeNull();
+    expect(badges()).toBeGreaterThan(0);
+    // Behind the captions, and over the picture.
+    expect(document.querySelector('.pr-scene-view > .pr-canvas + .mv-badges')).toBeTruthy();
+    expect(button()!.closest('.pr-scene-view')).toBeNull();
+    await user.click(button()!);
+    await user.click(screen.getByRole('button', { name: /^Move penguin/ }));
+    expect(stage.viewer.held()).toBeNull();
+    // The camera's own buttons, off during a run, have the same names.
+    const strip = screen.getByRole('group', { name: 'Moving penguin' });
+    await user.click(within(strip).getByRole('button', { name: 'Slide right' }));
+    expect(stage.viewer.held()).toBe('penguin');
+  });
+
+  it('keeps the strip on a pause, switched off, and hides the badges', async () => {
+    const { user } = await playing();
+    await user.click(button()!);
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(badges()).toBe(0);
+    const penguin = screen.getByRole('button', { name: /^Move penguin/ });
+    expect(penguin.getAttribute('aria-disabled')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    expect(badges()).toBeGreaterThan(0);
+  });
+
+  it('puts focus back on the controls when the run ends with focus in the strip', async () => {
+    const { user, onAnnounce } = await playing([
+      onScene('delay', { duration: { id: id(), kind: 'number', value: 1.5 } }),
+      onScene('goToScene', { scene: words(exampleProduction().scenes[1]!.id) }),
+    ]);
+    await user.click(button()!);
+    const penguin = screen.getByRole('button', { name: /^Move penguin/ });
+    penguin.focus();
+    await waitFor(() => expect(said(onAnnounce).at(-1)).toMatch(/^Next: /), {
+      timeout: 5_000,
+    });
+    expect(button()!.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement?.textContent).toBe('Restart');
+  });
+
+  it('is a new strip for each run, and gone after Stop, with its space kept', async () => {
+    const { user, watch } = await playing();
+    await user.click(button()!);
+    expect(button()!.getAttribute('aria-expanded')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Restart' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    watch();
+    expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(button()).toBeNull();
+    expect(badges()).toBe(0);
+    expect(document.querySelector('.pr-move-room')).toBeTruthy();
+  });
+
+  it('isn’t there, nor its space, in a scene with nothing to move', async () => {
+    harness(exampleProduction());
+    await screen.findByRole('button', { name: 'Rehearse' });
+    expect(document.querySelector('.pr-move-room')).toBeNull();
+    expect(button()).toBeNull();
   });
 });
 
