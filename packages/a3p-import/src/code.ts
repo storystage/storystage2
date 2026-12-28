@@ -1153,6 +1153,8 @@ export function buildProgram(
   const changes = (e: Expression): boolean => {
     let found = false;
     walk(e, (n) => {
+      // `randomNumber` and `randomItem` are kinds of their own (spec 22, section 7.3).
+      if (n.kind.startsWith('random')) found = true;
       if (n.kind === 'functionCall')
         found ||= n.callee.kind === 'user' || /random/i.test(n.callee.name);
     });
