@@ -986,7 +986,7 @@ export function buildProgram(
       const def = entry.params[nodeProp(a, 'parameter')?.index ?? i];
       const given = nodeProp(a, 'expression');
       if (def?.type === 'Thing' && entry.name !== 'setVehicle')
-        if (given?.type === 'ThisExpression' && onScene)
+        if (given?.type === 'ThisExpression' && !inClass)
           return 'It went by the whole scene, and StoryStage’s block goes by one thing in it';
       if (def?.name !== 'paint') continue;
       const made = given && nodeProp(given, 'constructor')?.java;

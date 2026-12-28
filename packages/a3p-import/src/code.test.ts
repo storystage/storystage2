@@ -589,6 +589,17 @@ describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1
     expect(body.map((s) => s.kind)).toEqual(['call', 'call', 'call']);
     expect(built.gaps).toEqual([]);
   });
+
+  it('are kept in a character’s own procedure, where “this” is the character', () => {
+    const follow = method('follow', [
+      statement(invoke(self(), javaMethod('STurnable', 'turnToFace'), [self()])),
+    ]);
+    const robotType = userType('Robot', javaType('SBiped'), { methods: [follow] });
+    const robot = field('robot', robotType, create(resource('biped', 'Alice')));
+    const { built } = build([], { fields: [robot] });
+    const own = built.program.types.flatMap((t) => t.methods).find((m) => m.name === 'follow');
+    expect(own?.body).toMatchObject([{ kind: 'call', args: { target: { kind: 'this' } } }]);
+  });
 });
 
 describe('sizes of 0, which Alice hides things with (spec 19, 5.3)', () => {
