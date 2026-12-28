@@ -94,8 +94,8 @@ The worker's own file is `packages/runtime/src/worker.ts`: `serve(self, STORY_LI
 The Screening room's left column, as on screen 03, at the widths in `07-ux.md` section 1.2: a right column of 560, 544 or 420 pixels, and the player at 16:9 in what's left.
 
 - **The player** fills the column at 16:9, with a label in its top corner: "Scene 2 · Frame 2.3". **Play** and **Pause** share one button.
-    - **The button is Pause in the press itself** (`ScreeningState.starting`), though the film may not play yet: its scene has to start, its sounds be read, and its speak lines be made, which can take minutes the first time. Pressed again, it stops the film from starting. Lines being made go on, so the next Play waits less. Leaving the tab stops it too.
-    - **While speak lines are made,** a note under the bar says that the film will start by itself, and, with more than two lines left, that it can take a few minutes the first time, over a progress bar of how many are done. A wait of under 0.3 seconds shows neither.
+    - **The button is Pause in the press itself** (`ScreeningState.starting`), though the film may not play yet: its scene has to start, its sounds be read, and its speak lines be made, which can take minutes each time the film is opened. Pressed again, it stops the film from starting. Lines being made go on, so the next Play waits less. Leaving the tab stops it too.
+    - **While speak lines are made,** a note under the bar says that the film will start by itself, and, with more than two lines left, that it can take a few minutes, over a progress bar of how many are done. A wait of under 0.3 seconds shows neither.
     - **A jump meanwhile** is where the film then plays from.
 - **The bar under the player** is the whole film, from the measuring run:
     - one segment per scene, numbered in running order; each segment's name is its number and heading;

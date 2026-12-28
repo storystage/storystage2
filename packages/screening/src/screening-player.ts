@@ -153,7 +153,7 @@ export interface ScreeningState {
   readonly playing: boolean;
   /**
    * Play has been pressed, and the film isn't playing yet: its scene is starting, its sounds are
-   * being read, or its speak lines made, which can take minutes the first time. `null` otherwise.
+   * being read, or its speak lines made, which can take minutes. `null` otherwise.
    */
   readonly starting: Starting | null;
   /**

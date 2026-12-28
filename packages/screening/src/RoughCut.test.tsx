@@ -73,7 +73,7 @@ describe('RoughCut', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(onPlayPause).toHaveBeenCalledOnce();
     expect(screen.getByRole('status').textContent).toBe(
-      'Getting your characters’ voices ready. This can take a few minutes the first time. The film will start by itself.',
+      'Getting your characters’ voices ready. This can take a few minutes. The film will start by itself.',
     );
     const bar = screen.getByRole('progressbar', { name: 'Voices ready' });
     expect(bar.getAttribute('aria-valuetext')).toBe('3 of 13');
