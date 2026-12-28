@@ -18,7 +18,7 @@ import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { measure } from '@storystage/playback';
 import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
 import {
@@ -133,6 +133,30 @@ function setup(over: Partial<ExportFilmOptions> = {}, model: FilmModel = PENGUIN
 }
 
 describe('exportFilm', () => {
+  it('keeps the screen on while it runs, and lets go however it ends', async () => {
+    await settle();
+    let held = 0;
+    const request = async () => {
+      held++;
+      return { released: false, release: async () => void held-- };
+    };
+    vi.stubGlobal('navigator', { wakeLock: { request } });
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+    try {
+      const during: number[] = [];
+      const onProgress = () => void during.push(held);
+      await exportFilm(setup({ onProgress }).options);
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+      const stop = new AbortController();
+      const stopped = setup({ signal: stop.signal, onProgress: () => stop.abort() });
+      await expect(exportFilm(stopped.options)).rejects.toThrow();
+      expect(held).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws the title card, the film and the credits, frame by frame at 30 a second', async () => {
     await settle();
     const { options, parts, encoder, workers } = setup();

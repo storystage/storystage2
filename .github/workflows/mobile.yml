@@ -158,6 +158,12 @@ jobs:
           echo "PASS  no emoji font asked for at start-up"
           printf '%s\n' "$manifest" | grep -q 'ProcessLifecycleInitializer' || { echo "FAIL  the lifecycle library no longer starts"; exit 1; }
           echo "PASS  the lifecycle library still starts"
+          # Films and the class list stay on the device (spec 05, 6.1).
+          printf '%s\n' "$manifest" | grep -qE ':allowBackup\(0x[0-9a-f]+\)=false' || { echo "FAIL  Android may back the app up"; exit 1; }
+          printf '%s\n' "$manifest" | grep -qE ':dataExtractionRules\(0x[0-9a-f]+\)=@' || { echo "FAIL  no rules for a move to a new device"; exit 1; }
+          left_out=$("$aapt2" dump xmltree --file res/xml/no_backup.xml "$apk" | grep -c 'E: exclude')
+          [ "$left_out" = 18 ] || { echo "FAIL  the rules leave out $left_out places, not 18"; exit 1; }
+          echo "PASS  Android copies nothing of the app's off the device"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storystage2-android
