@@ -89,7 +89,7 @@ export function decodeAlice(root: XmlElement): AliceNode {
       case 'java.lang.Long':
       case 'java.lang.Short': {
         const n = Number(text);
-        return Number.isFinite(n) ? n : fail(`a number that isn't one, ${e.attributes['type']}`);
+        return Number.isFinite(n) ? n : fail(`a number that isn’t one, ${e.attributes['type']}`);
       }
       case 'java.lang.Boolean':
         return text === 'true'

@@ -36,7 +36,7 @@ describe('openProgram', () => {
     const opened = openProgram(value);
     expect(opened.status).toBe('broken');
     if (opened.status === 'broken')
-      expect(opened.message).toBe("This file can't be opened: part of it is damaged.");
+      expect(opened.message).toBe('This file can’t be opened: part of it is damaged.');
   });
 
   it('calls an invalid program broken, with problems for developers', () => {
@@ -131,7 +131,7 @@ describe('openProgram', () => {
       expect(opened.status).toBe('broken');
       if (opened.status === 'broken')
         expect(opened.message).toBe(
-          "This film was made with a very old StoryStage, so this one can't open it.",
+          'This film was made with a very old StoryStage, so this one can’t open it.',
         );
     });
 

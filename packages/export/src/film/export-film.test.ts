@@ -336,7 +336,7 @@ describe('exportFilm', () => {
     const { options, encoder } = setup({ production: broken });
     const refused = await exportFilm(options).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(FilmRefused);
-    expect((refused as FilmRefused).reasons[0]).toMatch(/can't use/);
+    expect((refused as FilmRefused).reasons[0]).toMatch(/can’t use/);
     expect(encoder.log.opened).toBe(0);
   });
 
