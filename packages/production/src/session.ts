@@ -22,8 +22,8 @@
  */
 import {
   EditRefused,
-  applyAll,
   applyEdit,
+  applyStep,
   indexProgram,
   validateProgram,
   type EditOperation,
@@ -109,7 +109,9 @@ export class ProductionSession<Source extends string = string> {
   /**
    * Program edits from a code editor or the Prompter, as one step, all or nothing. A rename or
    * removal of a field that holds a scene object changes that scene's set-up in the same step
-   * (spec 03, section 2.1). A scene's script method can't be removed (`sceneMethodCheck`).
+   * (spec 03, section 2.1). A scene's script method can't be removed (`sceneMethodCheck`). A block
+   * made with AI that the edits changed says so in the same step (spec 01, section 4.7), so what's
+   * recorded and announced is `applied.edits`, the marks included.
    */
   apply(edits: readonly EditOperation[], label: string, source: Source): SessionResult {
     if (this.options.readOnly !== undefined) return { ok: false, reason: this.options.readOnly };
@@ -118,9 +120,9 @@ export class ProductionSession<Source extends string = string> {
     const extra = this.options.check;
     const methods = sceneMethodCheck(scenes);
     const check = (program: Program) => [...methods(program), ...(extra ? extra(program) : [])];
-    let applied: { readonly program: Program; readonly inverses: readonly EditOperation[] };
+    let applied: ReturnType<typeof applyStep>;
     try {
-      applied = applyAll(this.current.program, edits, { check });
+      applied = applyStep(this.current.program, edits, { check });
     } catch (e) {
       if (e instanceof EditRefused) return { ok: false, reason: e.reason };
       throw e;
@@ -140,8 +142,8 @@ export class ProductionSession<Source extends string = string> {
         ? { manifest: { ...before.manifest, voices } }
         : {}),
     };
-    this.record(label, source, [...edits], [...applied.inverses].reverse(), before, after);
-    this.set({ ...after, program: applied.program }, edits, label, source);
+    this.record(label, source, [...applied.edits], [...applied.inverses].reverse(), before, after);
+    this.set({ ...after, program: applied.program }, applied.edits, label, source);
     return { ok: true };
   }
 
