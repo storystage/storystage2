@@ -255,7 +255,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | "When a number key is pressed" | The numbers it names, or all ten |
 
 - **A button is its key.** It goes in by the same way as a key press, so holding, letting go and pressing twice do just what they do on a keyboard (`heldKeyPolicy`, `multipleEventPolicy`).
-- **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key, and reachable by keyboard and screen reader.
+- **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key or by its maker (the end of this section), and reachable by keyboard and screen reader.
 - **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
 - **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
@@ -268,7 +268,16 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **When they show:** at once where touch is the main way to point. Elsewhere, a "Show buttons" button beside Play shows them, and they stay on for that film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
 - **One strip at a time.** Opening "Move things" (spec 23) takes the keys' place, and "Done" brings them back.
 - **A key is let go whenever the press can't go on:** a finger slides off, the film pauses, a question opens, or the window loses focus. Otherwise a character would walk for ever.
-- **A button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event.
+- **A key's button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event. The joystick's two buttons can be:
+
+**Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
+- **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
+- **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." Neither editor shows a hint for a detail today, so S5 and S6 settle where it goes.
+- **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
+- **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
+- **A screen reader hears the maker's words alone,** without "Button 1" before them.
+- **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own.
 
 ## 6. The tilt trial (27.5, S8)
 
