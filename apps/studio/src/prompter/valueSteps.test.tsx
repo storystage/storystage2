@@ -481,11 +481,11 @@ describe('Change step with what an event gives', () => {
       step({ action: 'say' }, { text: 'You took' }),
     ]);
     const dialog = await change(2);
-    const names = dialog.getByRole('group', { name: /^Add a variable: / });
+    const names = dialog.getByRole('group', { name: /^Add a value: / });
     await user.click(within(names).getByRole('button', { name: 'guesses' }));
     expect(dialog.getByRole('textbox')).toHaveProperty('value', 'You took {guesses}');
     await user.selectOptions(list(dialog, 'Does what'), 'speakLine');
-    expect(dialog.queryByRole('group', { name: /^Add a variable: / })).toBeNull();
+    expect(dialog.queryByRole('group', { name: /^Add a value: / })).toBeNull();
   });
 
   it('keeps a number a plain field where no variable is there', async () => {
