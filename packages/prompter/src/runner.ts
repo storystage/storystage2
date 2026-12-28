@@ -247,8 +247,6 @@ const SCALE = { min: 0.05, max: 20 };
 const LIGHT_PROPERTIES = { brightness: 'brightness', colour: 'colour', reach: 'reach' } as const;
 const PAINTS: ReadonlySet<string> = new Set(enumValues('Color'));
 
-/** The tools the runner can run: those Claude is sent, and one still being built (section 6.13). */
-
 type Input = Readonly<Record<string, unknown>>;
 type Result = ToolOutcome;
 
