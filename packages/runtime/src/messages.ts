@@ -201,6 +201,8 @@ export const RUNTIME_ERROR_CODES = [
   'stage',
   'bad_value',
   'bad_choices',
+  'many_choices',
+  'long_choice',
   'protocol',
   'not_built',
   'internal',

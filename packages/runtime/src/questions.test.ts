@@ -281,16 +281,37 @@ describe('a question to the viewer', () => {
   });
 
   it.each([
-    ['no choices', texts()],
-    ['an empty choice', texts('left', ' ')],
-  ])('stops the film for a list with %s, whoever is there', async (_, choices) => {
+    ['no choices', [], 'bad_choices'],
+    ['an empty choice', ['left', ' '], 'bad_choices'],
+    ['an empty choice alone', [''], 'bad_choices'],
+    ['seven choices', [...'abcdefg'], 'many_choices'],
+    ['too long a choice', ['left', 'x'.repeat(41)], 'long_choice'],
+  ])('stops the film for a list with %s, whoever is there', async (_, words, code) => {
+    const choices = texts(...words);
     for (const there of [true, false]) {
       const w = await worker(program([sayAnswer(ask('getChoiceFromUser', 'Which?', choices))]), {
         there,
       });
       await w.to(1);
-      expect(w.errors()).toEqual(['bad_choices']);
+      expect(w.errors()).toEqual([code]);
       expect(w.of('question')).toEqual([]);
+    }
+  });
+
+  it('shows a choice that reads the same as an earlier one once, and one choice alone', async () => {
+    for (const [words, shown] of [
+      [
+        ['Left', 'Right', 'left', 'Right'],
+        ['Left', 'Right'],
+      ],
+      [['Go', 'go'], ['Go']],
+      [[...'abcdefA'], [...'abcdef']],
+    ] as const) {
+      const w = await worker(
+        program([sayAnswer(ask('getChoiceFromUser', 'Which?', texts(...words)))]),
+      );
+      await w.to(1);
+      expect(w.of('question')[0]!.question.choices).toEqual(shown);
     }
   });
 

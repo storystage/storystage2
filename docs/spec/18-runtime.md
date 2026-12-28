@@ -63,10 +63,10 @@ The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're th
 "Ask yes or no", "ask for words", "ask for a number", "ask for a whole number" and "ask to choose" (`questions.ts`; [spec 22](22-games-and-rides.md) section 7; protocol 6).
 
 - **A question stops everything, and scene time with it:** every strand and timer. The worker sends all that came before that moment, in `commands` with `until` just short of it, then `question`, with an `id`, what's asked and the exact time. It runs nothing more until `reply` with that `id`. Live, scene time then goes on from the question's moment, however long the answer took.
-- **`Question`** has its `kind` (`yesOrNo`, `words`, `number`, `wholeNumber` or `choice`), the maker's `message` and, for `choice`, the `choices`: a repeated one is sent once.
+- **`Question`** has its `kind` (`yesOrNo`, `words`, `number`, `wholeNumber` or `choice`), the maker's `message` and, for `choice`, the `choices` to show, by S6's `choicesToShow`: one that reads the same as an earlier one is left out, and one alone will do.
 - **An answer that doesn't fit is ignored,** and the question stays: a number that isn't finite, one that isn't whole for `wholeNumber`, words that aren't one of the choices. No words at all is a fair answer to `words`.
 - **Two at one moment** come one after the other, each with its own `id`.
-- **A choice with nothing to choose,** or with a choice that has no words, is a `bad_choices` fault at the question, whoever is there.
+- **A list that can't be shown** is a fault at the question, whoever is there: `bad_choices` for one with nothing to choose or a choice with no words, `many_choices` for more than six, and `long_choice` for one over 40 characters. The program check has already refused the ones it can see.
 - **Whether anyone can answer** is what the main thread last said in `viewer`, whatever is loaded. Until it says so, nobody can. With `from`, nobody can until that block starts, which is for Rehearse to here.
 - **When nobody can,** a question gives its empty answer at once: no, no words, or 0. A `while` loop that comes round to the same question again waits there for good, as a scene does for a click that never comes: "while the answer isn't Paris, ask" would otherwise never end. That goes for a question in a method the loop calls, too. "For each" and "count" loops carry on.
 - **`finished`** is sent once the scene's script has ended, or waits so with all it started ended or waiting too. So the scene ends as any other does.
