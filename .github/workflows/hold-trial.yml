@@ -1,0 +1,27 @@
+name: Hold trial
+on:
+  push:
+    branches: [s8/hold-trial]
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: pwsh
+        run: |
+          node --version
+          $f = "$env:LOCALAPPDATA\hold-trial\meta.json"
+          New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+          Set-Content $f 'hello'
+          node .github/hold/t.mjs $f
+          Set-Content D:\meta.json 'hello'
+          node .github/hold/t.mjs D:\meta.json
+          $h = [IO.File]::Open($f, 'Open', 'Read', 'None')
+          node -e "try{console.log('node read',require('fs').readFileSync(process.argv[1],'utf8'))}catch(e){console.log('node refused',e.code)}" $f
+          cmd /c type $f
+          try { [IO.File]::ReadAllText($f) } catch { "dotnet refused: $_" }
+          $h.Dispose()
+          whoami /priv
