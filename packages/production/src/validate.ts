@@ -10,7 +10,15 @@
  */
 import { validateManifest as validateBackstage, MANIFEST_VERSION } from '@storystage/backstage';
 import { SHOT_TYPES, STORY_CLASSES } from '@storystage/story-api';
-import { CHECK_KINDS, CHECK_OUTCOMES, FILM_KINDS, PLAN_STEP_KINDS, SOUND_LINES } from './types.ts';
+import {
+  CHECK_KINDS,
+  CHECK_OUTCOMES,
+  FILM_KINDS,
+  HOLDING_STEP_KINDS,
+  PLAN_STEP_KINDS,
+  SOUND_LINES,
+  type PlanStepKind,
+} from './types.ts';
 import { SOUND_LIMITS } from './sound.ts';
 
 export interface ShapeOptions {
@@ -421,10 +429,11 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
  * problems, or none. A plan with any problem is dropped as a whole when the file opens: half a
  * plan would mislead the teacher reading it.
  *
- * For repeats (spec 04 section 6.8) the format checks only what keeps a plan readable: `holds`
- * is 0 but on a `repeat` step, which holds at least one step within its own list and repeats at
- * least twice. What a repeat may hold (only `do` steps, no repeat inside another) is the
- * Prompter's plan check (section 6.3), as those rules may change without a new format.
+ * For steps that hold others (spec 04 sections 6.8 and 6.13) the format checks only what keeps a
+ * plan readable: `holds` is 0 but on a `repeat`, `if` or `otherwise` step, which holds at least
+ * one step within its own list, and a `repeat` repeats at least twice. What each may hold, and
+ * where an `otherwise` may stand, is the Prompter's plan check (section 6.3), as those rules may
+ * change without a new format. So whatever shows a kept plan must show a stray `otherwise` too.
  */
 export function checkFramePlan(v: unknown, where: string, options: ShapeOptions = {}): string[] {
   const s = new Shape(where, options);
@@ -477,16 +486,16 @@ export function checkFramePlan(v: unknown, where: string, options: ShapeOptions 
       };
       const repeat = whole(step.repeat, join(p, 'repeat'), 1, PLAN_LIMITS.repeat);
       const holds = whole(step.holds, join(p, 'holds'), 0, PLAN_LIMITS.steps - 1);
-      // A repeat step (format 1.8.0, spec 04 section 6.8) holds the next `holds` steps.
-      if (step.kind === 'repeat') {
-        if (repeat && (step.repeat as number) < 2)
-          s.fail(join(p, 'repeat'), 'should be at least 2 on a repeat step');
+      if (step.kind === 'repeat' && repeat && (step.repeat as number) < 2)
+        s.fail(join(p, 'repeat'), 'should be at least 2 on a repeat step');
+      // These hold the next `holds` steps (format 1.8.0 and 1.21.0, spec 04 sections 6.8, 6.13).
+      if (HOLDING_STEP_KINDS.includes(step.kind as PlanStepKind)) {
         if (holds && (step.holds as number) < 1)
-          s.fail(join(p, 'holds'), 'should be at least 1 on a repeat step');
+          s.fail(join(p, 'holds'), `should be at least 1 on a step of kind ${String(step.kind)}`);
         else if (holds && index + (step.holds as number) >= steps)
           s.fail(join(p, 'holds'), 'should not run past the last step');
       } else if (holds && step.holds !== 0)
-        s.fail(join(p, 'holds'), 'should be 0 but on a repeat step');
+        s.fail(join(p, 'holds'), 'should be 0 on a step that holds no others');
       const details = join(p, 'details');
       if (Array.isArray(step.details) && step.details.length > PLAN_LIMITS.details) {
         s.fail(details, `should hold at most ${PLAN_LIMITS.details}`);
