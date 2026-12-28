@@ -14,6 +14,8 @@ mod key_dialog;
 mod links;
 mod picker;
 mod prompter;
+#[cfg(windows)]
+mod session_end;
 mod speech;
 mod speech_files;
 mod updates;
@@ -98,6 +100,8 @@ pub fn run() {
             }
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
+            #[cfg(windows)]
+            session_end::watch(app.handle());
             Ok(())
         })
         .on_window_event(|_window, _event| {

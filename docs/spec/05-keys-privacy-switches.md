@@ -668,7 +668,12 @@ Desktop only. The studio saves a moment after each change, so someone can close 
 
 A studio that hasn't started listening has nothing to lose, and the window closes at once. Pressing close again while it waits does nothing more. An update that installs on closing (section 4) comes after all this, and after `close_now` too. **Close and update now** doesn't ask the studio, which has saved before it calls that.
 
-**Windows shutting down or signing out** doesn't come this way: Windows ends the app at once, without asking the window to close. A change made in the last moment before that, and not yet saved, is lost, as it is in the browser version. No update installs then, because Windows could end the installer half-way.
+**Windows shutting down, restarting or signing out** doesn't ask the window to close (issue 1489; `session_end.rs`). Windows first asks every app whether the session may end, and ends it once they have answered. An installer that needs the app closed can ask in the same way, through Windows' Restart Manager.
+
+1. **At the question,** the app asks the studio as for a close, and waits up to 4 seconds, as Windows allows 5. It doesn't leave the save until the session is ending, because the page's own process may have ended by then.
+2. **Saved, or nothing to save:** it says yes. If the shutdown is called off, the app stays open.
+3. **Not saved, an exported film not finished, or no answer:** it says no, with a reason that Windows shows on its own screen, where the person can still choose **Shut down anyway**. If they go back instead, the studio's question is there (4 above). So StoryStage can't keep a computer from shutting down, and doesn't lose work without a word. A forced shutdown doesn't wait for any app.
+4. **When the session ends,** it saves once more if anything has changed since, then ends. No update installs then, because Windows could end the installer half-way.
 
 **On a Mac,** Cmd+Q may end the app without asking the window. That must be checked before a Mac version is public.
 
