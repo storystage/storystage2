@@ -103,6 +103,7 @@ packages/
   prompter/        Tool schemas, context builders, conversation loop, modes; transport-agnostic (talks to the native layer)
   speech/          whisper.cpp WASM input, speech synthesis output, narration queue
   playback/        Plays a production on the page: the runtime worker, the stage and the production's player; used by Rehearse, the Screening room and export (decision 0067)
+  progress/        Where somebody had got to in a film: made into what may be saved on the device, and read back only if it still fits (27.2)
   screening/       The Screening room's screen: rough cut, compare, retake notes, export (decision 0067)
   check/           The automatic check against the storyboard: the comparison, its words and the runner (decision 0071)
   study/           Study mode (7.13): the pseudonymous study log on the device, session codes, the study tasks, the export file
