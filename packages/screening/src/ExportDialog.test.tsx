@@ -221,7 +221,7 @@ describe('ExportDialog', () => {
     const film = { ...p, program: { ...p.program, types } };
     setup({ production: withFilmKind(film, 'interactive') });
     expect(screen.getAllByText(/asks the viewer a question/)).toHaveLength(1);
-    expect(screen.getByText(/^Scene 1 asks.*as if the answer was no, 0 or nothing/)).toBeTruthy();
+    expect(screen.getByText(/^Scene 1 asks.*Each answer counts as no, 0 or empty/)).toBeTruthy();
     cleanup();
     setup({ production: withFilmKind(film, 'linear') });
     expect(screen.queryByText(/asks the viewer a question/)).toBeNull();
