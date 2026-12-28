@@ -21,6 +21,7 @@ import {
   classFor,
   fill,
   freshName,
+  isFilmVariableName,
   parameterNameProblem,
   word,
   type CharacterModel,
@@ -65,7 +66,7 @@ function takenOn(program: Program, type: NodeId): string[] {
 export const suggestedName = (program: Program, type: NodeId, base: string): string =>
   freshName(base, takenOn(program, type));
 
-export type NameProblem = 'empty' | 'shape' | 'long' | 'taken' | 'builtIn';
+export type NameProblem = 'empty' | 'shape' | 'long' | 'taken' | 'takenInFilm' | 'builtIn';
 
 /**
  * Why `name` can't be a new method's on `type`, or `null` if it can. A character's class
@@ -82,6 +83,8 @@ export function nameProblem(
   if (name.length > MAX_NAME) return 'long';
   if (!NAME.test(name)) return 'shape';
   if (takenOn(program, type).includes(name)) return 'taken';
+  // One of the film's variables looks the same in every menu (27.1).
+  if (isFilmVariableName(program, name)) return 'takenInFilm';
   const cls = API_CLASSES.find((c) => c === storyClass) as ApiClass | undefined;
   if (cls && findEntry(cls, name)) return 'builtIn';
   return null;

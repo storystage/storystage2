@@ -50,7 +50,7 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, Score } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   playedProgram,
@@ -755,7 +755,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
             if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
           }}
-          player={<div ref={canvasRef} className="sr-canvas" />}
+          player={
+            <>
+              <div ref={canvasRef} className="sr-canvas" />
+              <Score shown={state.shown} />
+            </>
+          }
           captions={state.captions}
           error={state.error}
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}

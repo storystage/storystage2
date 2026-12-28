@@ -91,6 +91,41 @@
   translate: 0 1px;
 }
 
+/* The score, at the picture's top right (spec 22 section 2.1). The left is the scene's label. */
+.ss-score {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  max-width: 64%;
+  pointer-events: none;
+}
+.ss-score > span {
+  display: flex;
+  max-width: 100%;
+  padding: 1px 10px;
+  border-radius: 8px;
+  font-size: calc(15px * var(--ss-text-size, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ss-text);
+  background: var(--ss-panel-1);
+}
+.ss-score-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-score-words,
+.ss-score-value {
+  white-space: pre;
+}
+.ss-score-value {
+  flex: none;
+}
+
 /* Focus: a 2 px gap in the surface's colour, then the ring (Direction A). */
 .ss-button[data-focus-visible] {
   box-shadow:

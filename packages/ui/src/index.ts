@@ -40,6 +40,7 @@ export {
   type ModeBadge,
   type ModeTabsProps,
 } from './ModeTabs.tsx';
+export { SCORE_LIMIT, Score, scoreLine, type ScoreValue } from './Score.tsx';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented.tsx';
 export {
   Checkbox,

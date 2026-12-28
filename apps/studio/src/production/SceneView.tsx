@@ -14,7 +14,7 @@ import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/sta
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Segmented } from '@storystage/ui';
+import { Button, NeutralNote, Score, Segmented } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
@@ -539,6 +539,7 @@ export default function SceneView(props: SceneViewProps) {
           onKeyUp={() => sayLooked()}
           onWheel={() => sayLooked()}
         />
+        <Score shown={state.shown} />
         {state.speech.length > 0 && (
           <div className="pr-captions">
             {state.speech.map((s, i) => (

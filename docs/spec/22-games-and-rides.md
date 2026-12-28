@@ -69,11 +69,13 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 **In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, which holds the words the viewer sees, and is left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
 
-**On the screen (S5, planned for the smallest picture, 464 × 261 px, in Rehearse; nothing drawn or tried yet):**
-- **Top right.** The Screening room's scene label is top left, and captions are at the bottom.
-- **Four at most.** A fifth would reach the captions. The maker is told where they tick the setting, not while playing.
-- **One line each,** up to 40% of the picture's width. Long words before the value are cut short, but a number or a yes or no never is. A value in words shows its first 20 characters, then "…".
+**On the screen (S5, built: `Score` in `@storystage/ui`, in Rehearse and the Screening room; the drawings were approved on 28 Dec 2026):**
+- **Top right.** The Screening room's scene label is top left, and captions are at the bottom. Where the player fills the window and has a Leave full screen button, the score is under the button. Nothing in the score can be pressed, so a click there is still a click on the picture.
+- **Four at most,** the film's variables and the scene's together. A fifth would reach the captions. The maker is told where they switch the setting on, not while playing: a film variable counts in every scene, so the scene that's full is named. An imported film with more shows its first four.
+- **One line each,** up to 64% of the picture's width, and short ones sit side by side. Long words before the value are cut short with "…", but the value never is. A value in words shows its first 20 characters, then "…".
 - **Two decimal places at most,** and none for a whole number.
+- **Read out** a second after a change, so changes close together are read once, and then not for four seconds.
+- **With text at 150% in the smallest window,** four long values and a caption of two lines only just fit.
 
 ## 3. Progress saved on the device (27.2, S8)
 

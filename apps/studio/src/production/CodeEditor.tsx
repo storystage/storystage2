@@ -69,7 +69,7 @@ import { paletteLines } from './scriptLines.ts';
 import { InputsMenu } from './InputsMenu.tsx';
 import { MOVE_PICTURES } from './movePictures.ts';
 import { NewMethod } from './NewMethod.tsx';
-import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariables.tsx';
+import { SceneVariables, newVariable, type VariableDialog } from './SceneVariables.tsx';
 import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
@@ -307,6 +307,7 @@ export function CodeEditor({
     (t) => t.methods.some((m) => m.id === open) || t.listeners.some((l) => l.id === open),
   );
   const own = sceneType(p, scene);
+  const sceneTypes = p.manifest.runningOrder.flatMap((r) => sceneType(p, r.scene)?.id ?? []);
   // In a character's move, its blocks are for "this penguin" only (decision 0074).
   const inClass = type !== undefined && type.id !== own?.id ? type : null;
   const pictureOf = (model: BackstageId | null) => (model ? modelPicture(model) : null);
@@ -489,6 +490,7 @@ export function CodeEditor({
                 program={p.program}
                 type={own.id}
                 n={n}
+                scenes={sceneTypes}
                 dialog={variableDialog}
                 onDialog={setVariableDialog}
                 nameOf={(m) => tabName(p, scene, m)}
@@ -504,7 +506,7 @@ export function CodeEditor({
                 onAdded={setChosen}
                 character={character}
                 source={shown}
-                onNewSceneVariable={() => setVariableDialog(NEW_VARIABLE)}
+                onNewVariable={(of) => setVariableDialog(newVariable(of))}
                 onInteractive={linear ? onInteractive : undefined}
               />
             )}
@@ -516,6 +518,7 @@ export function CodeEditor({
             program={p.program}
             type={own.id}
             n={n}
+            scenes={sceneTypes}
             dialog={variableDialog}
             onDialog={setVariableDialog}
             nameOf={(m) => tabName(p, scene, m)}
