@@ -291,6 +291,7 @@ export class ModelLibrary {
         box,
         jointPlaces,
         jointTurns: view.restTurns,
+        rods: () => rods.rods(),
         clips,
         tops: () => tops.heights(),
         ...(human ? { thighs: () => rods.thighs() } : {}),

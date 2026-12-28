@@ -68,7 +68,7 @@ import {
   type Shown,
   type World,
 } from './actions.ts';
-import { Body } from './humanoid/body.ts';
+import { Body, type Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import {
   IDENTITY_Q,
@@ -92,7 +92,9 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
-import { backNow, jointNow } from './joint-places.ts';
+import { backNow, jointNow, rodsNow, type JointsNow } from './joint-places.ts';
+import { between, isHugged, type Hug } from './hug.ts';
+import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
   SCENE_MOST,
   TICK,
@@ -155,6 +157,11 @@ export interface Shape {
    * middle of its hips goes on the seat.
    */
   readonly thighs?: () => ReadonlyMap<JointName | null, readonly Vec3[]>;
+  /**
+   * Its body as rods, as it rests at scale 1 (`rods.ts`): what a reaching hand stops at. Worked out
+   * when it's first asked for. Without it, a hand goes where it's told.
+   */
+  readonly rods?: () => readonly Rod[];
   /** For a placed light: what it gives out, before the set-up's own values (`lamps.ts`). */
   readonly light?: LightLook;
 }
@@ -180,7 +187,7 @@ export function standInBox(size?: Vec3): Box {
   if (!size) return STAND_IN_BOX;
   const fits = (n: number) => Number.isFinite(n) && n > 0 && n <= 1000;
   if (!fits(size.x) || !fits(size.y) || !fits(size.z))
-    throw bad("A stand-in's size is more than 0 and at most 1,000 metres each way.");
+    throw bad('A stand-in’s size is more than 0 and at most 1,000 metres each way.');
   return { min: v(-size.x / 2, 0, -size.z / 2), max: v(size.x / 2, size.y, size.z / 2) };
 }
 
@@ -375,7 +382,7 @@ const unknown = (id: ObjectId) =>
 const bad = (message: string) => new StageError('bad_argument', message);
 const badPaint = (paint: string) => bad(`There is no paint called ${paint}.`);
 /** For what the contract has and this stage doesn't do yet. */
-const notYet = (what: string) => bad(`The stage can't do ${what} yet.`);
+const notYet = (what: string) => bad(`The stage can’t do ${what} yet.`);
 
 /** Where an object is in the scene: its own pose, carried by its vehicles. */
 function scenePose(state: SceneState, id: ObjectId): Pose {
@@ -424,6 +431,10 @@ const hex = ({ r, g, b }: Colour) =>
     )
     .join('')}`;
 
+/** What somebody's body is doing, but for its hands and where it looks. */
+const alone = (body: BodyState | null): BodyState | null =>
+  body && { ...body, reach: null, holding: [], look: null };
+
 export class Timeline {
   /** The set-up loaded, as the scene view has changed it since (`setObject`). */
   private setup: SceneSetup | null = null;
@@ -466,6 +477,8 @@ export class Timeline {
   private wornPairs: ObjectId[] = [];
   /** How far each worn pair's wearer has moved its back since it was put on (`withBack`). */
   private backs = new WeakMap<SceneState, Map<ObjectId, Pose | null>>();
+  private apart = new WeakMap<SceneState, { t: Micros; of: Map<ObjectId, JointsNow> }>();
+  private hands = new WeakMap<readonly Rod[], Map<Hand, HandSize>>();
   /** How each bird that walks on the ground flies up in the air. */
   private flights = new Map<ObjectId, Flight>();
   /**
@@ -485,6 +498,7 @@ export class Timeline {
     this.makeNavigation = navigation;
     this.walkable.clear();
     this.backs = new WeakMap();
+    this.apart = new WeakMap();
   }
 
   /** What a character shows after the last `seek`: its pose, its own clips and its face. */
@@ -519,6 +533,9 @@ export class Timeline {
       obstacles: (state) => this.areaOf(state as SceneState).obstacles,
       navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
+      rods: (state, target, t) => this.rodsOf(state as SceneState, target, t),
+      handSize: (object, hand) => this.handSize(object, hand),
+      hug: (state, object, target, t) => this.hugOf(state as SceneState, object, target, t),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
       mover: (object) => Math.max(0, this.movers.indexOf(object)),
     };
@@ -550,6 +567,136 @@ export class Timeline {
       this.sitters.set(shape, thighs);
     }
     return thighs;
+  }
+
+  /**
+   * The body of the character a target is, or is a joint of, where it is in the scene: its head,
+   * neck and trunk, and the joint. As if it weren't reaching itself, or two people reaching for
+   * each other would each wait on the other.
+   */
+  private rodsOf(state: SceneState, target: Target, t: Micros): readonly Rod[] {
+    const object = typeof target === 'string' ? target : target.object;
+    const s = state.get(object as ObjectId);
+    const shape = this.shapes.get(object as ObjectId);
+    // A cup or a door is held and pushed, with moving parts or without.
+    if (!s || !shape?.rods || !ACTORS.includes(this.classes.get(object as ObjectId)!)) return [];
+    const joint = typeof target === 'string' ? null : target.joint;
+    const rods = shape.rods().filter((r) => isCore(r) || r.joint === joint);
+    if (rods.length === 0) return [];
+    const pose = scenePose(state, object as ObjectId);
+    const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
+    const size = Math.cbrt(s.scale.x * s.scale.y * s.scale.z);
+    return rodsNow(rods, this.aloneNow(state, object as ObjectId, t)).map((r) => ({
+      ...{ joint: r.joint, from: inScene(r.from), to: inScene(r.to) },
+      ...{ thick: r.thick * size, skin: r.skin * size },
+    }));
+  }
+
+  /** Who `object` is hugging: who it reaches for, if they reach for it too (`hug.ts`). */
+  private hugOf(state: SceneState, object: ObjectId, target: Target, t: Micros): Hug | null {
+    const split = (at: Target) =>
+      typeof at === 'string'
+        ? { who: at as ObjectId, joint: null }
+        : { who: at.object as ObjectId, joint: at.joint };
+    const { who, joint } = split(target);
+    const s = state.get(who);
+    const [shape, own] = [this.shapes.get(who), this.shapes.get(object)];
+    const back = s?.body?.reach;
+    if (who === object || !s || !shape?.rods || !own?.rods || !back || 'x' in Object(back.target))
+      return null;
+    const theirs = split(back.target as Target);
+    if (theirs.who !== object || !isHugged(joint) || !isHugged(theirs.joint)) return null;
+    if (!this.bodies.get(who) || !this.bodies.get(object)) return null;
+    const [here, there] = [scenePose(state, object), scenePose(state, who)];
+    const level = (p: Vec3) => unit(v(p.x, 0, p.z));
+    const ahead = level(sub(there.position, here.position));
+    const [mine, facing] = [here, there].map((p) => level(rotate(p.rotation, v(0, 0, 1))));
+    if (!ahead || !mine || !facing) return null;
+    const now = this.aloneNow(state, who, t);
+    const inScene = (p: Vec3) => add(there.position, rotate(there.rotation, times(p, s.scale)));
+    const [chest, neck] = (['chest', 'neck'] as JointName[]).map((j) => {
+      const at = jointNow(j, now);
+      return at && inScene(at);
+    });
+    if (!chest || !neck) return null;
+    const upright = (neck.y - chest.y) / Math.max(1e-6, length(sub(neck, chest)));
+    // As they rest, so that nobody changes over as they move.
+    const tall = (id: ObjectId, of: Shape) =>
+      (of.jointPlaces.get('neck' as JointName)?.y ?? 0) * state.get(id)!.scale.y;
+    const [high, low] = [tall(object, own), tall(who, shape)];
+    const more = high - low;
+    const apart = length(
+      sub(v(there.position.x, 0, there.position.z), v(here.position.x, 0, here.position.z)),
+    );
+    const weight =
+      back.weight *
+      // Each in the other's place, there's no way round.
+      between(apart / Math.max(1e-6, Math.min(high, low)), 0.03, 0.17) *
+      between(upright, 0.6, 0.85) *
+      between(dot(mine, ahead), 0.3, 0.7) *
+      between(-dot(facing, ahead), 0.3, 0.7);
+    if (weight <= 0) return null;
+    return {
+      ...{ weight, chest, neck, ahead },
+      trunk: this.rodsOf(state, who, t),
+      over: Math.abs(more) > 1e-6 ? more > 0 : object < who,
+    };
+  }
+
+  /**
+   * How big a hand is, at scale 1. Its thickness allows for the cuff at its wrist, half way between
+   * the hand's own and the arm's, or a coat's sleeve goes in.
+   */
+  private handSize(object: ObjectId, hand: Hand): HandSize {
+    const shape = this.shapes.get(object);
+    const wrist = shape?.jointPlaces.get(`${hand}Hand` as JointName);
+    if (!wrist || !shape?.rods) return { thick: 0, long: 0 };
+    const all = shape.rods();
+    let known = this.hands.get(all);
+    if (!known) this.hands.set(all, (known = new Map()));
+    const before = known.get(hand);
+    if (before) return before;
+    const thickest = (joint: string) =>
+      Math.max(0, ...all.filter((r) => r.joint === joint).map((r) => r.skin));
+    const own = new RegExp(`^${hand}(Hand|Thumb|Index|Middle|Ring|Little)`);
+    const arm = thickest(`${hand}LowerArm`);
+    // Some have only fingers (Bat Pot), and some an arm with no hand drawn (Cool Bee).
+    const fingers = all.filter((r) => r.joint !== null && own.test(r.joint)).map((r) => r.skin);
+    const palm = thickest(`${hand}Hand`) || Math.max(0, ...fingers) || arm;
+    const ends = all
+      .filter((r) => r.joint !== null && own.test(r.joint))
+      .flatMap((r) => [r.from, r.to].map((p) => length(sub(p, wrist)) + r.thick));
+    const size = {
+      thick: Math.max(palm, (palm + arm) / 2),
+      long: Math.max(0, ...ends),
+    };
+    known.set(hand, size);
+    return size;
+  }
+
+  /** How somebody stands apart from their looking and reaching, worked out once for a moment. */
+  private aloneNow(state: SceneState, object: ObjectId, t: Micros): JointsNow {
+    let known = this.apart.get(state);
+    if (known?.t !== t) this.apart.set(state, (known = { t, of: new Map() }));
+    let now = known.of.get(object);
+    if (!now) {
+      const s = state.get(object)!;
+      const shown = bodyPose(this.world, state, object, { ...s, body: alone(s.body) }, t);
+      known.of.set(object, (now = this.jointsNow(object, s, shown)));
+    }
+    return now;
+  }
+
+  private jointsNow(object: ObjectId, s: ObjectState, shown: Shown): JointsNow {
+    const shape = this.shapes.get(object)!;
+    return {
+      cls: this.classes.get(object)!,
+      rest: shape.jointPlaces,
+      facing: shape.jointTurns ?? new Map(),
+      turned: shown.joints ?? s.joints,
+      body: this.bodies.get(object) ?? null,
+      shown,
+    };
   }
 
   /**
@@ -1147,14 +1294,7 @@ export class Timeline {
     const suits = Math.max(EFFECT_LEAST, (middle! + longest!) / 2) * c.size;
     if (c.joint !== undefined) {
       const shown = bodyPose(this.world, state, c.object, s, time);
-      const at = jointNow(c.joint, {
-        cls: this.classes.get(c.object)!,
-        rest: shape.jointPlaces,
-        facing: shape.jointTurns ?? new Map(),
-        turned: shown.joints ?? s.joints,
-        body: this.bodies.get(c.object) ?? null,
-        shown,
-      });
+      const at = jointNow(c.joint, this.jointsNow(c.object, s, shown));
       return { at: inScene(at ?? centre(shape.box)), size: suits, wide: 0, tall: 0 };
     }
     const wide = (size.x + size.z) / 4;
@@ -1240,19 +1380,9 @@ export class Timeline {
 
   /** Where someone's upper back is from their own place, at their size; null if they've no body. */
   private back(state: SceneState, wearer: ObjectId, t: Micros): Pose | null {
-    const body = this.bodies.get(wearer);
-    if (!body) return null;
+    if (!this.bodies.get(wearer)) return null;
     const s = state.get(wearer)!;
-    const upright = s.body && { ...s.body, reach: null, look: null, holding: [] };
-    const shape = this.shapes.get(wearer)!;
-    const back = backNow({
-      cls: this.classes.get(wearer)!,
-      rest: shape.jointPlaces,
-      facing: shape.jointTurns ?? new Map(),
-      turned: s.joints,
-      body,
-      shown: bodyPose(this.world, state, wearer, { ...s, body: upright }, t),
-    });
+    const back = backNow(this.aloneNow(state, wearer, t));
     return back && { position: times(back.position, s.scale), rotation: back.rotation };
   }
 
@@ -1969,7 +2099,7 @@ export class Timeline {
     const exists = (id: ObjectId) => {
       this.require(this.start, id);
     };
-    if (!(c.seq < OWN_SEQ)) throw bad("That number is kept for the stage's own moves.");
+    if (!(c.seq < OWN_SEQ)) throw bad('That number is kept for the stage’s own moves.');
     const inSpace = (space: Space) => {
       if (typeof space === 'object') this.checkTarget(space.asSeenBy);
     };
@@ -1977,9 +2107,9 @@ export class Timeline {
     // Anything can play a sound, the scene too, as in Alice (`playAudio` is on `SThing`).
     const sceneToo = c.kind === 'sound' && c.object === SCENE;
     if (!sceneToo && (isSky ? c.object !== SCENE : c.object === SCENE))
-      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can't do that.`);
+      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can’t do that.`);
     if (!isSky && !sceneToo) exists(c.object);
-    if (c.kind === 'effect' && c.object === CAMERA) throw bad("The camera can't do that.");
+    if (c.kind === 'effect' && c.object === CAMERA) throw bad('The camera can’t do that.');
     if (c.kind === 'lens' && c.object !== CAMERA) throw bad('Only the camera has a lens.');
     if (CAMERA_KINDS.includes(c.kind) && c.object !== CAMERA)
       throw bad('Only the camera can do that.');
@@ -1995,7 +2125,7 @@ export class Timeline {
     };
     const path = (pathStyle: string | undefined) => {
       if (pathStyle !== undefined && pathStyle !== 'beeLine' && pathStyle !== 'smooth')
-        throw bad(`There's no path called ${pathStyle}.`);
+        throw bad(`There’s no path called ${pathStyle}.`);
     };
     const colour = (paint: string) => {
       if (!paintColour(paint)) throw badPaint(paint);
@@ -2004,7 +2134,7 @@ export class Timeline {
       if (this.classes.get(c.object) !== cls) throw bad(`Only ${what} has that.`);
     };
     if (isAction(c)) {
-      if (c.object === CAMERA) throw bad("The camera can't do that.");
+      if (c.object === CAMERA) throw bad('The camera can’t do that.');
       switch (c.kind) {
         case 'walk':
           if (typeof c.to !== 'object' || !('edge' in c.to)) this.checkTarget(c.to);
@@ -2018,7 +2148,7 @@ export class Timeline {
         case 'pickUp':
         case 'putDown':
           exists(c.target);
-          if (c.target === c.object || c.target === CAMERA) throw bad("It can't hold that.");
+          if (c.target === c.object || c.target === CAMERA) throw bad('It can’t hold that.');
           break;
         case 'clip':
           // The shared clips are humanoid ones; anything else plays only its own.
@@ -2084,7 +2214,7 @@ export class Timeline {
         break;
       case 'pose':
         if (!['straight', 'wingsSpread', 'wingsFolded'].includes(c.pose))
-          throw bad(`There's no pose called ${c.pose}.`);
+          throw bad(`There’s no pose called ${c.pose}.`);
         break;
       case 'opacity':
         if (!(c.to >= 0 && c.to <= 1)) throw bad('Opacity goes from 0 to 1.');
@@ -2092,7 +2222,7 @@ export class Timeline {
       case 'vehicle':
         if (c.vehicle !== null) {
           exists(c.vehicle);
-          if (c.vehicle === c.object) throw bad(`${c.object} can't ride on itself.`);
+          if (c.vehicle === c.object) throw bad(`${c.object} can’t ride on itself.`);
         }
         break;
       case 'shot': {
@@ -2131,9 +2261,9 @@ export class Timeline {
         if (!(c.to >= 0 && c.to <= 1)) throw bad('A fade goes from 0 to 1.');
         break;
       case 'effect':
-        if (!EFFECTS.includes(c.effect)) throw bad(`There's no effect called ${c.effect}.`);
+        if (!EFFECTS.includes(c.effect)) throw bad(`There’s no effect called ${c.effect}.`);
         if (c.joint !== undefined) this.checkTarget({ object: c.object, joint: c.joint });
-        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad("An effect's size is above 0.");
+        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad('An effect’s size is above 0.');
         if (c.colour !== undefined) colour(c.colour);
         break;
       case 'lamp':
@@ -2141,16 +2271,16 @@ export class Timeline {
         checkLamp(c);
         break;
       case 'weather':
-        if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
+        if (!WEATHERS.includes(c.weather)) throw bad(`There’s no weather called ${c.weather}.`);
         if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
         break;
       case 'focus':
         if (c.target !== null) this.checkTarget(c.target);
-        if (c.target === CAMERA) throw bad("The camera can't focus on itself.");
+        if (c.target === CAMERA) throw bad('The camera can’t focus on itself.');
         if (!(c.blur >= 0 && c.blur <= 1)) throw bad('A blur goes from 0 to 1.');
         break;
       case 'colourLook':
-        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There's no colour look called ${c.look}.`);
+        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There’s no colour look called ${c.look}.`);
         break;
       case 'darkCorners':
       case 'sunFlare':
@@ -2172,7 +2302,7 @@ type SceneLooks = Sky & {
   readonly sunFlare: number;
 } & Looks;
 
-const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
+const notLight = (object: ObjectId) => bad(`${object} isn’t a light.`);
 
 /** The area with everything in the way, and a room's walls, `extra` metres nearer. */
 function roomier(area: NavigationArea, extra: number): NavigationArea {
@@ -2287,7 +2417,7 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
 function poseTurn(q: Quat): Quat {
   const n = Math.hypot(q.x, q.y, q.z, q.w);
   if (![q.x, q.y, q.z, q.w].every(Number.isFinite) || !(Math.abs(n - 1) <= 1e-3))
-    throw bad("A joint's turn must be a unit quaternion.");
+    throw bad('A joint’s turn must be a unit quaternion.');
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
 }
 
@@ -2352,7 +2482,7 @@ function startingState(
     const light = given ? lampOf(given, o?.light) : null;
     const vehicle = o?.vehicle ?? null;
     if (vehicle !== null) {
-      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn't in the scene.`);
+      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn’t in the scene.`);
       for (let ride: ObjectId | null = vehicle; ride !== null; ride = vehicles.get(ride) ?? null)
         if (ride === id) throw bad(`${id} ends up riding on itself.`);
     }

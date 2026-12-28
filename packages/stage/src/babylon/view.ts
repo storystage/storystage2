@@ -19,6 +19,7 @@ import type { Blend, ObjectState } from '../timeline.ts';
 import type { FaceTarget, FaceTexture } from './faces.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
 import { color3 } from './materials.ts';
+import type { HipsOff, TurnedBox } from './in-view.ts';
 import type { ModelRods } from './rods.ts';
 
 /** Metres between the top of an object and its label. */
@@ -204,6 +205,22 @@ export interface WingFrames {
   readonly furthest: WingFrame;
 }
 
+const HIPS = 'hips' as JointName;
+
+/** Asks where nodes are in the scene now, each worked out afresh, with all it hangs from, once. */
+function placer(): (node: TransformNode) => Matrix {
+  const fresh = new Set<Node>();
+  const placed = (node: TransformNode): Matrix => {
+    if (!fresh.has(node)) {
+      if (node.parent) placed(node.parent as TransformNode);
+      node.computeWorldMatrix(true);
+      fresh.add(node);
+    }
+    return node.getWorldMatrix();
+  };
+  return placed;
+}
+
 export class ObjectView {
   readonly box: Box;
   readonly meshes: readonly AbstractMesh[];
@@ -228,6 +245,7 @@ export class ObjectView {
   /** Its humanoid bones, if it has them. */
   private readonly rig: HumanoidRig | null;
   private readonly modelRods: ModelRods | null;
+  private hipsRest: Vector3 | null = null;
   private humanPosed = false;
   private readonly faces: ReadonlyMap<string, readonly FaceTarget[]>;
   /** The shape sets its faces are in. */
@@ -318,7 +336,7 @@ export class ObjectView {
     }
     this.rests = rests;
     this.clipsByName = clips;
-    this.rig = joints?.has('hips' as JointName) ? new HumanoidRig(root, joints) : null;
+    this.rig = joints?.has(HIPS) ? new HumanoidRig(root, joints) : null;
     this.faces = faces;
     this.faceManagers = new Set(
       faces.size === 0
@@ -342,23 +360,78 @@ export class ObjectView {
     return this.root.isEnabled();
   }
 
+  /** How its hips are, next to where standing has them. Null for anything but a person. */
+  hipsOff(): HipsOff | null {
+    const node = this.jointNodes.get(HIPS);
+    const rods = this.modelRods;
+    const from = node && rods?.toJoint.get(HIPS);
+    if (!from) return null;
+    const placed = placer();
+    const now = from.multiply(placed(node));
+    const root = this.root.getWorldMatrix();
+    this.hipsRest ??= rods!.placeOf(HIPS);
+    const at = Vector3.TransformCoordinates(this.hipsRest, now);
+    const by = at.subtract(Vector3.TransformCoordinates(this.hipsRest, root));
+    // Which way is up, for the hips and for the whole model, and how tall 1 m of it is now.
+    const [up, own] = [root, now].map((m) => Vector3.TransformNormal(Vector3.UpReadOnly, m));
+    const size = up!.length();
+    const tall = this.hipsRest.y * size;
+    const rise = Vector3.Dot(by, up!) / size;
+    const lean = Math.acos(
+      Math.max(-1, Math.min(1, Vector3.Dot(own!, up!) / (own!.length() * size))),
+    );
+    return {
+      along: tall > 0 ? Math.sqrt(Math.max(0, by.lengthSquared() - rise * rise)) / tall : 0,
+      lean: lean / (2 * Math.PI),
+      tall,
+      within: () => {
+        // The most it's stretched, any one way: somebody made only taller has longer legs.
+        const grown = Math.max(
+          ...[Vector3.Right(), Vector3.Up(), Vector3.Forward()].map((axis) =>
+            Vector3.TransformNormal(axis, root).length(),
+          ),
+        );
+        const far = [...rods!.reaches()].map(([joint, reach]) => {
+          const top = joint === null ? this.root : this.jointNodes.get(joint)!;
+          return Vector3.Distance(at, placed(top).getTranslation()) + reach * grown;
+        });
+        return { middle: at, radius: Math.max(...far) };
+      },
+    };
+  }
+
+  /**
+   * A box round all that each joint carries, where it is in the scene now, the hips' first. Each is
+   * worked out as it's asked for. The very first reads the model's points: about 5 ms.
+   */
+  *jointBoxes(): Generator<TurnedBox> {
+    const placed = placer();
+    for (const [joint, { min, max }] of this.modelRods?.boxes() ?? []) {
+      const now =
+        joint === null
+          ? placed(this.root)
+          : this.modelRods!.toJoint.get(joint)!.multiply(placed(this.jointNodes.get(joint)!));
+      const turned = (x: number, y: number, z: number) =>
+        vec(Vector3.TransformNormalFromFloatsToRef(x, y, z, now, new Vector3()));
+      const middle = Vector3.TransformCoordinatesFromFloatsToRef(
+        (min.x + max.x) / 2,
+        (min.y + max.y) / 2,
+        (min.z + max.z) / 2,
+        now,
+        new Vector3(),
+      );
+      const [x, y, z] = [(max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2];
+      yield { middle: vec(middle), halves: [turned(x, 0, 0), turned(0, y, 0), turned(0, 0, z)] };
+    }
+  }
+
   /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */
   rods(): Rod[] {
-    const fresh = new Set<Node>();
-    const refreshed = (node: TransformNode) => {
-      const chain: TransformNode[] = [];
-      for (let n: Node | null = node; n && !fresh.has(n); n = n.parent)
-        chain.unshift(n as TransformNode);
-      for (const n of chain) {
-        n.computeWorldMatrix(true);
-        fresh.add(n);
-      }
-      return node.getWorldMatrix();
-    };
+    const placed = placer();
     return (this.modelRods?.rods() ?? []).map((rod) => {
       const { joint } = rod;
       const node = joint === null ? this.root : this.jointNodes.get(joint)!;
-      const now = refreshed(node);
+      const now = placed(node);
       const moved = joint === null ? now : this.modelRods!.toJoint.get(joint)!.multiply(now);
       const place = (p: Vec3) => {
         const to = new Vector3();
