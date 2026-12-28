@@ -401,6 +401,20 @@ describe('words with a variable in them (section 6.5)', () => {
     expect(proposed(gap, say('You took {guesses} guesses.'))).toMatch(words);
   });
 
+  it('refuses a sentence stitched from pieces of theirs (S1’s review)', () => {
+    const plan = (words: string) => {
+      const { runner, run } = setUp();
+      runner.begin('make a guessing game where the wizard says something when you win', {});
+      return run('propose_plan', { steps: [make('e', 'Text', ''), say(words)] });
+    };
+    for (const words of ['you {e}h{e}a{e}t{e}e {e}game{e}s', 'wizard {e}win {e}you'])
+      expect(plan(words), words).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(/step 2: Words in the film come from the script/) as string,
+      });
+    expect(plan('you win')).toMatchObject({ ok: true });
+  });
+
   it('holds a variable’s words to the same, wherever they come in', () => {
     const theirs = /step 2: These words must come from the script/;
     expect(proposed(gap, make('cheer', 'Text', 'Yes please'))).toBeNull();

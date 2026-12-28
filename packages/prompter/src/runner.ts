@@ -85,6 +85,7 @@ import {
   type OwnMove,
   type PlanCode,
 } from './own-moves.ts';
+import { theirOwn } from './own-words.ts';
 import { stageAfter, stepMoves } from './plan-stage.ts';
 import {
   checkPlan,
@@ -107,9 +108,7 @@ import { heldBy } from './repeats.ts';
 import { asks, isDecision } from './decisions.ts';
 import {
   bracedName,
-  canBeSaid,
   isVariableType,
-  piecesOf,
   readableIn,
   readVariable,
   variableType,
@@ -287,7 +286,6 @@ function nextBeside(steps: readonly PlanStep[], number: number): PlanStep | unde
   const after = number + (steps[number - 1]?.holds ?? 0);
   return held[after] === held[number - 1] ? steps[after] : undefined;
 }
-const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -741,19 +739,18 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       ...(type ? { code: this.#code(program, type, onFrame !== undefined) } : {}),
       words: {
         forFrame: onFrame !== undefined,
-        learners: (words) => this.#learners(words, theirs),
+        learners: this.#learners(theirs),
       },
       interactive: isInteractive(production),
     };
   }
 
-  /** Whether words are the learner's own (section 6.5), with the steps they've written too. */
-  #learners(words: string, theirs: readonly PlanStep[] = []): boolean {
-    const own = [
+  /** Everything the learner has written (section 6.5), with the steps they've written too. */
+  #learners(theirs: readonly PlanStep[] = []): string[] {
+    return [
       ...this.#learnerWords,
       ...theirs.flatMap((s) => [s.words, ...s.details.map((d) => d.value)]),
     ];
-    return words.trim() !== '' && own.some((w) => squash(w).includes(squash(words)));
   }
 
   /** The code a plan is checked against (section 6.9). */
@@ -1427,12 +1424,9 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         'not_in_script',
         'In a frame, words in the film are a script line: give its exact words and its id in line.',
       );
-    // Between the variables looked up in them, every piece is the learner's (section 6.13).
+    // By the plan check's own rule, for the names looked up in them too (section 6.13).
     const names = readableIn(scene.type, scene.given);
-    const theirs = piecesOf(words, (n) => canBeSaid(names.get(n)?.type)).every(
-      (p) => 'name' in p || !/[\p{L}\p{N}]/u.test(p.words) || this.#learners(p.words),
-    );
-    return theirs && words.trim() !== ''
+    return theirOwn(words, (name) => names.get(name)?.type, this.#learners())
       ? null
       : fail(
           'not_in_script',
