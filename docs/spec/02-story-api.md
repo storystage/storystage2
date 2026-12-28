@@ -50,6 +50,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 | `Flyer` | `JointedModel` | `SFlyer` | flyer |
 | `Swimmer` | `JointedModel` | `SSwimmer` | swimmer |
 | `Slitherer` | `JointedModel` | `SSlitherer` | slitherer |
+| `Track` | — | — | track |
 <!-- /catalog:classes -->
 
 1. **Names** are Alice's without the `S`, as in WP0.8's `STORY_CLASSES`. `MovableTurnable` and the others keep their Java names here. They never reach the screen: the words are in the last column.
@@ -61,6 +62,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 7. **Props and transports** extend `JointedModel` as they do in Alice. They have no joint set of their own, but their moving parts (a propeller, an axle) are the model's own joints (`17-backstage.md`, 2a rule 6).
 8. **A learner's own class** extends a concrete class and has all of its blocks (`01-ast.md`).
 9. **`Light` is StoryStage's own** (`21-stage-effects.md`, section 5): a light the learner places. It moves, turns and rides on things, and its three values are its own blocks. It isn't a `Model`, as it's never seen: it has no size, paint or opacity, says nothing and makes no effect.
+10. **`Track` is StoryStage's own, and extends nothing** (`24-tracks.md`): a line in the scene that things go along. It isn't a `Thing`, so no block or question runs on one, and only `goAlong` takes one. It needs no list of what it can't do, as a marker does (section 2a). Each is a field of its scene, of type `Track`.
 
 ### Directions
 
@@ -223,6 +225,7 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 | `JointChain` | neck, tail | StoryStage |
 | `Way` | usual, briskly, slowly, sneaking, crawling, backwards, sidewaysLeft, sidewaysRight | StoryStage |
 | `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
+| `TrackDirection` | forwards, backwards | StoryStage |
 | `ParticleEffect` | smoke, sparkles, snow, embers, splash, bubbles | StoryStage |
 | `Weather` | clear, rain, snow, embers, sparkles, bubbles | StoryStage |
 | `ColorLook` | natural, blackAndWhite, sepia, night, warm, cool | StoryStage |
@@ -267,6 +270,10 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `blur` | `Number` | `0.5` | portion | how blurry the rest is |
+| `speed` | `Number` | its own walk, or 2 metres a second for anything that has none | positive | how fast |
+| `trackDirection` | `TrackDirection` | `forwards` | — | which way |
+| `laps` | `Number` | `1` | positive | how many times round |
+| `faceAlong` | `Boolean` | `true` | — | face along the track |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -386,6 +393,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `needs:ask` |
+| `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `needs:goAlong` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
@@ -448,7 +456,12 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
    - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
-3. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
+3. **`goAlong` (`24-tracks.md`, section 3) isn't built yet:** the stage's part is S3's. Until then no editor offers it, and a film that has one stops there (`isBuilt`).
+   - **`speed` or `duration`, never both** (`notWith` in `DETAILS`, `clashOf`). The menus stop offering one once the other is there, and the program check refuses a film that has both.
+   - **Two details left out mean something else on this block** (`leftOut`): with no `duration`, the time is worked out from the speed; with no `animationStyle`, the speed is steady.
+   - **Laps on an open track** are for the check that can see the scene's set-up, as a program doesn't know whether a track is looped.
+   - **`trackDirection`,** not `direction`, as details share one list for every block.
+4. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
 
 ## 8. Dropped from Alice
 
@@ -492,6 +505,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
 | `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`, `getChoiceFromUser` |
+| `goAlong` | Go along one of the scene’s tracks (spec 24, section 3) | `goAlong` |
 <!-- /catalog:stage -->
 
 ## 9a. The program check
@@ -550,6 +564,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `MovableTurnable.moveAndOrientTo` | — | Move Component To |
 | `MovableTurnable.place` | — | Set Actor Location, from the target’s bounds |
 | `MovableTurnable.setVehicle` | — | Attach Actor To Actor |
+| `MovableTurnable.goAlong` | — | Spline component, and Set Actor Transform at a distance along it |
 | `Scene.getAtmosphereColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.setAtmosphereColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.getFromAboveLightColor` | — | Sky Atmosphere and Directional Light settings |

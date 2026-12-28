@@ -14,7 +14,7 @@ import {
   isEnumName,
   isKindOf,
 } from '../catalog/catalog.ts';
-import { DETAILS } from '../catalog/details.ts';
+import { clashOf, DETAILS } from '../catalog/details.ts';
 import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
@@ -711,7 +711,7 @@ export function detailsToAdd(
   }
   const given = 'details' in found ? Object.keys(found.details) : [];
   return offered
-    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript)
+    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript && !clashOf(d, given))
     .map((name) => ({ name, words: word(`detail.${name}`) }));
 }
 
