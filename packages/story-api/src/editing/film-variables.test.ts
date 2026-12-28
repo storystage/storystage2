@@ -272,6 +272,18 @@ describe('a score the viewer sees (spec 22, section 2.1)', () => {
     );
   });
 
+  it('can have a name whose own words are too long to show, which says why', () => {
+    // A name has room for 60 letters, and the viewer's line for 30, so whoever fills the words in
+    // from the name asks `shownProblem` before showing them.
+    const { program, id } = withCoins();
+    const name = 'coinsThePirateHasFoundInTheCave';
+    expect(filmVariableNameProblem(program, name)).toBeNull();
+    const words = viewerWords(name);
+    expect(words).toBe('Coins the pirate has found in the cave');
+    expect(shownProblem(words)).toBe('long');
+    expect(showVariable(program, id, words)).toBeNull();
+  });
+
   it('is never an object, a list, or one of a class’s own', () => {
     const { program } = withCoins();
     expect(canShow(program, ID.cat)).toBe(false);
