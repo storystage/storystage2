@@ -136,6 +136,19 @@ switch ($How) {
     Install-Msi $old; Install-Msi $new4 $chosen; Show-State 'Named'; Assert-School 0.1.4 $chosen
     Install-Msi $new5 $usual; Show-State 'Named again'; Assert-School 0.1.5 $usual
   }
+  'shared, the same .msi again' {
+    # Updated by hand while they shared, then the person's own copy removed: what puts it right, with
+    # no newer .msi to install? Installing the same one again is only reported (D's question).
+    Install-Msi $old; Install-Msi $new4; Show-State 'Updated, still shared'
+    if ((Get-Apps) -ne $own) { throw 'It should have stayed' }
+    Remove-Own; Show-State 'Their own copy removed'
+    Install-Msi $new4; Show-State 'The same .msi again'
+    $code = (Start-Process msiexec -ArgumentList "/x `"$new4`" /qn /norestart" -Wait -PassThru).ExitCode
+    if ($code) { throw "Removing said $code" }
+    Show-State 'The .msi removed'
+    Install-Msi $new4; Show-State 'The .msi put on again'; Assert-School 0.1.4 $usual
+    break
+  }
   # Computers where a public .msi already shares the person's own folder.
   { $_ -like 'shared*' } {
     Install-Msi $old; Show-State 'Shared'
