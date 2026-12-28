@@ -1410,7 +1410,7 @@
       "type": "Number",
       "default": 0,
       "range": "positiveOrZero",
-      "words": "start at"
+      "words": "play from"
     },
     {
       "name": "playTo",
@@ -1418,7 +1418,7 @@
       "default": null,
       "defaultMeans": "the sound’s end",
       "range": "positive",
-      "words": "stop at"
+      "words": "play to"
     },
     {
       "name": "setOfVisuals",

@@ -41,6 +41,6 @@
   "missingJoints.note.one": "{name} has no joint called {joints}, so that part of its pose isn’t shown",
   "missingJoints.note.other": "{name} has no joints called {joints}, so those parts of its pose aren’t shown",
   "silentSound.note": "A sound played here isn’t in this film, so it’s silent",
-  "emptySound.note": "A sound here has nothing to play. Check where it starts and stops.",
+  "emptySound.note": "A sound here has nothing to play. Check its “play from” and “play to”.",
   "scriptWords.step": "Use the script’s words for line {number}"
 }

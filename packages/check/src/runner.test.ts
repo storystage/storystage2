@@ -330,7 +330,7 @@ describe('the automatic check (WP11 done-when)', () => {
         id: 'emptySound:sound1n',
         kind: 'missing',
         outcome: 'note',
-        words: 'A sound here has nothing to play. Check where it starts and stops.',
+        words: 'A sound here has nothing to play. Check its “play from” and “play to”.',
         node: 'sound1n',
       },
     ]);

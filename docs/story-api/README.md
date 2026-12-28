@@ -150,8 +150,8 @@ A whole number fits where a number is wanted, a colour or a model's original col
 | `volume` | `Number` | `1` | portion | how loud |
 | `fadeIn` | `Number` | `0` | positiveOrZero | fade in for |
 | `fadeOut` | `Number` | `0` | positiveOrZero | fade out for |
-| `playFrom` | `Number` | `0` | positiveOrZero | start at |
-| `playTo` | `Number` | the sound’s end | positive | stop at |
+| `playFrom` | `Number` | `0` | positiveOrZero | play from |
+| `playTo` | `Number` | the sound’s end | positive | play to |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /reference:details -->
