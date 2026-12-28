@@ -1,7 +1,7 @@
 # 24 Tracks
 
 - **Covers:** 27.3, tracks for trains, rides and cameras. It gives the detail of [spec 22](22-games-and-rides.md), section 4
-- **Status:** draft design, 28 Dec 2026, not built. S3 leads, with S4, S5, S6 and S2
+- **Status:** design agreed with S1, 28 Dec 2026, not built. S3 leads, with S4, S5, S6 and S2
 - **Relies on:** decisions [0098](../decisions/0098-games-and-rides.md) and [0105](../decisions/0105-release-plan-of-27-december.md), and markers in blocks (7.21), which it copies where it can
 
 ## 1. What a learner does
@@ -44,7 +44,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 
 ### Getting to the track (the open point in spec 22)
 
-**It travels there first.** S1 leans the same way.
+**It travels there first** (agreed with S1, 28 Dec).
 
 - **If it's already on the track,** within 10 cm, it carries on from where it is. So two blocks of half a lap make a whole one, and a "go along" inside a loop has no jolt between laps.
 - **If it isn't,** it goes to the start in a smooth curve, at the same speed, and arrives facing along the track. Going backwards, it goes to the end instead.
@@ -142,10 +142,11 @@ S3's part is 11 hours. The estimate of 8 given to S1 earlier the same day left o
 
 ## 10. Left for later
 
-Linked carriages, stations, banked bends, speeding up downhill, points that choose the route, and snapping to the ends of Alice's track pieces (spec 22, section 4).
+Stopping a train part-way, such as by a press, linked carriages, stations, banked bends, speeding up downhill, points that choose the route, and snapping to the ends of Alice's track pieces (spec 22, section 4).
 
-## 11. To settle
+## 11. Settled by S1, 28 Dec 2026
 
-1. **How steep:** 45 degrees is S3's choice, to be tried with a rollercoaster (S4).
-2. **The starting speed for things,** 2 m a second. Spec 22 asks for a gentle one, because of cameras on board.
-3. **Whether anybody can stop a train,** such as by a press. Nothing stops a block part-way today, so a level crossing game would use short blocks. S2 and S6 to say if games need more.
+1. **It travels to the start first** (section 3).
+2. **45 degrees is the steepest in the studio,** to be tried with a rollercoaster. The file check allows 60 (S4).
+3. **Things go at 2 m a second** unless told otherwise. A camera on a fast track can make some people feel sick, so the teacher guide says to keep it slow (D).
+4. **Nothing stops a train part-way** in this release. A level crossing game can use short blocks.
