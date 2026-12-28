@@ -9,8 +9,16 @@ const decks = readdirSync(SLIDES).filter((f) => f.endsWith('.md') && f !== 'READ
 
 describe('the teacher pack’s slides', () => {
   it('has a deck for each of the nine use cases', () => {
-    const cases = decks.map((f) => parseDeck(readFileSync(join(SLIDES, f), 'utf8'), f).useCase);
+    const cases = decks
+      .map((f) => parseDeck(readFileSync(join(SLIDES, f), 'utf8'), f))
+      .filter((deck) => !deck.label)
+      .map((deck) => deck.useCase);
     expect(cases.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('calls a lesson that isn’t a use case by its own label', () => {
+    const file = '10-mark-the-spot.md';
+    expect(parseDeck(readFileSync(join(SLIDES, file), 'utf8'), file).label).toBe('Extra lesson');
   });
 
   it.each(decks)('%s reads, and its pictures are there', (file) => {
