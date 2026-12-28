@@ -95,6 +95,11 @@ const blocks = (origin: 'alice' | 'storystage') => (c: Catalog) =>
       ]),
   );
 
+const eventDetails = (e: Catalog['events'][number]) =>
+  e.details
+    .map((d) => (e.defaults?.[d] ? `${code(d)} (${code(e.defaults[d])})` : code(d)))
+    .join(', ') || '—';
+
 const events = (c: Catalog) =>
   table(
     ['Event', 'Needs', 'Gives the handler', 'Details', 'Words'],
@@ -102,7 +107,7 @@ const events = (c: Catalog) =>
       code(e.name),
       signature(e.needs),
       signature(e.gives),
-      codes(e.details),
+      eventDetails(e),
       e.words,
     ]),
   );

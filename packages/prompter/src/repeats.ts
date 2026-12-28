@@ -17,7 +17,6 @@ import {
   isDecision,
   nextPart,
   partsFrom,
-  stepsNamed,
 } from './decisions.ts';
 import type { PlanStep } from './plans.ts';
 
@@ -48,7 +47,7 @@ export function holderWords(holder: PlanStep) {
   const name = holder.kind === 'if' ? '“If”' : '“Otherwise”';
   const first = `The first step inside an ${name} can’t happen at the same time as the step before it`;
   return {
-    cantHold: `An ${name} can only hold steps that are blocks.`,
+    cantHold: `This step doesn’t use a block, so it can’t go inside an ${name}.`,
     gone: `The ${name} had no steps left, so it’s gone too.`,
     cantRepeat: `A step inside an ${name} can’t repeat on its own as well.`,
     cantBeFirst: `${first}.`,
@@ -76,7 +75,7 @@ export interface StepsEdit {
 }
 
 /** A step that can go inside a repeat, an `if` or an `otherwise`: a block step. */
-export const holdable = (step: PlanStep): boolean => step.kind === 'do';
+export const holdable = (step: PlanStep): boolean => step.kind === 'do' || step.kind === 'set';
 
 /** A step Steps inside can take in as it is: a block step that doesn't repeat on its own. */
 const fitsInside = (step: PlanStep): boolean => holdable(step) && step.repeat <= 1;
@@ -297,7 +296,7 @@ export function deleteStep(steps: readonly PlanStep[], index: number): StepsEdit
     }
     return freeFirst(
       steps.filter((_, i) => i !== index),
-      `Step ${index + 1} deleted. ${stepsNamed(index + 1, own)} will always happen.`,
+      `Step ${index + 1} deleted. The ${step.holds > 1 ? 'steps' : 'step'} inside it will always happen.`,
     );
   }
   const holder = step.kind === 'repeat' ? null : heldBy(steps)[index]!;

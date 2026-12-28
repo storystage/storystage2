@@ -9,6 +9,8 @@ import {
 } from './decisions.ts';
 import { checkPlan, type PlanStep, type PlanWorld } from './plans.ts';
 import {
+  addRepeat,
+  canRepeat,
   deleteStep,
   heldBy,
   moveStep,
@@ -132,16 +134,17 @@ describe('the plan check on decisions', () => {
   });
 
   it('wants an otherwise straight after an if, and nothing after a plain one', () => {
-    const stray = expect.stringMatching(/only goes straight after the steps inside an “If”/);
+    const stray = expect.stringMatching(/can only go straight after the steps inside an “If”/);
     expect(first(otherwise(1), block('a'))).toEqual({ step: 1, message: stray });
     expect(first(iff(1), block('a'), block('b'), otherwise(1), block('c'))).toEqual({
       step: 4,
       message: stray,
     });
-    expect(first(iff(1), block('a'), otherwise(1), block('b'), otherwise(1), block('c'))).toEqual({
-      step: 5,
-      message: stray,
-    });
+    // Said once, on the one that has to be last.
+    for (const next of [otherwise(1), elseIf(1)])
+      expect(problems(iff(1), block('a'), otherwise(1), block('b'), next, block('c'))).toEqual([
+        { step: 3, message: 'An “Otherwise” that asks no question has to come last.' },
+      ]);
   });
 
   it('wants steps inside, and only blocks', () => {
@@ -151,7 +154,7 @@ describe('the plan check on decisions', () => {
     );
     expect(first(iff(1), { ...when, action: 'keyPress' })).toEqual({
       step: 2,
-      message: 'An “If” can only hold steps that are blocks.',
+      message: 'This step doesn’t use a block, so it can’t go inside an “If”.',
     });
   });
 
@@ -203,11 +206,11 @@ describe('the plan check on decisions', () => {
     [{ actor: 'fox' }, 'There’s no fox in this scene yet. Add one first, or change who does this.'],
     [{ target: 'fox' }, 'There’s no fox in this scene.'],
     [{ target: '' }, 'This question needs a value for the other one.'],
-    [{ action: 'isHappy' }, 'The penguin has no isHappy question.'],
-    [{ action: 'walkTo' }, 'The penguin has no walkTo question.'],
+    [{ action: 'isHappy' }, 'isHappy isn’t a question you can ask about the penguin.'],
+    [{ action: 'walkTo' }, 'walkTo isn’t a question you can ask about the penguin.'],
     [
       { action: 'getDistanceTo' },
-      'The answer to getDistanceTo isn’t yes or no, so a step can’t ask it yet.',
+      'getDistanceTo doesn’t answer yes or no. Say how to compare it, such as equal or less, and what with.',
     ],
     [
       { details: [{ name: 'is', value: 'maybe' }] },
@@ -230,7 +233,7 @@ describe('the plan check on decisions', () => {
     expect(first(iff(1), block('a'), otherwise(1, { details: [no] }), block('b'))).toEqual({
       step: 3,
       message:
-        'A plain “Otherwise” asks nothing. To ask a question, say who it’s about and what it asks.',
+        'An “Otherwise” like this asks nothing. To ask a question, say who it’s about and what to ask.',
     });
   });
 
@@ -238,6 +241,17 @@ describe('the plan check on decisions', () => {
     expect(
       first(iff(1, { action: 'getBooleanFromUser', target: '' }), block('a'))?.message,
     ).toMatch(/ask the viewer a question/);
+  });
+});
+
+describe('Repeat… beside a decision', () => {
+  it('is offered for a step after a chain, not for one inside', () => {
+    expect(canRepeat(gate())).toBe(true);
+    expect(show(addRepeat(gate()).steps)).toBe('x I2 a b E1 c O1 d R1 y');
+    expect(checkPlan(addRepeat(gate()).steps!, world)).toEqual([]);
+    expect(canRepeat(gate().slice(0, -1))).toBe(false);
+    expect(addRepeat(gate().slice(0, -1)).steps).toBeNull();
+    expect(canRepeat([iff(1), block('a')])).toBe(false);
   });
 });
 
@@ -260,7 +274,7 @@ describe('moving a decision or a step inside one', () => {
     // Nothing but a block can go there.
     expect(moveStep([...gate(), when], 9, 4)).toEqual({
       steps: null,
-      words: 'An “If” can only hold steps that are blocks.',
+      words: 'This step doesn’t use a block, so it can’t go inside an “If”.',
     });
   });
 
@@ -309,7 +323,12 @@ describe('deleting a decision (D’s words)', () => {
     const steps = [block('x'), iff(2), block('a'), block('b')];
     expect(askBeforeDelete(steps, 1)).toBeNull();
     expect(show(deleteStep(steps, 1).steps)).toBe('x a b');
-    expect(deleteStep(steps, 1).words).toBe('Step 2 deleted. Steps 3 and 4 will always happen.');
+    expect(deleteStep([iff(1), block('a')], 0).words).toBe(
+      'Step 1 deleted. The step inside it will always happen.',
+    );
+    expect(deleteStep(steps, 1).words).toBe(
+      'Step 2 deleted. The steps inside it will always happen.',
+    );
   });
 
   it('asks before an if with an otherwise, keeps its steps and takes the rest', () => {
