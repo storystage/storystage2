@@ -73,8 +73,8 @@ export function onlyVolumesChanged(a: Production, b: Production): boolean {
 const HEARD = ['music', 'musicStop', 'background', 'backgroundStop'] as const;
 
 /**
- * Only scenes' music, background sounds and stops or the film's sounds are different, so Rehearse stops saying the music
- * changed, not the code.
+ * Only scenes' music, background sounds and stops or the film's sounds are different, so Rehearse
+ * stops saying the music changed, not the code.
  */
 export function onlyMusicChanged(a: Production, b: Production): boolean {
   return (
