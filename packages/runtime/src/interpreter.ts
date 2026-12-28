@@ -69,6 +69,8 @@ export interface InterpreterOptions {
   readonly variables?: Readonly<Record<string, FilmValue>>;
   /** One of the film's variables has been set, now. */
   readonly onVariable?: (variable: NodeId, value: FilmValue) => void;
+  /** One of the scene's variables that the viewer sees has started, or been set, now. */
+  readonly onShown?: (variable: NodeId, value: FilmValue) => void;
   /** Called as each block (a call statement) starts, at the scene time it starts. */
   readonly onBlock?: (node: NodeId, at: Micros) => void;
   /** Whether somebody can answer a question now. Without it, nobody ever can. */
@@ -174,6 +176,7 @@ export class Interpreter {
   /** What each of the film's own variables holds, by its id. */
   private readonly film: Map<string, FilmValue>;
   private readonly onVariable: InterpreterOptions['onVariable'];
+  private readonly onShown: InterpreterOptions['onShown'];
   /** Fields with a value of their own, by object and field. */
   private readonly fields = new Map<string, Value>();
   private seq = 0;
@@ -198,6 +201,7 @@ export class Interpreter {
     this.sounds = options.sounds;
     this.film = new Map(Object.entries(filmValues(program, options.variables)));
     this.onVariable = options.onVariable;
+    this.onShown = options.onShown;
   }
 
   /** The scene's value: the object its methods and listeners run on. */
@@ -210,6 +214,23 @@ export class Interpreter {
     const parent = this.typeHolding(id);
     const method = this.declaration(id, 'method');
     yield* this.callMethod(method, this.sceneObject(parent), {}, new Frame(null, 0), id);
+  }
+
+  /**
+   * Works out the start value of each variable the viewer sees, of the scene whose method `entry` is. Any other is
+   * worked out when something first reads it. It's done in every kind of run, so that the export
+   * and the check play what the viewer saw (spec 22, section 2.1).
+   */
+  *startShown(entry: NodeId): Task<void> {
+    const type = this.typeHolding(entry);
+    for (const field of this.declaration(type, 'type').fields)
+      if (field.shown !== undefined && field.initial !== null)
+        this.show(field.id, yield* this.field(this.sceneObject(type), field, field.id));
+  }
+
+  /** The program check allows only what a film variable can hold. */
+  private show(variable: NodeId, value: Value): void {
+    if (isFilmValue(value)) this.onShown?.(variable, value);
   }
 
   /** Runs a listener's handler, with the values the event gives it by parameter name. */
@@ -410,6 +431,8 @@ export class Interpreter {
         const object = yield* this.value(target.target, frame);
         if (!isObjectValue(object)) throw bad(node, 'Only an object has fields.');
         this.fields.set(`${object.id}/${target.field}`, value);
+        if (object.id === SCENE && this.declaration(target.field, 'field').shown !== undefined)
+          this.show(target.field, value);
         return;
       }
       case 'filmRef':

@@ -25,6 +25,7 @@ import {
   fastForward,
   measure,
   type AskedQuestion,
+  type ShownVariable,
   type PlaybackEvent,
   type PlaybackOptions,
   type RuntimeWorker,
@@ -181,6 +182,8 @@ export interface ScreeningState {
    * paused or moved while it asks keeps or drops the question with its picture.
    */
   readonly question: AskedQuestion | null;
+  /** The variables on the screen now, at most as many as the maker chose to show (spec 22, 2.1). */
+  readonly shown: readonly ShownVariable[];
   readonly error: RoughCutError | null;
   /** The captions showing now, earliest first; a thought with where its own words start. */
   readonly captions: readonly CaptionText[];
@@ -229,6 +232,7 @@ export class ScreeningPlayer {
     waiting: false,
     changed: false,
     question: null,
+    shown: [],
     error: null,
     captions: [],
   };
@@ -399,7 +403,13 @@ export class ScreeningPlayer {
       // A question there may hold the picture a moment before.
       const at = this.held() ?? t;
       this.clock.setTime(at);
-      this.set({ time: at, error: null, ...this.liveState(at), captions: this.captionsAt(at) });
+      this.set({
+        time: at,
+        error: null,
+        shown: playback.shown(),
+        ...this.liveState(at),
+        captions: this.captionsAt(at),
+      });
       if (this.state.playing) this.run();
     })().finally(() => this.options.hold?.(false));
     await this.busy;
@@ -565,6 +575,10 @@ export class ScreeningPlayer {
 
   private heard(e: PlaybackEvent): void {
     if (this.live) this.follow(this.live, e);
+    if (e.kind === 'shown') {
+      this.set({ shown: e.shown });
+      return;
+    }
     if (e.kind === 'question') {
       this.set({ question: e.question });
       if (e.question) {

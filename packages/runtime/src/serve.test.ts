@@ -1446,3 +1446,72 @@ describe('the film’s own variables (section 3.1)', () => {
     expect(of_(w.heard, 'error')[0]?.error.code).toBe('bad_value');
   });
 });
+
+describe('the scene’s variables that the viewer sees (spec 22, section 2.1)', () => {
+  const [POINTS, HIDDEN] = [nodeId('pointsv'), nodeId('hiddenv')];
+  const read = (field: NodeId): Expression => ({
+    id: id(),
+    kind: 'fieldRef',
+    target: self(),
+    field,
+  });
+  const add = (field: NodeId): Statement => ({
+    id: id(),
+    kind: 'assign',
+    target: read(field),
+    value: { id: id(), kind: 'arithmetic', op: 'add', left: read(field), right: num(1) },
+  });
+  const run = async (body: readonly Statement[], points: Expression = num(2)) => {
+    const p = program(body);
+    const field = (name: NodeId, initial: Expression, shown?: string): FieldDecl => ({
+      id: name,
+      kind: 'field',
+      name,
+      type: { kind: 'story', name: 'Number' },
+      initial,
+      ...(shown === undefined ? {} : { shown }),
+    });
+    const fields = [field(HIDDEN, num(0)), field(POINTS, points, 'Points')];
+    const types = p.types.map((t) =>
+      t.methods.some((m) => m.id === MAIN) ? { ...t, fields: [...t.fields, ...fields] } : t,
+    );
+    const w = worker();
+    await w.settle();
+    await w.send(load({ ...p, types }));
+    await w.send({ type: 'start', mode: FIXED });
+    return w;
+  };
+
+  it('start with the scene, though nothing reads them, and tell each change once a moment', async () => {
+    const thousand: Statement = {
+      id: id(),
+      kind: 'count',
+      times: { id: id(), kind: 'wholeNumber', value: 1000 },
+      body: [add(POINTS), add(HIDDEN)],
+    };
+    const w = await run([say(of(CAT), text('Hello.'), 0.5), thousand, say(of(CAT), text('Bye.'))]);
+    await w.send({ type: 'advance', until: micros(0.4) });
+    await w.send({ type: 'advance', until: micros(1) });
+    expect(of_(w.heard, 'shown').map((m) => m.changes)).toEqual([
+      [{ variable: POINTS, value: 2, at: 0 }],
+      [{ variable: POINTS, value: 1002, at: micros(0.5) }],
+    ]);
+    const types = w.heard.map((m) => m.type);
+    expect(types.indexOf('shown')).toBeLessThan(types.indexOf('commands'));
+    expect(of_(w.heard, 'variables')).toEqual([]);
+  });
+
+  it('stop the scene as it starts if their start value can’t be worked out', async () => {
+    const none: Expression = {
+      id: id(),
+      kind: 'arithmetic',
+      op: 'divide',
+      left: num(1),
+      right: num(0),
+    };
+    const w = await run([say(of(CAT), text('Hello.'))], none);
+    await w.send({ type: 'advance', until: micros(0.1) });
+    expect(of_(w.heard, 'error')).toHaveLength(1);
+    expect(said(w.heard)).toEqual([]);
+  });
+});

@@ -28,7 +28,7 @@ import type { ChanceSeed } from './chance.ts';
 import type { Answer, Question } from './questions.ts';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 7;
+export const RUNTIME_PROTOCOL = 8;
 
 export type RunMode =
   /**
@@ -152,6 +152,13 @@ export type FromRuntime =
    * ahead of the picture, so the page takes the values as they were when the scene ended there.
    */
   | { readonly type: 'variables'; readonly changes: readonly VariableChange[] }
+  /**
+   * The scene's own variables shown to the viewer (spec 22, section 2.1) that have changed, as
+   * `variables` gives the film's, and sent with them. Each starts with its value as the scene does,
+   * at 0. The page holds one until its clock gets there, or a score would change before the coin is
+   * picked up. Protocol 8.
+   */
+  | { readonly type: 'shown'; readonly changes: readonly VariableChange[] }
   | { readonly type: 'error'; readonly error: RuntimeError }
   /**
    * The entry method has finished, or waits for good for an answer nobody can give, with all it
@@ -242,6 +249,7 @@ const FROM_TYPES = new Set<string>([
   'highlight',
   'ran',
   'variables',
+  'shown',
   'error',
   'finished',
   'stopped',

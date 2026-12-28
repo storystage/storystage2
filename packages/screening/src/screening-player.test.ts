@@ -936,6 +936,46 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     return s;
   }
 
+  it('gives the variables on the screen, and has them right after a jump', async () => {
+    await settle();
+    const p = asking();
+    const points = {
+      id: nodeId('pointsv'),
+      kind: 'field' as const,
+      name: 'points',
+      type: { kind: 'story' as const, name: 'Number' as const },
+      initial: { id: nodeId('points0'), kind: 'number' as const, value: 0 },
+      shown: 'Points',
+    };
+    const [first, ...rest] = p.program.types;
+    const [method] = first!.methods;
+    const add: Statement = {
+      id: id(),
+      kind: 'assign',
+      target: { ...the(PENGUIN), field: points.id } as Expression,
+      value: { id: id(), kind: 'number', value: 3 },
+    };
+    const type = {
+      ...first!,
+      fields: [...first!.fields, points],
+      methods: [{ ...method!, body: [say(words('one')), add, say(words('two'))] }],
+    };
+    const film = { ...p, program: { ...p.program, types: [type, ...rest] } };
+    const { player, after } = setup(film);
+    const now = () => player.state.shown.map((v) => `${v.words} ${v.value}`);
+    await player.prepare();
+    expect(now()).toEqual([]);
+    await player.play();
+    await after(500);
+    expect(now()).toEqual(['Points 0']);
+    await after(600);
+    expect(now()).toEqual(['Points 3']);
+    await player.seek(micros(0.5));
+    expect(now()).toEqual(['Points 0']);
+    await player.seek(micros(1.5));
+    expect(now()).toEqual(['Points 3']);
+  });
+
   it('holds the film, still playing, and goes on from there with the answer', async () => {
     const { player, shown, after } = await playing();
     await after(500);

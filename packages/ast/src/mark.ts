@@ -56,14 +56,23 @@ export const markAll = (program: Program, except: ReadonlySet<NodeId> = new Set(
     node.ai === 'made' || except.has(node.id) ? node : { ...node, ai: 'made' },
   );
 
-/** The program with no marks: what it does, whoever made it. The same object if it has none. */
-export const withoutMarks = (program: Program): Program =>
+/** The program with `key` off every node that can have the mark: the same object if none has it. */
+const leavingOut = (program: Program, key: 'ai' | 'shown'): Program =>
   mapMarkable(program, (node) => {
-    if (node.ai === undefined) return node;
-    const plain: { -readonly [K in keyof Markable]: Markable[K] } = { ...node };
-    delete plain.ai;
-    return plain as Markable;
+    if ((node as FieldDecl)[key] === undefined) return node;
+    const plain = { ...node } as { -readonly [K in keyof FieldDecl]: FieldDecl[K] };
+    delete plain[key];
+    return plain as AstNode as Markable;
   });
+
+/** The program with no marks: what it does, whoever made it. The same object if it has none. */
+export const withoutMarks = (program: Program): Program => leavingOut(program, 'ai');
+
+/**
+ * The program with none of its variables shown to the viewer, for what looks only at the story:
+ * the score isn't part of its picture (spec 22, section 2.1).
+ */
+export const withoutShown = (program: Program): Program => leavingOut(program, 'shown');
 
 // ---- What counts as a change -----------------------------------------------------------------
 
@@ -122,6 +131,7 @@ function touched(edit: EditOperation): readonly NodeId[] {
     case 'setArgument':
     case 'rename':
     case 'setComment':
+    case 'setShown':
     case 'retype':
     case 'remove':
       return [edit.node];

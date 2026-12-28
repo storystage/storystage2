@@ -154,6 +154,7 @@ const NOT_YET: ScreeningState = {
   waiting: false,
   changed: false,
   question: null,
+  shown: [],
   error: null,
   captions: [],
 };

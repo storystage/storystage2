@@ -1,6 +1,7 @@
 /** The film's own variables from one scene to the next (`docs/spec/18-runtime.md`, section 3.1). */
 import {
   nodeId,
+  withoutShown,
   type Expression,
   type FieldDecl,
   type ListenerDecl,
@@ -252,6 +253,97 @@ describe('film variables', () => {
       .flatMap((c) => c.args[0] as StageCommand[])
       .flatMap((c) => (c.kind === 'say' ? [c.text] : []));
     expect(said).toEqual(['12 coins']);
+  });
+});
+
+/** The variables on the viewer's screen (spec 22, section 2.1). */
+describe('variables shown to the viewer', () => {
+  const POINTS = nodeId('pointsv');
+  /** `p` with the film's coins shown, and points of the first scene's own, which begin at 5. */
+  const showing = (p: Production): Production => {
+    const first = p.scenes[0]!.method;
+    const points = { ...variable(POINTS, 'points', 'Number', num(5)), shown: 'Points' };
+    return {
+      ...p,
+      program: {
+        ...p.program,
+        types: p.program.types.map((t) =>
+          t.methods.some((m) => m.id === first) ? { ...t, fields: [...t.fields, points] } : t,
+        ),
+        variables: p.program.variables!.map((v) => (v.id === COINS ? { ...v, shown: 'Coins' } : v)),
+      },
+    };
+  };
+  const points = (): Expression => ({
+    id: id(),
+    kind: 'fieldRef',
+    target: { id: id(), kind: 'this' },
+    field: POINTS,
+  });
+  const score = (to: number): Statement => ({
+    id: id(),
+    kind: 'assign',
+    target: points(),
+    value: num(to),
+  });
+  /** What the screen says, each time it changes: when, and the words with their values. */
+  async function watch(p: Production, options: Parameters<typeof play>[1] = {}) {
+    const seen: string[] = [];
+    let now = 0;
+    let listening = false;
+    await play(p, {
+      viewer: true,
+      ...options,
+      each: (t, playback) => {
+        now = t;
+        if (listening) return;
+        listening = true;
+        playback.on((e) => {
+          if (e.kind !== 'shown') return;
+          expect(playback.shown()).toBe(e.shown);
+          seen.push(`${now.toFixed(1)} ${e.shown.map((v) => `${v.words} ${v.value}`).join(', ')}`);
+        });
+      },
+    });
+    return seen;
+  }
+  const game = (p: Production) => withFilmKind(showing(p), 'interactive');
+  const story = () =>
+    filmOf(
+      { body: [wait(1), score(6), addCoins(1), wait(1)] },
+      { body: [wait(1), addCoins(2), wait(1)] },
+    );
+
+  it('change as the picture gets there, not as the runtime does: a scene’s go with it', async () => {
+    // At 10 pictures a second, and the runtime 0.1 s ahead.
+    expect(await watch(game(story()), { fps: 10 })).toEqual([
+      '0.1 Coins 0, Points 5',
+      '1.0 Coins 1, Points 6',
+      '2.0 Coins 1',
+      '3.0 Coins 3',
+    ]);
+  });
+
+  it('are never on the screen of a linear film, or with nobody watching', async () => {
+    expect(await watch(withFilmKind(showing(story()), 'linear'))).toEqual([]);
+    expect(await watch(game(story()), { viewer: false })).toEqual([]);
+  });
+
+  it('leave the film as it is in every other way', async () => {
+    const lengths = async (p: Production) =>
+      (await measure({ production: p, stage: new FakeStage(), port: runtime(), seed: 1 })).scenes;
+    const p = game(story());
+    const plain = { ...p, program: withoutShown(p.program) };
+    expect(plain).not.toEqual(p);
+    expect(await lengths(p)).toEqual(await lengths(plain));
+    expect(await lengths(p)).toHaveLength(3);
+  });
+
+  it('go from the screen when play is stopped', async () => {
+    const { playback } = await play(game(story()), { viewer: true, seconds: 0.5 });
+    expect(playback.shown()).toHaveLength(2);
+    await playback.stop();
+    expect(playback.shown()).toEqual([]);
   });
 });
 

@@ -26,7 +26,7 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 
 - **A joint** (`02-story-api.md` section 5) is an object and one of its joints, `{ kind: 'joint', object, joint }`. The Story API's blocks turn, roll and point it, but it doesn't move (decision 0051). `getJoint` makes one from a `JointId` without asking the stage, so a joint the model hasn't got is the stage's `unknown_joint` when a block uses it (the editor says `noSuchJoint` before that). `getJointChain` asks the stage (`jointChain`) and gives the chain's joints from the root out, or an empty list. Both are the runtime's (`runs: 'runtime'`), in `JOINT_LIBRARY`; anything else is a `bad_value` fault at the block, and an answer to another question a `protocol` fault.
 - **A field with `initial: null`** is the scene object of that name, until something is assigned to it. Assigning changes which object the field holds, as in Alice.
-- **A field with a value** is worked out the first time it's read, on each object separately.
+- **A field with a value** is worked out the first time it's read, on each object separately. One of the scene's that the viewer sees (`shown`) is worked out as the scene starts, in every kind of run (section 3.4).
 - **`and` and `or` stop early,** as in Alice.
 - **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
 - **A block nothing runs yet** is a `not_built` fault at that block. None is left today.
@@ -84,6 +84,17 @@ The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're th
 - **An interactive film's chances are new each time it's played from the beginning** in the Screening room (`ScreeningPlayerOptions.newSeed`), today's block included. Such a film is followed live, as one that waits for the viewer is. A jump into it, measuring, Rehearse, the check and exports keep the fixed seed, and so does every linear film.
 
 **Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** control events.
+
+### 3.4 Variables shown to the viewer (WP27.1)
+
+A score on the screen ([spec 22](22-games-and-rides.md) section 2.1; protocol 8).
+
+- **The scene's own come in `shown`,** sent and shaped as `variables` is: each change with the scene time it happened, the last value at any one moment, before the `commands` of the same step. Each one's start value comes at 0. The film's own come in `variables` already.
+- **The page holds each change until its picture gets there** (`Playback`), as the worker runs ahead: otherwise the score would change before the coin is picked up.
+- **`Playback.shown()`** and the `shown` event give the list to draw: `id`, `words` and `value`, the film's variables first and then the scene's, each in the order they were made. `ScreeningState.shown` and `RehearsalState.shown` hold it for the two players. It has every variable shown, so what draws it keeps to four.
+- **The list is empty** in a linear film, in an export or a check, and once play is stopped. At the film's own end, the last values stay with the last picture.
+- **A start value that can't be worked out** stops the scene as it starts, with a `bad_value` fault.
+- **"Checked" stays** when a variable is shown or not: the check's hash leaves out `shown`.
 
 ## 4. Limits
 

@@ -8,6 +8,7 @@ import {
   validateProgram,
   type NodeId,
   type TypeDecl,
+  type FilmValue,
 } from '@storystage/ast';
 import { MICROS_PER_SECOND, type Micros, type StageCommand } from '@storystage/story-api';
 import { EventRouter } from './events.ts';
@@ -61,6 +62,8 @@ interface Loaded {
   readonly out: StageCommand[];
   /** The film variables set since the last flush. */
   readonly changes: VariableChange[];
+  /** The scene's variables that the viewer sees, set since the last flush. */
+  readonly shown: VariableChange[];
 }
 
 const fault = (code: RuntimeError['code'], detail: string): RuntimeError => ({
@@ -119,13 +122,14 @@ export function serve(
     if (!run) return;
     sendRan();
     if (run.changes.length > 0) post({ type: 'variables', changes: run.changes.splice(0) });
+    if (run.shown.length > 0) post({ type: 'shown', changes: run.shown.splice(0) });
     const commands = run.out.splice(0);
     if (commands.length > 0 || !pace)
       post({ type: 'commands', commands, until, sentAt: timers.now() });
     const running = run.scheduler.running().sort();
-    const shown = JSON.stringify(running);
-    if (shown !== highlighted) {
-      highlighted = shown;
+    const lit = JSON.stringify(running);
+    if (lit !== highlighted) {
+      highlighted = lit;
       post({ type: 'highlight', running, at: run.scheduler.now });
     }
     if (entryDone !== null && !finished) {
@@ -236,6 +240,14 @@ export function serve(
     });
     const out: StageCommand[] = [];
     const changes: VariableChange[] = [];
+    const shown: VariableChange[] = [];
+    /** Adds a change to `list`, in place of the variable's last one at this same moment. */
+    const note = (list: VariableChange[]) => (variable: NodeId, value: FilmValue) => {
+      const at = scheduler.now;
+      const same = list.findIndex((c) => c.at === at && c.variable === variable);
+      if (same >= 0) list.splice(same, 1);
+      list.push({ variable, value, at });
+    };
     const interpreter = new Interpreter(message.program, {
       scheduler,
       library,
@@ -246,12 +258,8 @@ export function serve(
       scenes: message.scenes,
       ...(sounds === undefined ? {} : { sounds }),
       ...(variables === undefined ? {} : { variables }),
-      onVariable: (variable, value) => {
-        const at = scheduler.now;
-        const same = changes.findIndex((c) => c.at === at && c.variable === variable);
-        if (same >= 0) changes.splice(same, 1);
-        changes.push({ variable, value, at });
-      },
+      onVariable: note(changes),
+      onShown: note(shown),
       viewer: () => there,
       onBlock: (node, at) => {
         if (node === thereFrom) {
@@ -265,7 +273,7 @@ export function serve(
     const router = new EventRouter(scheduler, interpreter, type, (watches) =>
       post({ type: 'watch', watches }),
     );
-    run = { scheduler, interpreter, router, entry: message.entry, out, changes };
+    run = { scheduler, interpreter, router, entry: message.entry, out, changes, shown };
     post({ type: 'loaded' });
   };
 
@@ -278,6 +286,7 @@ export function serve(
     tracing = mode.kind === 'fixed' && mode.trace === true;
     entryThread = scheduler.spawn(
       (function* () {
+        yield* interpreter.startShown(entry);
         yield* router.arm();
         yield* interpreter.runMethod(entry);
         entryDone = scheduler.now;

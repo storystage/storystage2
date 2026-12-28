@@ -10,6 +10,7 @@ The film's own variables (`docs/spec/01-ast.md`, section 1.1): `variables`, a li
 
 - **A comparison, `sameWord`:** "=, ignoring capitals", for words on both sides (spec 22, section 7.2).
 - **Chance, on no object:** `randomNumber`, whole or with decimals, and `randomItem`, one thing from a list (spec 22, section 7.3).
+- **A variable the viewer sees:** `shown`, optional on a `field` that has a starting value: the words beside its value (spec 22, section 2.1).
 
 ## 1.0.0
 

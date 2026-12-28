@@ -818,3 +818,25 @@ describe('a question to the viewer (spec 22, section 7)', () => {
     expect(said(rehearsal)).toEqual(['Bea']);
   });
 });
+
+describe('the variables the viewer sees (spec 22, section 2.1)', () => {
+  it('are on the screen while the scene runs, and go with Stop', async () => {
+    const p = withFilmKind(withSceneOne([say(words('one'))]), 'interactive');
+    const variables = [
+      {
+        id: nodeId('coinsv'),
+        kind: 'field' as const,
+        name: 'coins',
+        type: { kind: 'story' as const, name: 'Number' as const },
+        initial: { id: nodeId('coins0'), kind: 'number' as const, value: 2 },
+        shown: 'Coins',
+      },
+    ];
+    const { rehearsal, frames } = rehearse({ ...p, program: { ...p.program, variables } });
+    await rehearsal.start();
+    await frames(0.5);
+    expect(rehearsal.state.shown).toEqual([{ id: 'coinsv', words: 'Coins', value: 2 }]);
+    await rehearsal.stop();
+    expect(rehearsal.state.shown).toEqual([]);
+  });
+});

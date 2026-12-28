@@ -8,7 +8,7 @@
  * and live play, exporting and tests all take the same path. Pause and speed are the clock's
  * (`LiveClock`), not the worker's.
  */
-import { filmValues, type FilmValues, type NodeId } from '@storystage/ast';
+import { filmValues, type FilmValue, type FilmValues, type NodeId } from '@storystage/ast';
 import {
   ProductionPlayer,
   isInteractive,
@@ -48,6 +48,14 @@ export interface AskedQuestion extends Question {
   readonly id: number;
   /** The block that asks it. */
   readonly node: NodeId;
+}
+
+/** A variable the viewer sees as an interactive film plays (spec 22, section 2.1). */
+export interface ShownVariable {
+  readonly id: NodeId;
+  /** The maker's words for it. */
+  readonly words: string;
+  readonly value: FilmValue;
 }
 
 /** What happens while playing. Subscribe with `on`. Times are the film's. */
@@ -100,6 +108,11 @@ export type PlaybackEvent =
       readonly question: AskedQuestion | null;
       readonly at: Micros;
     }
+  /**
+   * The variables on the screen, once the picture is where one changed: the film's own, then the
+   * scene's, each in the order they were made. Only where someone is watching an interactive film.
+   */
+  | { readonly kind: 'shown'; readonly shown: readonly ShownVariable[] }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
       readonly kind: 'crossfade';
@@ -204,6 +217,13 @@ export class Playback {
   /** What the film's variables held as the scene playing began, and what it has changed since. */
   private filmAtStart: FilmValues;
   private filmChanges: VariableChange[] = [];
+  /** Changes to the variables on the screen that the picture hasn't got to yet, in order. */
+  private shownAhead: VariableChange[] = [];
+  private readonly shownValues = new Map<NodeId, FilmValue>();
+  /** A scene has begun, so the list is worked out even if nothing has changed. */
+  private shownStale = true;
+  /** The last list said (`shown`). */
+  private onScreen: readonly ShownVariable[] = [];
   private waiting: Waiting | null = null;
   /** The question the worker has stopped at, on the scene's clock; `open` once the picture is there. */
   private asked: { readonly question: AskedQuestion; readonly at: Micros; open: boolean } | null =
@@ -282,6 +302,11 @@ export class Playback {
     const values = { ...this.filmAtStart };
     for (const c of this.filmChanges) if (c.at <= at) values[c.variable] = c.value;
     return values;
+  }
+
+  /** The variables on the screen now, with their values where the picture is. */
+  shown(): readonly ShownVariable[] {
+    return this.onScreen;
   }
 
   /** The question on the screen, if there is one. */
@@ -372,10 +397,45 @@ export class Playback {
       await this.perform(this.player.now(sceneTime));
       // A new scene started at `t`: draw its first moment in this frame as well.
       if (this.scene === before && this.sceneStart === startedAt) {
+        this.showVariables(sceneTime);
         this.openQuestion(sceneTime);
         return;
       }
     }
+  }
+
+  /** The picture is at `sceneTime`: the variables on the screen say what they hold there. */
+  private showVariables(sceneTime: Micros): void {
+    if (!this.asks || this.over) return;
+    let passed = 0;
+    for (const c of this.shownAhead) {
+      if (c.at > sceneTime) break;
+      this.shownValues.set(c.variable, c.value);
+      passed++;
+    }
+    if (passed === 0 && !this.shownStale) return;
+    this.shownStale = false;
+    this.shownAhead.splice(0, passed);
+    const { program, scenes } = this.options.production;
+    const method = scenes.find((s) => s.id === this.scene)?.method;
+    const type = program.types.find((t) => t.methods.some((m) => m.id === method));
+    const shown: ShownVariable[] = [];
+    for (const { id, shown: words } of [...(program.variables ?? []), ...(type?.fields ?? [])]) {
+      const value = this.shownValues.get(id);
+      if (words !== undefined && value !== undefined) shown.push({ id, words, value });
+    }
+    this.say(shown);
+  }
+
+  private say(shown: readonly ShownVariable[]): void {
+    const before = this.onScreen;
+    if (
+      shown.length === before.length &&
+      shown.every((v, i) => v.id === before[i]!.id && v.value === before[i]!.value)
+    )
+      return;
+    this.onScreen = shown;
+    this.emit({ kind: 'shown', shown });
   }
 
   /** The picture is at `sceneTime`: a question there is asked now. */
@@ -446,6 +506,8 @@ export class Playback {
     if (this.saidEnded) return;
     this.saidEnded = true;
     this.allowMoves();
+    // At the film's own end the last scores stay, with the last picture.
+    if (stopped) this.say([]);
     this.emit({ kind: 'ended', stopped });
   }
 
@@ -497,6 +559,10 @@ export class Playback {
       }
       case 'variables':
         this.filmChanges.push(...message.changes);
+        this.shownAhead.push(...message.changes);
+        break;
+      case 'shown':
+        this.shownAhead.push(...message.changes);
         break;
       case 'watch':
         this.options.stage.watch(message.watches);
@@ -678,6 +744,11 @@ export class Playback {
     // The scene before may have run past its end, by the lookahead: only what it did by then counts.
     if (action.transition !== null) this.filmAtStart = this.filmAt(this.player.endedAt());
     this.filmChanges = [];
+    this.shownAhead = [];
+    this.shownStale = true;
+    this.shownValues.clear();
+    for (const [id, value] of Object.entries(this.filmAtStart))
+      this.shownValues.set(id as NodeId, value);
     this.scene = action.scene;
     this.sceneStart = this.film;
     this.started = [];
