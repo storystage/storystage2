@@ -61,6 +61,7 @@ import {
   namesOn,
   notHere,
   opening,
+  quotedEvent,
   saidOn,
   sameNames,
   sameOneProblem,
@@ -216,7 +217,7 @@ export function eventGroups(step: PlanStep, event: Event): string[][] {
 const listSettings = (event: Event) =>
   event.args.filter((a) => a.type.endsWith('[]')).map((a) => a.name);
 /** A key dropped on a lock isn't a lock dropped on a key (spec 23, section 9); touching is mutual. */
-const oneWay = (event: Event) => event.from === 'dropped';
+export const oneWay = (event: Event) => event.from === 'dropped';
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x) => b.includes(x));
 
@@ -235,22 +236,23 @@ function whenProblem(
   if (!interactive && isViewerEvent(event.name)) return LINEAR_FILM;
   const detail = eventDetailProblem(step, event);
   if (detail) return detail;
-  const { lists, needed } = eventObjects(event);
+  const { lists, needed, single } = eventObjects(event);
   if (lists > 0) {
     const { actor } = step;
     if (actor !== 'scene' && actor !== 'this' && !stage.objects.has(actor)) return missing(actor);
     const names = eventNames(step, (name) => stage.objects.has(name));
     const marker = names.find((name) => isMarker(name, stage));
     if (marker !== undefined)
-      return `A ${step.action} event can’t be about ${marker}, as a marker is only a place to go to or face.`;
+      return `${quotedEvent(step.action)} can’t use ${marker}, as a marker is only a place to go to or face.`;
     const groups = eventGroups(step, event);
     const gone = groups.flat().find((name) => !stage.objects.has(name));
     if (gone !== undefined) return missing(gone);
     if (needed === 2 && groups.some((g) => g.length === 0))
       return oneWay(event)
-        ? `A ${step.action} event needs two objects: what’s dropped, and what it’s dropped on.`
-        : `A ${step.action} event needs two objects: who, and what it meets.`;
-    if (needed === 1 && groups[0]!.length === 0) return `A ${step.action} event needs an object.`;
+        ? `${quotedEvent(step.action)} needs two things: what’s dropped, and what it’s dropped on.`
+        : `${quotedEvent(step.action)} needs two things: who, and what it meets.`;
+    if (needed === 1 && groups[0]!.length === 0)
+      return `${quotedEvent(step.action)} needs ${single ? 'one thing' : 'at least one thing'}.`;
     // A list of models takes only what's drawn, so not the camera or a light (spec 23, section 2).
     const lists = event.args.filter((a) => a.type !== 'Number');
     const unseen = groups
@@ -261,11 +263,11 @@ function whenProblem(
         return !!cls && !isKindOf(cls, 'Model');
       });
     if (unseen !== undefined)
-      return `A ${step.action} event can’t be about ${unseen}, as it can’t be seen in the film.`;
+      return `${quotedEvent(step.action)} can’t use ${unseen}, as it can’t be seen in the film.`;
   }
   const number = event.args.find((a) => a.type === 'Number');
   return number && stepNumber(step) === null
-    ? `A ${step.action} event needs a value for ${number.name}.`
+    ? `${quotedEvent(step.action)} needs a number for ${number.name}.`
     : null;
 }
 
@@ -318,15 +320,15 @@ function keysProblem(
 ): string | null {
   const keys = stepKeys(step) ?? [];
   if (keys.length === 0)
-    return `Say which keys a ${step.action} event is for, or leave keys out for any key.`;
+    return `Say which keys ${quotedEvent(step.action)} is for, or leave keys out for any key.`;
   const own = event.keys ?? enumValues('Key');
   const other = keys.find((k) => !own.includes(k));
   if (other !== undefined)
     return event.keys
-      ? `A ${step.action} event isn’t for ${other}: it’s for ${event.keys.join(', ')}.`
+      ? `${quotedEvent(step.action)} isn’t for ${other}: it’s for ${event.keys.join(', ')}.`
       : `${other} isn’t a key. Use a Key name, such as space or w.`;
   const twice = keys.find((k, i) => keys.indexOf(k) !== i);
-  return twice === undefined ? null : `A ${step.action} event names ${twice} twice.`;
+  return twice === undefined ? null : `${quotedEvent(step.action)} names ${twice} twice.`;
 }
 
 /** Why a when step's detail isn't one its event takes, or null (section 6.10). */
@@ -341,17 +343,17 @@ function eventDetailProblem(
     if (numbers.includes(name) || lists.includes(name)) continue;
     // `key` is `keys` by another name, as Claude has written it (spec 04, section 6.10).
     const keys = name === 'key' && keyed(event) ? 'keys' : name;
-    if (!settings.includes(keys)) return `A ${step.action} event has no ${name} setting.`;
+    if (!settings.includes(keys)) return `${quotedEvent(step.action)} has no ${name} setting.`;
     if (keys === 'keys') {
       if (step.details.filter((d) => d.name === 'key' || d.name === 'keys').length > 1)
-        return `A ${step.action} event says which keys once, as keys.`;
+        return `${quotedEvent(step.action)} says which keys once, as keys.`;
       const keys = keysProblem(step, event);
       if (keys) return keys;
       continue;
     }
     const type = DETAILS[name]?.type;
     if (type && isEnumName(type) && !enumValues(type).includes(value))
-      return `A ${step.action} event’s ${name} can’t be ${value}.`;
+      return `${quotedEvent(step.action)} can’t have ${value} as its ${name}.`;
   }
   return null;
 }
@@ -712,7 +714,7 @@ function neverRuns(steps: readonly PlanStep[]): Map<number, string> {
     else if (event !== null && holdsNoBlocks(event))
       found.set(
         i,
-        `Nothing goes inside a ${event} event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.`,
+        `Nothing goes inside ${quotedEvent(event)}, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.`,
       );
   });
   return found;

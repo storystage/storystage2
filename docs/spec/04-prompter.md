@@ -997,12 +997,13 @@ Steps 1 and 2 go side by side in "When the scene starts". Step 3 is a listener, 
 
 A plan that puts an `add`, `change` or `stage` step after a when step isn't shown: "Steps that set up the scene go before any when step." Each sets how the scene starts, so inside an event it would read as something that happens on the event, and not be.
 
-**An event that holds no steps** (S7, 26 Dec 2026). The runtime moves the object itself for `moveWithArrowKeys`, and never runs a block inside it (spec 18). So a plan with a `do` or `repeat` step straight after one, before the next when step, isn't shown: "Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own." Such a step was built inside the event before, and never happened. The rule is the catalogue's own mark, `alone` (`holdsNoBlocks`), which both editors use too.
+**An event that holds no steps** (S7, 26 Dec 2026). The runtime moves the object itself for `moveWithArrowKeys`, and never runs a block inside it (spec 18). So a plan with a `do` or `repeat` step straight after one, before the next when step, isn't shown: "Nothing goes inside “move … with the arrow keys”, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own." Such a step was built inside the event before, and never happened. The rule is the catalogue's own mark, `alone` (`holdsNoBlocks`), which both editors use too.
 
 **Things the viewer moves** (7.19, spec 23; S7, 28 Dec 2026). `letViewerMove` and `droppedOn` are when steps like any other, with these rules of their own:
 
 - **Lists:** a step's actor and target are its first two things, or for `droppedOn`, what's dropped and what it's dropped on. More go in a setting named after the event's list (`objects`, `onto`), separated by commas. That holds for every event with lists.
 - **Only what's drawn:** the camera and lights are refused, as the lists hold `Model`, and markers as before (6.12).
+- **In the event's own words** (D, 28 Dec 2026): a message to the learner names an event as the blocks do, “when … is dropped on …”, never by its code name. Claude can tell which step it is from the step's number. What an event gives “could be any of the things in this event”, or “anything in the scene” where the step lists none; with one thing listed, the message says to name it.
 - **One way round:** a drop is built, and ticked, only the way round its step says: a key dropped on a lock isn't a lock dropped on a key. Every thing the step names is built.
 - **Never runs:** a drop is refused if nothing in the plan or the scene lets the viewer move any of what's dropped, in the words the editors show beside such a block.
 - **An event's words name who it's about** once a learner has changed its step: "When penguin touches fox." Before, they showed the names in the phrase, `{setA}` and `{setB}`.
@@ -1043,7 +1044,7 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 
   A when step's setting is built as the listener's detail, its value checked against the setting's own choices (`HeldKeyPolicy`, `MultipleEventPolicy`). One the step doesn't give is left out, so it's the default: `fireMultiple` and `ignore`. Before, they were dropped without a word (S6, 23 Nov).
 - **An event's number is one of its inputs, not a setting:** `distance` on `proximityEnter` and `proximityExit`, and `seconds` on `timer`. A step gives it as a detail of that name (event-04 gives `distance`), and it's built as the listener's argument, as now.
-- **Anything else on a when step is refused at the plan:** a detail that is none of the event's settings, its number or its key. "A clickOnObject event has no heldKeyPolicy setting." The 11 kept plans with a when step give only a number and a key.
+- **Anything else on a when step is refused at the plan:** a detail that is none of the event's settings, its number or its key. "“when an object is clicked” has no heldKeyPolicy setting." The 11 kept plans with a when step give only a number and a key.
 - **Which keys** (spec 02 section 6a; built on 26 Nov 2026, on S6's Story API 0.12.0):
   - a when step's `keys` (or `key`) detail, a list of Key names such as "space" or "w, up", is built as the listener's `keys`: a list of `Key` in the step's order;
   - for `numberKeyPress`, "number 3" or "3" is `digit3`;
@@ -1123,7 +1124,7 @@ The build matches the plan (6.4) on the joint too: a step for `penguin.head` isn
     - a marker that does a step: "marker1 is a marker, so it only marks a place and can’t do anything. Have someone else do this, or go to the marker or face it.";
     - a `change` step on one: "… The learner can move it in the scene view.";
     - a block that takes no marker, such as `setVehicle`, or a list: "A setVehicle block can’t use marker1, as a marker is only a place to go to or face.";
-    - an event about one: "A proximityEnter event can’t be about marker1, …".
+    - an event about one: "“when … gets within … of …” can’t use marker1, …".
 - **The build** is held to the plan as before, and the program check refuses the same things (`markerActs`, `noMarkerHere`).
 - **The step editor** never offers a marker as who does a step, and offers it as a block's object only where the block takes it.
 - **What the Prompter is told:** `<production_data>` gives each marker's id, position and turn, as it did. The system prompt says what a marker is for, and to use `moveAndOrientTo` to take the camera to one. It says to send a character with `walkTo` or `runTo`, as `moveTo` also lifts them to the marker's height, and a new marker is at the view's height (S4 saw this on the real stage, 26 Dec). `moveTo` is for when the learner wants them up there, such as an owl on a branch, as a bird, a bee or a fish keeps the height it started from with `walkTo` (S6, 27 Dec). It can't add, move, turn or rename one, so it tells the learner where to: the scene view, or Objects in this scene for **Rename** and **Put on the ground** (S5's part; the owner, 26 Dec 2026).

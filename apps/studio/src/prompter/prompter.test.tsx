@@ -638,7 +638,7 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     act(() =>
       panel.changeStep(0, { kind: 'when', action: 'proximityEnter', target: '', details: [] }),
     );
-    expect(panel.state.plan!.problems[0]!.message).toMatch(/two objects/);
+    expect(panel.state.plan!.problems[0]!.message).toMatch(/two things/);
     let editor = await open();
     expect((within(editor).getByLabelText('Who') as HTMLSelectElement).value).toBe('penguin');
     await user.selectOptions(within(editor).getByLabelText('And what it meets'), 'fox');

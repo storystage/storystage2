@@ -74,9 +74,11 @@ describe('letting the viewer move things', () => {
   });
 
   it('refuses one with nothing to move, the camera, or somebody who isn’t there', () => {
-    expect(check([move({ actor: 'this' })])).toEqual(['1: A letViewerMove event needs an object.']);
+    expect(check([move({ actor: 'this' })])).toEqual([
+      '1: “let the viewer move …” needs at least one thing.',
+    ]);
     expect(check([move({ actor: 'camera' })])).toEqual([
-      '1: A letViewerMove event can’t be about camera, as it can’t be seen in the film.',
+      '1: “let the viewer move …” can’t use camera, as it can’t be seen in the film.',
     ]);
     expect(check([move({}, { objects: 'dragon' })])).toEqual([
       expect.stringMatching(/^1: There’s no dragon in this scene yet/),
@@ -85,7 +87,7 @@ describe('letting the viewer move things', () => {
 
   it('holds no steps, as it works by itself', () => {
     expect(check([move(), up('fox')])).toEqual([
-      expect.stringMatching(/^2: Nothing goes inside a letViewerMove event/),
+      expect.stringMatching(/^2: Nothing goes inside “let the viewer move …”/),
     ]);
   });
 
@@ -127,7 +129,7 @@ describe('dropping one thing on another', () => {
       'When penguin or camera is dropped on fox or tree.',
     );
     expect(check([move(), drop({ target: '' })])).toEqual([
-      '2: A droppedOn event needs two objects: what’s dropped, and what it’s dropped on.',
+      '2: “when … is dropped on …” needs two things: what’s dropped, and what it’s dropped on.',
     ]);
   });
 
@@ -165,7 +167,14 @@ describe('dropping one thing on another', () => {
   it('lets a step use what was dropped, and what it was dropped on', () => {
     expect(check([move(), drop(), up('{object}'), up('{target}')])).toEqual([]);
     expect(check([move(), drop(), step({ ...up('{object}'), action: 'walk' })])).toEqual([
-      expect.stringMatching(/^3: The one dropped could be anything in the scene/),
+      '3: To have the one dropped “walk”, name penguin instead.',
+    ]);
+    expect(check([move(), drop(), { ...up('penguin'), target: '{target}' }])).toEqual([
+      '3: To use the one it was dropped on in a “move” block, name fox instead.',
+    ]);
+    const either = drop({}, { objects: 'fox' });
+    expect(check([move(), either, step({ ...up('{object}'), action: 'walk' })])).toEqual([
+      '3: The one dropped could be any of the things in this event, so it may not be able to “walk”. Name who does this step instead.',
     ]);
   });
 });
