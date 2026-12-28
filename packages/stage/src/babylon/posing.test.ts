@@ -190,7 +190,7 @@ describe('drag posing, by a hand or foot (5.9, decision 0073)', () => {
     await stage.load(SETUP);
     const [first] = SETUP.objects;
     expect(stage.poseHandles(first!.id)).toEqual([]);
-    expect(() => stage.handlePlace(first!.id, 'leftHand')).toThrow(/can't be posed/);
-    expect(() => stage.poseHandleJoints(first!.id, 'leftHand')).toThrow(/can't be posed/);
+    expect(() => stage.handlePlace(first!.id, 'leftHand')).toThrow(/can’t be posed/);
+    expect(() => stage.poseHandleJoints(first!.id, 'leftHand')).toThrow(/can’t be posed/);
   });
 });
