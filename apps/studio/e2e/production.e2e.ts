@@ -370,7 +370,7 @@ test('a question to the viewer won’t go into how often a timer goes, and says 
   await page.mouse.move(to.x + 14, to.y + to.height / 2, { steps: 10 });
   await page.mouse.up();
   await expect(page.locator('.pr-workspace .ss-drop-note')).toContainText(
-    'a question to the viewer can’t go here. Ask it inside the event instead.',
+    'A question can’t go here, because StoryStage works this out before the scene starts. Ask it inside the event instead.',
   );
   await expect(undoButton(page)).toHaveText(added!);
   await expect(seconds).toHaveText('nothing');
