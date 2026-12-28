@@ -221,12 +221,15 @@ describe('exportMp4', () => {
   });
 
   describe('written as it’s made (11.11)', () => {
+    /** As the host gives one: its code says why. */
+    const full = Object.assign(new Error('disk full'), { code: 'full' });
+
     function place(failAt = Infinity) {
       const calls: unknown[] = [];
       let writes = 0;
       const file: FilmTarget = {
         write: async (at, bytes) => {
-          if (writes++ === failAt) throw new Error('disk full');
+          if (writes++ === failAt) throw full;
           calls.push([at, bytes.byteLength]);
         },
         discard: async () => void calls.push('discard'),
@@ -278,6 +281,8 @@ describe('exportMp4', () => {
       const e = await error(exportMp4({ seconds: 1, backend, renderFrame: () => rgba(), file }));
       expect(e.code).toBe('not_written');
       expect(e.detail).toContain('disk full');
+      // So the studio can say what to do about it.
+      expect(e.cause).toBe(full);
       expect(log.frames).toHaveLength(3);
       expect(calls).toEqual([[0, 10], [10, 10], 'discard']);
     });

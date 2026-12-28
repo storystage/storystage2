@@ -96,7 +96,7 @@ const MESSAGES: Record<ExportErrorCode, string> = {
   cancelled: 'Export stopped. Nothing was saved.',
   encode_failed: 'Something went wrong making the video file, so it was not saved. Try again.',
   not_written:
-    'The film couldn’t be written to that folder, so the export stopped. There may be no room left on it. Make some room, or choose another folder, then export again.',
+    'The film couldn’t be saved there, so the export stopped. Choose another place, then export again.',
   too_big:
     'So much is moving in this film that its file grew too big to save, so the export stopped. Choose a smaller picture size, then export again.',
 };
@@ -105,9 +105,17 @@ export class ExportError extends Error {
   readonly code: ExportErrorCode;
   /** For developers and logs, never shown to learners. */
   readonly detail: string | null;
-  /** `message`: words of its own, where the code's don't say what to do. */
-  constructor(code: ExportErrorCode, detail: string | null = null, message?: string) {
-    super(message ?? MESSAGES[code]);
+  /**
+   * `message`: words of its own, where the code's don't say what to do. `cause`: for
+   * `not_written`, the error the file's own `write` gave, so the studio can say why.
+   */
+  constructor(
+    code: ExportErrorCode,
+    detail: string | null = null,
+    message?: string,
+    cause?: unknown,
+  ) {
+    super(message ?? MESSAGES[code], cause === undefined ? undefined : { cause });
     this.name = 'ExportError';
     this.code = code;
     this.detail = detail;
@@ -291,7 +299,8 @@ async function makeMp4(options: ExportOptions): Promise<ExportResult> {
   } catch (e) {
     // One of its own has let the encoder go already; one from `renderFrame` hasn't.
     if (e instanceof ExportError) return ended ? Promise.reject(e) : await stop(e);
-    if (unwritten !== null) return await stop(new ExportError('not_written', String(unwritten)));
+    if (unwritten !== null)
+      return await stop(new ExportError('not_written', String(unwritten), undefined, unwritten));
     return await stop(new ExportError('encode_failed', e instanceof Error ? e.message : String(e)));
   }
 }
