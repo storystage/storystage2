@@ -5,7 +5,7 @@
  *
  * **It has no place for words.** The scene is its place in the running order, and a choice is its
  * place among the words the maker wrote. That's checked as it's written and as it's read, so
- * nothing typed can be in one, whatever the rest of the app hands over. Which variables may be
+ * no typed words can be in one, whatever the rest of the app hands over. Which variables may be
  * saved at all is the film's business (`@storystage/story-api/may-save`), not this file's.
  */
 import { FileError } from './files.ts';

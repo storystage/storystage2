@@ -20,7 +20,7 @@ describe('where somebody had got to (spec 05 section 6.8)', () => {
     expect(progressIn(progressBytes(place))).toEqual(place);
   });
 
-  // Nothing anybody typed can be in one, whatever hands it over.
+  // No words anybody typed can be in one, whatever hands it over.
   it.each<[string, unknown]>([
     ['words as a value', { ...place, values: { namevar1: 'Ava' } }],
     ['words as a place', { ...place, places: { namevar1: 'Ava' } }],
