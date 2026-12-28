@@ -72,8 +72,9 @@
 
         <!-- StoryStage begins: the folder (WP15.13; spec 05, section 6.7). In order: the folder named on
              the command line, the one an earlier .msi wrote down for the whole computer, the one it
-             wrote down for whoever installed it (all that 0.1.2 and older did) unless that is inside
-             AppData, then Program Files.
+             wrote down for whoever installed it (all that 0.1.2 and older did), then Program Files.
+             0.1.2 and older could go into the folder of the person's own copy, in AppData. The .msi
+             leaves it once that copy has gone, and not before: moving out takes the files they share.
              Tauri's template also takes the folder of the person's own copy, from the setup .exe,
              and lets what it finds overrule the command line. -->
         <Property Id="FOLDERFORALL">
@@ -82,8 +83,11 @@
         <Property Id="FOLDERFORONE">
           <RegistrySearch Id="PrevInstallDirWithName" Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="InstallDir" Type="raw" />
         </Property>
+        <Property Id="THEIROWNCOPY">
+          <RegistrySearch Id="TheirOwnCopy" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\\{{product_name}}" Name="UninstallString" Type="raw" />
+        </Property>
         <SetProperty Id="INSTALLDIR" Action="UseFolderForAll" Value="[FOLDERFORALL]" After="AppSearch" Sequence="both">NOT INSTALLDIR AND FOLDERFORALL</SetProperty>
-        <SetProperty Id="INSTALLDIR" Action="UseFolderForOne" Value="[FOLDERFORONE]" After="UseFolderForAll" Sequence="both"><![CDATA[NOT INSTALLDIR AND FOLDERFORONE AND NOT (FOLDERFORONE ~>< "\AppData\")]]></SetProperty>
+        <SetProperty Id="INSTALLDIR" Action="UseFolderForOne" Value="[FOLDERFORONE]" After="UseFolderForAll" Sequence="both"><![CDATA[NOT INSTALLDIR AND FOLDERFORONE AND (THEIROWNCOPY OR NOT (FOLDERFORONE ~>< "\AppData\"))]]></SetProperty>
         <!-- StoryStage ends -->
 
         <!-- launch app checkbox -->

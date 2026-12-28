@@ -142,12 +142,22 @@ switch ($How) {
     if ("$(Get-Note HKCU)".TrimEnd('\') -ne $own) { throw 'It should have shared the folder' }
     if ($How -like '*copy gone*') { Remove-Own; Show-State 'Their own copy removed' }
     Install-Msi $new4 -BySystem:($How -like '*system'); Show-State 'After'
-    if ($How -notlike '*copy gone*') {
-      if (Test-Path "$own\storystage-desktop.exe") { Test-Films $own 'After the new .msi' }
-      else { Write-Output 'RESULT Their own copy no longer has an app' }
+    if ($How -eq 'shared, their copy there') {
+      # By hand, it stays, so that the person's own copy still opens; and once that has gone, it leaves.
+      if ((Get-Apps) -ne $own) { throw 'It should have stayed' }
+      if (Get-Note HKLM) { throw "Written down for everyone: $(Get-Note HKLM)" }
       Install-Own 0.1.2; Show-State 'Their own copy updated'; Test-Films $own 'After their own update'
+      Remove-Own; Show-State 'Their own copy removed'
+      Install-Msi $new5; Show-State 'The next .msi'; Assert-School 0.1.5 $usual
+    } else {
+      Assert-School 0.1.4 $usual
+      if ($How -notlike '*copy gone*') {
+        # The old .msi takes the files they share as it goes, whatever the new one does.
+        if (Test-Path "$own\storystage-desktop.exe") { throw 'Their own copy kept its app: say so in spec 05' }
+        Install-Own 0.1.2; Show-State 'Their own copy put back'; Test-Films $own 'After their own setup'
+        Assert-School 0.1.4 $usual
+      }
     }
-    Assert-School 0.1.4 $usual
   }
   default { throw "No such way: $How" }
 }
