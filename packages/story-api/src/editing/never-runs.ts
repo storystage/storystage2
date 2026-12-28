@@ -62,7 +62,7 @@ function neverDropped(
 }
 
 /**
- * "Button 1 already says “Jump”, so it won’t say this.": for the second event in a scene to put
+ * "Button 1 already says “Jump”, so these words won’t show…": for the second event in a scene to put
  * words on a button. One button says one thing, and the first event's words win.
  */
 function neverNamed(program: Program, listener: ListenerDecl): string | null {
