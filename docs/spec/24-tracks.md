@@ -91,8 +91,10 @@ Starting from a finished shape means nobody has to draw a railway point by point
       /** Metres a second; absent, its own walk, or 2 for anything that has none. */
       readonly speed?: number;
       readonly backwards?: true;
-      readonly laps: number;
-      readonly faceAlong: boolean;
+      /** Absent, 1. */
+      readonly laps?: number;
+      /** Absent, it does. */
+      readonly faceAlong?: false;
     })
   ```
 
