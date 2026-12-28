@@ -229,8 +229,79 @@ async function newFilm(page: Page) {
   return { film, asks };
 }
 
+/** The Screening room, then an export, whose file is kept here in place of Windows' save window. */
+async function screenAndExport(page: Page) {
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  let most = 0;
+  for (let i = 0; i < 60 && most < 200; i++) {
+    await wait(1000);
+    most = Math.max(most, await magenta(page));
+  }
+  await picture(page, 'Screening room');
+  say(`Screening room: ${most} magenta`);
+  verdict['Screening room'] = most > 200;
+
+  verdict.export = false;
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = async (...all: Parameters<typeof fetch>) => {
+      if (!String((all[0] as Request).url ?? all[0]).includes('picker_save_film'))
+        return real(...all);
+      const body = new Uint8Array(await new Response(all[1]?.body as BodyInit).arrayBuffer());
+      (window as unknown as { film: unknown }).film = {
+        body,
+        headers: JSON.stringify([...new Headers(all[1]?.headers)]),
+      };
+      const headers = { 'Tauri-Response': 'ok', 'content-type': 'application/json' };
+      return new Response('null', { headers });
+    };
+  });
+  await page.getByRole('button', { name: 'Export film' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export film' });
+  await dialog
+    .getByText('Checking the film against its storyboard…')
+    .waitFor({ state: 'hidden', timeout: 180_000 });
+  await dialog.getByRole('button', { name: 'Export film' }).click();
+  let shown = '';
+  for (let i = 0; i < 100; i++) {
+    await wait(10_000);
+    const has = await page.evaluate(() => 'film' in window);
+    const now = (await dialog.allInnerTexts()).join(' ').replaceAll('\n', ' ').slice(0, 200);
+    if (now !== shown) say(`  export, ${i * 10 + 10} s: ${(shown = now)}`);
+    if (has) break;
+    // Where the film waits for a press before it's saved.
+    const save = dialog.getByRole('button', { name: /^(Save|Choose)/ });
+    if (await save.isVisible()) await save.click();
+  }
+  await picture(page, 'export');
+  const headers = await page.evaluate(
+    () => (window as unknown as { film?: { headers: string } }).film?.headers,
+  );
+  say(`export saved with: ${headers}`);
+  if (!headers) return;
+  const size = await page.evaluate(
+    () => (window as unknown as { film: { body: Uint8Array } }).film.body.length,
+  );
+  const parts: Buffer[] = [];
+  for (let at = 0; at < size; at += 3_000_000)
+    parts.push(
+      Buffer.from(
+        await page.evaluate((from) => {
+          const { body } = (window as unknown as { film: { body: Uint8Array } }).film;
+          let s = '';
+          for (const b of body.subarray(from, from + 3_000_000)) s += String.fromCharCode(b);
+          return btoa(s);
+        }, at),
+        'base64',
+      ),
+    );
+  writeFileSync(join(OUT, 'film-and-captions.bin'), Buffer.concat(parts));
+  say(`export: ${size} bytes`);
+  verdict.export = true;
+}
+
 test('models that are not Backstage’s', async () => {
-  test.setTimeout(1_900_000);
+  test.setTimeout(3_000_000);
   if (!existsSync(APP)) throw new Error(`No app at ${APP}`);
   const { box, glbFromMesh } = await import('@storystage/sketches/testing');
   const crate = await glbFromMesh(box([-0.5, 0, -0.5], [0.5, 1, 0.5]), bigPicture());
@@ -354,6 +425,7 @@ test('models that are not Backstage’s', async () => {
   await part('opened again', async (page) => {
     await openFilm(page, new RegExp(STARTER));
     await look(page, 'opened again');
+    await screenAndExport(page);
   });
 
   // The class no longer has it, so the film shows its own copy.
