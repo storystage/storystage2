@@ -21,17 +21,17 @@ import type { Expression, NodeId } from '@storystage/ast';
 import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing';
 import { asks } from './decisions.ts';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
-import { stageAfter, stepMove } from './plan-stage.ts';
+import { stageAfter, stepMove, type Stage } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
 import { bracedName, type VariableType } from './names.ts';
-import { given, isCompareOp, setForm, type CompareOp } from './variables.ts';
+import { classOn, given, isCompareOp, setForm, type CompareOp } from './variables.ts';
 import { paintName, splitJoint, toValue } from './values.ts';
 
 /** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
 export const STEP_WORDS_MAX = 19;
 
 /** A value's words: an enum's own words, a paint's as the menus give them, anything else as given. */
-function valueWords(value: string, type: TypeName | undefined): string {
+function valueWords(value: string, type: TypeName | undefined, stage: Stage): string {
   if (type && isEnumName(type) && enumValues(type).includes(value))
     return word(`value.${type}.${value}`);
   if (type === 'Paint') {
@@ -40,7 +40,24 @@ function valueWords(value: string, type: TypeName | undefined): string {
       if (enumValues(paintType).includes(name)) return word(`value.${paintType}.${name}`);
   }
   // A variable reads by its name: "moves forward steps". Among words, it keeps its braces.
-  return type === 'Text' ? value : (bracedName(value) ?? value);
+  return type === 'Text' ? value : nameWords(value, stage);
+}
+
+/** What an event gives, in words (part C). S6 is to add them to the editors' words, with D's check. */
+const GIVEN: Readonly<Record<string, string>> = {
+  model: 'whichever one it is',
+  a: 'the first one',
+  b: 'the other one',
+  number: 'the number pressed',
+  key: 'the key pressed',
+  moveDirection: 'the arrow’s direction',
+  turnDirection: 'the arrow’s direction',
+};
+/** A name in braces as a step says it: a variable's name, or what the event gives. */
+function nameWords(value: string, stage: Stage): string {
+  const name = bracedName(value);
+  if (name === null) return value;
+  return stage.given.has(name) ? (GIVEN[name] ?? name) : name;
 }
 
 /**
@@ -52,7 +69,9 @@ function valueWords(value: string, type: TypeName | undefined): string {
 function who(
   actor: string,
   classOf: (name: string) => ApiClass | null | undefined = () => null,
+  stage?: Stage,
 ): string {
+  if (stage && bracedName(actor) !== null) return nameWords(actor, stage);
   if (actor === 'this') return word('words.scene');
   const joint = splitJoint(actor);
   if (!joint) return actor;
@@ -111,10 +130,11 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   const stage = stageAfter(before, world);
   const move = stepMove(step, stage, world);
   if (move) return ownWords(step, move, world.code!, world);
-  const cls = splitJoint(step.actor) ? 'Joint' : stage.objects.get(step.actor);
+  const cls = splitJoint(step.actor) ? 'Joint' : classOn(stage, step.actor);
   const entry = cls ? findEntry(cls, step.action) : undefined;
   const classOf = (name: string) => stage.objects.get(name);
-  if (!entry || entry.kind !== 'procedure') return `${who(step.actor, classOf)} ${step.action}`;
+  if (!entry || entry.kind !== 'procedure')
+    return `${who(step.actor, classOf, stage)} ${step.action}`;
   const given = new Map(step.details.map((d: NameValue) => [d.name, d.value] as const));
   const target = targetOf(step);
   if (target && !given.has('target')) given.set('target', target);
@@ -124,14 +144,14 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   const values: Record<string, string> = {};
   for (const p of entry.params) {
     const v = given.get(p.name);
-    if (v !== undefined) values[p.name] = valueWords(v, p.type);
+    if (v !== undefined) values[p.name] = valueWords(v, p.type, stage);
   }
   const phrase = fill(word(`entry.${entry.on}.${entry.name}`), values);
   // Details that aren't in the phrase, such as how long, follow it.
   const extra = step.details
     .filter((d) => !entry.params.some((p) => p.name === d.name) && d.name !== 'target')
-    .map((d) => `${word(`detail.${d.name}`)} ${valueWords(d.value, DETAILS[d.name]?.type)}`);
-  return [`${who(step.actor, classOf)} ${phrase}`, ...extra].join(', ');
+    .map((d) => `${word(`detail.${d.name}`)} ${valueWords(d.value, DETAILS[d.name]?.type, stage)}`);
+  return [`${who(step.actor, classOf, stage)} ${phrase}`, ...extra].join(', ');
 }
 
 /** Each comparison's words. S6 is to add them to the editors' words, for every reader (6.13). */
@@ -145,8 +165,8 @@ const COMPARED: Readonly<Record<CompareOp, string>> = {
 };
 const quoted = (words: string) => `“${words}”`;
 /** A value as a step says it: a variable by its name, a number or true as given, words in quotes. */
-const plainOr = (value: string, isText: boolean) =>
-  bracedName(value) ?? (isText ? quoted(value) : value);
+const plainOr = (value: string, isText: boolean, stage: Stage) =>
+  bracedName(value) !== null ? nameWords(value, stage) : isText ? quoted(value) : value;
 
 const STARTS: Readonly<Record<VariableType, (value: string) => string>> = {
   WholeNumber: (v) => `a whole number that starts at ${v}`,
@@ -166,11 +186,12 @@ function variableWords(step: PlanStep): string {
 /** A `set` step's words: "set reply to “Yes”", "add 1 to score" or a random whole number. */
 function setWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]): string {
   const name = step.action;
-  const plain = (setting: string) => plainOr(given(step, setting) ?? '', false);
+  const stage = stageAfter(before, world);
+  const plain = (setting: string) => plainOr(given(step, setting) ?? '', false, stage);
   switch (setForm(step)) {
     case 'to': {
-      const isText = stageAfter(before, world).variables.get(name) === 'Text';
-      return `set ${name} to ${plainOr(given(step, 'to')!, isText)}`;
+      const isText = stage.variables.get(name) === 'Text';
+      return `set ${name} to ${plainOr(given(step, 'to')!, isText, stage)}`;
     }
     case 'by': {
       const by = given(step, 'by')!;
@@ -192,13 +213,17 @@ function setWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[])
  */
 function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]): string {
   if (!asks(step)) return 'Otherwise:';
-  const { objects, variables } = stageAfter(before, world);
+  const stage = stageAfter(before, world);
+  const { objects, variables } = stage;
   const variable = bracedName(step.actor);
-  const cls = splitJoint(step.actor) ? 'Joint' : objects.get(step.actor);
+  const cls = splitJoint(step.actor) ? 'Joint' : classOn(stage, step.actor);
   const entry = cls ? findEntry(cls, step.action) : undefined;
   const values: Record<string, string> = {};
   for (const p of entry?.params ?? [])
-    values[p.name] = step.details.find((d) => d.name === p.name)?.value ?? targetOf(step);
+    values[p.name] = nameWords(
+      step.details.find((d) => d.name === p.name)?.value ?? targetOf(step),
+      stage,
+    );
   const asked = entry
     ? fill(word(`entry.${entry.on}.${entry.name}`), values)
     : `${step.action} ${targetOf(step)}`.trim();
@@ -208,14 +233,14 @@ function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanSt
       ? entry?.kind === 'function' && entry.returns === 'Text'
       : variables.get(variable) === 'Text';
   const compared = isCompareOp(is)
-    ? `${COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText)}`
+    ? `${COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}`
     : null;
   let says: string;
   if (compared !== null) says = `${asked} ${compared}`.trim();
   else if (variable !== null) says = `is ${is}`;
   else says = is === 'false' ? asked.replace(/^is\b/, 'isn’t') : asked;
   const start = step.kind === 'if' ? 'If' : 'Otherwise, if';
-  const all = `${start} ${variable ?? who(step.actor, (name) => objects.get(name))} ${says}`;
+  const all = `${start} ${who(step.actor, (name) => objects.get(name), stage)} ${says}`;
   return all.length > PLAN_LIMITS.text - 1 ? `${all.slice(0, PLAN_LIMITS.text - 2)}…:` : `${all}:`;
 }
 

@@ -1,9 +1,11 @@
 /**
  * Names in braces (`docs/spec/04-prompter.md` section 6.13, part B): `{score}` in a step's value
  * is the scene variable's value, looked up as the scene runs. It can stand alone, or among words:
- * "You took {guesses} guesses." Braces around anything that isn't a variable stay as they're typed.
+ * "You took {guesses} guesses." Inside an event, what the event gives is there too, such as
+ * `{number}` or `{model}` (part C). Braces around anything else stay as they're typed.
  */
-import type { Expression, FieldDecl, NodeId, TypeDecl } from '@storystage/ast';
+import type { Expression, FieldDecl, NodeId, ParameterDecl, TypeDecl } from '@storystage/ast';
+import { classOfType, isKindOf, type TypeName } from '@storystage/story-api';
 import { isSceneVariable } from '@storystage/story-api/editing';
 
 /** What a scene variable can hold (spec 14, section 2.7). */
@@ -14,8 +16,8 @@ export const isVariableType = (name: string): name is VariableType =>
 export const isNumeric = (type: VariableType): boolean =>
   type === 'WholeNumber' || type === 'Number';
 
-/** The type of the variable a name in braces stands for, or undefined for no such variable. */
-export type NameTypes = (name: string) => VariableType | undefined;
+/** The type of what a name in braces stands for, or undefined for nothing in scope. */
+export type NameTypes = (name: string) => TypeName | undefined;
 
 const ALONE = /^\{([^{}]+)\}$/;
 const AMONG = /\{([^{}]+)\}/g;
@@ -53,12 +55,39 @@ export function readVariable(field: FieldDecl, mint: () => NodeId): Expression {
   return { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: field.id };
 }
 
-/** Words with their variables looked up, joined in order; plain words when there are none. */
-export function wordsWith(words: string, scene: TypeDecl, mint: () => NodeId): Expression {
-  const fields = new Map(variablesIn(scene).map((f) => [f.name, f] as const));
+/** What names in braces can read at a place in the scene: its variables, and what an event gives. */
+export interface Readable {
+  readonly type: TypeName;
+  readonly read: (mint: () => NodeId) => Expression;
+}
+export function readableIn(
+  scene: TypeDecl,
+  given: readonly ParameterDecl[] = [],
+): ReadonlyMap<string, Readable> {
+  const names = new Map<string, Readable>();
+  for (const f of variablesIn(scene))
+    names.set(f.name, { type: variableType(f), read: (mint) => readVariable(f, mint) });
+  for (const p of given)
+    names.set(p.name, {
+      type: (p.type as { readonly name: TypeName }).name,
+      read: (mint) => ({ id: mint(), kind: 'variableRef', variable: p.id }),
+    });
+  return names;
+}
+
+/** Whether a value can be said among words: a number, words, or true or false. */
+export const canBeSaid = (type: TypeName | undefined): boolean =>
+  type !== undefined && isVariableType(type);
+
+/** Words with their names looked up, joined in order; plain words when there are none. */
+export function wordsWith(
+  words: string,
+  names: ReadonlyMap<string, Readable>,
+  mint: () => NodeId,
+): Expression {
   const plain = (value: string): Expression => ({ id: mint(), kind: 'text', value });
-  const parts = piecesOf(words, (name) => fields.has(name)).map((p) =>
-    'name' in p ? readVariable(fields.get(p.name)!, mint) : plain(p.words),
+  const parts = piecesOf(words, (name) => canBeSaid(names.get(name)?.type)).map((p) =>
+    'name' in p ? names.get(p.name)!.read(mint) : plain(p.words),
   );
   if (parts.length === 0) return plain('');
   // A join is always words, so one that starts with a number is given empty words before it.
@@ -71,6 +100,11 @@ export function wordsWith(words: string, scene: TypeDecl, mint: () => NodeId): E
   );
 }
 
-/** Whether a variable of one type can stand where another is wanted, as the program check has it. */
-export const canStandFor = (type: VariableType, wanted: VariableType): boolean =>
-  type === wanted || (type === 'WholeNumber' && wanted === 'Number') || wanted === 'Text';
+/** Whether what a name stands for can go where a type is wanted, as the program check has it. */
+export const canStandFor = (type: TypeName, wanted: TypeName): boolean =>
+  type === wanted ||
+  (type === 'WholeNumber' && wanted === 'Number') ||
+  (wanted === 'Text' && canBeSaid(type)) ||
+  isKind(classOfType(type), classOfType(wanted));
+const isKind = (cls: ReturnType<typeof classOfType>, wanted: ReturnType<typeof classOfType>) =>
+  cls !== null && wanted !== null && isKindOf(cls, wanted);

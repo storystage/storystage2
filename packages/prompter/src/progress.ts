@@ -105,9 +105,11 @@ interface Loop {
 function calls(world: ProgressWorld, loops: Loop[] = [], questions: Asked[] = []): Found[] {
   // A variable reads as a step gives it, in braces (6.13).
   const variables = new Set(variablesIn(world.type));
-  const fields = new Map(
-    world.type.fields.map((f) => [f.id, variables.has(f) ? inBraces(f.name) : f.name] as const),
-  );
+  const fields = new Map([
+    ...world.type.fields.map((f) => [f.id, variables.has(f) ? inBraces(f.name) : f.name] as const),
+    // What each event gives, too.
+    ...world.type.listeners.flatMap((l) => l.params.map((p) => [p.id, inBraces(p.name)] as const)),
+  ]);
   const found: Found[] = [];
   const visit = (
     body: readonly Statement[],
@@ -307,7 +309,7 @@ function askedOf(
   e: Expression,
   fields: ReadonlyMap<NodeId, string>,
 ): Pick<Asked, 'target' | 'question' | 'values'>[] {
-  if (e.kind === 'fieldRef') {
+  if (e.kind === 'fieldRef' || e.kind === 'variableRef') {
     const target = plainText(e, fields);
     return target === null ? [] : [{ target, question: '', values: new Map() }];
   }
