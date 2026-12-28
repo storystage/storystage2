@@ -550,6 +550,59 @@ describe('a thing placed at an angle to another', () => {
   });
 });
 
+describe('a film made to be slow', () => {
+  /** This many variables, each set from the next, the last set first to give. */
+  const chain = (length: number, last: (the: Made['the']) => Expression) =>
+    film([agnes, bench], ({ the }) => {
+      const all = Array.from({ length }, () => local('Biped', { id: id(), kind: 'none' }));
+      const set = (to: number, value: Expression): Statement => ({
+        ...{ id: id(), kind: 'assign', target: ref(all[to]!.id), value },
+      });
+      return [
+        ...all,
+        ...all.slice(1).map((next, i) => set(i, ref(next.id))),
+        set(length - 1, last(the)),
+        turn(joint(ref(all[0]!.id)), tip('forward')),
+      ];
+    });
+
+  it('is worked out by going over only what changed', () => {
+    // Going over everything until nothing changed took four times as long for twice the length,
+    // and more than the work allowed at this one.
+    const now = run(chain(3000, (the) => the('agnes')));
+    expect(turns(now.program)).toEqual(['turn backward 0.25']);
+    expect(now.left).toEqual([]);
+  });
+
+  it('is left as it is once it’s too much work, and says who may bend another way', () => {
+    const crowd = Array.from({ length: 300 }, (_, i): Thing => ({ ...agnes, name: `a${i}` }));
+    const things = [...crowd, pat, lost, bench];
+    const f = film(things, ({ the }) => {
+      const ring = Array.from({ length: 300 }, () => local('Biped', { id: id(), kind: 'none' }));
+      return [
+        ...ring,
+        ...ring.map((it): Statement => ({
+          ...{ id: id(), kind: 'assign', target: ref(it.id) },
+          value: {
+            id: id(),
+            kind: 'arrayOf',
+            of: story('Biped'),
+            items: ring.map((r) => ref(r.id)),
+          },
+        })),
+        ...crowd.map((c, i) => ({
+          ...{ id: id(), kind: 'assign' as const, target: ref(ring[i]!.id), value: the(c.name) },
+        })),
+        turn(joint(ref(ring[0]!.id)), tip('forward')),
+      ];
+    });
+    const now = run(f);
+    expect(now.program).toBe(f.program);
+    expect(now.left).toHaveLength(301);
+    expect(whys(now.left).slice(-2)).toEqual(['a299: workedOut', 'lost: unknownModel']);
+  });
+});
+
 describe('a film whose parts don’t fit together', () => {
   // The step runs before the references are checked, on a file from anywhere: the checks refuse it.
   it('never stops the step, whatever its blocks name', () => {

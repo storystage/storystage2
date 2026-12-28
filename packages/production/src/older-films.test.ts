@@ -1,5 +1,5 @@
 // Format 1.22.0: an older film's joints look as they did, and it says what may not (issue 1441).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   idMinter,
   type Expression,
@@ -88,6 +88,35 @@ function glb(name: string): Uint8Array {
   return out;
 }
 
+/** One of a class's own avatars, packed in the film. */
+const packed = (folder: string): PackedModel => ({
+  folder,
+  item: {
+    ...{ id: backstageId(`class/Biped/${folder}`), section: 'cast', class: 'Biped' },
+    ...{
+      displayName: folder,
+      themes: [],
+      joints: ['head' as JointName],
+      defaultSize: { height: 1 },
+    },
+    ...{ files: { model: 'model.glb', thumbnail: 't.png' }, licence: 'CC-BY-4.0' },
+    ...{ budget: { triangles: 12, textureMaxPx: 0 }, credit: 'Us (CC BY 4.0)' },
+    ...{ source: { url: 'https://example.org/us' }, origin: 'imported' },
+    sketches: [{ facing: 'front', file: 'front.svg' }],
+  },
+});
+
+const TURN = 'storystage-face-plus-z';
+/** The files of these models. Bo's was turned round. */
+const filesOf = (...names: string[]) =>
+  new Map(
+    names.flatMap((name): [string, Uint8Array][] => [
+      [`models/${name}/model.glb`, glb(name === 'bo' ? TURN : 'hips')],
+      [`models/${name}/t.png`, new Uint8Array([1])],
+      [`models/${name}/front.svg`, new Uint8Array([1])],
+    ]),
+  );
+
 /** A film as version `formatVersion` wrote it, with the files of its own models. */
 function asWritten(
   p: Production,
@@ -168,22 +197,6 @@ describe('a film from before 1.22.0', () => {
   });
 
   it('goes by the file of an imported avatar that the film carries', () => {
-    const packed = (folder: string): PackedModel => ({
-      folder,
-      item: {
-        ...{ id: backstageId(`class/Biped/${folder}`), section: 'cast', class: 'Biped' },
-        ...{
-          displayName: folder,
-          themes: [],
-          joints: ['head' as JointName],
-          defaultSize: { height: 1 },
-        },
-        ...{ files: { model: 'model.glb', thumbnail: 't.png' }, licence: 'CC-BY-4.0' },
-        ...{ budget: { triangles: 12, textureMaxPx: 0 }, credit: 'Us (CC BY 4.0)' },
-        ...{ source: { url: 'https://example.org/us' }, origin: 'imported' },
-        sketches: [{ facing: 'front', file: 'front.svg' }],
-      },
-    });
     const film = withPeople({ bo: 'class/Biped/bo', mia: 'class/Biped/mia' }, (head, mint) => [
       nod(head, 'bo', mint),
       nod(head, 'mia', mint),
@@ -192,17 +205,28 @@ describe('a film from before 1.22.0', () => {
       ...film,
       manifest: { ...film.manifest, models: [packed('bo'), packed('mia')] },
     };
-    const files = new Map(
-      ['bo', 'mia'].flatMap((name): [string, Uint8Array][] => [
-        [`models/${name}/model.glb`, glb(name === 'bo' ? 'storystage-face-plus-z' : 'hips')],
-        [`models/${name}/t.png`, new Uint8Array([1])],
-        [`models/${name}/front.svg`, new Uint8Array([1])],
-      ]),
-    );
+    const files = filesOf('bo', 'mia');
     const now = open(asWritten(own, '1.21.0', files));
     expect(now.ways).toEqual(['backward', 'forward']);
     expect(now.poses).toEqual([other, head]);
     expect(now).not.toHaveProperty('mayLookDifferent');
+  });
+
+  it('has its own models’ files read here only when a joint asks about them', () => {
+    const film = withPeople({ bo: 'class/Biped/bo' }, (head, mint) => [nod(head, 'bo', mint)]);
+    const own = { ...film, manifest: { ...film.manifest, models: [packed('bo')] } };
+    const files = filesOf('bo');
+    const parse = vi.spyOn(JSON, 'parse');
+    const read = () => parse.mock.calls.filter(([text]) => text.includes(TURN)).length;
+    open(asWritten(own, '1.21.0', files));
+    expect(read()).toBe(1);
+    // Not in a film that's up to date, nor in an older one where nothing's about its joints.
+    parse.mockClear();
+    open(asWritten(own, FORMAT_VERSION, files));
+    const still = withPeople({}, () => []);
+    open(asWritten({ ...still, manifest: own.manifest }, '1.21.0', files));
+    expect(read()).toBe(0);
+    parse.mockRestore();
   });
 
   it('says what may look different, each thing once', () => {

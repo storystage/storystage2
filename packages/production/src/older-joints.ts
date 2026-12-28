@@ -17,13 +17,12 @@ import {
   childrenOf,
   idMinter,
   indexProgram,
-  mapChildren,
   walkProgram,
   type Args,
   type AstNode,
   type Call,
   type Expression,
-  type FieldDecl,
+  type Location,
   type NodeId,
   type Program,
   type TypeDecl,
@@ -86,28 +85,75 @@ const itemsOf = (scene: Scene): Item[] => [
 const keyOf = (i: Item) => `${i.scene.id}/${i.joint ? 'joint' : 'thing'}/${i.object}`;
 type Items = ReadonlyMap<string, Item>;
 
+/** Thrown to stop the work on a film nobody would have made by hand (`Effort`). */
+class TooMuch extends Error {}
+
+/**
+ * How much work the step may do. A film's file comes from anywhere, and one made to be slow would
+ * freeze the studio as it opens. The largest film we have uses under a hundredth of this.
+ */
+class Effort {
+  private left = MOST_WORK;
+
+  spend(work: number): void {
+    this.left -= work;
+    if (this.left < 0) throw new TooMuch();
+  }
+}
+const MOST_WORK = 1_000_000;
+
+/** Somewhere a value goes: a variable, an input, a list or an answer, and what's put in it. */
+interface Handing {
+  readonly to: NodeId;
+  readonly from: Expression;
+  readonly type: TypeDecl;
+}
+
 /**
  * What every value in the program can be, of the things in the scenes. It goes by what's ever put
  * in each variable, input, list and answer, in any order, so it can hold too much but never too
- * little.
+ * little. When one gains something, only what's handed on from it is looked at again.
  */
 class Values {
   private readonly held = new Map<NodeId, Map<string, Item>>();
-  private readonly fields = new Map<NodeId, FieldDecl>();
   private readonly types: ReadonlyMap<NodeId, TypeDecl>;
-  private grew = false;
+  private readonly handings: Handing[] = [];
+  /** Each event's values, and what it was told of. */
+  private readonly events: { to: readonly NodeId[]; told: Expression[]; type: TypeDecl }[] = [];
 
   private readonly scenes: readonly Scene[];
+  private readonly effort: Effort;
 
-  constructor(program: Program, scenes: readonly Scene[]) {
+  constructor(program: Program, scenes: readonly Scene[], effort: Effort) {
     this.scenes = scenes;
+    this.effort = effort;
     this.types = new Map(program.types.map((t) => [t.id, t]));
-    for (const type of program.types) for (const f of type.fields) this.fields.set(f.id, f);
     for (const type of program.types) this.things(type);
-    do {
-      this.grew = false;
-      for (const type of program.types) this.flow(type, type, null);
-    } while (this.grew);
+    for (const type of program.types) this.collect(type, type, null);
+    this.settle();
+    // An event told of nothing known can be about anything in its scene.
+    for (const { to, told, type } of this.events)
+      if (told.every((e) => this.of(e, type).size === 0))
+        for (const id of to) this.add(id, this.anyIn(type));
+    this.settle();
+  }
+
+  /** Hands everything on until nothing gains anything. */
+  private settle(): void {
+    const readers = new Map<NodeId, Handing[]>();
+    for (const h of this.handings)
+      this.of(h.from, h.type, (at) => {
+        const already = readers.get(at);
+        if (already) already.push(h);
+        else readers.set(at, [h]);
+      });
+    // A set gives what's added to it as it's gone through, so this ends when nothing's waiting.
+    const waiting = new Set(this.handings);
+    for (const h of waiting) {
+      waiting.delete(h);
+      if (this.add(h.to, this.of(h.from, h.type).values()))
+        for (const next of readers.get(h.to) ?? []) waiting.add(next);
+    }
   }
 
   /** The scenes whose code a type is. None for a class of the learner's own. */
@@ -133,60 +179,59 @@ class Values {
     }
   }
 
-  private add(at: NodeId, items: Iterable<Item>): void {
+  /** Whether it gained anything. */
+  private add(at: NodeId, items: Iterable<Item>): boolean {
     let held = this.held.get(at);
     if (!held) this.held.set(at, (held = new Map()));
-    for (const item of items) {
-      const key = keyOf(item);
-      if (held.has(key)) continue;
-      held.set(key, item);
-      this.grew = true;
-    }
+    const before = held.size;
+    for (const item of items) held.set(keyOf(item), item);
+    return held.size > before;
   }
 
-  /** Puts what each block hands on where it goes. `method` is where a `return` goes. */
-  private flow(node: AstNode, type: TypeDecl, method: NodeId | null): void {
-    const of = (e: Expression) => this.of(e, type).values();
+  /** Finds everywhere a value is handed on. `method` is where a `return` goes. */
+  private collect(node: AstNode, type: TypeDecl, method: NodeId | null): void {
+    const hand = (to: NodeId, from: Expression) => this.handings.push({ to, from, type });
     switch (node.kind) {
       case 'field':
-        if (node.initial) this.add(node.id, of(node.initial));
+        if (node.initial) hand(node.id, node.initial);
         break;
       case 'parameter':
-        if (node.default) this.add(node.id, of(node.default));
+        if (node.default) hand(node.id, node.default);
         break;
       case 'local':
-        this.add(node.id, of(node.value));
+        hand(node.id, node.value);
         break;
       case 'forEach':
       case 'eachTogether':
-        this.add(node.item.id, of(node.items));
+        hand(node.item.id, node.items);
         break;
       case 'assign': {
         let to = node.target;
         while (to.kind === 'arrayItem') to = to.array;
-        if (to.kind === 'variableRef') this.add(to.variable, of(node.value));
-        if (to.kind === 'fieldRef') this.add(to.field, of(node.value));
+        if (to.kind === 'variableRef') hand(to.variable, node.value);
+        if (to.kind === 'fieldRef') hand(to.field, node.value);
         break;
       }
       case 'return':
-        if (node.value && method) this.add(method, of(node.value));
+        if (node.value && method) hand(method, node.value);
         break;
       case 'call':
       case 'functionCall':
         if (node.callee.kind === 'user')
           for (const [input, value] of Object.entries({ ...node.args, ...node.details }))
-            this.add(input as NodeId, of(value));
+            hand(input as NodeId, value);
         break;
       case 'listener': {
-        // What an event was about is one of the things it was told of, or anything if it wasn't.
-        const told = Object.values({ ...node.args, ...node.details }).flatMap((e) => [...of(e)]);
-        const any = told.length > 0 ? told : this.anyIn(type);
-        for (const p of node.params) this.add(p.id, any);
+        // What an event was about is one of the things it was told of.
+        const told = Object.values({ ...node.args, ...node.details });
+        const to = node.params.map((p) => p.id);
+        for (const id of to) for (const e of told) hand(id, e);
+        this.events.push({ to, told, type });
         break;
       }
     }
     const inside = node.kind === 'method' ? node.id : method;
-    for (const child of childrenOf(node)) this.flow(child.node, type, inside);
+    for (const child of childrenOf(node)) this.collect(child.node, type, inside);
   }
 
   private anyIn(type: TypeDecl): Item[] {
@@ -194,26 +239,35 @@ class Values {
     return (mine.length > 0 ? mine : this.scenes).flatMap(itemsOf);
   }
 
-  /** What an expression in `type`'s code can be. Empty for a number, and for code never reached. */
-  of(e: Expression, type: TypeDecl): Items {
+  /**
+   * What an expression in `type`'s code can be. Empty for a number, and for code never reached.
+   * `reads` is told of everything it goes by.
+   */
+  of(e: Expression, type: TypeDecl, reads?: (at: NodeId) => void): Items {
     const all = (...lists: Iterable<Item>[]): Items =>
       new Map(lists.flatMap((list) => [...list].map((i) => [keyOf(i), i] as const)));
+    const what = (at: NodeId): Items => {
+      reads?.(at);
+      const held = this.held.get(at) ?? new Map<string, Item>();
+      this.effort.spend(1 + held.size);
+      return held;
+    };
     switch (e.kind) {
       case 'this':
-        return this.held.get(type.id) ?? new Map();
+        return what(type.id);
       case 'fieldRef':
-        return this.held.get(e.field) ?? new Map();
+        return what(e.field);
       case 'variableRef':
-        return this.held.get(e.variable) ?? new Map();
+        return what(e.variable);
       case 'arrayOf':
-        return all(...e.items.map((i) => this.of(i, type).values()));
+        return all(...e.items.map((i) => this.of(i, type, reads).values()));
       case 'arrayItem':
-        return this.of(e.array, type);
+        return this.of(e.array, type, reads);
       case 'functionCall': {
-        if (e.callee.kind === 'user') return this.held.get(e.callee.method) ?? new Map();
+        if (e.callee.kind === 'user') return what(e.callee.method);
         if (e.callee.name === 'getJoint' || e.callee.name === 'getJointChain')
           return all(
-            [...this.of(e.target, type).values()].filter(hasJoints).map((i) => ({
+            [...this.of(e.target, type, reads).values()].filter(hasJoints).map((i) => ({
               ...i,
               joint: true,
             })),
@@ -266,7 +320,11 @@ function turnings(program: Program, values: Values): ReadonlyMap<string, readonl
   const found = new Map<string, Turning[]>();
   const mark = (items: Items, turning: Turning) => {
     for (const [key, item] of items)
-      if (!item.joint) found.set(key, [...(found.get(key) ?? []), turning]);
+      if (!item.joint) {
+        const already = found.get(key);
+        if (already) already.push(turning);
+        else found.set(key, [turning]);
+      }
   };
   eachNode(program, (node, type, on) => {
     const call = on ? storyCall(node) : null;
@@ -289,37 +347,25 @@ function turnings(program: Program, values: Values): ReadonlyMap<string, readonl
 
 const LOOPS: ReadonlySet<string> = new Set(['count', 'while', 'forEach', 'eachTogether']);
 
+/** Where a node is, from its class down to it. */
+type Path = readonly Location[];
+
 /**
- * Whether `later` can only run once `block` has: it's further down the same list of blocks, in a
- * scene's own code, which runs once, and in no loop. Anything else might come first.
+ * Whether what's at `later` can only run once what's at `block` has: it's further down the same
+ * list of blocks, in a scene's own code, which runs once, and in no loop. Anything else might come
+ * first.
  */
-function onlyAfter(
-  later: NodeId,
-  block: NodeId,
-  index: ReturnType<typeof indexProgram>,
-  once: ReadonlySet<NodeId>,
-): boolean {
-  const upFrom = (id: NodeId) => {
-    const up = [];
-    for (let at = index.get(id); at; at = at.parent ? index.get(at.parent) : undefined) up.push(at);
-    return up;
-  };
-  const mine = upFrom(block);
-  for (const theirs of upFrom(later)) {
-    const beside = mine.findIndex((at) => at.parent === theirs.parent && at.slot === theirs.slot);
-    if (beside < 0) continue;
-    const { key } = mine[beside]!;
-    const above = mine.slice(beside + 1).map((at) => at.node);
-    return (
-      typeof key === 'number' &&
-      typeof theirs.key === 'number' &&
-      theirs.key > key &&
-      above[0]?.kind !== 'doTogether' &&
-      !above.some((node) => LOOPS.has(node.kind)) &&
-      above.some((node) => once.has(node.id))
-    );
-  }
-  return false;
+function onlyAfter(later: Path, block: Path, once: ReadonlySet<NodeId>): boolean {
+  const apart = later.findIndex((at, i) => at.node !== block[i]?.node);
+  const [a, b] = [later[apart], block[apart]];
+  if (!a || !b || a.slot !== b.slot) return false;
+  if (typeof a.key !== 'number' || typeof b.key !== 'number' || a.key < b.key) return false;
+  const above = later.slice(0, apart).map((at) => at.node);
+  return (
+    above.at(-1)?.kind !== 'doTogether' &&
+    !above.some((node) => LOOPS.has(node.kind)) &&
+    above.some((node) => once.has(node.id))
+  );
 }
 
 const isLevel = (q: Quat) => Math.abs(q.x) < 1e-6 && Math.abs(q.z) < 1e-6;
@@ -395,6 +441,27 @@ export function jointBlocksTheOtherWay(
   scenes: readonly Scene[],
   turnedRound: TurnedRound,
 ): { readonly program: Program; readonly left: readonly LeftAsItWas[] } {
+  try {
+    return blocksTheOtherWay(program, scenes, turnedRound, new Effort());
+  } catch (error) {
+    if (!(error instanceof TooMuch)) throw error;
+    // Too much to work out: nothing is changed, and every character that may bend another way is said.
+    const left = scenes.flatMap(itemsOf).flatMap((i): LeftAsItWas[] => {
+      const round = hasJoints(i) && turnedRound(setUpOf(i)!.model);
+      if (round === false) return [];
+      const why = round === null ? 'unknownModel' : 'workedOut';
+      return [{ scene: i.scene.id, object: i.object, why }];
+    });
+    return { program, left };
+  }
+}
+
+function blocksTheOtherWay(
+  program: Program,
+  scenes: readonly Scene[],
+  turnedRound: TurnedRound,
+  effort: Effort,
+): { readonly program: Program; readonly left: readonly LeftAsItWas[] } {
   // Nearly every film: nothing in it is about a joint, and nothing is placed.
   let any = false;
   walkProgram(program, (n) => {
@@ -404,7 +471,7 @@ export function jointBlocksTheOtherWay(
   });
   if (!any) return { program, left: [] };
 
-  const values = new Values(program, scenes);
+  const values = new Values(program, scenes, effort);
   const changes = new Map<NodeId, Call>();
   const left = new Map<string, LeftAsItWas>();
   const say = (items: Iterable<Item>, why: LeftAsItWas['why']) => {
@@ -451,6 +518,18 @@ export function jointBlocksTheOtherWay(
   });
 
   const index = indexProgram(program);
+  const paths = new Map<NodeId, Path>();
+  const pathTo = (id: NodeId): Path => {
+    let path = paths.get(id);
+    if (!path) {
+      const up: Location[] = [];
+      for (let at = index.get(id); at; at = at.parent ? index.get(at.parent) : undefined)
+        up.push(at);
+      paths.set(id, (path = up.reverse()));
+      effort.spend(path.length);
+    }
+    return path;
+  };
   const turning = turnings(program, values);
   // A scene's own code runs once, unless a block of the learner's calls it.
   const once = new Set(scenes.map((s) => s.method));
@@ -476,13 +555,21 @@ export function jointBlocksTheOtherWay(
     );
     if (call.name !== 'place') return;
     const relation = call.args['spatialRelation'];
+    const known = new Map<string, Turned>();
     const turned = (i: Item): Turned => {
-      const by = (turning.get(keyOf(i)) ?? []).filter(
-        (t) => !onlyAfter(t.block, node.id, index, once),
-      );
-      if (by.some((t) => t.how === 'anyhow')) return 'anyhow';
-      return by.length > 0 ? 'level' : 'never';
+      const key = keyOf(i);
+      let how = known.get(key);
+      if (how === undefined) {
+        const all = turning.get(key) ?? [];
+        const here = pathTo(node.id);
+        effort.spend(all.length * here.length);
+        const by = all.filter((t) => !onlyAfter(pathTo(t.block), here, once));
+        how = by.some((t) => t.how === 'anyhow') ? 'anyhow' : by.length > 0 ? 'level' : 'never';
+        known.set(key, how);
+      }
+      return how;
     };
+    effort.spend(on.length * at.length);
     say(
       on.filter((thing) =>
         at.some(
@@ -494,10 +581,33 @@ export function jointBlocksTheOtherWay(
   });
 
   if (changes.size === 0) return { program, left: [...left.values()] };
-  const change = <T extends AstNode>(node: T): T =>
-    mapChildren((changes.get(node.id) as T | undefined) ?? node, change);
   return {
-    program: { ...program, types: program.types.map(change) },
+    program: { ...program, types: program.types.map((type) => withChanges(type, changes)) },
     left: [...left.values()],
   };
+}
+
+/**
+ * A node with these put in. What hasn't changed stays the same object, and each list is copied
+ * once: `mapChildren` copies it for every block in it, which takes seconds on a very long one.
+ */
+function withChanges<T extends AstNode>(node: T, changes: ReadonlyMap<NodeId, AstNode>): T {
+  const now = (changes.get(node.id) as T | undefined) ?? node;
+  const slots = new Map<string, Map<string | number | null, AstNode>>();
+  for (const { node: child, slot, key } of childrenOf(now)) {
+    const next = withChanges(child, changes);
+    if (next === child) continue;
+    const already = slots.get(slot);
+    if (already) already.set(key, next);
+    else slots.set(slot, new Map([[key, next]]));
+  }
+  if (slots.size === 0) return now;
+  const filled = [...slots].map(([slot, put]) => {
+    const was = (now as unknown as Record<string, unknown>)[slot];
+    if (Array.isArray(was)) return [slot, was.map((v, i) => put.get(i) ?? v)];
+    if (put.has(null)) return [slot, put.get(null)];
+    const entries = Object.entries(was as Args).map(([k, v]) => [k, put.get(k) ?? v]);
+    return [slot, Object.fromEntries(entries)];
+  });
+  return { ...now, ...Object.fromEntries(filled) };
 }
