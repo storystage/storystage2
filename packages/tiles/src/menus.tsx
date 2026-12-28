@@ -26,7 +26,7 @@ import {
   VARIABLE_TYPES,
   wantedAt,
 } from '@storystage/story-api/editing';
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Button,
   Dialog,
@@ -69,6 +69,25 @@ function useCloseUnlessActed(onClose: () => void) {
       if (!acted.current) onClose();
     },
   };
+}
+
+/**
+ * Puts focus on the item a menu opens on. React Aria marks that item, but leaves focus on the menu
+ * when it was opened by a key's or a screen reader's click, or as another menu closed: then Enter
+ * chose nothing. Two frames on, React Aria has moved focus where it's going to.
+ */
+function useItemFocus() {
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (menu.current && document.activeElement === menu.current)
+          menu.current.querySelector<HTMLElement>('[data-focused]')?.focus();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return menu;
 }
 
 /** Everything a menu's popover takes but its anchor, which is passed straight in as `triggerRef`. */
@@ -197,6 +216,7 @@ export function ValueMenu(props: ValueMenuProps) {
       : ({ selectionMode: 'none' } as const);
 
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   const pick = (key: string) => {
     close.acted();
     if (key === REMOVE) return (props.onRemoveItem ?? props.onRemoveDetail)?.();
@@ -255,6 +275,7 @@ export function ValueMenu(props: ValueMenuProps) {
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={props.label}>
       <Menu
+        ref={menu}
         aria-label={props.label}
         autoFocus={chosen ? true : 'first'}
         {...marked(chosen, '')}
@@ -360,9 +381,11 @@ export function RowMenu(props: RowMenuProps) {
     return t('rowMenu', { what: node ? describer(props.program).short(node) : '' });
   }, [props.program, props.node]);
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={name}>
       <Menu
+        ref={menu}
         aria-label={name}
         autoFocus="first"
         onAction={(k) => {
@@ -388,9 +411,11 @@ export function DetailMenu(props: DetailMenuProps) {
     [props.program, props.node],
   );
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={t('addDetail')}>
       <Menu
+        ref={menu}
         aria-label={t('addDetail')}
         autoFocus="first"
         onAction={(k) => {
@@ -495,9 +520,11 @@ export interface ChooseVariableProps extends Anchored {
 export function ChooseVariable(props: ChooseVariableProps) {
   const anchorRef = useRef(props.anchor);
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={t('assign.title')}>
       <Menu
+        ref={menu}
         aria-label={t('assign.title')}
         autoFocus="first"
         onAction={(k) => {
