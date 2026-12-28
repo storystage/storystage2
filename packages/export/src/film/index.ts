@@ -6,5 +6,6 @@ export * from './export-film.ts';
 export * from './overlay.ts';
 export * from './size.ts';
 export * from './four-k.ts';
+export * from './can-sound.ts';
 export * from './mix.ts';
 export * from './soundtrack.ts';
