@@ -8,20 +8,22 @@ jobs:
   hold:
     runs-on: windows-latest
     timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - shell: pwsh
+      - name: From Git's bash
         run: |
-          node --version
-          $f = "$env:LOCALAPPDATA\hold-trial\meta.json"
-          New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
-          Set-Content $f 'hello'
-          node .github/hold/t.mjs $f
-          Set-Content D:\meta.json 'hello'
-          node .github/hold/t.mjs D:\meta.json
-          $h = [IO.File]::Open($f, 'Open', 'Read', 'None')
-          node -e "try{console.log('node read',require('fs').readFileSync(process.argv[1],'utf8'))}catch(e){console.log('node refused',e.code)}" $f
-          cmd /c type $f
-          try { [IO.File]::ReadAllText($f) } catch { "dotnet refused: $_" }
-          $h.Dispose()
-          whoami /priv
+          whoami //priv | grep -iE "backup|restore"
+          f="$LOCALAPPDATA\\hold-trial\\meta.json"
+          mkdir -p "$LOCALAPPDATA/hold-trial"
+          echo hello > "$LOCALAPPDATA/hold-trial/meta.json"
+          node .github/hold/t.mjs "$f"
+          # The same file held, read by Node, by cmd and by .NET, all started from bash.
+          powershell -NoProfile -Command "\$h=[IO.File]::Open('$f','Open','Read','None'); node -e \"try{console.log('node read',require('fs').readFileSync(process.argv[1],'utf8'))}catch(e){console.log('node refused',e.code)}\" '$f'; cmd /c type '$f'; try { [IO.File]::ReadAllText('$f') } catch { 'dotnet refused' }; \$h.Dispose()"
+      - name: From PowerShell
+        shell: pwsh
+        run: |
+          whoami /priv | Select-String 'Backup|Restore'
+          node .github/hold/t.mjs "$env:LOCALAPPDATA\hold-trial\meta.json"
