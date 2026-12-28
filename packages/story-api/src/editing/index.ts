@@ -2,6 +2,7 @@
  * `@storystage/story-api/editing`: the shared editing model both code editors use (spec 14,
  * section 2). A separate entry point, so that only the editors depend on `ast` through it.
  */
+export * from './ai-pencil.ts';
 export * from './build.ts';
 export * from './cascade.ts';
 export * from './character.ts';

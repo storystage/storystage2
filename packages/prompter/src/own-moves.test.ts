@@ -319,10 +319,10 @@ describe("the learner's own in a plan (spec 04, section 6.9): what can be called
   it("refuses the scene's script and a function", () => {
     const { problem } = setUp();
     expect(problem({ actor: 'this', action: 'myFirstMethod' })).toBe(
-      "When the scene starts can't be used as a block.",
+      'When the scene starts can’t be used as a block.',
     );
     expect(problem({ actor: 'this', action: 'answer' })).toBe(
-      "answer gives an answer, so a step can't use it.",
+      'answer gives an answer, so a step can’t use it.',
     );
   });
 
@@ -377,7 +377,7 @@ describe("the learner's own in a plan (spec 04, section 6.9): what can be called
 
   it("refuses a target the move doesn't act on", () => {
     expect(setUp().problem({ action: 'soar', target: 'owl' })).toBe(
-      "A soar block doesn't act on the owl.",
+      'A soar block doesn’t act on the owl.',
     );
   });
 
@@ -660,7 +660,7 @@ describe("the learner's own in a plan (spec 04, section 6.9): building", () => {
 
 /** The plan check's words rule (section 6.5), as the build holds it (the owner, 26 Nov 2026). */
 const NOT_THEIRS =
-  "Words in the film come from the script or the learner's own words. Ask the learner what they should be.";
+  'Words in the film come from the script or the learner’s own words. Ask the learner what they should be.';
 const NOT_A_LINE =
   'In a storyboard frame, words come from the script. Choose a script line for this step, or change the line in the script first.';
 
@@ -1031,7 +1031,7 @@ describe("S6's review: a build acts on what the step says", () => {
         target: 'pingu',
         details: pairs({ who: 'owl', message: 'pingu' }),
       }),
-    ).toBe("A gift block doesn't act on the pingu.");
+    ).toBe('A gift block doesn’t act on the pingu.');
   });
 
   it("holds a built-in's object to the target, whatever a detail holds", () => {
@@ -1316,7 +1316,7 @@ describe("S6's recheck: an event's objects are read by the list the listener use
   it("refuses a plan about someone who isn't in the scene", () => {
     expect(
       setUp().problem({ kind: 'when', action: 'clickOnObject', actor: 'player', details: [] }),
-    ).toBe("There's no player in this scene yet. Add one first, or change who does this.");
+    ).toBe('There’s no player in this scene yet. Add one first, or change who does this.');
   });
 
   it('allows an actor of any name for an event about no object', () => {

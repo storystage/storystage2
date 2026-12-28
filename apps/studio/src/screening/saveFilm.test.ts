@@ -41,6 +41,32 @@ const browser = () => ({ picker: { ...memoryFilePicker(), saveFilm: undefined } 
 afterEach(() => vi.restoreAllMocks());
 
 describe('saveFilm', () => {
+  it('saves a film with no captions by itself, everywhere', async () => {
+    const alone: FilmExport = { ...film, srt: '' };
+    expect(filmFiles(alone).map((f) => f.file)).toEqual(['The Owl.mp4']);
+
+    const picker = memoryFilePicker();
+    await saveFilm({ picker }, alone, folderPage().page);
+    expect(picker.films[0]!.files.map((f) => f.file)).toEqual(['The Owl.mp4']);
+
+    const { page, written } = folderPage();
+    await saveFilm(browser(), alone, page);
+    expect([...written.keys()]).toEqual(['The Owl.mp4']);
+
+    // With no folder picker, the film itself is downloaded, not a zip of one file.
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => (blobs.push(b as Blob), 'blob:x'));
+    const clicked: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this.download);
+    });
+    await saveFilm(browser(), alone, {});
+    expect(clicked).toEqual(['The Owl.mp4']);
+    expect(blobs.map((b) => [b.type, b.size])).toEqual([['video/mp4', 3]]);
+  });
+
   it('names the three files after the title, the video first', () => {
     const files = filmFiles(film);
     expect(files.map((f) => f.file)).toEqual(['The Owl.mp4', 'The Owl.vtt', 'The Owl.srt']);

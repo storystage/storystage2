@@ -6,6 +6,16 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ExportDialog, type ExportChoices, type ExportDialogProps } from './ExportDialog.tsx';
 
+const line = (kind: Timeline['lines'][number]['kind']): Timeline['lines'][number] => ({
+  scene: sceneId('s1'),
+  object: 'owl',
+  text: 'Hello',
+  kind,
+  start: 0,
+  duration: micros(1),
+  length: micros(1),
+});
+
 const timeline = (waits = false): Timeline => ({
   scenes: [
     {
@@ -26,7 +36,7 @@ const timeline = (waits = false): Timeline => ({
     },
   ],
   blocks: [],
-  lines: [],
+  lines: [line('caption')],
   length: micros(60),
   end: { kind: 'ended' },
   missing: [],
@@ -273,7 +283,92 @@ describe('ExportDialog', () => {
         sound: { voiced: 3, silent: 0, unencoded: true },
       },
     });
-    expect(screen.getByText(/This device can’t put sound into a film/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /This device can’t put sound into a film, so this film is silent\. Its captions are still there\. To make it with sound, choose Save a copy… in the Film menu, and export that copy on another computer\./,
+      ),
+    ).toBeTruthy();
+    cleanup();
+    // Music only: there are no captions to speak of, before or after.
+    setup({
+      canSound: false,
+      job: {
+        kind: 'done',
+        name: 'Kite',
+        capped: false,
+        sound: { voiced: 0, silent: 0, unencoded: true },
+        captions: false,
+      },
+    });
+    expect(screen.getByText(/so this film is silent\. To make it with sound/)).toBeTruthy();
+    expect(screen.queryByText(/will be silent/)).toBeNull();
+  });
+
+  describe('where the device can’t put sound into a film', () => {
+    const lines = (...kinds: Parameters<typeof line>[0][]): Timeline => ({
+      ...timeline(),
+      lines: kinds.map(line),
+    });
+    const note = () => screen.queryByText(/will be silent/)?.textContent ?? null;
+
+    it('says so before a film with speak lines is exported, and it can still be exported', () => {
+      setup({ canSound: false });
+      expect(note()).toBe(
+        'This device can’t put sound into a film, so this film will be silent. Its captions will still be there. To make it with sound, choose Save a copy… in the Film menu, and export that copy on another computer.',
+      );
+      const start = screen.getByRole('button', { name: 'Export film' });
+      expect(start).toHaveProperty('disabled', false);
+    });
+
+    it('leaves out the captions for a film with a sound and no words', () => {
+      const knock = { scene: sceneId('s1'), sound: 'sn1', start: 0, duration: micros(1) };
+      setup({
+        canSound: false,
+        timeline: { ...lines(), sounds: [knock] },
+      });
+      expect(note()).toMatch(/so this film will be silent\. To make it with sound/);
+    });
+
+    it('says nothing for a film with nothing to hear, or while it isn’t known', () => {
+      setup({ canSound: false, timeline: lines('say', 'think') });
+      expect(note()).toBeNull();
+      cleanup();
+      setup({ canSound: null });
+      expect(note()).toBeNull();
+      cleanup();
+      setup({ canSound: true });
+      expect(note()).toBeNull();
+      cleanup();
+      setup({ canSound: false, timeline: null });
+      expect(note()).toBeNull();
+    });
+  });
+
+  describe('a film with no captions', () => {
+    const bare = { ...timeline(), lines: [] };
+
+    it('has no choice about them', () => {
+      setup({ timeline: bare });
+      expect(screen.queryByRole('switch', { name: 'Captions on the picture' })).toBeNull();
+      expect(screen.queryByText(/The captions are saved beside the film/)).toBeNull();
+      cleanup();
+      // A thought has a caption too.
+      setup({ timeline: { ...bare, lines: [line('think')] } });
+      expect(screen.getByRole('switch', { name: 'Captions on the picture' })).toBeTruthy();
+      cleanup();
+      setup({ timeline: null });
+      expect(screen.getByRole('switch', { name: 'Captions on the picture' })).toBeTruthy();
+    });
+
+    it('is saved by itself, and the words say so', () => {
+      setup({ job: { kind: 'done', name: 'Kite', capped: false, captions: false } });
+      expect(screen.getByRole('status').textContent).toBe('Kite is saved.');
+      cleanup();
+      setup({ job: { kind: 'unsaved', name: 'Kite', captions: false }, saveTo: 'folder' });
+      expect(screen.getByRole('status').textContent).toBe(
+        'Kite is made. Now choose a folder for it. Videos is a good place. The browser won’t save straight into Documents, Desktop or Downloads, so choose a folder inside one of those, or make a new folder.',
+      );
+    });
   });
 
   it('says how many sounds couldn’t be played, and that they’re silent', () => {
@@ -305,22 +400,7 @@ describe('ExportDialog', () => {
   });
 
   it('shows Preparing the voices as the first step for a film with speak lines', () => {
-    const t = timeline();
     setup({
-      timeline: {
-        ...t,
-        lines: [
-          {
-            scene: sceneId('s1'),
-            object: 'owl',
-            text: 'Hello',
-            kind: 'caption',
-            start: 0,
-            duration: micros(1),
-            length: micros(1),
-          },
-        ],
-      },
       job: { kind: 'running', step: 'voices', fraction: 0, secondsLeft: null },
     });
     const steps = screen.getAllByRole('listitem').map((li) => li.textContent);
