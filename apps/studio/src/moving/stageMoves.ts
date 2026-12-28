@@ -94,3 +94,35 @@ export function badged(
     return few || at.hover === m.object;
   });
 }
+
+/** How far a press moves before it's a drag, in pixels, and for a finger (spec 23, section 3). */
+const SLOP = { mouse: 6, finger: 12 };
+
+/**
+ * Whether the click that comes now on `host` is only the end of a drag: something was held as the
+ * press was let go, and it had moved further than a click does. The strip may be holding a thing
+ * while the viewer clicks the picture, and that is a click.
+ */
+export function isDrag(host: HTMLElement, held: () => boolean) {
+  let from: { x: number; y: number } | null = null;
+  let was = false;
+  const down = (e: PointerEvent) => {
+    from = { x: e.clientX, y: e.clientY };
+    was = false;
+  };
+  const up = (e: PointerEvent) => {
+    const slop = e.pointerType === 'touch' ? SLOP.finger : SLOP.mouse;
+    was = from !== null && held() && Math.hypot(e.clientX - from.x, e.clientY - from.y) > slop;
+    from = null;
+  };
+  // Before the stage hears of it, and lets go.
+  host.addEventListener('pointerdown', down, true);
+  host.addEventListener('pointerup', up, true);
+  return {
+    was: () => was,
+    stop: () => {
+      host.removeEventListener('pointerdown', down, true);
+      host.removeEventListener('pointerup', up, true);
+    },
+  };
+}
