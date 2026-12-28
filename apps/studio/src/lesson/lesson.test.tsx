@@ -201,6 +201,17 @@ describe('My films (07-ux 9.1)', () => {
       await userEvent.click(looks()[0]!);
       expect(await screen.findByText(/it’s probably fine/)).toBeTruthy();
       expect(looks()).toEqual([]);
+      const another = () => screen.queryByRole('button', { name: 'Choose another version' });
+      expect(another()).toBeNull();
+      // Still not: it may be the disk, for good, so there's a way on (S4's and S8's review).
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(another()).not.toBeNull());
+      expect(document.activeElement?.tagName).toBe('H1');
+      await userEvent.click(another()!);
+      expect(looks()).toHaveLength(2);
+      await userEvent.click(looks()[0]!);
+      expect(await screen.findByText(/it’s probably fine/)).toBeTruthy();
+      expect(another()).toBeNull();
       held.clear();
       await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
       expect(await screen.findByRole('heading', { name: 'The Lost Kite' })).toBeTruthy();

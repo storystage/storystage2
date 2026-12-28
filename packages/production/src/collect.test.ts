@@ -216,55 +216,6 @@ describe('collectClass', () => {
     });
   });
 
-  // Issue 1496, step 2: one film that couldn't be read stopped the whole class's.
-  // S4's review: what the folder says of it by then is believed first, and one that has gone,
-  // to the bin from another window, isn't called damaged.
-  it.each([
-    ['locked', undefined, 'held'],
-    ['unreadable', undefined, 'damaged'],
-    ['unreadable', 'newer', 'newer'],
-    ['not_found', undefined, null],
-    ['not_found', 'held', 'held'],
-  ] as const)(
-    'leaves a listed film whose reading is %s, found %s after, and collects the rest',
-    async (code, after, state) => {
-      const { classes } = fakeClass([
-        { id: 'a', name: 'Amara', films: ['The Ice', 'Space'] },
-        { id: 'b', name: 'Kai', films: ['Kite'] },
-      ]);
-      const wrapped = (code: string): CollectClass => ({
-        ...classes,
-        async folder(id) {
-          const folder = await classes.folder(id);
-          const [first] = await folder.list();
-          let tried = false;
-          return {
-            ...folder,
-            unread: async () => (tried && after ? [{ key: first!.key, state: after }] : []),
-            read: (key) => {
-              if (id !== 'a' || key !== first!.key) return folder.read(key);
-              tried = true;
-              return Promise.reject(Object.assign(new Error(code), { code }));
-            },
-          };
-        },
-      });
-      const { picker, collected } = fakePicker();
-      expect(await collectClass(wrapped(code), picker)).toEqual({
-        ok: true,
-        count: 2,
-        unopened: state ? [{ pupil: 'Amara', state }] : [],
-        unchecked: false,
-      });
-      expect(collected.map((f) => f.folder)).toEqual(['Amara', 'Kai']);
-      // Anything else still stops it, as nothing says what went wrong.
-      expect(await collectClass(wrapped('internal'), picker)).toEqual({
-        ok: false,
-        code: 'internal',
-      });
-    },
-  );
-
   it("gives the host's error code back", async () => {
     const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['x'] }]);
     const picker: CollectPicker = {

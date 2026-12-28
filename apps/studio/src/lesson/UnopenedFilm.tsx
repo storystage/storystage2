@@ -23,8 +23,11 @@ type Choice = UnreadVersion | { readonly id: typeof UNREAD_ORIGINAL; readonly sa
 
 type Step =
   | { readonly kind: 'choose' }
-  /** It can't be read just now, so an older version isn't the answer. */
-  | { readonly kind: 'notNow'; readonly choice: Choice }
+  /**
+   * It can't be read just now, so an older version isn't the first answer: another program may have
+   * it. A bad patch on the disk says the same, for good, so from the second try there's a way on.
+   */
+  | { readonly kind: 'notNow'; readonly choice: Choice; readonly tries: number }
   | {
       readonly kind: 'look';
       readonly choice: Choice;
@@ -83,7 +86,12 @@ export function UnopenedFilm({
     setProblem(null);
     const opened = await openUnreadVersion(folder, film.key, choice.id);
     setBusy(null);
-    if (opened.status === 'unavailable') return setStep({ kind: 'notNow', choice });
+    if (opened.status === 'unavailable')
+      return setStep({
+        kind: 'notNow',
+        choice,
+        tries: step.kind === 'notNow' ? step.tries + 1 : 1,
+      });
     if (opened.status === 'broken') {
       setBroken(new Set([...broken, choice.id]));
       setStep({ kind: 'choose' });
@@ -135,6 +143,19 @@ export function UnopenedFilm({
   const back = (
     <Button variant="quiet" icon="arrow_back" isDisabled={busy !== null} onPress={onBack}>
       {words.t('lesson.backToFilms')}
+    </Button>
+  );
+  const another = (
+    <Button
+      variant="secondary"
+      icon="history"
+      isDisabled={busy !== null}
+      onPress={() => {
+        setProblem(null);
+        setStep({ kind: 'choose' });
+      }}
+    >
+      {words.t('lesson.unopened.another')}
     </Button>
   );
   const page = (key: string, children: ReactNode) => (
@@ -201,17 +222,7 @@ export function UnopenedFilm({
               {words.t('lesson.unopened.openNew')}
             </Button>
           ) : left.length > 1 ? (
-            <Button
-              variant="secondary"
-              icon="history"
-              isDisabled={busy !== null}
-              onPress={() => {
-                setProblem(null);
-                setStep({ kind: 'choose' });
-              }}
-            >
-              {words.t('lesson.unopened.another')}
-            </Button>
+            another
           ) : null}
         </div>
         {back}
@@ -221,7 +232,7 @@ export function UnopenedFilm({
 
   const heldNow = film.state === 'held' || step.kind === 'notNow';
   return page(
-    step.kind,
+    step.kind === 'notNow' ? `notNow${step.tries}` : step.kind,
     <>
       <Heading>{words.t('lesson.unopened.title')}</Heading>
       {heldNow || film.state === 'newer' ? (
@@ -274,14 +285,17 @@ export function UnopenedFilm({
         </>
       )}
       {step.kind === 'notNow' && (
-        <Button
-          variant="secondary"
-          icon="history"
-          isDisabled={busy !== null}
-          onPress={() => void open(step.choice)}
-        >
-          {words.t('lesson.tryAgain')}
-        </Button>
+        <div className="ls-actions">
+          <Button
+            variant="secondary"
+            icon="history"
+            isDisabled={busy !== null}
+            onPress={() => void open(step.choice)}
+          >
+            {words.t('lesson.tryAgain')}
+          </Button>
+          {step.tries > 1 && left.length > 1 && another}
+        </div>
       )}
       <p role="status" className="ls-said">
         {busy === 'opening' && words.t('lesson.opening')}
