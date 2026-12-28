@@ -15,6 +15,7 @@ Not released yet. One version for everything the next release adds to a film. An
 What it adds:
 
 - **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
+- **A scene's tracks** (workplan 27.3, spec 24 section 4; S4): `SceneSetup.tracks`, left out when there are none. Each is `{ id, points, looped, rails }`, with `rails`, `{ gauge }` in metres, left out for a hidden line. Each is also a field of the scene's type, of type `Track`. A track with no field, or a field with no track, is refused, and so is a track that can't be drawn (`TRACK_LIMITS`).
 
 ## 1.20.0
 
