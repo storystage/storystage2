@@ -1,0 +1,551 @@
+// Older films' blocks on joints: turned the other way where they went the wrong way (issue 1441),
+// and what may look different (issue 1488).
+import {
+  nodeId,
+  type Args,
+  type Call,
+  type Expression,
+  type FieldDecl,
+  type MethodDecl,
+  type NodeId,
+  type ParameterDecl,
+  type Program,
+  type Statement,
+  type TypeDecl,
+  type TypeRef,
+} from '@storystage/ast';
+import {
+  backstageId,
+  ENTRIES,
+  IDENTITY,
+  objectId,
+  type Quat,
+  type StoryClass,
+} from '@storystage/story-api';
+import { describe, expect, it } from 'vitest';
+import { AIMED_BLOCKS, NEVER_TURNS, TURNS_LEVEL, jointBlocksTheOtherWay } from './older-joints.ts';
+import type { TurnedRound } from './turned-round.ts';
+import type { Scene } from './types.ts';
+
+let n = 0;
+const id = () => nodeId(`n${(n++).toString(36).padStart(5, '0')}`);
+const story = (name: string): TypeRef => ({ kind: 'story', name });
+
+// ---- Values
+const self = (): Expression => ({ id: id(), kind: 'this' });
+const num = (value: number): Expression => ({ id: id(), kind: 'number', value });
+const choice = (type: string, value: string): Expression => ({
+  id: id(),
+  kind: 'enum',
+  type,
+  value,
+});
+const tip = (value: string) => choice('TurnDirection', value);
+const lean = (value: string) => choice('RollDirection', value);
+const ref = (variable: NodeId): Expression => ({ id: id(), kind: 'variableRef', variable });
+const get = (name: string, target: Expression, args: Args = {}): Expression => ({
+  ...{ id: id(), kind: 'functionCall', target, args, details: {} },
+  callee: { kind: 'story', name },
+});
+const joint = (of: Expression, name = 'head') =>
+  get('getJoint', of, { joint: choice('JointId', name) });
+
+// ---- Blocks
+const call = (target: Expression, name: string, args: Args = {}, details: Args = {}): Call => ({
+  ...{ id: id(), kind: 'call', target, args, details },
+  callee: { kind: 'story', name },
+});
+const own = (method: NodeId, args: Args = {}, target = self()): Call => ({
+  ...{ id: id(), kind: 'call', target, args, details: {} },
+  callee: { kind: 'user', method },
+});
+const turn = (on: Expression, direction: Expression, amount = num(0.25)) =>
+  call(on, 'turn', { direction, amount });
+const roll = (on: Expression, direction: Expression, amount = num(0.25)) =>
+  call(on, 'roll', { direction, amount });
+const local = (type: string, value: Expression): Extract<Statement, { kind: 'local' }> => ({
+  ...{ id: id(), kind: 'local', name: 'it', value },
+  type: story(type),
+});
+const input = (name: string, type: string): ParameterDecl => ({
+  ...{ id: id(), kind: 'parameter', name, default: null },
+  type: story(type),
+});
+const method = (body: readonly Statement[], more: Partial<MethodDecl> = {}): MethodDecl => ({
+  ...{ id: id(), kind: 'method', name: 'm', returns: null, params: [], body },
+  ...more,
+});
+
+// ---- A film: Agnes and Osa were turned round, Pat wasn't, and nobody can tell about Lost.
+const TURNED: TurnedRound = (model) =>
+  model === 'class/Biped/lost' ? null : String(model).startsWith('osa/');
+interface Thing {
+  readonly name: string;
+  readonly model: string;
+  readonly class?: StoryClass;
+  readonly rotation?: Quat;
+  readonly type?: TypeRef;
+}
+const agnes: Thing = { name: 'agnes', model: 'osa/Biped/agnes' };
+const osa: Thing = { name: 'osa', model: 'osa/Biped/osa' };
+const pat: Thing = { name: 'pat', model: 'makehuman/Biped/p01' };
+const lost: Thing = { name: 'lost', model: 'class/Biped/lost' };
+const bench: Thing = { name: 'bench', model: 'quaternius/Prop/bench', class: 'Prop' };
+const sofa: Thing = { name: 'sofa', model: 'quaternius/Prop/sofa', class: 'Prop' };
+const markA: Thing = { name: 'spot', model: 'marker' };
+
+interface Made {
+  readonly fields: Readonly<Record<string, FieldDecl>>;
+  readonly the: (name: string) => Expression;
+}
+/** One scene with these things in it, its code made from them. */
+function film(
+  things: readonly Thing[],
+  body: (made: Made) => readonly Statement[],
+  more: (made: Made) => {
+    methods?: readonly MethodDecl[];
+    types?: readonly TypeDecl[];
+  } = () => ({}),
+  scene = 'one',
+): { program: Program; scenes: readonly Scene[] } {
+  const fields = Object.fromEntries(
+    things.map((t): [string, FieldDecl] => [
+      t.name,
+      {
+        ...{ id: id(), kind: 'field', name: t.name, initial: null },
+        type: t.type ?? story(t.model === 'marker' ? 'Marker' : (t.class ?? 'Biped')),
+      },
+    ]),
+  );
+  const the = (name: string): Expression => ({
+    ...{ id: id(), kind: 'fieldRef', target: self() },
+    field: fields[name]!.id,
+  });
+  const made = { fields, the };
+  const { methods = [], types = [] } = more(made);
+  const main = method(body(made), { name: 'main' });
+  const at = (t: Thing) => ({ ...IDENTITY, rotation: t.rotation ?? IDENTITY.rotation });
+  return {
+    program: {
+      schemaVersion: '1.0.0',
+      types: [
+        {
+          ...{ id: id(), kind: 'type', name: 'Scene1', extends: story('Scene'), listeners: [] },
+          fields: Object.values(fields),
+          methods: [main, ...methods],
+        },
+        ...types,
+      ],
+    },
+    scenes: [
+      {
+        id: scene,
+        method: main.id,
+        setup: {
+          ...{ backdrop: {}, camera: { transform: IDENTITY } },
+          objects: things
+            .filter((t) => t.model !== 'marker')
+            .map((t) => ({
+              ...{ id: objectId(t.name), model: backstageId(t.model), class: t.class ?? 'Biped' },
+              transform: at(t),
+            })),
+          markers: things
+            .filter((t) => t.model === 'marker')
+            .map((t) => ({ id: t.name, transform: at(t) })),
+        },
+      } as unknown as Scene,
+    ],
+  };
+}
+const run = (f: { program: Program; scenes: readonly Scene[] }) =>
+  jointBlocksTheOtherWay(f.program, f.scenes, TURNED);
+/** Every turn and roll in a program, in words. */
+function turns(program: Program): string[] {
+  const words: string[] = [];
+  JSON.stringify(program, (_, v) => {
+    if (v?.kind === 'call' && ['turn', 'roll'].includes(v.callee.name)) {
+      const { direction, amount } = v.args;
+      const by = amount.kind === 'arithmetic' ? `${amount.left.value} - …` : amount.value;
+      words.push(`${v.callee.name} ${direction.value ?? '?'} ${by}`);
+    }
+    return v;
+  });
+  return words;
+}
+const whys = (left: ReturnType<typeof run>['left']) => left.map((l) => `${l.object}: ${l.why}`);
+
+describe('a joint that went the wrong way', () => {
+  it('turns forwards for backwards, and rolls left for right; left and right turns stay', () => {
+    const f = film([agnes], ({ the }) => {
+      const head = () => joint(the('agnes'));
+      return [
+        ...['forward', 'backward', 'left', 'right'].map((d) => turn(head(), tip(d))),
+        ...['left', 'right'].map((d) => roll(head(), lean(d))),
+      ];
+    });
+    const before = structuredClone(f.program);
+    const { program, left } = run(f);
+    expect(turns(program)).toEqual([
+      ...['turn backward 0.25', 'turn forward 0.25', 'turn left 0.25', 'turn right 0.25'],
+      ...['roll right 0.25', 'roll left 0.25'],
+    ]);
+    expect(left).toEqual([]);
+    // Nothing it was given is changed, and twice is as it was.
+    expect(f.program).toEqual(before);
+    expect(run({ ...f, program }).program).toEqual(before);
+  });
+
+  it('is swapped in every block, wherever it is, and nothing else in the program is', () => {
+    const f = film([agnes], ({ the }) => {
+      const go = turn(joint(the('agnes')), tip('forward'));
+      return [
+        { ...{ id: id(), kind: 'comment', text: 'forward' } },
+        { ...{ id: id(), kind: 'doTogether', body: [turn(the('agnes'), tip('forward')), go] } },
+        { ...turn(joint(the('agnes')), tip('forward')), enabled: false, copiedFrom: go.id },
+      ];
+    });
+    const { program } = run(f);
+    expect(turns(program)).toEqual([
+      'turn forward 0.25',
+      'turn backward 0.25',
+      'turn backward 0.25',
+    ]);
+    const same = JSON.stringify(program).replaceAll('backward', 'forward');
+    expect(same).toBe(JSON.stringify(f.program));
+  });
+
+  it('isn’t on anybody else, or a whole character', () => {
+    const f = film([agnes, pat], ({ the }) => [
+      turn(the('agnes'), tip('forward')),
+      turn(joint(the('pat')), tip('forward')),
+    ]);
+    const { program, left } = run(f);
+    expect(program).toBe(f.program);
+    expect(left).toEqual([]);
+  });
+
+  it('is found through a variable, a list, a loop, an input and an answer', () => {
+    const arm = method([], { returns: story('Joint'), name: 'arm' });
+    const which = input('which', 'Joint');
+    const nod = method([turn(ref(which.id), tip('forward'))], { params: [which], name: 'nod' });
+    const f = film(
+      [agnes, osa],
+      ({ the }) => {
+        const head = local('Joint', joint(the('agnes')));
+        const item = { id: id(), kind: 'loopItem' as const, name: 'each', type: story('Joint') };
+        const chain = get('getJointChain', the('osa'), { chain: choice('JointChain', 'leftArm') });
+        const answer: Expression = {
+          ...{ id: id(), kind: 'functionCall', target: self(), args: {}, details: {} },
+          callee: { kind: 'user', method: arm.id },
+        };
+        return [
+          head,
+          turn(ref(head.id), tip('forward')),
+          {
+            ...{ id: id(), kind: 'forEach', item, items: chain },
+            body: [roll(ref(item.id), lean('left'))],
+          },
+          own(nod.id, { [which.id]: joint(the('osa')) }),
+          turn(answer, tip('backward')),
+        ];
+      },
+      ({ the }) => {
+        const back: Statement = { id: id(), kind: 'return', value: joint(the('osa'), 'neck') };
+        return { methods: [{ ...arm, body: [back] }, nod] };
+      },
+    );
+    const { program, left } = run(f);
+    expect(turns(program)).toEqual([
+      ...['turn backward 0.25', 'roll right 0.25', 'turn forward 0.25', 'turn backward 0.25'],
+    ]);
+    expect(left).toEqual([]);
+  });
+
+  it('is found in a class of the learner’s own, by who is of that class', () => {
+    const nod = () => method([turn(joint(self()), tip('forward'))], { name: 'nod' });
+    const cls = (extend: TypeRef, m: MethodDecl): TypeDecl => ({
+      ...{ id: id(), kind: 'type', name: 'Nodder', extends: extend },
+      ...{ fields: [], methods: [m], listeners: [] },
+    });
+    const base = cls(story('Biped'), nod());
+    const child = cls({ kind: 'user', type: base.id }, nod());
+    const of = (t: Thing, type: TypeDecl): Thing => ({
+      ...t,
+      type: { kind: 'user', type: type.id },
+    });
+    const types = () => ({ types: [base, child] });
+    // Both are of the base class, one of them through the other.
+    const all = film([of(agnes, child), of(osa, base)], () => [], types);
+    expect(turns(run(all).program)).toEqual(['turn backward 0.25', 'turn backward 0.25']);
+    // Pat is only of the base class, whose block is for both kinds.
+    const mixed = run(film([of(agnes, child), of(pat, base)], () => [], types));
+    expect(turns(mixed.program)).toEqual(['turn forward 0.25', 'turn backward 0.25']);
+    expect(whys(mixed.left)).toEqual(['agnes: twoKinds']);
+  });
+
+  it('rolls by the amount turned about, where the way is worked out', () => {
+    const f = film([agnes], ({ the }) => {
+      const way = local('RollDirection', lean('left'));
+      const far = local('Number', num(0.1));
+      const head = () => joint(the('agnes'));
+      return [
+        ...[way, far],
+        roll(head(), ref(way.id), num(0.25)),
+        roll(head(), ref(way.id), num(0)),
+        roll(head(), ref(way.id), ref(far.id)),
+      ];
+    });
+    const { program, left } = run(f);
+    expect(turns(program)).toEqual(['roll ? -0.25', 'roll ? 0', 'roll ? 0 - …']);
+    expect(left).toEqual([]);
+    // The new nodes have ids of their own, the same ones each time.
+    const ids = JSON.stringify(program).match(/"id":"[^"]+"/g)!;
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(run(f).program).toEqual(program);
+  });
+});
+
+describe('a joint’s turn that can’t be swapped is left, and said', () => {
+  it('where the way is worked out, as it may be to the left', () => {
+    const f = film([agnes, pat], ({ the }) => {
+      const way = local('TurnDirection', tip('forward'));
+      return [way, ...['agnes', 'pat'].map((who) => turn(joint(the(who)), ref(way.id)))];
+    });
+    const { program, left } = run(f);
+    expect(program).toBe(f.program);
+    expect(left).toEqual([{ scene: 'one', object: 'agnes', why: 'workedOut' }]);
+  });
+
+  it('where one block turns both kinds, or nobody can tell which kind it is', () => {
+    const who = input('who', 'Biped');
+    const nod = method([turn(joint(ref(who.id)), tip('forward'))], { params: [who] });
+    const both = (...names: string[]) =>
+      run(
+        film(
+          [agnes, pat, lost],
+          ({ the }) => names.map((name) => own(nod.id, { [who.id]: the(name) })),
+          () => ({ methods: [nod] }),
+        ),
+      );
+    expect(whys(both('agnes', 'pat').left)).toEqual(['agnes: twoKinds']);
+    expect(whys(both('agnes', 'lost').left)).toEqual(['lost: unknownModel']);
+    expect(whys(both('pat').left)).toEqual([]);
+    expect(turns(both('agnes', 'pat').program)).toEqual(['turn forward 0.25']);
+    expect(turns(both('agnes').program)).toEqual(['turn backward 0.25']);
+    // Nobody ever uses it, so there's no telling, and nothing to see.
+    expect(both().left).toEqual([]);
+  });
+
+  it('but not if it’s switched off, or inside something that is', () => {
+    const f = film([lost], ({ the }) => {
+      const go = () => turn(joint(the('lost')), tip('forward'));
+      return [
+        { ...go(), enabled: false },
+        { ...{ id: id(), kind: 'doInOrder', body: [go()] }, enabled: false },
+      ];
+    });
+    expect(run(f).left).toEqual([]);
+  });
+
+  it('with what a click gives counted as anything it could be', () => {
+    const model = input('model', 'Biped');
+    const f = film([agnes, pat], () => []);
+    const [type] = f.program.types;
+    const listener = {
+      ...{ id: id(), kind: 'listener' as const, event: 'clickOnObject', args: {}, details: {} },
+      ...{ params: [model], body: [turn(joint(ref(model.id)), tip('forward'))] },
+    };
+    const click = (details: Args) =>
+      run({
+        ...f,
+        program: {
+          ...f.program,
+          types: [{ ...type!, listeners: [{ ...listener, details }] }],
+        },
+      });
+    expect(whys(click({}).left)).toEqual(['agnes: twoKinds']);
+    const only: Expression = {
+      ...{ id: id(), kind: 'arrayOf', of: story('Model') },
+      items: [{ ...{ id: id(), kind: 'fieldRef', target: self() }, field: type!.fields[0]!.id }],
+    };
+    const told = click({ setOfVisuals: only });
+    expect(turns(told.program)).toEqual(['turn backward 0.25']);
+    expect(told.left).toEqual([]);
+  });
+});
+
+describe('what may look different, by the owner’s choice, is said', () => {
+  const AIMED = ['lookAt', 'moveTo', 'moveAndOrientTo', 'pointAt', 'turnToFace', 'orientTo'].concat(
+    ...['moveToward', 'moveAwayFrom', 'walkTo', 'runTo', 'touch', 'reachFor'],
+  );
+
+  it.each(AIMED)('%s, aimed at a joint but not at a whole character', (name) => {
+    const at = (target: (made: Made) => Expression) =>
+      whys(
+        run(film([agnes, pat], (m) => [call(m.the('agnes'), name, { target: target(m) })])).left,
+      );
+    expect(at(({ the }) => joint(the('pat')))).toEqual(['pat: aimedAtJoint']);
+    expect(at(({ the }) => the('pat'))).toEqual([]);
+  });
+
+  it('a joint that points, on a model that was turned round', () => {
+    const f = film([agnes, pat, bench], ({ the }) => [
+      ...['agnes', 'pat'].map((who) => call(joint(the(who)), 'pointAt', { target: the('bench') })),
+      call(the('agnes'), 'pointAt', { target: the('bench') }),
+    ]);
+    const { program, left } = run(f);
+    expect(program).toBe(f.program);
+    expect(whys(left)).toEqual(['agnes: jointPoints']);
+  });
+
+  it('once for each scene, character and reason', () => {
+    const f = film([agnes, pat], ({ the }) =>
+      [1, 2].map(() => call(the('agnes'), 'lookAt', { target: joint(the('pat')) })),
+    );
+    expect(run(f).left).toEqual([{ scene: 'one', object: 'pat', why: 'aimedAtJoint' }]);
+  });
+});
+
+describe('a thing placed at an angle to another', () => {
+  const half = Math.SQRT1_2;
+  const SIDE_ON: Quat = { x: 0, y: half, z: 0, w: half };
+  const TIPPED: Quat = { x: half, y: 0, z: 0, w: half };
+  const put = (
+    things: readonly Thing[],
+    relation = 'inFrontOf',
+    first: (made: Made) => readonly Statement[] = () => [],
+    target = 'sofa',
+  ) =>
+    whys(
+      run(
+        film(things, (m) => [
+          ...first(m),
+          call(m.the('bench'), 'place', {
+            spatialRelation: choice('SpatialRelation', relation),
+            target: m.the(target),
+          }),
+        ]),
+      ).left,
+    );
+  const said = ['bench: placedAtAngle'];
+
+  it('is said, and not one that faces the same way', () => {
+    expect(put([bench, sofa])).toEqual([]);
+    expect(put([{ ...bench, rotation: SIDE_ON }, sofa])).toEqual(said);
+    // Side on to the scene, and square on to each other, one written with the other sign.
+    const { x, y, z, w } = SIDE_ON;
+    const again = { x: -x, y: -y, z: -z, w: -w };
+    expect(
+      put([
+        { ...bench, rotation: SIDE_ON },
+        { ...sofa, rotation: again },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('goes by the side that’s beside the other, so rolled about that side is the same', () => {
+    const rolled: Quat = { x: 0, y: 0, z: half, w: half };
+    expect(put([{ ...bench, rotation: rolled }, sofa], 'inFrontOf')).toEqual([]);
+    expect(put([{ ...bench, rotation: rolled }, sofa], 'leftOf')).toEqual(said);
+    // The two ways round of one axis, seen from a target that's turned itself.
+    const over: Quat = { x: half, y: 0, z: half, w: 0 };
+    expect(
+      put(
+        [
+          { ...bench, rotation: over },
+          { ...sofa, rotation: over },
+        ],
+        'leftOf',
+      ),
+    ).toEqual([]);
+  });
+
+  it('is said if it’s back to front, as few models have their middle on their own spot', () => {
+    const back: Quat = { x: 0, y: 1, z: 0, w: 0 };
+    expect(put([{ ...bench, rotation: back }, sofa])).toEqual(said);
+    // The Owl and the Key's own key is one that has.
+    const key = 'sketchfab-history/Prop/brass-key';
+    expect(put([{ ...bench, model: key, rotation: back }, sofa])).toEqual([]);
+    expect(put([{ ...bench, model: key, rotation: SIDE_ON }, sofa])).toEqual(said);
+  });
+
+  it('is said if either is ever turned, but not if it only moves or speaks', () => {
+    const does = (who: string, name: string, args: Args = {}) =>
+      put([bench, sofa], 'inFrontOf', ({ the }) => [call(the(who), name, args)]);
+    expect(does('bench', 'turn', { direction: tip('left'), amount: num(0.25) })).toEqual(said);
+    expect(does('sofa', 'turn', { direction: tip('left'), amount: num(0.25) })).toEqual(said);
+    expect(does('sofa', 'somethingNew')).toEqual(said);
+    expect(
+      does('bench', 'move', { direction: choice('MoveDirection', 'up'), amount: num(1) }),
+    ).toEqual([]);
+    expect(does('bench', 'setOpacity', { opacity: num(0.5) })).toEqual([]);
+    const carried = put([bench, sofa, pat], 'inFrontOf', ({ the }) => [
+      call(the('pat'), 'pickUp', { target: the('bench') }),
+    ]);
+    expect(carried).toEqual(said);
+  });
+
+  it('knows its blocks by the names the Story API has', () => {
+    const names = new Set(ENTRIES.map((e) => e.name));
+    expect([...NEVER_TURNS, ...TURNS_LEVEL, ...AIMED_BLOCKS].filter((b) => !names.has(b))).toEqual(
+      [],
+    );
+  });
+
+  it('goes only by what can turn it first', () => {
+    const go = (the: Made['the']) => turn(the('bench'), tip('left'));
+    const place = (the: Made['the']) =>
+      call(the('bench'), 'place', {
+        spatialRelation: choice('SpatialRelation', 'behind'),
+        target: the('sofa'),
+      });
+    const at = (
+      body: (the: Made['the']) => readonly Statement[],
+      more?: (made: Made) => { methods: readonly MethodDecl[] },
+    ) => whys(run(film([bench, sofa], ({ the }) => body(the), more)).left);
+    const block = (kind: 'doInOrder' | 'doTogether', ...body: Statement[]): Statement => ({
+      ...{ id: id(), kind, body },
+    });
+    const twice = (...body: Statement[]): Statement => ({
+      ...{ id: id(), kind: 'count', times: num(2), body },
+    });
+    expect(at((the) => [place(the), go(the)])).toEqual([]);
+    expect(at((the) => [place(the), block('doTogether', go(the))])).toEqual([]);
+    expect(at((the) => [twice(place(the)), go(the)])).toEqual([]);
+    expect(at((the) => [block('doInOrder', place(the), go(the))])).toEqual([]);
+    expect(at((the) => [go(the), place(the)])).toEqual(said);
+    // At the same moment, or the second time round, or whenever another block calls it.
+    expect(at((the) => [block('doTogether', place(the), go(the))])).toEqual(said);
+    expect(at((the) => [twice(place(the), go(the))])).toEqual(said);
+    expect(at((the) => [twice(block('doInOrder', place(the), go(the)))])).toEqual(said);
+    const both = ({ the }: Made) => ({ methods: [method([place(the), go(the)])] });
+    expect(at(() => [], both)).toEqual(said);
+    const spin = ({ the }: Made) => ({ methods: [method([go(the)])] });
+    expect(at((the) => [place(the)], spin)).toEqual(said);
+  });
+
+  it('above or below is said only if one is tipped, as turning round changes no height', () => {
+    for (const relation of ['above', 'below']) {
+      expect(put([{ ...bench, rotation: SIDE_ON }, sofa], relation)).toEqual([]);
+      expect(put([{ ...bench, rotation: TIPPED }, sofa], relation)).toEqual(said);
+      const after = (way: string) =>
+        put([bench, sofa], relation, ({ the }) => [turn(the('bench'), tip(way))]);
+      expect(after('left')).toEqual([]);
+      expect(after('forward')).toEqual(said);
+    }
+  });
+
+  it('goes by a marker’s own way round, and beside a joint is said as a joint', () => {
+    expect(put([bench, markA], 'inFrontOf', undefined, 'spot')).toEqual([]);
+    expect(put([bench, { ...markA, rotation: SIDE_ON }], 'inFrontOf', undefined, 'spot')).toEqual(
+      said,
+    );
+    const f = film([bench, pat], ({ the }) => [
+      call(the('bench'), 'place', {
+        spatialRelation: choice('SpatialRelation', 'above'),
+        target: joint(the('pat')),
+      }),
+    ]);
+    expect(whys(run(f).left)).toEqual(['pat: aimedAtJoint']);
+  });
+});

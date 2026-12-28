@@ -1,0 +1,149 @@
+// Format 1.21.0: an older film's joints look as they did, and it says what may not (issue 1441).
+import { describe, expect, it } from 'vitest';
+import {
+  idMinter,
+  type Expression,
+  type NodeId,
+  type Program,
+  type Statement,
+} from '@storystage/ast';
+import { backstageId, IDENTITY, objectId, type SceneObjectSetup } from '@storystage/story-api';
+import { readArchive, writeArchive } from './archive.ts';
+import { exampleProduction } from './example.ts';
+import { openProduction, saveProduction } from './file.ts';
+import { FORMAT_VERSION, ZIP_LAYOUT, type Production } from './types.ts';
+
+const base = exampleProduction();
+const scene = base.scenes[0]!;
+const POSE = { head: { x: 0.1, y: 0.2, z: 0.3, w: Math.sqrt(0.86) } };
+
+/** The example with Agnes and Pat in its first scene, and these blocks after its own. */
+function withPeople(
+  models: Readonly<Record<string, string>>,
+  body: (head: (who: string) => Expression, mint: ReturnType<typeof idMinter>) => Statement[],
+): Production {
+  const mint = idMinter(base.program);
+  const people = Object.keys(models).map((name) => ({
+    ...{ id: mint(), kind: 'field' as const, name, initial: null },
+    type: { kind: 'story' as const, name: 'Biped' },
+  }));
+  const head = (who: string): Expression => ({
+    ...{ id: mint(), kind: 'functionCall', details: {} },
+    target: {
+      ...{ id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' } },
+      field: people.find((p) => p.name === who)!.id,
+    },
+    callee: { kind: 'story', name: 'getJoint' },
+    args: { joint: { id: mint(), kind: 'enum', type: 'JointId', value: 'head' } },
+  });
+  const objects = Object.entries(models).map(([name, model]): SceneObjectSetup => ({
+    ...{ id: objectId(name), model: backstageId(model), class: 'Biped' },
+    ...{ transform: IDENTITY, joints: POSE },
+  }));
+  const program: Program = {
+    ...base.program,
+    types: base.program.types.map((t) =>
+      t.methods.some((m) => m.id === scene.method)
+        ? {
+            ...t,
+            fields: [...t.fields, ...people],
+            methods: t.methods.map((m) =>
+              m.id === scene.method ? { ...m, body: [...m.body, ...body(head, mint)] } : m,
+            ),
+          }
+        : t,
+    ),
+  };
+  return {
+    ...base,
+    program,
+    scenes: base.scenes.map((s) =>
+      s === scene ? { ...s, setup: { ...s.setup, objects: [...s.setup.objects, ...objects] } } : s,
+    ),
+  };
+}
+const nod = (head: (who: string) => Expression, who: string, mint: () => NodeId): Statement => ({
+  ...{ id: mint(), kind: 'call', target: head(who), details: {} },
+  callee: { kind: 'story', name: 'turn' },
+  args: {
+    direction: { id: mint(), kind: 'enum', type: 'TurnDirection', value: 'forward' },
+    amount: { id: mint(), kind: 'number', value: 0.1 },
+  },
+});
+
+/** A film as version `formatVersion` wrote it. */
+function asWritten(p: Production, formatVersion: string): Uint8Array {
+  const r = readArchive(saveProduction(p), { wanted: () => true });
+  if (!r.ok) throw new Error(r.problem.code);
+  const manifest = JSON.parse(new TextDecoder().decode(r.entries.get(ZIP_LAYOUT.manifest)!));
+  const older = new TextEncoder().encode(JSON.stringify({ ...manifest, formatVersion }));
+  return writeArchive(
+    r.names.map((name) => ({
+      name,
+      bytes: name === ZIP_LAYOUT.manifest ? older : r.entries.get(name)!,
+    })),
+  );
+}
+function open(bytes: Uint8Array) {
+  const result = openProduction(bytes);
+  if (result.status === 'broken') throw new Error(result.problems.join('\n'));
+  const poses = result.production.scenes
+    .find((s) => s.id === scene.id)!
+    .setup.objects.filter((o) => o.joints)
+    .map((o) => o.joints!['head' as keyof typeof o.joints]);
+  const ways = [
+    ...JSON.stringify(result.production.program).matchAll(/"TurnDirection","value":"(\w+)"/g),
+  ];
+  return { ...result, poses, ways: ways.map((m) => m[1]) };
+}
+
+describe('a film from before 1.21.0', () => {
+  const both = withPeople(
+    { agnes: 'osa/Biped/agnes', pat: 'makehuman/Biped/p01' },
+    (head, mint) => [nod(head, 'agnes', mint), nod(head, 'pat', mint)],
+  );
+  const { head } = POSE;
+  const other = { ...head, x: -head.x, z: -head.z };
+
+  it('has the blocks and the poses of a model that was turned round the other way', () => {
+    const bytes = asWritten(both, '1.20.0');
+    const now = open(bytes);
+    expect(now.status).toBe('migrated');
+    expect(now.production.manifest.formatVersion).toBe(FORMAT_VERSION);
+    expect(now.ways).toEqual(['backward', 'forward']);
+    expect(now.poses).toEqual([other, head]);
+    // Nothing it can't be sure of, so it says nothing; and the film as it was is kept.
+    expect(now).not.toHaveProperty('mayLookDifferent');
+    expect(now.original).toEqual(bytes);
+  });
+
+  it('is changed once: saved and opened again, it stays as it is', () => {
+    const once = open(asWritten(both, '1.20.0'));
+    const again = open(saveProduction(once.production));
+    expect(again.status).toBe('ok');
+    expect(again.production).toEqual(once.production);
+    expect(open(saveProduction(both)).ways).toEqual(['forward', 'forward']);
+  });
+
+  it('comes all the way from an older version, markers and all', () => {
+    expect(open(asWritten(both, '1.18.0'))).toMatchObject({
+      status: 'migrated',
+      ways: ['backward', 'forward'],
+    });
+  });
+
+  it('says what may look different, each thing once', () => {
+    const lost = withPeople({ lost: 'class/Biped/lost' }, (head, mint) => [
+      nod(head, 'lost', mint),
+      nod(head, 'lost', mint),
+    ]);
+    const now = open(asWritten(lost, '1.20.0'));
+    expect(now.ways).toEqual(['forward', 'forward']);
+    expect(now.poses).toEqual([head]);
+    expect(now.mayLookDifferent).toEqual([
+      { scene: scene.id, object: 'lost', why: 'unknownModel' },
+    ]);
+    // Only as it's brought up to date.
+    expect(open(saveProduction(now.production))).not.toHaveProperty('mayLookDifferent');
+  });
+});

@@ -11,13 +11,22 @@ import { ZIP_LAYOUT, type PackedModel, type Scene } from './types.ts';
 /** Whether an object's model is one of them; null if it can't be told. */
 export type TurnedRound = (model: SceneObjectSetup['model']) => boolean | null;
 
-/** Something a step couldn't change, so it may look different from before. For the opening message. */
+/** Something that may look different from before in an older film. For the opening message. */
 export interface LeftAsItWas {
   /** The scene's id, and the name of the object in it. */
   readonly scene: string;
   readonly object: string;
-  /** Nobody can tell which way its model faces: its file isn't there, or can't be read. */
-  readonly why: 'unknownModel';
+  /**
+   * - `unknownModel`: a pose or a joint's turn was left, as nobody can tell which way the model
+   *   faces: its file isn't there, or can't be read.
+   * - `twoKinds`: one block turns joints of models that were turned round and of others.
+   * - `workedOut`: which way a joint turns is worked out as the film plays.
+   * - `jointPoints`: a joint of a model that was turned round points at something.
+   * - `aimedAtJoint`: something goes to, faces or reaches for one of its joints.
+   * - `placedAtAngle`: it's put beside something that it stands at an angle to.
+   */
+  readonly why:
+    'unknownModel' | 'twoKinds' | 'workedOut' | 'jointPoints' | 'aimedAtJoint' | 'placedAtAngle';
 }
 
 /**
