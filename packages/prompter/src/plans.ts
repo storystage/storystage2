@@ -383,8 +383,9 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 /**
  * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
  * (spec 02, `isBuilt`), so the Prompter doesn't build it either. The five questions to the viewer
- * (get…FromUser, decision 0100) and `goAlong` (spec 24) are unbuilt now. Once the questions are built (WP27.6), a linear film
- * refuses them with `isViewerQuestion` and `LINEAR_FILM`, as it does a click.
+ * (get…FromUser, decision 0100) and `goAlong` (spec 24) are unbuilt now. Once the questions are
+ * built (WP27.6), a linear film refuses them with `isViewerQuestion` and `LINEAR_FILM`, as it does
+ * a click.
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isBuilt(entry)) return null;
