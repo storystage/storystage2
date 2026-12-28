@@ -57,7 +57,14 @@ describe('the names a step can use', () => {
   it('gives variables anywhere, and what an event gives only inside it', () => {
     expect(names()).toEqual([]);
     expect(names(make('score'))).toEqual([
-      { value: '{score}', words: 'score', type: 'WholeNumber', from: 'variable', acts: false },
+      {
+        value: '{score}',
+        words: 'score',
+        type: 'WholeNumber',
+        from: 'variable',
+        acts: false,
+        help: null,
+      },
     ]);
     expect(names(make('score'), pressed)).toMatchObject([
       { value: '{number}', words: 'the number pressed', from: 'event', acts: false },
@@ -66,7 +73,11 @@ describe('the names a step can use', () => {
     // A click gives its place on the picture too.
     expect(names(clicked)).toMatchObject([
       { value: '{model}', from: 'event', acts: true },
-      { value: '{x}', type: 'Number', acts: false },
+      {
+        value: '{x}',
+        words: 'the click’s distance from the left',
+        help: 'From 0 at the left to 1 at the right. The middle is 0.5.',
+      },
       { value: '{y}', type: 'Number', acts: false },
     ]);
     expect(values(names(clicked, pressed))).toEqual(['{number}']);
@@ -115,6 +126,8 @@ describe('the questions', () => {
     expect(ways('Text')).toEqual(['equal', 'notEqual']);
     expect(ways('someone')).toEqual(['equal', 'notEqual']);
     expect(ways('Number')).toHaveLength(6);
+    expect(comparisonsFor('someone').map((c) => c.words)).toEqual(['is', 'isn’t']);
+    expect(comparisonsFor('Text').map((c) => c.words)).toEqual(['is equal to', 'isn’t equal to']);
   });
 
   // The menus and the plan check must agree, or the learner could choose a step that's refused.

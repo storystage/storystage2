@@ -12,11 +12,10 @@ import {
   type ApiEntry,
   type TypeName,
 } from '@storystage/story-api';
-import { word } from '@storystage/story-api/editing';
 import { defaultText, ownMove, ownNames, typesIn, unplannable } from './own-moves.ts';
 import type { Stage } from './plan-stage.ts';
 import { settingWords, type PlanWorld } from './plans.ts';
-import { classOn } from './variables.ts';
+import { classOn, shortWords } from './variables.ts';
 import { splitJoint } from './values.ts';
 
 export interface StepInput {
@@ -102,12 +101,6 @@ export function inputsOf(entry: ApiEntry, stage: Stage): StepInput[] {
       filledBy: wanted ? 'target' : p.name === 'text' ? 'line' : null,
     };
   });
-}
-
-/** A block's or question's words before its first setting: "move", "is facing". */
-export function shortWords(entry: ApiEntry): string {
-  const phrase = word(`entry.${entry.on}.${entry.name}`);
-  return (phrase.startsWith('entry.') ? '' : phrase.split('{')[0]!.trim()) || entry.name;
 }
 
 function builtInBlocks(actor: string, stage: Stage): StepBlock[] {

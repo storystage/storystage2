@@ -16,9 +16,9 @@ import {
 import { bracedName, canStandFor, inBraces, isNumeric, isVariableType } from './names.ts';
 import type { VariableType } from './names.ts';
 import type { Stage } from './plan-stage.ts';
-import { inputsOf, shortWords, type StepInput } from './step-blocks.ts';
-import { COMPARED, nameWords } from './step-words.ts';
-import { answerType, classOn, namesOn } from './variables.ts';
+import { inputsOf, type StepInput } from './step-blocks.ts';
+import { COMPARED, SAME_ONE } from './step-words.ts';
+import { answerType, classOn, nameWords, namesOn, shortWords } from './variables.ts';
 import { splitJoint } from './values.ts';
 
 /** A name in braces a step can use where it stands: a variable, or what its event gives. */
@@ -31,7 +31,14 @@ export interface StepName {
   readonly from: 'variable' | 'event';
   /** Whether it can do a step: someone an event gives. `stepActors` leaves these out. */
   readonly acts: boolean;
+  /** What its values mean, for a menu with room to say (D's words), or null. */
+  readonly help: string | null;
 }
+
+const HELP: Readonly<Record<string, string>> = {
+  x: 'From 0 at the left to 1 at the right. The middle is 0.5.',
+  y: 'From 0 at the bottom to 1 at the top. The middle is 0.5.',
+};
 
 const stepBlocksOf = (actor: string, stage: Stage): number => {
   const cls = classOn(stage, actor);
@@ -47,6 +54,7 @@ export const stepNames = (stage: Stage): StepName[] => {
       type,
       from,
       acts: stepBlocksOf(inBraces(name), stage) > 0,
+      help: from === 'event' ? (HELP[name] ?? null) : null,
     }));
   // A variable named as the event's value is hidden by it, and the plan check asks for a rename.
   const given = new Set([...stage.given.keys()].map((n) => n.toLowerCase()));
@@ -120,6 +128,6 @@ export function comparisonsFor(answer: StepAnswer): StepComparison[] {
   const sizes = isVariableType(answer) && isNumeric(answer);
   return COMPARE_OPS.filter((op) => sizes || op === 'equal' || op === 'notEqual').map((is) => ({
     is,
-    words: COMPARED[is],
+    words: (answer === 'someone' ? SAME_ONE[is] : undefined) ?? COMPARED[is],
   }));
 }
