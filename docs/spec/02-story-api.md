@@ -151,7 +151,7 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 The owner's choices of 27 December 2026, in every film (issue 1488).
 
 1. **A block goes to where a joint really is,** such as a raised hand or the head of somebody sitting, with everything that moves it counted: the pose, the animation and every joint above it. This is so for `lookAt`, `moveTo`, `moveToward`, `moveAwayFrom`, `moveAndOrientTo`, `pointAt`, `turnToFace`, `orientTo`, `place`, `walkTo`, `runTo`, `reachFor` and `touch`. Before, they went to where it is at rest.
-2. **`orientTo` and `moveAndOrientTo` a joint** face the way the joint faces now, with the turns of the joints above it counted too. A joint counts as facing the way its object faces when it's at rest.
+2. **`orientTo` and `moveAndOrientTo` a joint** face the way the joint faces now, with the turns of the joints above it counted too. A joint counts as facing the way its object faces when it's at rest. `turn` and `roll` on a joint still go by the joint's own axes, as in Alice (section 9, rule 7). So on a joint whose axes are tilted at rest, such as a hand on many models, "forward" for `turn` isn't quite the way something lined up with it faces.
 3. **`place` puts two outsides `alongAxisOffset` apart.** The placed thing is measured as it will really face, once any `turn`, `roll`, `orientTo` or `orientToUpright` of its own that starts at the same moment is done, whichever was written first. `place` turns nothing itself.
 4. **`place` beside a joint** measures from the skin which that joint moves: a hand's with its fingers, a foot's with its toes, and a head's with its mouth, eyes, ears and horns, but not long hair or a trunk. The two line up middle to middle. A joint that moves no skin is a point.
 5. **Which way is "in front of" a joint:** the way its object faces, so "above" a raised hand is up. A head has a front of its own, so there it's the way the head faces.
@@ -163,7 +163,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
     - `pointAt` and `turnToFace` written after a `place` that starts at the same moment aren't counted in rule 3. They go by where the thing will be, so each would wait for the other.
     - `moveTo` a joint goes to the joint itself, so a ball ends partly inside a hand. `place` rests something against it.
 10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
-11. **Three differences from Alice** (the first two are S1's choice, 27 December 2026; S6 found the third by running Alice's own code).
+11. **Three differences from Alice** (S1's choices, 27 and 28 December 2026; S6 found the third by running Alice's own code).
     - `place` beside a joint: Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways. Here only the head's turn counts, from the way its object faces.
     - `place` beside a joint: Alice lines the thing up with the joint. Here it's with the middle of the joint's skin.
     - `orientTo` and `moveAndOrientTo` a joint: Alice goes by the joint's own axes, which are tilted at most joints. Here it's by how far the joint has turned from rest, as it was before issue 1488.
