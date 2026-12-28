@@ -104,6 +104,7 @@ import {
 } from './plans.ts';
 import { stepsDone } from './progress.ts';
 import { heldBy } from './repeats.ts';
+import { asks, isDecision } from './decisions.ts';
 import { chainOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
 import { SHIPPED_CATALOGUE } from './shipped-catalogue.ts';
@@ -406,6 +407,10 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       const { steps, frame } = this.#agreed;
       this.#stale = this.#changedMoves(steps, this.#world(frame))[0] ?? null;
       this.#builds = steps.map((s) => this.#meant.get(s) ?? null);
+      // A plain otherwise has no block to build, so nothing waits for it (section 6.13).
+      steps.forEach((s, i) => {
+        if (isDecision(s) && !asks(s)) this.#landed.add(i);
+      });
     }
   }
 
@@ -938,7 +943,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
    * Why a block for step `i` can't go at this place, or null (section 6.10): it's the step's next
    * block, after every step before it, and side by side with the one before it.
    */
-  #placed(i: number, link: Link, parent: NodeId, at: number): Result | null {
+  #placed(i: number, link: Link, parent: NodeId, slot: StatementSlot, at: number): Result | null {
     const steps = this.#agreed?.steps ?? [];
     const chain = chainOf(steps, i);
     const built = this.#chains.get(i) ?? [];
@@ -953,20 +958,22 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if (link !== wanted)
       return fail(
         'not_in_plan',
-        `Step ${i + 1}'s next block is its ${wanted === 'block' ? 'own block' : wanted === 'count' ? 'count block' : 'doTogether block'}.`,
+        `Step ${i + 1}'s next block is its ${wanted === 'block' ? 'own block' : `${wanted} block`}.`,
       );
     const place = this.#placeFor(i, built);
     if ('ok' in place) return place;
     const index = indexProgram(this.#setup.session.program());
+    // What to give as parent_block: an if's two lists go by its id and then or else.
     const name = (id: NodeId) => {
       const node = index.get(id)?.node;
+      if (node?.kind === 'if') return `${id}:${place.slot}`;
       return node?.kind === 'method' ? node.name : id;
     };
     const here =
       place.at === null
         ? `in ${name(place.parent)}`
         : `at position ${place.at} in ${name(place.parent)}`;
-    if (parent !== place.parent || (place.at !== null && at !== place.at))
+    if (parent !== place.parent || slot !== place.slot || (place.at !== null && at !== place.at))
       return fail(
         'not_in_plan',
         `Step ${i + 1}'s block goes side by side with the step before it: build it ${here}.`,
@@ -982,10 +989,12 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   #placeFor(
     i: number,
     built: readonly NodeId[],
-  ): { readonly parent: NodeId; readonly at: number | null } | Result {
+  ):
+    { readonly parent: NodeId; readonly slot: StatementSlot; readonly at: number | null } | Result {
     const steps = this.#agreed!.steps;
-    if (built.length > 0) return { parent: built.at(-1)!, at: 0 };
+    if (built.length > 0) return { parent: built.at(-1)!, slot: 'body', at: 0 };
     const holder = holderOf(steps, i);
+    const slot = holder.kind === 'then' || holder.kind === 'else' ? holder.kind : 'body';
     let parent: NodeId | undefined;
     switch (holder.kind) {
       case 'script': {
@@ -998,6 +1007,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'event':
         parent = this.#listeners.get(holder.of);
         break;
+      case 'then':
+      case 'else':
       case 'repeat':
         // The steps a repeat holds go in its count, inside any do together it starts.
         parent = this.#chains.get(holder.of)?.at(-1);
@@ -1011,14 +1022,15 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         `Build step ${holder.kind === 'script' ? 1 : (holder as { of: number }).of + 1} first.`,
       );
     const before = stepBefore(steps, i);
-    const list = this.#listOf(parent);
+    const list = this.#listOf(parent, slot);
     if (before === null) {
-      if (holder.kind !== 'script') return { parent, at: 0 };
+      if (holder.kind !== 'script') return { parent, slot, at: 0 };
       // The plan's first block in the script: where `code_frame` said, for a frame.
       const start = this.#frameStart;
-      if (!start) return { parent, at: null };
+      if (!start) return { parent, slot, at: null };
       return {
         parent: start.parent,
+        slot,
         at: start.position === 'end' ? this.#listOf(start.parent).length : Number(start.position),
       };
     }
@@ -1027,14 +1039,14 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const node = holder.kind === 'group' && before === holder.of ? chain[1] : chain[0];
     const at = node === undefined ? -1 : list.indexOf(node);
     if (at < 0) return fail('not_in_plan', `Build step ${before + 1} first.`);
-    return { parent, at: at + 1 };
+    return { parent, slot, at: at + 1 };
   }
 
-  /** The ids of the statements in a method's, listener's or block's body. */
-  #listOf(parent: NodeId): NodeId[] {
+  /** The ids of the statements in a method's, listener's or block's body, or an if's two lists. */
+  #listOf(parent: NodeId, slot: StatementSlot = 'body'): NodeId[] {
     const node = indexProgram(this.#setup.session.program()).get(parent)?.node as
-      { readonly body?: readonly { readonly id: NodeId }[] } | undefined;
-    return (node?.body ?? []).map((s) => s.id);
+      Readonly<Partial<Record<StatementSlot, readonly { readonly id: NodeId }[]>>> | undefined;
+    return (node?.[slot] ?? []).map((s) => s.id);
   }
 
   /** Opens the request's undo group, named after its first change. */
@@ -1128,10 +1140,12 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
           ? 'doTogether'
           : text(input.kind) === 'count'
             ? 'count'
-            : null;
+            : text(input.kind) === 'if'
+              ? 'if'
+              : null;
     if (link === null)
       return fail('not_in_plan', `A ${text(input.kind)} block isn't part of the plan.`);
-    const placed = this.#placed(number - 1, link, where.parent, at);
+    const placed = this.#placed(number - 1, link, where.parent, where.slot, at);
     if (placed) return placed;
     const node = build(where.parent);
     if ('ok' in node) return node;
@@ -1175,7 +1189,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   #outsideRepeat(number: number, parent: NodeId): Result | null {
     const steps = this.#agreed?.steps ?? [];
     const holder = heldBy(steps)[number - 1];
-    if (holder === null || holder === undefined) return null;
+    // What a decision holds is told its place by `#placed`, as an if has two lists.
+    if (holder === null || holder === undefined || isDecision(steps[holder]!)) return null;
     const words = steps[number - 1]!.words;
     const block = this.#repeatBlocks.get(holder + 1);
     if (!block)
@@ -1417,7 +1432,11 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const fn = text(c.function);
     if (text(c.target) === '' && (fn === 'true' || fn === 'false'))
       return { id: mint(), kind: 'boolean', value: fn === 'true' };
-    const target = objectRef(text(c.target), scene, mint);
+    const joint = splitJoint(text(c.target))
+      ? jointRef(text(c.target), scene, mint, (object) => this.#jointsOf(object))
+      : null;
+    if (joint && 'message' in joint) return fail('unknown_object', joint.message);
+    const target = joint ?? objectRef(text(c.target), scene, mint);
     if (!target) return fail('unknown_object', `There's no ${text(c.target)} in this scene.`);
     const entry = findEntry(target.class, fn);
     if (!entry || entry.kind !== 'function' || entry.returns !== 'Boolean')
@@ -1436,7 +1455,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if ('ok' in args) return args;
     const missing = entry.params.find((p) => !(p.name in args.values));
     if (missing) return fail('bad_argument', `${fn} needs ${missing.name}.`);
-    return {
+    const asked: Expression = {
       id: mint(),
       kind: 'functionCall',
       target: target.expression,
@@ -1444,6 +1463,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       args: args.values,
       details: {},
     };
+    return text(c.is) === 'false' ? { id: mint(), kind: 'not', value: asked } : asked;
   }
 
   // ---- The scene's set-up (spec 04, section 3.1) -----------------------------------------------
