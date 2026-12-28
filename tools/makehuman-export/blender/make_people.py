@@ -593,8 +593,8 @@ def blend_weights(bm, weights, below, rounds=8):
 
 def close_slit(outfit, rig):
     """The pack's skirt has a slit at the back, from its hem to about the knee. On an ankle-length
-    skirt it opens on the bare leg as soon as the legs part (the sisters' trial, 23 Dec 2026), so
-    its two sides are joined. Each joined vertex takes the mean of both sides' weights."""
+    skirt it opens on the bare leg as soon as the legs part (the sisters' trial, 23 Dec 2026), and on
+    a short one it flares into two tails (28 Dec 2026), so its two sides are joined. Each joined vertex takes the mean of both sides' weights."""
     import bmesh
 
     hips = bone_z(rig, outfit, "pelvis")
@@ -699,6 +699,38 @@ def hide_legs(body, rig, down_to):
     bm.free()
     body.data.update()
     print(f"left out {len(hidden)} faces of leg under the skirt", flush=True)
+
+
+def tuck_legs(body, rig, hem):
+    """Just under the hem of a short skirt the legs are 1.4 cm thinner, as a raised knee came
+    through its edge (S4's pictures, 28 Dec 2026). It eases in from 3 cm below the hem, where they
+    show."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bone = main_bones(body, rig, bm)
+    tucked = 0
+    for side in ("l", "r"):
+        hip, knee = bone_at(rig, body, f"thigh_{side}"), bone_at(rig, body, f"calf_{side}")
+        for v in bm.verts:
+            if bone[v] not in (f"thigh_{side}", f"calf_{side}") or not hem - 0.03 < v.co.z < hip.z:
+                continue
+            middle = hip.lerp(knee, (hip.z - v.co.z) / (hip.z - knee.z))
+            x, y = v.co.x - middle.x, v.co.y - middle.y
+            away = math.hypot(x, y)
+            if away < 0.02:
+                continue
+            by = 0.014 * smooth((v.co.z - (hem - 0.03)) / 0.03)
+            v.co.x -= x / away * by
+            v.co.y -= y / away * by
+            tucked += 1
+    if tucked == 0:
+        raise RuntimeError("No legs found at the hem")
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    print(f"tucked the legs in under the hem: {tucked} vertices", flush=True)
 
 
 def add_under_top(body, rig, rgb):
@@ -1258,7 +1290,10 @@ def make_person(info, models):
             ankle, knee = bone_z(rig, basemesh, "foot_l"), bone_z(rig, basemesh, "calf_l")
             hide_legs(basemesh, rig, ankle + 0.24 * (knee - ankle))
         else:
-            hide_legs(basemesh, rig, drape_skirt(outfit, rig) + 0.03)
+            close_slit(outfit, rig)
+            hem = drape_skirt(outfit, rig)
+            hide_legs(basemesh, rig, hem + 0.03)
+            tuck_legs(basemesh, rig, hem)
     if extra.get("underTop"):
         add_under_top(basemesh, rig, extra["underTop"])
     if extra.get("suitColour"):
