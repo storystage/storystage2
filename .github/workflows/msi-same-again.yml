@@ -1,0 +1,25 @@
+# A trial only, never merged: does the live IT page's repair work on the public versions?
+name: MSI same again
+on:
+  push:
+    branches: [s8/msi-same-again]
+permissions:
+  contents: read
+jobs:
+  again:
+    name: ${{ matrix.from }} ${{ matrix.how }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        from: [0.1.1, 0.1.2]
+        how: [by the system, by hand]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory new | Out-Null
+          ./apps/desktop/msi-check/check.ps1 -From '${{ matrix.from }}' -How 'public again, ${{ matrix.how }}' -New new

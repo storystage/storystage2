@@ -96,8 +96,6 @@ Copy-Item -Recurse "$PSScriptRoot\..\..\studio\e2e\made-in-0.1.1\*" "$films\clas
 $before = Get-Kept
 if ($startsWithOwn) { Install-Own $From; if (!(Test-Path "$own\storystage-desktop.exe")) { throw 'No copy of their own' } }
 $old = if ($How -like 'first*') { $null } else { Get-Public $From msi }
-$new4 = Get-New 0.1.4
-$new5 = Get-New 0.1.5
 Show-State 'Before'
 
 switch ($How) {
@@ -135,6 +133,21 @@ switch ($How) {
   'update, folder named' {
     Install-Msi $old; Install-Msi $new4 $chosen; Show-State 'Named'; Assert-School 0.1.4 $chosen
     Install-Msi $new5 $usual; Show-State 'Named again'; Assert-School 0.1.5 $usual
+  }
+  { $_ -like 'public again*' } {
+    $bySystem = $How -like '*system'
+    function Remove-School {
+      $code = (Start-Process msiexec -ArgumentList "/x `"$old`" /qn /norestart" -Wait -PassThru).ExitCode
+      if ($code) { throw "Removing said $code" }
+    }
+    Install-Msi $old; Show-State 'Shared'
+    Remove-Own; Show-State 'Only their own copy removed'
+    try { Install-Msi $old -BySystem:$bySystem } catch { Write-Output "RESULT the same .msi again: $_" }
+    Show-State 'The same .msi again'
+    Remove-School; Show-State 'The .msi removed as well'
+    Install-Msi $old -BySystem:$bySystem; Show-State 'The .msi put on again'
+    if (Test-Path "$usual\storystage-desktop.exe") { Test-Films $usual 'Both removed, then the .msi' }
+    break
   }
   'shared, the same .msi again' {
     # Updated by hand while they shared, then the person's own copy removed: what puts it right, with
