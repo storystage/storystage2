@@ -5,6 +5,7 @@
 //
 //   node apps/desktop/scripts/android-saves-check.mjs <folder for screenshots>
 import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from '@playwright/test';
 
@@ -13,7 +14,8 @@ const OUT = process.argv[2] ?? '.';
 const TITLE = 'Saved on Android';
 const LOGLINE = `A line from the emulator ${Date.now()}`;
 
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
+const adb = (...args) =>
+  execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let failed = false;
 const result = (ok, line) => {
@@ -29,14 +31,18 @@ const pid = () => {
   }
 };
 
+let device;
+
 async function start() {
+  // What was joined to the app before goes with it.
+  await device?.close();
   adb('shell', 'am', 'force-stop', ID);
   // A Chromebook's size: the studio is for tablets and up, and the emulator is a phone.
   adb('shell', 'wm', 'size', '1366x768');
   adb('shell', 'wm', 'density', '160');
   await sleep(3000);
   adb('shell', 'monkey', '-p', ID, '-c', 'android.intent.category.LAUNCHER', '1');
-  const [device] = await _android.devices();
+  [device] = await _android.devices();
   // The new app's own page: for a moment the one that was ended is still listed.
   let view;
   for (let i = 0; i < 60 && !view; i++) {
@@ -119,9 +125,13 @@ try {
     `${big.length} bytes went in and came out the same (bytes arrive as ${big.kind})`,
   );
 } catch (error) {
-  result(false, `the check stopped: ${error}`);
+  result(
+    false,
+    `the check stopped: ${error} (the app ${pid() ? 'is still running' : 'has ended'})`,
+  );
 }
 await page?.screenshot({ path: join(OUT, 'saves-after.png') }).catch(() => {});
+if (failed) writeFileSync(join(OUT, 'saves-log.txt'), adb('logcat', '-d'));
 adb('shell', 'wm', 'size', 'reset');
 adb('shell', 'wm', 'density', 'reset');
 process.exit(failed ? 1 : 0);
