@@ -60,7 +60,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.21.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.22.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -80,6 +80,7 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.22.0** (28 Dec 2026, issues 1441 and 1488): **joints of models that face away turn the right way.** The migration keeps an older film looking as it did (`older-joints.ts` for its blocks, `turned-round.ts` for its poses). It reads the program without running it: what each variable, input and list can hold, in any order. Where it can't be sure, it leaves the block and lists it in `mayLookDifferent`, with every block aimed at a joint and everything placed at an angle to its target, as those changed in every film. The studio says all of it in one message as the film opens (07-ux section 9.1).
 - **1.21.0** (not released yet): everything the next release adds to a film, as the changelog lists it. The migration changes nothing.
 - **1.20.0** (26 Dec 2026, workplan 7.21, issue 1393): **a scene's markers are fields of its type**, so blocks can use them (section 2). The migration gives each marker its field; one whose name something else in the scene has gets the next free name. A build before it can't open a film with a marker in its code.
 - **1.19.0** (25 Dec 2026, decision 0097, with S6): **a film is linear or interactive**, `manifest.filmKind` (section 1.8). The migration makes a film with an interactive block interactive, and any other linear. A build before it opens the film to look at.
@@ -212,7 +213,7 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made next to the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
 
-- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the six events for a click or a key (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
+- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the eight events for a click, a key or something the viewer moves (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
 - **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events, and with each question as its empty answer (no, no words, or 0). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
 - **No scene waits** in a linear film: `waitsForViewer` says no (section 3.1, rule 2).
 - **Switching** is one pure change, `withFilmKind`, given to `ProductionSession.change` as the tracks' volumes are. A saved check goes stale, and so does a scene's length now, only if the change alters what plays.
@@ -313,7 +314,7 @@ Each entry has a `Transition`, which says how that scene ends: `cut`, `fadeToBla
 Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playback.ts` holds the rules below (`firstScene`, `nextScene`, `waitsForViewer`). The player (Storyboard play, the Screening room, the export) asks it what comes next.
 
 1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before.
-2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress` or `moveWithArrowKeys` (`VIEWER_EVENTS`; the last two since 25 Dec 2026). Only a scene of an interactive film does (section 1.8).
+2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress`, `moveWithArrowKeys`, `letViewerMove` or `droppedOn` (`VIEWER_EVENTS`; the last two with format 1.21.0, spec 23). Only a scene of an interactive film does (section 1.8).
     - A scene that waits ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped.
     - Other listeners (timers, collisions, proximity, view) don't keep a scene going, and they stop when it ends.
 3. **When a scene ends on its own,** the next scene in running order plays, and the ended scene's transition leads into it. After the last scene, the film ends.

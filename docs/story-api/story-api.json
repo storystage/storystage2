@@ -4453,6 +4453,9 @@
       "details": [
         "multipleEventPolicy"
       ],
+      "defaults": {
+        "multipleEventPolicy": "enqueue"
+      },
       "words": "when {objects} is dropped on {onto}",
       "fromAlice": [],
       "crosswalk": {

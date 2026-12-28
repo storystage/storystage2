@@ -24,6 +24,7 @@ import {
   mapSkeleton,
   normalizeBoneName,
   skeletonOf,
+  isTurnedRound,
   vrmBoneTable,
   type BackstageItem,
   type BackstageManifest,
@@ -101,6 +102,7 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
         ...(item.gait ? { gait: item.gait } : {}),
         ...(item.glows ? { glows: item.glows } : {}),
         ...(item.light ? { light: item.light } : {}),
+        ...(item.solid ? { solid: item.solid } : {}),
       };
     },
   };
@@ -270,6 +272,7 @@ export class ModelLibrary {
       faces: faceTargets(facesOf(json), root.getChildMeshes()),
       faceTextures: faceTextures(faceShiftsOf(json), surfaces),
       binaryFaces: binaryFacesOf(json),
+      turnedRound: isTurnedRound(json),
     });
     // Its own clips, which the play animation block can name, and how long each is.
     const clips = new Map(
@@ -296,8 +299,10 @@ export class ModelLibrary {
         box,
         ...(file.solid ? { solid: file.solid } : {}),
         jointPlaces,
-        jointTurns: view.restTurns,
+        jointTurns: view.jointTurns(),
+        jointParents: parentsOf(joints),
         rods: () => rods.rods(),
+        jointBoxes: () => rods.boxes(),
         clips,
         tops: () => tops.heights(),
         ...(human ? { thighs: () => rods.thighs() } : {}),
@@ -318,6 +323,20 @@ export class ModelLibrary {
         () => {},
       );
   }
+}
+
+/** The joint each one hangs from, past any bones between that aren't joints. */
+function parentsOf(
+  joints: ReadonlyMap<JointName, TransformNode>,
+): ReadonlyMap<JointName, JointName | null> {
+  const at = new Map<unknown, JointName>([...joints].map(([joint, node]) => [node, joint]));
+  return new Map(
+    [...joints].map(([joint, node]) => {
+      let above = node.parent;
+      while (above && !at.has(above)) above = above.parent;
+      return [joint, at.get(above) ?? null];
+    }),
+  );
 }
 
 /**

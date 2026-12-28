@@ -2,6 +2,7 @@ import type { BackstageItem } from '@storystage/backstage';
 import { nodeId, type Statement } from '@storystage/ast';
 import {
   exampleProduction,
+  withSceneCues,
   withSceneMusic,
   withSound,
   type MusicCue,
@@ -447,6 +448,13 @@ describe('usedSounds', () => {
     };
     expect(usedSounds(coded).map((c) => c.id)).toEqual(['sn2', 'sn3']);
     expect(usedSounds(p)).toEqual([]);
+  });
+
+  it('gives one a background cue plays, too', () => {
+    const p = withClips(BIRDSONG, THEME);
+    const s1 = p.manifest.runningOrder[0]!.scene;
+    const both = withSceneCues(p, s1, 'background', [cue('sn2')]);
+    expect(usedSounds(both).map((c) => c.id)).toEqual(['sn2']);
   });
 
   it('leaves out a cue in a scene the running order doesn’t play', () => {

@@ -1279,6 +1279,165 @@ describe('the events #132 added (WP6.2)', () => {
   });
 });
 
+describe('what the viewer moves (spec 23)', () => {
+  const PIG: FieldDecl = field('pig');
+  const farm = (listeners: readonly ListenerDecl[]): Program => {
+    const p = program([], listeners);
+    return { ...p, types: p.types.map((type) => ({ ...type, fields: [CAT, DOG, PIG] })) };
+  };
+  const run = async (listeners: readonly ListenerDecl[], events: readonly ToRuntime[] = []) => {
+    const w = await started(farm(listeners));
+    await w.send({ type: 'advance', until: 0 });
+    for (const e of events) await w.send(e);
+    await w.send({ type: 'advance', until: micros(5) });
+    return w;
+  };
+  const dropped = (object: string, ...onto: string[]): ToRuntime => ({
+    type: 'event',
+    event: { kind: 'dropped', object: objectId(object), onto: onto.map(objectId), at: 0 },
+  });
+  const drop = (
+    objects: readonly FieldDecl[],
+    onto: readonly FieldDecl[],
+    words: string,
+    details: Args = {},
+  ) =>
+    listener('droppedOn', [say(of(CAT), text(words))], {
+      args: { objects: list(...objects.map(of)), onto: list(...onto.map(of)) },
+      details,
+    });
+  const heardAt = async (ls: readonly ListenerDecl[], ...events: ToRuntime[]) =>
+    said((await run(ls, events)).heard);
+
+  it('tells the stage what can be moved, one watch for each block', async () => {
+    const w = await run([
+      listener('letViewerMove', [], { args: { objects: list(of(CAT), of(DOG)) } }),
+      drop([CAT], [PIG], 'in'),
+      listener('letViewerMove', [], { args: { objects: list(of(PIG)) } }),
+    ]);
+    expect(of_(w.heard, 'watch')).toEqual([
+      {
+        type: 'watch',
+        watches: [
+          { kind: 'viewerMove', objects: ['cat', 'dog'] },
+          { kind: 'viewerMove', objects: ['pig'] },
+        ],
+      },
+    ]);
+  });
+
+  it('refuses a list that holds no objects, at the block', async () => {
+    const l = listener('letViewerMove', [], { args: { objects: list(num(1)) } });
+    const w = await run([l]);
+    expect(of_(w.heard, 'error')[0]?.error).toMatchObject({ code: 'bad_value', node: l.id });
+  });
+
+  it('runs nothing inside “let the viewer move”, however it’s moved', async () => {
+    const l = listener('letViewerMove', [say(of(CAT), text('never'))], {
+      args: { objects: list(of(CAT)) },
+    });
+    const drag: ToRuntime = {
+      type: 'event',
+      event: { kind: 'drag', object: objectId('cat'), at: 0 },
+    };
+    expect(await heardAt([l], drag, dropped('cat', 'dog'))).toEqual([]);
+  });
+
+  it('hands over what was dropped and what it’s on', async () => {
+    const [object, target] = [param('object'), param('target')];
+    const l = listener(
+      'droppedOn',
+      [say(ref(object), text('on')), say(ref(target), text('under'))],
+      {
+        args: { objects: list(of(CAT), of(PIG)), onto: list(of(DOG)) },
+        params: [object, target],
+      },
+    );
+    expect(await heardAt([l], dropped('pig', 'dog'))).toEqual(['0:pig on', '1:dog under']);
+  });
+
+  it('isn’t matched the other way round, or for anything it doesn’t name', async () => {
+    const l = drop([CAT], [DOG], 'in');
+    expect(await heardAt([l], dropped('dog', 'cat'))).toEqual([]);
+    expect(await heardAt([l], dropped('cat', 'pig'))).toEqual([]);
+    expect(await heardAt([l], dropped('pig', 'dog'))).toEqual([]);
+  });
+
+  it('counts only the first of what it’s on that a block names with that object', async () => {
+    const right = drop([CAT], [DOG], 'right');
+    const wrong = drop([CAT], [PIG], 'wrong');
+    expect(await heardAt([wrong, right], dropped('cat', 'dog', 'pig'))).toEqual(['0:cat right']);
+    expect(await heardAt([right, wrong], dropped('cat', 'pig', 'dog'))).toEqual(['0:cat wrong']);
+    // The dog comes first, but only for the pig.
+    const pigs = drop([PIG], [DOG], 'pigs only');
+    expect(await heardAt([pigs, wrong], dropped('cat', 'dog', 'pig'))).toEqual(['0:cat wrong']);
+  });
+
+  it('runs every block that names the pair', async () => {
+    const ls = [drop([CAT], [DOG], 'one'), drop([CAT, PIG], [PIG, DOG], 'two')];
+    expect(await heardAt(ls, dropped('cat', 'dog'))).toEqual(['0:cat one', '0:cat two']);
+  });
+
+  it('runs again for the next drop, by its multipleEventPolicy', async () => {
+    const twice = [dropped('cat', 'dog'), dropped('cat', 'dog')];
+    const policy = (value: string): Args => ({
+      multipleEventPolicy: { id: id(), kind: 'enum', type: 'MultipleEventPolicy', value },
+    });
+    const ignoring = drop([CAT], [DOG], 'in', policy('ignore'));
+    expect(await heardAt([ignoring], ...twice)).toEqual(['0:cat in']);
+    const together = drop([CAT], [DOG], 'in', policy('combine'));
+    expect(await heardAt([together], ...twice)).toEqual(['0:cat in', '0:cat in']);
+    // Unless it says, each drop has its turn.
+    expect(await heardAt([drop([CAT], [DOG], 'in')], ...twice)).toEqual(['0:cat in', '1:cat in']);
+  });
+
+  it('keeps what each waiting drop was, and what it was on', async () => {
+    const [object, target] = [param('object'), param('target')];
+    const l = listener(
+      'droppedOn',
+      [say(ref(object), text('on')), say(ref(target), text('under'))],
+      {
+        args: { objects: list(of(CAT), of(PIG)), onto: list(of(DOG), of(PIG)) },
+        params: [object, target],
+      },
+    );
+    expect(await heardAt([l], dropped('pig', 'dog'), dropped('cat', 'pig'))).toEqual([
+      '0:pig on',
+      '1:dog under',
+      '2:cat on',
+      '3:pig under',
+    ]);
+  });
+
+  it('forgets the drops still waiting when the scene ends, or starts again', async () => {
+    const goTo: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: text('s2') },
+      details: {},
+    };
+    const ends = listener('droppedOn', [say(of(CAT), text('in')), goTo], {
+      args: { objects: list(of(CAT)), onto: list(of(DOG)) },
+    });
+    const w = await run([ends], [dropped('cat', 'dog'), dropped('cat', 'dog')]);
+    expect(said(w.heard)).toEqual(['0:cat in']);
+    expect(of_(w.heard, 'sceneChange')).toHaveLength(1);
+
+    const film = farm([drop([CAT], [DOG], 'in')]);
+    const again = await started(film);
+    await again.send({ type: 'advance', until: 0 });
+    for (let i = 0; i < 3; i++) await again.send(dropped('cat', 'dog'));
+    await again.send({ type: 'stop' });
+    const before = again.heard.length;
+    await again.send(load(film));
+    await again.send({ type: 'start', mode: FIXED });
+    await again.send({ type: 'advance', until: micros(5) });
+    expect(said(again.heard.slice(before))).toEqual([]);
+  });
+});
+
 describe('a scene variable (the owner’s choice of 2 Dec 2026; workplan 7.18)', () => {
   const GUESSES: FieldDecl = {
     id: nodeId('guessf'),
