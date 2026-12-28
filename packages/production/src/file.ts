@@ -437,6 +437,10 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.20.0 has each marker of a scene as a field of its type, `Marker`, so blocks can use it
   // (WP7.21): an older film's markers get theirs.
   '1.19.0': { to: '1.20.0', manifest: (m) => m, parts: withMarkerFields },
+  // 1.21.0 is one version for everything the next release adds (spec 03 section 1.2). Until that
+  // release is out, whatever only adds goes into it with no raise of its own. A change to what
+  // older films already hold never goes here: a film saved as 1.21.0 before it would miss it.
+  '1.20.0': { to: '1.21.0', manifest: (m) => m },
 };
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */

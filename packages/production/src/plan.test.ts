@@ -3,7 +3,13 @@ import { exampleProduction } from './example.ts';
 import { readArchive, writeArchive } from './archive.ts';
 import { openProduction, saveProduction } from './file.ts';
 import { isFramePlan, withFramePlan } from './plan.ts';
-import { FORMAT_VERSION, type FramePlan, type PlanStep, type Production } from './types.ts';
+import {
+  FORMAT_VERSION,
+  type FramePlan,
+  type PlanStep,
+  type PlanStepKind,
+  type Production,
+} from './types.ts';
 import { PLAN_LIMITS } from './validate.ts';
 
 const p = exampleProduction();
@@ -226,5 +232,65 @@ describe('a plan’s repeat steps (format 1.8.0, spec 04 section 6.8)', () => {
     if (opened.status === 'broken') return;
     expect('plan' in opened.production.frames.find((f) => f.id === frame)!).toBe(false);
     expect(opened.dropped?.[0]).toMatch(/plan\.shown\[0\]: .*holds.*\(the plan is dropped\)/);
+  });
+});
+
+// Format 1.21.0, spec 04 section 6.13: decisions and variables. No field is new.
+describe('a plan’s decisions and variables (format 1.21.0, spec 04 section 6.13)', () => {
+  const of = (kind: PlanStepKind, holds = 0, over: Partial<PlanStep> = {}) =>
+    step({ kind, holds, target: '', details: [], ...over });
+  const guesses = { actor: 'this', action: 'guesses' };
+  const steps = [
+    of('variable', 0, {
+      ...guesses,
+      details: [
+        { name: 'type', value: 'WholeNumber' },
+        { name: 'value', value: '0' },
+      ],
+    }),
+    of('set', 0, { ...guesses, details: [{ name: 'by', value: '1' }] }),
+    of('if', 1, {
+      actor: 'penguin',
+      action: 'isFacing',
+      target: 'fox',
+      details: [{ name: 'is', value: 'true' }],
+    }),
+    of('do'),
+    of('otherwise', 2, { actor: '', action: '' }),
+    of('do'),
+    of('do'),
+  ];
+  const deciding: FramePlan = { agreedAt: plan.agreedAt, shown: steps, agreed: steps };
+  const keeps = (...agreed: PlanStep[]) => isFramePlan({ ...deciding, agreed });
+
+  it('keeps all four kinds through a save and an open', () => {
+    const opened = openProduction(saveProduction(withFramePlan(p, frame, deciding)));
+    expect(opened.status).toBe('ok');
+    if (opened.status === 'broken') return;
+    expect(opened.dropped).toEqual([]);
+    expect(opened.production.frames.find((f) => f.id === frame)!.plan).toEqual(deciding);
+  });
+
+  it('has an if and an otherwise hold at least one step, within their own list', () => {
+    for (const kind of ['if', 'otherwise'] as const) {
+      expect(keeps(of(kind, 1), of('do')), kind).toBe(true);
+      expect(keeps(of(kind, 0), of('do')), kind).toBe(false);
+      expect(keeps(of(kind, 2), of('do')), kind).toBe(false);
+      expect(keeps(of('do'), of(kind, 1)), kind).toBe(false);
+    }
+    for (const kind of ['variable', 'set'] as const) {
+      expect(keeps(of(kind), of('do')), kind).toBe(true);
+      expect(keeps(of(kind, 1), of('do')), kind).toBe(false);
+    }
+  });
+
+  it('leaves what goes where to the Prompter’s plan check, as those rules may change', () => {
+    expect(keeps(of('otherwise', 1), of('set'))).toBe(true);
+    expect(keeps(of('if', 2), of('if', 1), of('do'))).toBe(true);
+  });
+
+  it('opens to look at, not to edit, in a build before 1.21.0, so the plan is never lost', () => {
+    const saved = saveProduction(withFramePlan(p, frame, deciding));
+    expect(openProduction(saved, { formatVersion: '1.20.0' }).status).toBe('readOnly');
   });
 });

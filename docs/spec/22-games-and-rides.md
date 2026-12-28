@@ -359,7 +359,7 @@ A random number is a block of the scene today, so it's hard to find, and an obje
 - **Today's block keeps working** in films that have it. The menus offer the new one instead, and no film is rewritten.
 - **An imported Alice world's random numbers** come in as these, whichever object uses them.
 
-**In the program (spec 01):** a new kind of value, `random`, which says which of the three it is and holds its two ends or its list. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
+**In the program (spec 01):** two new kinds of value (#1568). `randomNumber` says whether it gives a whole number or one with decimals, and holds its two ends. `randomItem` holds its list. They're two because a value's parts are fixed by its kind. The menus don't offer a random sound, scene or animation: which ones a film uses is read from the blocks themselves. The Prompter, spec 04's section 6.13, builds its random step in one place, so it changes there only once.
 
 ## 8. Safety
 

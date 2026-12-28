@@ -342,6 +342,9 @@ function addParagraphs(
 
 // ---- Slides --------------------------------------------------------------------------------
 
+/** "Use case 2", or what an extra lesson calls itself. */
+const nameOf = (deck: Deck) => deck.label ?? `Use case ${deck.useCase}`;
+
 function titleSlide(pres: Pres, deck: Deck) {
   const s = pres.addSlide({ masterName: 'Dark' });
   s.addShape('ellipse', {
@@ -352,7 +355,7 @@ function titleSlide(pres: Pres, deck: Deck) {
     fill: { color: C.amber, transparency: 70 },
     line: { type: 'none' },
   });
-  s.addText(`Use case ${deck.useCase} · ages ${deck.ages}`, {
+  s.addText(`${nameOf(deck)} · ages ${deck.ages}`, {
     x: M,
     y: 1.3,
     w: W - 2 * M,
@@ -728,7 +731,7 @@ export function buildDeck(deck: Deck, options: BuildOptions): Pres {
   pres.layout = 'LAYOUT_WIDE';
   pres.author = 'StoryStage';
   pres.company = 'Sensonido Limited';
-  pres.title = `Use case ${deck.useCase}: ${deck.title}`;
+  pres.title = `${nameOf(deck)}: ${deck.title}`;
   pres.subject = 'StoryStage teacher pack, CC BY 4.0';
   pres.theme = { headFontFace: FONT, bodyFontFace: FONT };
   defineLayouts(pres);

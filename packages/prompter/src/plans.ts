@@ -7,7 +7,7 @@
  * Messages for a step are shown to the learner on that step, so they are in plain words (rule 9).
  */
 import type { Expression, ListenerDecl } from '@storystage/ast';
-import type { PlanStep } from '@storystage/production';
+import type { PlanStep as KeptStep } from '@storystage/production';
 import {
   DETAILS,
   canAct,
@@ -35,7 +35,7 @@ import {
 } from './own-moves.ts';
 import { stageAdd, stageNow, stepMove, type Stage } from './plan-stage.ts';
 import { PLAN_EDIT_WORDS, heldBy, holdable } from './repeats.ts';
-import { LISTENER_EVENTS } from './tools.ts';
+import { LISTENER_EVENTS, type OfferedStepKind } from './tools.ts';
 import {
   jointProblem,
   listItems,
@@ -47,10 +47,14 @@ import {
 } from './values.ts';
 
 /**
- * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the production
- * format's own type (1.6.0), since a frame keeps its plan (6.7), so there is one type.
+ * A plan step, as `propose_plan` sends it (section 6.2). `""` means none. It's the format's step
+ * (1.6.0), of a kind Claude is offered, so each of these can be kept with its frame (6.7). A kept
+ * step isn't always one of these, as the format may have a kind the Prompter doesn't know yet, and
+ * a kept plan never comes back here (6.6 and 6.13).
  */
-export type { PlanStep };
+export interface PlanStep extends KeptStep {
+  readonly kind: OfferedStepKind;
+}
 
 export type NameValue = PlanStep['details'][number];
 
@@ -171,7 +175,7 @@ function whenProblem(
   interactive: boolean,
 ): string | null {
   const event = LISTENER_EVENTS.includes(step.action) ? findEvent(step.action) : null;
-  if (!event) return `There's no ${step.action} event.`;
+  if (!event) return `There’s no ${step.action} event.`;
   if (!interactive && isViewerEvent(event.name)) return LINEAR_FILM;
   const detail = eventDetailProblem(step, event);
   if (detail) return detail;
@@ -182,7 +186,7 @@ function whenProblem(
     const names = eventNames(step, (name) => stage.objects.has(name));
     const marker = names.find((name) => isMarker(name, stage));
     if (marker !== undefined)
-      return `A ${step.action} event can't be about ${marker}, as a marker is only a place to go to or face.`;
+      return `A ${step.action} event can’t be about ${marker}, as a marker is only a place to go to or face.`;
     const named = names.length;
     if (needed === 2 && named < 2)
       return `A ${step.action} event needs two objects: who, and what it meets.`;
@@ -248,8 +252,8 @@ function keysProblem(
   const other = keys.find((k) => !own.includes(k));
   if (other !== undefined)
     return event.keys
-      ? `A ${step.action} event isn't for ${other}: it's for ${event.keys.join(', ')}.`
-      : `${other} isn't a key. Use a Key name, such as space or w.`;
+      ? `A ${step.action} event isn’t for ${other}: it’s for ${event.keys.join(', ')}.`
+      : `${other} isn’t a key. Use a Key name, such as space or w.`;
   const twice = keys.find((k, i) => keys.indexOf(k) !== i);
   return twice === undefined ? null : `A ${step.action} event names ${twice} twice.`;
 }
@@ -275,7 +279,7 @@ function eventDetailProblem(
     }
     const type = DETAILS[name]?.type;
     if (type && isEnumName(type) && !enumValues(type).includes(value))
-      return `A ${step.action} event's ${name} can't be ${value}.`;
+      return `A ${step.action} event’s ${name} can’t be ${value}.`;
   }
   return null;
 }
@@ -304,7 +308,7 @@ function wordsProblem(
     return 'In a storyboard frame, words come from the script. Choose a script line for this step, or change the line in the script first.';
   return words.learners(value)
     ? null
-    : "Words in the film come from the script or the learner's own words. Ask the learner what they should be.";
+    : 'Words in the film come from the script or the learner’s own words. Ask the learner what they should be.';
 }
 
 /** Whether a name is one of the scene's markers (section 6.12): a place, which does nothing. */
@@ -314,9 +318,9 @@ function isMarker(name: string, stage: Stage): boolean {
 }
 
 const ONLY_A_PLACE = (marker: string) =>
-  `${marker} is a marker, so it only marks a place and can't do anything.`;
+  `${marker} is a marker, so it only marks a place and can’t do anything.`;
 const NOT_A_THING = (block: string, marker: string) =>
-  `A ${block} block can't use ${marker}, as a marker is only a place to go to or face.`;
+  `A ${block} block can’t use ${marker}, as a marker is only a place to go to or face.`;
 
 /**
  * Why a Story API block can't be given a marker its step names, or null (section 6.12): it goes
@@ -359,7 +363,7 @@ function settingProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string |
   for (const { name, value } of step.details) {
     const type = entry.params.find((p) => p.name === name)?.type ?? DETAILS[name]?.type;
     if (type && !valueFits(value, type, (object) => stage.objects.get(object)))
-      return `A ${step.action} block's ${settingWords(name)} can't be ${value}.`;
+      return `A ${step.action} block’s ${settingWords(name)} can’t be ${value}.`;
   }
   return null;
 }
@@ -385,8 +389,8 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 export function unbuilt(entry: ApiEntry): string | null {
   if (isBuilt(entry)) return null;
   return entry.runs === 'needs:ask'
-    ? "StoryStage can't ask the viewer a question during a film yet, so that block isn't offered. Ask the learner now, or, in an interactive film, use a click or a key."
-    : `StoryStage can't run ${entry.name} yet, so that block isn't offered.`;
+    ? 'StoryStage can’t ask the viewer a question during a film yet, so that block isn’t offered. Ask the learner now, or, in an interactive film, use a click or a key.'
+    : `StoryStage can’t run ${entry.name} yet, so that block isn’t offered.`;
 }
 
 /** The problem with a step that calls one of the learner's procedures (section 6.9). */
@@ -423,7 +427,7 @@ function ownProblem(
     if (input.kind === 'object') acted.push(value);
   }
   if (target !== '' && !acted.includes(target))
-    return `A ${name} block doesn't act on the ${target}.`;
+    return `A ${name} block doesn’t act on the ${target}.`;
   return null;
 }
 
@@ -432,16 +436,16 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
   const { objects } = stage;
   const has = (name: string) => objects.has(name);
   const missing = (name: string) =>
-    `There's no ${name} in this scene yet. Add one first, or change who does this.`;
+    `There’s no ${name} in this scene yet. Add one first, or change who does this.`;
 
   // Only a repeat step (6.8) has no actor or action; the tool lets them be empty for it.
   if (step.kind !== 'repeat' && step.actor.trim() === '') return 'Say who does this step.';
   if (step.kind !== 'repeat' && step.action.trim() === '') return 'Say what this step does.';
-  if (step.line !== '' && !world.lines.has(step.line)) return "That line isn't in your script.";
+  if (step.line !== '' && !world.lines.has(step.line)) return 'That line isn’t in your script.';
   if (step.sketch !== '' && !world.sketches.has(step.sketch))
-    return "That sketch isn't on this frame.";
+    return 'That sketch isn’t on this frame.';
   const target = targetOf(step);
-  if (target !== '' && !has(target)) return `There's no ${target} in this scene.`;
+  if (target !== '' && !has(target)) return `There’s no ${target} in this scene.`;
 
   switch (step.kind) {
     case 'do': {
@@ -474,7 +478,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (cls === null || cls === undefined) return null;
       const entry = findEntry(cls, step.action);
       if (joint && (!entry || entry.kind !== 'procedure'))
-        return `A joint can turn, but it can't ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
+        return `A joint can turn, but it can’t ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
       // A question to the viewer isn't a step's block, but say why it isn't offered (3.1).
       const notYet = entry ? unbuilt(entry) : null;
       if (notYet) return notYet;
@@ -505,8 +509,8 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         : null;
     }
     case 'add':
-      if (!world.isBackstageItem(step.action)) return `${step.action} isn't in Backstage.`;
-      if (has(step.actor)) return `There's already something called ${step.actor} here.`;
+      if (!world.isBackstageItem(step.action)) return `${step.action} isn’t in Backstage.`;
+      if (has(step.actor)) return `There’s already something called ${step.actor} here.`;
       stageAdd(stage, step, world);
       return null;
     case 'change':
@@ -514,14 +518,14 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (isMarker(step.actor, stage))
         return `${ONLY_A_PLACE(step.actor)} The learner can move it in the scene view.`;
       if (!(SETTABLE_PROPERTIES as readonly string[]).includes(step.action))
-        return `${step.action} isn't something a step can set.`;
+        return `${step.action} isn’t something a step can set.`;
       return changeValue(step)?.trim()
         ? null
         : `A change step needs the value for ${propertyWords(step.action)}.`;
     case 'when':
       return whenProblem(step, stage, missing, world.interactive);
     case 'stage':
-      return world.scenes.has(step.action) ? null : `There's no scene ${step.action}.`;
+      return world.scenes.has(step.action) ? null : `There’s no scene ${step.action}.`;
     case 'repeat':
       // Checked with the steps it holds (`repeatProblems`, section 6.8).
       return null;
@@ -593,7 +597,7 @@ function repeatProblems(steps: readonly PlanStep[]): Map<number, string> {
     } else if (s.holds > 0) found.set(i, 'Only a repeat step can hold other steps.');
     const holder = held[i];
     if (holder === null || holder === undefined || found.has(i)) return;
-    if (s.kind === 'repeat') found.set(i, "A repeat can't go inside another repeat yet.");
+    if (s.kind === 'repeat') found.set(i, 'A repeat can’t go inside another repeat yet.');
     else if (!holdable(s)) found.set(i, PLAN_EDIT_WORDS.cantHold);
     else if (s.repeat > 1) found.set(i, PLAN_EDIT_WORDS.cantRepeat);
     else if (s.together && i === holder + 1) found.set(i, PLAN_EDIT_WORDS.cantBeFirst);

@@ -126,6 +126,8 @@ export class ViewerMover implements ViewerMoves {
   private on = true;
   /** What's held; whether letting go would be a drop; and whether `drag` has been fired for it. */
   private hold: { readonly object: ObjectId; moved: boolean; told: boolean } | null = null;
+  /** What a pause let go of once the buttons had moved it, and where: Done still drops it there. */
+  private paused: { readonly object: ObjectId; readonly pose: Pose } | null = null;
   /** Where each was before the viewer first moved it, or first moved it since a block last did. */
   private readonly homes = new Map<ObjectId, { readonly pose: Pose; last: Micros }>();
   private readonly listeners = new Set<(movable: readonly Movable[]) => void>();
@@ -157,6 +159,7 @@ export class ViewerMover implements ViewerMoves {
   /** A load or a reset: nothing is held, and nothing has been moved. */
   forget(): void {
     this.letGo();
+    this.paused = null;
     this.homes.clear();
     this.setOver(null);
   }
@@ -295,6 +298,9 @@ export class ViewerMover implements ViewerMoves {
   allow(on: boolean): void {
     this.on = on;
     if (on) return;
+    const { hold, press } = this;
+    if (hold?.moved && !(press?.from && !press.over) && !this.hidden(hold.object))
+      this.paused = { object: hold.object, pose: this.pose(hold.object) };
     this.letGo();
     this.setOver(null);
   }
@@ -342,8 +348,10 @@ export class ViewerMover implements ViewerMoves {
     this.known(object);
     if (!this.on || !this.allowed.includes(object) || this.hidden(object)) return false;
     if (this.hold?.object === object) return true;
+    const moved = this.stillPaused() === object;
+    this.paused = null;
     this.putDown();
-    this.hold = { object, moved: false, told: false };
+    this.hold = { object, moved, told: false };
     return true;
   }
 
@@ -411,9 +419,10 @@ export class ViewerMover implements ViewerMoves {
   putDown(): void {
     if (this.hold && this.hidden(this.hold.object)) this.letGo();
     const { hold } = this;
+    const object = hold ? (hold.moved ? hold.object : null) : this.stillPaused();
+    if (hold || this.on) this.paused = null;
     this.hold = null;
-    if (!hold?.moved) return;
-    const { object } = hold;
+    if (object === null) return;
     const onto = this.landedOn(object);
     if (onto.length) this.options.fire({ kind: 'dropped', object, onto, at: this.timeline.time() });
   }
@@ -453,6 +462,14 @@ export class ViewerMover implements ViewerMoves {
   private holding(): ObjectId | null {
     if (this.hold && this.hidden(this.hold.object)) this.letGo();
     return this.on ? (this.hold?.object ?? null) : null;
+  }
+
+  /** What a pause let go of, if it's still where the viewer left it and can be put down now. */
+  private stillPaused(): ObjectId | null {
+    const { paused } = this;
+    if (!paused || !this.on || !this.allowed.includes(paused.object)) return null;
+    if (this.hidden(paused.object) || !same(paused.pose, this.pose(paused.object))) return null;
+    return paused.object;
   }
 
   /** Lets go without it being a drop: a pause, or something hidden. */
