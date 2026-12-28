@@ -1,0 +1,22 @@
+/* What the viewer can move (spec 23, section 5): over the picture, under its captions. */
+.mv-badges {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Just over the top of its thing, and never cut off by the picture's edge. */
+.mv-badge {
+  position: absolute;
+  top: clamp(0px, calc(var(--y) - 32px), calc(100% - 28px));
+  left: clamp(0px, calc(var(--x) - 14px), calc(100% - 28px));
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ss-on-amber);
+  border-radius: 50%;
+  color: var(--ss-on-amber);
+  background: var(--ss-amber);
+}

@@ -2,6 +2,7 @@ import {
   exampleProduction,
   SOUND_MIX_DEFAULT,
   withFilmKind,
+  withSceneStop,
   type Production,
 } from '@storystage/production';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
@@ -10,7 +11,13 @@ import { nodeId, type NodeId, type Statement } from '@storystage/ast';
 import { NO_TIMINGS, withTiming } from '../production/runTiming.ts';
 import { sceneSeconds } from '../storyboard/edits.ts';
 import { FilmSounds } from './filmSounds.ts';
-import { lengthsOf, rehearseSounds, spokenOf, StudioSoundOut } from './rehearseSounds.ts';
+import {
+  lengthsOf,
+  onlyMusicChanged,
+  rehearseSounds,
+  spokenOf,
+  StudioSoundOut,
+} from './rehearseSounds.ts';
 import { addCue, shelfCueSound } from './music.ts';
 import { SHELF_WAVES } from './testing.ts';
 
@@ -66,6 +73,26 @@ describe('lengthsOf', () => {
     expect(lengths.lengthOf(second!)).toBe(sceneSeconds(p, second!));
     expect(lengths.runLength(first!)).toBe(2.5);
     expect(lengths.runLength(second!)).toBeNull();
+  });
+
+  it('doesn’t expect a scene that waits for the viewer to end by its last run (S3)', () => {
+    const method = p.scenes.find((s) => s.id === first)!.method;
+    const click = {
+      id: nodeId('waitclick'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const types = p.program.types.map((t) =>
+      t.methods.some((m) => m.id === method) ? { ...t, listeners: [click] } : t,
+    );
+    const waiting = withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive');
+    const lengths = lengthsOf(waiting, withTiming(NO_TIMINGS, waiting, first!, whole));
+    expect(lengths.runLength(first!)).toBeNull();
+    expect(lengths.lengthOf(first!)).toBe(2.5);
   });
 
   it('doesn’t expect a scene to end by a run of code that has changed since', () => {
@@ -229,5 +256,20 @@ describe('rehearseSounds', () => {
     // The cue plays on the music track, from its file.
     expect(context.sources.some((s) => s.started !== null)).toBe(true);
     played.dispose();
+  });
+});
+
+describe('onlyMusicChanged', () => {
+  it('is so for music, a background sound or a stop, and not for code', () => {
+    const p = exampleProduction();
+    const scene = p.scenes[0]!.id;
+    for (const line of ['music', 'background'] as const) {
+      const added = addCue(p, scene, shelfCueSound(SHELF_WAVES), 0, line);
+      expect(added.ok && onlyMusicChanged(p, added.production)).toBe(true);
+      const stopped = withSceneStop(p, scene, line, { at: 1, fadeOut: 1 });
+      expect(onlyMusicChanged(p, stopped)).toBe(true);
+      expect(onlyMusicChanged(p, { ...stopped, program: { ...p.program } })).toBe(false);
+    }
+    expect(onlyMusicChanged(p, { ...p })).toBe(false);
   });
 });

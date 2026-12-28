@@ -760,3 +760,104 @@
 .ss-field-status:empty {
   display: none;
 }
+
+/* Move things (spec 23, section 4): the button, and its strip under the picture. */
+.ss-move {
+  display: grid;
+  gap: 8px;
+}
+.ss-move-row,
+.ss-move-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.ss-move-row {
+  gap: 8px 16px;
+}
+.ss-move-names {
+  gap: 8px;
+}
+.ss-move-group {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.ss-move-strip,
+.ss-move-to {
+  display: grid;
+  gap: 8px;
+}
+.ss-move-strip {
+  padding: 8px 12px;
+  border: 1px solid var(--ss-line-2);
+  border-radius: 12px;
+  outline: none;
+}
+.ss-move-title {
+  font-weight: 700;
+}
+.ss-move-caption,
+.ss-move-out {
+  color: var(--ss-text-2);
+}
+.ss-move-caption {
+  margin-inline-end: 4px;
+}
+/* Held with a finger, it repeats: nothing is selected, and no menu opens. */
+.ss-move-button {
+  padding: 0 12px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ss-move-button[data-icon-only] {
+  padding: 0;
+}
+.ss-move-button[aria-pressed='true'],
+.ss-move-button[aria-expanded='true'] {
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
+}
+.ss-move-button[data-disabled] {
+  color: var(--ss-unavailable-text);
+  background: var(--ss-unavailable-bg);
+}
+.ss-move-button[data-disabled] .ss-move-out {
+  color: inherit;
+}
+.ss-move-button:focus-visible,
+.ss-move-strip:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--ss-surface),
+    0 0 0 5px var(--ss-focus);
+}
+.ss-move-find {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+}
+.ss-move-list {
+  max-height: 176px;
+  overflow: auto;
+  border: 1px solid var(--ss-line-2);
+  border-radius: 12px;
+  outline: none;
+}
+.ss-move-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  outline: none;
+}
+.ss-move-item[data-focus-visible] {
+  box-shadow: inset 0 0 0 3px var(--ss-focus);
+}
+/* Its line is kept, so the buttons don't move when something is said. */
+.ss-move-said {
+  min-height: 1.5em;
+  margin: 0;
+}
