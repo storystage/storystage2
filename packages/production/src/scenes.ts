@@ -19,6 +19,7 @@ import {
   type TypeDecl,
 } from '@storystage/ast';
 import { IDENTITY, type SceneSetup } from '@storystage/story-api';
+import { soundOfScene } from './sound.ts';
 import {
   SAFE_ID,
   frameId,
@@ -328,12 +329,13 @@ export function duplicateScene(
         program: applied.program,
         scenes: [
           ...p.scenes,
-          // Its music too (format 1.9.0): the cues name sounds the film shares.
+          // Its music and background sounds too, and where each stops (formats 1.9.0 and
+          // 1.21.0): the cues name sounds the film shares.
           {
             id: newId,
             setup: scene.setup,
             method: copied.get(scene.method)!,
-            ...(scene.music ? { music: scene.music } : {}),
+            ...soundOfScene(scene),
           },
         ],
         storyboard: {
