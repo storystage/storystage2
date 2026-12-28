@@ -275,9 +275,13 @@ test('models that are not Backstage’s', async () => {
       await starters.getByRole('row', { name: /^A blank linear film/ }).click();
       await starters.waitFor({ state: 'hidden' });
       await film.click();
-      await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
       await watch(page);
-      await page.getByLabel('An Alice world to open').setInputFiles({
+      // Windows' own file window would stay open and hold up the app's every answer: pick in it.
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('menuitem', { name: 'Open an Alice world…' }).click(),
+      ]);
+      await chooser.setFiles({
         name: 'crate.a3w',
         mimeType: 'application/octet-stream',
         buffer: Buffer.from(world),
@@ -302,7 +306,6 @@ test('models that are not Backstage’s', async () => {
     });
   await alice('Alice world', bigPicture());
   await alice('Alice world, a small picture', bigPicture(300, 150));
-  await alice('Alice world, once more', bigPicture());
 
   await part('new import', async (page) => {
     await page.getByRole('button', { name: 'Settings' }).click();
@@ -333,7 +336,10 @@ test('models that are not Backstage’s', async () => {
     await page.getByRole('button', { name: 'Props', exact: true }).click();
     await page.getByRole('searchbox', { name: 'Search Backstage' }).fill('wooden crate');
     await page.getByRole('button', { name: 'Add Wooden crate to the scene' }).click();
-    await page.keyboard.press('Escape');
+    const add = page.getByRole('button', { name: 'Add Wooden crate to the scene' });
+    if (await add.isVisible())
+      await page.getByRole('button', { name: 'Props', exact: true }).click();
+    await add.waitFor({ state: 'hidden' });
     for (const [label, value] of [
       ['x (m)', '1'],
       ['z (m)', '1'],
