@@ -260,6 +260,7 @@ describe('validateSources', () => {
     expect(check({ cut: 0.3, colour: 'e3eef2', texture: 512 }).ok).toBe(true);
     expect(check({ bothSides: true }).ok).toBe(true);
     expect(check({ turnInsideOut: true }).ok).toBe(true);
+    expect(check({ hinged: true }).ok).toBe(true);
     expect(check({ fetch: { made: 'rope-snare' } }).ok).toBe(true);
     for (const [over, why] of [
       [{ cut: 0 }, /cut must be more than 0/],
@@ -268,6 +269,7 @@ describe('validateSources', () => {
       [{ colour: 'white' }, /colour must be rrggbb/],
       [{ bothSides: false }, /bothSides is true/],
       [{ turnInsideOut: 'yes' }, /turnInsideOut is true/],
+      [{ hinged: false }, /hinged is true/],
       [{ texture: 1024 }, /texture must be 256 or 512/],
       [{ fetch: { made: 'river-bank' } }, /pictures/],
     ] as const) {
