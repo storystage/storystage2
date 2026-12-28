@@ -271,6 +271,22 @@ export interface ArrayItem extends NodeBase {
   readonly array: Expression;
   readonly index: Expression;
 }
+/** What a random number can be: a whole one, or one with decimals. The types they give. */
+export const RANDOM_NUMBERS = ['WholeNumber', 'Number'] as const;
+
+/** Chance is on no object (spec 22, section 7.3): "random whole number from 1 to 6". */
+export interface RandomNumber extends NodeBase {
+  readonly kind: 'randomNumber';
+  readonly gives: (typeof RANDOM_NUMBERS)[number];
+  /** The two ends, either way round. A whole number can be either of them. */
+  readonly from: Expression;
+  readonly to: Expression;
+}
+/** "random item from {list}": one thing from it, of the list's own type. */
+export interface RandomItem extends NodeBase {
+  readonly kind: 'randomItem';
+  readonly list: Expression;
+}
 export interface ArrayLength extends NodeBase {
   readonly kind: 'arrayLength';
   readonly array: Expression;
@@ -294,7 +310,9 @@ export type Expression =
   | Join
   | ArrayOf
   | ArrayItem
-  | ArrayLength;
+  | ArrayLength
+  | RandomNumber
+  | RandomItem;
 
 export type AstNode = Declaration | LoopItem | Statement | Expression;
 export type NodeKind = AstNode['kind'];
@@ -333,6 +351,8 @@ export const EXPRESSION_KINDS = [
   'arrayOf',
   'arrayItem',
   'arrayLength',
+  'randomNumber',
+  'randomItem',
 ] as const satisfies readonly Expression['kind'][];
 
 const STATEMENTS: ReadonlySet<string> = new Set(STATEMENT_KINDS);

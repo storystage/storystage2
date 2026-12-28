@@ -229,6 +229,19 @@ class Writer {
           this.expression(e.array);
           this.write(')');
           break;
+        case 'randomNumber':
+          // Python's own names. "randint" counts both ends, as this does.
+          this.write(e.gives === 'WholeNumber' ? 'random.randint(' : 'random.uniform(');
+          this.expression(e.from);
+          this.write(', ');
+          this.expression(e.to);
+          this.write(')');
+          break;
+        case 'randomItem':
+          this.write('random.choice(');
+          this.expression(e.list);
+          this.write(')');
+          break;
         default:
           this.write(NEWER);
       }

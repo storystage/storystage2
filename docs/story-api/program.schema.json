@@ -897,6 +897,12 @@
         },
         {
           "$ref": "#/$defs/arrayLength"
+        },
+        {
+          "$ref": "#/$defs/randomNumber"
+        },
+        {
+          "$ref": "#/$defs/randomItem"
         }
       ]
     },
@@ -1378,6 +1384,63 @@
           "$ref": "#/$defs/id"
         },
         "array": {
+          "$ref": "#/$defs/expression"
+        }
+      }
+    },
+    "randomNumber": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "gives",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "randomNumber"
+        },
+        "copiedFrom": {
+          "$ref": "#/$defs/id"
+        },
+        "gives": {
+          "enum": [
+            "WholeNumber",
+            "Number"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/expression"
+        },
+        "to": {
+          "$ref": "#/$defs/expression"
+        }
+      }
+    },
+    "randomItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "list"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "randomItem"
+        },
+        "copiedFrom": {
+          "$ref": "#/$defs/id"
+        },
+        "list": {
           "$ref": "#/$defs/expression"
         }
       }

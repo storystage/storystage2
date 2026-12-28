@@ -52,6 +52,8 @@ export const detailKey = (node: NodeId) => `${node}/detail`;
 export type Highlights = Readonly<Record<HighlightKind, ReadonlyMap<NodeId, string | undefined>>>;
 
 export type ValuePill = Part & { readonly kind: 'value' };
+/** A pill's own key: its value's, or one of its own ("add ▾"). */
+const pillKey = (pill: ValuePill): FocusKey => pill.key ?? pill.node;
 
 /** What the keyboard asks for (spec 14, 3d). */
 export type KeyAction =
@@ -310,14 +312,15 @@ function layOut(
     // value inside it, in reading order (spec 14, 3b.1).
     const value = (part: Part) => {
       if (part.kind !== 'value') return;
-      if (!part.inner) keys.push(part.node);
+      const key = pillKey(part);
+      if (!part.inner) keys.push(key);
       for (const inner of part.inner ?? []) {
         if (inner.kind === 'whole') keys.push(inner.node);
         else value(inner);
       }
-      layout.rows.set(part.node, s.id);
-      layout.values.set(part.node, part);
-      layout.descriptions.push({ id: `tl-for-${part.node}`, text: part.label });
+      layout.rows.set(key, s.id);
+      layout.values.set(key, part);
+      layout.descriptions.push({ id: `tl-for-${key}`, text: part.label });
     };
     parts.forEach(value);
     if (detail) {
@@ -387,7 +390,7 @@ function pill(part: Part, layout: Layout): ReactNode {
  * values that fit; a question dragged from the palette can be dropped on it (`data-place`).
  */
 function valueButton(part: ValuePill, className: string, layout: Layout, shows: ReactNode) {
-  const key = part.node;
+  const key = pillKey(part);
   return (
     <span
       role="button"
