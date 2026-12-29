@@ -12,7 +12,7 @@
  */
 import { walk } from '@storystage/ast';
 import { indexOf, perProgram } from '../editing/cache.ts';
-import { BOOLEAN, NUMBER, programTypes, storyType as story, WHOLE } from './program-types.ts';
+import { BOOLEAN, NUMBER, programTypes, storyType as story, TEXT, WHOLE } from './program-types.ts';
 import type {
   Args,
   AstNode,
@@ -348,8 +348,9 @@ function findProblems(
         break;
       case 'compare':
         if (node.op !== 'equal' && node.op !== 'notEqual') {
-          fit(node.left, NUMBER, self, node.id);
-          fit(node.right, NUMBER, self, node.id);
+          const sides = node.op === 'sameWord' ? TEXT : NUMBER;
+          fit(node.left, sides, self, node.id);
+          fit(node.right, sides, self, node.id);
         }
         break;
       case 'arrayOf':

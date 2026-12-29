@@ -22,8 +22,18 @@ export interface PlanStep {
   done?: boolean;
   /** Inside a repeat (04-prompter §6.8): indented under it, with the loop colour's line. */
   inside?: boolean;
-  /** A repeat step: the numbers of the steps it holds, for its name ("holding steps 2 and 3"). */
+  /**
+   * Inside an “If” or an “Otherwise” (04-prompter §6.13): the number of the step it's in, for its
+   * name, as a plan can have more than one “Otherwise”. Set with `inside`.
+   */
+  insideStep?: number;
+  /** A step that holds others: their numbers, for its name ("holding steps 2 and 3"). */
   holding?: readonly number[];
+  /**
+   * An “If”, an “Otherwise” or a step inside one: its place in the chain, for the one line that
+   * runs down all of it in the colour questions have. `end` is the chain's last row.
+   */
+  chain?: 'part' | 'end';
 }
 
 /** The steps a repeat holds, in words: "step 2", "steps 2 and 3", "steps 2 to 5". */
@@ -36,16 +46,23 @@ export function heldWords(held: readonly number[]): string {
 
 /**
  * A step's name for screen readers, starting with its number: "Step 1: Repeat 3 times, holding
- * steps 2 and 3", "Step 2, inside the repeat, done: …" (04-prompter §6.8).
+ * steps 2 and 3", "Step 2, inside the repeat, done: …" (04-prompter §6.8); "Step 6: If … secret,
+ * with steps 7 and 8 inside", "Step 7, inside step 6: …" (§6.13).
  */
 export function stepName(step: PlanStep, n: number): string {
   let text = step.problem ? `${step.text} ${step.problem}` : step.text;
   if (step.holding && step.holding.length > 0)
     text =
-      messages.t('plan.holding', {
+      messages.t(step.chain ? 'plan.withInside' : 'plan.holding', {
         text: step.text.replace(/:\s*$/, ''),
         steps: heldWords(step.holding),
       }) + (step.problem ? ` ${step.problem}` : '');
+  if (step.insideStep !== undefined)
+    return messages.t(step.done ? 'plan.insideStepDone' : 'plan.insideStep', {
+      n,
+      step: step.insideStep,
+      text,
+    });
   const key = step.inside
     ? step.done
       ? 'plan.insideDone'
@@ -78,7 +95,9 @@ export interface PlanStepsProps {
  * from the keyboard: focus the handle, press Enter, move with the arrow keys and press Enter again.
  * A step that can't be built says why under its words. In Plan only, a step the learner has built
  * shows a tick in place of its number, and its name begins "Step 2, done:" where another's begins
- * "Step 2:". The steps a repeat holds are indented under it, with a line in the loop colour.
+ * "Step 2:". The steps a repeat holds are indented under it, with a line in the loop colour. An
+ * “If”, its “Otherwise” steps and all they hold have one line down their left edge, in the colour
+ * questions have.
  */
 export function PlanSteps({
   steps,
@@ -128,6 +147,7 @@ export function PlanSteps({
             data-problem={step.problem ? true : undefined}
             data-done={step.done ? true : undefined}
             data-inside={step.inside ? true : undefined}
+            data-chain={step.chain}
           >
             <AriaButton
               slot="drag"

@@ -211,6 +211,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     unreal: 'Delay',
   }),
   proc('Thing', 'playAudio', [param('audioSource', 'Audio')], {
+    details: ['volume', 'fadeIn', 'fadeOut', 'playFrom', 'playTo'],
     runs: 'command:sound',
     unreal: 'Play Sound 2D',
   }),

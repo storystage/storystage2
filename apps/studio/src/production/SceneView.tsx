@@ -8,7 +8,7 @@
  */
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
-import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
+import { SPEEDS, startRuntimeWorker, type Missing, type RuntimeWorker } from '@storystage/playback';
 import type { Production, SceneId } from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
@@ -28,6 +28,7 @@ import {
   rehearseSounds,
   type SceneSounds,
 } from '../sound/rehearseSounds.ts';
+import { MissingNote } from './MissingNote.tsx';
 import { ViewPad } from './ViewPad.tsx';
 import { IDLE, Rehearsal, type RehearsalState, type Speaker } from './rehearsal.ts';
 import { weatherOutside } from './weather.ts';
@@ -184,6 +185,11 @@ export default function SceneView(props: SceneViewProps) {
   const [shown, setShown] = useState(0);
   // The scene it was last shown for: while another loads, the stage still has this one.
   const [shownScene, setShownScene] = useState<SceneId | null>(null);
+  /**
+   * What that set-up couldn't find. Kept while it loads again after a change, and through a run,
+   * so the note doesn't come and go, moving the code below.
+   */
+  const [lost, setLost] = useState<readonly Missing[]>([]);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -271,6 +277,7 @@ export default function SceneView(props: SceneViewProps) {
         if (gone) return;
         setShown((n) => n + 1);
         setShownScene(scene);
+        setLost(stage.missing());
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
@@ -678,10 +685,11 @@ export default function SceneView(props: SceneViewProps) {
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
       {state.notReached && <NeutralNote>{words.t('production.rehearse.notReached')}</NeutralNote>}
-      {/* A sound the film hasn't got is its bar's "Missing sound", in the Sound view. */}
-      {state.missing.some((m) => m.kind !== 'sound') && (
-        <NeutralNote>{words.t('production.rehearse.missing')}</NeutralNote>
-      )}
+      <MissingNote
+        production={production}
+        scene={scene}
+        missing={shownScene === scene ? [...lost, ...state.missing] : state.missing}
+      />
     </section>
   );
 }
