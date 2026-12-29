@@ -52,24 +52,47 @@ export interface Video {
 }
 
 /** Runs in the page. It stands in for the two boxes a person would choose a file or a folder in. */
-const STAND_INS = `(() => {
+export const STAND_INS = `(() => {
   const saved = (window.__saved = new Map());
   window.print = () => {};
   window.showOpenFilePicker = async () => [
     { kind: 'file', name: 'film.storystage', getFile: async () => new File([window.__film], 'film.storystage') },
   ];
+  // A folder with nothing in it. A film may be written there as it's made, going back over its
+  // start at the end, so each piece goes where it says, or after the last if it doesn't.
+  const files = new Set();
   window.showDirectoryPicker = async () => ({
     kind: 'directory',
     name: 'film',
-    getFileHandle: async (name) => ({
-      createWritable: async () => {
-        const parts = [];
-        return {
-          write: async (part) => void parts.push(part instanceof Blob ? part : new Uint8Array(part.data ?? part).slice()),
-          close: async () => void saved.set(name.slice(name.lastIndexOf('.')).toLowerCase(), new Blob(parts)),
-        };
-      },
-    }),
+    getFileHandle: async (name, options) => {
+      if (!options?.create && !files.has(name)) throw new DOMException('Not there', 'NotFoundError');
+      files.add(name);
+      return {
+        createWritable: async () => {
+          // Pieces that follow on stay as they are, so a long film isn't in memory twice.
+          const parts = [], back = [];
+          let end = 0;
+          return {
+            write: async (part) => {
+              const data = part.data ?? part;
+              const bytes = new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data).slice();
+              const at = part.position ?? end;
+              const over = Math.min(bytes.length, end - at);
+              if (over > 0) back.push({ at, bytes: bytes.subarray(0, over) });
+              parts.push(bytes.subarray(over));
+              end = Math.max(end, at + bytes.length);
+            },
+            close: async () => {
+              let all = new Blob(parts);
+              for (const { at, bytes } of back) all = new Blob([all.slice(0, at), bytes, all.slice(at + bytes.length)]);
+              saved.set(name.slice(name.lastIndexOf('.')).toLowerCase(), all);
+            },
+            abort: async () => {},
+          };
+        },
+      };
+    },
+    removeEntry: async (name) => void files.delete(name),
   });
   const name = (e) => (e.getAttribute('aria-label') || e.innerText || '').replace(/\\s+/g, ' ').trim();
   const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -363,11 +386,13 @@ export async function makeVideo(o: {
       const wrong = [...document.querySelectorAll('[role=dialog] [role=alert]')].map((e) => e.innerText).join(' ').trim();
       if (wrong) return 'STOPPED ' + wrong;
       if (${find('button', starts(W.chooseFolder), true)}) return 'made';
+      if (window.__saved.has('.mp4') && window.__dialog().includes(${JSON.stringify(W.saved)})) return 'saved';
       return null;
     })()`;
     let had = 0;
     const start = Date.now();
-    for (let end: string | null = null; !end;) {
+    let end: string | null = null;
+    while (!end) {
       end = await b.run<string | null>(ended);
       if (end?.startsWith('STOPPED ')) throw new Error(end.slice(8));
       if (end) break;
@@ -378,8 +403,12 @@ export async function makeVideo(o: {
       if (Date.now() - start > 3_600_000) throw new Error('The film took more than an hour.');
       await new Promise((r) => setTimeout(r, 500));
     }
-    await b.press('button', starts(W.chooseFolder), { dialog: true });
-    await b.until(`window.__saved.has('.mp4') && window.__saved.has('.srt')`, 120, 'the film');
+    // The web app asks for the folder once the film is made, or before it starts (11.11), when the
+    // film is saved there with no more to press. A kit works with both.
+    if (end === 'made') {
+      await b.press('button', starts(W.chooseFolder), { dialog: true });
+      await b.until(`window.__saved.has('.mp4') && window.__saved.has('.srt')`, 120, 'the film');
+    }
     const said = await b.run<string[]>(
       `[...document.querySelectorAll('[role=dialog] [role=note]')].map((e) => e.innerText)`,
     );
