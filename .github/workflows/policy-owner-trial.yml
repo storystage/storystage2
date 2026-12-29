@@ -1,0 +1,50 @@
+name: policy owner trial
+# A throwaway trial (spec 05, 3.6): can an ordinary account still change a settings file it made,
+# after an administrator runs takeown /a? Holds no key and builds nothing. Never merged.
+on:
+  push:
+    branches: [s8/policy-owner-trial]
+permissions: {}
+jobs:
+  trial:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = 'C:\ProgramData\StoryStage'; $file = "$folder\policy.properties"
+          if (Test-Path $folder) { throw 'The folder is there already.' }
+          $word = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 20)
+          $secret = ConvertTo-SecureString $word -AsPlainText -Force
+          New-LocalUser -Name learner -Password $secret | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member learner
+          $who = [pscredential]::new("$env:COMPUTERNAME\learner", $secret)
+          function Invoke-Learner([string]$name, [string]$do) {
+            $code = "`$ErrorActionPreference='Stop'; try { $do; exit 0 } catch { exit 5 }"
+            $given = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+            $p = Start-Process powershell.exe -Credential $who -WorkingDirectory C:\Windows -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $given -PassThru -Wait
+            Write-Host "LEARNER $name => $(if ($p.ExitCode -eq 0) { 'DONE' } else { "REFUSED ($($p.ExitCode))" })"
+          }
+          function Show-Now([string]$when) {
+            Write-Host "--- $when"
+            foreach ($x in $folder, $file) { if (Test-Path $x) { Write-Host "owner of $x : $((Get-Acl $x).Owner)"; icacls $x } }
+            if (Test-Path $file) { Write-Host "holds: $(Get-Content $file -Raw)" }
+          }
+          Write-Host "admins: $((Get-LocalGroupMember -SID S-1-5-32-544).Name -join ', ')"
+          Invoke-Learner 'is an ordinary account' "if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')) { throw 'admin' }"
+          Invoke-Learner 'makes the folder and file' "New-Item -ItemType Directory '$folder' | Out-Null; Set-Content '$file' 'prompter.enabled=false'"
+          Show-Now 'as the learner made it'
+          takeown /a /f $file; takeown /a /f $folder
+          Show-Now 'after takeown /a on both'
+          Invoke-Learner 'changes the file after takeown' "Set-Content '$file' 'study.enabled=true'"
+          Show-Now 'after the learner tried'
+          Remove-Item -Recurse -Force $folder
+          New-Item -ItemType Directory $folder | Out-Null; Set-Content $file 'prompter.enabled=false'
+          Show-Now 'deleted, and made again by an administrator'
+          Invoke-Learner 'changes the new file' "Set-Content '$file' 'study.enabled=true'"
+          Invoke-Learner 'deletes the new file' "Remove-Item -Force '$file'"
+          Invoke-Learner 'renames the new file' "Rename-Item '$file' 'old.properties'"
+          Invoke-Learner 'renames the folder' "Rename-Item '$folder' 'Other'"
+          Invoke-Learner 'reads the new file' "Get-Content '$file' | Out-Null"
+          Show-Now 'at the end'
