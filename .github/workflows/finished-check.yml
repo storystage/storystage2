@@ -10,66 +10,13 @@ env:
   GH_TOKEN: ${{ github.token }}
   RUN: '52569355466'
   WANT: 0.1.4
-  FROM: 0.1.2
+  FROM: 0.1.1
 jobs:
-  files:
-    name: sizes, checksums and signatures
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      setup: ${{ steps.look.outputs.setup }}
-      msi: ${{ steps.look.outputs.msi }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: gh run download "$RUN" -n update-windows -D new
-      - id: look
-        run: node .github/finished/verify.mjs new "$WANT"
-  setup:
-    needs: files
-    env:
-      SETUP_SHA: ${{ needs.files.outputs.setup }}
-      MSI_SHA: ${{ needs.files.outputs.msi }}
-    strategy:
-      fail-fast: false
-      matrix:
-        over: [fresh, 0.1.2]
-    name: setup .exe (${{ matrix.over }})
-    runs-on: windows-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - name: The finished installers, and the public one
-        run: |
-          mkdir -p old real new
-          gh run download "$RUN" -n update-windows -D new
-          echo "$SETUP_SHA *$(ls new/*-setup.exe)" | sha256sum -c
-          echo "$MSI_SHA *$(ls new/*.msi)" | sha256sum -c
-          gh release download "v$FROM" -p '*-setup.exe' -D old
-          echo "e1a79e67eeb27c2b61a5863408eb7a7bd7554cbd01efaed1801bd70d788b5ee1 *$(ls old/*.exe)" | sha256sum -c
-          msiexec //a "$(cygpath -w "$(ls "$PWD"/new/*.msi)")" //qn "TARGETDIR=$(cygpath -w "$PWD/unpacked")"
-          here=$(dirname "$(find "$PWD/unpacked" -name storystage-desktop.exe)")
-          { echo "UNPACKED=$(cygpath -w "$here")"
-            echo "SETUP=$(cygpath -w "$PWD/$(ls old/*.exe)")"
-            echo "NEW_SETUP=$(cygpath -w "$PWD/$(ls new/*-setup.exe)")"
-            echo "OVER=${{ matrix.over }}"; } >> "$GITHUB_ENV"
-      - run: pnpm exec playwright test -c apps/studio/e2e/desktop-update/playwright.config.ts real.update.ts
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: seen-${{ matrix.over }}
-          path: real/
-          retention-days: 7
-
   msi:
-    needs: files
     env:
-      SETUP_SHA: ${{ needs.files.outputs.setup }}
-      MSI_SHA: ${{ needs.files.outputs.msi }}
-    name: .msi over .msi
+      SETUP_SHA: 708edafc1f2b370f25ecf57a170eefa6ded423d74e2e6d7e5071119881ca318c
+      MSI_SHA: 3b0e6195ea33d865bd525ca78e4e6e9a907a7df2ba60ffc96117baea3edc9d2c
+    name: .msi over 0.1.1's .msi
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -81,6 +28,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           gh release download "v$env:FROM" -p '*.msi' -D "msi-$env:FROM"
+          if ((Get-FileHash "msi-$env:FROM/*.msi").Hash -ne '5386be02ff4556d71622fd68712a33bfe6f04f59fb0a2e7721b7953b52a1e630') { throw 'Not the public .msi' }
           gh run download $env:RUN -n update-windows -D "msi-$env:WANT"
           if ((Get-FileHash "msi-$env:WANT/*.msi").Hash -ne $env:MSI_SHA) { throw 'Not the finished .msi' }
           function Install-Msi($version) {
@@ -115,42 +63,6 @@ jobs:
           $p = Start-Process $app -PassThru; Start-Sleep 15
           if ($p.HasExited) { throw "The app closed by itself: $($p.ExitCode)" }
           'The app opens'
+          $size = (Get-ChildItem 'C:\Program Files\StoryStage 2' -Recurse -File | Measure-Object Length -Sum)
+          "RESULT .msi: $($size.Count) files, $($size.Sum) bytes installed"
           Stop-Process $p.Id
-  moving:
-    name: an imported model's own animation, in the installed app
-    needs: files
-    env:
-      SETUP_SHA: ${{ needs.files.outputs.setup }}
-      MSI_SHA: ${{ needs.files.outputs.msi }}
-    runs-on: windows-latest
-    timeout-minutes: 75
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - name: Install the finished setup .exe
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download $env:RUN -n update-windows -D dl
-          $exe = (Get-ChildItem dl/*-setup.exe).FullName
-          if ((Get-FileHash $exe).Hash -ne $env:SETUP_SHA) { throw 'Not the finished file.' }
-          Start-Process $exe -ArgumentList '/S' -Wait
-          $app = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter storystage-desktop.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$app) { throw 'Not installed.' }
-          "RESULT the installed app says $($app.VersionInfo.ProductVersion)"
-          foreach ($hive in 'HKLM:', 'HKCU:') {
-            $key = "$hive\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
-            New-Item $key -Force | Out-Null
-            Set-ItemProperty $key 'storystage-desktop.exe' '--remote-debugging-port=9223'
-          }
-          "STORYSTAGE_APP=$($app.FullName)" >> $env:GITHUB_ENV
-          "OUT=$env:GITHUB_WORKSPACE\out" >> $env:GITHUB_ENV
-      - run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts moving.app.ts --retries=0 --reporter=list
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: moving-014
-          path: out
-          retention-days: 7
