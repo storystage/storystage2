@@ -196,6 +196,38 @@ describe('A place in a film', () => {
     expect(file.reads).toBe(0);
   });
 
+  it('isn’t asked about after a jump while it was being read, and Play still plays', async () => {
+    const { page, player, done } = start({ kept: await placeIn() });
+    act(() => void page().play());
+    // Along the bar, twice, before the device has answered: the film isn't at its start now.
+    player.fresh = false;
+    act(() => page().moved());
+    act(() => page().moved());
+    await done();
+    expect(player.calls).toEqual(['play']);
+    expect(page().asking).toBeNull();
+  });
+
+  it('is asked about when that jump is to the start', async () => {
+    const { page, player, done } = start({ kept: await placeIn() });
+    act(() => void page().play());
+    act(() => page().moved());
+    await done();
+    expect(page().asking).toMatchObject({ kind: 'carryOn' });
+    expect(player.calls).toEqual([]);
+  });
+
+  it('is asked about once when Play is pressed twice', async () => {
+    const { page, player, done, file } = start({ kept: await placeIn() });
+    act(() => void page().play());
+    act(() => void page().play());
+    act(() => page().moved());
+    await done();
+    expect(page().asking).toMatchObject({ kind: 'carryOn' });
+    expect(player.calls).toEqual([]);
+    expect(file.clears).toBe(0);
+  });
+
   it('is cleared, and that’s said, when the film has changed', async () => {
     const { play, player, page, file } = start({ kept: await placeIn(), production: film(5) });
     await play();

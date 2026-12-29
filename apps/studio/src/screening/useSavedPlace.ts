@@ -98,6 +98,8 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
   const [news, setNews] = useState<PlaceNews | null>(null);
   /** Goes up with each press, so an answer from the device for an earlier one is dropped. */
   const press = useRef(0);
+  /** The Play that's waiting for the device to give the place, and whether the film was moved. */
+  const waiting = useRef<{ moved: boolean } | null>(null);
   /** Reads, saves and clears, one after another. */
   const work = useRef<Promise<unknown>>(Promise.resolve());
   const saidNotSaved = useRef(false);
@@ -157,9 +159,14 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
       return film.play(from);
     }
     wake();
+    const held = { moved: false };
+    waiting.current = held;
     const kept = await places;
     const found = await read();
+    if (waiting.current === held) waiting.current = null;
     if (mine !== press.current || player() !== film) return;
+    // Moved along the bar meanwhile: it plays from there, which asks only if that's the start.
+    if (held.moved) return play();
     if (!kept || found === 'failed') {
       leave.current = true;
       // Without a place there, it's only that none can be saved.
@@ -186,6 +193,7 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
     // Nothing has been played, so it's Play, which asks about a saved place itself.
     if (film.playsFromStart()) return play();
     const mine = ++press.current;
+    waiting.current = null;
     const going = film.state.playing || film.state.starting !== null;
     film.pause();
     // One that can't be read may be there, and would be cleared.
@@ -231,9 +239,10 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
     play,
     /** Undefined where nobody plays the film themself. */
     startAgain: interactive ? () => void startAgain() : undefined,
-    /** Moving along the film answers nothing, and nothing more is asked. */
+    /** Moving along the film answers nothing, and nothing more is asked. Play still plays. */
     moved: () => {
-      press.current++;
+      if (waiting.current) waiting.current.moved = true;
+      else press.current++;
       setAsking(null);
     },
     told,

@@ -101,6 +101,25 @@ test('a jump along the bar leaves a saved place as it was', async ({ page }) => 
   await expect(room.getByText(SAVED)).toHaveCount(0);
 });
 
+test('arrow keys on the bar just after Play leave the film playing', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { room, button } = await start(page);
+  // In the page, so the first keys land while the saved place is still being read, however quick
+  // this computer is.
+  await button('Play').evaluate(async (play: HTMLElement) => {
+    const bar = document.querySelector('.sr-rough-cut [role="slider"]')!;
+    play.click();
+    for (let n = 0; n < 60; n++) {
+      // On and back, so the film never gets to its end.
+      for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft'])
+        bar.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      await new Promise((done) => setTimeout(done, 5));
+    }
+  });
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await expect(room.getByText('Coins so far: 3')).toBeVisible({ timeout: 30_000 });
+});
+
 test('a film opened from a file is put in My films, with the place reached', async ({ page }) => {
   test.setTimeout(150_000);
   await openFilm(page, coinsFilm(), 'Blocks');
