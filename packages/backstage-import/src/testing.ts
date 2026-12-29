@@ -42,6 +42,8 @@ export interface AliceTestModel {
   readonly variants?: readonly string[];
   /** As `asAlice` gives one. The plain figure for a `Biped`, else a box, if left out. */
   readonly mesh?: Mesh;
+  /** A picture to paint it with, as a PNG. */
+  readonly png?: Uint8Array;
 }
 
 /** A model's manifest and files, as `importAliceModels` takes them. */
@@ -51,8 +53,9 @@ export async function aliceModel({
   creator = null,
   variants = ['DEFAULT'],
   mesh = asAlice(parentClass === 'Biped' ? figure() : box([-0.5, 0, -0.5], [0.5, 1, 0.5])),
+  png,
 }: AliceTestModel): Promise<AliceModelInput & { readonly manifest: Record<string, unknown> }> {
-  const glb = await glbFromMesh(mesh);
+  const glb = await glbFromMesh(mesh, png);
   // Alice names a structure and its file for the model and texture, in its own mix of cases.
   const structure = (v: string) => `${name}_${v.charAt(0)}${v.slice(1).toLowerCase()}`;
   const files = new Map<string, Uint8Array>();

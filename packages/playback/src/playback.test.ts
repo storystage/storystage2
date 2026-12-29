@@ -904,6 +904,64 @@ describe('a question to the viewer', () => {
     expect(sent.filter((m) => m.type === 'event')).toHaveLength(1);
   });
 
+  describe('at the first moment of a scene that fades in', () => {
+    /** Scene 1 goes on to scene 2 by `kind`, over a second, and scene 2 asks at once. */
+    async function quiz(kind: 'fadeToBlack' | 'crossfade') {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i === 1
+          ? {
+              ...t,
+              methods: [{ ...t.methods[0]!, body: [say(ask('Which?')), say('after')] }],
+            }
+          : t,
+      );
+      const runningOrder = base.manifest.runningOrder.map((e, i) =>
+        i === 0 ? { ...e, transition: { kind, duration: micros(1) } } : e,
+      );
+      const production = withFilmKind(
+        {
+          ...base,
+          program: { ...base.program, types },
+          manifest: { ...base.manifest, runningOrder },
+        },
+        'interactive',
+      );
+      return play(production, { viewer: true, seconds: 6 });
+    }
+
+    it('shows the scene, after a fade to black', async () => {
+      const { playback, stage } = await quiz('fadeToBlack');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.fade()).toBe(0);
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      for (const later of [0, 0.1, 0.4]) {
+        await playback.frame(micros(at / 1e6 + later));
+        expect(stage.fade()).toBe(0);
+      }
+    });
+
+    it('still fades out at its own end', async () => {
+      const { playback, stage, events } = await quiz('fadeToBlack');
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      let blackest = 0;
+      for (let later = 0; later < 10 && scenes(events).length < 3; later += 1 / 30) {
+        await playback.frame(micros(at / 1e6 + later));
+        if (scenes(events).length < 3) blackest = Math.max(blackest, stage.fade());
+      }
+      expect(scenes(events).at(-1)).toBe('s3 fadeToBlack');
+      expect(blackest).toBeGreaterThan(0.9);
+    });
+
+    it('shows the scene, not the one before, in a crossfade', async () => {
+      const { playback, stage } = await quiz('crossfade');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.calls.filter((c) => c.method === 'endCrossfade')).toHaveLength(1);
+    });
+  });
+
   it('is gone when the film is stopped', async () => {
     const { playback, events } = await play(film(), { viewer: true, seconds: 2 });
     await playback.stop();
@@ -965,9 +1023,7 @@ describe('a question to the viewer', () => {
     it('to a time after it, gets its empty answer; one at that time is asked', async () => {
       const production = withSceneOne([say(ask('First?')), say(ask('Second?'))]);
       const { playback, stage } = await watched(production);
-      expect(await fastForward(playback, 0, micros(0.95))).toMatchObject({ at: micros(0.95) });
-      expect(playback.question()).toBeNull();
-      await playback.frame(micros(1.1));
+      expect(await fastForward(playback, 0, micros(1))).toMatchObject({ at: micros(1) });
       expect(playback.question()?.message).toBe('Second?');
       expect(stage.time()).toBe(micros(1));
     });
@@ -1065,17 +1121,19 @@ describe('errorWords', () => {
 });
 
 describe('sounds (decision 0076, workplan 11.7)', () => {
-  const playAudio = (sound: string): Statement => ({
+  const playAudio = (sound: string, details: Record<string, number> = {}): Statement => ({
     id: id(),
     kind: 'call',
     target: the(PENGUIN),
     callee: { kind: 'story', name: 'playAudio' },
     args: { audioSource: text(sound) },
-    details: {},
+    details: Object.fromEntries(
+      Object.entries(details).map(([name, value]) => [name, { id: id(), kind: 'number', value }]),
+    ),
   });
   /** Scene 1 plays `sound` and then says "after"; the film has one clip, sn1, trimmed to 1.5 s. */
-  const withSound = (sound: string): Production => {
-    const p = withSceneOne([playAudio(sound), say('after')]);
+  const withSound = (sound: string, details?: Record<string, number>): Production => {
+    const p = withSceneOne([playAudio(sound, details), say('after')]);
     const clip = {
       id: 'sn1',
       file: 'sn1.mp3',
@@ -1168,6 +1226,37 @@ describe('sounds (decision 0076, workplan 11.7)', () => {
       seed: 1,
     });
     expect(silent.sounds).toEqual([]);
+  });
+
+  it('measures the part a block plays, its loudness and the shorter scene (workplan 11.13)', async () => {
+    const film = (details?: Record<string, number>) =>
+      measure({
+        production: withSound('sn1', details),
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+      });
+    const whole = await film();
+    const part = await film({ playFrom: 0.5, playTo: 1.25, volume: 0.5, fadeOut: 0.25 });
+    expect(part.sounds).toEqual([
+      {
+        scene: 's1',
+        sound: 'sn1',
+        start: 0,
+        duration: micros(0.75),
+        playFrom: micros(0.5),
+        level: [
+          [0, 0.5],
+          [micros(0.5), 0.5],
+          [micros(0.75), 0],
+        ],
+      },
+    ]);
+    // What comes after it starts sooner, so the scene is shorter by as much, to within a frame.
+    const shorter = whole.scenes[0]!.length - part.scenes[0]!.length;
+    expect(Math.abs(shorter - micros(0.75))).toBeLessThan(micros(1 / 30));
+    // With nothing left to play, there's nothing for the mix or the credits.
+    expect((await film({ playFrom: 5 })).sounds).toEqual([]);
   });
 
   it('measures a missing sound into its scene’s list, after what the load couldn’t find', async () => {

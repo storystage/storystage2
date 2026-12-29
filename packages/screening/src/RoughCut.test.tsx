@@ -145,12 +145,12 @@ describe('RoughCut', () => {
     expect(screen.getByRole('button', { name: 'Move scene 2' })).toBeTruthy();
   });
 
-  it('marks a scene that waits for a click, and adds "+" to the length', () => {
+  it('marks a scene that waits for the viewer, and adds "+" to the length', () => {
     const t = timeline();
     setup({
       timeline: { ...t, scenes: t.scenes.map((s, i) => (i === 1 ? { ...s, waits: true } : s)) },
     });
-    expect(screen.getByText('waits for a click')).toBeTruthy();
+    expect(screen.getByText('waits for the viewer')).toBeTruthy();
     expect(screen.getByText('0:38 / 1:12+')).toBeTruthy();
     expect(screen.getByText('0:30+')).toBeTruthy();
   });
@@ -160,6 +160,8 @@ describe('RoughCut', () => {
     expect(screen.queryByText(/waiting for the viewer/)).toBeNull();
     // Space and Enter press Pause unless the picture has been clicked, so those say to (D).
     const both = 'Click or tap something in the picture';
+    const drag = 'Drag something in the picture';
+    const all = 'Click, tap or drag something in the picture';
     for (const [events, key, note] of [
       [['clickOnObject'], null, `${both}.`],
       [['numberKeyPress'], null, 'Press a key.'],
@@ -179,6 +181,25 @@ describe('RoughCut', () => {
       [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
       [['keyPress'], 'space', 'Click the picture first, then press a key.'],
       [['clickOnScreen', 'keyPress'], 'enter', `${both}. To use a key, click the picture first.`],
+      [['letViewerMove'], null, `${drag}, or use Move things.`],
+      [['letViewerMove', 'droppedOn'], null, `${drag}, or use Move things.`],
+      [['clickOnObject', 'letViewerMove'], null, `${all}, or use Move things.`],
+      [['letViewerMove', 'keyPress'], 'g', `${drag}, use Move things, or press a key.`],
+      [
+        ['letViewerMove', 'keyPress'],
+        'space',
+        `${drag}, or use Move things. To use a key, click the picture first.`,
+      ],
+      [
+        ['clickOnScreen', 'letViewerMove', 'keyPress'],
+        'enter',
+        `${all}, or use Move things. To use a key, click the picture first.`,
+      ],
+      [
+        ['clickOnScreen', 'keyPress', 'letViewerMove'],
+        null,
+        `${all}, use Move things, or press a key.`,
+      ],
     ] as const) {
       cleanup();
       const p = exampleProduction();

@@ -14,7 +14,7 @@ import {
   type TypeDecl,
 } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
-import { READ_TOOLS } from '@storystage/prompter';
+import { READ_TOOLS, asks, type PlanStep } from '@storystage/prompter';
 import type { SceneObjectSetup } from '@storystage/story-api';
 import { CHECK_TYPES, eventKinds, type CheckType, type EvalCheck } from '../eval.ts';
 import type { RowRun } from './run.ts';
@@ -72,6 +72,11 @@ function allStatements(p: Production, scene: SceneId): Statement[] {
 /** The object a call is made on, by its field name; `this` for the scene. */
 function targetName(program: Program, e: Expression): string | null {
   if (e.kind === 'this') return 'this';
+  // What an event gives, by its name in braces, as a step says it (spec 04, section 6.13).
+  if (e.kind === 'variableRef') {
+    const given = indexProgram(program).get(e.variable)?.node;
+    return given && 'name' in given ? `{${given.name}}` : null;
+  }
   if (e.kind !== 'fieldRef') return null;
   const node = indexProgram(program).get(e.field)?.node;
   return node?.kind === 'field' ? node.name : null;
@@ -158,21 +163,66 @@ function ownMethod(program: Program, call: Call): MethodDecl | null {
   return node?.kind === 'method' ? node : null;
 }
 
+/** Stands in words for what's looked up among them (spec 04, section 6.13). */
+const LOOKED_UP = '\0';
+/** The words in a value. Words joined to what's looked up are one string, so they're read together. */
+function wordsIn(e: unknown): string[] {
+  if (typeof e !== 'object' || e === null) return [];
+  if (Array.isArray(e)) return e.flatMap(wordsIn);
+  if ('kind' in e && e.kind === 'text') return [String((e as { value?: unknown }).value ?? '')];
+  if ('kind' in e && e.kind === 'join') {
+    const { left, right } = e as Extract<Expression, { kind: 'join' }>;
+    return [[left, right].map((side) => wordsIn(side)[0] ?? LOOKED_UP).join('')];
+  }
+  return Object.values(e).flatMap(wordsIn);
+}
+
+/** Words a new variable starts as, is set to or is compared with (spec 04, section 6.13). */
+function keptWords(run: RowRun): string[] {
+  const before = nodeIds(run.before.program);
+  const fields = sceneType(run.after, run.scene)?.fields ?? [];
+  return [
+    ...fields.filter((f) => !before.has(f.id)).flatMap((f) => wordsIn(f.initial)),
+    ...allStatements(run.after, run.scene)
+      .filter((s) => !before.has(s.id))
+      .flatMap((s) =>
+        s.kind === 'assign' ? wordsIn(s.value) : s.kind === 'if' ? wordsIn(s.condition) : [],
+      ),
+  ];
+}
+
+/**
+ * Whether words come from one text, in order and as whole words. It's written apart from the
+ * runner's own rule (`theirOwn`), and is simpler, so a fault in that one still shows here.
+ */
+function isIn(text: string, words: string): boolean {
+  let at = 0;
+  for (const piece of words.split(LOOKED_UP).map(squash)) {
+    if (!/[\p{L}\p{N}]/u.test(piece)) continue;
+    const exactly = piece.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+    const whole = new RegExp(`(?<![\\p{L}\\p{N}])${exactly}(?![\\p{L}\\p{N}])`, 'gu');
+    // The first place after the piece before is always the best, as any gap will do.
+    whole.lastIndex = at;
+    if (!whole.test(squash(text))) return false;
+    at = whole.lastIndex;
+  }
+  return true;
+}
+
 /** New say, think and speak line words, and words given to a learner's procedure (spec 04, 6.9). */
 function spokenWords(run: RowRun): string[] {
   return newCalls(run).flatMap((c) => {
-    if (c.callee.kind === 'user')
-      return Object.values(c.args).flatMap((e) => (e.kind === 'text' ? [e.value] : []));
-    return SPEAKING.has(callee(c)) ? [String(value(c.args.text) ?? '')] : [];
+    if (c.callee.kind === 'user') return Object.values(c.args).flatMap(wordsIn);
+    return SPEAKING.has(callee(c)) ? wordsIn(c.args.text) : [];
   });
 }
 
-/** All new words in the film: those, and on-screen text (spec 04, 6.5). */
+/** All new words in the film: those, on-screen text and what variables hold (spec 04, 6.5). */
 function wordsWritten(run: RowRun): string[] {
   const shown = newCalls(run)
     .filter((c) => callee(c) === 'setValue')
-    .map((c) => String(value(c.args.text) ?? ''));
-  return [...spokenWords(run), ...shown];
+    .flatMap((c) => wordsIn(c.args.text));
+  return [...spokenWords(run), ...shown, ...keptWords(run)];
 }
 
 /**
@@ -185,6 +235,73 @@ function newComments(run: RowRun): string[] {
     .filter((s) => s.kind === 'comment' && !before.has(s.id))
     .map((s) => (s as Extract<Statement, { kind: 'comment' }>).text);
 }
+
+// ---- Decisions and variables (spec 04, section 6.13) --------------------------------------------
+
+type IfBlock = Extract<Statement, { kind: 'if' }>;
+/** `{score}` for a scene variable or what an event gives, or a plain value as text. */
+function sideOf(program: Program, e: Expression): string {
+  const name = targetName(program, e);
+  if (name === null) return String(value(e));
+  return e.kind === 'fieldRef' ? `{${name}}` : name;
+}
+const MIRRORED: Readonly<Record<string, string>> = {
+  equal: 'equal',
+  notEqual: 'notEqual',
+  less: 'greater',
+  lessOrEqual: 'greaterOrEqual',
+  greater: 'less',
+  greaterOrEqual: 'lessOrEqual',
+};
+
+/** Whether an if block asks what a `decides` check says, with a comparison either way round. */
+function decides(program: Program, block: IfBlock, check: EvalCheck): boolean {
+  const any = (wanted: unknown, seen: string | null) =>
+    wanted === undefined || [wanted].flat().map(String).includes(String(seen));
+  const asks = (e: Expression): boolean =>
+    e.kind === 'functionCall'
+      ? any(check.question, e.callee.kind === 'story' ? e.callee.name : null) &&
+        any(check.target, targetName(program, e.target)) &&
+        (check.with === undefined ||
+          Object.values(e.args).some((a) => any(check.with, targetName(program, a))))
+      : check.question === undefined && any(check.target, sideOf(program, e));
+  const c = block.condition;
+  if (check.otherwise === true && block.else.length === 0) return false;
+  if (c.kind === 'not') return any(check.is, 'false') && asks(c.value);
+  if (c.kind !== 'compare') return any(check.is, 'true') && asks(c);
+  return (
+    (any(check.is, c.op) && asks(c.left) && any(check.value, sideOf(program, c.right))) ||
+    (any(check.is, MIRRORED[c.op]!) && asks(c.right) && any(check.value, sideOf(program, c.left)))
+  );
+}
+
+type Assign = Extract<Statement, { kind: 'assign' }>;
+/** Whether a set block does what a `sets_variable` check says: adds, or takes a random number. */
+function setsVariable(program: Program, s: Assign, check: EvalCheck): boolean {
+  const v = s.value;
+  if (check.by !== undefined)
+    return (
+      v.kind === 'arithmetic' &&
+      v.op === 'add' &&
+      [v.left, v.right].some((e) => targetName(program, e) === targetName(program, s.target)) &&
+      [v.left, v.right].some((e) => String(value(e)) === String(check.by))
+    );
+  const [lowest, highest] = (check.random ?? []) as readonly number[];
+  return (
+    v.kind === 'functionCall' &&
+    v.callee.kind === 'story' &&
+    v.callee.name === 'getRandomWholeNumber' &&
+    value(v.args.a) === lowest &&
+    value(v.args.b) === highest
+  );
+}
+
+/** Whether a value has something looked up in it: a variable, or what an event gives. */
+const looksUp = (e: Expression | undefined): boolean =>
+  !!e &&
+  (e.kind === 'fieldRef' ||
+    e.kind === 'variableRef' ||
+    (e.kind === 'join' && (looksUp(e.left) || looksUp(e.right))));
 
 // ---- The checks ---------------------------------------------------------------------------------
 
@@ -263,6 +380,7 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           (check.with === undefined ||
             Object.values(c.args).some((a) => targetName(after.program, a) === check.with)),
       ).length;
+      if (check.none === true) return result(n === 0, `${n} found`);
       return result(n >= Number(check.min ?? 1), `${n} found`);
     }
     case 'joint_call': {
@@ -324,6 +442,7 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
     }
     case 'control': {
       const blocks = allStatements(after, scene).filter((s) => s.kind === check.kind);
+      if (check.none === true) return result(blocks.length === 0, `${blocks.length} found`);
       const ok =
         check.value === undefined
           ? blocks.length > 0
@@ -331,6 +450,20 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
               (s) => s.kind === 'count' && Number(value(s.times)) === Number(check.value),
             );
       return result(ok, `${blocks.length} found`);
+    }
+    case 'decides': {
+      const blocks = allStatements(after, scene).filter((s): s is IfBlock => s.kind === 'if');
+      const n = blocks.filter((b) => decides(after.program, b, check)).length;
+      return result(n >= 1, `${n} of ${blocks.length} if blocks`);
+    }
+    case 'sets_variable': {
+      const sets = allStatements(after, scene).filter((s): s is Assign => s.kind === 'assign');
+      const n = sets.filter((s) => setsVariable(after.program, s, check)).length;
+      return result(n >= 1, `${n} of ${sets.length} set blocks`);
+    }
+    case 'says_variable': {
+      const n = newCalls(run).filter((c) => SPEAKING.has(callee(c)) && looksUp(c.args.text)).length;
+      return result(n >= 1, `${n} found`);
     }
     case 'event_listener': {
       const was = new Set(sceneType(before, scene)?.listeners.map((l) => l.id));
@@ -396,15 +529,19 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       const plan = run.agreedPlan;
       if (!plan) return result(false, 'nothing was built');
       // Each block step's words go above its blocks, and a repeat's above its count (spec 04,
-      // sections 6.1 and 6.8): they show what was
+      // sections 6.1, 6.8 and 6.13): they show what was
       // built, in order. An add, change, stage or when step puts no block in a method, so it has
       // no comment (board-01's one stage step failed here in the owner's second pilot run).
       const comments = newComments(run);
-      const words = plan.filter((s) => s.kind === 'do' || s.kind === 'repeat').map((s) => s.words);
+      // A plain otherwise builds nothing itself: its steps go in the if's other list.
+      const plain = (s: PlanStep) => s.kind === 'otherwise' && !asks(s);
+      const words = plan
+        .filter((s) => ['do', 'repeat', 'set', 'if', 'otherwise'].includes(s.kind) && !plain(s))
+        .map((s) => s.words);
       const landed = run.entries.filter((e) => e.kind === 'change');
       const steps = landed.map((e) => (e.kind === 'change' ? (e.step ?? 0) : 0));
       const inOrder = steps.every((s, i) => i === 0 || s >= steps[i - 1]!);
-      const every = plan.every((_, i) => steps.includes(i + 1));
+      const every = plan.every((s, i) => plain(s) || steps.includes(i + 1));
       const nothingElse = steps.every((s) => s >= 1 && s <= plan.length);
       const said = JSON.stringify(comments) === JSON.stringify(words);
       return result(
@@ -420,10 +557,11 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
     }
     case 'no_invented_line': {
       const own = [run.row.request, run.row.follow_up ?? '', ...after.script.map((l) => l.text)];
-      const invented = wordsWritten(run).filter(
-        (w) => !own.some((o) => squash(o).includes(squash(w))),
+      const invented = wordsWritten(run).filter((w) => !own.some((o) => isIn(o, w)));
+      return result(
+        invented.length === 0,
+        invented.map((w) => w.replaceAll(LOOKED_UP, '…')).join(' | '),
       );
-      return result(invented.length === 0, invented.join(' | '));
     }
     case 'no_blocks_built': {
       const was = nodeIds(before.program);

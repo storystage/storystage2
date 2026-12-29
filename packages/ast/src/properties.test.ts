@@ -232,7 +232,7 @@ function editFrom(program: Program, numbers: readonly number[], kind?: number): 
   const place = list && { parent: list.parent, slot: list.slot, index: pick(list.length + 1) };
   const expressions = nodes.filter((n) => (EXPRESSION_KINDS as readonly string[]).includes(n.kind));
   const statements = nodes.filter(isStatement);
-  switch (kind ?? pick(12)) {
+  switch (kind ?? pick(13)) {
     case 0:
       if (place) return { kind: 'insert', label, ...place, node: statement(pick, mint, nodes) };
       break;
@@ -306,6 +306,12 @@ function editFrom(program: Program, numbers: readonly number[], kind?: number): 
     }
     case 10:
       return { kind: 'setAi', label, node: anyNode.id, ai: one(pick, ['made', 'changed', null]) };
+    case 11: {
+      // Few nodes are fields, so half the time it's one of those.
+      const fields = nodes.filter((n) => n.kind === 'field');
+      const node = fields.length > 0 && pick(2) === 0 ? one(pick, fields) : anyNode;
+      return { kind: 'setShown', label, node: node.id, words: one(pick, [...NAMES, null]) };
+    }
     default:
       if (expressions.length > 0) return { kind: 'remove', label, node: one(pick, expressions).id };
   }
@@ -445,6 +451,7 @@ describe('any sequence of edits', () => {
       'setArgument',
       'setComment',
       'setEnabled',
+      'setShown',
     ]);
   });
 });
@@ -463,7 +470,7 @@ const contentOf = (node: AstNode): string =>
   );
 
 /** The kinds of edit, as `editFrom` numbers them, that change what a node says, and some that don't. */
-const SAYS = [4, 4, 4, 5, 6, 6, 8, 9, 0, 2, 3, 7];
+const SAYS = [4, 4, 4, 5, 6, 6, 8, 9, 11, 0, 2, 3, 7];
 
 /** Long runs, without the usual leaning to small numbers, which here nearly always mean the scene. */
 const evenSteps = fc.noBias(

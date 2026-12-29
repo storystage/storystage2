@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { validateRules } from '@storystage/ast';
+import { indexProgram, isMarkable, validateRules } from '@storystage/ast';
 import { hasInteractiveBlocks, openProduction, saveProduction } from '@storystage/production';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
@@ -63,6 +63,19 @@ describe.each(FILMS)('%s', (_, spec, list) => {
   it("passes the Story API's check of its code, as the editors check a learner's", () => {
     expect(checkProgram(film.program)).toEqual([]);
     expect(validateRules(film.program)).toEqual([]);
+  });
+
+  it('says AI made each of its blocks, but not the scenes’ own script methods', () => {
+    const own = new Set<string>(film.scenes.map((x) => x.method));
+    const unmarked: string[] = [];
+    let marked = 0;
+    for (const { node } of indexProgram(film.program).values()) {
+      if (!isMarkable(node)) continue;
+      if (node.ai === 'made') marked++;
+      else unmarked.push(node.id);
+    }
+    expect(unmarked.sort()).toEqual([...own].sort());
+    if (spec.code !== 'none') expect(marked).toBeGreaterThan(0);
   });
 
   it('has a scene for each of its scenes, each frame linked to a block if it’s finished', () => {

@@ -351,12 +351,33 @@ export type StageCommand =
    * the stage's `missing()`. `object` is the thing whose `playAudio` it was, and `node` the block
    * itself (its `NodeId`), so the studio's Sound view can go to it, even when two start at once.
    */
-  | (Timed & {
-      readonly kind: 'sound';
-      readonly sound: string;
-      readonly missing?: true;
-      readonly node?: NodeId;
-    });
+  | (Timed &
+      SoundPart & {
+        readonly kind: 'sound';
+        readonly sound: string;
+        readonly missing?: true;
+        readonly node?: NodeId;
+      });
+
+/**
+ * How a block plays its sound, where that isn't the whole of the part the film uses at full
+ * loudness (workplan 11.13): what every player of a `sound` command needs beside its `duration`.
+ */
+export interface SoundPart {
+  /** Where it plays from, inside the part the film uses. */
+  readonly playFrom?: Micros;
+  /**
+   * Its loudness as `[time, level]` points, from the sound's start, to ramp between in straight
+   * lines: the block's volume and fades, from 0 to 1. Full loudness without it.
+   */
+  readonly level?: readonly (readonly [Micros, number])[];
+}
+
+/** The `SoundPart` of a command or of a sound measured from one, each only if it's there. */
+export const soundPart = ({ playFrom, level }: SoundPart): SoundPart => ({
+  ...(playFrom === undefined ? {} : { playFrom }),
+  ...(level === undefined ? {} : { level }),
+});
 
 export type StageCommandKind = StageCommand['kind'];
 
