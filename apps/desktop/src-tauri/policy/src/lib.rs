@@ -290,8 +290,9 @@ fn resolve(source: Source, trusted: bool, entries: &[Entry]) -> Result<PolicyInF
     }
     if narrowed {
         notes.push(
-            "An administrator didn't create this file, so settings that allow more are ignored. \
-             Delete its StoryStage folder, then make both again as an administrator."
+            "An administrator didn't make this file, so settings that allow more are ignored. \
+             Delete the StoryStage folder in C:\\ProgramData, then make the folder and the file \
+             again as an administrator."
                 .to_string(),
         );
     }

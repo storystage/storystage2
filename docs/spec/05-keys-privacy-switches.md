@@ -285,17 +285,26 @@ Until this is built, only the report in **Report a problem** says that a school'
 
 **A card in Settings** shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
 
-| `source` | `trusted` | What the card says |
+| `source` | `trusted` | What the card says (D's words) |
 |---|---|---|
-| `unreadable` | always `false` | The settings file on this device can't be read, so none of it is in force. For safety, most of what it could switch off is off |
-| `file` | `false` | An administrator didn't make the settings file on this device, so it can only restrict StoryStage |
-| `file` or `managed` | `true` | Some of the school's settings aren't ones StoryStage knows, so they're ignored |
+| `unreadable` | always `false` | **"The settings file on this device can’t be read"** "None of its settings are in use. To be safe, the Prompter, Talk to type, importing models and some other things are off." |
+| `file` | `false` | **"An administrator didn’t make the settings file on this device"** "StoryStage uses it only to turn things off or limit them, and ignores the rest." |
+| `file` or `managed` | `true` | **"Some of your school’s settings aren’t in use"** "StoryStage doesn’t know their names. Check how they’re spelt. The school’s other settings are in use." |
+
+After all three: "Your films are fine. A teacher or the IT team can put this right. Afterwards, close StoryStage and open it again."
 
 - **It says "the school" only in the last row.** A learner may have made the file in the second. An unreadable one is never trusted, whoever made it, so nobody can tell.
-- **Pupils see Settings too,** so the card says that nothing is wrong with their films, and that a teacher or the IT team can put it right.
-- **For the IT team:** the `diagnostic` line, if there is one, with its line number, and the names in `set`, which are the settings in force. Managed configuration has no lines, so there the list is how a misspelt name is found. The card says to open StoryStage again after mending it (3.7).
+- **Pupils see Settings too,** so the card says that their films are fine, and who can put it right.
+- **For the IT team:** under "What’s wrong", the `diagnostic` line, if there is one, with its line number. Under "Settings in use", the names in `set`, or "None". Managed configuration has no lines, so there the list is how a misspelt name is found.
 
-**Everywhere else, a line names the school only when `trusted` is `true`.** Otherwise it says that the feature is off on this device and points to Settings, as a teacher meets "The Prompter is switched off" long before they open Settings. When the policy is unreadable, the code editor's menu points there too, as `editor.locked` has gone to `false`.
+**Everywhere else, a line names the school only when `trusted` is `true`.** Otherwise it points to Settings, as a teacher meets "The Prompter is switched off" long before they open Settings (D's words):
+
+- "The Prompter is off on this device. Settings says why."
+- "You can’t import models on this device. Settings says why. Models already in the class stay."
+- "Updates are off on this device. Settings says why."
+- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more."
+
+Talk to type has no line today where it's off: its card in Settings and the mics just aren't there. The card above names it.
 
 A slip in a name outside `prompter.` stays ignored (3.5). This card is what makes that safe enough.
 
