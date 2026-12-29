@@ -36,6 +36,8 @@ export const roomFor = ({ seconds, resolution }: FilmToMake): number =>
   Math.ceil(estimateBytes(seconds, resolution, true) * (resolution === '4k' ? 1.2 : 2));
 
 const isFull = (e: unknown) => e instanceof FileError && e.code === 'full';
+/** Only an asset kit from before 0.4.1 has such a folder, and passes the words on to its teacher. */
+const isOldKit = (e: unknown) => e instanceof FileError && e.code === 'unsupported';
 const fullUp = () => new ExportError('not_written', 'full', words.t('exportFilm.full'));
 
 /** Why an export stopped, in the studio's words where it knows more: a full disk. */
@@ -52,6 +54,7 @@ export async function choosePlace(
   try {
     writer = await picker.startFilm(safeFileName(fileName(title)));
   } catch (e) {
+    if (isOldKit(e)) throw new ExportError('not_written', 'kit', words.t('exportFilm.oldKit'));
     throw isFull(e) ? fullUp() : e;
   }
   const need = roomFor(film);

@@ -418,11 +418,11 @@ describe('exportFilm', () => {
     it('may be 15 minutes long, not 10', () => {
       expect(longestFilm({ toDisk: true })).toBe(micros(900));
       expect(longestFilm({ toDisk: false })).toBe(micros(600));
-      // On a Chromebook, only at 720p for now (the owner, 26 Dec).
-      const chromebook = { toDisk: true, chromebook: true };
-      expect(longestFilm(chromebook, '720p')).toBe(micros(900));
-      expect(longestFilm(chromebook, '1080p')).toBe(micros(600));
       expect(longestFilm({ toDisk: true }, '1080p')).toBe(micros(900));
+      expect(longestFilm({ toDisk: true, computer: 'mac' }, '1080p')).toBe(micros(900));
+      // On a Chromebook, 10 until a real one passes there (S1, 29 Dec), then 15 at 720p alone.
+      for (const resolution of ['720p', '1080p'] as const)
+        expect(longestFilm({ toDisk: true, computer: 'chromebook' }, resolution)).toBe(micros(600));
     });
 
     it('discards the file once, whatever stops it', async () => {

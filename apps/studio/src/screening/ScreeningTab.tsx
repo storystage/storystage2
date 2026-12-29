@@ -73,7 +73,7 @@ import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
-import { inWindowsApp, onChromebook } from '../startHost.ts';
+import { inWindowsApp, whichComputer } from '../startHost.ts';
 import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
@@ -543,7 +543,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Where the host can write a film as it's made, the learner chooses the place first, and the film
   // can be longer (11.11).
   const toDisk = !props.saveFilm && host.picker.startFilm !== undefined;
-  const device = { toDisk, chromebook: onChromebook() };
+  const device = { toDisk, computer: whichComputer() };
   /** The film as the learner asked for it: these choices, and what's in it now. */
   const exporting =
     <Film,>(

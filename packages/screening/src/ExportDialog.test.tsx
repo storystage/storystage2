@@ -1,6 +1,6 @@
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction, sceneId, type Production } from '@storystage/production';
-import { estimateBytes } from '@storystage/export';
+import { estimateBytes, longestFilm } from '@storystage/export';
 import { micros } from '@storystage/story-api';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -236,15 +236,15 @@ describe('ExportDialog', () => {
         length: at(12),
       };
     };
+    const ELSEWHERE =
+      'To make a film of up to 15 minutes, use the Windows app, or Chrome or Edge on a Windows computer.';
     const stops = /Scene 2 would still be playing after 10 minutes.*The scenes after it won’t be/;
     const notes = () => document.querySelector('.sr-export')!.textContent!;
 
     it('says where it stops, and where to make a longer one, on a device that holds it in memory', () => {
       setup({ timeline: long() });
       expect(notes()).toMatch(stops);
-      expect(notes()).toContain(
-        'To export up to 15 minutes, use the Windows app, or Chrome or Edge on a computer.',
-      );
+      expect(notes()).toContain(ELSEWHERE);
       // Nothing in it goes on for ever.
       expect(notes()).not.toContain('loop');
       // The size is of what will be made.
@@ -258,8 +258,24 @@ describe('ExportDialog', () => {
       expect(notes()).not.toMatch(/minutes/);
     });
 
-    it('sends a Chromebook to 720p, for now', async () => {
-      setup({ timeline: long(), device: { toDisk: true, chromebook: true } });
+    const chromebook = { toDisk: true, computer: 'chromebook' } as const;
+    const chromebookMakesLong = longestFilm(chromebook) > micros(600);
+
+    it.skipIf(chromebookMakesLong)(
+      'stops at 10 minutes on a Chromebook at any size, for now, and never sends it to a Chromebook',
+      async () => {
+        setup({ timeline: long(), device: chromebook });
+        for (const size of ['720p', '1080p']) {
+          await userEvent.click(screen.getByRole('radio', { name: size }));
+          expect(notes()).toMatch(stops);
+          expect(notes()).toContain(ELSEWHERE);
+        }
+      },
+    );
+
+    // For when its limit in `size.ts` is raised.
+    it.runIf(chromebookMakesLong)('sends a Chromebook to 720p', async () => {
+      setup({ timeline: long(), device: chromebook });
       expect(notes()).not.toMatch(/minutes/);
       await userEvent.click(screen.getByRole('radio', { name: '1080p' }));
       expect(notes()).toMatch(stops);
@@ -271,13 +287,13 @@ describe('ExportDialog', () => {
       setup({ timeline: film, device: { toDisk: true } });
       expect(notes()).toContain('Scene 3 would still be playing after 15 minutes');
       expect(notes()).toContain('look for a loop that never ends');
-      expect(notes()).not.toContain('To export up to');
+      expect(notes()).not.toMatch(/up to 15 minutes/);
       cleanup();
       // Nor on a device that stops at 10: somewhere else, it would only stop at 15.
       setup({ timeline: film });
       expect(notes()).toContain('Scene 2 would still be playing after 10 minutes');
       expect(notes()).toContain('look for a loop that never ends');
-      expect(notes()).not.toContain('To export up to');
+      expect(notes()).not.toMatch(/up to 15 minutes/);
       cleanup();
       setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
       expect(notes()).toContain('The film is longer than 15 minutes, so it stops there.');

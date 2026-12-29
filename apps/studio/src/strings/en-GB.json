@@ -983,6 +983,7 @@
   "pack.notOpened": "The file couldn’t be opened. Try again.",
   "screening.export": "Export film",
   "exportFilm.noRoom": "There may not be enough room there for this film. It could need up to {size}, and {free} is free. Choose another place.",
+  "exportFilm.oldKit": "This version of the StoryStage asset kit is too old to save the video. Get the newest version from storystage.org/resources and install it, then make the video again.",
   "exportFilm.full": "There’s no room left there, so the export stopped and the film wasn’t saved. Choose another place, then export again.",
   "exportHeader.running": "exporting {percent}%",
   "exportHeader.unsaved": "the exported film isn’t saved yet",

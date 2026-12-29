@@ -25,20 +25,33 @@ export const FILM_FILE_LIMIT = 512 * 1024 * 1024;
  */
 export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
 
+/**
+ * The longest film written to the disk on each kind of computer, until a real 15-minute one has been
+ * made there. Chromebooks have little memory, so theirs is 10 until it has (S1, 29 Dec 2026): then
+ * `FILM_CAP`, which `longestFilm` gives them at 720p only (the owner, 26 Dec). On a Mac it's allowed
+ * but not tried, and the dialog doesn't say so: if a real one fails, 10 here.
+ */
+const LONGEST_ON = { chromebook: micros(600), mac: FILM_CAP } as const;
+
 /** What a device can do that decides how long a film it can export (11.11). */
 export interface FilmDevice {
   /** Whether it can write a film to the disk as it's made, rather than hold it in memory. */
   readonly toDisk: boolean;
-  /** A Chromebook makes a long film only at 720p, until a real 15-minute one passes at 1080p. */
-  readonly chromebook?: boolean;
+  /** Which computer it is, where that changes the answer (`LONGEST_ON`). */
+  readonly computer?: keyof typeof LONGEST_ON;
 }
 
 /**
  * The longest film a device can export, before its title and credits: 10 minutes held in memory
  * until it's saved, or 15 written to the disk as it's made (the owner's choice, 26 Dec 2026).
  */
-export const longestFilm = (device: FilmDevice, resolution: Resolution = '720p'): Micros =>
-  device.toDisk && !(device.chromebook && resolution !== '720p') ? FILM_CAP : micros(600);
+export function longestFilm(
+  { toDisk, computer }: FilmDevice,
+  resolution: Resolution = '720p',
+): Micros {
+  if (!toDisk || (computer === 'chromebook' && resolution !== '720p')) return micros(600);
+  return computer ? LONGEST_ON[computer] : FILM_CAP;
+}
 
 /**
  * The longest film in 4K, title and credits included, in seconds. At 4K's bitrate that's about 430

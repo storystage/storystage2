@@ -58,6 +58,18 @@ describe('choosePlace', () => {
     expect(enough.done).toEqual([]);
   });
 
+  it('tells an old asset kit to update, in the words it passes on', async () => {
+    const asked = choosePlace(
+      { startFilm: () => Promise.reject(new FileError('unsupported')) },
+      'The Owl',
+      long,
+    );
+    await expect(asked).rejects.toMatchObject({
+      code: 'not_written',
+      message: expect.stringMatching(/asset kit is too old .* storystage\.org\/resources/),
+    });
+  });
+
   it('leaves backing out, and an old film open in a player, for the job to see', async () => {
     const backedOut = choosePlace(
       { startFilm: () => Promise.reject(new FileError('cancelled')) },

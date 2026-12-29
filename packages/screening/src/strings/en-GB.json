@@ -54,7 +54,7 @@
   "export.tooLong": "Scene {n} would still be playing after {minutes} minutes, so the film will stop there.",
   "export.tooLongMissing": "The scenes after it won’t be in the film.",
   "export.tooLongLoop": "If scene {n} should be shorter, look for a loop that never ends.",
-  "export.longerElsewhere": "To export up to {most} minutes, use the Windows app, or Chrome or Edge on a computer.",
+  "export.longerElsewhere": "To make a film of up to {most} minutes, use the Windows app, or Chrome or Edge on a Windows computer.",
   "export.longerAt720p": "To export up to {most} minutes, choose 720p.",
   "export.refused": "This film can be shown in school, but it can’t be exported to share outside it:",
   "export.start": "Export film",
