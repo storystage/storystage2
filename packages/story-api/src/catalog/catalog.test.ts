@@ -127,7 +127,8 @@ describe('entries match Alice', () => {
           if (!e.details.includes(d) && !IGNORED_DETAILS.includes(`${a}.${d}`))
             wrong.push(`${a}.${d}`);
         }
-        for (const d of e.details) if (!(d in details)) wrong.push(`extra ${a}.${d}`);
+        for (const d of e.details)
+          if (!(d in details) && !DETAILS[d]?.storystage) wrong.push(`extra ${a}.${d}`);
       }
     }
     expect(wrong).toEqual([]);
@@ -138,6 +139,10 @@ describe('entries match Alice', () => {
     // StoryStage's own details aren't Alice's: `keys` (spec 02, section 6a).
     const alices = (details: readonly string[]) => details.filter((d) => !DETAILS[d]?.storystage);
     for (const e of EVENTS) {
+      // One of our own has no Alice block to match.
+      if (e.alice.length === 0) continue;
+      // Alice's `setOfVisuals` here is what the block is about: ours asks for it (spec 23).
+      if (e.name === 'letViewerMove') continue;
       const keywords = e.alice.flatMap((a) => {
         const keyword = aliceMember(a).details;
         return keyword

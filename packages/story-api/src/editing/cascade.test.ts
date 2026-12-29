@@ -1,5 +1,7 @@
-import type { Expression, Statement } from '@storystage/ast';
+import { nodeId, type Expression, type Program, type Statement } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
+import { inRange } from '../catalog/catalog.ts';
+import { DETAILS } from '../catalog/details.ts';
 import { newCall, newControl } from './build.ts';
 import {
   answer,
@@ -52,6 +54,40 @@ describe('what a slot wants', () => {
 });
 
 describe('cascadeFor', () => {
+  const numbersAt = (program: Program, place: ValuePlace) =>
+    cascadeFor(program, place, mint).flatMap(({ value }) =>
+      value?.kind === 'number' ? [value.value] : [],
+    );
+
+  it('offers only numbers that work, where only 0 to 1 does', () => {
+    const portions = [0, 0.25, 0.5, 0.75, 1];
+    const { program: p, place } = withBlock(
+      call(field(ID.cat), 'setOpacity', { opacity: none() }),
+      'args',
+      'opacity',
+    );
+    expect(numbersAt(p, place)).toEqual(portions);
+    // A sum may have any number in it.
+    const sum: Expression = {
+      id: nodeId('sumsum'),
+      kind: 'arithmetic',
+      op: 'divide',
+      left: num(1),
+      right: num(2),
+    };
+    const { program: maths } = withBlock(call(field(ID.cat), 'setOpacity', { opacity: sum }));
+    const inSum = { kind: 'value', node: sum.id, slot: 'left' } as const;
+    expect(numbersAt(maths, inSum)).toContain(10);
+  });
+
+  it('offers no number outside its limit, for every detail that has one', () => {
+    for (const [param, { range }] of Object.entries(DETAILS)) {
+      const at = { kind: 'value', node: ID.move, slot: 'details', param } as const;
+      if (range)
+        for (const n of numbersAt(scene(), at)) expect(inRange(n, range), param).toBe(true);
+    }
+  });
+
   it('offers a value type’s values in its words, with a suggestion', () => {
     const choices = cascadeFor(
       scene(),
@@ -389,6 +425,7 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     const choices = cascadeFor(program, place, mint);
     expect(words(group(choices, 'compare'))).toEqual([
       '??? = ???',
+      '??? = ???, ignoring capitals',
       '??? ≠ ???',
       '??? < ???',
       '??? ≤ ???',
@@ -418,6 +455,24 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     if (!seven.ok) return;
     const right = { kind: 'value', node: equal.id, slot: 'right' } as const;
     expect(words(cascadeFor(seven.program, right, mint))).not.toContain('Other words…');
+  });
+
+  it('offers only words for either side of "=, ignoring capitals"', () => {
+    const { program, place } = withBlock(newControl('if', mint), 'condition');
+    const same = group(cascadeFor(program, place, mint), 'compare')[1]!.value!;
+    expect(same).toMatchObject({ kind: 'compare', op: 'sameWord' });
+    const result = canDrop(program, place, same);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const slot of ['left', 'right'] as const) {
+      const side = { kind: 'value', node: same.id, slot } as const;
+      const offered = words(cascadeFor(result.program, side, mint));
+      expect(offered).toContain('Other words…');
+      expect(offered).not.toContain('true');
+      expect(offered).not.toContain('1');
+    }
+    const seven = canDrop(program, place, { ...same, left: num(7) } as typeof same);
+    expect(seven.ok).toBe(false);
   });
 
   it('offers "joined to" for words, which takes any value: a number in a variable too', () => {

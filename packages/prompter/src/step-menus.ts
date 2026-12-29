@@ -17,8 +17,15 @@ import { bracedName, canStandFor, inBraces, isNumeric, isVariableType } from './
 import type { VariableType } from './names.ts';
 import type { Stage } from './plan-stage.ts';
 import { inputsOf, type StepInput } from './step-blocks.ts';
-import { COMPARED, SAME_ONE } from './step-words.ts';
-import { answerType, classOn, nameWords, namesOn, shortWords } from './variables.ts';
+import { COMPARED, IGNORING_CAPITALS, SAME_ONE } from './step-words.ts';
+import {
+  answerType,
+  classOn,
+  nameWords,
+  namesOn,
+  shortWords,
+  type CompareOp,
+} from './variables.ts';
 import { splitJoint } from './values.ts';
 
 /** A name in braces a step can use where it stands: a variable, or what its event gives. */
@@ -126,8 +133,13 @@ export interface StepComparison {
 export function comparisonsFor(answer: StepAnswer): StepComparison[] {
   if (answer === 'Boolean') return ['true', 'false'].map((is) => ({ is, words: is }));
   const sizes = isVariableType(answer) && isNumeric(answer);
-  return COMPARE_OPS.filter((op) => sizes || op === 'equal' || op === 'notEqual').map((is) => ({
+  const fits = (op: CompareOp) =>
+    // Only words have capitals to ignore.
+    op === 'sameWord' ? answer === 'Text' : sizes || op === 'equal' || op === 'notEqual';
+  return COMPARE_OPS.filter(fits).map((is) => ({
     is,
-    words: (answer === 'someone' ? SAME_ONE[is] : undefined) ?? COMPARED[is],
+    words:
+      (answer === 'someone' ? SAME_ONE[is] : undefined) ??
+      `${COMPARED[is]}${is === 'sameWord' ? IGNORING_CAPITALS : ''}`,
   }));
 }

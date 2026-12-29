@@ -50,6 +50,18 @@ export const DETAILS: Readonly<Record<string, DetailDef>> = {
   heaviness: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
   // Spec 21, section 6: how far `focusOn` blurs the rest.
   blur: { type: 'Number', default: 0.5, range: 'portion', storystage: true },
+  // Workplan 11.13: how loud a `playAudio` sound is, its fades, and the part of it that plays.
+  volume: { type: 'Number', default: 1, range: 'portion', storystage: true },
+  fadeIn: { type: 'Number', default: 0, range: 'positiveOrZero', storystage: true },
+  fadeOut: { type: 'Number', default: 0, range: 'positiveOrZero', storystage: true },
+  playFrom: { type: 'Number', default: 0, range: 'positiveOrZero', storystage: true },
+  playTo: {
+    type: 'Number',
+    default: null,
+    defaultMeans: 'the sound’s end',
+    range: 'positive',
+    storystage: true,
+  },
   setOfVisuals: { type: 'Thing[]', default: null, defaultMeans: 'every object' },
   // Spec 06, 4.1: the script line a speak line came from, as the production's `LineId`.
   line: {

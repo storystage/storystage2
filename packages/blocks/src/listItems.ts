@@ -5,13 +5,12 @@
  * the last takes the detail out, so a listener is never left with an empty list.
  */
 import type { NodeId, Program } from '@storystage/ast';
-import { STORY_WORDS } from '@storystage/story-api';
 import {
   addItemPlace,
   describer,
   fill,
   itemChange,
-  listDetailOf,
+  listenerListOf,
   type MenuChange,
   type ValuePlace,
   type WordsOptions,
@@ -20,25 +19,21 @@ import { indexProgram } from '@storystage/ast';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
-const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
-/** The detail's own words ("which keys"). */
-const detailWords = (detail: string) => STORY[`detail.${detail}`] ?? detail;
-
-/** What "or ▾" on `list` asks for, or null when it isn't a listener's list detail. */
+/** What "or ▾" on `list` asks for, or null when it isn't a listener's list. */
 export function addItemAsk(
   program: Program,
   list: NodeId,
 ): { readonly place: ValuePlace; readonly label: string } | null {
-  const detail = listDetailOf(program, list);
-  const place = detail && addItemPlace(program, list);
-  return place ? { place, label: detailWords(detail.detail) } : null;
+  const of = listenerListOf(program, list);
+  const place = of && addItemPlace(program, list);
+  return place ? { place, label: of.words } : null;
 }
 
 /** "or ▾"'s accessible name: "or, add another to which keys". */
 export function addItemName(program: Program, list: NodeId): string | null {
-  const detail = listDetailOf(program, list);
-  return detail ? fill(WORDS['block.addItemName']!, { detail: detailWords(detail.detail) }) : null;
+  const of = listenerListOf(program, list);
+  return of ? fill(WORDS['block.addItemName']!, { detail: of.words }) : null;
 }
 
 /**
@@ -53,12 +48,12 @@ export function takeOutItem(
 ): { readonly words: string; readonly change: MenuChange; readonly then: NodeId } | null {
   const at = indexProgram(program).get(item);
   if (!at?.parent || at.slot !== 'items' || typeof at.key !== 'number') return null;
-  const detail = listDetailOf(program, at.parent);
-  if (!detail) return null;
+  const of = listenerListOf(program, at.parent);
+  if (!of) return null;
   const list = indexProgram(program).get(at.parent)?.node;
   const last = list?.kind === 'arrayOf' && list.items.length === 1;
   return {
-    then: last ? detail.listener.id : at.parent,
+    then: last ? of.listener.id : at.parent,
     words: fill(WORDS['block.removeItem']!, {
       item: describer(program, options)(at.node as never),
     }),

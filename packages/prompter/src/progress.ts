@@ -267,9 +267,13 @@ function setValues(
 }
 
 type Question = Pick<Asked, 'target' | 'question' | 'values' | 'is' | 'value'>;
-/** Each comparison's opposite, and the same one read from the other side. */
-const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
+/**
+ * Each comparison's opposite, and the same one read from the other side. "Ignoring capitals" has no
+ * opposite, so no step asks for one.
+ */
+const OPPOSITE: Readonly<Record<CompareOp, CompareOp | null>> = {
   equal: 'notEqual',
+  sameWord: null,
   notEqual: 'equal',
   less: 'greaterOrEqual',
   greaterOrEqual: 'less',
@@ -278,6 +282,7 @@ const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
 };
 const FLIPPED: Readonly<Record<CompareOp, CompareOp>> = {
   equal: 'equal',
+  sameWord: 'sameWord',
   notEqual: 'notEqual',
   less: 'greater',
   greater: 'less',
@@ -295,6 +300,7 @@ function question(condition: Expression, fields: ReadonlyMap<NodeId, string>): Q
   for (; e.kind === 'not'; e = e.value) is = !is;
   if (e.kind === 'compare') {
     const op = is ? e.op : OPPOSITE[e.op];
+    if (op === null) return [];
     const side = (asked: Expression, other: Expression, read: CompareOp): Question[] => {
       const value = plainText(other, fields);
       return value === null ? [] : askedOf(asked, fields).map((q) => ({ ...q, is: read, value }));
