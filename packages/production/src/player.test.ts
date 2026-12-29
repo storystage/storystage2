@@ -98,6 +98,7 @@ describe('ProductionPlayer', () => {
       entry: p.scenes[0]!.method,
       setup: p.scenes[0]!.setup,
       seed: 101,
+      chance: { seed: 100, visit: 1 },
       scenes: ['s1', 's2', 's3'],
       transition: null,
       commands: [],
@@ -325,6 +326,28 @@ describe('ProductionPlayer', () => {
       expect.objectContaining({ kind: 'fade', to: 0, start: 0, duration: micros(0.5) }),
     ]);
     expect(pl.current()).toBe('s3');
+  });
+
+  it('counts each visit to a scene for its chances, those before a jump included', () => {
+    const p = exampleProduction();
+    const order = ['s1', 's2', 's1', 's2'].map(sceneId);
+    const go = (pl: ProductionPlayer, scene: string) => {
+      pl.runtime({ type: 'sceneChange', at: micros(1), ending: { kind: 'goToScene', scene } });
+      // Scene 2 goes on with a fade to black, so what follows it loads later.
+      return [...pl.now(micros(1)), ...pl.now(micros(5))];
+    };
+    const loadOf = (actions: readonly PlayerAction[]) =>
+      actions.flatMap((a) => (a.kind === 'load' ? [{ seed: a.seed, chance: a.chance }] : []))[0];
+    const pl = new ProductionPlayer(p, { mode: 'production', seed: 100 });
+    const played = [loadOf(pl.start()), ...order.slice(1).map((s) => loadOf(go(pl, s)))];
+    expect(played.map((l) => l?.chance)).toEqual(
+      [1, 1, 2, 2].map((visit) => ({ seed: 100, visit })),
+    );
+    order.forEach((from, i) => {
+      const before = order.slice(0, i);
+      const jump = new ProductionPlayer(p, { mode: 'production', seed: 100, from, before });
+      expect(loadOf(jump.start())).toEqual(played[i]);
+    });
   });
 
   it('crossfades: the old scene keeps playing while the next loads', () => {
