@@ -566,6 +566,32 @@ export default function SceneView(props: SceneViewProps) {
             ))}
           </div>
         )}
+        {/* Move the view: over the foot of the picture, while nothing plays. */}
+        <ViewPad
+          isDisabled={!ready || !idle || (!looking && !(canEdit && props.onCameraStepped))}
+          onMove={(step) => {
+            if (!editable) return;
+            if (looking) {
+              editable.viewStep(step);
+              return sayLooked(step === 'zoomIn');
+            }
+            // Camera view: the scene's camera moves live while held, and is written once let go.
+            const last = carried.current;
+            const still = last && sameTransform(last.transform, editable.viewTransform());
+            const { transform, around } = editable.steppedCamera(
+              step,
+              still ? last.around : undefined,
+            );
+            editable.setObject(CAMERA, { transform });
+            carried.current = { transform: editable.viewTransform(), around };
+            held.current = { step: held.current?.step ?? step, transform };
+          }}
+          onMoveEnd={() => {
+            const hold = held.current;
+            held.current = null;
+            if (hold) props.onCameraStepped?.(hold.transform, hold.step);
+          }}
+        />
       </DropZone>
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
@@ -640,32 +666,6 @@ export default function SceneView(props: SceneViewProps) {
           <span role="status">{outside && words.t(`production.view.outside.${outside}`)}</span>
         </p>
       </div>
-      {/* Move the view: always there, so nothing below moves as the stage gets ready. */}
-      <ViewPad
-        isDisabled={!ready || !idle || (!looking && !(canEdit && props.onCameraStepped))}
-        onMove={(step) => {
-          if (!editable) return;
-          if (looking) {
-            editable.viewStep(step);
-            return sayLooked(step === 'zoomIn');
-          }
-          // Camera view: the scene's camera moves live while held, and is written once let go.
-          const last = carried.current;
-          const still = last && sameTransform(last.transform, editable.viewTransform());
-          const { transform, around } = editable.steppedCamera(
-            step,
-            still ? last.around : undefined,
-          );
-          editable.setObject(CAMERA, { transform });
-          carried.current = { transform: editable.viewTransform(), around };
-          held.current = { step: held.current?.step ?? step, transform };
-        }}
-        onMoveEnd={() => {
-          const hold = held.current;
-          held.current = null;
-          if (hold) props.onCameraStepped?.(hold.transform, hold.step);
-        }}
-      />
       {problem && <NeutralNote>{problem}</NeutralNote>}
       {props.silentLines && <NeutralNote>{props.silentLines}</NeutralNote>}
       {hint && <NeutralNote>{hint}</NeutralNote>}

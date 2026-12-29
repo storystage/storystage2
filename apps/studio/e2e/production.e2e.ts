@@ -1044,7 +1044,8 @@ test('Check this frame plays the scene on a hidden stage and lists what it found
 test('the view moves by its buttons: Look around’s own, and the scene’s camera as undo steps', async ({
   page,
 }) => {
-  // 07-ux 7.2 (the owner, 24 Nov 2026): slide, circle round, tilt and zoom, as buttons.
+  // 07-ux 7.2 (the owner, 24 Nov and 29 Dec 2026): slide, circle round, tilt and zoom, as arrows
+  // over the foot of the picture.
   await openCode(page);
   const pad = page.getByRole('toolbar', { name: 'Move the view' });
   await expect(pad.getByRole('button')).toHaveCount(10);
@@ -1070,6 +1071,27 @@ test('the view moves by its buttons: Look around’s own, and the scene’s came
   for (const name of ['Slide left', 'Rise and look down', 'Zoom out'])
     await pad.getByRole('button', { name }).click();
   await expect(undoButton(page)).toHaveText('Undo: Zoom the camera in');
+
+  // On the picture, each 44 px or more to press, right to a quarter's corner.
+  const picture = (await page.locator('.pr-canvas').boundingBox())!;
+  for (const button of await pad.getByRole('button').all()) {
+    const it = (await button.boundingBox())!;
+    expect(Math.min(it.width, it.height)).toBeGreaterThanOrEqual(44);
+    expect(it.y).toBeGreaterThan(picture.y);
+    expect(it.y + it.height).toBeLessThanOrEqual(picture.y + picture.height + 1);
+  }
+  const up = (await pad.getByRole('button', { name: 'Slide up' }).boundingBox())!;
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.ariaLabel,
+    [up.x + 8, up.y + 3],
+  );
+  expect(under).toBe('Slide up');
+
+  // The film has the whole picture while it plays.
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(pad).toBeHidden();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(pad).toBeVisible();
 });
 
 test('the Shadows switch takes the scene’s shadows off the view, one undo step each way', async ({
