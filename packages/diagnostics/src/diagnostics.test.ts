@@ -1,4 +1,4 @@
-import { BROWSER_POLICY } from '@storystage/host';
+import { BROWSER_POLICY, type PolicyInForce } from '@storystage/host';
 import { afterEach, describe, expect, it } from 'vitest';
 import enGB from './strings/en-GB.json' with { type: 'json' };
 import {
@@ -245,6 +245,23 @@ describe('the problem report', () => {
       '3.2 s, error: Speak line was closed.',
     ])
       expect(text).toContain(line);
+  });
+
+  it('names the school only when the settings are its own (spec 05 section 3.9)', () => {
+    const about = (policy: Partial<PolicyInForce>) =>
+      problemReport({
+        when: '2026-12-29T10:00:00.000Z',
+        version: '1.0.0',
+        browserVersion: '0.1.3',
+        environment,
+        policy: { ...BROWSER_POLICY, source: 'file', set: ['editor.locked'], ...policy },
+        selftest: null,
+        problems: null,
+      });
+    expect(about({})).toContain('The school set: editor.locked');
+    const notTheirs = about({ trusted: false });
+    expect(notTheirs).toContain('Settings in use: editor.locked');
+    expect(notTheirs).not.toMatch(/school/i);
   });
 
   it('says whether updates install by themselves, where the school decides', () => {

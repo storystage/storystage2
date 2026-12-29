@@ -370,6 +370,16 @@ describe('models', () => {
       joints: 'prop-only',
       glows: true,
     });
+    // And the solid parts of a door frame, so people walk between its posts.
+    const frame = backstageId('frame');
+    const solid = [{ min: { x: 0, y: 0, z: 0 }, max: { x: 0.1, y: 2, z: 0.1 } }];
+    const open = modelsFromManifest(
+      {
+        items: [{ id: frame, files: { model: 'frame.glb' }, joints: 'prop-only', solid }],
+      } as unknown as BackstageManifest,
+      'backstage',
+    );
+    expect(open.find(frame)).toEqual({ url: 'backstage/frame.glb', joints: 'prop-only', solid });
   });
 
   it('share the geometry but not the skeleton or surfaces', async () => {

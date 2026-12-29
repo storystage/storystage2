@@ -107,7 +107,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **When the film ends, its place is cleared,** so opening it again doesn't offer the last scene (S8, S5; S1 agrees). Only a play that's saving does this, and only when the film gets to its end. That's as its last scene ends, while its last picture may still be showing, so a score on that picture isn't there the next time. **A last scene that waits for the viewer** (spec 03, rule 11) ends only when a block ends it, so until then its place stays. Stopping, closing the app, a scene that fails, or a film that can't go on (a scene that isn't there, or too many scene starts) isn't an end. **This is for films:** what happens at the end of a trail is decided with the trails, as its quiz answers and scores are the owner's own point in 0099.
 - **When the film has changed, its old place is cleared** as that's said, so it's said once (S8, S5; S1 agrees). That's only when `read` gives `'changed'`. A file that can't be opened, or has another version number, is left alone, and nothing is said about the film.
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
-- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
+- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy from the school that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
 
 **The threats it must meet,** as rows for spec 15 (S8):
 
@@ -125,7 +125,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 **Settled by the owner, 28 Dec 2026:**
 - **The DPIA's section on saved progress (D) is approved,** so this section can be built.
-- **A school's "off" also deletes what's already saved.**
+- **A school's "off" also deletes what's already saved.** Only a setting from the school deletes anything. An "off" in a file that a learner made stops saving, and deletes nothing (S1).
 
 ### 3.1 Which variables may be saved (S8's conditions, S6's rule)
 
@@ -216,11 +216,11 @@ The program's `schemaVersion` is left out of it. Opening an older film raises th
 
 **In the runtime,** the message at a scene's end marks which film variables may be saved, and the saving code takes only those (S2, S8).
 
-**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it, and to S2's two changes to the words (28 Dec): a method counts if it calls itself directly **or through another**; and for a scene that can come back, the loop is **every scene on the way round**, and "asked again" means asked on every way round. **The clock rule came after that** (S6, 28 Dec, from a program S2 ran): S1 agrees to it, and to letting off the viewer's own events, and S8 has no objection to either. S2 is still to say.
+**Agreed by S8, S1 and S2,** 27 Dec 2026, S2's first four fixes, the timing of "You said 37" and the keypad included. The part about loops is S2's wording of S1's find, with a method that calls itself and a scene that comes back added by S6. S1 and S8 agree to all of it, and to S2's two changes to the words (28 Dec): a method counts if it calls itself directly **or through another**; and for a scene that can come back, the loop is **every scene on the way round**, and "asked again" means asked on every way round. **The clock rule came after that** (S6, 28 Dec, from a program S2 ran): S1 agrees to it, and to letting off the viewer's own events, and S8 has no objection to either. S2 agrees to both (29 Dec), after trying to break the second with two events on one click: one that counts up to the typed number stops the score from being saved, whether it leaves the scene, sets a flag, or the scene's script leaves instead.
 
 **What the simpler rule for loops costs** (S2, 28 Dec): "how hard?" typed once, with a bonus for level 3 in every round, loses its saved score. Asked with a list to choose from, it keeps it, and that's the better question anyway. "When the door is clicked: if code = 1234, add 1 to doors" keeps its score if the code is asked for as the door is clicked, not once at the start.
 
-**Its tests** are the seventeen programs that S2 ran, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, S6's seven, and the four games it should keep. S6 also ran it against random programs on 28 Dec: none of the 4,353 whose score it would save gave that score away. Without the loops' rule, 16 of 855 did. That trial doesn't cover what the stage does, which only the tests above do. The owner approved the DPIA's section on saved progress on 28 Dec 2026, so it can be built.
+**Its tests** are the twenty programs that S2 ran, S1's among them, S8's two (a random number and a list's item, each steered by the score), one with 3D text, S6's seven, and the four games it should keep. S6 also ran it against random programs on 28 Dec: none of the 4,353 whose score it would save gave that score away. Without the loops' rule, 16 of 855 did. That trial doesn't cover what the stage does, which only the tests above do. The owner approved the DPIA's section on saved progress on 28 Dec 2026, so it can be built.
 
 ## 4. Tracks (27.3, S3)
 
@@ -238,7 +238,7 @@ The program's `schemaVersion` is left out of it. Opening an older film raises th
 
 **Later steps, not in 27.3,** with S3's estimates: linked carriages (1 week), stations (0.5), banked turns (1), speeding up downhill (1, worked out from the track's height, without physics), points that choose the route (1.5), and snapping to the ends of Alice's pieces (0.5, mostly S5's).
 
-**Settled by S1, 28 Dec 2026:** something that isn't on the track travels to its start first. S3's full design is in a spec of its own, 24, still a draft (#1552).
+**Settled by S1, 28 Dec 2026:** something that isn't on the track travels to its start first. S3's full design is in a spec of its own, [24](24-tracks.md).
 
 ## 5. Controls (27.4, S5)
 

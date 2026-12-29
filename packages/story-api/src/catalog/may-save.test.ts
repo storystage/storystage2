@@ -263,6 +263,16 @@ function search(...then: Statement[]): Statement[] {
   return [a, each(n, numbers(60), ...body)];
 }
 
+const oneMore = (v: FieldDecl) => set(film(v), sum(film(v), num(1)));
+/** A scene that asks for a number, then runs `body`, with two events on one click. */
+const clicks = (first: Statement[], second: Statement[], body: Statement[] = []) =>
+  judge(
+    scene('Scene1', [set(film(GUESS), ask()), ...body], {
+      listeners: [click(...first), click(...second)],
+    }),
+    scene('Scene2', []),
+  );
+
 describe('a typed number never reaches a saved one', () => {
   const routes: Record<string, () => ReadonlyMap<NodeId, MaySave>> = {
     // S2's first ten.
@@ -516,6 +526,22 @@ describe('a typed number never reaches a saved one', () => {
       const one = scene('Scene1', [set(film(GUESS), ask()), run(m)], { methods: [m] });
       return judge({ ...one, listeners: [everySecond(find)] }, scene('Scene2', []));
     },
+    // S2's: a click may leave the scene for the number, but not count its way to it.
+    'two events on one click, one of which counts up to the number': () => {
+      const leave = when(equal(film(COINS), film(GUESS)), [goTo('s2')]);
+      return clicks([point()], [oneMore(COINS), leave]);
+    },
+    'the same, with a flag that a count waits for': () => {
+      const found = when(equal(film(COINS), film(GUESS)), [set(film(KEY), bool(true))]);
+      const counts = loop(not(film(KEY)), point(), say(text('.')));
+      return clicks([oneMore(COINS), found], [], [counts]);
+    },
+    'the same, with the scene’s script leaving': () =>
+      clicks(
+        [point()],
+        [oneMore(COINS)],
+        [loop(not(equal(film(COINS), film(GUESS))), say(text('.'))), goTo('s2')],
+      ),
     'a key tested against each digit': () => {
       const k = param('key', story('Key'));
       const n = item('n');
@@ -656,6 +682,13 @@ describe('the games that are still saved', () => {
     const door = click(when(equal(film(GUESS), num(1234)), [goTo('s2')]));
     const coin = click(point());
     const one = scene('Scene1', [set(film(GUESS), ask())], { listeners: [door, coin] });
+    expect(saves(judge(one, scene('Scene2', [])), SCORE)).toBe(true);
+  });
+
+  it('coins counted beside a door that asks for its code as it’s clicked', () => {
+    const code = local('code', ask());
+    const door = click(code, when(equal(ref(code), num(1234)), [goTo('s2')]));
+    const one = scene('Scene1', [], { listeners: [door, click(point())] });
     expect(saves(judge(one, scene('Scene2', [])), SCORE)).toBe(true);
   });
 

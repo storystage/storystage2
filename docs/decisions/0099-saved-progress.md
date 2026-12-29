@@ -18,6 +18,12 @@ The owner, 25 Dec 2026: "For games and AR experiences should be okay to save on 
 
 **Made narrower, 27 Dec 2026 (S8 and S6, in [spec 22](../spec/22-games-and-rides.md)'s draft):** a **number** that someone types, such as an age, isn't saved either. Choices still are, and so are scores and tries, unless the film uses a typed answer for more than checking it or saying it: then none of its numbers are saved, and the maker is told why. A maker who sets out to copy a typed number could still get round it, and the DPIA will say so.
 
+**Approved, 28 Dec 2026, by the owner, on S1's card:** the data protection section for this decision ([dpia.md](../dpia.md): F23, R21 to R24, Q14), so it can be built. Two risks stay at medium: someone else can see saved progress on a shared device (R21), and a film can ask the player about themselves (R22).
+
+**Added the same day, by the owner:** when a school switches saving off, **what's already saved is deleted too,** and StoryStage says so. That needs a setting from the school that plainly says off. If the settings can't be read, or a word in them is misspelt, saving stops and nothing is deleted.
+
+**Also deleted (S4 and S8, in the approved section):** a film's progress, when the film moves to a different folder or comes back from the bin into a different one, as it may be somebody else's. StoryStage says so first.
+
 ## What never changes
 
 - Progress stays on the device. It's never sent anywhere, never shown to the Prompter, and never in a diagnostic bundle.
