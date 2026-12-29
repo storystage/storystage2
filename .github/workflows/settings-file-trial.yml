@@ -33,11 +33,50 @@ jobs:
           $at = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'StoryStage*').InstallLocation.Trim('"')
           "APP=$at\storystage-desktop.exe" | Tee-Object -Append $env:GITHUB_ENV
       - name: Each settings file
-        shell: bash
-        run: cd "$RUNNER_TEMP/drive" && OUT="$GITHUB_WORKSPACE/out" node settings.mjs
+        # Not bash: Git's changes who owns what is made from it.
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\drive"
+          $env:OUT = "$env:GITHUB_WORKSPACE\out"
+          node settings.mjs
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: settings-file-trial
           path: out/
           retention-days: 7
+
+  owners:
+    # Who owns a file an administrator puts there, on Windows Server and on Windows 11.
+    strategy:
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          "$((Get-CimInstance Win32_OperatingSystem).Caption), $($PSVersionTable.PSVersion)"
+          "The account: $([Security.Principal.WindowsIdentity]::GetCurrent().Name), new things owned by $([Security.Principal.WindowsIdentity]::GetCurrent().Owner.Translate([Security.Principal.NTAccount]))"
+          "nodefaultadminowner: $((Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Lsa).nodefaultadminowner)"
+          $folder = 'C:\ProgramData\StoryStage'
+          function Show($how) { "$how : folder $((Get-Acl $folder).Owner), file $((Get-Acl "$folder\policy.properties").Owner)" }
+          New-Item -ItemType Directory $folder | Out-Null
+          Set-Content "$folder\policy.properties" 'editor.locked=true'; Show 'made there'
+          Remove-Item "$folder\policy.properties"
+          $mine = 'C:\Users\Public\policy.properties'
+          Set-Content $mine 'editor.locked=true'; icacls $mine /setowner $env:USERNAME | Out-Null
+          "the draft's owner: $((Get-Acl $mine).Owner)"
+          Copy-Item $mine "$folder\policy.properties"; Show 'copied there'
+          Remove-Item "$folder\policy.properties"
+          Move-Item $mine "$folder\policy.properties"; Show 'moved there'
+      - shell: powershell
+        run: |
+          Remove-Item -Recurse -Force C:\ProgramData\StoryStage
+          New-Item -ItemType Directory C:\ProgramData\StoryStage | Out-Null
+          Set-Content C:\ProgramData\StoryStage\policy.properties 'editor.locked=true'
+          "Windows PowerShell: $((Get-Acl C:\ProgramData\StoryStage).Owner), $((Get-Acl C:\ProgramData\StoryStage\policy.properties).Owner)"
+      - shell: bash
+        run: powershell -NoProfile -Command "'from Git bash, new things are owned by ' + [Security.Principal.WindowsIdentity]::GetCurrent().Owner.Translate([Security.Principal.NTAccount])"

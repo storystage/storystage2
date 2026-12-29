@@ -91,4 +91,8 @@ byLearner(LEARNERS);
 await report('4 a file an ordinary account made');
 byAdmin(LEARNERS);
 await report('4b the folder deleted, and both made again by an administrator');
+// Written on the administrator's own desktop, say, then dragged in: a move keeps its owner.
+const DRAFT = 'C:\\Users\\Public\\policy.properties';
+ps(`${CLEAR}; New-Item -ItemType Directory '${FOLDER}' | Out-Null; Set-Content '${DRAFT}' @(${LEARNERS.map((l) => `'${l}'`).join(',')}); icacls '${DRAFT}' /setowner $env:USERNAME | Out-Null; Move-Item '${DRAFT}' '${FILE}'`);
+await report('5 an administrator own draft, moved there');
 ps(CLEAR);
