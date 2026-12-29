@@ -8,8 +8,11 @@ import { openFilm } from './parity/film.ts';
 
 const self = (id: string): Expression => ({ id: nodeId(id), kind: 'this' });
 
-/** The demo film, with the fox in the first picture; in scene 1 the penguin can be moved, and says something when it's put on the fox. */
-function film() {
+/**
+ * The demo film, with the fox in the first picture; in scene 1 the penguin can be moved, and says
+ * something when it's put on the fox. With `asks`, only if the viewer says yes to a question first.
+ */
+function film(asks = false) {
   const p = demoProduction();
   const first = p.scenes.find((s) => s.id === 's1')!.method;
   const types = p.program.types.map((t) => {
@@ -35,6 +38,20 @@ function film() {
       // Long enough to be seen on a slow computer: it's a second otherwise.
       details: { duration: { id: nodeId('movesayd'), kind: 'number', value: 20 } },
     };
+    const ask: Statement = {
+      id: nodeId('moveif'),
+      kind: 'if',
+      condition: {
+        id: nodeId('moveask'),
+        kind: 'functionCall',
+        target: self('moveaskt'),
+        callee: { kind: 'story', name: 'getBooleanFromUser' },
+        args: { message: { id: nodeId('moveaskw'), kind: 'text', value: 'Is it the fox?' } },
+        details: {},
+      },
+      then: [say],
+      else: [],
+    };
     const on = (
       id: string,
       event: string,
@@ -58,7 +75,7 @@ function film() {
           'movedrop',
           'droppedOn',
           { objects: list('movedropa', penguin), onto: list('movedropb', fieldOf('fox')) },
-          [say],
+          [asks ? ask : say],
         ),
       ],
     };
@@ -98,8 +115,8 @@ async function settled(within: Locator) {
 }
 
 /** The film playing at scene 1 in the Screening room, waiting for its viewer. */
-async function screening(page: Page) {
-  await openFilm(page, film(), 'Blocks');
+async function screening(page: Page, shown = film()) {
+  await openFilm(page, shown, 'Blocks');
   await page.getByRole('tab', { name: 'Screening room' }).click();
   const room = page.getByRole('region', { name: 'Rough cut' });
   const play = room.getByRole('button', { name: 'Play', exact: true });
@@ -112,7 +129,7 @@ async function screening(page: Page) {
 }
 
 /** Puts the penguin on the fox with the buttons, by keyboard only. */
-async function putOnTheFox(page: Page, within: Locator) {
+async function putOnTheFox(page: Page, within: Locator, said = 'You found me!') {
   const press = async (name: string | RegExp) => {
     const button = within.getByRole('button', { name });
     await button.focus();
@@ -123,9 +140,9 @@ async function putOnTheFox(page: Page, within: Locator) {
   await press('Move it to…');
   await press(/fox/);
   // Held on it isn't dropped on it.
-  await expect(within.getByText('You found me!')).toHaveCount(0);
+  await expect(within.getByText(said)).toHaveCount(0);
   await press('Done');
-  await expect(within.getByText('You found me!')).toBeVisible();
+  await expect(within.getByText(said)).toBeVisible();
 }
 
 test('the buttons move something, and Done drops it, in the Screening room', async ({ page }) => {
@@ -151,6 +168,39 @@ test('and in Rehearse', async ({ page }) => {
   await expect(page.locator('.mv-badge')).toBeVisible({ timeout: 30_000 });
   await putOnTheFox(page, page.locator('body'));
 });
+
+// The question has the row under the picture while it's asked (spec 22 section 7): then Move things is
+// as it was, still open, and whoever uses the keyboard is back in it.
+for (const where of ['the Screening room', 'Rehearse'] as const)
+  test(`a question takes the place of Move things, and gives it back, in ${where}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    let within = page.locator('body');
+    if (where === 'Rehearse') {
+      await openFilm(page, film(true), 'Blocks');
+      const rehearse = page.getByRole('button', { name: 'Rehearse', exact: true });
+      await expect(rehearse).toBeEnabled({ timeout: 60_000 });
+      await rehearse.click();
+      await expect(badge(within)).toBeVisible({ timeout: 30_000 });
+    } else within = await screening(page, film(true));
+    const button = within.getByRole('button', { name: 'Move things' });
+    const box = within.getByRole('group', { name: 'Question' });
+    await putOnTheFox(page, within, 'Is it the fox?');
+    await expect(box.getByText('Is it the fox?')).toBeFocused();
+    await expect(button).toBeHidden();
+    // Nothing moves until there's an answer.
+    await expect(badge(within)).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expect(box.getByRole('button', { name: 'Yes' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(within.getByText('You found me!')).toBeVisible();
+    await expect(box).toHaveCount(0);
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // Back in the strip: the penguin is one press of Tab away.
+    await page.keyboard.press('Tab');
+    await expect(within.getByRole('button', { name: /^Move penguin/ })).toBeFocused();
+  });
 
 test('a mouse drags it across the picture, and it stays there after a pause', async ({ page }) => {
   test.setTimeout(120_000);

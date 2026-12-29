@@ -30,6 +30,7 @@ import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { MoveBadges } from '../moving/MoveBadges.tsx';
 import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
+import { UnderPicture } from '../moving/UnderPicture.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
@@ -569,7 +570,11 @@ export default function SceneView(props: SceneViewProps) {
           onWheel={() => sayLooked()}
         />
         {moves && stage && !idle && (
-          <MoveBadges viewer={stage.viewer} playing={state.status === 'playing'} {...moveShown} />
+          <MoveBadges
+            viewer={stage.viewer}
+            playing={state.status === 'playing' && !state.question}
+            {...moveShown}
+          />
         )}
         {state.speech.length > 0 && (
           <div className="pr-captions">
@@ -592,21 +597,27 @@ export default function SceneView(props: SceneViewProps) {
           </div>
         )}
       </DropZone>
-      {/* Its button's space is there before a run, so the page doesn't move as one starts. */}
-      {moves &&
-        (stage && !idle ? (
-          <MoveStrip
-            key={run.n}
-            viewer={stage.viewer}
-            scene={scene}
-            playing={state.status === 'playing'}
-            ended={state.status === 'ended'}
-            onShow={setMoveShown}
-            onFocusHome={toControls}
-          />
-        ) : (
-          <div className="pr-move-room" />
-        ))}
+      {/* Move things' space is there before a run, so the page doesn't move as one starts. */}
+      <UnderPicture
+        moves={
+          moves &&
+          (stage && !idle ? (
+            <MoveStrip
+              key={run.n}
+              viewer={stage.viewer}
+              scene={scene}
+              playing={state.status === 'playing'}
+              ended={state.status === 'ended'}
+              onShow={setMoveShown}
+              onFocusHome={toControls}
+            />
+          ) : (
+            <div className="pr-move-room" />
+          ))
+        }
+        question={state.question}
+        onAnswer={(id, answer) => rehearsal()?.answer(id, answer)}
+      />
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.

@@ -177,10 +177,10 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `isCollidingWith` | `other: Thing` | `Boolean` | — | is touching {other} | `query:isColliding` |
 | `Thing` | `getVehicle` | — | `Thing` | — | vehicle | `query:vehicle` |
-| `Thing` | `getBooleanFromUser` | `message: Text` | `Boolean` | — | ask yes or no: {message} | `needs:ask` |
-| `Thing` | `getStringFromUser` | `message: Text` | `Text` | — | ask for words: {message} | `needs:ask` |
-| `Thing` | `getDoubleFromUser` | `message: Text` | `Number` | — | ask for a number: {message} | `needs:ask` |
-| `Thing` | `getIntegerFromUser` | `message: Text` | `WholeNumber` | — | ask for a whole number: {message} | `needs:ask` |
+| `Thing` | `getBooleanFromUser` | `message: Text` | `Boolean` | — | ask yes or no: {message} | `runtime` |
+| `Thing` | `getStringFromUser` | `message: Text` | `Text` | — | ask for words: {message} | `runtime` |
+| `Thing` | `getDoubleFromUser` | `message: Text` | `Number` | — | ask for a number: {message} | `runtime` |
+| `Thing` | `getIntegerFromUser` | `message: Text` | `WholeNumber` | — | ask for a whole number: {message} | `runtime` |
 | `Turnable` | `isFacing` | `other: Thing` | `Boolean` | — | is facing {other} | `query:transform` |
 | `Turnable` | `getDistanceTo` | `other: Thing` | `Number` | — | distance to {other} | `query:distance` |
 | `Turnable` | `getDistanceAbove` | `other: Thing` | `Number` | `asSeenBy` | distance above {other} | `query:transform` |
@@ -216,7 +216,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The five "ask" functions** (`getBooleanFromUser` and the others; `getChoiceFromUser` is StoryStage's own, spec 22 section 7.1) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+1. **The five "ask" functions** (`getBooleanFromUser` and the others; `getChoiceFromUser` is StoryStage's own, spec 22 section 7.1) stop the program and ask the viewer ([spec 22](22-games-and-rides.md), section 7; WP27.6). Both editors offer them, in "ask the audience", but none can go in an event's own values, such as a timer's seconds: those are read once, before the scene starts, and an empty answer there would be a timer of 0 seconds, which stops the film (`questionInEvent`, section 9a). In a linear film and in an export, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8).
    - **`getChoiceFromUser(message, choices)`** gives the words of the choice made. The program check refuses fewer than 2 choices or more than 6, an empty one, one over 40 characters, and two that read the same, where they're written in the block (`choicesProblem`, `CHOICES`). It can't see a list worked out as the film plays, so what plays it asks `choicesToShow`, which shows a repeated choice once and stops the film for the rest (spec 22, section 7.1).
    - **Compared with words,** its answer's menu starts with its choices, whether it's the question itself that's compared or a variable holding its answer, so a typing slip can't make an "if" that's never true. Other words can still be typed.
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
@@ -419,7 +419,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 <!-- catalog:added -->
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
-| `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `needs:ask` |
+| `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `runtime` |
 | `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `needs:goAlong` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
@@ -531,7 +531,6 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 <!-- catalog:stage -->
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
-| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`, `getChoiceFromUser` |
 | `goAlong` | Go along one of the scene’s tracks (spec 24, section 3) | `goAlong` |
 <!-- /catalog:stage -->
 
@@ -543,7 +542,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 2. **Values.** Every parameter is given, nothing extra is, and each value and detail fits its type, for story blocks, learners' own procedures and what an event needs.
 3. **Statements and sums.** Conditions are true or false, `count` takes a whole number, loops take a list of the right things, and assignments, locals, returns, defaults, list members, sums and logic fit. A sum of whole numbers is whole, except a division. `equal` and `notEqual` compare anything, and `join` joins anything.
 4. **Names.** Types, event kinds and `enum` values exist. A learner's class extends a concrete class, written `TextModel` for 3D text.
-5. **Handlers.** A listener's `params` are values the event gives, by name. A handler may narrow a type, because `setOfVisuals` can promise only bipeds.
+5. **Handlers.** A listener's `params` are values the event gives, by name. A handler may narrow a type, because `setOfVisuals` can promise only bipeds. An event's own values hold no question to the viewer (section 3).
 6. **Joints.** The program doesn't say which model a field holds, so the caller passes `jointExists`, which asks the scene and the manifest (section 5, rule 3). Without it, joints aren't checked.
 
 **A wrong refusal stops a learner working,** so anything whose type can't be known passes. An empty slot (`none`) never refuses. Whether a text reference exists is for the production's check, and limits (section 2, rule 4) are for the runtime, because a number can come from a sum. Every problem is `outside`, with a `reason` from `check.*` in the strings file.

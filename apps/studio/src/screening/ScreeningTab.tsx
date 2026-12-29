@@ -79,6 +79,7 @@ import { HistoryButtons, useHistory } from '../history.tsx';
 import { screenSignals } from '../learn/signals.ts';
 import { MoveBadges } from '../moving/MoveBadges.tsx';
 import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
+import { UnderPicture } from '../moving/UnderPicture.tsx';
 import { isDrag } from '../moving/stageMoves.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
@@ -816,27 +817,39 @@ export function ScreeningTab(props: ScreeningTabProps) {
             <>
               <div ref={canvasRef} className="sr-canvas" />
               {moves && stage && run > 0 && !ended && (
-                <MoveBadges viewer={stage.viewer} playing={state.playing} {...moveShown} />
+                <MoveBadges
+                  viewer={stage.viewer}
+                  playing={state.playing && !state.question}
+                  {...moveShown}
+                />
               )}
             </>
           }
-          {...(moves
+          {...(moves || state.question
             ? {
-                below:
-                  stage && run > 0 && playingScene ? (
-                    <MoveStrip
-                      key={run}
-                      viewer={stage.viewer}
-                      scene={playingScene}
-                      playing={state.playing}
-                      ended={ended}
-                      onShow={setMoveShown}
-                      onFocusHome={focusHome}
-                    />
-                  ) : (
-                    // Its button's space is there before a run, so the page doesn't move.
-                    <div className="sr-move-room" />
-                  ),
+                below: (
+                  <UnderPicture
+                    moves={
+                      moves &&
+                      (stage && run > 0 && playingScene ? (
+                        <MoveStrip
+                          key={run}
+                          viewer={stage.viewer}
+                          scene={playingScene}
+                          playing={state.playing}
+                          ended={ended}
+                          onShow={setMoveShown}
+                          onFocusHome={focusHome}
+                        />
+                      ) : (
+                        // Its button's space is there before a run, so the page doesn't move.
+                        <div className="sr-move-room" />
+                      ))
+                    }
+                    question={state.question}
+                    onAnswer={(id, answer) => slot.get()?.answer(id, answer)}
+                  />
+                ),
               }
             : {})}
           captions={state.captions}

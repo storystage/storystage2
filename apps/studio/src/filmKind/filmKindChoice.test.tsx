@@ -53,6 +53,30 @@ function clicked(kind?: 'choice' | 'skip'): Production {
   };
 }
 
+/** The example, linear, with a question to the viewer at the end of scene 1. */
+function asking(): Production {
+  const first = base.scenes.find((s) => s.id === order[0])!.method;
+  const ask: Statement = {
+    id: nodeId('kindwait'),
+    kind: 'if',
+    condition: {
+      id: nodeId('kindask'),
+      kind: 'functionCall',
+      target: { id: nodeId('kindaskon'), kind: 'this' },
+      callee: { kind: 'story', name: 'getBooleanFromUser' },
+      args: { message: { id: nodeId('kindmsg'), kind: 'text', value: 'Open the box?' } },
+      details: {},
+    },
+    then: [],
+    else: [],
+  };
+  const types = base.program.types.map((t) => ({
+    ...t,
+    methods: t.methods.map((m) => (m.id === first ? { ...m, body: [...m.body, ask] } : m)),
+  }));
+  return { ...base, program: { ...base.program, types } };
+}
+
 const steps: string[] = [];
 function Harness({ start }: { start: Production }) {
   const [p, setP] = useState(start);
@@ -222,5 +246,27 @@ describe('the code in a linear film', () => {
     expect(await screen.findByText(note)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Make this film interactive' }));
     expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('says what a question is for, and that nobody can answer it in a linear film', async () => {
+    const user = userEvent.setup();
+    render(<App start={asking()} />);
+    await openCode(user);
+    const about =
+      'Ask about the story, not the player. Don’t ask for a name, an age or anything private.';
+    const nobody = 'Nobody can answer in a linear film, so each answer counts as no, 0 or empty.';
+    expect(await screen.findByText(about)).toBeTruthy();
+    expect(screen.getByText(nobody)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Make this film interactive' }));
+    expect(screen.queryByText(nobody)).toBeNull();
+    expect(screen.getByText(about)).toBeTruthy();
+  });
+
+  it('says neither of a scene that asks nothing', async () => {
+    const user = userEvent.setup();
+    render(<App start={clicked()} />);
+    await openCode(user);
+    await screen.findByRole('tab', { name: 'when the screen is clicked' });
+    expect(screen.queryByText(/^Ask about the story/)).toBeNull();
   });
 });
