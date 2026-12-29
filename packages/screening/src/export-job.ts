@@ -108,10 +108,12 @@ export class ExportJob {
   private readonly options: ExportJobOptions;
   private readonly listeners = new Set<() => void>();
   private stopping: AbortController | null = null;
-  /** A film that's made and not all saved, and how it's saved. */
-  private made: { readonly film: FilmMade; save(): ReturnType<FilmPlace['save']> } | null = null;
-  /** Where the film is going, if it's written there as it's made. */
-  private place: FilmPlace | null = null;
+  /** A film that's made and not all saved, how it's saved, and where it's written, if it is. */
+  private made: {
+    readonly film: FilmMade;
+    readonly place: FilmPlace | null;
+    save(): ReturnType<FilmPlace['save']>;
+  } | null = null;
   /** The learner is being asked where the film goes. */
   private choosing: object | null = null;
   /** A save is in progress: another Save it, or a new export, waits for it (S5's review). */
@@ -180,9 +182,7 @@ export class ExportJob {
     place: FilmPlace | null,
     save: (film: Film) => ReturnType<FilmPlace['save']>,
   ): void {
-    // The last film, if it was never put in its place.
-    if (this.place) void quietly(this.place.discard());
-    this.place = place;
+    this.letGo();
     const stopping = new AbortController();
     this.stopping = stopping;
     this.made = null;
@@ -195,7 +195,7 @@ export class ExportJob {
       async (film) => {
         // Stopped just as it was made, so the export hasn't taken it away.
         if (this.stopping !== stopping) return void (place && quietly(place.discard()));
-        this.made = { film, save: () => save(film) };
+        this.made = { film, place, save: () => save(film) };
         if (this.options.saveOnClick && !place)
           this.set({ kind: 'unsaved', name: film.name, captions: hasCaptions(film) });
         else await this.saveMade();
@@ -217,9 +217,8 @@ export class ExportJob {
    */
   stop(): void {
     this.choosing = null;
-    if (this.state.kind === 'unsaved' && this.place && !this.saving) {
-      void quietly(this.place.discard());
-      this.made = null;
+    if (this.state.kind === 'unsaved' && this.made?.place && !this.saving) {
+      this.letGo();
       this.set({ kind: 'idle' });
     }
     if (!this.running) return;
@@ -241,7 +240,7 @@ export class ExportJob {
 
   private async saveMade(): Promise<void> {
     if (!this.made || this.saving) return;
-    const { film, save } = this.made;
+    const { film, place, save } = this.made;
     this.saving = true;
     const captions = hasCaptions(film);
     try {
@@ -259,13 +258,13 @@ export class ExportJob {
         ...(captionsLeft ? { captionsLeft } : {}),
       });
     } catch (e) {
-      if (this.place) {
+      if (place) {
         if (coded(e, 'locked')) {
           const inUse = words.t('export.inUse', { name: film.name });
           return this.set({ kind: 'unsaved', name: film.name, captions, words: inUse });
         }
         // It can't be put there now, and can't be put anywhere else.
-        void quietly(this.place.discard());
+        void quietly(place.discard());
         this.stopping = null;
         this.made = null;
         return this.set({ kind: 'failed', words: notWritten(e) });
@@ -276,6 +275,16 @@ export class ExportJob {
     } finally {
       this.saving = false;
     }
+  }
+
+  /**
+   * Forgets the last film, and takes away one that never got to its place. Only once, and never one
+   * the export took away itself: another film may have its name by then (S1's review).
+   */
+  private letGo(): void {
+    const place = this.state.kind === 'unsaved' ? this.made?.place : null;
+    this.made = null;
+    if (place) void quietly(place.discard());
   }
 
   private secondsLeft(fraction: number): number | null {

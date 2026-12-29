@@ -448,6 +448,45 @@ describe('ExportJob, with a place chosen first', () => {
     expect(done).toEqual(['save', 'discard']);
   });
 
+  it('never takes away a film twice, as another of its name may be there by then', async () => {
+    // Stopped: the export takes it away, and the job doesn't when the next one starts.
+    const stopped = somewhere();
+    const { job, r } = begin(stopped.place);
+    await settle();
+    job.stop();
+    await settle();
+    const next = controlled<FilmMade>();
+    const second = somewhere(failing('unreadable'));
+    job.startIn(
+      async () => second.place,
+      () => next.run,
+    );
+    await settle();
+    expect(job.state).toMatchObject({ kind: 'running' });
+    expect(stopped.done).toEqual([]);
+    // Taken away once when it couldn't be put in its place, and not again for the next.
+    next.finish(CAPTIONED);
+    await settle();
+    expect(second.done).toEqual(['save', 'discard']);
+    const saved = somewhere();
+    const third = controlled<FilmMade>();
+    job.startIn(
+      async () => saved.place,
+      () => third.run,
+    );
+    await settle();
+    expect(second.done).toEqual(['save', 'discard']);
+    // Nor is one that's in its place.
+    third.finish(CAPTIONED);
+    await settle();
+    job.startIn(
+      async () => somewhere().place,
+      () => r.run,
+    );
+    await settle();
+    expect(saved.done).toEqual(['save']);
+  });
+
   it('stops at once, and leaves taking the film away to the export', async () => {
     const { place, done } = somewhere();
     const { job, r } = begin(place);
