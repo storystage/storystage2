@@ -19,7 +19,12 @@ import { words } from '../strings.ts';
 import { useStageFold } from './folds.ts';
 import type { Studio } from '../studio.ts';
 import type { NodeId } from '@storystage/ast';
-import { removeObject, withObject, type SceneRefusal } from '@storystage/production';
+import {
+  canChangeModel,
+  removeObject,
+  withObject,
+  type SceneRefusal,
+} from '@storystage/production';
 import { Button, NeutralNote } from '@storystage/ui';
 import {
   FIELD_LIMITS,
@@ -97,6 +102,7 @@ export function ObjectsPanel({
   lightOf = () => null,
   takesPaint = () => true,
   isPerson = () => false,
+  onAnother,
   poseStage = null,
   poseShown = 0,
 }: {
@@ -113,6 +119,8 @@ export function ObjectsPanel({
   takesPaint?: (object: SceneObjectSetup) => boolean;
   /** A person, whose paint colours their skin and hair too: the panel says so (D). */
   isPerson?: (object: SceneObjectSetup) => boolean;
+  /** Opens Backstage to choose another model for an object, by its name. */
+  onAnother?: ((name: string) => void) | undefined;
   /** Says a pick-up and a put-down to a screen reader. */
   onAnnounce?: (words: string) => void;
   /** What's chosen, here or on the stage: an object's name, or `marker:` and a marker's id. */
@@ -348,6 +356,19 @@ export function ObjectsPanel({
               isDisabled={readOnly}
               onChoose={(id) => entry.object && paint(entry.object, id)}
             />
+          )}
+          {!readOnly && onAnother && entry.object && canChangeModel(entry.object) && (
+            <Button
+              variant="quiet"
+              icon="category"
+              aria-label={words.t('production.another.buttonNamed', { name: entry.name })}
+              onPress={() => {
+                setRefusal(null);
+                onAnother(entry.name);
+              }}
+            >
+              {words.t('production.another.button')}
+            </Button>
           )}
           {!readOnly && !entry.object && (
             <MarkerButtons
