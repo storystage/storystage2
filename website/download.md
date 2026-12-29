@@ -12,7 +12,7 @@ StoryStage is free on every device. The apps include the optional Prompter and t
 
 | Device | How to get it | The Prompter | Talk to type |
 |---|---|---|---|
-| **Windows** 10 or 11 | **[Download for Windows](https://github.com/storystage/storystage2/releases/download/v0.1.2/StoryStage-2_0.1.2_x64-setup.exe)** (version 0.1.2, 616 MB). Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
+| **Windows** 10 or 11 | **[Download for Windows](https://github.com/storystage/storystage2/releases/download/v0.1.4/StoryStage-2_0.1.4_x64-setup.exe)** (version 0.1.4, 616 MB). Then see [Installing it on Windows](#installing-it-on-windows). For many school computers, IT staff use the MSI: see [IT requirements](it-requirements.md#installing-and-locking-it) | Yes | Yes |
 | **Chromebook** that can run Android apps, or an Android tablet | The app is coming next, in Google Play. For now, use the browser version | When the app is out | When the app is out |
 | **iPad** | The app will follow later, in the App Store. For now, use the browser version | When the app is out | When the app is out |
 | **Any other computer**, including a Mac, or a Chromebook where Android apps are blocked | The browser version at **[app.storystage.org](https://app.storystage.org/)** in an up-to-date Chrome, Edge, Safari or Firefox | No | No |
@@ -32,27 +32,30 @@ Windows will probably say **"Windows protected your PC"**, and that it stopped "
 Windows recognises an app more easily when it's signed, which means that Microsoft has checked who made it. Microsoft is still checking our company's details, so this version isn't signed.
 
 - **First, check where the file came from.** If you didn't get it with the button on this page, delete it and download it again from here.
-- **To carry on,** choose **More info**. Windows then shows the file's name, `StoryStage-2_0.1.2_x64-setup.exe`, and says **Unknown publisher**, because the app isn't signed. If the name is the same, choose **Run anyway**.
+- **To carry on,** choose **More info**. Windows then shows the file's name, `StoryStage-2_0.1.4_x64-setup.exe`, and says **Unknown publisher**, because the app isn't signed. If the name is the same, choose **Run anyway**.
 - **If there's no Run anyway,** the computer's settings don't allow it. Some newer computers don't allow apps that aren't signed. Don't turn off any of Windows' security to get round this. Use the [browser version](https://app.storystage.org/), or ask your IT staff.
 - **If you'd rather not carry on,** use the browser version. There's nothing to install.
 
-## Updating from version 0.1.1
+<a id="updating-from-version-011"></a>
 
-**In a class, update every computer together.** A film saved in version 0.1.2 can't be changed in version 0.1.1: it opens only to watch, and to read its code. If the film has a marker, version 0.1.1 can't open it at all. The browser version is up to date each time you open or reload it.
+## Updating from an earlier version
 
-**Watch your films again after you update.** Some may run a little longer or shorter. [What's new in version 0.1.2](https://github.com/storystage/storystage2/releases/tag/v0.1.2) says why.
+**In a class, update every computer together.** Version 0.1.2 can open and change a film saved in version 0.1.4. But it shows models you've imported as grey shapes, and may stop at a block that plays one of their own animations. Version 0.1.1 can't change the film: it opens only to watch, and to read its code. If the film has a marker, version 0.1.1 can't open it at all. The browser version is up to date each time you open or reload it.
+
+**If you're updating from version 0.1.1, watch your films again afterwards.** Some may run a little longer or shorter. [What's new in version 0.1.2](https://github.com/storystage/storystage2/releases/tag/v0.1.2) says why.
+
+[What's new in version 0.1.4](https://github.com/storystage/storystage2/releases/tag/v0.1.4)
 
 <a id="known-problems"></a>
 
-## Known problems in the Windows app, version 0.1.2
+## Known problems in the Windows app, version 0.1.4
 
-We plan to fix these in the next version. The browser version already has fixes for removing a pupil, Rehearse to here and Full screen.
+We plan to fix these in a later version.
 
-- **Before you remove a pupil from the class list,** go to **Settings › Class set-up › Pupils and folders**, choose their name, and check that all their films are there. Very rarely, StoryStage can't read a film's details, so the film isn't shown. Removing the pupil would then delete that film for good. If a film is missing, close StoryStage and open it again. If it's still missing, don't remove the pupil: email feedback@storystage.org. We don't know of anyone who has lost a film this way.
+- **Before you remove a pupil from the class list,** go to **Settings › Class set-up › Pupils and folders**, choose their name, and check that all their films are there. Very rarely, StoryStage can't open a film, so the film isn't shown. If you remove the pupil, that film goes to the bin with them, though the bin doesn't show it. It comes back if you restore them, but emptying the bin deletes it for good. If a film is missing, close StoryStage and open it again. If it's still missing, don't remove the pupil: email feedback@storystage.org.
+- **Collect** stops if one of the pupils' films can't be opened.
 - **Shutting down:** if Windows shuts down or signs you out while StoryStage is open, you may lose your last change. Close StoryStage first: it saves your film as it closes.
 - **Models you import:** in Backstage, the card for a model you've imported shows a plain icon until a film uses it. The model itself works.
-- **Rehearse to here, in Blocks:** it says "Choose a block in the code first" even when you've chosen one. Use **Rehearse** to play the whole scene, or switch to Tiles, where Rehearse to here works.
-- **Full screen:** on a few devices, a film in the Screening room may not fill the window the first time. Press **Full screen** again.
 
 ## Updates on Windows
 
