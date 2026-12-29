@@ -53,7 +53,7 @@ Windows recognises an app more easily when it's signed, which means that Microso
 We plan to fix these in a later version.
 
 - **Before you remove a pupil from the class list,** go to **Settings › Class set-up › Pupils and folders**, choose their name, and check that all their films are there. Very rarely, StoryStage can't open a film, so the film isn't shown. If you remove the pupil, that film goes to the bin with them, though the bin doesn't show it. It comes back if you restore them, but emptying the bin deletes it for good. If a film is missing, close StoryStage and open it again. If it's still missing, don't remove the pupil: email feedback@storystage.org.
-- **Collect** stops if one of the pupils' films can't be opened.
+- **Collect:** if one of the pupils' films can't be opened, Collect may stop before it copies anything, or leave that film out without saying so. Afterwards, check that each pupil's films are in the folder.
 - **Shutting down:** if Windows shuts down or signs you out while StoryStage is open, you may lose your last change. Close StoryStage first: it saves your film as it closes.
 - **Models you import:** in Backstage, the card for a model you've imported shows a plain icon until a film uses it. The model itself works.
 
