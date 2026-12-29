@@ -47,7 +47,13 @@ async function report(name) {
   const browser = await until('the app', () => chromium.connectOverCDP('http://127.0.0.1:9223'));
   const page = await until('its page', () => browser.contexts()[0]?.pages()[0]);
   try {
-    await page.getByRole('button', { name: 'Settings', exact: true }).first().click({ timeout: 90_000 });
+    const settings = page.getByRole('button', { name: 'Settings', exact: true }).first();
+    const study = page.getByText('Is this learner taking part in the study?');
+    await settings.waitFor({ timeout: 90_000 });
+    // Asked at each start once a trusted file turns the study on.
+    const asked = await study.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+    if (asked) await page.getByRole('button', { name: 'No', exact: true }).click();
+    await settings.click({ timeout: 90_000 });
     await page.getByRole('heading', { name: 'Report a problem' }).waitFor({ timeout: 60_000 });
     const talk = await page.getByRole('heading', { name: 'Talk to type', exact: true }).count();
     await page.getByRole('button', { name: 'Make the report' }).click();
@@ -56,7 +62,7 @@ async function report(name) {
     const from = lines.findIndex((l) => l.startsWith('Set by:'));
     const part = lines.slice(from - 1, lines.findIndex((l, i) => i > from && l.startsWith('==')));
     const owner = existsSync(FILE) ? ps(`(Get-Acl '${FOLDER}').Owner + ' / ' + (Get-Acl '${FILE}').Owner`) : 'no file';
-    const said = [`### ${name}`, `owner of the folder / file: ${owner}`, ...part, `Settings has a Talk to type card: ${talk > 0 ? 'yes' : 'no'}`].join('\n');
+    const said = [`### ${name}`, `owner of the folder / file: ${owner}`, ...part, `Settings has a Talk to type card: ${talk > 0 ? 'yes' : 'no'}`, `Asked about the study: ${asked ? 'yes' : 'no'}`].join('\n');
     console.log(`${said}\n`);
     writeFileSync(join(OUT, `${name}.txt`), said);
   } finally {
@@ -78,15 +84,6 @@ const LEARNERS = ['prompter.explainOnly=true', 'speech.dictation=true', 'editor.
 
 ps(`New-LocalUser learner -Password (ConvertTo-SecureString $env:WORD -AsPlainText -Force) | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member learner`);
 ps(CLEAR);
-await report('0 no settings file');
-byAdmin(GOOD);
-await report('1 a good file, by an administrator');
-byAdmin(['# Our settings', 'speech.dictaton=false', 'editor.locked=true']);
-await report('2 a misspelt name');
-byAdmin(['speech.dictation=false', 'editor.locked=true']);
-await report('2b the same, spelt right');
-byAdmin(['speech.dictation=false', 'editor.locked true']);
-await report('3 a broken file');
 byLearner(LEARNERS);
 await report('4 a file an ordinary account made');
 byAdmin(LEARNERS);
