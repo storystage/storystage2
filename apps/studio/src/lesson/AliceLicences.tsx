@@ -26,6 +26,9 @@ export function AliceLicences({
   production,
   asks,
   before,
+  kept,
+  onAnswers,
+  problem = null,
   onDone,
   onCancel,
 }: {
@@ -34,16 +37,25 @@ export function AliceLicences({
   readonly asks: readonly AliceAsk[];
   /** The answers so far, in the order of `asks`, for a film that's open already. */
   readonly before?: readonly LicenceFields[];
+  /** What was answered before the import was cancelled or couldn't be saved. */
+  readonly kept?: readonly LicenceFields[] | undefined;
+  /** Each time an answer changes, for `kept`. */
+  readonly onAnswers?: (fields: readonly LicenceFields[]) => void;
+  /** Why the film couldn't open with these answers, when that isn't about them. */
+  readonly problem?: string | null;
   /** The film with every answer in it. */
   readonly onDone: (production: Production) => void;
   readonly onCancel: () => void;
 }) {
   const [fields, setFields] = useState<readonly LicenceFields[]>(
-    () => before ?? asks.map(() => NO_LICENCE),
+    () => before ?? (kept?.length === asks.length ? kept : asks.map(() => NO_LICENCE)),
   );
   // The first one that needs an answer, else the first.
   const [open, setOpen] = useState<number | null>(() =>
-    Math.max(0, before?.findIndex((f) => f.choice === 'not-sure') ?? 0),
+    Math.max(
+      0,
+      fields.findIndex((f) => f.choice === (before ? 'not-sure' : '')),
+    ),
   );
   const [missing, setMissing] = useState<{ at: number; problems: readonly string[] } | null>(null);
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
@@ -57,10 +69,13 @@ export function AliceLicences({
   }, [open, missing]);
   const left = fields.filter((f) => f.choice === '').length;
 
-  const change = (at: number, next: LicenceFields) => {
-    setFields((all) => all.map((f, i) => (i === at ? next : f)));
+  const answer = (next: readonly LicenceFields[]) => {
+    setFields(next);
+    onAnswers?.(next);
     setMissing(null);
   };
+  const change = (at: number, next: LicenceFields) =>
+    answer(fields.map((f, i) => (i === at ? next : f)));
   const finish = () => {
     const made = withAnswers(production, asks, fields, before);
     if (made.ok) return onDone(made.production);
@@ -82,6 +97,7 @@ export function AliceLicences({
       <p className="al-summary">
         {before ? words.t('film.models.intro') : words.plural('alice.ask.intro', asks.length)}
       </p>
+      {problem && <LicenceProblems problems={[problem]} />}
       <ul className="al-asks" ref={list}>
         {asks.map((ask, at) => {
           const value = fields[at] ?? NO_LICENCE;
@@ -138,12 +154,9 @@ export function AliceLicences({
         {left > 0 && (
           <Button
             variant="secondary"
-            onPress={() => {
-              setFields((all) =>
-                all.map((f) => (f.choice === '' ? { ...f, choice: 'not-sure' } : f)),
-              );
-              setMissing(null);
-            }}
+            onPress={() =>
+              answer(fields.map((f) => (f.choice === '' ? { ...f, choice: 'not-sure' } : f)))
+            }
           >
             {words.t('alice.ask.rest')}
           </Button>

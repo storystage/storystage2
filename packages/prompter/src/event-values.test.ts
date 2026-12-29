@@ -97,7 +97,7 @@ describe('what an event gives, inside it', () => {
     expect(says(clicked, say('Ouch', { actor: '{model}' }))).toBeNull();
     expect(says(clicked, step({ actor: '{model}' }, forward))).toBeNull();
     expect(says(clicked, step({ actor: '{model}', action: 'walkTo', target: 'fox' }))).toBe(
-      'model could be a thing or a person, so a step can’t have it walkTo. Name who does this instead.',
+      'The one clicked could be anything in the scene, so it may not be able to “walk to”. Name who does this step instead.',
     );
   });
 
@@ -118,7 +118,7 @@ describe('what an event gives, inside it', () => {
     expect(says(arrow, step({}, { ...forward, direction: '{moveDirection}' }))).toBeNull();
     expect(says(arrow, step({}, { ...forward, direction: '{turnDirection}' }))).toMatch(/can’t be/);
     expect(says(make('n'), clicked, set('n', { to: '{model}' }))).toBe(
-      'model is someone or something, and this needs a whole number.',
+      'The one clicked is someone or something, and this needs a whole number.',
     );
   });
 
@@ -127,24 +127,30 @@ describe('what an event gives, inside it', () => {
     expect(ask({ is: 'equal', value: 'fox' })).toBeNull();
     expect(ask({ is: 'notEqual', value: 'fox' })).toBeNull();
     expect(ask({ is: 'equal', value: 'owl' })).toBe('There’s no owl in this scene.');
-    expect(ask({ is: 'less', value: 'fox' })).toMatch(/^Say who or what to compare model with/);
-    expect(ask({})).toMatch(/^Say who or what to compare model with/);
+    expect(ask({ is: 'less', value: 'fox' })).toMatch(
+      /^Say who or what the one clicked should be, such as “is \w+” or “isn’t \w+”\.$/,
+    );
+    expect(ask({})).toMatch(
+      /^Say who or what the one clicked should be, such as “is \w+” or “isn’t \w+”\.$/,
+    );
     expect(says(touching, iff('{a}', { is: 'equal', value: '{b}' }), say('Ouch'))).toBeNull();
     const key = when('keyPress');
     expect(says(key, iff('{key}', { is: 'equal', value: 'space' }), say('Ouch'))).toBe(
-      'A step can’t compare key yet.',
+      'A step can’t compare the key pressed yet. To use one key, choose it in “when a key is pressed”.',
     );
   });
 
   it('is there only in its own event', () => {
-    const gone = (name: string) =>
-      `Nothing gives ${name} here. A step can use it only inside an event that gives it.`;
-    expect(says(say('Ouch', { actor: '{model}' }))).toBe(gone('model'));
-    expect(says(clicked, pressed, say('Ouch', { actor: '{model}' }))).toBe(gone('model'));
-    expect(says(step({ action: 'turnToFace', target: '{model}' }))).toBe(gone('model'));
-    expect(says(iff('{number}', { is: 'equal', value: '1' }), say('Ouch'))).toBe(gone('number'));
+    const gone =
+      'This step uses something that only an event gives, so it has to go inside that event.';
+    expect(says(say('Ouch', { actor: '{model}' }))).toBe(gone);
+    expect(says(clicked, pressed, say('Ouch', { actor: '{model}' }))).toBe(gone);
+    expect(says(step({ action: 'turnToFace', target: '{model}' }))).toBe(gone);
+    expect(says(iff('{number}', { is: 'equal', value: '1' }), say('Ouch'))).toBe(
+      'This step uses the number pressed, so it has to go inside “when a number key is pressed”.',
+    );
     expect(says(pressed, say('Ouch', { actor: '{number}' }))).toBe(
-      'number is a whole number, so it can’t do a step.',
+      'The number pressed is a whole number, so it can’t do a step. Name who does this instead.',
     );
   });
 });
@@ -156,7 +162,7 @@ describe('one name, one thing (S6’s rule)', () => {
         {
           step: 1,
           message:
-            '“When a number key is pressed” already gives a value called number. Choose another name.',
+            '“When a number key is pressed” already gives a value called “number”. Choose another name for yours.',
         },
       ]);
     expect(says(make('number'), clicked, say('Ouch'))).toBeNull();
@@ -168,7 +174,7 @@ describe('one name, one thing (S6’s rule)', () => {
       {
         step: 2,
         message:
-          'This scene has a variable called Number, and this event gives a number too. Rename the variable first.',
+          'This scene has a variable called “Number”, and this event gives a value with the same name. Rename the variable first.',
       },
     ]);
     // It's only in the way of a step that uses it.
@@ -183,11 +189,19 @@ describe('its words', () => {
       [pressed, iff('{number}', { is: 'equal', value: '{secret}' })],
       'If the number pressed is equal to secret:',
     ],
-    [[clicked, step({ actor: '{model}' }, forward)], 'Whichever one it is move forward 1.'],
-    [[touching, iff('{a}', { is: 'equal', value: 'fox' })], 'If the first one is equal to fox:'],
+    [[clicked, step({ actor: '{model}' }, forward)], 'The one clicked move forward 1.'],
+    [[touching, iff('{a}', { is: 'equal', value: 'fox' })], 'If the first one is fox:'],
     [
       [clicked, iff('penguin', {}, { action: 'isFacing', target: '{model}' })],
-      'If penguin is facing whichever one it is:',
+      'If penguin is facing the one clicked:',
+    ],
+    [
+      [when('viewEnter', { actor: 'fox' }), iff('{model}', { is: 'notEqual', value: 'fox' })],
+      'If the one that came into shot isn’t fox:',
+    ],
+    [
+      [clicked, iff('{x}', { is: 'less', value: '0.5' })],
+      'If the click’s distance from the left is less than 0.5:',
     ],
     // Outside an event, it's a variable's name.
     [[set('n', { to: '{number}' })], 'Set n to number.'],
