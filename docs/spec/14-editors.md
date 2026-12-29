@@ -296,7 +296,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 ### 3j. The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6. S2's part, S4's, `aiWords` (S6), and Blocks with the list of scene variables (S5) are built (28 Dec); Tiles isn't yet, and nothing gives a film its first mark.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+**Designed on 26 Dec 2026 by S6. S2's part, S4's, `aiWords` (S6), and Blocks with the list of scene variables (S5) are built (28 Dec), and so are Learn's tip (S5) and the marks in the starters and class films (29 Dec). Tiles isn't yet, and the Prompter doesn't mark what it builds yet.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
 
 1. **Two marks, never both on one block.**
 
