@@ -139,6 +139,8 @@ export type PlaceNews =
   | 'off'
   /** It's off, and the school didn't say so: its settings can't be read. */
   | 'offForNow'
+  /** One may be there, and couldn't be read as the film started. This play leaves it alone. */
+  | 'notOpened'
   | 'notSaved'
   | 'notKept';
 

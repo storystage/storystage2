@@ -113,6 +113,8 @@ describe('the line that says a place is saved', () => {
     expect(line.textContent).toMatch(
       /^StoryStage can’t save your place on this device at the moment/,
     );
+    rerender(<PlaceLine news="notOpened" keptIn="device" onOk={onOk} />);
+    expect(line.textContent).toMatch(/^Your saved place can’t be opened right now/);
     rerender(<PlaceLine news="changed" keptIn="device" onOk={onOk} />);
     expect(line.textContent).toMatch(/^This film has changed/);
     rerender(<PlaceLine news="notSaved" keptIn="device" onOk={onOk} />);
@@ -124,7 +126,7 @@ describe('the line that says a place is saved', () => {
     const onKeep = vi.fn();
     render(<PlaceLine news="notKept" keptIn="browser" onOk={onOk} onKeep={onKeep} />);
     expect(screen.getByRole('status').textContent).toBe(
-      'This story can’t remember your place yet. To keep it next time, save the film to My films.',
+      'This story can’t remember your place yet. Save it to My films to keep your place.',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save to My films' }));
     expect([onKeep.mock.calls.length, onOk.mock.calls.length]).toEqual([1, 0]);

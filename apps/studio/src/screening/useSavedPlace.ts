@@ -127,7 +127,7 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
   const begins = () => {
     saidNotSaved.current = false;
     leave.current = false;
-    setNews((now) => (now === 'notSaved' ? null : now));
+    setNews((now) => (now === 'notSaved' || now === 'notOpened' ? null : now));
   };
   const read = () =>
     inTurn(() => saves!.read()).catch((e: unknown) => {
@@ -158,11 +158,13 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
     }
     wake();
     const kept = await places;
-    const found = kept ? await read() : 'failed';
+    const found = await read();
     if (mine !== press.current || player() !== film) return;
     if (!kept || found === 'failed') {
       leave.current = true;
-      notSaved();
+      // Without a place there, it's only that none can be saved.
+      if (found === null) notSaved();
+      else say('notOpened');
     } else {
       const place = found && kept.read(found);
       if (place && place !== 'changed') {
@@ -253,8 +255,9 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
       } as const),
     news: saves ? { what: news, keptIn: saves.keptIn } : null,
     onOk: () => {
-      // The other two are about one play.
-      if (news !== null && news !== 'changed' && news !== 'notSaved') saves?.known.add(news);
+      // The others are about one play.
+      if (news === 'saved' || news === 'off' || news === 'offForNow' || news === 'notKept')
+        saves?.known.add(news);
       setNews(null);
     },
     /** Puts the film in My films, with the place reached. The studio says it if that fails. */

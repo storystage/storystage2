@@ -211,7 +211,7 @@ describe('A place in a film', () => {
     const { play, scene, player, page, file, done } = start({ kept, fails: 'read' });
     await play();
     expect(player.calls).toEqual(['play']);
-    expect(page().news!.what).toBe('notSaved');
+    expect(page().news!.what).toBe('notOpened');
     expect(logged).toHaveBeenCalled();
     act(() => page().onOk());
     file.fails = undefined;
@@ -332,11 +332,16 @@ describe('A place in a film', () => {
     const { play, scene, page, file, player, done } = start({ kept });
     await play();
     expect(player.calls).toEqual(['play']);
-    expect(page().news!.what).toBe('notSaved');
+    expect(page().news!.what).toBe('notOpened');
     await scene('s2');
     act(() => page().told.current.ended());
     await done();
     expect([file.kept, file.saves, file.clears]).toEqual([kept, 0, 0]);
+
+    // With no place there, that isn't said.
+    const none = start();
+    await none.play();
+    expect(none.page().news!.what).toBe('notSaved');
   });
 
   it('is never read, saved or cleared while saving is off, which is said', async () => {
