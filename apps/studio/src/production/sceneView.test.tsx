@@ -150,7 +150,7 @@ describe('the scene view (07-ux 7.2)', () => {
 
 describe('what the scene names and this device can’t find', () => {
   const PENGUIN =
-    'This device can’t find the model for penguin, so it shows as an outline. Choose it again in Backstage.';
+    'This device can’t find the model for penguin, so it shows as an outline. It can still move and speak.';
   const PLAIN =
     'This scene’s backdrop isn’t all here, so it shows plain ground and sky. Choose it again in Backstage.';
   const notes = () => screen.queryAllByText(/can’t find|isn’t all here|no joint/);
@@ -188,7 +188,7 @@ describe('what the scene names and this device can’t find', () => {
     const { rerender } = harness(film([...flock, ...rest]), { knownModels: [] });
     expect(
       await screen.findByText(
-        'This device can’t find the models for pip, pop, pup and 2 more, so they show as outlines. Choose them again in Backstage.',
+        'This device can’t find the models for pip, pop, pup and 2 more, so they show as outlines. They can still move and speak.',
       ),
     ).toBeTruthy();
     rerender(film([...flock.slice(1), ...rest]));
