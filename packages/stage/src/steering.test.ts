@@ -239,6 +239,18 @@ describe('steering', () => {
     near(poseAt(t, 2).position, v(0, 1, 4));
   });
 
+  it('stops something that isn’t being steered without changing anything', () => {
+    const walk = cmd(0, 2, { object: who, kind: 'translate', by: v(0, 0, 3), space: 'scene' });
+    const [without, with0] = [0, 1].map(() => scene({ cls: 'Biped', shape: person }));
+    without!.schedule([walk]);
+    with0!.schedule([walk, push(1, {}), push(3, {})]);
+    for (const s of [0.5, 1, 1.5, 2, 3.5]) {
+      expect(poseAt(with0!, s)).toEqual(poseAt(without!, s));
+      expect(with0!.current().get(who)!.body).toEqual(without!.current().get(who)!.body);
+    }
+    expect(with0!.movedByBlock(who, micros(2.5))).toBe(false);
+  });
+
   it('is refused past the joystick’s end, with no speed, or with a length', () => {
     const t = scene();
     for (const wrong of [{ forwards: 1.1 }, { across: -2 }, { forwards: NaN }, { speed: 0 }])
