@@ -99,6 +99,8 @@ export async function browserFilm(
   let end = 0;
   /** `over` once a stream has failed, or `discard` has taken the film away. */
   let state: 'writing' | 'inPlace' | 'over' = 'writing';
+  /** `discard` has run. A second must take nothing: a newer film may have the name by then. */
+  let discarded = false;
   /** The caption files that are whole. */
   const saved = new Set<string>();
 
@@ -174,7 +176,8 @@ export async function browserFilm(
 
     discard: () =>
       inTurn(async () => {
-        if (state === 'inPlace') return;
+        if (state === 'inPlace' || discarded) return;
+        discarded = true;
         state = 'over';
         await video.abort().catch(() => undefined);
         await remove(film);

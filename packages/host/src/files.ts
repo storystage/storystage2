@@ -464,7 +464,7 @@ export interface FilmWriter {
   /**
    * Takes away what was written. It waits for what's under way first, and once the film is in its
    * place it does nothing. So a Cancel can come too late: go by what `finish` says, not by Cancel
-   * having been pressed.
+   * having been pressed. A second one does nothing either: a newer film may have the name by then.
    */
   discard(): Promise<void>;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browserFilm, type FilmFolderHandle } from './browser-film.ts';
-import { browserPicker, type PickerPage } from './browser-picker.ts';
+import { browserPicker, onAndroid, type PickerPage } from './browser-picker.ts';
 import { FILM_WRITE_LIMIT, type FilmFile } from './files.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -209,6 +209,20 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     expect(files).toEqual({});
   });
 
+  it('taken away twice, leaves a newer film of the same name alone', async () => {
+    const { handle, files } = folder();
+    const film = await browserFilm(handle, 'Our film');
+    await film.write(0, bytes('abc'));
+    await film.discard();
+    const newer = await browserFilm(handle, 'Our film');
+    await film.discard();
+    expect(files).toEqual({ 'Our film.mp4': '' });
+    await newer.write(0, bytes('new'));
+    await newer.finish([]);
+    await film.discard();
+    expect(files).toEqual({ 'Our film.mp4': 'new' });
+  });
+
   it('takes only captions, each once', async () => {
     const film = await browserFilm(folder().handle, 'Our film');
     const [vtt] = captions;
@@ -237,6 +251,23 @@ describe('Starting a film from the browser’s picker', () => {
 
   it('is offered only where a folder can be picked', () => {
     expect(browserPicker(() => page()).startFilm).toBeUndefined();
+  });
+
+  it('isn’t offered on Android, with a folder picker or without', () => {
+    const pick = async () => folder().handle as never;
+    expect(browserPicker(() => page(pick)).startFilm).toBeDefined();
+    expect(browserPicker(() => ({ ...page(pick), android: true })).startFilm).toBeUndefined();
+  });
+
+  it.each([
+    ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36', 5, true],
+    // A tablet asking for the desktop site.
+    ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36', 5, true],
+    ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36', 0, false],
+    ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36', 10, false],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 10, false],
+  ])('knows Android from %s with %i touch points', (userAgent, touchPoints, android) => {
+    expect(onAndroid(userAgent, touchPoints)).toBe(android);
   });
 
   it('opens the dialog before anything else, or Chrome refuses it', async () => {
