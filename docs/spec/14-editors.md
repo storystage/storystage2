@@ -309,7 +309,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 ### 3j. The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6. S2's part, S4's, `aiWords` (S6), and Blocks with the list of scene variables (S5) are built (28 Dec), and so are Learn's tip (S5) and the marks in the starters and class films (29 Dec). Tiles isn't yet, and the Prompter doesn't mark what it builds yet.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+**Designed on 26 Dec 2026 by S6. S2's part, S4's, `aiWords` and Tiles (S6), and Blocks with the list of scene variables (S5) are built (28 Dec), and so are Learn's tip (S5) and the marks in the starters and class films (29 Dec). The Prompter marks what it builds (S7, 29 Dec).** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
 
 1. **Two marks, never both on one block.**
 
@@ -348,7 +348,9 @@ At 100% text the badge is 35 px wide, 56 px with a pencil and 146 px with the wo
 
 **As built in Blocks** (S5, 28 Dec): the badge is 35 px wide, and 59 px with the drawn pencil, 3 px more than the font character. Looked at in Edge in both themes, on a block, a note, a switched-off block and beside the scene's title. On a switched-off block the badge was the block's usual white, which can't be seen on the light theme's panel. "add detail ▾" already had that fault there, and a typed value's words had it in the dark theme, so all three now take the quiet colour of the block's other words. The app's text size doesn't change the blocks, so it doesn't change the badge.
 
-**Not tried yet:** a real tablet, a screen reader, the page zoomed to 150% and 200%, and the pencil in Tiles.
+**As built in Tiles** (S6, 28 Dec): the same badge, after "add detail ▾", in the row's own text colour. It's on a box's own row and beside the method's title too, and stays upright on a note, whose words lean. A row that's marked isn't drawn afresh, so focus stays. Looked at in Edge with every kind of statement marked, on switched-off rows too. Tiles has the same light surfaces in both themes, and the app's text size doesn't change it, so neither changes the badge.
+
+**Not tried yet:** a real tablet, a screen reader, and the page zoomed to 150% and 200%.
 
 **Who builds what,** after the installer, in this order:
 

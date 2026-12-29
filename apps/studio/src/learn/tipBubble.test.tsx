@@ -153,6 +153,20 @@ describe('first-time tips', () => {
       expect(tip('AI')).toBeTruthy();
     });
 
+    it('waits while something is being dragged, so it never covers where it goes', () => {
+      render(<Harness />);
+      const press = (type: string) =>
+        act(() => void document.body.dispatchEvent(new PointerEvent(type, { bubbles: true })));
+      press('pointerdown');
+      under = badge(200);
+      wait();
+      expect(tip('AI')).toBeNull();
+      expect(readTips('sam').seen).toEqual([]);
+      press('pointerup');
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
+
     it('goes beside the top one, whatever their order in the page', () => {
       badge(400);
       const above = badge(200);

@@ -36,6 +36,7 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
+import { clashOf } from './details.ts';
 import { canAct, takesMarker } from './markers.ts';
 import { shownProblem } from './shown.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';
@@ -195,6 +196,9 @@ function findProblems(
       checkValues(entry.params, entry.details, named(node.args, self), named(node.details, self)),
       name,
     );
+    const given = Object.keys(node.details);
+    if (given.some((d) => clashOf(d, given)))
+      add(node.id, 'speedAndTime', `${name} has two details that don’t go together.`, name, '');
     for (const values of [node.args, node.details])
       markersIn(node.id, name, values, self, (param) => takesMarker(name, param));
     const choices = node.args['choices'];
