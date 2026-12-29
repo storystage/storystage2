@@ -322,6 +322,8 @@ export class ModelLibrary {
         ({ container }) => container.dispose(),
         () => {},
       );
+    this.loaded.clear();
+    this.found.clear();
   }
 }
 
