@@ -1,5 +1,12 @@
 import { indexProgram, type NodeId } from '@storystage/ast';
-import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  sceneId,
+  withFilmKind,
+  type Production,
+  sketchesInRows,
+} from '@storystage/production';
+import type { BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
   PROGRAM_TOKEN_BUDGET,
@@ -194,6 +201,26 @@ describe('<storyboard_data> (section 2.6)', () => {
       links: ['scene1b'],
       sketches: [{ id: 'k1', item: 'example/Flyer/penguin', facing: 'front', x: 0.4, y: 0.6 }],
     });
+  });
+
+  it('leaves out the sketches an Alice import drew, until the learner moves one', () => {
+    const p = exampleProduction();
+    const rows = sketchesInRows([
+      { id: 'alice/Prop/a' as BackstageId, aspect: 1 },
+      { id: 'alice/Prop/b' as BackstageId, aspect: 1 },
+    ]);
+    const sent = (sketches: typeof rows) => {
+      const [f1, ...rest] = p.frames;
+      const world = {
+        ...p,
+        manifest: { ...p.manifest, origin: 'alice' as const },
+        frames: [{ ...f1!, sketches }, ...rest],
+      };
+      const { frames } = storyboardData(world, { scene: s1 });
+      return (frames as { sketches: { id: string }[] }[])[0]!.sketches.map((s) => s.id);
+    };
+    expect(sent(rows)).toEqual([]);
+    expect(sent([rows[0]!, { ...rows[1]!, x: 0.9 }])).toEqual(['k2']);
   });
 
   it('numbers each frame as its card does, "2.3", and none outside the running order', () => {

@@ -12,6 +12,7 @@ import {
 } from '@storystage/ast';
 import {
   isInteractive,
+  plannedSketches,
   type Frame,
   type PlacedSketch,
   type Production,
@@ -222,7 +223,7 @@ function sketch(s: PlacedSketch): JsonObject {
   };
 }
 
-function frame(f: Frame, number: string | null, withSketches: boolean): JsonObject {
+function frame(p: Production, f: Frame, number: string | null, withSketches: boolean): JsonObject {
   return {
     id: f.id,
     ...(number !== null ? { number } : {}),
@@ -232,7 +233,7 @@ function frame(f: Frame, number: string | null, withSketches: boolean): JsonObje
     shot: f.shot,
     seconds: round(f.lengthSeconds),
     links: [...f.links],
-    ...(withSketches ? { sketches: f.sketches.map(sketch) } : {}),
+    ...(withSketches ? { sketches: plannedSketches(p, f).map(sketch) } : {}),
   };
 }
 
@@ -260,7 +261,7 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
     arc: arc as unknown as Json,
     cards: cards as unknown as Json,
     script: p.script.filter((l) => keep(l.scene)).map(line),
-    frames: frames.map((f) => frame(f, numberOf(f), keep(f.scene))),
+    frames: frames.map((f) => frame(p, f, numberOf(f), keep(f.scene))),
   };
 }
 

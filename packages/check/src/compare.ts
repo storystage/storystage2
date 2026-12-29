@@ -85,7 +85,10 @@ export interface SilentSound {
 }
 
 export interface FrameRun {
+  /** With only the sketches that say where something goes (`plannedSketches`). */
   readonly frame: Frame;
+  /** The models of the rest: what an Alice import drew, which plans nothing (spec 19, section 8). */
+  readonly unplanned?: readonly PlacedSketch['item'][];
   /** The scene's place in the running order, and the frame's number ("2.1"). */
   readonly sceneNumber: number;
   readonly frameNumber: string;
@@ -391,8 +394,9 @@ export function compareFrame(run: FrameRun): CheckItem[] {
     }
 
   // Characters on screen that the sketch hasn't got. A light can't be seen (S3, 26 Dec).
+  const drawn = (c: Seen) => run.unplanned?.some((item) => sameModel(c.model, item)) ?? false;
   for (const c of unsketched)
-    if (onScreen(c) && !c.light)
+    if (onScreen(c) && !c.light && !drawn(c))
       add({
         id: `extra:${c.object}`,
         kind: 'onScreen',

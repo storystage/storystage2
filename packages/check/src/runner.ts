@@ -21,6 +21,7 @@ import {
 } from '@storystage/playback';
 import {
   VIEWER_WAIT,
+  plannedSketches,
   waitsForViewer,
   type CheckItem,
   type CheckResult,
@@ -449,8 +450,10 @@ async function judge(
           overlapping.push({ a, b, node });
         }
       }
+      const planned = plannedSketches(production, frame);
       items = compareFrame({
-        frame,
+        frame: { ...frame, sketches: planned },
+        unplanned: frame.sketches.filter((s) => !planned.includes(s)).map((s) => s.item),
         sceneNumber,
         frameNumber: numberOf(frame),
         span,

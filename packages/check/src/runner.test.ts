@@ -14,8 +14,10 @@ import {
   withFilmKind,
   withMarkerFields,
   type Frame,
+  type PlacedSketch,
   type Production,
   type SceneId,
+  sketchesInRows,
 } from '@storystage/production';
 import {
   inMemoryPorts,
@@ -33,6 +35,7 @@ import {
   micros,
   backstageId,
   objectId,
+  type BackstageId,
   type Quat,
   type StandIn,
   type Transform,
@@ -937,5 +940,45 @@ describe('two characters in each other (the owner, 27 Dec 2026)', () => {
         expect(['passed', 'flag', 'note']).toContain(item.outcome);
         expect(item.id.length).toBeLessThanOrEqual(200);
       }
+  });
+});
+
+describe('an imported Alice world’s first frame (spec 19, section 8)', () => {
+  const [CAT, DOG] = ['alice/Quadruped/cat', 'alice/Quadruped/dog'] as BackstageId[];
+  /** Two of the world's models on the stage, the other way round from the rows they're drawn in. */
+  const world = (over: Partial<PlacedSketch> = {}): Production => {
+    const p = film({ penguinX: -1, foxX: 1 });
+    const [scene1, ...scenes] = p.scenes;
+    const objects = scene1!.setup.objects.map((o, i) => ({ ...o, model: [CAT!, DOG!][i]! }));
+    const [k1, k2] = sketchesInRows([
+      { id: CAT!, aspect: 1 },
+      { id: DOG!, aspect: 2 },
+    ]);
+    const [frame, ...frames] = p.frames;
+    return {
+      ...p,
+      manifest: { ...p.manifest, origin: 'alice' },
+      scenes: [{ ...scene1!, setup: { ...scene1!.setup, objects } }, ...scenes],
+      frames: [{ ...frame!, sketches: [{ ...k1!, ...over }, k2!] }, ...frames],
+    };
+  };
+  const check = async (production: Production) => {
+    await settle();
+    const stage = new FakeStage();
+    return (await checkFrame({ production, stage, startWorker: workers().start, frame: F1 })).items;
+  };
+  const places = ['onScreen', 'position', 'facing', 'order'];
+
+  it('says nothing about where the models the import drew are', async () => {
+    const items = await check(world());
+    expect(items.filter((i) => places.includes(i.kind))).toEqual([]);
+    expect(items.length).toBeGreaterThan(0);
+  });
+
+  it('checks one the learner has moved, and still says nothing about the rest', async () => {
+    const items = await check(world({ x: 0.1 }));
+    const about = items.filter((i) => places.includes(i.kind));
+    expect(about.some((i) => i.kind === 'position' && i.outcome === 'flag')).toBe(true);
+    expect(new Set(about.map((i) => i.sketch))).toEqual(new Set(['k1']));
   });
 });
