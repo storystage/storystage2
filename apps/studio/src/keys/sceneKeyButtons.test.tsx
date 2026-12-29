@@ -29,16 +29,23 @@ const press = (button: string, words?: string) =>
 
 const example = exampleProduction();
 const scene = example.manifest.runningOrder[0]!.scene;
-function film(...listeners: ListenerDecl[]): Production {
+const second = example.manifest.runningOrder[1]!.scene;
+const film = (...listeners: ListenerDecl[]) => twoScenes(listeners, []);
+function twoScenes(first: ListenerDecl[], next: ListenerDecl[]): Production {
   const p = withFilmKind(example, 'interactive');
-  const method = p.scenes.find((s) => s.id === scene)!.method;
+  const methodOf = (its: string) => p.scenes.find((s) => s.id === its)!.method;
+  const has = new Map([
+    [methodOf(scene), first],
+    [methodOf(second), next],
+  ]);
   return {
     ...p,
     program: {
       ...p.program,
-      types: p.program.types.map((t) =>
-        t.methods.some((m) => m.id === method) ? { ...t, listeners } : { ...t, listeners: [] },
-      ),
+      types: p.program.types.map((t) => ({
+        ...t,
+        listeners: t.methods.flatMap((m) => has.get(m.id) ?? []),
+      })),
     },
   };
 }
@@ -52,8 +59,10 @@ function Player({
   p,
   playing = true,
   away = false,
+  at = scene,
 }: {
   p: Production;
+  at?: typeof scene;
   playing?: boolean;
   away?: boolean;
 }) {
@@ -66,7 +75,7 @@ function Player({
       <SceneKeyButtons
         host={host}
         production={p}
-        scene={scene}
+        scene={at}
         playing={playing}
         away={away}
         onControl={heard}
@@ -139,6 +148,46 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     expect(sent.slice(2)).toEqual(['steer 0 0', 'buttonRelease 1']);
     fireEvent.keyDown(picture(), { key: 'w' });
     expect(sent).toHaveLength(4);
+  });
+
+  it('carries a push on into the next scene that has a joystick, and only there', async () => {
+    // A push is sent at most 10 times a second.
+    const apart = async () => {
+      await act(() => new Promise((done) => setTimeout(done, 120)));
+      sent.length = 0;
+    };
+    const p = twoScenes(all, [on('steerWithJoystick')]);
+    const { rerender, container } = render(<Player p={p} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show buttons' }));
+    const stick = () => container.querySelector('.ss-joystick')!;
+    fireEvent.pointerDown(stick(), { button: 0, pointerId: 7, clientX: 0, clientY: -90 });
+    fireEvent.keyDown(picture(), { key: '1' });
+    expect(sent).toEqual(['steer 0 1', 'button 1']);
+    // The finger stays where it is, so nothing more would come from it. A button is let go.
+    rerender(<Player p={p} at={second} />);
+    expect(sent.slice(2)).toEqual(['buttonRelease 1']);
+    fireEvent.pointerUp(stick(), { pointerId: 7 });
+    expect(sent.slice(3)).toEqual(['steer 0 0']);
+    // From the keyboard too, and let go there.
+    await apart();
+    fireEvent.keyDown(picture(), { key: 'w' });
+    rerender(<Player p={p} at={scene} />);
+    fireEvent.keyUp(picture(), { key: 'w' });
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0']);
+
+    const none = twoScenes(all, []);
+    await apart();
+    rerender(<Player p={none} />);
+    fireEvent.pointerDown(stick(), { button: 0, pointerId: 8, clientX: 0, clientY: -90 });
+    rerender(<Player p={none} at={second} />);
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0']);
+    await apart();
+    rerender(<Player p={none} />);
+    fireEvent.keyDown(picture(), { key: 'w' });
+    rerender(<Player p={none} at={second} />);
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0']);
+    rerender(<Player p={none} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Hide buttons' }));
   });
 
   it('leaves an event its own key, and does nothing for a control the scene hasn’t', () => {

@@ -123,7 +123,7 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
     film.steer.letGo();
     film.press.letGo();
   }, [film]);
-  // Nothing stays down as the film stops, a question comes or the scene changes.
+  // Nothing stays down as the film stops or a question comes.
   useEffect(() => {
     if (!active) return;
     window.addEventListener('blur', letGo);
@@ -131,7 +131,16 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       window.removeEventListener('blur', letGo);
       letGo();
     };
-  }, [active, scene, letGo]);
+  }, [active, letGo]);
+  // A push goes on into the next scene, as nothing more comes from a finger that's kept still. A
+  // scene with no joystick lets it go, and so do keys that mean something else there.
+  useEffect(() => {
+    const { controls: its } = now.current;
+    if (!its?.joystick) return letGo();
+    for (const key of film.typed) if (!its.steer.has(key)) film.typed.delete(key);
+    film.steer.push('keyboard', pushOf(new Set([...film.typed].flatMap((k) => its.steer.get(k)!))));
+    film.press.letGo();
+  }, [scene, film, letGo]);
 
   /** While a button's own press is on its way, so it isn't taken for a keyboard's. */
   const sending = useRef(false);

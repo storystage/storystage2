@@ -285,7 +285,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
 - **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
 
-### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1, S3 and S6 agree, S2 still to answer)
+### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1, S2, S3 and S6 agree)
 
 **Two new events.** A scene has a joystick, or a button, because an event in it uses one. Nothing else turns them on.
 
@@ -301,7 +301,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **`moveWithArrowKeys` stays as it is, a fixed step for each press.** People still slide with it.
 - **Both are the viewer's own events** (`VIEWER_EVENTS`): a linear film refuses them, and what may be saved (section 3) counts them as the viewer's doing.
 - **`heldKeyPolicy` starts as `fireOnceOnPress`** for a button, not `fireMultiple`, so holding Jump jumps once. A maker can change it.
-- **One joystick in a scene.** Two events may steer two things with it, and then both move.
+- **One joystick in a scene.** Two events may steer two things with it, and then both move. If both steer the same thing, the later one in the scene's order counts, with its speed (S2).
 - **No event for "the joystick moved".** It would run many times a second, which decision 0051 kept out for the same reason. A game that needs a direction has "when an arrow key is pressed".
 
 **One program, three ways to play it:**
@@ -321,6 +321,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **"Use arrow buttons instead"** changes the joystick for a cross of four, and "Press again to stop" then works for them: forwards and left can stay on together, to go round a corner. Pressing one again stops that one, and forwards and backwards take each other's place, as left and right do. So nobody has to drag or hold. The choice lasts as long as the others in 5.1.
 - **For a screen reader and a switch, the arrow buttons are the way in:** the joystick itself is a drag, so it's hidden from a screen reader, and "Use arrow buttons instead" is a button beside it.
 - **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
+- **A push goes on into the next scene** if that has a joystick too, from the screen, a keyboard or a gamepad (S2, 29 Dec 2026). So somebody who's walking from one scene to the next needn't push again. In a scene without one, it's let go.
 
 **A gamepad:**
 - **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
@@ -332,7 +333,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 **How it reaches the film:**
 - Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'button' | 'buttonRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
 - **`steer` is sent only when it changes,** in steps of a tenth, and at most 10 times a second, as each change adds to what the stage works out for every frame after it (S3). The last one, 0 and 0, is always sent, even when the film is paused, as a key's release is.
-- **The runtime sends the stage one command for each change** (S3's design, if S2 agrees): `{ kind: 'steer', object, forwards, across, speed }`, with no length. It holds until that object's next one, and 0 and 0 stops it at once. The stage works out the curve exactly, so the same pushes at the same times always give the same film.
+- **The runtime sends the stage one command for each change** (S3's design; S2 agrees): `{ kind: 'steer', object, forwards, across, speed }`, with no length. It holds until that object's next one, and 0 and 0 stops it at once. The stage works out the curve exactly, so the same pushes at the same times always give the same film.
 - **An export, a check and a linear film have no viewer,** so nothing is steered and no button is pressed.
 
 **Who does what, once agreed:**
