@@ -33,8 +33,9 @@ jobs:
           $at = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'StoryStage*').InstallLocation.Trim('"')
           "APP=$at\storystage-desktop.exe" | Tee-Object -Append $env:GITHUB_ENV
       - name: Each settings file
-        # Not bash: Git's changes who owns what is made from it.
-        shell: pwsh
+        # Not bash: Git's changes who owns what is made from it. Nor pwsh: the script starts Windows
+        # PowerShell, which can't load its own modules with pwsh's list of where they are.
+        shell: powershell
         run: |
           Set-Location "$env:RUNNER_TEMP\drive"
           $env:OUT = "$env:GITHUB_WORKSPACE\out"
