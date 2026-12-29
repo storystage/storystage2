@@ -177,6 +177,13 @@ describe('RoughCut', () => {
         null,
         `${both}, use the controls under it, or press a key.`,
       ],
+      // Move things and the keys' buttons are controls too, so they aren't named beside a joystick.
+      [['steerWithJoystick', 'letViewerMove'], null, `${drag}, or use the controls under it.`],
+      [
+        ['buttonPress', 'letViewerMove', 'clickOnObject', 'keyPress'],
+        'g',
+        `${all}, or use the controls under it.`,
+      ],
       [['keyPress'], 'g', 'Press a key.'],
       [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
       [['keyPress'], 'space', 'Click the picture first, then press a key.'],
