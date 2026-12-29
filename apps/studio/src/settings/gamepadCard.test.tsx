@@ -83,7 +83,7 @@ describe('the gamepad check', () => {
     frame([pad([0], [0, 0], '')]);
     expect(said()).toBe('Gamepad found.');
     expect(
-      screen.getByText(/so it won’t work in films\. Try its cable or USB receiver\.$/),
+      screen.getByText(/so this gamepad won’t work in films\. .*If not, try another gamepad\.$/),
     ).toBeTruthy();
     expect(list()).toContain('Standard layout: no');
   });

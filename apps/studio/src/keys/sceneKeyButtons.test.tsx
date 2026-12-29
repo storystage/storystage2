@@ -190,6 +190,20 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     await userEvent.click(screen.getByRole('button', { name: 'Hide buttons' }));
   });
 
+  it('keeps a held button down in the next scene that has it, and lets go of one it hasn’t', () => {
+    // Said to be let go, it would run an event there for letting go, though nobody had.
+    const p = twoScenes([press('button1'), press('button2')], [press('button1')]);
+    const { rerender } = render(<Player p={p} />);
+    pads = [pad([0, 0], 1)];
+    tell('gamepadconnected', pads[0]!);
+    fireEvent.keyDown(picture(), { key: '1' });
+    expect(sent).toEqual(['button 2', 'button 1']);
+    rerender(<Player p={p} at={second} />);
+    expect(sent.slice(2)).toEqual(['buttonRelease 2']);
+    fireEvent.keyUp(picture(), { key: '1' });
+    expect(sent.slice(3)).toEqual(['buttonRelease 1']);
+  });
+
   it('leaves an event its own key, and does nothing for a control the scene hasn’t', () => {
     const w = on(
       'keyPress',
@@ -234,14 +248,29 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     expect(screen.queryByText(lost)).toBeNull();
   });
 
-  it('says so of a gamepad that can’t work here, until it goes', () => {
-    render(<Player p={film(...all)} />);
+  it('says so of a gamepad that can’t work here, until it goes', async () => {
+    const p = twoScenes(all, []);
+    const { rerender } = render(<Player p={p} />);
     const other = Object.assign(pad([0, 0], 0), { mapping: '' });
     pads = [other];
     tell('gamepadconnected', other);
-    const wont = 'This gamepad won’t work here. Try its cable or USB receiver.';
+    const wont = /^This gamepad won’t work here\./;
+    const said = () => screen.getByText(wont).textContent;
     expect(screen.getByText(wont).getAttribute('role')).toBe('status');
+    // What it says to use is what's there: the row is hidden at first.
+    expect(said()).toMatch(/Choose Show buttons, and use those instead\.$/);
+    await userEvent.click(screen.getByRole('button', { name: 'Show buttons' }));
+    expect(said()).toMatch(/Use the joystick on the screen instead\.$/);
+    await userEvent.click(screen.getByRole('button', { name: 'Use arrow buttons instead' }));
+    expect(said()).toMatch(/Use the buttons on the screen instead\.$/);
+    await userEvent.click(screen.getByRole('button', { name: 'Use the joystick' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hide buttons' }));
     expect(sent).toEqual([]);
+    // A scene with nothing for a gamepad says nothing of one.
+    rerender(<Player p={p} at={second} />);
+    expect(screen.queryByText(wont)).toBeNull();
+    rerender(<Player p={p} />);
+    expect(screen.queryByText(wont)).toBeTruthy();
     pads = [];
     tell('gamepaddisconnected', other);
     expect(screen.queryByText(wont)).toBeNull();
