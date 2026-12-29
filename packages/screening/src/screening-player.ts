@@ -188,6 +188,8 @@ export class ScreeningPlayer {
   private live: LiveFilm | null = null;
   /** The sounds have been told where the live run is, so they follow it as it goes. */
   private following = false;
+  /** Where the joystick is, for a run that a jump makes: the page says only when it changes. */
+  private push: (ViewerControl & { readonly kind: 'steer' }) | null = null;
   private playback: Playback | null = null;
   /** The film time the current driver's time 0 stands for. */
   private offset: Micros = 0;
@@ -316,6 +318,7 @@ export class ScreeningPlayer {
 
   /** What the viewer does with the joystick and its two buttons (spec 22, section 5.2). */
   control(act: ViewerControl): void {
+    if (act.kind === 'steer') this.push = act;
     this.playback?.control(act);
   }
 
@@ -385,6 +388,8 @@ export class ScreeningPlayer {
       if (this.live) this.captionList = [];
       await playback.start();
       if (t > segment.start) await fastForward(playback, 0, t - segment.start);
+      // From here on, as the way here was the film's own. Paused, it isn't heard.
+      if (this.push) playback.control(this.push);
       // A question there may hold the picture a moment before.
       const at = this.held() ?? t;
       this.clock.setTime(at);
