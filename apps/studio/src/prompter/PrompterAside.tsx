@@ -8,7 +8,12 @@ import type { OpenReportEmail } from '@storystage/host';
 import { PLAN_LIMITS, type FrameId } from '@storystage/production';
 import {
   BUILD_REQUEST,
+  carriedBy,
+  type DeleteQuestion,
   FRESH_CONVERSATION,
+  holdsSteps,
+  isDecision,
+  nextPart,
   type PanelEntry,
   type PanelState,
   type PrompterMode,
@@ -17,6 +22,7 @@ import {
 import {
   AiBadge,
   Button,
+  Dialog,
   Icon,
   NeutralNote,
   PlanSteps,
@@ -77,7 +83,14 @@ export interface PrompterAsideProps {
  */
 export function choicesAt(panel: PrompterPanel<StudioSource>, at: number): StepChoices {
   const read = new Map<string, ReturnType<PrompterPanel<StudioSource>['stepBlocks']>>();
+  const asked = new Map<string, ReturnType<PrompterPanel<StudioSource>['stepQuestions']>>();
   return {
+    questionActors: panel.questionActors(at),
+    questions: (actor) => {
+      if (!asked.has(actor)) asked.set(actor, panel.stepQuestions(actor, at));
+      return asked.get(actor)!;
+    },
+    names: panel.stepNames(at),
     actors: panel.stepActors(at),
     blocks: (actor) => {
       if (!read.has(actor)) read.set(actor, panel.stepBlocks(actor, at));
@@ -145,7 +158,7 @@ export function oneMove(
  * Where a repeat goes when its row is moved to `to` (`oneMove`'s place for the row alone): its
  * place among the other steps once it and the `holds` steps it carries are lifted out, as the
  * panel's `moveStep` takes it (spec 04 section 6.8). The row dropped among its own held steps
- * goes back where it was.
+ * goes back where it was. An “If” carries the rest of its chain (`carriedBy`, section 6.13).
  */
 export function repeatMove(length: number, from: number, holds: number, to: number): number {
   const group = (i: number) => i >= from && i <= from + holds;
@@ -324,6 +337,10 @@ export function PrompterAside({
   const [editing, setEditing] = useState<number | null>(null);
   // Whether the step being changed was just added: Cancel then takes it out again.
   const [adding, setAdding] = useState(false);
+  /** The step a delete is being asked about, as other steps would go with it. */
+  const [deleting, setDeleting] = useState<(DeleteQuestion & { index: number }) | null>(null);
+  /** Why the last edit was refused, or what else it changed, and in which plan. */
+  const [editNote, setEditNote] = useState<{ plan: string; words: string } | null>(null);
   const [request, setRequest] = useState('');
   // Report this reply: the entry being reported, and the reported ones shown again by Show it.
   const [reporting, setReporting] = useState<number | null>(null);
@@ -440,8 +457,20 @@ export function PrompterAside({
     );
 
   const builds = BUILDS.includes(mode);
+  /**
+   * Whether the step at `i` is an “If”, an “Otherwise” or inside one; with `goesOn`, whether it goes
+   * on with the chain above it, as an “If” starts one of its own.
+   */
+  const inChain = (i: number, goesOn = false) => {
+    const s = plan?.steps[i];
+    const holder = plan?.heldBy[i] ?? null;
+    if (!s) return false;
+    if (holder !== null) return isDecision(plan!.steps[holder]!);
+    return s.kind === 'otherwise' || (s.kind === 'if' && !goesOn);
+  };
   const steps =
     plan?.steps.map((s, i) => {
+      const holder = plan.heldBy[i] ?? null;
       const problem = plan.problems.find((p) => p.step === i + 1)?.message;
       return {
         id: String(i),
@@ -449,18 +478,28 @@ export function PrompterAside({
         ...(problem ? { problem } : {}),
         ...(s.why ? { why: s.why } : {}),
         ...(plan.done[i] === true ? { done: true } : {}),
-        // A repeat and the steps it holds (spec 04 section 6.8).
-        ...(plan.heldBy[i] != null ? { inside: true } : {}),
-        ...(s.kind === 'repeat'
+        // A repeat, an “If” or an “Otherwise”, and the steps it holds (spec 04 6.8 and 6.13).
+        ...(holder !== null ? { inside: true } : {}),
+        ...(holder !== null && isDecision(plan.steps[holder]!) ? { insideStep: holder + 1 } : {}),
+        ...(holdsSteps(s)
           ? { holding: plan.heldBy.flatMap((h, j) => (h === i ? [j + 1] : [])) }
+          : {}),
+        ...(inChain(i)
+          ? { chain: inChain(i + 1, true) ? ('part' as const) : ('end' as const) }
           : {}),
       };
     }) ?? [];
   /** Says what an edit did: `said` if it was made, and the panel's own words either way. */
   const announce = (edit: { ok: boolean; words?: string }, said: string) => {
-    const all = [edit.ok ? said : null, edit.words ?? null].filter(Boolean).join(' ');
+    // "Step 6 deleted. The step inside it will always happen." says it all by itself.
+    const whole = edit.words?.startsWith(said) ?? false;
+    const all = [edit.ok && !whole ? said : null, edit.words ?? null].filter(Boolean).join(' ');
     if (all) onAnnounce(all);
+    // Why an edit was refused, or what else it changed, for everyone to read, not only to hear.
+    setEditNote(plan && edit.words ? { plan: plan.plan, words: edit.words } : null);
   };
+  const remove = (index: number) =>
+    announce(panel.deleteStep(index), words.t('prompter.stepDeleted', { n: index + 1 }));
   const built = plan?.done.filter(Boolean).length ?? 0;
   const showPlan = plan !== null && (phase === 'planned' || phase === 'working');
 
@@ -561,12 +600,11 @@ export function PrompterAside({
                   ? { from: dragged, to: next.findIndex((s) => s.id === moved[0]) }
                   : oneMove(steps, next);
                 if (!move) return;
-                // A repeat carries the steps it holds (spec 04 section 6.8).
+                // A repeat carries the steps it holds, and an “If” its whole chain (6.8, 6.13).
                 const moving = plan.steps[move.from];
+                const carried = carriedBy(plan.steps, move.from);
                 const to =
-                  moving?.kind === 'repeat'
-                    ? repeatMove(steps.length, move.from, moving.holds, move.to)
-                    : move.to;
+                  carried > 0 ? repeatMove(steps.length, move.from, carried, move.to) : move.to;
                 if (!moving) return;
                 const edit = panel.moveStep(move.from, to);
                 // Where it landed: one place sooner when its repeat went with the move (S7, #629).
@@ -577,10 +615,10 @@ export function PrompterAside({
                 );
               }}
               onDelete={(id) => {
-                announce(
-                  panel.deleteStep(Number(id)),
-                  words.t('prompter.stepDeleted', { n: Number(id) + 1 }),
-                );
+                // Asked first when other steps would go too: nothing here brings one back (6.13).
+                const question = panel.askBeforeDelete(Number(id));
+                if (question) setDeleting({ index: Number(id), ...question });
+                else remove(Number(id));
               }}
               {...(world
                 ? {
@@ -641,6 +679,7 @@ export function PrompterAside({
                       ? 'first'
                       : 'later'
                 }
+                inChain={isDecision(plan.steps[editing]) && nextPart(plan.steps, editing) !== null}
                 following={editing + 2}
                 onClose={() => {
                   // Cancel straight after Add a step leaves the plan as it was (S7, #519).
@@ -661,6 +700,38 @@ export function PrompterAside({
                   setEditing(null);
                 }}
               />
+            )}
+            {editNote?.plan === plan.plan && (
+              // Not a live region: the studio's own has just said it.
+              <p className="pm-note" data-edit>
+                {editNote.words}
+              </p>
+            )}
+            {deleting && (
+              <Dialog
+                isOpen
+                onOpenChange={(open) => !open && setDeleting(null)}
+                title={deleting.title}
+                icon="delete"
+                width={480}
+              >
+                <p>{deleting.words}</p>
+                <div className="st-actions">
+                  <Button
+                    variant="stop"
+                    icon="delete"
+                    onPress={() => {
+                      setDeleting(null);
+                      remove(deleting.index);
+                    }}
+                  >
+                    {words.t('prompter.delete')}
+                  </Button>
+                  <Button variant="secondary" onPress={() => setDeleting(null)}>
+                    {words.t('prompter.keep')}
+                  </Button>
+                </div>
+              </Dialog>
             )}
             {plan.problems.length > 0 && <p className="pm-note">{words.t('prompter.fixSteps')}</p>}
             {phase === 'planned' &&
