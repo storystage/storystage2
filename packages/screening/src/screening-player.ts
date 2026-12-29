@@ -236,6 +236,8 @@ export class ScreeningPlayer {
   private disposed = false;
   /** The film is where a play of the viewer's own starts, and hasn't been played from there. */
   private atStart = false;
+  /** The move under way, if any: the last one asked for, and whether it's to the film's start. */
+  private moving: { readonly toStart: boolean } | null = null;
   /** This play is the viewer's own (`ScreeningPlayerOptions.own`). */
   private isOwn = false;
   /** Something went wrong in this play, so its end isn't the film's. */
@@ -324,6 +326,9 @@ export class ScreeningPlayer {
 
   /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
   playsFromStart(from?: Micros): boolean {
+    // Play waits for a move under way, so it's from where that goes: the first scene may still be
+    // starting when Play is pressed.
+    if (from === undefined && this.moving) return this.moving.toStart;
     const to = this.jumpFor(from);
     return to === null ? this.atStart : to <= 0;
   }
@@ -410,6 +415,16 @@ export class ScreeningPlayer {
 
   /** `fresh`: a play of the viewer's own starts there, so its chances are new. */
   private async move(to: Micros | PlaceToPlay, fresh: boolean): Promise<void> {
+    const moving = { toStart: fresh && !this.state.playing };
+    this.moving = moving;
+    try {
+      await this.moveTo(to, fresh);
+    } finally {
+      if (this.moving === moving) this.moving = null;
+    }
+  }
+
+  private async moveTo(to: Micros | PlaceToPlay, fresh: boolean): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
     this.atStart = false;

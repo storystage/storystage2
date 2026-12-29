@@ -1244,6 +1244,22 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
     expect(player.playsFromStart()).toBe(true);
   });
 
+  it('knows it before the film has finished moving there', async () => {
+    const { player, timeline } = await start();
+    // As when Play is pressed while the first scene is still starting, on a slow computer.
+    const toStart = player.seek(0);
+    expect(player.playsFromStart()).toBe(true);
+    await toStart;
+    const onwards = player.seek(timeline.scenes[1]!.start);
+    expect(player.playsFromStart()).toBe(false);
+    await onwards;
+    // The last move asked for is the one that counts.
+    const moves = [player.seek(0), player.seek(timeline.scenes[1]!.start)];
+    await moves[0];
+    expect(player.playsFromStart()).toBe(false);
+    await moves[1];
+  });
+
   it('isn’t at the film’s end when a scene fails', async () => {
     const { player, said, on, whole: length } = await start(film(true));
     await player.play();
