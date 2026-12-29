@@ -317,6 +317,19 @@
   font-size: calc(14px * var(--ss-text-size, 1));
   color: var(--ss-muted);
 }
+.al-line {
+  display: contents;
+}
+.al-wait {
+  margin-top: 6px;
+}
+.al-waited {
+  margin-top: 6px;
+  font-size: calc(15px * var(--ss-text-size, 1));
+}
+.al-waited:focus {
+  outline: none;
+}
 .al-came {
   margin: 0;
   padding-left: 22px;
