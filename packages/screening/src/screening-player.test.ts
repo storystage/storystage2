@@ -573,6 +573,40 @@ describe('ScreeningPlayer’s music and sounds', () => {
     expect(calls.at(-1)).toEqual(['play', 0, 1]);
   });
 
+  it('reads the scenes in the order they played, past one a "go to scene" jumps over (S2)', async () => {
+    await settle();
+    const h = heard();
+    const p = exampleProduction();
+    const { method } = p.scenes.find((s) => s.id === 's1')!;
+    const jump: Statement = {
+      id: nodeId('jumptothird'),
+      kind: 'call',
+      target: { id: nodeId('jumpofscene'), kind: 'this' },
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: { id: nodeId('thethird'), kind: 'text', value: 's3' } },
+      details: {},
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => (m.id === method ? { ...m, body: [...m.body, jump] } : m)),
+    }));
+    const film = { ...p, program: { ...p.program, types } };
+    const { player } = setup(film, { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's3']);
+    const from = timeline.scenes[1]!.start + 500_000;
+    await player.play(micros(from / 1_000_000));
+    expect(h.take()[0]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    player.pause();
+    h.take();
+    // The same after a jump along the bar while it plays.
+    await player.play(micros(0));
+    h.take();
+    const seeking = player.seek(micros(from / 1_000_000));
+    expect(h.calls[1]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    await seeking;
+  });
+
   it('goes quiet on Pause, and on Play goes on from there, sounds and all', async () => {
     await settle();
     const h = heard();

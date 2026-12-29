@@ -539,7 +539,13 @@ export class ScreeningPlayer {
 
   /** Reads the music and sounds heard soon after film time `t`, and more if there's room. */
   private async readSounds(t: Micros): Promise<void> {
-    const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
+    const { timeline } = this.state;
+    if (!timeline) return;
+    // The scenes as they played, which "go to scene" can take out of their order. Where one waits
+    // for the viewer, any may come next.
+    const order = timeline.scenes.some((s) => s.waits)
+      ? this.options.production.manifest.runningOrder.map((r) => r.scene)
+      : timeline.scenes.map((s) => s.scene);
     // A file that won't read is silent, and the film plays on.
     await this.sounds?.made?.prepare(order, t / MICROS).catch(() => undefined);
   }
