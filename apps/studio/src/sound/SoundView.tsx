@@ -1,22 +1,25 @@
 /**
  * The Sound view (`07-ux.md` section 7.7; decision 0076, workplan 7.17), behind the Code | Sound
- * switch: the tracks' **Volumes**, for the whole film; the scene's **music** on its timeline
- * (`Music.tsx`); and **Sounds in this film**, the learner's imported sounds, each with the length
+ * switch: the tracks' **Volumes**, for the whole film; the scene's **music** and **background
+ * sounds** on its timeline (`Music.tsx`); and **Sounds in this film**, the learner's imported sounds, each with the length
  * it plays, its licence, Play, Where it came from… and Remove…, and Import a sound…, which opens the
  * trim dialog.
  */
 import type { NodeId } from '@storystage/ast';
 import type { LicenceAnswers } from '@storystage/backstage';
 import {
+  cuesOf,
   importSound,
   licensedSound,
   SOUND_ACCEPT,
   SOUND_LIMITS,
+  SOUND_LINES,
   withoutSound,
   withSound,
   withSoundLicence,
   type SceneId,
   type SoundClip,
+  type SoundLine,
 } from '@storystage/production';
 import { soundUses } from '@storystage/story-api/editing';
 import { Button, Dialog } from '@storystage/ui';
@@ -72,6 +75,12 @@ interface Trimming {
   readonly peaks: Float32Array | null;
 }
 
+/** The scenes, by number, whose cues on a line go with a sound: asked before it's removed. */
+interface Asking {
+  readonly clip: SoundClip;
+  readonly from: readonly { readonly line: SoundLine; readonly scenes: readonly number[] }[];
+}
+
 /** Why a sound can't be removed yet, beside its row. */
 interface Held {
   readonly id: string;
@@ -103,10 +112,10 @@ export function SoundView({
   const [trimming, setTrimming] = useState<Trimming | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
-  const [asking, setAsking] = useState<{ clip: SoundClip; scenes: number[] } | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const [licensing, setLicensing] = useState<SoundClip | null>(null);
-  // Where a sound imported from Add music… starts, in the step that adds it.
-  const placeAt = useRef<number | null>(null);
+  // Where a sound imported from Add music… or Add background sound… goes, in the step that adds it.
+  const placeAt = useRef<{ line: SoundLine; start: number } | null>(null);
   // The production as the last change left it, for a pick read after the learner moved on.
   const latest = useRef(p);
   useEffect(() => {
@@ -160,9 +169,9 @@ export function SoundView({
     const at = placeAt.current;
     placeAt.current = null;
     // From Add music…, the sound is placed at the playhead in the same step.
-    const placed = at !== null ? addCue(withClip, scene, clip, at) : null;
-    if (placed?.ok) {
-      const label = words.t('sound.step.addMusic', { name: clip.label });
+    const placed = at && addCue(withClip, scene, clip, at.start, at.line);
+    if (at && placed?.ok) {
+      const label = words.t(`sound.step.add.${at.line}`, { name: clip.label });
       studio.commit(label, placed.production);
       onAnnounce(label);
     } else {
@@ -172,8 +181,8 @@ export function SoundView({
     setTrimming(null);
   };
 
-  const importFile = (start: number | null) => {
-    placeAt.current = start;
+  const importFile = (place: { line: SoundLine; start: number } | null) => {
+    placeAt.current = place;
     input.current?.click();
   };
 
@@ -209,10 +218,13 @@ export function SoundView({
       return;
     }
     setHeld(null);
-    const scenes = p.scenes
-      .filter((s) => s.music?.some((cue) => cue.sound === clip.id))
-      .map((s) => sceneNumber(p, s.id));
-    if (scenes.length > 0) setAsking({ clip, scenes });
+    const from = SOUND_LINES.map((line) => ({
+      line,
+      scenes: p.scenes
+        .filter((s) => cuesOf(s, line).some((cue) => cue.sound === clip.id))
+        .map((s) => sceneNumber(p, s.id)),
+    })).filter((x) => x.scenes.length > 0);
+    if (from.length > 0) setAsking({ clip, from });
     else remove(clip);
   };
 
@@ -244,7 +256,7 @@ export function SoundView({
         onGoToScene={onGoToScene}
         onGoToBlock={(node) => onGoToBlock(scene, node)}
         timing={timing ?? null}
-        onImport={(start) => importFile(start)}
+        onImport={(line, start) => importFile({ line, start })}
         rehearse={rehearse}
         shelf={shelf}
       />
@@ -399,13 +411,15 @@ export function SoundView({
             if (!isOpen) setAsking(null);
           }}
         >
-          <p>
-            {words.plural('sound.removeAsk.music', asking.scenes.length, {
-              scenes: new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(
-                asking.scenes.map(String),
-              ),
-            })}
-          </p>
+          {asking.from.map(({ line, scenes }) => (
+            <p key={line}>
+              {words.plural(`sound.removeAsk.${line}`, scenes.length, {
+                scenes: new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(
+                  scenes.map(String),
+                ),
+              })}
+            </p>
+          ))}
           <div className="sd-actions">
             <Button variant="primary" icon="delete" onPress={() => remove(asking.clip)}>
               {words.t('sound.removeAsk.remove')}

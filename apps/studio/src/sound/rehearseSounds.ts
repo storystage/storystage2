@@ -7,6 +7,7 @@
 import type { NodeId } from '@storystage/ast';
 import {
   sceneAsks,
+  waitsForViewer,
   type Production,
   type SceneId,
   type SoundClip,
@@ -75,9 +76,12 @@ export function onlyVolumesChanged(a: Production, b: Production): boolean {
   return same(a, b, 'manifest') && same(a.manifest, b.manifest, 'mix');
 }
 
+/** What a scene holds for its sound (`soundOfScene`). */
+const HEARD = ['music', 'musicStop', 'background', 'backgroundStop'] as const;
+
 /**
- * Only scenes' music or the film's sounds are different, so Rehearse stops saying the music
- * changed, not the code.
+ * Only scenes' music, background sounds and stops or the film's sounds are different, so Rehearse
+ * stops saying the music changed, not the code.
  */
 export function onlyMusicChanged(a: Production, b: Production): boolean {
   return (
@@ -85,7 +89,7 @@ export function onlyMusicChanged(a: Production, b: Production): boolean {
     a.scenes.length === b.scenes.length &&
     a.scenes.every((s, i) => s.setup === b.scenes[i]!.setup) &&
     // A clip trimmed, renamed or swapped plays differently too: a cue's or a block's (S3).
-    (a.scenes.some((s, i) => s.music !== b.scenes[i]!.music) ||
+    (a.scenes.some((s, i) => HEARD.some((k) => s[k] !== b.scenes[i]![k])) ||
       a.manifest.sounds !== b.manifest.sounds)
   );
 }
@@ -97,12 +101,14 @@ export function lengthsOf(p: Production, timings: RunTimings) {
     lengthOf: (scene: SceneId): number =>
       timingOf(timings, p, scene)?.timing.length ?? sceneSeconds(p, scene),
     /**
-     * A run of the code as it is now: a cue fades out by then. `null` for none, or where the next
-     * run's answers may make it another length.
+     * A run of the code as it is now: a cue fades out by then. `null` for none, and for a scene
+     * that waits for the viewer or asks something, as its last run says nothing about this one's.
      */
     runLength: (scene: SceneId): number | null => {
       const kept = timingOf(timings, p, scene);
-      return kept && !kept.changed && !sceneAsks(p, scene) ? kept.timing.length : null;
+      if (!kept || kept.changed) return null;
+      if (waitsForViewer(p.program, p, scene) || sceneAsks(p, scene)) return null;
+      return kept.timing.length;
     },
   };
 }
