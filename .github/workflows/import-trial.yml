@@ -1,0 +1,81 @@
+# Trial only: never merged. Do the released apps import models? (S1's question, 28 Dec 2026)
+name: Import trial 3
+on:
+  push:
+    branches: [s8/import-trial-3]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows-public:
+    name: The public 0.1.2 on Windows
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Install the public 0.1.2
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.2 -R $env:GITHUB_REPOSITORY -p '*setup.exe' -D dl
+          $exe = (Get-ChildItem dl/*.exe).FullName
+          if ((Get-FileHash $exe).Hash -ne 'E1A79E67EEB27C2B61A5863408EB7A7BD7554CBD01EFAED1801BD70D788B5EE1') { throw 'Not the public file.' }
+          Start-Process $exe -ArgumentList '/S' -Wait
+          $app = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter storystage-desktop.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$app) { throw 'Not installed.' }
+          foreach ($hive in 'HKLM:', 'HKCU:') {
+            $key = "$hive\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $key -Force | Out-Null
+            Set-ItemProperty $key 'storystage-desktop.exe' '--remote-debugging-port=9223'
+          }
+          "STORYSTAGE_APP=$($app.FullName)" >> $env:GITHUB_ENV
+          "OUT=$env:GITHUB_WORKSPACE\out" >> $env:GITHUB_ENV
+      - run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts moving.app.ts --retries=0 --reporter=list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-windows-public-moving
+          path: out
+          retention-days: 7
+  windows-code:
+    name: The mend, on Windows
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - name: Fetch the bundled speech model and check its pin (spec 05, 5.2)
+        run: node apps/desktop/scripts/fetch-models.mjs
+      - name: Fetch the shipped Backstage and check it against its lock (decision 0062)
+        run: pnpm -w run backstage:fetch
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-cache
+          key: speech-kokoro-${{ hashFiles('packages/speech/scripts/fetch-kokoro-assets.mjs') }}
+      - name: Fetch speak line's engine and check each file (decision 0068)
+        run: pnpm -w run speech:fetch
+      - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
+        run: node apps/desktop/scripts/fetch-whisper.mjs
+      # With the leak scan's test endpoint, so the Prompter talks to tools/fake-claude.
+      - name: Build the test app
+        working-directory: apps/desktop
+        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
+      - run: |
+          export STORYSTAGE_APP="$(cygpath -w "$PWD/apps/desktop/src-tauri/target/debug/storystage-desktop.exe")" OUT="$(cygpath -w "$PWD/out")"
+          pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts moving.app.ts --retries=0 --reporter=list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-windows-moving
+          path: out
+          retention-days: 7
