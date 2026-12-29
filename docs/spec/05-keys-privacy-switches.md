@@ -279,9 +279,9 @@ The policy in force reaches the studio through the host interface as one object,
 - `diagnostic` is the line from 3.5, or `null`. It holds no file contents, because the webview shows it.
 - `dailyCap` is `null` when there is no limit.
 
-### 3.9 What people are told (S1 agreed to the card, 29 Dec 2026; the details are S8’s; not built)
+### 3.9 What people are told (S1 agreed to the card, 29 Dec 2026; the details are S8’s; built by S5, 29 Dec)
 
-Until this is built, only the report in **Report a problem** says that a school's settings aren't in force. The studio reads what it needs from `PolicyInForce` as it is.
+The studio reads what it needs from `PolicyInForce` as it is (`settingsFrom.ts`).
 
 **A card in Settings** shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
 
@@ -303,6 +303,11 @@ After all three: "Your films are fine. A teacher or the IT team can put this rig
 - "You can’t import models on this device. Settings says why. Models already in the class stay."
 - "Updates are off on this device. Settings says why."
 - The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more."
+- The code editor's menu, when it's locked by a file that isn't the school's: "Set to Blocks on this device. Settings says why." (S5's words, and D agreed; or Tiles, or Text.)
+
+**The report in Report a problem** calls the list "Settings in use", not "The school set", for a file that isn't the school's.
+
+**Known, and left for this release (S1 and S8, 29 Dec):** the Prompter reads the settings again before each request. If a file that no administrator made turns it off while StoryStage is open, the Prompter's panel, and the message when somebody adds a key, name the school until StoryStage is opened again. Only the wording is wrong.
 
 Talk to type has no line today where it's off: its card in Settings and the mics just aren't there. The card above names it.
 
