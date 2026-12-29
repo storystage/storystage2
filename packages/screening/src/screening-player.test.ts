@@ -200,6 +200,25 @@ describe('ScreeningPlayer', () => {
     expect(said).toEqual(['3']);
   });
 
+  // S2's find: two moves waiting for a third both began as it ended, and the first could end last.
+  it.each(
+    [
+      [0.5, 3, 0],
+      [0, 3, 0.2],
+      [3, 0, 3],
+      [0.5, 3, 1],
+      [0, 3.2, 0, 3, 0],
+      [1, 2, 3, 0],
+    ].map((order) => [order]),
+  )('ends at the last of moves made together: %j', async (order) => {
+    const { player } = setup();
+    await player.prepare();
+    await Promise.all(order.map((t) => player.seek(micros(t))));
+    await settle();
+    expect(player.state.time).toBe(micros(order.at(-1)!));
+    expect(player.playsFromStart()).toBe(order.at(-1) === 0);
+  });
+
   it('stops at the end of the film', async () => {
     await settle();
     const { player, after } = setup();

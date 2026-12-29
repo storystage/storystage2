@@ -238,6 +238,8 @@ export class ScreeningPlayer {
   private atStart = false;
   /** The move under way, if any: the last one asked for, and when it's made. */
   private moving: { readonly fresh: boolean; readonly made: Promise<void> } | null = null;
+  /** Counts the moves asked for, so that an earlier one gives way. */
+  private turn = 0;
   /** This play is the viewer's own (`ScreeningPlayerOptions.own`). */
   private isOwn = false;
   /** Something went wrong in this play, so its end isn't the film's. */
@@ -436,7 +438,11 @@ export class ScreeningPlayer {
       this.sounds?.made?.end();
       this.sounds?.speech?.stop();
     }
-    await this.busy;
+    // One at a time, and only the last one asked for: any other waits for that and does nothing.
+    const turn = ++this.turn;
+    while (this.busy) await this.busy;
+    if (turn !== this.turn) return this.moving?.made;
+    if (this.disposed) return;
     const all = segments(this.options.production, timeline);
     const place = typeof to === 'number' ? null : to;
     const from = place ? this.placeOf(all, place.scene) : sceneAt(all, to as Micros);
