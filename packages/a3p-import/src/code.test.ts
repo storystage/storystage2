@@ -1,4 +1,4 @@
-import { validateProgram, type Statement } from '@storystage/ast';
+import { validateProgram, type Call, type FieldRef, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
 import { isMarkerField, withMarkerFields, type Scene } from '@storystage/production';
 import { backstageId } from '@storystage/story-api';
@@ -221,6 +221,90 @@ describe('an object whose Backstage model faces another way', () => {
     // Which way the poster faces makes no difference to these.
     expect(reported([does(cat, thing('turnToFace', [on(poster)]))])).toEqual([]);
     expect(reported([does(cat, thing('moveTo', [on(poster)]))])).toEqual([]);
+  });
+});
+
+describe('Alice’s place, which also turns the thing (spec 19, section 5.1)', () => {
+  const beside = (
+    to: AliceNode,
+    keyed: Parameters<typeof invoke>[3] = [],
+    name = 'place',
+    first = [constant('SpatialRelation', 'IN_FRONT_OF')],
+  ) => invoke(on(cat), javaMethod('SMovableTurnable', name), [...first, to], keyed);
+  const head = (of: AliceNode) =>
+    invoke(of, javaMethod('SBiped', 'getJoint'), [constant('BipedResource', 'HEAD')]);
+  const named = (s: unknown) => (s as { callee: { name: string } }).callee.name;
+  const JOINT = /Alice goes by the joint’s own direction/;
+
+  it('lines it up as it places it, for as long and in the same style', () => {
+    const { built, body } = build([
+      statement(
+        beside(on(camera), [
+          ['Place', 'duration', num(2)],
+          ['Place', 'alongAxisOffset', num(0.5)],
+        ]),
+      ),
+    ]);
+    expect(body).toMatchObject([
+      {
+        kind: 'doTogether',
+        body: [
+          {
+            callee: { name: 'orientTo' },
+            args: { target: { kind: 'fieldRef' } },
+            details: { duration: { value: 2 } },
+          },
+          {
+            callee: { name: 'place' },
+            details: { duration: { value: 2 }, alongAxisOffset: { value: 0.5 } },
+          },
+        ],
+      },
+    ]);
+    const [turn, place] = (body[0] as Extract<Statement, { kind: 'doTogether' }>).body as Call[];
+    expect(Object.keys(turn!.details)).toEqual(['duration']);
+    // The same two things, and no node is in the program twice.
+    const field = (c: Call) => [c.target, c.args['target']].map((e) => (e as FieldRef).field);
+    expect(field(turn!)).toEqual(field(place!));
+    const ids = JSON.stringify(built.program).match(/"id":"[^"]+"/g)!;
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(built.gaps).toEqual([]);
+  });
+
+  it('stays switched off if it was', () => {
+    const { body } = build([
+      n('ExpressionStatement', { expression: beside(on(camera)), isEnabled: false }),
+    ]);
+    expect(body).toMatchObject([{ kind: 'doTogether', enabled: false }]);
+  });
+
+  it('says to check it beside a joint, and the same for lining up with one', () => {
+    const { built, body } = build([statement(beside(head(on(cat))))]);
+    expect(body).toMatchObject([{ kind: 'doTogether' }]);
+    expect(built.gaps).toMatchObject([{ kind: 'block', what: 'cat place', why: JOINT }]);
+    for (const name of ['moveAndOrientTo', 'moveTo']) {
+      const { built: other, body: one } = build([statement(beside(head(on(cat)), [], name, []))]);
+      expect(named(one[0])).toBe(name);
+      expect(other.gaps.length).toBe(name === 'moveTo' ? 0 : 1);
+    }
+  });
+
+  it('comes across alone, and says so, when what it’s beside is asked for each time', () => {
+    const pick = method('pick', [n('ReturnStatement', { expression: on(cat), isEnabled: true })], {
+      returns: javaType('SBiped'),
+    });
+    const { built, body } = build([statement(beside(invoke(self(), pick)))], { methods: [pick] });
+    expect(named(body[0])).toBe('place');
+    expect(built.gaps).toMatchObject([{ what: 'cat place', why: /add “line up with”/ }]);
+  });
+
+  it('says it for a joint in a variable too', () => {
+    const held = n('UserLocal', { name: 'h', valueType: javaType('SJoint'), isFinal: false });
+    const { built } = build([
+      n('LocalDeclarationStatement', { local: held, initializer: head(on(cat)), isEnabled: true }),
+      statement(beside(n('LocalAccess', { local: held }))),
+    ]);
+    expect(built.gaps).toMatchObject([{ why: JOINT }]);
   });
 });
 
