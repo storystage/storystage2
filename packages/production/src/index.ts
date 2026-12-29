@@ -31,3 +31,4 @@ export * from './playback.ts';
 export * from './saving.ts';
 export * from './collect.ts';
 export * from './player.ts';
+export * from './starting-story.ts';

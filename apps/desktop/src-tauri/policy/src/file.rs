@@ -232,7 +232,7 @@ mod tests {
         assert!(notepad.exists());
         assert!(!owned_by_administrators(notepad));
 
-        // This is the fix the diagnostic gives, and the runner is an administrator.
+        // The runner is an administrator, so it can give its file to them.
         let file = TempFile::with(b"# a policy\n");
         let status = process::Command::new("takeown")
             .args(["/a", "/f"])

@@ -133,6 +133,29 @@ test('a note AI made has a pencil once it’s changed, on the same block, and un
   await expect(note.path).toHaveAttribute('aria-roledescription', MADE);
 });
 
+test('Learn’s tip says what the mark is, the first time one is seen', async ({ page }) => {
+  // A browser that a script drives starts with tips off.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('storystage.tips.device'))
+      localStorage.setItem('storystage.tips.device', JSON.stringify({ show: true }));
+  });
+  await openFilm(page, film(), 'Blocks');
+  await inView(page);
+  const tip = page.getByRole('region', { name: 'Tip · AI' });
+  // Another control's tip can be first (Blocks' own): it goes, then this one shows.
+  await expect(async () => {
+    if (!(await tip.isVisible())) await page.keyboard.press('Escape');
+    await expect(tip).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
+  await expect(tip).toContainText('A pencil means it’s been changed since.');
+  const badge = (await page.locator('.pr-workspace .ss-ai-saved').first().boundingBox())!;
+  const box = (await tip.boundingBox())!;
+  expect(box.x).toBeLessThan(badge.x + badge.width + 40);
+  await tip.getByRole('button', { name: 'Got it' }).click();
+  await page.waitForTimeout(2500);
+  await expect(tip).toHaveCount(0);
+});
+
 test('a value chosen on a block AI made gives it the pencil, and a copy keeps the mark', async ({
   page,
 }) => {
