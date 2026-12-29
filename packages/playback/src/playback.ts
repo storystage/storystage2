@@ -199,6 +199,8 @@ type FadingIn =
 
 function fadeInOf({ transition, commands }: PlayerAction & { kind: 'load' }): FadingIn | null {
   if (transition?.kind === 'crossfade') return { kind: 'crossfade', until: transition.duration };
+  // `transition()` numbers the fade in before the old scene's fade out, so the number after the
+  // last always belongs to a scene the stage has already dropped.
   const last = commands.at(-1);
   return last ? { kind: 'fade', until: last.start + last.duration, seq: last.seq + 1 } : null;
 }
