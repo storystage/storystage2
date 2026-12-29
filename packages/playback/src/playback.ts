@@ -199,6 +199,8 @@ const isPress = (event: StageEvent): boolean =>
   event.kind === 'button' ||
   (event.kind === 'steer' && (event.across !== 0 || event.forwards !== 0));
 
+const NO_PUSH = { kind: 'steer', across: 0, forwards: 0 } as const;
+
 /** What `advance` is waiting for. */
 interface Waiting {
   readonly until: Micros;
@@ -240,6 +242,8 @@ export class Playback {
   private over = false;
   private saidEnded = false;
   private isPaused = false;
+  /** Where the joystick is, for a scene that starts with it pushed: nothing more comes from it. */
+  private push: ViewerControl & { readonly kind: 'steer' } = NO_PUSH;
 
   constructor(options: PlaybackOptions) {
     this.options = options;
@@ -412,16 +416,24 @@ export class Playback {
     });
   }
 
-  /** The joystick or one of its buttons, now. */
+  /**
+   * The joystick or one of its buttons, now. While the next scene loads, nothing hears it, but where
+   * the joystick is then is kept, so letting go is never missed.
+   */
   control(act: ViewerControl): void {
+    if (act.kind === 'steer' && !(this.held() && isPress({ ...act, at: 0 }))) this.push = act;
     this.event({ ...act, at: Math.max(0, this.film - this.sceneStart) });
+  }
+
+  /** The film is paused, or at a question. */
+  private held(): boolean {
+    return this.paused || this.asked?.open === true;
   }
 
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
-    const held = this.paused || this.asked?.open === true;
-    if (held && isPress(event)) return;
+    if (this.held() && isPress(event)) return;
     // The program hears only what something is dropped on, never that it's being moved (spec 23).
     if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
     if (VIEWER_ACTS.includes(event.kind))
@@ -495,7 +507,12 @@ export class Playback {
 
   private handle(message: FromRuntime): void {
     if (this.awaitingLoaded) {
-      if (message.type === 'loaded') this.awaitingLoaded = false;
+      if (message.type === 'loaded') {
+        this.awaitingLoaded = false;
+        // The scene starts with the joystick as it is, as it does with a key that's held.
+        if (isPress({ ...this.push, at: 0 }))
+          this.options.port.post({ type: 'event', event: { ...this.push, at: 0 } });
+      }
       // A load the runtime refused never sends `loaded`.
       else if (message.type === 'error' && message.error.code === 'protocol') this.fail(message);
       return;

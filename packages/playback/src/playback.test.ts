@@ -59,6 +59,15 @@ const say = (words: string | Expression): Statement => ({
   details: {},
 });
 
+const goTo = (scene: string): Statement => ({
+  id: id(),
+  kind: 'call',
+  target: self(),
+  callee: { kind: 'story', name: 'goToScene' },
+  args: { scene: text(scene) },
+  details: {},
+});
+
 /** The example production, with scene 1's code and listeners replaced: interactive if they are. */
 function withSceneOne(
   body: readonly Statement[],
@@ -243,15 +252,9 @@ describe('Rehearse', () => {
   });
 
   it('says what comes next, instead of going on, at a block that goes to another scene', async () => {
-    const goTo: Statement = {
-      id: id(),
-      kind: 'call',
-      target: self(),
-      callee: { kind: 'story', name: 'goToScene' },
-      args: { scene: text('s3') },
-      details: {},
-    };
-    const { events } = await play(withSceneOne([say('off we go'), goTo]), { mode: 'rehearse' });
+    const { events } = await play(withSceneOne([say('off we go'), goTo('s3')]), {
+      mode: 'rehearse',
+    });
     expect(scenes(events)).toEqual(['s1 start']);
     expect(events.filter((e) => e.kind === 'next')).toEqual([
       { kind: 'next', scene: 's3', heading: 'Ice shelf, evening' },
@@ -508,6 +511,79 @@ describe('the runtime’s messages', () => {
       },
     });
     expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
+  });
+
+  describe('the joystick (spec 22, section 5.2)', () => {
+    /** What the runtime hears, as `act` moves it at half a second and the story then goes on. */
+    const heard = async (act: (playback: Playback) => void) => {
+      const sent: string[] = [];
+      let scenes = 0;
+      const port = runtime((m) => {
+        if (m.type === 'load') scenes++;
+        if (m.type === 'event' && m.event.kind === 'steer')
+          sent.push(`${scenes}: ${m.event.across} ${m.event.forwards}`);
+      });
+      await play(withSceneOne([say('waiting')], []), {
+        viewer: true,
+        seconds: 4,
+        port,
+        at: (t, playback) => {
+          if (t === micros(0.5)) act(playback);
+        },
+      });
+      return sent;
+    };
+
+    it('starts the next scene with the joystick as it is', async () => {
+      expect(await heard((p) => p.control({ kind: 'steer', across: 0.5, forwards: 1 }))).toEqual([
+        '1: 0.5 1',
+        '2: 0.5 1',
+        '3: 0.5 1',
+      ]);
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0.5, forwards: 1 });
+          p.control({ kind: 'steer', across: 0, forwards: 0 });
+        }),
+      ).toEqual(['1: 0.5 1', '1: 0 0']);
+    });
+
+    it('steers in the next scene with a push made in this one', async () => {
+      // A scene with a joystick goes on only when its code says so.
+      const base = withSceneOne([say('waiting'), goTo('s3')]);
+      const types = base.program.types.map((t) => ({
+        ...t,
+        listeners: [listener('steerWithJoystick', [], { object: the(t.fields[0]!.id) })],
+      }));
+      const program = { ...base.program, types };
+      const everyScene = withFilmKind({ ...base, program }, filmKindFor(program));
+      const { events } = await play(everyScene, {
+        viewer: true,
+        seconds: 6,
+        at: (t, playback) => {
+          if (t === micros(0.5)) playback.control({ kind: 'steer', across: 0, forwards: 1 });
+        },
+      });
+      const steers = events.flatMap((e) =>
+        e.kind === 'commands'
+          ? e.commands.flatMap((c) => (c.kind === 'steer' ? [`${e.scene} ${c.forwards}`] : []))
+          : [],
+      );
+      expect(steers).toEqual(['s1 1', 's3 1']);
+    });
+
+    it('paused, passes on no push, but a joystick let go', async () => {
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0, forwards: 1 });
+          p.paused = true;
+          p.control({ kind: 'steer', across: 0, forwards: 0.5 });
+          p.control({ kind: 'steer', across: 0, forwards: 0 });
+          p.control({ kind: 'steer', across: 1, forwards: 0 });
+          p.paused = false;
+        }),
+      ).toEqual(['1: 0 1', '1: 0 0']);
+    });
   });
 
   describe('things the viewer moves (spec 23)', () => {

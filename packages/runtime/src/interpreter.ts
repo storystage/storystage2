@@ -243,6 +243,11 @@ export class Interpreter {
     yield* this.story({ node, target, name, args, details });
   }
 
+  /** Sends the stage a command now, for an event that holds no blocks. */
+  send(...command: Parameters<StoryContext['emit']>): void {
+    this.context().emit(...command);
+  }
+
   /** The scene object of this name, as the stage's events call it. */
   objectNamed(type: NodeId, name: string): ObjectValue {
     const scene = this.declaration(type, 'type');

@@ -161,6 +161,18 @@ export type StageCommand =
       readonly gap: number;
       readonly pathStyle?: EnumOf<'PathStyle'>;
     })
+  /**
+   * Where the joystick is pushed (spec 22, section 5.2), each from -1 to 1. It holds until the
+   * object's next one, so its `duration` is 0; 0 and 0 stops it at once. It goes on the level, and
+   * turns about the scene's upright: all the way across is a quarter turn a second, to its right.
+   */
+  | (Timed & {
+      readonly kind: 'steer';
+      readonly forwards: number;
+      readonly across: number;
+      /** Metres a second, pushed all the way. Absent is as `goAlong` has it. */
+      readonly speed?: number;
+    })
   /** Turn to face a target; worked out at `start`. */
   | (Timed & { readonly kind: 'turnToFace'; readonly target: Target })
   /** Turn to an orientation; worked out at `start`. `up` is the scene unless it says otherwise. */
