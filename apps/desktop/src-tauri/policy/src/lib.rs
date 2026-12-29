@@ -291,7 +291,7 @@ fn resolve(source: Source, trusted: bool, entries: &[Entry]) -> Result<PolicyInF
     if narrowed {
         notes.push(
             "An administrator didn't create this file, so settings that allow more are ignored. \
-             Run takeown /a on the file and its folder."
+             Delete its StoryStage folder, then make both again as an administrator."
                 .to_string(),
         );
     }
@@ -735,7 +735,7 @@ mod tests {
         assert_eq!(policy.speech, defaults.speech);
         assert_eq!(policy.backstage, defaults.backstage);
         assert_eq!(policy.update, defaults.update);
-        assert!(policy.diagnostic.unwrap_or_default().contains("takeown"));
+        assert!(policy.diagnostic.unwrap_or_default().contains("as an administrator"));
     }
 
     #[test]
