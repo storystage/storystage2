@@ -13,6 +13,8 @@ import { openProduction } from '@storystage/production';
 // the device's own folder: on a PC with StoryStage 2 in use, run it on a spare Windows account.
 
 const PORT = 9223;
+/** Windows' error for a file another program is using, ERROR_SHARING_VIOLATION, as .NET gives it. */
+const IN_USE = String(0x80070020 | 0);
 const APP =
   process.env.STORYSTAGE_APP ??
   resolve(import.meta.dirname, '../../../desktop/src-tauri/target/debug/storystage-desktop.exe');
@@ -34,9 +36,9 @@ async function hold(path: string): Promise<() => Promise<void>> {
     [Console]::Out.WriteLine('held')
     [Console]::In.ReadLine() | Out-Null
     $file.Dispose()`;
-  const shell = spawn('powershell', ['-NoProfile', '-Command', script], {
-    env: { ...process.env, HELD_FILE: path },
-  });
+  // The path goes in a variable, never in the command, so nothing in it can be read as one.
+  const env = { ...process.env, HELD_FILE: path };
+  const shell = spawn('powershell', ['-NoProfile', '-Command', script], { env });
   let said = '';
   shell.stdout.on('data', (d) => (said += d));
   shell.stderr.on('data', (d) => (said += d));
@@ -45,8 +47,14 @@ async function hold(path: string): Promise<() => Promise<void>> {
   // Or the test would show nothing. Not by reading it here: Git's bash, which starts this on GitHub,
   // turns on Windows' right to back up files, and with that Node reads a held file. The app doesn't
   // ask for files that way.
-  const read = spawnSync('cmd', ['/d', '/c', 'type', path]);
-  expect(read.status, `${path} can still be read, though the helper said: ${said}`).toBe(1);
+  const read = `
+    try { [IO.File]::OpenRead($env:HELD_FILE).Dispose(); 'it was read' }
+    catch { $_.Exception.GetBaseException().HResult }`;
+  const other = spawnSync('powershell', ['-NoProfile', '-Command', read], {
+    env,
+    encoding: 'utf8',
+  });
+  expect(other.stdout.trim(), `${path}, though the helper said: ${said}`).toBe(IN_USE);
   const letGo = async () => {
     if (shell.exitCode === null) shell.stdin.end('\n');
     await ended;
