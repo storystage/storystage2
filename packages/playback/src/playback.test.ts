@@ -927,16 +927,7 @@ describe('a question to the viewer', () => {
         },
         'interactive',
       );
-      let asked = 0;
-      const played = await play(production, {
-        viewer: true,
-        seconds: 6,
-        at: (_, p) => {
-          if (p.question()) asked++;
-          if (asked === 1) p.paused = false;
-        },
-      });
-      return played;
+      return play(production, { viewer: true, seconds: 6 });
     }
 
     it('shows the scene, after a fade to black', async () => {
@@ -949,6 +940,19 @@ describe('a question to the viewer', () => {
         await playback.frame(micros(at / 1e6 + later));
         expect(stage.fade()).toBe(0);
       }
+    });
+
+    it('still fades out at its own end', async () => {
+      const { playback, stage, events } = await quiz('fadeToBlack');
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      let blackest = 0;
+      for (let later = 0; later < 10 && scenes(events).length < 3; later += 1 / 30) {
+        await playback.frame(micros(at / 1e6 + later));
+        if (scenes(events).length < 3) blackest = Math.max(blackest, stage.fade());
+      }
+      expect(scenes(events).at(-1)).toBe('s3 fadeToBlack');
+      expect(blackest).toBeGreaterThan(0.9);
     });
 
     it('shows the scene, not the one before, in a crossfade', async () => {
