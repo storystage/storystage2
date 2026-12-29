@@ -116,6 +116,8 @@ export interface SceneRun {
   readonly missing: readonly Missing[];
   /** The sounds the run played silent, because the film hasn't got them (decision 0076). */
   readonly silent: readonly SilentSound[];
+  /** The sounds with no part to play: their block stops them before they start (11.13). */
+  readonly empty: readonly SilentSound[];
   /**
    * The events `traceScene` was given that never played, because the scene ended before their
    * `at`: so a caller can tell "the code didn't react" from "the click came too late".
@@ -175,6 +177,7 @@ async function runScene(
   let error: SceneRun['error'] = null;
   let missing: readonly Missing[] = [];
   const silent: SilentSound[] = [];
+  const empty: SilentSound[] = [];
   const moves: Move[] = [];
   let now: Micros = 0;
   let own: Micros | null = null;
@@ -189,8 +192,8 @@ async function runScene(
       case 'commands':
         for (const c of e.commands) {
           if (isMove(c)) moves.push({ kind: c.kind, object: c.object, start: c.start });
-          if (c.kind === 'sound' && c.missing)
-            silent.push({
+          if (c.kind === 'sound' && (c.missing || c.duration === 0))
+            (c.missing ? silent : empty).push({
               node: (c.node ?? null) as NodeId | null,
               sound: c.sound,
               start: c.start,
@@ -274,6 +277,7 @@ async function runScene(
     error,
     missing,
     silent,
+    empty,
     heights,
     moves,
     unplayed: waiting,
@@ -515,6 +519,7 @@ async function judge(
         ...(stopped ? { stoppedHere: stopped === frame.id } : {}),
         missing: done.missing,
         silent: done.silent,
+        empty: done.empty,
         overlapping,
         cast: card?.cast ?? [],
       });

@@ -9,6 +9,7 @@ Not released yet. One version for everything the next release of StoryStage adds
 - **`letViewerMove(objects)`,** "let the viewer move the key and the crown": while the scene plays, the viewer can drag these, or move them with buttons and keys. It's Alice's `addDefaultModelManipulation`, which was left out until now. It takes models: not the camera, a marker or a light. Like `moveWithArrowKeys`, it does what it says by itself, and a block put inside it never runs.
 - **`droppedOn(objects, onto)`,** "when the key is dropped on the chest": runs once, as the viewer lets go of one of the first on one of the second, and gives `object` and `target`. Unlike `collisionStart`, it isn't matched the other way round, and doesn't run while the object is only being moved past. A second drop waits until the blocks for the first have run (`enqueue`), where every other event ignores it, so an event in `story-api.json` may now have `defaults`: what a detail left out means for that event. Alice has nothing like it.
 - Both wait for the viewer, so they work only in an interactive film.
+- **`playAudio` has five details,** the first it has had. `volume` ("how loud") goes from 0 to 1, and multiplies the film's own volume for sounds; `fadeIn` and `fadeOut` are in seconds, and are shortened together if they don't fit; `playFrom` and `playTo` ("play from" and "play to") choose the part of the sound that plays, in seconds from its beginning. The block lasts as long as that part. Without them it plays as it always has.
 
 ## 0.19.0
 

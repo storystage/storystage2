@@ -6,6 +6,7 @@
  * picks, never a path.
  */
 import type { WritableLike } from './browser-store.ts';
+import { browserFilm, type FilmFolderHandle } from './browser-film.ts';
 import {
   FILE_LIMIT,
   FileError,
@@ -59,6 +60,8 @@ export interface PickerPage {
   showSaveFilePicker?(options: object): Promise<PickedFileHandle>;
   showOpenFilePicker?(options: object): Promise<PickedFileHandle[]>;
   showDirectoryPicker?(options: object): Promise<PickedFolderHandle>;
+  /** Android, where a film isn't written as it's made even if there's a folder picker. */
+  readonly android?: boolean;
   /** Downloads `bytes` as `name`. The browser asks where, or puts it in Downloads. */
   download(name: string, bytes: Uint8Array): void;
   /** A file input. `null` if the person closed it. */
@@ -68,7 +71,7 @@ export interface PickerPage {
 }
 
 /** The person closing a system picker is `AbortError`; refusing permission is `NotAllowedError`. */
-function asFileError(error: unknown): FileError {
+export function asFileError(error: unknown): FileError {
   if (error instanceof FileError) return error;
   const name = error instanceof Error ? error.name : '';
   if (name === 'AbortError') return new FileError('cancelled');
@@ -153,6 +156,14 @@ export function pageFallbacks(
   };
 }
 
+/**
+ * Whether the browser is on Android. A tablet's Chrome may ask for the desktop site and say it's
+ * Linux, so Linux with a touch screen counts too: a Linux laptop with one only keeps the shorter
+ * films. A Chromebook says `CrOS`, and isn't counted.
+ */
+export const onAndroid = (userAgent: string, touchPoints: number): boolean =>
+  /\bAndroid\b/.test(userAgent) || (/\bLinux\b/.test(userAgent) && touchPoints > 0);
+
 function windowPage(): PickerPage {
   const found = window as unknown as Record<string, unknown>;
   // Bound to `window`, as the browser requires. Missing outside Chromium.
@@ -164,6 +175,7 @@ function windowPage(): PickerPage {
     showSaveFilePicker: bound('showSaveFilePicker') as PickerPage['showSaveFilePicker'],
     showOpenFilePicker: bound('showOpenFilePicker') as PickerPage['showOpenFilePicker'],
     showDirectoryPicker: bound('showDirectoryPicker') as PickerPage['showDirectoryPicker'],
+    android: onAndroid(navigator.userAgent, navigator.maxTouchPoints),
     ...pageFallbacks(),
   };
 }
@@ -171,6 +183,18 @@ function windowPage(): PickerPage {
 /** `limit` stands in for `FILE_LIMIT` in tests only. */
 export function browserPicker(page: () => PickerPage = windowPage, limit = FILE_LIMIT): FilePicker {
   return {
+    /** Only on a computer with a folder picker, so the studio can say who has long films. */
+    get startFilm() {
+      const { showDirectoryPicker: pick, android } = page();
+      if (!pick || android) return undefined;
+      // Nothing is awaited before the dialog: the browser opens it only straight from a press.
+      return (name: string) =>
+        guarded(async () => {
+          const folder = await pick({ mode: 'readwrite', id: 'films', startIn: 'videos' });
+          return browserFilm(folder as unknown as FilmFolderHandle, name);
+        });
+    },
+
     saveCopy: (suggestedName, bytes) =>
       guarded(async () => {
         const on = page();

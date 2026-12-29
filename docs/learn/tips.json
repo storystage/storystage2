@@ -11,6 +11,7 @@
   { "control": "Ends with", "say": "How this scene changes to the next one: a cut, a fade to black, or a crossfade." },
   { "control": "Rehearse", "say": "Rehearse plays your code. Watch each block light up as it runs." },
   { "control": "Tiles", "say": "Tiles show the same code in a different way. Your code stays the same." },
+  { "control": "AI", "say": "AI made this. A pencil means it’s been changed since. Anyone who opens your film can see the mark." },
   { "control": "Sound", "say": "Choose music for your scene, and make it louder or quieter." },
   { "control": "Add music…", "say": "Pick a piece from the shelf. Press Play to hear it first." },
   { "control": "Add a marker here", "say": "A marker is a place on your stage. Your character can go to it, or turn to face it." },

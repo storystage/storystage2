@@ -11,6 +11,7 @@ mod backstage;
 mod bodies;
 mod classes;
 mod closing;
+mod films;
 mod key_dialog;
 mod links;
 mod picker;
@@ -91,6 +92,7 @@ pub fn run() {
             app.manage(classes::Classes::new(app.handle()));
             app.manage(storystage_classes::bodies::Parts::default());
             app.manage(picker::Picker::default());
+            app.manage(films::Films::default());
             app.manage(writing::Writing::default());
             // The cache copies of bundled files that builds before WP15c's reader left behind.
             #[cfg(target_os = "android")]
@@ -99,6 +101,7 @@ pub fn run() {
             {
                 app.manage(closing::Closing::default());
                 updates::start(app.handle());
+                films::clear_left_behind(app.handle());
             }
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
@@ -154,6 +157,10 @@ pub fn run() {
             picker::picker_hand_back_start,
             picker::picker_hand_back_read,
             picker::picker_end,
+            films::picker_film_start,
+            films::picker_film_write,
+            films::picker_film_finish,
+            films::picker_film_discard,
             updates::update_watch,
             updates::update_check,
             updates::update_download,

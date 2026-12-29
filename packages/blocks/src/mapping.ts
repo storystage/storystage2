@@ -10,6 +10,7 @@
  */
 import { isStatement } from '@storystage/ast';
 import type {
+  AiMark,
   Args,
   Expression,
   ListenerDecl,
@@ -72,6 +73,8 @@ export interface WorkspaceState {
 /** What a block carries beyond its slots and fields. */
 export interface Extra {
   copiedFrom?: string;
+  /** Whether AI made it (spec 01, 4.7). For a block the program has, `editsFor` asks the program. */
+  ai?: AiMark;
   label?: string;
   details?: string[];
   method?: string;
@@ -218,11 +221,15 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
   }
 
   function base(
-    node: { id: NodeId; copiedFrom?: NodeId },
+    node: { id: NodeId; copiedFrom?: NodeId; ai?: AiMark },
     type: string,
     extra: Extra = {},
   ): BlockState {
-    const extraState = node.copiedFrom ? { ...extra, copiedFrom: node.copiedFrom } : extra;
+    const extraState = {
+      ...extra,
+      ...(node.copiedFrom ? { copiedFrom: node.copiedFrom } : {}),
+      ...(node.ai ? { ai: node.ai } : {}),
+    };
     return Object.keys(extraState).length > 0
       ? { type, id: node.id, extraState }
       : { type, id: node.id };
@@ -425,11 +432,15 @@ const id = (b: BlockState): NodeId => {
   return b.id as NodeId;
 };
 
-/** The node's own fields: its id, and `copiedFrom` if it has one. */
-const own = (b: BlockState) =>
-  b.extraState?.copiedFrom
-    ? { id: id(b), copiedFrom: b.extraState.copiedFrom as NodeId }
-    : { id: id(b) };
+/** The node's own fields: its id, and `copiedFrom` and `ai` if it has them. */
+const own = (b: BlockState) => {
+  const { copiedFrom, ai } = b.extraState ?? {};
+  return {
+    id: id(b),
+    ...(copiedFrom ? { copiedFrom: copiedFrom as NodeId } : {}),
+    ...(ai ? { ai } : {}),
+  };
+};
 
 function list(b: BlockState, input: string): Statement[] {
   const out: Statement[] = [];
