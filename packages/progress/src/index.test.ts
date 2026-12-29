@@ -1,5 +1,6 @@
 import {
   nodeId,
+  openProgram,
   type Expression,
   type FieldDecl,
   type FilmValues,
@@ -117,6 +118,19 @@ describe('a place in a film', () => {
         [DOOR.id]: 'open',
       },
     });
+  });
+
+  it('is still there after an update that raises the version of films, and changes nothing else', async () => {
+    const made = film([1, 2, 3], (p) => ({ ...p, schemaVersion: '1.0.0' }));
+    const place = (await filmPlaces(made)).place(S2, held())!;
+    for (const current of ['1.1.0', '1.9.0']) {
+      const opened = openProgram(made.program, { current, validate: () => [] });
+      if (opened.status !== 'migrated') throw new Error(opened.status);
+      expect(opened.program.schemaVersion).toBe(current);
+      const after = await filmPlaces({ ...made, program: opened.program });
+      expect(after.read(place)).toMatchObject({ scene: S2 });
+      expect(after.place(S2, held())).toEqual(place);
+    }
   });
 
   it('leaves out one value that can’t be kept, and saves the rest', async () => {
