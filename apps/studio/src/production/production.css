@@ -928,7 +928,11 @@
   position: relative;
   align-self: center;
   width: 100%;
-  max-width: calc(clamp(180px, 34vh, 440px) * 16 / 9);
+  /*
+   * By its height: a third of the window. On a small laptop it's nearer half, up to the 336 px that
+   * fit there without moving the code, as the arrows take no room under it (the owner, 29 Dec).
+   */
+  max-width: calc(clamp(180px, max(34vh, min(44vh, 336px)), 440px) * 16 / 9);
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
