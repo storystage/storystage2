@@ -36,8 +36,13 @@ type Id = BackstageItem['id'];
 
 /** What the stage needs to load a model. */
 export interface BackstageModel {
-  /** Where its file is. */
+  /** Where its file is. Empty for one that comes as its `bytes`. */
   readonly url: string;
+  /**
+   * The file itself, for a model that isn't in a folder (`blob-backstage.ts`). They're the bytes a
+   * film is saved with, so nothing may write to them.
+   */
+  readonly bytes?: Uint8Array;
   readonly joints: BackstageItem['joints'];
   /** For a VRM file, its version: a 0.x avatar faces -Z and must be turned (spec 17, rule 3). */
   readonly vrm?: '0' | '1';
