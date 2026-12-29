@@ -373,7 +373,8 @@ test('a question to the viewer won’t go into how often a timer goes, and says 
     'A question can’t go here, because StoryStage works this out before the scene starts. Ask it inside the event instead.',
   );
   await expect(undoButton(page)).toHaveText(added!);
-  await expect(seconds).toHaveText('nothing');
+  // Still empty, and still asking to be chosen.
+  await expect(seconds).toHaveText(/^\?\?\?choose/);
 });
 
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
