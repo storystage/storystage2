@@ -58,6 +58,7 @@ export function ClassSetup({
   const [unopenedInBin, setUnopenedInBin] = useState<Unopened>([]);
   const [removed, setRemoved] = useState<readonly BinnedPupil[]>([]);
   const [deviceFilms, setDeviceFilms] = useState<readonly ProductionInfo[]>([]);
+  const [unopenedOnDevice, setUnopenedOnDevice] = useState<Unopened>([]);
   const [models, setModels] = useState<readonly ClassModel[]>([]);
   const [binnedModels, setBinnedModels] = useState<readonly BinnedStoredModel[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -88,7 +89,10 @@ export function ClassSetup({
         () => classes.bin(),
       );
       const binnedPupils = await classes.binnedPupils();
-      const device = await classes.deviceFilms();
+      const { films: device, unopened: deviceUnopened } = await lookForFilms(
+        () => classes.unreadDeviceFilms(),
+        () => classes.deviceFilms(),
+      );
       const stored = await classes.backstage().list();
       const storedBin = await classes.backstage().bin();
       // Only the class's pupils: a tick for anyone else is dropped (6.2).
@@ -100,6 +104,7 @@ export function ClassSetup({
       setModels(stored.map(classModel).sort((a, b) => a.name.localeCompare(b.name, 'en-GB')));
       setBinnedModels([...storedBin].sort((a, b) => b.binnedAt.localeCompare(a.binnedAt)));
       setDeviceFilms(newestFirst(device));
+      setUnopenedOnDevice(deviceUnopened);
       setPupils(withFilms.sort((a, b) => a.pupil.name.localeCompare(b.pupil.name, 'en-GB')));
       setBin([...binned].sort((a, b) => b.binnedAt.localeCompare(a.binnedAt)));
       setUnopenedInBin(notOpened);
@@ -177,9 +182,10 @@ export function ClassSetup({
             />
           </div>
           <div className="st-column">
-            {pupils.length > 0 && deviceFilms.length > 0 && (
+            {pupils.length > 0 && deviceFilms.length + (unopenedOnDevice?.length ?? 0) > 0 && (
               <DeviceFilmsCard
                 films={deviceFilms}
+                unopened={unopenedOnDevice ?? []}
                 pupils={pupils}
                 deviceOpen={open.pupil === DEVICE}
                 classes={classes}
@@ -533,6 +539,17 @@ function BinCard({
                   <span className="st-row-name">{unopenedRow(film.state)}</span>
                   <span className="st-row-count">{whose(film.pupil)}</span>
                 </span>
+                <Button
+                  variant="quiet"
+                  icon="restore_from_trash"
+                  isDisabled={!inClass(film.pupil)}
+                  aria-label={words.t('settings.bin.restoreNamed', {
+                    name: unopenedRow(film.state),
+                  })}
+                  onPress={() => void act(() => classes.restore(film.pupil, film.key))}
+                >
+                  {words.t('settings.bin.restore')}
+                </Button>
               </li>
             ))}
           </ul>

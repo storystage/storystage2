@@ -190,6 +190,7 @@ function contextOf(
       return at(whole ? WHOLE : NUMBER);
     }
     case 'compare': {
+      if (node.op === 'sameWord') return at(TEXT);
       if (node.op !== 'equal' && node.op !== 'notEqual') return at(NUMBER);
       // = and ≠ compare two of a kind: the other side's, once it's chosen.
       const other = types.typeOf(place.slot === 'left' ? node.right : node.left, self);

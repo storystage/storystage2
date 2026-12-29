@@ -201,6 +201,7 @@ test('A film goes where the Save window says, a piece at a time, with its captio
   expect(await ask(page, 'picker_film_finish', 'WEBVTT1', captions(session))).toEqual({
     name: 'Zoë’s film',
     captions: true,
+    byPath: false,
   });
   expect(readdirSync(folder).sort()).toEqual([
     'Zoë’s film.mp4',
@@ -254,6 +255,7 @@ test('The old film stays while a player has it open, and is replaced once it’s
   expect(await ask(page, 'picker_film_finish', 'WEBVTT1', captions(session))).toEqual({
     name: 'Our film',
     captions: true,
+    byPath: false,
   });
   expect(readFileSync(place, 'utf8')).toBe('the new film');
   expect(parts()).toEqual([]);

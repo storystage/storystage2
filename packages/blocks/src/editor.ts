@@ -25,6 +25,7 @@ import {
 } from '@storystage/ast';
 import { STORY_WORDS } from '@storystage/story-api';
 import {
+  aiWords,
   canDrop,
   copyProblem,
   describer,
@@ -380,6 +381,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let sized: ResizeObserver | null = null;
   let stopKeeping: (() => void) | null = null;
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
+  /** The statements the Prompter has just built, which wear its solid badge. */
+  let fresh: ReadonlySet<string> = new Set();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
   let lines: readonly PaletteLine[] = [];
@@ -699,6 +702,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       Blockly.Events.enable();
       loading = false;
     }
+    drawBadges();
     for (const [kind, marks] of highlights) paint(kind, marks);
     updatePalette();
     drawHint();
@@ -1186,6 +1190,19 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       for (const field of block.getFields()) if (field instanceof NoteField) field.refit();
   }
 
+  /**
+   * The AI badges as the program has them (spec 14, 3j). After one of the blocks' own steps they
+   * change where they are, with nothing rebuilt, so focus stays.
+   */
+  function drawBadges() {
+    if (!ws || !host) return;
+    const nodes = indexProgram(host.program());
+    for (const block of ws.getAllBlocks(false)) {
+      const node = block.outputConnection ? undefined : nodes.get(block.id as NodeId)?.node;
+      if (node) markAi(block, { fresh: fresh.has(block.id), saved: aiWords(node) });
+    }
+  }
+
   function paint(kind: HighlightKind, marks: readonly HighlightMark[]) {
     if (!ws) return;
     const asked = new Set<string>(marks.map((m) => m.node));
@@ -1198,7 +1215,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     for (const block of ws.getAllBlocks(false)) {
       block.removeClass(`ss-highlight-${kind}`);
       if (kind === 'error') block.setWarningText(null, ERROR_WARNING);
-      if (kind === 'prompter') markAi(block, marked.has(block) && !block.outputConnection);
+    }
+    if (kind === 'prompter') {
+      fresh = new Set([...marked].filter((b) => !b.outputConnection).map((b) => b.id));
+      drawBadges();
     }
     for (const mark of marks) {
       const block = ws.getBlockById(mark.node);
@@ -1297,8 +1317,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         sized.observe(element);
       }
       stopListening = host.subscribe((change) => {
-        // The editor's own steps are drawn already (a palette drop redraws itself when done).
+        // The editor's own steps are drawn already (a palette drop redraws itself when done), but
+        // for the mark that a change puts on a block AI made.
         if (change.source !== 'blocks') rebuild();
+        else drawBadges();
       });
       rebuild();
       if (view.focus) this.focus(view.focus);

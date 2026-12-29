@@ -458,6 +458,12 @@ describe('statements', () => {
     expect(check([local('Boolean', notting)])).toHaveLength(1);
     const joined: Expression = { id: id(), kind: 'join', left: text('a'), right: num(1) };
     expect(check([local('Text', joined)])).toEqual([]);
+    // "=, ignoring capitals" is for words, on both sides (spec 22, 7.2).
+    const same = (left: Expression, right: Expression): Statement =>
+      local('Boolean', { ...{ id: id(), kind: 'compare', op: 'sameWord' }, left, right });
+    expect(check([same(text('Yes'), text('yes'))])).toEqual([]);
+    expect(check([same(num(1), text('yes'))])).toHaveLength(1);
+    expect(check([same(text('yes'), bool(true))])).toHaveLength(1);
   });
 
   it('gives a whole number from whole sums, but a number from dividing', () => {

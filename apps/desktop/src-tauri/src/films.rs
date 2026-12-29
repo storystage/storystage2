@@ -108,9 +108,12 @@ pub struct Started {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Finished {
     name: String,
     captions: bool,
+    /// The disk refused to move it through its handle, so it went by its path.
+    by_path: bool,
 }
 
 /// The person picks where the film goes; `cancelled` if they close the window. `invalid` while
@@ -180,19 +183,21 @@ pub async fn picker_film_finish(
     let body: &[u8] = if captions.is_empty() { &[] } else { &body };
     let session = header(&request, SESSION_HEADER)?;
     let found = films.get(&session)?;
-    let (name, captions) = {
+    let (name, captions, by_path) = {
         let mut film = lock(&found);
         let file = film.file.as_mut().ok_or(Code::Invalid.name())?;
         let done = file.finish(body, &captions);
+        let by_path = file.went_by_path();
         if file.is_in_place() {
             film.writing = None;
         }
-        done.map_err(Code::name)?
+        let (name, captions) = done.map_err(Code::name)?;
+        (name, captions, by_path)
     };
     if captions {
         lock(&films.0).remove(&session);
     }
-    Ok(Finished { name, captions })
+    Ok(Finished { name, captions, by_path })
 }
 
 /// Takes away what was written, unless the film is in its place. A session that's done with, or was

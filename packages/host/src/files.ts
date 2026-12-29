@@ -9,6 +9,7 @@
  * implementation passes `describeClassFoldersContract` (`@storystage/host/testing`).
  */
 
+import type { Progress } from './progress.ts';
 import type { FileStore } from './store.ts';
 
 export type PupilId = string;
@@ -250,6 +251,20 @@ export interface PupilFolder {
    * `unreadable`: both stay.
    */
   remove(key: ProductionKey): Promise<void>;
+  /**
+   * Where somebody had got to in this film (spec 05 section 6.8), or `null` if nothing usable is
+   * saved: none, a damaged one, one of another version, or saving is off. The film may have
+   * changed since, so compare its fingerprint before using any of it.
+   */
+  progress(key: ProductionKey): Promise<Progress | null>;
+  /**
+   * Saves it over the last one: at a change of scene in a real play, never in Rehearse. `false` if
+   * saving is off, with nothing written. `invalid` for anything that isn't a `Progress`. If it
+   * fails, the film plays on.
+   */
+  saveProgress(key: ProductionKey, progress: Progress): Promise<boolean>;
+  /** "Start again": deletes it at once. Nothing to delete is fine, and it works when saving is off. */
+  clearProgress(key: ProductionKey): Promise<void>;
 }
 
 /** The device's own folder's pupil (`ClassFolders.openDevice`). No class pupil has this id. */
@@ -353,9 +368,16 @@ export interface ClassFolders {
   /** The films in the device's own folder that `deviceFilms()` leaves out (`PupilFolder.unread`). */
   unreadDeviceFilms(): Promise<readonly UnreadProduction[]>;
   /**
+   * Whether any of those films, the unread ones too, has a saved place that `moveDeviceFilms` would
+   * delete, so the studio can say so first. It looks for the file only, whether saving is on or
+   * off. If a folder can't be looked in, it fails: say it then too.
+   */
+  deviceFilmsHaveProgress(): Promise<boolean>;
+  /**
    * Moves every film in the device's own folder, with its backups and original, into a pupil's
-   * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't in the class. For the teacher
-   * or the adult at home: the studio checks who may.
+   * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't
+   * in the class. For the teacher or the adult at home: the studio checks who may. **The place
+   * saved in each is deleted,** as nobody can tell whose it was: the studio says so first.
    */
   moveDeviceFilms(to: PupilId): Promise<number>;
   /** The folder in use, if a pupil has chosen their name. */
@@ -389,6 +411,11 @@ export interface ClassFolders {
    * if it can't look, it fails and deletes nothing.
    */
   emptyBin(shown: readonly Pick<UnreadProduction, 'pupil' | 'key'>[]): Promise<void>;
+  /**
+   * Deletes the place saved in every film on the device, the bin's too: a school has turned saving
+   * off (`PolicyInForce.progress.clear`). It does them all, then fails if any couldn't go.
+   */
+  clearAllProgress(): Promise<void>;
   /**
    * The class Backstage on this device (decision 0066). Removing a pupil sends their own items
    * to its bin, with their productions.

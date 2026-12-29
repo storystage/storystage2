@@ -7,6 +7,7 @@ import {
   type ProductionInfo,
   type Pupil,
   type PupilFolder,
+  type UnreadProduction,
 } from '@storystage/host';
 import {
   ProductionSaver,
@@ -33,7 +34,9 @@ import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
+import { askWho } from './lesson/askWho.ts';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
+import { UnopenedFilm } from './lesson/UnopenedFilm.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
 import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
@@ -66,9 +69,12 @@ import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { GamepadCard } from './settings/GamepadCard.tsx';
+import { SettingsFromContext, settingsFrom } from './settings/settingsFrom.ts';
+import { SettingsInForceCard } from './settings/SettingsInForceCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
 import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
+import { lookForFilms, type Unopened } from './settings/unopened.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
 import { Shell, type Overlay } from './shell/Shell.tsx';
@@ -96,7 +102,12 @@ type Phase =
   | { readonly kind: 'starting' }
   | { readonly kind: 'names'; readonly pupils: readonly Pupil[]; readonly problem?: string }
   | { readonly kind: 'unavailable'; readonly message: string }
-  | { readonly kind: 'films'; readonly films: readonly ProductionInfo[] }
+  | {
+      readonly kind: 'films';
+      readonly films: readonly ProductionInfo[];
+      readonly unopened: Unopened;
+    }
+  | { readonly kind: 'unopened'; readonly film: UnreadProduction }
   | {
       readonly kind: 'problem';
       readonly key: string;
@@ -177,8 +188,10 @@ export function missingWords(ids: readonly string[]): string {
 const codeOf = (error: unknown) => (error as { code?: unknown } | null)?.code;
 
 /** Why the class list or a films' folder couldn't be opened, in plain words. */
-const folderProblem = (error: unknown) =>
-  codeOf(error) === 'full' ? words.t('lesson.folderFull') : words.t('lesson.folderProblem');
+const folderProblem = (error: unknown, atHome: boolean) =>
+  codeOf(error) === 'full'
+    ? askWho(words.t('lesson.folderFull'), atHome)
+    : words.t('lesson.folderProblem');
 
 /** An Alice world as it came in, ready to open as a film. */
 interface AliceWorld {
@@ -223,18 +236,8 @@ function unavailableAsBroken(result: Awaited<ReturnType<typeof openFromFolder>>)
     : result;
 }
 
-/**
- * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
- * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
- * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
- */
-export function App({
-  start,
-  host = browserHost,
-  startAlice = startAliceWorker,
-  makeDictation,
-  makeVoices,
-}: {
+/** What the studio can be given; only the host outside tests. */
+interface AppProps {
   start?: Production;
   host?: HostInterface;
   /** A fresh worker for opening an Alice world; tests pass their own. */
@@ -243,7 +246,29 @@ export function App({
   makeDictation?: DictationMaker;
   /** Speak lines' engine and sound; tests pass fakes. */
   makeVoices?: VoicesOptions;
-}) {
+}
+
+/** The studio, whose lines know whose settings are in force (spec 05 section 3.9). */
+export function App(props: AppProps) {
+  return (
+    <SettingsFromContext value={settingsFrom((props.host ?? browserHost).policy)}>
+      <StudioApp {...props} />
+    </SettingsFromContext>
+  );
+}
+
+/**
+ * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
+ * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
+ * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
+ */
+function StudioApp({
+  start,
+  host = browserHost,
+  startAlice = startAliceWorker,
+  makeDictation,
+  makeVoices,
+}: AppProps) {
   const studio = useStudio(start ?? newProduction());
   // Settings › Accessibility on this device: the theme and the text size, for every screen.
   const appearance = useAppearance();
@@ -408,6 +433,10 @@ export function App({
     exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
     save: saving.saveAll,
   });
+  /** There's no class list, so there may be no teacher to ask. */
+  const atHome = !hasClass;
+  const failed =
+    saving.status.kind === 'failed' ? askWho(saving.status.problem.message, atHome) : null;
   const closingQuestion = useClosing({
     closing: host.closing,
     save: saving.saveAll,
@@ -415,7 +444,7 @@ export function App({
       const kind = exports.get()?.state.kind;
       return kind === 'running' || kind === 'unsaved';
     },
-    problem: saving.status.kind === 'failed' ? saving.status.problem.message : null,
+    problem: failed,
   });
   const storageKept = useStorageKept(host);
   const p = studio.production;
@@ -538,7 +567,7 @@ export function App({
     // new film, is saved at once too, so it's in My films straight away.
     if (saveAtOnce && readOnly === null) {
       const saved = await saver.save(result.production, result.files, 'asked');
-      if (!saved.ok) message = saved.problem.message;
+      if (!saved.ok) message = askWho(saved.problem.message, atHome);
     }
     begin(result.production, saver, result.files, readOnly, message);
   };
@@ -563,11 +592,17 @@ export function App({
     await opened(into, result, null, true);
   };
 
+  /** A folder's films, with those StoryStage can't open (issue 1496). */
+  const listFilms = (into: PupilFolder) =>
+    lookForFilms(
+      () => into.unread(),
+      () => into.list(),
+    );
   const showFilms = async (into: PupilFolder) => {
     setFolder(into);
-    const films = await into.list();
-    if (films.length === 0) newFilm(into);
-    else setPhase({ kind: 'films', films });
+    const found = await listFilms(into);
+    if (found.films.length === 0 && found.unopened?.length === 0) newFilm(into);
+    else setPhase({ kind: 'films', ...found });
   };
 
   const backToNames = async () => {
@@ -599,7 +634,7 @@ export function App({
       }
     };
     start(1).catch((error: unknown) => {
-      if (!gone) setPhase({ kind: 'unavailable', message: folderProblem(error) });
+      if (!gone) setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) });
     });
     return () => {
       gone = true;
@@ -613,7 +648,7 @@ export function App({
       .open(id)
       .then(showFilms)
       .catch((error: unknown) =>
-        setPhase({ kind: 'names', pupils, problem: folderProblem(error) }),
+        setPhase({ kind: 'names', pupils, problem: folderProblem(error, atHome) }),
       );
 
   const onFilmAction = async (action: FilmAction) => {
@@ -622,7 +657,8 @@ export function App({
       // A copy carries the film's class models too, so it opens on any device.
       const copy = await saving.packed();
       const copied = await saveCopy(host.picker, copy.production, copy.files);
-      if (!copied.ok && copied.problem.code !== 'cancelled') setNote(copied.problem.message);
+      if (!copied.ok && copied.problem.code !== 'cancelled')
+        setNote(askWho(copied.problem.message, atHome));
       return;
     }
     if (action === 'whereModels') return setAskingModels(true);
@@ -774,7 +810,7 @@ export function App({
         }}
         onStarter={(starter) =>
           void openStarter(folder, starter).catch((error: unknown) =>
-            setChoosing({ opening: null, problem: folderProblem(error) }),
+            setChoosing({ opening: null, problem: folderProblem(error, atHome) }),
           )
         }
         onClose={() => setChoosing(null)}
@@ -812,6 +848,7 @@ export function App({
                 version={host.version}
                 updates={host.updates}
                 onCloseToUpdate={closeToUpdate}
+                top={<SettingsInForceCard policy={host.policy} />}
               >
                 {setup.card}
                 <ClassSetup host={host} />
@@ -825,7 +862,9 @@ export function App({
             <FilmList
               pupilName={folder.pupil.name || null}
               films={phase.films}
+              unopened={phase.unopened}
               onNew={() => askNewFilm(folder)}
+              onUnopened={(film) => setPhase({ kind: 'unopened', film })}
               onOpen={(key) =>
                 void openFromFolder(folder, key).then((r) =>
                   opened(folder, unavailableAsBroken(r), key),
@@ -835,7 +874,7 @@ export function App({
                 hasClass
                   ? () =>
                       void backToNames().catch((error: unknown) =>
-                        setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                        setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) }),
                       )
                   : undefined
               }
@@ -846,7 +885,7 @@ export function App({
                       await folder.remove(key);
                       // The film just left, saved as it was, is closed too: nothing saves it back.
                       if (film?.saver.key === key) setFilm(null);
-                      setPhase({ kind: 'films', films: await folder.list() });
+                      setPhase({ kind: 'films', ...(await listFilms(folder)) });
                     }
               }
             >
@@ -858,6 +897,21 @@ export function App({
                 />
               )}
             </FilmList>
+          )}
+          {phase.kind === 'unopened' && folder && (
+            <UnopenedFilm
+              folder={folder}
+              film={phase.film}
+              atHome={atHome}
+              onKept={({ production, files }, { saver }, message) =>
+                begin(production, saver, files, null, message)
+              }
+              onBack={() =>
+                void showFilms(folder).catch((error: unknown) =>
+                  setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) }),
+                )
+              }
+            />
           )}
           {phase.kind === 'problem' && folder && (
             <OpenProblem
@@ -871,7 +925,7 @@ export function App({
               }
               onBack={() =>
                 void showFilms(folder).catch((error: unknown) =>
-                  setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                  setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) }),
                 )
               }
             />
@@ -892,7 +946,6 @@ export function App({
       : saving.status.kind === 'saved'
         ? words.t('save.saved')
         : null;
-  const failed = saving.status.kind === 'failed' ? saving.status.problem.message : null;
   const missing = saving.status.kind === 'saved' ? saving.status.missing : [];
   return (
     <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
@@ -905,7 +958,7 @@ export function App({
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
-          void openAlice(file).catch((error: unknown) => setNote(folderProblem(error)));
+          void openAlice(file).catch((error: unknown) => setNote(folderProblem(error, atHome)));
         }}
       />
       <StudyQuestion isOpen={study.asking} onAnswer={study.answer} />
@@ -950,7 +1003,7 @@ export function App({
           problem={aliceStep.notSaved ? failed : null}
           onDone={(production) =>
             void openWorld({ ...aliceStep.world, production }, aliceStep).catch((error: unknown) =>
-              setNote(folderProblem(error)),
+              setNote(folderProblem(error, atHome)),
             )
           }
           onCancel={() => setAliceStep(null)}
@@ -1011,7 +1064,7 @@ export function App({
                   ownModels={(own?.asks.length ?? 0) > 0}
                   onAction={(action) =>
                     void onFilmAction(action).catch((error: unknown) =>
-                      setNote(folderProblem(error)),
+                      setNote(folderProblem(error, atHome)),
                     )
                   }
                 />
@@ -1066,6 +1119,7 @@ export function App({
                 version={host.version}
                 updates={host.updates}
                 onCloseToUpdate={closeToUpdate}
+                top={<SettingsInForceCard policy={host.policy} />}
                 last={
                   <AboutCard
                     version={host.version}

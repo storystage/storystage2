@@ -58,6 +58,7 @@ import {
 } from './faces.ts';
 import { ModelRods } from './rods.ts';
 import { ModelTops } from './tops.ts';
+import { dropUnseenPictures, type GltfMaterial } from './unseen-pictures.ts';
 import { seatPlaces } from '../sitting.ts';
 import { ObjectView, type WingFrames } from './view.ts';
 
@@ -192,6 +193,7 @@ export class ModelLibrary {
             onParsed: (data: { json: unknown }) => {
               json = data.json as GltfJson;
               table = useBoneTable(json);
+              dropUnseenPictures(json.materials);
             },
             useSRGBBuffers: false,
             // A mesh on several nodes is a mesh for each. An instance can't be given its own
@@ -322,6 +324,8 @@ export class ModelLibrary {
         ({ container }) => container.dispose(),
         () => {},
       );
+    this.loaded.clear();
+    this.found.clear();
   }
 }
 
@@ -619,6 +623,7 @@ function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vecto
 /** What the stage reads from a model's glTF itself: a VRM's nodes, and whether it's VRM 0.x. */
 interface GltfJson {
   readonly nodes?: { name?: string }[];
+  readonly materials?: readonly GltfMaterial[];
   readonly extensions?: { readonly VRM?: unknown };
 }
 

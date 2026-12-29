@@ -406,6 +406,17 @@ describe('values', () => {
     expect(faultOf([say(CAT, less(text('a'), num(2)))])).toBe('bad_value');
   });
 
+  it('compares words ignoring capitals, and only words (spec 22, 7.2)', () => {
+    const same = (left: Expression, right: Expression): Expression => ({
+      ...{ id: id(), kind: 'compare', op: 'sameWord', left, right },
+    });
+    expect(show(same(text(' YES'), text('yes')))).toBe('true');
+    expect(show(same(text('yes'), text('no')))).toBe('false');
+    expect(show(equal(text('YES'), text('yes')))).toBe('false');
+    expect(faultOf([say(CAT, same(text('1'), num(1)))])).toBe('bad_value');
+    expect(faultOf([say(CAT, same(none(), text('yes')))])).toBe('bad_value');
+  });
+
   it('joins text and shows values as words', () => {
     const join = (l: Expression, r: Expression): Expression => ({
       id: id(),
