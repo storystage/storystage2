@@ -110,6 +110,27 @@ async function screeningRoom(page: Page) {
   return { room, button };
 }
 
+test('an on-screen key stays down though it takes the focus from the picture', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { room, button } = await screeningRoom(page);
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  const picture = page.locator('.sr-canvas canvas');
+  await picture.click();
+  await expect(picture).toBeFocused();
+  await button('E key').hover();
+  await page.mouse.down();
+  await expect.poll(() => heard(page)).toContain('e down');
+  await expect(picture).not.toBeFocused();
+  // Long enough for the film to say so, had it heard the key let go (S3's find). Looked at once, as
+  // an `expect` would wait until the words had gone again.
+  await page.waitForTimeout(1_000);
+  expect(await room.getByText('Let go!').count()).toBe(0);
+  await page.mouse.up();
+  await expect(room.getByText('Let go!')).toBeVisible();
+});
+
 test('a button is its key: pressed, held and let go', async ({ page }) => {
   test.setTimeout(150_000);
   const { room, button } = await screeningRoom(page);

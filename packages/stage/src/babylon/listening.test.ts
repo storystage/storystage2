@@ -67,7 +67,7 @@ describe('the page, as a film plays', () => {
   beforeEach(() => vi.stubGlobal('window', new EventTarget()));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lets go of its keys when it loses the focus, as nothing says so later', async () => {
+  it('lets go of its keys when the viewer leaves the window, and not before', async () => {
     const { send, heard } = await onPage([]);
     const keys = () =>
       heard.flatMap((e) =>
@@ -77,8 +77,10 @@ describe('the page, as a film plays', () => {
     send('keydown', { key: 'b' });
     send('keyup', { key: 'b' });
     send('blur');
+    expect(keys()).toEqual(['key a', 'key b', 'keyRelease b']);
+    window.dispatchEvent(new Event('blur'));
     expect(keys()).toEqual(['key a', 'key b', 'keyRelease b', 'keyRelease a']);
-    send('blur');
+    window.dispatchEvent(new Event('blur'));
     expect(keys()).toHaveLength(4);
   });
 

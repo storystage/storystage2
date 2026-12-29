@@ -57,12 +57,7 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     const down = canvas.height / (canvas.clientHeight || canvas.height);
     stage.click(e.offsetX * across, e.offsetY * down);
   });
-  // The keys that are down, let go when something else has the focus: nothing says so later.
   const keys = new Set<string>();
-  canvas.addEventListener('blur', () => {
-    for (const name of keys) stage.keyRelease(name);
-    keys.clear();
-  });
   canvas.addEventListener('keydown', (e) => {
     // Look around's keys, while it's on; a scene's own keys otherwise.
     if (stage.viewKey(e.key, { shift: e.shiftKey })) {
@@ -125,8 +120,13 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     },
     { passive: false },
   );
-  // Leaving the window lets go.
-  const letGo = () => stage.viewer.windowLeft();
+  // Leaving the window lets go of what's held, keys too, as nothing says so later. Not when only the
+  // picture loses the focus: pressing an on-screen key takes it (S3).
+  const letGo = () => {
+    stage.viewer.windowLeft();
+    for (const name of keys) stage.keyRelease(name);
+    keys.clear();
+  };
   window.addEventListener('blur', letGo);
   engine.onDisposeObservable.addOnce(() => window.removeEventListener('blur', letGo));
   canvas.addEventListener(
