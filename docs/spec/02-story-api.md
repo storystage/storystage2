@@ -87,7 +87,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | Class | Block | Parameters | Details | On screen | Runs |
 | --- | --- | --- | --- | --- | --- |
 | `Thing` | `delay` | `duration: Number` (positiveOrZero) | — | wait {duration} seconds | `runtime` |
-| `Thing` | `playAudio` | `audioSource: Audio` | — | play {audioSource} | `command:sound` |
+| `Thing` | `playAudio` | `audioSource: Audio` | `volume`, `fadeIn`, `fadeOut`, `playFrom`, `playTo` | play {audioSource} | `command:sound` |
 | `Turnable` | `turn` | `direction: TurnDirection`, `amount: Number` | `duration`, `animationStyle`, `asSeenBy` | turn {direction} {amount} | `command:rotate` |
 | `Turnable` | `roll` | `direction: RollDirection`, `amount: Number` | `duration`, `animationStyle`, `asSeenBy` | roll {direction} {amount} | `command:rotate` |
 | `Turnable` | `turnToFace` | `target: Thing` | `duration`, `animationStyle` | turn to face {target} | `command:turnToFace` |
@@ -146,6 +146,28 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 
 **Where it lives:** `canAct(cls)` and `takesMarker(name, param)` (`src/catalog/markers.ts`), and rule 6 in `typeFits`. The program check refuses the rest in plain words, the editors' menus don't offer it, and the Alice import and the Prompter ask the same two.
 
+### 2b. Blocks aimed at a joint, and `place`
+
+The owner's choices of 27 December 2026, in every film (issue 1488).
+
+1. **A block goes to where a joint really is,** such as a raised hand or the head of somebody sitting, with everything that moves it counted: the pose, the animation and every joint above it. This is so for `lookAt`, `moveTo`, `moveToward`, `moveAwayFrom`, `moveAndOrientTo`, `pointAt`, `turnToFace`, `orientTo`, `place`, `walkTo`, `runTo`, `reachFor` and `touch`. Before, they went to where it is at rest.
+2. **`orientTo` and `moveAndOrientTo` a joint** face the way the joint faces now, with the turns of the joints above it counted too. A joint counts as facing the way its object faces when it's at rest. `turn` and `roll` on a joint still go by the joint's own axes, as in Alice (section 9, rule 7). So on a joint whose axes are tilted at rest, such as a hand on many models, "forward" for `turn` isn't quite the way something lined up with it faces.
+3. **`place` puts two outsides `alongAxisOffset` apart.** The placed thing is measured as it will really face, once any `turn`, `roll`, `orientTo` or `orientToUpright` of its own that starts at the same moment is done, whichever was written first. `place` turns nothing itself.
+4. **`place` beside a joint** measures from the skin which that joint moves: a hand's with its fingers, a foot's with its toes, and a head's with its mouth, eyes, ears and horns, but not long hair or a trunk. The two line up middle to middle. A joint that moves no skin is a point.
+5. **Which way is "in front of" a joint:** the way its object faces, so "above" a raised hand is up. A head has a front of its own, so there it's the way the head faces.
+6. **Only `lookAt`, `reachFor` and `touch` follow a joint that moves.** The others go by where it is as the block starts.
+7. **Two people who look at or reach for each other** each go by where the other would be without looking back, or without reaching. Otherwise each would wait for the other.
+8. **`walkTo` and `runTo` a joint stop beside whoever it belongs to,** never on them. Somebody who comes to the head of a person lying down stops at the nearest clear place as far from the head as usual. On the way there they may still step over an arm or a leg.
+9. **Limits.**
+    - An animal moved by its own animation, such as a horse's own walk: the joint is where the learner's turns alone put it, as for particle effects.
+    - `pointAt` and `turnToFace` written after a `place` that starts at the same moment aren't counted in rule 3. They go by where the thing will be, so each would wait for the other.
+    - `moveTo` a joint goes to the joint itself, so a ball ends partly inside a hand. `place` rests something against it.
+10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
+11. **Three differences from Alice** (S1's choices, 27 and 28 December 2026; S6 found the third by running Alice's own code).
+    - `place` beside a joint: Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways. Here only the head's turn counts, from the way its object faces.
+    - `place` beside a joint: Alice lines the thing up with the joint. Here it's with the middle of the joint's skin.
+    - `orientTo` and `moveAndOrientTo` a joint: Alice goes by the joint's own axes, which are tilted at most joints. Here it's by how far the joint has turned from rest, as it was before issue 1488.
+
 ## 3. Functions
 
 <!-- catalog:functions -->
@@ -192,7 +214,9 @@ A marker is a place to go to or face. It never acts, it's never asked a question
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+1. **The five "ask" functions** (`getBooleanFromUser` and the others; `getChoiceFromUser` is StoryStage's own, spec 22 section 7.1) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+   - **`getChoiceFromUser(message, choices)`** gives the words of the choice made. The program check refuses fewer than 2 choices or more than 6, an empty one, one over 40 characters, and two that read the same, where they're written in the block (`choicesProblem`, `CHOICES`). It can't see a list worked out as the film plays, so what plays it asks `choicesToShow`, which shows a repeated choice once and stops the film for the rest (spec 22, section 7.1).
+   - **Compared with words,** its answer's menu starts with its choices, whether it's the question itself that's compared or a variable holding its answer, so a typing slip can't make an "if" that's never true. Other words can still be typed.
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
 
 ### 3a. Values
@@ -265,6 +289,11 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `blur` | `Number` | `0.5` | portion | how blurry the rest is |
+| `volume` | `Number` | `1` | portion | how loud |
+| `fadeIn` | `Number` | `0` | positiveOrZero | fade in for |
+| `fadeOut` | `Number` | `0` | positiveOrZero | fade out for |
+| `playFrom` | `Number` | `0` | positiveOrZero | play from |
+| `playTo` | `Number` | the sound’s end | positive | play to |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -301,7 +330,7 @@ An event kind is the `event` of a `listener` in the AST.
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | `key` | move {object} with the arrow keys |
 | `letViewerMove` | `objects: Model[]` | — | — | `drag` | let the viewer move {objects} |
-| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` | `dropped` | when {objects} is dropped on {onto} |
+| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | `dropped` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | `runtime` | every {seconds} seconds |
 | `collisionStart` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | `collisionStart` | when {setA} touches {setB} |
 | `collisionEnd` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | `collisionEnd` | when {setA} stops touching {setB} |
@@ -314,13 +343,13 @@ An event kind is the `event` of a `listener` in the AST.
 1. **Named values, not an event object.** Alice's handler receives an `event` and calls accessors on it (`event.getModelAtMouseLocation()`). Here the handler receives what it needs by name (`model`), which is the listener's `params` in the AST. It reads better on a tile and needs no event class. The accessors are mapped one for one, and the `.a3p` import uses that mapping.
 2. **Needs** is the listener's `args`. A `listener` must have values for these in the AST before it can run.
 3. **`timer` always has a number of seconds.** Alice's "as often as possible" can't work with the time-slice budget (WP6.3).
-4. **`multipleEventPolicy`** says what happens if the event fires again while its handler is running. The default, as in Alice, is to ignore it.
+4. **`multipleEventPolicy`** says what happens if the event fires again while its handler is running. The default, as in Alice, is to ignore it, except for `droppedOn`, where it waits its turn (`enqueue`): the table gives an event's own default in brackets after the detail (`EventDef.defaults`, read with `eventDefault`).
 5. **`viewEnter` and `viewExit`** fire when a model comes into or leaves the camera's view. They're additions to workplan 6.2 (decision 0051). Like `isVisible`, they use the stage's view test, and their cost isn't measured yet, so rule 6 applies.
    - A model counts as in view if any of it could be, by a ball round it as it stands. So the event can fire a little early.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the five "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 
@@ -383,6 +412,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 <!-- catalog:added -->
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `needs:ask` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
@@ -479,7 +509,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 2. **Click positions** are fractions of the picture, from its left and bottom edges, as Alice's `getScreenDistanceFromLeft` and `getScreenDistanceFromBottom` are. Viewing angles are in turns, as Alice's are.
 3. **Watching.** The stage reports collisions and keys by itself. It fires `proximityEnter`, `proximityExit`, `viewEnter` and `viewExit` only for what `Stage.watch` asks: the distances come from the listeners, and view tests cost something on every frame (decision 0051). **S2:** the runtime sends its listeners' watches with a message of its own.
 4. **Actions take their own time.** A character action has no `duration` detail. The block asks the stage `naturalDuration` (a walk by the length of its way, a clip by its length on that model), sends the command with that duration, and waits for it.
-5. **Walking goes round things** where they are when the walk starts, with a navigation mesh (WP5.8). Animals do too, in any scene, with room for their own width; a bird up in the air and a fish go straight. Walking to a thing stops in front of it, facing it; walking to an edge ends out of the picture, as the camera sees it when the walk starts.
+5. **Walking goes round things** where they are when the walk starts, with a navigation mesh (WP5.8). Animals do too, in any scene, with room for their own width; a bird up in the air and a fish go straight. A thing whose model lists its solid parts, such as a door frame, is only in the way where those are, so people go through an open door. Walking to a thing stops in front of it, facing it; walking to an edge ends out of the picture, as the camera sees it when the walk starts.
 6. **Faces are the model's own.** `expression` uses a VRM model's presets (VRM 0.x and 1.0). A model without that face shows no change, by the owner's decision of 8 Nov 2026.
 7. **Joints in a program** are values of their own, `{kind: 'joint', object, joint}`, the same in the Story API's `Value` and the runtime's. `getJoint` makes one from the object it's called on; `getJointChain` asks the stage `jointChain` for the model's joints in that chain, from the root out. On a joint, `turn`, `roll` and `pointAt` send the stage's `joint` command, in the joint's own axes, and anything that takes a target takes a joint; any other block given a joint is a `bad_value` fault (decision 0051: joints turn only).
 8. **A scene change ends the scene.** `goToScene(scene)` ends this scene and goes to the scene you choose; the film carries on from there. `crossfade(scene)` ends this scene and crossfades into the scene you choose. `fadeToBlack` fades to black and ends the scene; the next scene fades in. A transition's `duration` is the whole of it: a 1 s fade is half a second out, then half a second in. The runtime stops every strand at once (spec 18, 3.1), and the production's player makes the transition (spec 03, 3.1), which the stage draws: a fade to black with its `fade` command, and a crossfade with `load`'s `crossfade` option, the old scene fading out over the new one (`Stage.load`, WP8.3). A scene id is text, so `checkProgram` asks the production with `sceneExists` and names a scene that's gone.
@@ -488,7 +518,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 <!-- catalog:stage -->
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
-| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
+| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`, `getChoiceFromUser` |
 <!-- /catalog:stage -->
 
 ## 9a. The program check
@@ -519,6 +549,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Thing.getStringFromUser` | — | A UI widget that waits for input |
 | `Thing.getDoubleFromUser` | — | A UI widget that waits for input |
 | `Thing.getIntegerFromUser` | — | A UI widget that waits for input |
+| `Thing.getChoiceFromUser` | — | A UI widget that waits for input |
 | `Turnable.turn` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.roll` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.turnToFace` | `gaze` | Find Look at Rotation |
@@ -677,6 +708,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | Every `needs:` is explained; every entry has a crosswalk field (4.7) | `src/catalog/catalog.test.ts` | Unit |
 | The catalog text stays under the Prompter's budget (spec 04, section 3) | `src/catalog/catalog.test.ts` | Unit |
 | This spec's tables match the metadata | `scripts/spec.test.ts` | Unit |
+| Section 2b: each block goes to a raised hand where it's drawn; `place` touches, square on, side on and part turned, with a turn written before or after it; two people who look at or reach for each other look the same whichever moment came before; a walk to somebody lying down stops beside them from any side | `packages/stage/src/joint-targets.test.ts` | Unit |
 | Every procedure on every model class reaches the expected end state (WP4 done-when) | With WP4.3, against the fake stage | Conformance |
 
 ## 12. Open points for other sessions

@@ -4,7 +4,7 @@
  * value menus (`cascadeFor`) and the Questions tab (`palette`) both offer these, in these words.
  */
 import { ARITHMETIC_OPS, COMPARE_OPS, LOGIC_OPS } from '@storystage/ast';
-import type { Expression, NodeId } from '@storystage/ast';
+import type { Expression, NodeId, RANDOM_NUMBERS } from '@storystage/ast';
 import { fill, word } from './words.ts';
 
 export interface OperatorChoice {
@@ -21,7 +21,8 @@ export interface OperatorGroup {
 
 const SIDES = { left: '???', right: '???' };
 
-const blank = (mint: () => NodeId): Expression => ({ id: mint(), kind: 'none' });
+/** An empty value, which the editor asks for. */
+export const blank = (mint: () => NodeId): Expression => ({ id: mint(), kind: 'none' });
 
 function operator(
   kind: 'arithmetic' | 'compare' | 'logic',
@@ -45,7 +46,7 @@ export function mathsGroup(mint: () => NodeId, whole = false): OperatorGroup {
   };
 }
 
-/** = ≠ < ≤ > ≥, then and, or, not. */
+/** =, "=, ignoring capitals", ≠ < ≤ > ≥, then and, or, not. */
 export function testGroups(mint: () => NodeId): readonly OperatorGroup[] {
   return [
     {
@@ -67,6 +68,30 @@ export function testGroups(mint: () => NodeId): readonly OperatorGroup[] {
   ];
 }
 
+/** "random item from ???": the list is asked for next, a variable that holds one or a new one. */
+export function randomChoice(mint: () => NodeId): OperatorChoice {
+  return {
+    words: fill(word('words.randomItem'), { list: '???' }),
+    value: { id: mint(), kind: 'randomItem', list: blank(mint) },
+  };
+}
+
+/** Chance (spec 22, section 7.3): the random numbers a slot can take, and one item from a list. */
+export function randomGroup(
+  mint: () => NodeId,
+  numbers: readonly (typeof RANDOM_NUMBERS)[number][],
+): OperatorGroup {
+  const number = (gives: (typeof RANDOM_NUMBERS)[number]): OperatorChoice => ({
+    words: fill(word(`words.random${gives}`), { from: '???', to: '???' }),
+    value: { id: mint(), kind: 'randomNumber', gives, from: blank(mint), to: blank(mint) },
+  });
+  return {
+    key: 'random',
+    words: word('cascade.random'),
+    choices: [...numbers.map(number), randomChoice(mint)],
+  };
+}
+
 /** "??? joined to ???". */
 export function joinChoice(mint: () => NodeId): OperatorChoice {
   return {
@@ -77,8 +102,10 @@ export function joinChoice(mint: () => NodeId): OperatorChoice {
 
 /**
  * The key an editor gives one of these in its palette, as `story:move` names a block:
- * `value:add`, `value:equal`, `value:and`, `value:not`, `value:join`.
+ * `value:add`, `value:equal`, `value:and`, `value:not`, `value:join`, `value:randomWholeNumber`,
+ * `value:randomItem`.
  */
 export function operatorKey(value: Expression): string {
+  if (value.kind === 'randomNumber') return `value:random${value.gives}`;
   return `value:${'op' in value ? value.op : value.kind}`;
 }

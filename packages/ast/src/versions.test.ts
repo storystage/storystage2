@@ -46,9 +46,9 @@ describe('openProgram', () => {
     if (opened.status === 'broken') expect(opened.problems.length).toBeGreaterThan(0);
   });
 
-  it('has no migrations yet: 1.0.0 is the first version', () => {
+  it('has no migrations yet: 1.1.0 only added the mark "made with AI"', () => {
     expect(MIGRATIONS).toEqual([]);
-    expect(SCHEMA_VERSION).toBe('1.0.0');
+    expect(SCHEMA_VERSION).toBe('1.1.0');
   });
 
   describe('migrating', () => {
@@ -158,7 +158,7 @@ describe('openProgram', () => {
     });
 
     it('opens with things it does not know', () => {
-      const value = { ...raw('1.1.0'), mood: 'happy' };
+      const value = { ...raw('1.2.0'), mood: 'happy' };
       expect(openProgram(value).status).toBe('readOnly');
     });
 

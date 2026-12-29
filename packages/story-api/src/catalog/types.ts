@@ -268,7 +268,7 @@ export interface DetailDef {
 }
 
 /** Workplan tasks that implement entries. 4.3 is Alice's own; the others are additions. */
-export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6';
+export type Task = '4.3' | '4.4' | '4.5' | '4.6' | '4.10' | '26.4' | '26.5' | '26.6' | '27.6';
 
 export interface EntryBase {
   readonly on: ApiClass;
@@ -309,6 +309,8 @@ export interface EventDef {
   /** What the handler receives. */
   readonly gives: readonly EventValue[];
   readonly details: readonly string[];
+  /** What a detail left out means here, where it isn't what `DETAILS` says (`eventDefault`). */
+  readonly defaults?: Readonly<Record<string, string>>;
   /** The keys its `keys` detail takes, when not every `Key` (spec 02, section 6a, rule 2). */
   readonly keys?: readonly string[];
   /** The stage event that fires it, or what the contract doesn't have yet. */

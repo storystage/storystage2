@@ -13,7 +13,7 @@
  * 4. Messages are plain data (structured-clone safe), so the same contract works in tests
  *    without a worker (`inMemoryPorts`).
  */
-import type { NodeId, Program } from '@storystage/ast';
+import type { FilmValue, NodeId, Program } from '@storystage/ast';
 import type {
   Micros,
   SceneSetup,
@@ -26,7 +26,7 @@ import type {
 } from '@storystage/story-api';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 4;
+export const RUNTIME_PROTOCOL = 5;
 
 export type RunMode =
   /**
@@ -66,6 +66,11 @@ export type ToRuntime =
        * sound not in it plays as missing. Protocol 3.
        */
       readonly sounds?: Readonly<Record<string, number>>;
+      /**
+       * What the film's own variables hold as this scene begins, by their ids (spec 18, section
+       * 3.1): what the scene before left them with. One not in it has its start value. Protocol 5.
+       */
+      readonly variables?: Readonly<Record<string, FilmValue>>;
     }
   | { readonly type: 'start'; readonly mode: RunMode }
   /** Fixed-step mode: run everything due up to and including `until`, then send `commands`. */
@@ -113,6 +118,13 @@ export type FromRuntime =
       readonly type: 'ran';
       readonly blocks: readonly { readonly node: NodeId; readonly at: Micros }[];
     }
+  /**
+   * The film's own variables that changed since the last message, in order, each with the scene time
+   * it changed: only the last value of each at any one moment, so a loop that counts to 1,000 sends
+   * one. Sent before the `commands` of the same step, and before a `sceneChange`. The worker runs
+   * ahead of the picture, so the page takes the values as they were when the scene ended there.
+   */
+  | { readonly type: 'variables'; readonly changes: readonly VariableChange[] }
   | { readonly type: 'error'; readonly error: RuntimeError }
   /**
    * The entry method has finished. Event handlers can still run until `stop`. `at` is the end of
@@ -133,6 +145,13 @@ export type FromRuntime =
    * nothing to watch (WP6.2).
    */
   | { readonly type: 'watch'; readonly watches: readonly Watch[] };
+
+/** A variable's new value, and the scene time it got it. */
+export interface VariableChange {
+  readonly variable: NodeId;
+  readonly value: FilmValue;
+  readonly at: Micros;
+}
 
 /**
  * Which block ended the scene. The production's `SceneEnding` without `finished`, which the
@@ -188,6 +207,7 @@ const FROM_TYPES = new Set<string>([
   'ask',
   'highlight',
   'ran',
+  'variables',
   'error',
   'finished',
   'stopped',

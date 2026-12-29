@@ -8,8 +8,11 @@
  *
  * The caller makes, prepares and disposes of the hidden stage; the runner never disposes of it.
  * No picture is taken, and nothing is sent anywhere.
+ *
+ * A scene that uses the film's own variables is played with the values the film brings to it, so
+ * the scenes before it are run through first (`filmStarts`).
  */
-import { indexProgram, type NodeId, type Program } from '@storystage/ast';
+import { indexProgram, type FilmValues, type NodeId, type Program } from '@storystage/ast';
 import {
   FILM_CAP,
   Playback,
@@ -21,6 +24,7 @@ import {
 } from '@storystage/playback';
 import {
   VIEWER_WAIT,
+  plannedSketches,
   waitsForViewer,
   type CheckItem,
   type CheckResult,
@@ -52,7 +56,7 @@ import {
 import { figureOnPicture } from './geometry.ts';
 import { isMove, lastMover, overlapsAt, type Move, type Overlapping } from './overlaps.ts';
 import { frameSpans, type FrameSpan } from './spans.ts';
-import { basisFor } from './status.ts';
+import { basisFor, usesFilmVariables } from './status.ts';
 
 const FPS = 30;
 /** Every run of a film plays the same way (WP6.5), as the Screening room's does. */
@@ -113,6 +117,8 @@ export interface SceneRun {
   readonly missing: readonly Missing[];
   /** The sounds the run played silent, because the film hasn't got them (decision 0076). */
   readonly silent: readonly SilentSound[];
+  /** The sounds with no part to play: their block stops them before they start (11.13). */
+  readonly empty: readonly SilentSound[];
   /**
    * The events `traceScene` was given that never played, because the scene ended before their
    * `at`: so a caller can tell "the code didn't react" from "the click came too late".
@@ -144,6 +150,7 @@ async function runScene(
   run: CheckRun,
   scene: SceneId,
   events: readonly StageEvent[] = [],
+  variables?: FilmValues,
 ): Promise<SceneRun> {
   const { production, stage, signal } = run;
   const setup = production.scenes.find((s) => s.id === scene)?.setup;
@@ -163,6 +170,7 @@ async function runScene(
     viewerWait: VIEWER_WAIT,
     watched: events.length > 0,
     ...(run.shelf ? { shelf: run.shelf } : {}),
+    ...(variables ? { variables } : {}),
   });
   const blocks: MeasuredBlock[] = [];
   const said: { object: string; text: string; start: Micros }[] = [];
@@ -170,6 +178,7 @@ async function runScene(
   let error: SceneRun['error'] = null;
   let missing: readonly Missing[] = [];
   const silent: SilentSound[] = [];
+  const empty: SilentSound[] = [];
   const moves: Move[] = [];
   let now: Micros = 0;
   let own: Micros | null = null;
@@ -184,8 +193,8 @@ async function runScene(
       case 'commands':
         for (const c of e.commands) {
           if (isMove(c)) moves.push({ kind: c.kind, object: c.object, start: c.start });
-          if (c.kind === 'sound' && c.missing)
-            silent.push({
+          if (c.kind === 'sound' && (c.missing || c.duration === 0))
+            (c.missing ? silent : empty).push({
               node: (c.node ?? null) as NodeId | null,
               sound: c.sound,
               start: c.start,
@@ -269,10 +278,53 @@ async function runScene(
     error,
     missing,
     silent,
+    empty,
     heights,
     moves,
     unplayed: waiting,
   };
+}
+
+/**
+ * What the film's own variables hold as each of `scenes` that uses them first begins, in the film the
+ * export makes: it's run through on the hidden stage until all of them have. A scene the film never
+ * gets to isn't here, so it's checked with the start values.
+ */
+async function filmStarts(
+  run: CheckRun,
+  scenes: readonly SceneId[],
+): Promise<ReadonlyMap<SceneId, FilmValues>> {
+  const { production, stage, signal, shelf } = run;
+  const starts = new Map<SceneId, FilmValues>();
+  const wanted = scenes.filter((s) => usesFilmVariables(production, s));
+  if (wanted.length === 0) return starts;
+  const worker = run.startWorker();
+  const playback = new Playback({
+    production,
+    stage,
+    port: worker.port,
+    terminate: worker.terminate,
+    mode: 'production',
+    seed: SEED,
+    viewerWait: VIEWER_WAIT,
+    ...(shelf ? { shelf } : {}),
+  });
+  playback.on((e) => {
+    if (e.kind === 'scene' && !starts.has(e.scene)) starts.set(e.scene, e.variables);
+  });
+  try {
+    signal?.throwIfAborted();
+    await playback.start();
+    for (let frame = 1; !playback.ended() && wanted.some((s) => !starts.has(s)); frame++) {
+      signal?.throwIfAborted();
+      const now = Math.round((frame * 1_000_000) / FPS);
+      if (now >= FILM_CAP) break;
+      await playback.frame(now);
+    }
+  } finally {
+    playback.dispose();
+  }
+  return starts;
 }
 
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -449,8 +501,10 @@ async function judge(
           overlapping.push({ a, b, node });
         }
       }
+      const planned = plannedSketches(production, frame);
       items = compareFrame({
-        frame,
+        frame: { ...frame, sketches: planned },
+        importDrew: planned.length < frame.sketches.length,
         sceneNumber,
         frameNumber: numberOf(frame),
         span,
@@ -468,6 +522,7 @@ async function judge(
         ...(stopped ? { stoppedHere: stopped === frame.id } : {}),
         missing: done.missing,
         silent: done.silent,
+        empty: done.empty,
         overlapping,
         cast: card?.cast ?? [],
       });
@@ -483,9 +538,14 @@ async function judge(
  * are played in at their times, so a task can click on a character.
  */
 export function traceScene(
-  run: CheckRun & { readonly scene: SceneId; readonly events?: readonly StageEvent[] },
+  run: CheckRun & {
+    readonly scene: SceneId;
+    readonly events?: readonly StageEvent[];
+    /** What the film's own variables hold as it begins. Unset, their start values. */
+    readonly variables?: FilmValues;
+  },
 ): Promise<SceneRun> {
-  return runScene(run, run.scene, run.events);
+  return runScene(run, run.scene, run.events, run.variables);
 }
 
 /**
@@ -497,7 +557,8 @@ export async function checkScene(
 ): Promise<Map<FrameId, CheckResult>> {
   const frames = run.production.frames.filter((f) => f.scene === run.scene).length;
   run.onProgress?.(0, frames);
-  const done = await runScene(run, run.scene);
+  const starts = await filmStarts(run, [run.scene]);
+  const done = await runScene(run, run.scene, [], starts.get(run.scene));
   const results = await judge(run, run.scene, done);
   run.onProgress?.(frames, frames);
   return results;
@@ -521,8 +582,10 @@ export async function checkFilm(run: CheckRun): Promise<Map<FrameId, CheckResult
   const all = new Map<FrameId, CheckResult>();
   let done = 0;
   run.onProgress?.(0, total);
+  const starts = await filmStarts(run, order);
   for (const scene of order) {
-    const results = await judge(run, scene, await runScene(run, scene));
+    const played = await runScene(run, scene, [], starts.get(scene));
+    const results = await judge(run, scene, played);
     for (const [id, result] of results) all.set(id, result);
     done += results.size;
     run.onProgress?.(done, total);

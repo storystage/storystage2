@@ -20,6 +20,7 @@ import {
 import type { BackstageItem } from '@storystage/backstage';
 import {
   addObject,
+  plannedSketches,
   type PlacedSketch,
   type Production,
   type SceneId,
@@ -382,7 +383,11 @@ export function storyboardPlan(
   options: PlanOptions = {},
 ): Placement[] {
   const setup = p.scenes.find((s) => s.id === scene)?.setup;
-  const [first, ...later] = sceneFrames(p, scene);
+  // An Alice import's own rows of sketches say nothing about where things go.
+  const [first, ...later] = sceneFrames(p, scene).map((f) => ({
+    ...f,
+    sketches: plannedSketches(p, f),
+  }));
   if (!setup || !first) return [];
   const here = setup.camera.transform;
   const degrees = setup.camera.fieldOfViewDegrees;

@@ -315,6 +315,37 @@ test('a question dragged from the palette marks the values it fits, and a miss s
   await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
 });
 
+test('a timer reads “every … seconds” in Blocks, and a question goes in it', async ({ page }) => {
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /^every .* seconds$/ }).click();
+  const timer = page.locator('.pr-workspace .ss_listener');
+  await expect(timer).toBeVisible();
+  // Its words were "every {seconds} seconds", with the value after them.
+  const x = async (at: Locator) => (await at.boundingBox())!.x;
+  const word = (name: string) =>
+    timer.locator(':scope > .blocklyLabelField').filter({ hasText: new RegExp(`^${name}$`) });
+  const seconds = timer.locator('.ss_none');
+  expect(await x(word('every'))).toBeLessThan(await x(seconds));
+  expect(await x(seconds)).toBeLessThan(await x(word('seconds')));
+
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const question = flyoutBlock(page, 'getHeight');
+  await flyoutScrolledTo(page, question);
+  const from = (await question.boundingBox())!;
+  const to = (await seconds.boundingBox())!;
+  await page.mouse.move(from.x + from.height / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + to.height / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(timer.locator('.ss_storyfn_getHeight')).toBeVisible();
+  await expect(undoButton(page)).toHaveText(/height/);
+});
+
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
   page,
 }) => {

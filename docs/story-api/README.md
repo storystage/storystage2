@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.20.0, a draft for comment.** 131 blocks, 16 events, 26 details and 25 value types.
+**Version 0.20.0, a draft for comment.** 132 blocks, 16 events, 31 details and 25 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -147,6 +147,11 @@ A whole number fits where a number is wanted, a colour or a model's original col
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `blur` | `Number` | `0.5` | portion | how blurry the rest is |
+| `volume` | `Number` | `1` | portion | how loud |
+| `fadeIn` | `Number` | `0` | positiveOrZero | fade in for |
+| `fadeOut` | `Number` | `0` | positiveOrZero | fade out for |
+| `playFrom` | `Number` | `0` | positiveOrZero | play from |
+| `playTo` | `Number` | the sound’s end | positive | play to |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /reference:details -->
@@ -161,7 +166,7 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `delay` | procedure | `duration: Number` (positiveOrZero) | — | — | wait {duration} seconds |
-| `Thing` | `playAudio` | procedure | `audioSource: Audio` | — | — | play {audioSource} |
+| `Thing` | `playAudio` | procedure | `audioSource: Audio` | — | `volume`, `fadeIn`, `fadeOut`, `playFrom`, `playTo` | play {audioSource} |
 | `Thing` | `isCollidingWith` | function | `other: Thing` | `Boolean` | — | is touching {other} |
 | `Thing` | `getVehicle` | function | — | `Thing` | — | vehicle |
 | `Thing` | `getBooleanFromUser` | function | `message: Text` | `Boolean` | — | ask yes or no: {message} |
@@ -242,9 +247,12 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 
 ### 6.2 Added by StoryStage
 
+StoryStage can't run one of these yet: `getChoiceFromUser`, as with the four questions above.
+
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Thing` | `getChoiceFromUser` | function | `message: Text`, `choices: Text[]` | `Text` | — | ask to choose: {message} from {choices} |
 | `Scene` | `setWeather` | procedure | `weather: Weather` | — | `duration`, `animationStyle`, `heaviness` | change the weather to {weather} |
 | `Scene` | `goToScene` | procedure | `scene: SceneId` | — | — | go to {scene} |
 | `Scene` | `fadeToBlack` | procedure | — | — | `duration` | fade to black |
@@ -319,7 +327,7 @@ Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bon
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | move {object} with the arrow keys |
 | `letViewerMove` | `objects: Model[]` | — | — | let the viewer move {objects} |
-| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` | when {objects} is dropped on {onto} |
+| `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | every {seconds} seconds |
 | `collisionStart` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | when {setA} touches {setB} |
 | `collisionEnd` | `setA: Thing[]`, `setB: Thing[]` | `a: Thing`, `b: Thing` | `multipleEventPolicy` | when {setA} stops touching {setB} |

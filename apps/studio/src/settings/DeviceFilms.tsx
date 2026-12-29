@@ -3,15 +3,17 @@
  * keeps its films in its own folder, which no pupil can open once the class has names. This card
  * lists them and moves them all to one pupil (S8's `deviceFilms` and `moveDeviceFilms`, #259).
  */
-import type { ClassFolders, ProductionInfo } from '@storystage/host';
+import type { ClassFolders, ProductionInfo, UnreadProduction } from '@storystage/host';
 import { Button, Icon, NeutralNote, useThemeStyle } from '@storystage/ui';
 import { Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { sinceWords } from '../lesson/LessonPages.tsx';
 import { words } from '../strings.ts';
 import type { PupilFilms } from './Pupils.tsx';
+import { unopenedRow } from './unopened.ts';
 
 export function DeviceFilmsCard({
   films,
+  unopened,
   pupils,
   deviceOpen,
   classes,
@@ -19,6 +21,8 @@ export function DeviceFilmsCard({
   onMoved,
 }: {
   films: readonly ProductionInfo[];
+  /** Those there that StoryStage can't open, which move with the rest (issue 1496). */
+  unopened: readonly UnreadProduction[];
   pupils: readonly PupilFilms[];
   /** The device's own folder is open in the studio, so its films stay where they are for now. */
   deviceOpen: boolean;
@@ -50,6 +54,12 @@ export function DeviceFilmsCard({
             <span className="st-row-count">
               {words.t('lesson.savedWhen', { when: sinceWords(film.savedAt) })}
             </span>
+          </li>
+        ))}
+        {unopened.map((film) => (
+          <li key={film.key} className="st-film">
+            <Icon name="movie" />
+            <span className="st-row-name">{unopenedRow(film.state)}</span>
           </li>
         ))}
       </ul>

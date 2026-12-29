@@ -8,12 +8,20 @@ import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { idMinter, newProgram } from './build.ts';
 import { copyNode } from './copy.ts';
-import { applyEdit, EditRefused, type EditOperation, type StatementSlot } from './edits.ts';
+import {
+  applyEdit,
+  applyEdits,
+  applyStep,
+  EditRefused,
+  type EditOperation,
+  type StatementSlot,
+} from './edits.ts';
 import type { NodeId } from './ids.ts';
+import { isMarkable, markAll, type Markable } from './mark.ts';
 import type { AstNode, Declaration, Expression, Program, Statement, TypeRef } from './nodes.ts';
 import { isStatement, EXPRESSION_KINDS } from './nodes.ts';
 import { serializeProgram } from './serialize.ts';
-import { sampleProgram } from './testing.ts';
+import { filmProgram, sampleProgram } from './testing.ts';
 import { validateProgram } from './validate.ts';
 import { indexProgram, shapeOf, walkProgram } from './walk.ts';
 
@@ -46,7 +54,7 @@ function expression(
 ): Expression {
   const id = mint();
   const inner = () => expression(pick, mint, nodes, depth + 1);
-  switch (depth > 2 ? pick(4) : pick(10)) {
+  switch (depth > 2 ? pick(4) : pick(11)) {
     case 0:
       return { id, kind: 'number', value: pick(100) / 4 };
     case 1:
@@ -76,6 +84,12 @@ function expression(
       return { id, kind: 'arithmetic', op: 'add', left: inner(), right: inner() };
     case 7:
       return { id, kind: 'not', value: inner() };
+    case 9: {
+      const fields = nodes.filter((n) => n.kind === 'field');
+      return fields.length === 0
+        ? { id, kind: 'none' }
+        : { id, kind: 'filmRef', field: one(pick, fields).id };
+    }
     case 8:
       return { id, kind: 'arrayOf', of: NUMBER, items: [inner(), inner()] };
     default:
@@ -202,8 +216,8 @@ function pasted(pick: Picker, mint: () => NodeId, nodes: readonly AstNode[]): St
   return statements.length === 0 ? null : copyNode(one(pick, statements), mint);
 }
 
-/** One edit, chosen by the numbers. Many are refused, which the property allows for. */
-function editFrom(program: Program, numbers: readonly number[]): EditOperation {
+/** One edit, chosen by the numbers, or of one `kind`. Many are refused, which the property allows for. */
+function editFrom(program: Program, numbers: readonly number[], kind?: number): EditOperation {
   const pick = picker(numbers);
   const mint = idMinter(program);
   const nodes = nodesOf(program);
@@ -218,7 +232,7 @@ function editFrom(program: Program, numbers: readonly number[]): EditOperation {
   const place = list && { parent: list.parent, slot: list.slot, index: pick(list.length + 1) };
   const expressions = nodes.filter((n) => (EXPRESSION_KINDS as readonly string[]).includes(n.kind));
   const statements = nodes.filter(isStatement);
-  switch (pick(11)) {
+  switch (kind ?? pick(12)) {
     case 0:
       if (place) return { kind: 'insert', label, ...place, node: statement(pick, mint, nodes) };
       break;
@@ -260,6 +274,11 @@ function editFrom(program: Program, numbers: readonly number[]): EditOperation {
       const parents = nodes.filter((n) =>
         node.kind === 'parameter' ? n.kind === 'method' : n.kind === 'type',
       );
+      // A field can be the film's own, which needs a written value to begin with.
+      if (node.kind === 'field' && pick(2) === 0) {
+        const initial = { id: mint(), kind: 'number', value: pick(9) } as const;
+        return { kind: 'declare', label, parent: null, index: 0, node: { ...node, initial } };
+      }
       const parent =
         node.kind === 'type' ? null : parents.length > 0 ? one(pick, parents).id : null;
       return { kind: 'declare', label, parent, index: pick(2), node };
@@ -268,8 +287,12 @@ function editFrom(program: Program, numbers: readonly number[]): EditOperation {
       return { kind: 'rename', label, node: anyNode.id, name: one(pick, NAMES) };
     case 7:
       return { kind: 'setEnabled', label, node: anyNode.id, enabled: pick(2) === 0 };
-    case 8:
-      return { kind: 'setComment', label, node: anyNode.id, text: one(pick, NAMES) };
+    case 8: {
+      // Few nodes are notes, so half the time it's one of those.
+      const notes = nodes.filter((n) => n.kind === 'comment');
+      const node = notes.length > 0 && pick(2) === 0 ? one(pick, notes) : anyNode;
+      return { kind: 'setComment', label, node: node.id, text: one(pick, NAMES) };
+    }
     case 9: {
       // A field (or anything) of a story type, a type the program has, or one it hasn't.
       const types: TypeRef[] = [
@@ -281,6 +304,8 @@ function editFrom(program: Program, numbers: readonly number[]): EditOperation {
       ];
       return { kind: 'retype', label, node: anyNode.id, type: one(pick, types) };
     }
+    case 10:
+      return { kind: 'setAi', label, node: anyNode.id, ai: one(pick, ['made', 'changed', null]) };
     default:
       if (expressions.length > 0) return { kind: 'remove', label, node: one(pick, expressions).id };
   }
@@ -326,7 +351,13 @@ function undoAll(r: Run): Program {
 const steps = fc.array(fc.array(fc.nat({ max: 1_000_000 }), { minLength: 12, maxLength: 12 }), {
   maxLength: 40,
 });
-const starts = fc.constantFrom<() => Program>(sampleProgram, () => newProgram());
+const starts = fc.constantFrom<() => Program>(
+  sampleProgram,
+  () => newProgram(),
+  () => markAll(sampleProgram()),
+  filmProgram,
+  () => markAll(filmProgram()),
+);
 
 describe('any sequence of edits', () => {
   it('keeps the program valid, and refusing leaves it as it was', () => {
@@ -410,10 +441,78 @@ describe('any sequence of edits', () => {
       'remove',
       'rename',
       'retype',
+      'setAi',
       'setArgument',
       'setComment',
       'setEnabled',
     ]);
+  });
+});
+
+/**
+ * A marked node's own content, as the table in spec section 4.7 has it, worked out the long way:
+ * the whole of it written out, but for ids, marks, whether it's on, and the blocks inside.
+ */
+const contentOf = (node: AstNode): string =>
+  serializeProgram(
+    JSON.parse(
+      JSON.stringify(node, (key, v: unknown) =>
+        ['id', 'copiedFrom', 'ai', 'enabled', 'body', 'then', 'else'].includes(key) ? undefined : v,
+      ),
+    ) as Program,
+  );
+
+/** The kinds of edit, as `editFrom` numbers them, that change what a node says, and some that don't. */
+const SAYS = [4, 4, 4, 5, 6, 6, 8, 9, 0, 2, 3, 7];
+
+/** Long runs, without the usual leaning to small numbers, which here nearly always mean the scene. */
+const evenSteps = fc.noBias(
+  fc.array(fc.array(fc.nat({ max: 1_000_000 }), { minLength: 12, maxLength: 12 }), {
+    minLength: 20,
+    maxLength: 40,
+  }),
+);
+
+describe('the mark "made with AI" (spec section 4.7)', () => {
+  it('says changed exactly when a step changed what the node itself says', () => {
+    let changed = 0;
+    let kept = 0;
+    fc.assert(
+      fc.property(evenSteps, fc.integer({ min: 1, max: 3 }), (s, each) => {
+        let program = sampleProgram();
+        for (let i = 0; i < s.length; i += each) {
+          const before = markAll(program);
+          const edits = s
+            .slice(i, i + each)
+            .map((n, k) => editFrom(before, n, SAYS[(i + k + n[11]!) % SAYS.length]));
+          let step: ReturnType<typeof applyStep>;
+          try {
+            step = applyStep(before, edits);
+          } catch (e) {
+            // Every edit is read from the program before the step, so one may not fit the last.
+            if (e instanceof EditRefused) continue;
+            throw e;
+          }
+          program = step.program;
+          expect(validateProgram(program)).toEqual([]);
+          const was = indexProgram(before);
+          for (const [id, { node }] of indexProgram(program)) {
+            const old = was.get(id)?.node;
+            if (!old || !isMarkable(old)) continue;
+            const same = contentOf(old) === contentOf(node);
+            expect((node as Markable).ai, node.kind).toBe(same ? 'made' : 'changed');
+            if (same) kept++;
+            else changed++;
+          }
+          const back = [...step.inverses].reverse();
+          expect(serializeProgram(applyEdits(program, back))).toBe(serializeProgram(before));
+          expect(serializeProgram(applyEdits(before, step.edits))).toBe(serializeProgram(program));
+        }
+      }),
+      { numRuns: 100 },
+    );
+    expect(changed).toBeGreaterThan(100);
+    expect(kept).toBeGreaterThan(1000);
   });
 });
 

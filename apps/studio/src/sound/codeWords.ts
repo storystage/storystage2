@@ -14,7 +14,7 @@
 import { walkProgram, type NodeId } from '@storystage/ast';
 import type { BackstageItem, ShelfSound } from '@storystage/backstage';
 import type { BackstageId } from '@storystage/story-api';
-import type { Production } from '@storystage/production';
+import { SOUND_LINES, type Production } from '@storystage/production';
 import { musicOf } from '@storystage/sound';
 import { referenceTypeAt, splitWords, type CascadeOptions } from '@storystage/story-api/editing';
 import { poseJoints, type PoseJoint } from '../production/pose.ts';
@@ -47,10 +47,14 @@ function objectJoints(film: SoundFilm, field: NodeId): PoseJoint[] {
   return poseJoints(object.class, item(object.model)?.joints);
 }
 
-/** The shelf's sounds `p` uses, in a music cue of any scene or a value in its code, in shelf order. */
+/** The shelf's sounds `p` uses, in a cue of any scene's music or background sounds, or a value in its code, in shelf order. */
 export function shelfSoundsUsed(p: Production, shelf: readonly ShelfSound[]): ShelfSound[] {
   if (shelf.length === 0) return [];
-  const used = new Set(p.scenes.flatMap((s) => musicOf(p, s.id).map((c) => c.sound)));
+  const used = new Set(
+    p.scenes.flatMap((s) =>
+      SOUND_LINES.flatMap((line) => musicOf(p, s.id, line).map((c) => c.sound)),
+    ),
+  );
   walkProgram(p.program, (n) => {
     if (n.kind === 'text' && referenceTypeAt(p.program, n.id) === 'Audio') used.add(n.value);
   });

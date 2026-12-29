@@ -9,6 +9,7 @@ import { describer } from '@storystage/story-api/editing';
 import { TILE_COLOURS } from '@storystage/tiles';
 import { Button, Checkbox, Dialog, Icon, NeutralNote, Segmented } from '@storystage/ui';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useSettingsFrom } from '../settings/settingsFrom.ts';
 import { words } from '../strings.ts';
 import './editor-switch.css';
 
@@ -46,6 +47,7 @@ export interface EditorSwitchProps {
 export function EditorSwitch(props: EditorSwitchProps) {
   const { shown, locked, explained } = props;
   const [asking, setAsking] = useState<EditorId | null>(null);
+  const from = useSettingsFrom();
   const choose = (to: EditorId) => {
     if (locked || to === shown) return;
     if (explained) props.onSwitch(to, true);
@@ -68,8 +70,13 @@ export function EditorSwitch(props: EditorSwitchProps) {
       </div>
       {locked ? (
         <NeutralNote>
-          {props.lockNote ?? words.t('production.editorLocked', { editor: editorName(shown) })}
+          {props.lockNote ??
+            words.t(from === 'school' ? 'production.editorLocked' : 'production.editorLockedHere', {
+              editor: editorName(shown),
+            })}
         </NeutralNote>
+      ) : from === 'unreadable' ? (
+        <NeutralNote>{words.t('production.editorUnread')}</NeutralNote>
       ) : (
         <p className="pr-same-code">
           <span aria-hidden="true">⇄ </span>

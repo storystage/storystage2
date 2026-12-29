@@ -4,12 +4,15 @@
  * The rules it follows are in `docs/spec/18-runtime.md`.
  */
 import {
+  filmValues,
   indexProgram,
+  isFilmValue,
   type Args,
   type AstNode,
   type Call,
   type Expression,
   type FieldDecl,
+  type FilmValue,
   type FunctionCall,
   type ListenerDecl,
   type Location,
@@ -19,7 +22,7 @@ import {
   type Statement,
   type TypeRef,
 } from '@storystage/ast';
-import { StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
+import { sameWords, StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
 import { RuntimeFault, type Scheduler, type Task, type Thread } from './scheduler.ts';
 import {
   JOINT_LIBRARY,
@@ -58,6 +61,10 @@ export interface InterpreterOptions {
   readonly scenes?: readonly string[];
   /** Each sound's used length, in seconds, for `playAudio` (decision 0076). */
   readonly sounds?: Readonly<Record<string, number>>;
+  /** What the film's own variables hold as the scene begins, by id. */
+  readonly variables?: Readonly<Record<string, FilmValue>>;
+  /** One of the film's variables has been set, now. */
+  readonly onVariable?: (variable: NodeId, value: FilmValue) => void;
   /** Called as each block (a call statement) starts, at the scene time it starts. */
   readonly onBlock?: (node: NodeId, at: Micros) => void;
 }
@@ -129,6 +136,11 @@ function numberOf(value: Value, node: NodeId): number {
   return value;
 }
 
+function wordsOf(value: Value, node: NodeId): string {
+  if (typeof value !== 'string') throw bad(node, 'Expected words.');
+  return value;
+}
+
 function checked(value: number, node: NodeId): number {
   if (!Number.isFinite(value)) throw bad(node, 'The number is too big, or isn’t a number.');
   return value;
@@ -144,6 +156,9 @@ export class Interpreter {
   private readonly random: () => number;
   /** Each sound's used length, from the load (decision 0076). */
   private readonly sounds: Readonly<Record<string, number>> | undefined;
+  /** What each of the film's own variables holds, by its id. */
+  private readonly film: Map<string, FilmValue>;
+  private readonly onVariable: InterpreterOptions['onVariable'];
   /** Fields with a value of their own, by object and field. */
   private readonly fields = new Map<string, Value>();
   private seq = 0;
@@ -164,6 +179,8 @@ export class Interpreter {
     this.disabled = new Set(options.disabled);
     this.random = seededRandom(options.seed);
     this.sounds = options.sounds;
+    this.film = new Map(Object.entries(filmValues(program, options.variables)));
+    this.onVariable = options.onVariable;
   }
 
   /** The scene's value: the object its methods and listeners run on. */
@@ -363,6 +380,11 @@ export class Interpreter {
         this.fields.set(`${object.id}/${target.field}`, value);
         return;
       }
+      case 'filmRef':
+        if (!isFilmValue(value)) throw bad(node, 'A film variable can’t hold that.');
+        this.film.set(target.field, value);
+        this.onVariable?.(target.field, value);
+        return;
       case 'arrayItem': {
         const list = yield* this.value(target.array, frame);
         const index = yield* this.value(target.index, frame);
@@ -490,6 +512,8 @@ export class Interpreter {
           this.declaration(e.field, 'field'),
           e.id,
         );
+      case 'filmRef':
+        return this.film.get(e.field)!;
       case 'functionCall':
         return yield* this.call(e, frame);
       case 'arithmetic': {
@@ -504,6 +528,7 @@ export class Interpreter {
         const right = yield* this.value(e.right, frame);
         if (e.op === 'equal') return sameValue(left, right);
         if (e.op === 'notEqual') return !sameValue(left, right);
+        if (e.op === 'sameWord') return sameWords(wordsOf(left, e.id), wordsOf(right, e.id));
         return ORDER[e.op](numberOf(left, e.id), numberOf(right, e.id));
       }
       case 'logic': {
@@ -537,6 +562,10 @@ export class Interpreter {
         if (!Array.isArray(list)) throw bad(e.id, 'Expected a list.');
         return list.length;
       }
+      case 'randomNumber':
+      case 'randomItem':
+        // Each has its own line of numbers for each strand (spec 22, section 7.3): S2's part.
+        throw bad(e.id, 'Random values can’t be worked out yet.');
     }
   }
 }

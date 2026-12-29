@@ -15,7 +15,10 @@ export interface Migration {
   readonly up: (json: Json) => Json;
 }
 
-/** Every migration so far. There are none: 1.0.0 is the first version. */
+/**
+ * Every migration so far. There are none: 1.1.0 only added the mark "made with AI", which an older
+ * film does without.
+ */
 export const MIGRATIONS: readonly Migration[] = [];
 
 export type Opened =

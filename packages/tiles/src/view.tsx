@@ -12,6 +12,8 @@ import { walkProgram } from '@storystage/ast';
 import type { AstNode, NodeId, Program, Statement, StatementSlot } from '@storystage/ast';
 import type { DropHint, DropPlace, HighlightKind } from '@storystage/editor-contract';
 import {
+  AI_PENCIL,
+  aiWords,
   describer,
   detailsToAdd,
   methodTitleIn,
@@ -52,6 +54,8 @@ export const detailKey = (node: NodeId) => `${node}/detail`;
 export type Highlights = Readonly<Record<HighlightKind, ReadonlyMap<NodeId, string | undefined>>>;
 
 export type ValuePill = Part & { readonly kind: 'value' };
+/** A pill's own key: its value's, or one of its own ("add ▾"). */
+const pillKey = (pill: ValuePill): FocusKey => pill.key ?? pill.node;
 
 /** What the keyboard asks for (spec 14, 3d). */
 export type KeyAction =
@@ -310,14 +314,15 @@ function layOut(
     // value inside it, in reading order (spec 14, 3b.1).
     const value = (part: Part) => {
       if (part.kind !== 'value') return;
-      if (!part.inner) keys.push(part.node);
+      const key = pillKey(part);
+      if (!part.inner) keys.push(key);
       for (const inner of part.inner ?? []) {
         if (inner.kind === 'whole') keys.push(inner.node);
         else value(inner);
       }
-      layout.rows.set(part.node, s.id);
-      layout.values.set(part.node, part);
-      layout.descriptions.push({ id: `tl-for-${part.node}`, text: part.label });
+      layout.rows.set(key, s.id);
+      layout.values.set(key, part);
+      layout.descriptions.push({ id: `tl-for-${key}`, text: part.label });
     };
     parts.forEach(value);
     if (detail) {
@@ -387,7 +392,7 @@ function pill(part: Part, layout: Layout): ReactNode {
  * values that fit; a question dragged from the palette can be dropped on it (`data-place`).
  */
 function valueButton(part: ValuePill, className: string, layout: Layout, shows: ReactNode) {
-  const key = part.node;
+  const key = pillKey(part);
   return (
     <span
       role="button"
@@ -451,15 +456,30 @@ function row(node: AstNode, drawing: Drawing, off: boolean): ReactNode {
 }
 
 /**
- * The AI badge on a row the Prompter points at (spec 14, 3g): the Prompter always wears it, and
- * nothing else may. Its word is part of the row's name, so a screen reader hears it too.
+ * The AI badge after a row's words, and after the title (spec 14, 3j). One badge for two marks:
+ * solid while the node is what the Prompter has just built (3g), and outlined in the row's own text
+ * colour from then on, for the mark that's saved with the film. A small pencil follows "AI" once
+ * somebody has changed the node. It's only to read, and its words are part of the row's name.
  */
-function badge(id: NodeId, drawing: Drawing): ReactNode {
-  if (!drawing.highlights.prompter.has(id)) return null;
+function badge(node: AstNode, highlights: Highlights): ReactNode {
+  const fresh = highlights.prompter.has(node.id);
+  const saved = aiWords(node);
+  if (!fresh && !saved) return null;
   return (
     <>
-      {' '}
-      <span className="tl-ai-badge">{t('aiBadge')}</span>
+      {saved ? <span className="tl-visually-hidden">, {saved.words}</span> : null}{' '}
+      <span
+        className={`tl-ai-badge${fresh ? '' : ' tl-ai-saved'}`}
+        title={saved?.words}
+        aria-hidden={saved ? true : undefined}
+      >
+        {t('aiBadge')}
+        {saved?.pencil ? (
+          <svg className="tl-ai-pencil" viewBox={AI_PENCIL.viewBox}>
+            <path d={AI_PENCIL.path} />
+          </svg>
+        ) : null}
+      </span>
     </>
   );
 }
@@ -572,7 +592,7 @@ const Row = memo(function Row({ s, level, parent, slot, drawing }: RowProps) {
       <li {...common} className={`tl-row ${kind}${marks}`}>
         <span className="tl-grip" aria-hidden="true" data-grip="" />
         {row(s, drawing, off)}
-        {badge(s.id, drawing)}
+        {badge(s, drawing.highlights)}
         {errorWords(s.id, drawing)}
       </li>
     );
@@ -593,7 +613,7 @@ const Row = memo(function Row({ s, level, parent, slot, drawing }: RowProps) {
       <div {...common} data-into={firstSlot} aria-expanded={true} className="tl-row tl-box-header">
         <span className="tl-grip" aria-hidden="true" data-grip="" />
         {row(s, drawing, off)}
-        {badge(s.id, drawing)}
+        {badge(s, drawing.highlights)}
         {errorWords(s.id, drawing)}
       </div>
       {s.kind === 'if' ? (
@@ -898,9 +918,9 @@ export function TilesView(props: ViewProps) {
   const found = useMemo(() => {
     for (const type of program.types) {
       const m = type.methods.find((x) => x.id === method);
-      if (m) return { body: m.body, title: methodTitleIn(type, m), params: m.params };
+      if (m) return { node: m, body: m.body, title: methodTitleIn(type, m), params: m.params };
       const l = type.listeners.find((x) => x.id === method);
-      if (l) return { body: l.body, title: describe(l), listener: l };
+      if (l) return { node: l, body: l.body, title: describe(l), listener: l };
     }
     return null;
   }, [program, method, describe]);
@@ -1239,6 +1259,7 @@ export function TilesView(props: ViewProps) {
               ))}
             </span>
           ) : null}
+          {badge(found.node, highlights)}
         </span>
         {addListenerDetail}
       </div>

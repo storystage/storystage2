@@ -10,6 +10,7 @@
  */
 import { isStatement } from '@storystage/ast';
 import type {
+  AiMark,
   Args,
   Expression,
   ListenerDecl,
@@ -73,6 +74,8 @@ export interface WorkspaceState {
 /** What a block carries beyond its slots and fields. */
 export interface Extra {
   copiedFrom?: string;
+  /** Whether AI made it (spec 01, 4.7). For a block the program has, `editsFor` asks the program. */
+  ai?: AiMark;
   label?: string;
   details?: string[];
   method?: string;
@@ -123,6 +126,7 @@ export function namesOf(program: Program): Map<string, string> {
       }
     }
   };
+  for (const v of program.variables ?? []) names.set(v.id, v.name);
   for (const t of program.types) {
     names.set(t.id, t.name);
     for (const f of t.fields) names.set(f.id, f.name);
@@ -229,11 +233,15 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
   }
 
   function base(
-    node: { id: NodeId; copiedFrom?: NodeId },
+    node: { id: NodeId; copiedFrom?: NodeId; ai?: AiMark },
     type: string,
     extra: Extra = {},
   ): BlockState {
-    const extraState = node.copiedFrom ? { ...extra, copiedFrom: node.copiedFrom } : extra;
+    const extraState = {
+      ...extra,
+      ...(node.copiedFrom ? { copiedFrom: node.copiedFrom } : {}),
+      ...(node.ai ? { ai: node.ai } : {}),
+    };
     return Object.keys(extraState).length > 0
       ? { type, id: node.id, extraState }
       : { type, id: node.id };
@@ -359,6 +367,8 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
           ...base(e, nodeType(e.kind), { field: e.field, label: names.get(e.field) ?? '' }),
           inputs: { TARGET: { block: expression(e.target) } },
         };
+      case 'filmRef':
+        return base(e, nodeType(e.kind), { variable: e.field, label: names.get(e.field) ?? '' });
       case 'variableRef':
         return base(e, nodeType(e.kind), {
           variable: e.variable,
@@ -395,6 +405,14 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
         };
       case 'arrayLength':
         return { ...base(e, nodeType(e.kind)), inputs: { ARRAY: { block: expression(e.array) } } };
+      case 'randomNumber':
+        return {
+          ...base(e, nodeType(e.kind)),
+          fields: { OP: e.gives },
+          inputs: { FROM: { block: expression(e.from) }, TO: { block: expression(e.to) } },
+        };
+      case 'randomItem':
+        return { ...base(e, nodeType(e.kind)), inputs: { LIST: { block: expression(e.list) } } };
     }
   }
 }
@@ -434,11 +452,15 @@ const id = (b: BlockState): NodeId => {
   return b.id as NodeId;
 };
 
-/** The node's own fields: its id, and `copiedFrom` if it has one. */
-const own = (b: BlockState) =>
-  b.extraState?.copiedFrom
-    ? { id: id(b), copiedFrom: b.extraState.copiedFrom as NodeId }
-    : { id: id(b) };
+/** The node's own fields: its id, and `copiedFrom` and `ai` if it has them. */
+const own = (b: BlockState) => {
+  const { copiedFrom, ai } = b.extraState ?? {};
+  return {
+    id: id(b),
+    ...(copiedFrom ? { copiedFrom: copiedFrom as NodeId } : {}),
+    ...(ai ? { ai } : {}),
+  };
+};
 
 function list(b: BlockState, input: string): Statement[] {
   const out: Statement[] = [];
@@ -598,6 +620,8 @@ export function expressionOf(b: BlockState): Expression {
       return { ...own(b), kind: 'this' };
     case nodeType('fieldRef'):
       return { ...own(b), kind: 'fieldRef', target: slot(b, 'TARGET'), field: x.field as NodeId };
+    case nodeType('filmRef'):
+      return { ...own(b), kind: 'filmRef', field: x.variable as NodeId };
     case nodeType('variableRef'):
       return { ...own(b), kind: 'variableRef', variable: x.variable as NodeId };
     case nodeType('arithmetic'):
@@ -634,6 +658,16 @@ export function expressionOf(b: BlockState): Expression {
       return { ...own(b), kind: 'arrayItem', array: slot(b, 'ARRAY'), index: slot(b, 'INDEX') };
     case nodeType('arrayLength'):
       return { ...own(b), kind: 'arrayLength', array: slot(b, 'ARRAY') };
+    case nodeType('randomNumber'):
+      return {
+        ...own(b),
+        kind: 'randomNumber',
+        gives: op(),
+        from: slot(b, 'FROM'),
+        to: slot(b, 'TO'),
+      };
+    case nodeType('randomItem'):
+      return { ...own(b), kind: 'randomItem', list: slot(b, 'LIST') };
   }
   throw new BlocksMismatch(`a ${b.type} block where a value goes`);
 }

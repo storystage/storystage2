@@ -56,6 +56,7 @@ describe('palette', () => {
       'getStringFromUser',
       'getDoubleFromUser',
       'getIntegerFromUser',
+      'getChoiceFromUser',
     ]);
     // Everything else is run: by the story library, or by the runtime itself.
     for (const e of ENTRIES.filter(isBuilt))
@@ -138,14 +139,17 @@ describe('palette', () => {
     expect(paletteKey(first!.items[0]!)).toBe('story:say');
   });
 
-  it('ends the Questions tab with maths and tests, for any object (7.18)', () => {
+  it('ends the Questions tab with maths, chance and tests, for any object (7.18)', () => {
     for (const target of [field(ID.cat), field(ID.chair), self()]) {
       const groups = palette(program, target, ID.scene, 'questions');
-      expect(keys(groups).slice(-4)).toEqual(['maths', 'compare', 'logic', 'joining']);
+      expect(keys(groups).slice(-5)).toEqual(['maths', 'random', 'compare', 'logic', 'joining']);
+      // The scene's own is only for films that have it (spec 22, section 7.3).
+      expect(keys(groups)).not.toContain('chance');
     }
     const groups = palette(program, field(ID.cat), ID.scene, 'questions');
-    expect(groups.slice(-4).map((g) => g.words)).toEqual([
+    expect(groups.slice(-5).map((g) => g.words)).toEqual([
       'maths',
+      'random',
       'compare',
       'and, or, not',
       'words',
@@ -157,6 +161,11 @@ describe('palette', () => {
       '??? ÷ ???',
       'remainder of ??? ÷ ???',
     ]);
+    expect(words(groups, 'random')).toEqual([
+      'random whole number from ??? to ???',
+      'random number with decimals from ??? to ???',
+      'random item from ???',
+    ]);
     expect(words(groups, 'logic')).toEqual(['??? and ???', '??? or ???', 'not ???']);
     expect(words(groups, 'joining')).toEqual(['??? joined to ???']);
     // Each is the whole value, sides empty, with a key of its own.
@@ -166,9 +175,11 @@ describe('palette', () => {
     expect(plus.value).toMatchObject({ kind: 'arithmetic', op: 'add' });
     expect(emptySlots(plus.value)).toHaveLength(2);
     expect(paletteKey(plus)).toBe('value:add');
-    const all = groups.slice(-4).flatMap((g) => g.items.map(paletteKey));
+    const all = groups.slice(-5).flatMap((g) => g.items.map(paletteKey));
     expect(all).toContain('value:not');
     expect(all).toContain('value:join');
+    expect(all).toContain('value:randomWholeNumber');
+    expect(all).toContain('value:randomItem');
     expect(new Set(all).size).toBe(all.length);
   });
 

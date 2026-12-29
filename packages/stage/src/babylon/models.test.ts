@@ -25,7 +25,13 @@ import { Body } from '../humanoid/body.ts';
 import { glow, ModelLibrary, modelsFromManifest, type ModelSource } from './models.ts';
 import { BabylonStage } from './stage.ts';
 import { ObjectView } from './view.ts';
-import { tinyHumanUrl, tinyModelUrl, tinySkeletonUrl, tinyTwinsUrl } from './tiny-model.ts';
+import {
+  tinyCutOutUrl,
+  tinyHumanUrl,
+  tinyModelUrl,
+  tinySkeletonUrl,
+  tinyTwinsUrl,
+} from './tiny-model.ts';
 
 const head = jointName('head');
 const robot = backstageId('test/Biped/robot');
@@ -369,6 +375,83 @@ describe('models', () => {
       url: 'backstage/sun.glb',
       joints: 'prop-only',
       glows: true,
+    });
+    // And the solid parts of a door frame, so people walk between its posts.
+    const frame = backstageId('frame');
+    const solid = [{ min: { x: 0, y: 0, z: 0 }, max: { x: 0.1, y: 2, z: 0.1 } }];
+    const open = modelsFromManifest(
+      {
+        items: [{ id: frame, files: { model: 'frame.glb' }, joints: 'prop-only', solid }],
+      } as unknown as BackstageManifest,
+      'backstage',
+    );
+    expect(open.find(frame)).toEqual({ url: 'backstage/frame.glb', joints: 'prop-only', solid });
+  });
+
+  describe('given as bytes, with no address (a film’s own, or a class’s)', () => {
+    const bytesAt = (address: string) =>
+      Uint8Array.from(atob(address.slice(address.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    const clip = { name: 'Wave', bone: 'neck', axis: [0, 0, 1], turns: 0.25 } as const;
+    const waving = tinyModelUrl(['hips', 'spine', 'chest', 'neck', 'head'], { clips: [clip] });
+    const read = async (file: { url: string; bytes?: Uint8Array }, scene = new Scene(engine)) => {
+      const library = new ModelLibrary(scene, { find: () => ({ ...file, joints: [head] }) });
+      const placed = await library.place(ann, robot, 'Biped');
+      return { library, scene, ...placed };
+    };
+    const engine = headlessEngine();
+    /** What a model is once it's placed: its nodes, its corners, its box and its clips. */
+    const about = ({ scene, shape }: Awaited<ReturnType<typeof read>>) => ({
+      nodes: scene.transformNodes.map((n) => [n.name, n.position.asArray()]),
+      meshes: scene.meshes.map((m) => [m.name, [...(m.getVerticesData('position') ?? [])]]),
+      box: shape.box,
+      clips: [...(shape.clips ?? [])],
+      joints: [...shape.jointPlaces],
+    });
+
+    it('are the same as read from an address', async () => {
+      const [there, here] = [
+        await read({ url: waving }),
+        await read({ url: '', bytes: bytesAt(waving) }),
+      ];
+      expect(about(here)).toEqual(about(there));
+      expect(about(here).clips).toEqual([['Wave', 1]]);
+    });
+
+    it('are read from part of something bigger, and from memory other threads share', async () => {
+      const file = bytesAt(waving);
+      const shared = new Uint8Array(new SharedArrayBuffer(file.length + 6), 3, file.length);
+      shared.set(file);
+      expect(about(await read({ url: '', bytes: shared }))).toEqual(
+        about(await read({ url: waving })),
+      );
+    });
+
+    it('leave those bytes as they were, whatever is done to the model: a film is saved from them', async () => {
+      const bytes = bytesAt(waving);
+      const { scene } = await read({ url: '', bytes });
+      for (const mesh of scene.meshes) {
+        const corners = mesh.getVerticesData('position');
+        if (!corners) continue;
+        expect((corners as Float32Array).buffer).not.toBe(bytes.buffer);
+        (corners as Float32Array).fill(9);
+      }
+      expect(bytes).toEqual(bytesAt(waving));
+    });
+
+    it('share their pictures between scenes, as from an address, and never another model’s', async () => {
+      const png = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
+      const picture = async (bytes: Uint8Array) => {
+        const { scene } = await read({ url: '', bytes });
+        const surfaces = scene.meshes.map((m) => m.material as StandardMaterial | null);
+        const shown = surfaces.find((m) => m?.diffuseTexture)!.diffuseTexture as Texture;
+        // What Babylon.js knows a picture it has read already by.
+        return shown.url;
+      };
+      const [film, other] = [bytesAt(tinyCutOutUrl(png)), bytesAt(tinyCutOutUrl(png))];
+      const first = await picture(film);
+      expect(first).toMatch(/^data:model-in-memory-\d+\.glb#image0$/);
+      expect(await picture(film)).toBe(first);
+      expect(await picture(other)).not.toBe(first);
     });
   });
 

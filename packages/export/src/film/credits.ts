@@ -14,7 +14,13 @@ import {
   type Section,
   type ShelfSound,
 } from '@storystage/backstage';
-import type { CreditSection, Production, SoundClip, SoundRef } from '@storystage/production';
+import {
+  SOUND_LINES,
+  type CreditSection,
+  type Production,
+  type SoundClip,
+  type SoundRef,
+} from '@storystage/production';
 import { musicOf } from '@storystage/sound';
 import type { BackstageId } from '@storystage/story-api';
 import { soundUses } from '@storystage/story-api/editing';
@@ -131,14 +137,14 @@ export function usedModels(production: Production): BackstageId[] {
 }
 
 /**
- * Each imported sound the film uses, once, in the order imported (decision 0076): one a music cue
- * plays in a scene of the running order, or one a value in the code names (`soundUses`), whether
+ * Each imported sound the film uses, once, in the order imported (decision 0076): one a music
+ * or background cue plays in a scene of the running order, or one a value in the code names (`soundUses`), whether
  * or not a run plays it. Export for distribution checks their licences.
  */
 export function usedSounds(production: Production): SoundClip[] {
   const cued = new Set(
     production.manifest.runningOrder.flatMap(({ scene }) =>
-      musicOf(production, scene).map((c) => c.sound),
+      SOUND_LINES.flatMap((line) => musicOf(production, scene, line).map((c) => c.sound)),
     ),
   );
   return (production.manifest.sounds ?? []).filter(

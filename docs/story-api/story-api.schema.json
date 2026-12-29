@@ -379,6 +379,17 @@
             },
             "uniqueItems": true
           },
+          "defaults": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            }
+          },
           "keys": {
             "type": "array",
             "items": {

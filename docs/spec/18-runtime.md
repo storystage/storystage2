@@ -46,12 +46,19 @@ Agreed with S4 on 8 Nov 2026. The player's side, which decides what plays next a
 - **`goToScene(scene)`, `crossfade(scene; duration)` and `fadeToBlack(; duration)`** each end the run at once: every strand stops, including blocks alongside in a do together, and no more of the scene's code runs. A block in a listener does the same, which is how a story branches.
 - **The worker** sends the commands so far, then `sceneChange` with the scene time and a `RuntimeSceneEnding`. Nothing follows it: no `finished`, no `stopped`. `RuntimeSceneEnding` is the production's `SceneEnding` without `finished`, declared here because the runtime can't depend on `production`.
 - **Defaults and faults.** `duration` defaults to 1 second. An unknown scene, a scene that isn't text, or a negative duration is a `bad_value` fault at that block.
-- **The next scene** comes in a new `load`, which the same worker accepts after a scene change, a stop or a fault. It starts afresh, at scene time 0. Nothing carries over between scenes: each is its own type.
+- **The next scene** comes in a new `load`, which the same worker accepts after a scene change, a stop or a fault. It starts afresh, at scene time 0. Nothing carries over between scenes but the film's own variables.
 - **A scene that ends by itself** is the player's to see, from `finished`. The runtime sends nothing more. `finished` has two times: `at`, the end of the step the scene's script finished in, which the scene's ending goes by, and `done`, the exact moment, for how long the scene is (spec 03, rule 11).
+
+**The film's own variables** (`01-ast.md` section 1.1; protocol 5):
+
+- **They go in with the scene:** `load` has `variables`, what each holds as the scene begins, by id. One that isn't there, or holds another kind of value, has its start value.
+- **They come back as they change:** `variables` gives each change with the scene time it happened, before the `commands` of the same step and before a `sceneChange`. Only the last value of each at one moment is sent, so a loop that counts to 1,000 sends one.
+- **What counts is what the scene had done when it ended,** to the exact time (`ProductionPlayer.endedAt`), whichever picture noticed. The worker runs ahead of the picture, so a timer that went off after that end, or during a fade, is left out. The film is then the same at any picture rate.
+- **They're kept** when the story goes back to an earlier scene. Only playing the film from its beginning starts them again.
 
 The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're the runtime's now, so S6 can mark them `runs: 'runtime'`.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** the values of film variables are handed on to the next scene's worker; control events; and a program that waits for the player's answer to a question.
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** control events; and a program that waits for the player's answer to a question.
 
 ## 4. Limits
 
@@ -75,14 +82,16 @@ Listeners are those of the scene's type (`02-story-api.md` section 6). Their `ar
 - **A click** runs `clickOnScreen` first, then `clickOnObject`, if it hit an object in `setOfVisuals` (or any object, if there's no `setOfVisuals`). Both get the click's `x` and `y`: fractions of the picture from its left and bottom edges, as the stage gives them.
 - **A key** runs `keyPress`, then `numberKeyPress` or `arrowKeyPress` if it's a digit or an arrow, then `moveWithArrowKeys` for an arrow. Under `moveWithArrowKeys`, up and down move the object 0.25 m and left and right turn it a sixteenth of a turn, each over 0.25 seconds. Holding an arrow keeps it going, because the browser repeats the key.
 - **`heldKeyPolicy`.** The browser repeats a held key, so the stage sends `key` again and again, then `keyRelease`. A key's first `key` since its release is a press, and the rest are repeats. `fireMultiple` (the default) fires on the press and every repeat, `fireOnceOnPress` on the press only, and `fireOnceOnRelease` on the release only. Each key is followed separately.
-- **`multipleEventPolicy`:** `ignore` drops a firing while the last run is going, `enqueue` runs it afterwards, and `combine` runs it at once alongside.
+- **`multipleEventPolicy`:** `ignore` drops a firing while the last run is going, `enqueue` runs it afterwards, and `combine` runs it at once alongside. A listener that doesn't say has `ignore`, but `droppedOn` has `enqueue`, so each drop has its turn, with what was dropped and what it was on (S1, 28 Dec 2026). Ones still waiting when the scene ends, or starts again, never run.
 - **`collisionStart`, `collisionEnd`, `proximityEnter` and `proximityExit`** match their sets either way round, and hand over `a` from `setA` and `b` from `setB`. A proximity listener fires only for the stage events at its own `distance`.
+- **`droppedOn`** (spec 23, section 9) hands over `object`, what the viewer let go of, and `target`, what it's on. The stage lists everything it's on, in order. The first of those that any `droppedOn` names with that object counts, and every listener naming those two fires. It's never matched the other way round. The stage's `drag` fires nothing: the player uses it, as a sign that the viewer took part.
 - **`viewEnter` and `viewExit`** fire for an object in their `set`, handing it over as `model` (decision 0051).
 
-**What the stage watches.** Proximity and view tests cost something on every frame, so the stage tests only what it's told (`Stage.watch`). As the run starts, once the listeners' arguments are read, the worker sends `watch`, before any commands:
+**What the stage watches.** Proximity and view tests cost something on every frame, and only listed objects can be moved by the viewer, so the stage does only what it's told (`Stage.watch`). As the run starts, once the listeners' arguments are read, the worker sends `watch`, before any commands:
 
 - one proximity watch (`a`, `b`, `distance`) for each `proximityEnter` or `proximityExit` listener;
-- one view watch (`objects`) for each `viewEnter` or `viewExit` listener.
+- one view watch (`objects`) for each `viewEnter` or `viewExit` listener;
+- one `viewerMove` watch (`objects`) for each `letViewerMove` listener, which does nothing else: the stage does the moving (spec 23).
 
 It's sent even when it's empty, so the main thread can always hand it on. A distance below zero, or a set that isn't a list of objects, is a `bad_value` fault at the listener. Collisions need no watch.
 
@@ -92,7 +101,7 @@ It's sent even when it's empty, so the main thread can always hand it on. A dist
 |---|---|
 | Reading the scene back | Section 1: everything waits for the answer. The worker can't run ahead of a question, so a program that asks a lot runs close to the clock |
 | Moving while turning | The stage's answer, not the runtime's. Commands are relative and additive, as the spike's rule 4 says; the stage works out the path (`stage-commands.ts`) |
-| Events while the last run is going | `multipleEventPolicy` (`02-story-api.md` section 6): `ignore` by default, as in Alice |
+| Events while the last run is going | `multipleEventPolicy` (`02-story-api.md` section 6): `ignore` by default, as in Alice, and `enqueue` for `droppedOn` |
 
 ## 7. Tests
 
@@ -102,6 +111,7 @@ It's sent even when it's empty, so the main thread can always hand it on. A dist
 | Every statement and expression kind, values, calls, limits, determinism, highlighting | `interpreter.test.ts`: small programs, each run and checked | Unit (the semantics suite) |
 | `STORY_LIBRARY` fits, runs, and its refusals are bad values at the block (section 3) | `story-faults.test.ts` | Unit |
 | The worker's protocol, both modes, pause, speed, every event kind, `heldKeyPolicy`, the `watch` message (section 5) and `trace` | `serve.test.ts`, over `inMemoryPorts` | Unit |
+| The film's own variables: into a scene, out of it as they change, and on to the next at any picture rate (section 3.1) | `serve.test.ts`; `playback`'s `film-variables.test.ts` | Unit |
 | Ending a scene: the message, stopping every strand, defaults, faults, and loading the next scene into the same worker (section 3.1) | `serve.test.ts`, "ending a scene" | Unit |
 | The TR1 evaluation programs in StoryStage 2 AST (the WP6 done-when): the 21 rows of `docs/eval/requests.jsonl` that build code, and the `penguin-animated` start. Each passes its row's code checks, is valid, and runs on `STORY_LIBRARY` sending the commands it should, `anim-06`'s head turn included | `tr1.test.ts` | Unit |
 | Joints: `getJoint` and `getJointChain` through `serve`, on the Story API's blocks | `joints.test.ts` | Unit |
