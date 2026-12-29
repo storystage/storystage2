@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { APP_WORDS } from './film/app-words.ts';
-import { STAND_INS } from './film/video.ts';
+import { STAND_INS, exactly } from './film/video.ts';
 import { codeOf, gate, readReview } from './film/approval.ts';
 import { NO_AI, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
 import { AI_NOTE, SETTLE, codeFilm, vanishes, type FilmScript } from './film/code.ts';
@@ -465,6 +465,7 @@ describe('the words the video step finds its way by', () => {
     production: [just, 'ui mode.production'],
     voices: [just, 'studio voices.download'],
     voicesComing: [starts, 'studio voices.downloading'],
+    voicesNone: [starts, 'studio production.voices.unavailable'],
     screening: [just, 'ui mode.screening'],
     exportFilm: [
       just,
@@ -501,6 +502,15 @@ describe('the words the video step finds its way by', () => {
       }
     },
   );
+  test('it knows the film is open by its title, whatever is in it', () => {
+    for (const title of ['Who took the apple? (part 1)', 'A+B  [again]', 'C:\\ $5.00 ^ | {x}*', ''])
+      expect(`Film: ${title.replace(/\s+/g, ' ')}`).toMatch(
+        new RegExp(`^${APP_WORDS.filmMenu}${exactly(title)}`, 'i'),
+      );
+    expect('Film: Who took the appl').not.toMatch(
+      new RegExp(`^${APP_WORDS.filmMenu}${exactly('Who took the apple?')}`, 'i'),
+    );
+  });
   test('its folder takes a film whole at the end, or in pieces that go back over the start', async () => {
     type Folder = {
       getFileHandle(
