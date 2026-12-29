@@ -120,7 +120,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 5. **A size of 0** (`setHeight` 0, `resize` by 0), which Alice worlds hide things with, is 0.01, too small to see, and reported: the film stops at a size of 0.
 
-6. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
 ### 5.4 The last check
 

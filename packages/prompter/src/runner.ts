@@ -116,7 +116,7 @@ import {
   type VariableType,
 } from './names.ts';
 import { addSceneVariable } from '@storystage/story-api/editing';
-import { answerType, given, isCompareOp, setForm } from './variables.ts';
+import { answerType, given, isCompareOp, noCapitals, setForm } from './variables.ts';
 import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
 import {
@@ -1634,6 +1634,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     }
     if (!isCompareOp(is))
       return fail('bad_argument', `${name} isn't true or false: compare it, with is and value.`);
+    if (is === 'sameWord' && answer !== 'Text') return fail('bad_argument', noCapitals(name));
     // A whole number is compared as one, and any other number as it's given.
     const value = text(c.value);
     const wanted = answer === 'WholeNumber' && /^-?\d+$/.test(value) ? answer : 'Number';

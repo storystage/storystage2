@@ -45,7 +45,7 @@ export function mathsGroup(mint: () => NodeId, whole = false): OperatorGroup {
   };
 }
 
-/** = ≠ < ≤ > ≥, then and, or, not. */
+/** =, "=, ignoring capitals", ≠ < ≤ > ≥, then and, or, not. */
 export function testGroups(mint: () => NodeId): readonly OperatorGroup[] {
   return [
     {
