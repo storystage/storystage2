@@ -132,7 +132,15 @@ export function StartAgainQuestion({
 }
 
 /** What the line under the player can say. */
-export type PlaceNews = 'saved' | 'changed' | 'off' | 'notSaved' | 'notKept';
+export type PlaceNews =
+  | 'saved'
+  | 'changed'
+  /** The school turned saving off. */
+  | 'off'
+  /** It's off, and the school didn't say so: its settings can't be read. */
+  | 'offForNow'
+  | 'notSaved'
+  | 'notKept';
 
 export interface PlaceLineProps {
   readonly news: PlaceNews | null;

@@ -142,6 +142,7 @@
   "place.savedBrowser": "This browser remembers your place in this story, but the browser may clear it. Anyone who uses this browser can see it. Choose Start again to clear it.",
   "place.changed": "This film has changed since it was last played, so it starts from the beginning.",
   "place.off": "Your school has turned off saving, so this story starts from the beginning each time.",
+  "place.offForNow": "StoryStage can’t save your place on this device at the moment, so this story starts from the beginning each time.",
   "place.notSaved": "Your place couldn’t be saved. You can keep playing.",
   "place.notKept": "This story can’t remember your place yet. To keep it next time, save the film to My films.",
   "place.keepFilm": "Save to My films",

@@ -16,8 +16,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 /** Where the open film's place is kept, held by the App for as long as the film is open. */
 export interface PlaceKeeper {
   readonly keptIn: PlaceKeptIn;
-  /** The school's setting, or one that can't be read, says not to save. */
-  readonly off: boolean;
+  /** Why places aren't saved: the school said so, or its settings can't be read. */
+  readonly off: 'school' | 'unread' | null;
   read(): Promise<Progress | null>;
   /** `false` if saving is off, or the film isn't kept itself. */
   save(place: Progress): Promise<boolean>;
@@ -83,7 +83,7 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
   const { program, scenes, manifest } = production;
   // One scene has nowhere to carry on from.
   const saves = interactive && manifest.runningOrder.length > 1 ? keeper : undefined;
-  const on = saves !== undefined && !saves.off;
+  const on = saves !== undefined && saves.off === null;
   const places = useMemo(
     () =>
       on
@@ -101,6 +101,11 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
   /** Reads, saves and clears, one after another. */
   const work = useRef<Promise<unknown>>(Promise.resolve());
   const saidNotSaved = useRef(false);
+  /**
+   * This play neither saves nor clears: there may be a place that nobody was asked about, because
+   * it couldn't be read, or the film couldn't be looked at.
+   */
+  const leave = useRef(false);
   /** The place reached in a film that isn't in My films, for if it's put there. */
   const unkept = useRef<Progress | null>(null);
 
@@ -118,16 +123,22 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
     saidNotSaved.current = true;
     say('notSaved');
   };
+  /** The film is about to play from its beginning, or from the place saved. */
+  const begins = () => {
+    saidNotSaved.current = false;
+    leave.current = false;
+    setNews((now) => (now === 'notSaved' ? null : now));
+  };
   const read = () =>
     inTurn(() => saves!.read()).catch((e: unknown) => {
       logProblem('A saved place could not be read.', e);
-      return null;
+      return 'failed' as const;
     });
   const clear = () => {
     // It isn't remembered any more, and there's none to keep.
     unkept.current = null;
     setNews((now) => (now === 'saved' || now === 'notKept' ? null : now));
-    if (on)
+    if (saves)
       void inTurn(() => saves.clear()).catch((e: unknown) =>
         logProblem('A saved place could not be cleared.', e),
       );
@@ -140,16 +151,19 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
     // Play, with "start again?" on the picture, is "Keep playing".
     if (asking?.kind === 'startAgain') setAsking(null);
     if (!saves || !film.playsFromStart(from)) return film.play(from);
-    saidNotSaved.current = false;
+    begins();
     if (!on) {
-      say('off');
+      say(saves.off === 'school' ? 'off' : 'offForNow');
       return film.play(from);
     }
     wake();
     const kept = await places;
-    if (kept) {
-      const found = await read();
-      if (mine !== press.current || player() !== film) return;
+    const found = kept ? await read() : 'failed';
+    if (mine !== press.current || player() !== film) return;
+    if (!kept || found === 'failed') {
+      leave.current = true;
+      notSaved();
+    } else {
       const place = found && kept.read(found);
       if (place && place !== 'changed') {
         // The question says that there's a place.
@@ -160,8 +174,8 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
         clear();
         say('changed');
       }
-    } else notSaved();
-    if (mine === press.current && player() === film) await film.play(from);
+    }
+    await film.play(from);
   };
 
   const startAgain = async (): Promise<void> => {
@@ -172,22 +186,24 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
     const mine = ++press.current;
     const going = film.state.playing || film.state.starting !== null;
     film.pause();
+    // One that can't be read may be there, and would be cleared.
     const saved = on && (await read()) !== null;
     if (mine === press.current && player() === film)
       setAsking({ kind: 'startAgain', saved, going, player: film, n: mine });
   };
 
+  /** Somebody chose this, so it clears with saving off too: a place mustn't come back later. */
   const fromTheStart = () => {
     clear();
     setAsking(null);
-    saidNotSaved.current = false;
+    begins();
     void player()?.play(0);
   };
 
   // What the player says as somebody plays, for the film as it is now.
   const own = {
     scene: (scene: SceneId, variables: FilmValues) => {
-      if (!on) return;
+      if (!on || leave.current) return;
       void inTurn(async () => {
         const place = (await places)?.place(scene, variables);
         if (!place) return;
@@ -200,7 +216,9 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
         notSaved();
       });
     },
-    ended: clear,
+    ended: () => {
+      if (on && !leave.current) clear();
+    },
   };
   const told = useRef(own);
   useEffect(() => {
@@ -229,13 +247,14 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
         },
         onCarryOn: () => {
           setAsking(null);
-          saidNotSaved.current = false;
+          begins();
           if (asking.kind === 'carryOn') void asking.player.playFrom(asking.place);
         },
       } as const),
     news: saves ? { what: news, keptIn: saves.keptIn } : null,
     onOk: () => {
-      if (news === 'saved' || news === 'off' || news === 'notKept') saves?.known.add(news);
+      // The other two are about one play.
+      if (news !== null && news !== 'changed' && news !== 'notSaved') saves?.known.add(news);
       setNews(null);
     },
     /** Puts the film in My films, with the place reached. The studio says it if that fails. */

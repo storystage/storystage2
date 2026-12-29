@@ -466,7 +466,12 @@ export function App({
         ? placeKeeper(folder, () => saver.key, {
             // The apps have a version; the browser keeps films itself, and may clear them.
             keptIn: host.version === null ? 'browser' : 'device',
-            off: !host.policy.progress.save,
+            // `clear` is only for an "off" that was read, and that the school set.
+            off: host.policy.progress.save
+              ? null
+              : host.policy.progress.clear
+                ? 'school'
+                : 'unread',
             keepFilm: readOnly === null ? saveAsked : null,
           })
         : null,

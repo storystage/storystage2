@@ -53,7 +53,7 @@ function fakePlayer() {
 
 interface Options {
   production?: Production;
-  off?: boolean;
+  off?: PlaceKeeper['off'];
   kept?: Progress | null;
   fails?: 'read' | 'save';
   /** The film isn't in My films yet: `fixed` can't be put there, and the others can. */
@@ -61,8 +61,8 @@ interface Options {
 }
 
 /** The place's file: its folder keeps one, and says what was done to it. */
-function start({ production = film(), off = false, kept = null, fails, notKept }: Options = {}) {
-  const file = { kept, saves: 0, clears: 0, reads: 0 };
+function start({ production = film(), off = null, kept = null, fails, notKept }: Options = {}) {
+  const file = { kept, saves: 0, clears: 0, reads: 0, fails };
   let key = notKept ? null : 'film';
   const keepFilm = vi.fn(() => {
     if (notKept === 'works') key = 'film';
@@ -72,10 +72,10 @@ function start({ production = film(), off = false, kept = null, fails, notKept }
     {
       progress: () => {
         file.reads++;
-        return fails === 'read' ? Promise.reject(new Error('no')) : Promise.resolve(file.kept);
+        return file.fails === 'read' ? Promise.reject(new Error('no')) : Promise.resolve(file.kept);
       },
       saveProgress: (_key, place) => {
-        if (fails === 'save') return Promise.reject(new Error('full'));
+        if (file.fails === 'save') return Promise.reject(new Error('full'));
         file.saves++;
         file.kept = place;
         return Promise.resolve(true);
@@ -205,14 +205,48 @@ describe('A place in a film', () => {
     expect(player.calls).toEqual(['play']);
   });
 
-  it('that can’t be read clears nothing, and says nothing of the film', async () => {
+  it('that can’t be read is left as it was by the whole of that play', async () => {
     const logged = quietly();
-    const { play, player, page, file } = start({ kept: await placeIn(), fails: 'read' });
+    const kept = await placeIn();
+    const { play, scene, player, page, file, done } = start({ kept, fails: 'read' });
     await play();
     expect(player.calls).toEqual(['play']);
-    expect(page().news!.what).toBeNull();
-    expect(file.clears).toBe(0);
+    expect(page().news!.what).toBe('notSaved');
     expect(logged).toHaveBeenCalled();
+    act(() => page().onOk());
+    file.fails = undefined;
+    // Nobody was asked about it, so this play neither saves over it nor clears it at the end.
+    await scene('s2', { [COINS]: 9 });
+    await scene('s3', { [COINS]: 9 });
+    act(() => page().told.current.ended());
+    await done();
+    expect([file.kept, file.saves, file.clears]).toEqual([kept, 0, 0]);
+    expect(page().news!.what).toBeNull();
+
+    // The next play from the beginning can read it, and asks.
+    player.fresh = true;
+    await play();
+    expect(page().asking).toMatchObject({ kind: 'carryOn' });
+    act(() => page().asking!.onCarryOn());
+    await scene('s3', { [COINS]: 4 });
+    expect(file.saves).toBe(1);
+  });
+
+  it('that couldn’t be read is still cleared by Start again, which says so', async () => {
+    quietly();
+    const { play, scene, startAgain, page, file, done } = start({
+      kept: await placeIn(),
+      fails: 'read',
+    });
+    await play();
+    await startAgain();
+    expect(page().asking).toMatchObject({ kind: 'startAgain', saved: true });
+    act(() => page().asking!.onStartAgain());
+    await done();
+    expect(file.kept).toBeNull();
+    expect(page().news!.what).toBeNull();
+    await scene('s2');
+    expect(file.saves).toBe(1);
   });
 
   it('is cleared at the film’s end, with what was said about it', async () => {
@@ -285,7 +319,7 @@ describe('A place in a film', () => {
     await fixed.play();
     await fixed.scene('s2');
     expect(fixed.page().news!.what).toBeNull();
-    const off = start({ notKept: 'works', off: true });
+    const off = start({ notKept: 'works', off: 'school' });
     await off.play();
     await off.scene('s2');
     expect(off.page().news!.what).toBe('off');
@@ -293,17 +327,20 @@ describe('A place in a film', () => {
 
   it('couldn’t be saved where the film can’t be looked at, which isn’t saving being off', async () => {
     quietly();
+    const kept = await placeIn();
     vi.spyOn(globalThis.crypto.subtle, 'digest').mockRejectedValue(new Error('no'));
-    const { play, scene, page, file, player } = start();
+    const { play, scene, page, file, player, done } = start({ kept });
     await play();
     expect(player.calls).toEqual(['play']);
     expect(page().news!.what).toBe('notSaved');
     await scene('s2');
-    expect(file.saves).toBe(0);
+    act(() => page().told.current.ended());
+    await done();
+    expect([file.kept, file.saves, file.clears]).toEqual([kept, 0, 0]);
   });
 
   it('is never read, saved or cleared while saving is off, which is said', async () => {
-    const { play, scene, page, file, player, done } = start({ off: true });
+    const { play, scene, page, file, player, done } = start({ off: 'school' });
     await play();
     expect(page().news!.what).toBe('off');
     expect(player.calls).toEqual(['play']);
@@ -311,6 +348,24 @@ describe('A place in a film', () => {
     act(() => page().told.current.ended());
     await done();
     expect([file.reads, file.saves, file.clears]).toEqual([0, 0, 0]);
+  });
+
+  it('doesn’t name the school where its settings can’t be read', async () => {
+    const { play, page } = start({ off: 'unread' });
+    await play();
+    expect(page().news!.what).toBe('offForNow');
+    act(() => page().onOk());
+    await play();
+    expect(page().news!.what).toBeNull();
+  });
+
+  it('is cleared by Start again while saving is off, so it doesn’t come back later', async () => {
+    const { play, startAgain, page, file, done } = start({ kept: await placeIn(), off: 'unread' });
+    await play();
+    await startAgain();
+    act(() => page().asking!.onStartAgain());
+    await done();
+    expect([file.kept, file.reads]).toEqual([null, 0]);
   });
 
   it('is nothing in a film to watch, or one with a single scene', async () => {
@@ -321,7 +376,7 @@ describe('A place in a film', () => {
     const [first] = p.manifest.runningOrder;
     const one = start({
       production: { ...p, manifest: { ...p.manifest, runningOrder: [first!] } },
-      off: true,
+      off: 'school',
     });
     await one.play();
     expect(one.page().news).toBeNull();
