@@ -236,8 +236,8 @@ export class ScreeningPlayer {
   private disposed = false;
   /** The film is where a play of the viewer's own starts, and hasn't been played from there. */
   private atStart = false;
-  /** The move under way, if any: the last one asked for. */
-  private moving: { readonly fresh: boolean } | null = null;
+  /** The move under way, if any: the last one asked for, and when it's made. */
+  private moving: { readonly fresh: boolean; readonly made: Promise<void> } | null = null;
   /** This play is the viewer's own (`ScreeningPlayerOptions.own`). */
   private isOwn = false;
   /** Something went wrong in this play, so its end isn't the film's. */
@@ -354,8 +354,9 @@ export class ScreeningPlayer {
       await moved();
       await sounds.ready;
       // A jump made while the lines were: the film plays from there.
-      // One waiting for another isn't busy yet, so it's asked about too.
-      while (this.busy || this.moving) await this.busy;
+      // Not `busy`: a move waiting for another isn't yet, and one that a later move cut short may
+      // clear it while that one goes on. Asked again and again then, the page would never go on.
+      while (this.moving) await this.moving.made;
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
       this.press = null;
       if (this.atStart) this.isOwn = true;
@@ -416,10 +417,10 @@ export class ScreeningPlayer {
 
   /** `fresh`: a play of the viewer's own starts there, so its chances are new. */
   private async move(to: Micros | PlaceToPlay, fresh: boolean): Promise<void> {
-    const moving = { fresh };
+    const moving = { fresh, made: this.moveTo(to, fresh) };
     this.moving = moving;
     try {
-      await this.moveTo(to, fresh);
+      await moving.made;
     } finally {
       if (this.moving === moving) this.moving = null;
     }

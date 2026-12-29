@@ -1286,6 +1286,26 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
     }
   });
 
+  it('starts once the last of several jumps is made, as when the bar is dragged', async () => {
+    // As a real worker does, it answers only after what's under way here is done.
+    const { start: startAtOnce } = workers();
+    const startWorker = () => {
+      const { port, terminate } = startAtOnce();
+      const slow: Port<ToRuntime, FromRuntime> = Object.create(port, {
+        post: { value: (m: ToRuntime) => void setTimeout(() => port.post(m)) },
+      });
+      return { port: slow, terminate };
+    };
+    const { player } = setup(film(), { startWorker });
+    const timeline = (await player.prepare())!;
+    const moves = [player.seek(0)];
+    const playing = player.play();
+    for (let n = 1; n <= 3; n++) moves.push(player.seek(timeline.scenes[1]!.start + n * 1000));
+    await Promise.all([...moves, playing]);
+    expect(player.state.playing).toBe(true);
+    expect(player.state.time).toBe(timeline.scenes[1]!.start + 3000);
+  });
+
   it('isn’t at the film’s end when a scene fails', async () => {
     const { player, said, on, whole: length } = await start(film(true));
     await player.play();
