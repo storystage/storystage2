@@ -13,6 +13,7 @@ import {
   invoke,
   javaMethod,
   javaType,
+  make,
   method,
   n,
   num,
@@ -546,6 +547,58 @@ describe('values (spec 19, 5.3)', () => {
       ),
     ]);
     expect(built.gaps.map((g) => g.kind)).toEqual(['value', 'value']);
+  });
+});
+
+describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1)', () => {
+  const paint = (name: string, value: AliceNode) =>
+    statement(invoke(on(cat), javaMethod('SModel', name), [value]));
+  const place = (target: AliceNode) =>
+    statement(
+      invoke(on(cat), javaMethod('SMovableTurnable', 'place'), [
+        constant('SpatialRelation', 'BEHIND'),
+        target,
+      ]),
+    );
+
+  it('are notes, and the rest plays on', () => {
+    const { built, body } = build([
+      paint('setPaint', make('ImageSource')),
+      paint('setPaint', n('NullLiteral', {})),
+      place(self()),
+      statement(invoke(on(cat), javaMethod('SMovableTurnable', 'moveTo'), [self()])),
+    ]);
+    expect(body.map((s) => (s.kind === 'comment' ? s.text : s.kind))).toEqual([
+      'In Alice: cat set paint. StoryStage can’t paint something with a picture yet.',
+      'In Alice: cat set paint. It had no paint in Alice.',
+      'In Alice: cat place. It went by the whole scene, and StoryStage’s block goes by one thing in it.',
+      'In Alice: cat move to. It went by the whole scene, and StoryStage’s block goes by one thing in it.',
+    ]);
+    expect(built.gaps.map((g) => g.kind)).toEqual(['block', 'block', 'block', 'block']);
+    expect(built.gaps[0]?.why).toBe(
+      'StoryStage can’t paint something with a picture yet, so a note takes its place.',
+    );
+  });
+
+  it('are kept where they work: a colour, another thing, and the scene as what it rides on', () => {
+    const { built, body } = build([
+      paint('setPaint', color(1, 0, 0)),
+      statement(invoke(on(cat), javaMethod('SMovableTurnable', 'moveTo'), [on(camera)])),
+      statement(invoke(on(cat), javaMethod('SModel', 'setVehicle'), [self()])),
+    ]);
+    expect(body.map((s) => s.kind)).toEqual(['call', 'call', 'call']);
+    expect(built.gaps).toEqual([]);
+  });
+
+  it('are kept in a character’s own procedure, where “this” is the character', () => {
+    const follow = method('follow', [
+      statement(invoke(self(), javaMethod('STurnable', 'turnToFace'), [self()])),
+    ]);
+    const robotType = userType('Robot', javaType('SBiped'), { methods: [follow] });
+    const robot = field('robot', robotType, create(resource('biped', 'Alice')));
+    const { built } = build([], { fields: [robot] });
+    const own = built.program.types.flatMap((t) => t.methods).find((m) => m.name === 'follow');
+    expect(own?.body).toMatchObject([{ kind: 'call', args: { target: { kind: 'this' } } }]);
   });
 });
 

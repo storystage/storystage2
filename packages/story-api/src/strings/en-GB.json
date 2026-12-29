@@ -288,6 +288,8 @@
   "control.comment": "{text}",
   "control.return": "give back {value}",
   "control.returnNothing": "stop here",
+  "words.aiMade": "Made with AI",
+  "words.aiChanged": "Made with AI, then changed",
   "words.empty": "???",
   "words.fromScript": "from the script",
   "words.scene": "the scene",

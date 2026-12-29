@@ -240,7 +240,7 @@ Managed configuration on iPad and Android goes through the same checks. Its valu
 
 TR1 found that a standard Windows user can create the file if it doesn't exist yet: `C:\ProgramData` lets anyone create a folder there. A file a learner creates can't be allowed to widen anything, so:
 
-- On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until it is fixed with `takeown /a`, and the diagnostic says so.
+- On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until the `StoryStage` folder is deleted and an administrator makes it again, and the diagnostic says so. It used to say `takeown /a`, which changes the owner but not the permissions: whoever made the folder could still change the file, which would then be trusted (S8, 29 Dec 2026). **For later (S1):** the app could also refuse to trust a file or folder that ordinary users can change, whoever owns it. That covers a device where somebody has already run `takeown /a`.
 - If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Two keys are on with no policy, `speech.dictation` and `backstage.search` (decision 0058): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands.
 - On macOS, `/Library/Application Support` is writable only by administrators, so the file is trusted. Managed configuration is always trusted.
 - A broken file that isn't trusted is still unreadable (3.5). A learner can turn the Prompter off on a device by making a bad file, which they could do anyway by not using it.
@@ -278,6 +278,35 @@ The policy in force reaches the studio through the host interface as one object,
 - `set` lists the keys the school set, so the studio shows those controls disabled with "Turned off by your school" (wording from StoryStage 1 spec 02 §4; S5 owns the screens). Anything not in `set` is the teacher's to change.
 - `diagnostic` is the line from 3.5, or `null`. It holds no file contents, because the webview shows it.
 - `dailyCap` is `null` when there is no limit.
+
+### 3.9 What people are told (S1 agreed to the card, 29 Dec 2026; the details are S8’s; not built)
+
+Until this is built, only the report in **Report a problem** says that a school's settings aren't in force. The studio reads what it needs from `PolicyInForce` as it is.
+
+**A card in Settings** shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
+
+| `source` | `trusted` | What the card says (D's words) |
+|---|---|---|
+| `unreadable` | always `false` | **"This device’s settings for StoryStage can’t be read"** "None of them are in use. To be safe, the Prompter, Talk to type, importing models and some other things are off." |
+| `file` | `false` | **"An administrator didn’t make the settings file on this device"** "StoryStage uses it only to turn things off or limit them, and ignores the rest." |
+| `file` or `managed` | `true` | **"Some of your school’s settings aren’t in use"** "StoryStage doesn’t know their names. Check how they’re spelt. The school’s other settings are in use." |
+
+After all three: "Your films are fine. A teacher or the IT team can put this right. Afterwards, close StoryStage and open it again."
+
+- **It says "the school" only in the last row.** A learner may have made the file in the second. An unreadable one is never trusted, whoever made it, so nobody can tell.
+- **Pupils see Settings too,** so the card says that their films are fine, and who can put it right.
+- **For the IT team:** under "What’s wrong", the `diagnostic` line, if there is one, with its line number. Under "Settings in use", the names in `set`, or "None". Managed configuration has no lines, so there the list is how a misspelt name is found.
+
+**Everywhere else, a line names the school only when `trusted` is `true`.** Otherwise it points to Settings, as a teacher meets "The Prompter is switched off" long before they open Settings (D's words):
+
+- "The Prompter is off on this device. Settings says why."
+- "You can’t import models on this device. Settings says why. Models already in the class stay."
+- "Updates are off on this device. Settings says why."
+- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more."
+
+Talk to type has no line today where it's off: its card in Settings and the mics just aren't there. The card above names it.
+
+A slip in a name outside `prompter.` stays ignored (3.5). This card is what makes that safe enough.
 
 ## 4. Updates and channels
 
@@ -779,7 +808,8 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | The four levels, and the more restrictive winning (3.4) | All eight combinations of the three keys | Rust unit |
 | A policy can only narrow (3.1, 3.6) | Each widening key, with an untrusted file | Rust unit |
 | UTF-16 and byte order marks (3.5) | The same policy in each encoding | Rust unit |
-| File ownership on Windows (3.6) | A file owned by TrustedInstaller is untrusted, and one given to Administrators with `takeown /a` is trusted | Rust unit, Windows job |
+| File ownership on Windows (3.6) | A file owned by TrustedInstaller is untrusted, and one given to Administrators is trusted | Rust unit, Windows job |
+| People are told when the settings aren't in force (3.9) | Each row of the table, and none with no policy; no line names the school unless `trusted` is `true` | Vitest |
 | The Windows folder comes from the system, not the variable (3.2) | The path doesn't move when `PROGRAMDATA` is changed | Rust unit, Windows job |
 | `PolicyInForce` agrees on both sides (3.8) | One fixture, read by Rust and by TypeScript | Rust unit and Vitest |
 | Managed configuration reaches the same checks (3.5) | Pairs of strings go through the file's rules | Rust unit |

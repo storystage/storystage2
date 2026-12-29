@@ -976,6 +976,26 @@ export function buildProgram(
   };
 
   // ---- Calls ----
+  /**
+   * Why the film would stop at Alice's call for `entry`, whatever the learner chose there, or null:
+   * a move that goes by the whole scene, or paint that isn't a colour (spec 19, 5.1).
+   */
+  const stopsAt = (entry: ApiEntry, required: readonly AliceNode[]): string | null => {
+    if (entry.kind !== 'procedure') return null;
+    for (const [i, a] of required.entries()) {
+      const def = entry.params[nodeProp(a, 'parameter')?.index ?? i];
+      const given = nodeProp(a, 'expression');
+      if (def?.type === 'Thing' && entry.name !== 'setVehicle')
+        if (given?.type === 'ThisExpression' && !inClass)
+          return 'It went by the whole scene, and StoryStage’s block goes by one thing in it';
+      if (def?.name !== 'paint') continue;
+      const made = given && nodeProp(given, 'constructor')?.java;
+      if (made?.kind === 'constructor' && made.declaringClass.endsWith('.ImageSource'))
+        return 'StoryStage can’t paint something with a picture yet';
+      if (given?.type === 'NullLiteral') return 'It had no paint in Alice';
+    }
+    return null;
+  };
   /** A call, or a note saying what it was and why it couldn't come across (0069, 2). */
   const invocation = (e: AliceNode): Call | { note: string } | null => {
     const method = nodeProp(e, 'method');
@@ -1058,6 +1078,11 @@ export function buildProgram(
           ? `In Alice: ${what}. StoryStage leaves this out. ${why}`
           : `In Alice: ${what}. StoryStage doesn’t know this Alice block.`,
       };
+    }
+    const stops = stopsAt(entry, required);
+    if (stops !== null) {
+      gap({ kind: 'block', what, why: `${stops}, so a note takes its place.` });
+      return { note: `In Alice: ${what}. ${stops}.` };
     }
     // Alice's joints move as well as turn; ours turn. Blocks can't open a method that has one move.
     if (isJoint(target) && !findEntry('Joint', entry.name)) {

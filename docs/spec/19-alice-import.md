@@ -100,6 +100,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
 6. **A marker is a field of the scene** (spec 03, format 1.20.0), after the objects, so a block that goes to one or faces it comes across whole. Which blocks take one is spec 02, section 2a. **A block or a question on a marker** leaves a note, as Alice's markers move and ours don't. **A marker anywhere else** is left out and the block kept: the report names the marker, and says to choose an object there instead. A list of things goes on without it.
+8. **A block the film would stop at, whatever was chosen there** (S6, 28 Dec 2026), is a note, and reported: paint that's a picture or nothing, and a move that goes by the whole scene ("place the camera behind this scene"). Other values that can't come across are still left to choose. Three of the 54 worlds checked had one. Of the two that were played, one stopped as soon as it started, and the other when a key was pressed.
 
 ### 5.2 Joints
 
@@ -133,6 +134,8 @@ Everything above can still miss something, and one statement mustn't lose the le
 ### 5.5 Loops that would stop the film
 
 Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`loopGaps`, `src/loops.ts`; 26 December 2026), and the report names each one that can go round without taking any time. The loop itself is left as it was, for the learner to put a short wait in.
+
+**The report can add the wait** (9.8; December 2026). Each of these warnings says which loop it's about (`ImportGap.loop`), and `shortWait` (`src/short-wait.ts`) gives the edit: a wait of 0.1 seconds, last in the loop. So what's in the loop still comes first, and it goes round ten times a second, soon enough for "if the cat is touching the dog" to seem to happen at once. It's the learner's choice, one loop at a time, and Undo takes it back. It gives nothing if the loop has gone, or wouldn't stop the film any more. It doesn't make the world play as it did in Alice, and the words mustn't say so.
 
 1. **What takes time:** every Story API block except the five that are over at once (`AT_ONCE`) and any given 0 seconds. A block of the learner's does if everything it can do does, and an `if` does if both its sides do. A test proves the list complete, so a new block without a duration can't be missed.
 2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.

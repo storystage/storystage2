@@ -37,6 +37,7 @@ import {
 import { PrompterSession, type AskOutcome, type SessionEvent } from './session.ts';
 import { SHIPPED_CATALOGUE } from './shipped-catalogue.ts';
 import type { StepBlock } from './step-blocks.ts';
+import type { StepName, StepQuestion } from './step-menus.ts';
 import type { Json, PrompterMode, PrompterTransport, TransportErrorCode } from './transport.ts';
 
 export type PanelPhase =
@@ -391,6 +392,26 @@ export class PrompterPanel<S extends string = string> {
     const plan = this.#state.plan;
     if (!plan) return [];
     return this.#setup.runner.stepActors(plan.steps.slice(0, step), plan.frame);
+  }
+
+  /** Who and what the question at `step` can be about (section 6.13). None when no plan is on show. */
+  questionActors(step = Infinity): readonly string[] {
+    const plan = this.#state.plan;
+    return plan ? this.#setup.runner.questionActors(plan.steps.slice(0, step), plan.frame) : [];
+  }
+
+  /** What the question at `step` can ask of `actor` (section 6.13). */
+  stepQuestions(actor: string, step = Infinity): readonly StepQuestion[] {
+    const plan = this.#state.plan;
+    return plan
+      ? this.#setup.runner.stepQuestions(actor, plan.steps.slice(0, step), plan.frame)
+      : [];
+  }
+
+  /** The names in braces the step at `step` can use (section 6.13). */
+  stepNames(step = Infinity): readonly StepName[] {
+    const plan = this.#state.plan;
+    return plan ? this.#setup.runner.stepNames(plan.steps.slice(0, step), plan.frame) : [];
   }
 
   stop(): void {
