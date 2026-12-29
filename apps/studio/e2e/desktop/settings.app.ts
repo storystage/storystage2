@@ -80,6 +80,15 @@ function settings(lines: readonly string[], owner: 'administrators' | 'learner')
 async function openSettings(): Promise<Page> {
   const page = await start();
   const button = page.getByRole('button', { name: 'Settings', exact: true }).first();
+  // Once there are films, the app opens on My films, which has no Settings.
+  const list = page.getByRole('heading', { name: 'My films' });
+  await expect(button.or(list)).toBeVisible({ timeout: 90_000 });
+  if (await list.isVisible())
+    await page
+      .getByRole('row')
+      .filter({ hasNotText: /^New film$/ })
+      .first()
+      .click();
   await button.click({ timeout: 90_000 });
   await expect(page.getByRole('heading', { name: 'Report a problem' })).toBeVisible();
   return page;
