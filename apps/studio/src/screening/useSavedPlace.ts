@@ -71,6 +71,8 @@ export interface SavedPlaceOptions {
   readonly production: Production;
   /** Without one, nothing is asked or saved. */
   readonly keeper: PlaceKeeper | undefined;
+  /** Whether the film is in sight. */
+  readonly active: boolean;
   /** The film as it is now, once there's a stage. */
   player(): ScreeningPlayer | null;
   /** Lets the audio start, in the press itself: what comes next waits for the device. */
@@ -78,7 +80,7 @@ export interface SavedPlaceOptions {
 }
 
 /** One film's place: what the page asks and says about it, and what its buttons do. */
-export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOptions) {
+export function useSavedPlace({ production, keeper, active, player, wake }: SavedPlaceOptions) {
   const interactive = isInteractive(production);
   const { program, scenes, manifest } = production;
   // One scene has nowhere to carry on from.
@@ -100,6 +102,12 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
   const press = useRef(0);
   /** The Play that's waiting for the device to give the place, and whether the film was moved. */
   const waiting = useRef<{ moved: boolean } | null>(null);
+  // Out of sight, a Play that's still waiting is dropped, as one that's playing is paused.
+  useEffect(() => {
+    if (active) return;
+    press.current++;
+    waiting.current = null;
+  }, [active]);
   /** Reads, saves and clears, one after another. */
   const work = useRef<Promise<unknown>>(Promise.resolve());
   const saidNotSaved = useRef(false);

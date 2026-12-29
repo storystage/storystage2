@@ -1286,7 +1286,7 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
     }
   });
 
-  it('starts once the last of several jumps is made, as when the bar is dragged', async () => {
+  it('starts once the last of several jumps is made, as when somebody moves along the bar quickly', async () => {
     // As a real worker does, it answers only after what's under way here is done.
     const { start: startAtOnce } = workers();
     const startWorker = () => {

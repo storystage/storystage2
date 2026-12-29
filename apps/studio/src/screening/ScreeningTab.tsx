@@ -303,6 +303,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const savedPlace = useSavedPlace({
     production,
     keeper: props.savedPlace,
+    active: props.active ?? true,
     player: slot.get,
     wake: () => props.soundOut?.get()?.wake(),
   });

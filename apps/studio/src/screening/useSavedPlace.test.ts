@@ -92,14 +92,15 @@ function start({ production = film(), off = null, kept = null, fails, notKept }:
   const player = fakePlayer();
   const wake = vi.fn();
   const hook = renderHook(
-    (p: Production) =>
+    ({ production: p, active }: { production: Production; active: boolean }) =>
       useSavedPlace({
         production: p,
+        active,
         keeper,
         player: () => player as unknown as ScreeningPlayer,
         wake,
       }),
-    { initialProps: production },
+    { initialProps: { production, active: true } },
   );
   const page = () => hook.result.current;
   /** Everything the device was asked for has come back. */
@@ -112,7 +113,9 @@ function start({ production = film(), off = null, kept = null, fails, notKept }:
     wake,
     page,
     done,
-    rerender: hook.rerender,
+    rerender: (next: Production) => hook.rerender({ production: next, active: true }),
+    /** Another tab is shown, or this one again. */
+    show: (active: boolean) => hook.rerender({ production, active }),
     async play(from?: number) {
       act(() => void page().play(from));
       await done();
@@ -206,6 +209,19 @@ describe('A place in a film', () => {
     await done();
     expect(player.calls).toEqual(['play']);
     expect(page().asking).toBeNull();
+  });
+
+  it('starts nothing out of sight, when the room is left while it’s being read', async () => {
+    const { page, player, done, show, play } = start();
+    act(() => void page().play());
+    show(false);
+    await done();
+    expect(player.calls).toEqual([]);
+    show(true);
+    await done();
+    expect(player.calls).toEqual([]);
+    await play();
+    expect(player.calls).toEqual(['play']);
   });
 
   it('is asked about when that jump is to the start', async () => {
