@@ -13,6 +13,7 @@ import {
   sceneId,
   withFilmKind,
   withMarkerFields,
+  type CheckItem,
   type Frame,
   type PlacedSketch,
   type Production,
@@ -973,6 +974,18 @@ describe('an imported Alice world’s first frame (spec 19, section 8)', () => {
     const items = await check(world());
     expect(items.filter((i) => places.includes(i.kind))).toEqual([]);
     expect(items.length).toBeGreaterThan(0);
+  });
+
+  it('says nothing about a model the import couldn’t draw, until its last sketch is gone', async () => {
+    const p = world();
+    const [frame, ...frames] = p.frames;
+    const only = (sketches: PlacedSketch[]) => ({
+      ...p,
+      frames: [{ ...frame!, sketches }, ...frames],
+    });
+    const extra = (items: CheckItem[]) => items.filter((i) => i.id.startsWith('extra:')).length;
+    expect(extra([...(await check(only([frame!.sketches[0]!])))])).toBe(0);
+    expect(extra([...(await check(only([])))])).toBe(2);
   });
 
   it('checks one the learner has moved, and still says nothing about the rest', async () => {

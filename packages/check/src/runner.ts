@@ -453,7 +453,7 @@ async function judge(
       const planned = plannedSketches(production, frame);
       items = compareFrame({
         frame: { ...frame, sketches: planned },
-        unplanned: frame.sketches.filter((s) => !planned.includes(s)).map((s) => s.item),
+        importDrew: planned.length < frame.sketches.length,
         sceneNumber,
         frameNumber: numberOf(frame),
         span,
