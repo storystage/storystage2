@@ -47,6 +47,35 @@ function filmWithAPerson(): Uint8Array {
   return saveProduction(film);
 }
 
+const TRUTH = nodeId('chtrue');
+
+/** The demo film, whose first scene has a true or false on its own: "if true", and in an "and". */
+function filmWithATruth(): Uint8Array {
+  const film = JSON.parse(JSON.stringify(demoProduction())) as Production;
+  const truth = (id: string, value: boolean) => ({ id, kind: 'boolean', value });
+  const body = film.program.types
+    .flatMap((t) => t.methods)
+    .find((m) => m.id === film.scenes[0]!.method)!.body as unknown[];
+  const when = (id: string, condition: object) => ({
+    id: nodeId(id),
+    kind: 'if',
+    condition,
+    then: [],
+    else: [],
+  });
+  body.unshift(
+    when('chifaa', truth(TRUTH, true)),
+    when('chifbb', {
+      id: nodeId('chands'),
+      kind: 'logic',
+      op: 'and',
+      left: truth('chleft', true),
+      right: truth('chrigh', false),
+    }),
+  );
+  return saveProduction(film);
+}
+
 const undoButton = (page: Page) =>
   page.getByRole('toolbar', { name: 'Undo and redo' }).getByRole('button', { name: /^Undo/ });
 
@@ -285,4 +314,35 @@ test('a number typed past its limit goes back to the one before, and says why', 
   await expect(undoButton(page)).toBeEnabled();
   await expect(note).toHaveCount(0);
   expect(JSON.stringify(await savedProgram(page))).toContain('"value":0.25');
+});
+
+test('true and false can be read on their white chips, and changed there', async ({ page }) => {
+  // They were white on white, as a drop-down's words are for a block in a colour of its own.
+  await openFilm(page, filmWithATruth(), 'Blocks');
+  await inView(page);
+  const choices = page.locator(
+    '.pr-workspace .ss-family-value > .blocklyDropdownField > .blocklyDropdownText',
+  );
+  await expect(blocksChip(page, TRUTH)).toHaveText('true');
+  const falses = choices.filter({ hasText: /^false$/ });
+  const before = await falses.count();
+  const seen = await choices.evaluateAll((all) =>
+    all.map((text) => {
+      const block = text.parentElement!.parentElement!;
+      return {
+        says: text.textContent,
+        words: getComputedStyle(text).fill,
+        chip: getComputedStyle(block.querySelector(':scope > .blocklyPath')!).fill,
+      };
+    }),
+  );
+  expect(seen.length).toBeGreaterThanOrEqual(4);
+  for (const { says, words, chip } of seen) expect(words, says ?? '').not.toBe(chip);
+
+  const truth = blocksChip(page, TRUTH);
+  await truth.click();
+  await page.locator('.blocklyDropDownDiv .blocklyMenuItem', { hasText: 'false' }).click();
+  // Counted, as Blockly moves the block that's chosen to the end of the page's order.
+  await expect(falses).toHaveCount(before + 1);
+  await expect(undoButton(page)).toContainText('Change true to false');
 });
