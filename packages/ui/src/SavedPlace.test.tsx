@@ -110,7 +110,9 @@ describe('the line that says a place is saved', () => {
     rerender(<PlaceLine news="off" keptIn="device" onOk={onOk} />);
     expect(line.textContent).toMatch(/^Your school has turned off saving/);
     rerender(<PlaceLine news="offForNow" keptIn="device" onOk={onOk} />);
-    expect(line.textContent).toMatch(/^StoryStage can’t save your place on this device at the moment/);
+    expect(line.textContent).toMatch(
+      /^StoryStage can’t save your place on this device at the moment/,
+    );
     rerender(<PlaceLine news="changed" keptIn="device" onOk={onOk} />);
     expect(line.textContent).toMatch(/^This film has changed/);
     rerender(<PlaceLine news="notSaved" keptIn="device" onOk={onOk} />);
