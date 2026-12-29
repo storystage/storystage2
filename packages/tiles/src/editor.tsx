@@ -989,9 +989,9 @@ export class TileEditor implements CodeEditor {
           names={menu.names}
           onClose={nothing}
           onChoose={(variable) => {
-            // A scene variable is set as the scene's field (7.18), any other as the method's.
-            const field = menu.names.some((v) => v.id === variable && v.field);
-            this.answered(newAssign(variable, idMinter(program), field), menu.at);
+            // It says whose it is: the method's, the scene's (7.18) or the film's (27.1).
+            const held = menu.names.find((v) => v.id === variable);
+            this.answered(newAssign(variable, idMinter(program), held), menu.at);
           }}
         />
       );

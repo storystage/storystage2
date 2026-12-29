@@ -75,7 +75,7 @@ describe('scene variables (the owner’s choice of 2 Dec 2026; 7.18)', () => {
     const at = { kind: 'statement', parent: ID.main, slot: 'body', index: 0 } as const;
     const names = namesAt(program, at);
     expect(names.find((v) => v.name === 'guesses')).toMatchObject({ id, field: true });
-    const set = newAssign(id, mint, true);
+    const set = newAssign(id, mint, { field: true });
     expect(set).toMatchObject({
       kind: 'assign',
       target: { kind: 'fieldRef', target: { kind: 'this' }, field: id },
@@ -127,7 +127,7 @@ describe('scene variables (the owner’s choice of 2 Dec 2026; 7.18)', () => {
     const { program, id } = withGuesses();
     const removed = removeSceneVariable(program, id);
     expect(removed && 'edits' in removed && applyEdits(program, removed.edits)).toBeTruthy();
-    const set = { ...newAssign(id, mint, true), value: whole(1) } as Statement;
+    const set = { ...newAssign(id, mint, { field: true }), value: whole(1) } as Statement;
     const using = applyEdits(program, [
       { kind: 'insert', parent: ID.main, slot: 'body', index: 0, node: set, label: '' },
     ]);

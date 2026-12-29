@@ -619,6 +619,8 @@ export const ENTRIES: readonly ApiEntry[] = [
  */
 export const STAGE_NEEDS: Readonly<Record<string, string>> = {
   goAlong: 'Go along one of the scene’s tracks (spec 24, section 3)',
+  joystick:
+    'The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2)',
 };
 
 /** Changes to commands the contract already has, still to make. */
