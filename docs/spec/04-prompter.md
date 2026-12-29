@@ -654,7 +654,7 @@ Show me how and Build it never change anything until the learner agrees a plan (
    - A step the learner changes or adds gets its words written again from what it now does (`stepWords`), in the Story API's own phrases, the ones the tile editor's rows read ("Penguin move forward 3."). The panel does this itself unless the change gives words of its own. The plan on show, and the comment the build writes above the step's blocks, then never describe a different step.
 6. The learner can also ask for changes in words. That's an ordinary turn, and the Prompter answers with `revise_plan`.
 7. The learner presses **Build these steps**. The next turn carries the plan in `<agreed_plan>`.
-8. The Prompter builds it, in order, step by step, with one `plan_step` on each call. Each step's words become a comment above its blocks, and each step is highlighted as it lands.
+8. The Prompter builds it, in order, step by step, with one `plan_step` on each call. Each step's words become a comment above its blocks, and each step is highlighted as it lands. Everything it builds is saved as "made with AI", but not a comment whose words are the learner's, or StoryStage's for a step the learner changed (spec 01, section 4.7).
 9. The panel confirms, and **Undo this build** is offered. It's one undo step.
 
 The plan isn't a pending tool call: `propose_plan` returns at once, so nothing waits on a stream while a learner thinks, and a question about the plan is a normal turn.

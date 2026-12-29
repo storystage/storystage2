@@ -479,7 +479,7 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 /**
  * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
  * (spec 02, `isBuilt`), so the Prompter doesn't build it either. The questions to the viewer
- * (get…FromUser, decision 0100) are unbuilt until WP27.6.
+ * (get…FromUser, decision 0100) are unbuilt until WP27.6, and `goAlong` until WP27.3 (spec 24).
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isBuilt(entry)) return null;

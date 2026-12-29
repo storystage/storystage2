@@ -40,6 +40,8 @@ export type PlayerAction =
       readonly entry: NodeId;
       readonly setup: SceneSetup;
       readonly seed: number;
+      /** The run's own seed, and which time the film has come to this scene (spec 18, 3.3). */
+      readonly chance: { readonly seed: number; readonly visit: number };
       readonly scenes: readonly string[];
       readonly transition: Transition | null;
       readonly commands: readonly StageCommand[];
@@ -83,6 +85,11 @@ export interface PlayerOptions {
   readonly seed: number;
   /** The scene to start with: Rehearse's scene, or the Screening room's "play from here". */
   readonly from?: SceneId;
+  /**
+   * With `from`: the scenes the film had played before it, so a jump into the film has the chances it
+   * would there: each scene's seed, and which visit to it this is.
+   */
+  readonly before?: readonly SceneId[];
   /**
    * For a run with no viewer, such as the export (spec 03, section 3.1, rule 11): a scene that
    * waits on the viewer ends this long after its last stage command, as if it had finished, and
@@ -139,6 +146,7 @@ export class ProductionPlayer {
   private phase: Phase = { kind: 'idle' };
   private scene: SceneId | null = null;
   private started = 0;
+  private readonly visits = new Map<SceneId, number>();
   private lastCommandEnds: Micros = 0;
   private pending: Pending | null = null;
   private own: Micros | null = null;
@@ -154,6 +162,7 @@ export class ProductionPlayer {
   constructor(production: Production, options: PlayerOptions) {
     this.production = production;
     this.options = options;
+    for (const scene of options.before ?? []) this.visit(scene);
   }
 
   /** The scene playing, if any. */
@@ -181,6 +190,14 @@ export class ProductionPlayer {
    */
   endedAt(): Micros {
     return this.lastEnded;
+  }
+
+  /** Counts a start of `scene`, and gives which one it is. */
+  private visit(scene: SceneId): number {
+    this.started++;
+    const visit = (this.visits.get(scene) ?? 0) + 1;
+    this.visits.set(scene, visit);
+    return visit;
   }
 
   /** Loads the first scene. */
@@ -390,7 +407,7 @@ export class ProductionPlayer {
         { kind: 'end', fadeOut: null },
       ];
     }
-    this.started++;
+    const visit = this.visit(scene);
     this.scene = scene;
     this.lastCommandEnds = 0;
     this.own = null;
@@ -404,6 +421,7 @@ export class ProductionPlayer {
         entry: s.method,
         setup: s.setup,
         seed: (this.options.seed + this.started) | 0,
+        chance: { seed: this.options.seed, visit },
         scenes: this.production.scenes.map((x) => x.id),
         transition,
         commands,
