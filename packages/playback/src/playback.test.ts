@@ -917,17 +917,19 @@ describe('errorWords', () => {
 });
 
 describe('sounds (decision 0076, workplan 11.7)', () => {
-  const playAudio = (sound: string): Statement => ({
+  const playAudio = (sound: string, details: Record<string, number> = {}): Statement => ({
     id: id(),
     kind: 'call',
     target: the(PENGUIN),
     callee: { kind: 'story', name: 'playAudio' },
     args: { audioSource: text(sound) },
-    details: {},
+    details: Object.fromEntries(
+      Object.entries(details).map(([name, value]) => [name, { id: id(), kind: 'number', value }]),
+    ),
   });
   /** Scene 1 plays `sound` and then says "after"; the film has one clip, sn1, trimmed to 1.5 s. */
-  const withSound = (sound: string): Production => {
-    const p = withSceneOne([playAudio(sound), say('after')]);
+  const withSound = (sound: string, details?: Record<string, number>): Production => {
+    const p = withSceneOne([playAudio(sound, details), say('after')]);
     const clip = {
       id: 'sn1',
       file: 'sn1.mp3',
@@ -1020,6 +1022,37 @@ describe('sounds (decision 0076, workplan 11.7)', () => {
       seed: 1,
     });
     expect(silent.sounds).toEqual([]);
+  });
+
+  it('measures the part a block plays, its loudness and the shorter scene (workplan 11.13)', async () => {
+    const film = (details?: Record<string, number>) =>
+      measure({
+        production: withSound('sn1', details),
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+      });
+    const whole = await film();
+    const part = await film({ playFrom: 0.5, playTo: 1.25, volume: 0.5, fadeOut: 0.25 });
+    expect(part.sounds).toEqual([
+      {
+        scene: 's1',
+        sound: 'sn1',
+        start: 0,
+        duration: micros(0.75),
+        playFrom: micros(0.5),
+        level: [
+          [0, 0.5],
+          [micros(0.5), 0.5],
+          [micros(0.75), 0],
+        ],
+      },
+    ]);
+    // What comes after it starts sooner, so the scene is shorter by as much, to within a frame.
+    const shorter = whole.scenes[0]!.length - part.scenes[0]!.length;
+    expect(Math.abs(shorter - micros(0.75))).toBeLessThan(micros(1 / 30));
+    // With nothing left to play, there's nothing for the mix or the credits.
+    expect((await film({ playFrom: 5 })).sounds).toEqual([]);
   });
 
   it('measures a missing sound into its scene’s list, after what the load couldn’t find', async () => {
