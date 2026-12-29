@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cratesLeftOut,
+  directCrates,
   findProblems,
   fromPnpmLicences,
   licenceVerdict,
@@ -86,5 +88,53 @@ describe('fromPnpmLicences', () => {
       ],
     });
     expect(deps).toEqual([{ name: 'react', versions: ['19.0.0'], licence: 'MIT' }]);
+  });
+});
+
+describe('The Rust crates in NOTICE', () => {
+  const CARGO = `[package]
+name = "ours"
+
+[build-dependencies]
+builder = "2"
+
+[dependencies]
+# A note: this = that
+zip = { version = "9", default-features = false }
+ours-too = { path = "too" }
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+] }
+
+[dependencies.alone]
+version = "1"
+
+[dev-dependencies]
+only-tests = "1"
+
+[profile.release]
+lto = true
+`;
+
+  it('are the ones our files ask for, not our own nor the tests’', () => {
+    expect(directCrates(CARGO)).toEqual(['builder', 'zip', 'windows-sys', 'alone']);
+    expect(directCrates(CARGO.replaceAll('\n', '\r\n'))).toEqual(directCrates(CARGO));
+  });
+
+  it('names one that’s left out, wherever else in NOTICE it is', () => {
+    const header = `HEAD
+== Native layer (Rust) ==
+
+builder  2  MIT
+windows-sys  0.61  MIT
+alone  1  MIT
+
+== Bundled files ==
+
+zip  9  MIT
+`;
+    expect(cratesLeftOut(header, [CARGO])).toEqual(['zip']);
   });
 });
