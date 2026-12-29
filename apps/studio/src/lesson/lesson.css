@@ -321,7 +321,8 @@
   display: contents;
 }
 .al-wait {
-  margin-top: 6px;
+  /* Room for the focus ring, which the list would cut off. */
+  margin: 6px 0 4px 5px;
 }
 .al-waited {
   margin-top: 6px;

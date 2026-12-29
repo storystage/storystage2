@@ -365,7 +365,9 @@ test('a loop that would stop an Alice world gets a short wait, and the film play
   await page.getByLabel('An Alice world to open').setInputFiles({
     name: 'endless.a3w',
     mimeType: 'application/octet-stream',
-    buffer: Buffer.from(playerArchive({ scene: { code } })),
+    buffer: Buffer.from(
+      playerArchive({ scene: { fields: '  SSphere ball <- new SSphere();', code } }),
+    ),
   });
   const report = page.getByRole('dialog', { name: 'From Alice: endless' });
   await expect(report).toBeVisible({ timeout: 60_000 });
