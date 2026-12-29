@@ -47,8 +47,7 @@ export function entriesOf(cls: ApiClass): readonly ApiEntry[] {
 /**
  * Whether anything runs the block. One that waits for something nobody has built (`needs:`) stays
  * in the catalogue, so a film or an Alice world that has it opens, but nothing offers it: it would
- * stop the film (S1, 25 Dec 2026). Today that's the five questions to
- * the audience, until WP27.6, and `goAlong`, until the stage has it (WP27.3).
+ * stop the film (S1, 25 Dec 2026). Today that's the five questions to the audience, until WP27.6.
  */
 export const isBuilt = (entry: ApiEntry): boolean => !entry.runs.startsWith('needs:');
 

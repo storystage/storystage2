@@ -328,7 +328,7 @@ export const ENTRIES: readonly ApiEntry[] = [
       duration: 'worked out from the speed',
       animationStyle: 'the same speed from start to finish',
     },
-    runs: 'needs:goAlong',
+    runs: 'command:goAlong',
     unreal: 'Spline component, and Set Actor Transform at a distance along it',
   }),
 
@@ -619,7 +619,6 @@ export const ENTRIES: readonly ApiEntry[] = [
  */
 export const STAGE_NEEDS: Readonly<Record<string, string>> = {
   ask: 'Ask the learner for a value while a program runs (the runtime, not the stage)',
-  goAlong: 'Go along one of the scene’s tracks (spec 24, section 3)',
 };
 
 /** Changes to commands the contract already has, still to make. */

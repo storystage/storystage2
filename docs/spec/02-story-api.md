@@ -420,7 +420,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `needs:ask` |
-| `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `needs:goAlong` |
+| `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `command:goAlong` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
@@ -483,7 +483,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
    - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
-3. **`goAlong` (`24-tracks.md`, section 3) isn't built yet:** the stage's part is S3's. Until then no editor offers it, and a film that has one stops there (`isBuilt`).
+3. **`goAlong` (`24-tracks.md`, section 3)** goes along one of the scene's tracks.
    - **`speed` or `duration`, never both** (`notWith` in `DETAILS`, `clashOf`). The menus stop offering one once the other is there, and the program check refuses a film that has both.
    - **Two details left out mean something else on this block** (`leftOut`): with no `duration`, the time is worked out from the speed; with no `animationStyle`, the speed is steady.
    - **Laps on an open track** are for the check that can see the scene's set-up, as a program doesn't know whether a track is looped.
@@ -532,7 +532,6 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
 | `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`, `getChoiceFromUser` |
-| `goAlong` | Go along one of the scene’s tracks (spec 24, section 3) | `goAlong` |
 <!-- /catalog:stage -->
 
 ## 9a. The program check

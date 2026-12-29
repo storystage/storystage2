@@ -253,7 +253,7 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 
 ### 6.2 Added by StoryStage
 
-StoryStage can't run two of these yet: `getChoiceFromUser`, as with the four questions above, and `goAlong`.
+StoryStage can't run one of these yet: `getChoiceFromUser`, as with the four questions above.
 
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |

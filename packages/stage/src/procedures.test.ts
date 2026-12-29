@@ -52,6 +52,13 @@ const setup = (cls: StoryClass): SceneSetup => ({
   ],
   camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -8 } } },
   markers: [],
+  tracks: [
+    {
+      id: 'line',
+      looped: false,
+      points: [{ position: { x: 0, y: 0, z: 1 } }, { position: { x: 0, y: 0, z: 4 } }],
+    },
+  ],
 });
 
 /** `seq` is unique and increasing across a run, as the runtime's is. */
@@ -202,6 +209,7 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
   },
   moveTo: { args: { target: obj(other) }, check: (s) => close(where(s).position.x, 2) },
   moveAndOrientTo: { args: { target: obj(other) }, check: (s) => close(where(s).position.x, 2) },
+  goAlong: { args: { track: obj('line') }, check: (s) => close(where(s).position.z, 4) },
   // Stand-ins are half a metre wide, so side by side their middles are 2.5 m apart.
   place: {
     args: { spatialRelation: choice('SpatialRelation', 'leftOf'), target: obj(other) },
