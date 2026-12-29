@@ -25,7 +25,7 @@ import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
-import { shortWait } from '@storystage/a3p-import/short-wait';
+import { loopsToMend, shortWait } from '@storystage/a3p-import/short-wait';
 import { asksOf, fileMark, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
@@ -419,6 +419,12 @@ export function App({
   });
   const storageKept = useStorageKept(host);
   const p = studio.production;
+  // An Alice world's loops that would stop the film, while its report is up.
+  const reporting = aliceStep?.kind === 'report';
+  const toMend = useMemo(
+    () => (reporting ? loopsToMend(p.program) : new Set<NodeId>()),
+    [reporting, p.program],
+  );
   // The film's own models, for **Where the models came from…**: all but the class's, and none
   // while the class's can't be read.
   const hasModels = p.manifest.models.length > 0;
@@ -881,8 +887,6 @@ export function App({
       : saving.status.kind === 'saved'
         ? words.t('save.saved')
         : null;
-  /** What would put a short wait in one of an Alice world's loops, or null if it needs none. */
-  const waitFor = (loop: NodeId) => shortWait(p.program, loop, words.t('alice.wait.step'));
   const failed = saving.status.kind === 'failed' ? saving.status.problem.message : null;
   const missing = saving.status.kind === 'saved' ? saving.status.missing : [];
   return (
@@ -951,9 +955,9 @@ export function App({
         <AliceReport
           {...aliceStep}
           waits={{
-            needed: (loop) => waitFor(loop) !== null,
+            needed: (loop) => toMend.has(loop),
             add: (loop) => {
-              const edit = waitFor(loop);
+              const edit = shortWait(p.program, loop, words.t('alice.wait.step'));
               const made = edit && studio.session.apply([edit], edit.label, 'storyboard');
               if (made && !made.ok)
                 logProblem('A short wait could not be added to a loop.', made.reason);
