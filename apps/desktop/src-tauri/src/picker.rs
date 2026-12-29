@@ -41,7 +41,7 @@ pub const SESSION_HEADER: &str = "x-storystage-session";
 /// The header with an exported film's files: `mp4:1234,vtt:56,srt:78`, in the body's order.
 pub const FILES_HEADER: &str = "x-storystage-files";
 
-const CANCELLED: &str = "cancelled";
+pub const CANCELLED: &str = "cancelled";
 
 #[derive(Default)]
 pub struct Picker {
@@ -532,7 +532,7 @@ mod ios {
     }
 }
 
-fn header(request: &Request<'_>, name: &str) -> Result<String, &'static str> {
+pub fn header(request: &Request<'_>, name: &str) -> Result<String, &'static str> {
     request
         .headers()
         .get(name)
@@ -541,10 +541,17 @@ fn header(request: &Request<'_>, name: &str) -> Result<String, &'static str> {
         .ok_or(Code::Internal.name())
 }
 
-/// Which picker the studio should use: `native` on desktop, Android and iPad.
+/// Which picker the studio should use: `native` on Android and iPad, and `native-films` on desktop,
+/// where a film can also be written as it's made (`films.rs`). The studio's page asks once, as it
+/// starts, so any film an earlier page was making is taken away.
 #[tauri::command]
-pub fn picker_kind() -> &'static str {
-    "native"
+pub fn picker_kind(films: State<'_, crate::films::Films>) -> &'static str {
+    films.forget_all();
+    if cfg!(desktop) {
+        "native-films"
+    } else {
+        "native"
+    }
 }
 
 /// Save a copy: the bytes are the raw body and the suggested name is in `NAME_HEADER`.

@@ -14,6 +14,7 @@ import {
   type FilmFile,
   type FilmWriter,
 } from './files.ts';
+import { inTurn } from './in-turn.ts';
 
 export interface FilmStream {
   write(piece: { type: 'write'; position: number; data: Uint8Array }): Promise<void>;
@@ -104,16 +105,7 @@ export async function browserFilm(
   /** The caption files that are whole. */
   const saved = new Set<string>();
 
-  let last: Promise<unknown> = Promise.resolve();
-  /**
-   * Each call waits for the one before, so it knows how that ended. Otherwise a Cancel while the
-   * film goes into its place would take away a film that `finish` then says is saved (S4's review).
-   */
-  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
-    const mine = last.then(work);
-    last = mine.catch(() => undefined);
-    return mine;
-  };
+  const turn = inTurn();
 
   /** Anything that fails on the film's own stream ends it. */
   const onFilm = async (work: () => Promise<void>) => {
@@ -154,7 +146,7 @@ export async function browserFilm(
     free: null,
 
     write: (at, bytes) =>
-      inTurn(async () => {
+      turn(async () => {
         if (state !== 'writing' || !Number.isSafeInteger(at) || at < 0 || at > end)
           throw new FileError('invalid');
         if (bytes.length > FILM_WRITE_LIMIT) throw new FileError('invalid');
@@ -164,7 +156,7 @@ export async function browserFilm(
       }),
 
     finish: (captions) =>
-      inTurn(async () => {
+      turn(async () => {
         const files = checked(captions);
         if (state !== 'inPlace') await onFilm(() => video.close());
         state = 'inPlace';
@@ -175,7 +167,7 @@ export async function browserFilm(
       }),
 
     discard: () =>
-      inTurn(async () => {
+      turn(async () => {
         if (state === 'inPlace' || discarded) return;
         discarded = true;
         state = 'over';
