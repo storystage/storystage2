@@ -183,7 +183,7 @@ export interface ScreeningState {
    * can lead where the measured film never went. `null` in any other film, whose time says it.
    */
   readonly showing: Showing | null;
-  /** The scene on the stage has done its own blocks, and waits for a click or a key. */
+  /** The scene on the stage has done its own blocks, and waits for the viewer. */
   readonly waiting: boolean;
   /** The viewer's click or key has made the scene on the stage its own, not as it was measured. */
   readonly changed: boolean;
