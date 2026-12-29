@@ -87,11 +87,8 @@ export interface PlanStep extends Omit<KeptStep, 'kind'> {
   readonly kind: StepKind;
 }
 
-/**
- * The kinds of step the Prompter's rules know: those Claude is offered, and those still being
- * built (section 6.13), which no plan can have until `OFFERED_STEP_KINDS` and the format do.
- */
-export type StepKind = OfferedStepKind | 'if' | 'otherwise' | 'variable' | 'set';
+/** The kinds of step the Prompter's rules know: those Claude is offered. */
+export type StepKind = OfferedStepKind;
 
 export type NameValue = PlanStep['details'][number];
 
@@ -418,9 +415,10 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 }
 
 /**
- * Why a block isn't offered, or null (section 3.1): one nothing runs yet (spec 02, `isBuilt`), or a
- * question to the viewer, which films can ask but the Prompter can't plan until section 6.13's part
- * of it is built. Then a linear film refuses them with `LINEAR_FILM`, as it does a click.
+ * Why a block isn't offered, or null (section 3.1): one nothing runs yet, such as `goAlong` (spec
+ * 02, `isBuilt`), or a question to the viewer, which films can ask but the Prompter can't plan until
+ * section 6.13's part of it is built. Then a linear film refuses them with `LINEAR_FILM`, as it does
+ * a click.
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isViewerQuestion(entry.name))

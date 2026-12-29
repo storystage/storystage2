@@ -8,7 +8,7 @@
  * and live play, exporting and tests all take the same path. Pause and speed are the clock's
  * (`LiveClock`), not the worker's.
  */
-import { filmValues, type FilmValues, type NodeId } from '@storystage/ast';
+import { filmValues, type FilmValue, type FilmValues, type NodeId } from '@storystage/ast';
 import {
   ProductionPlayer,
   isInteractive,
@@ -36,6 +36,7 @@ export type Missing = ReturnType<Stage['missing']>[number];
 import { soundLengths, type ShelfLength } from './sounds.ts';
 import { errorWords } from './words.ts';
 import {
+  SCENE,
   StageError,
   micros,
   type Micros,
@@ -48,6 +49,14 @@ export interface AskedQuestion extends Question {
   readonly id: number;
   /** The block that asks it. */
   readonly node: NodeId;
+}
+
+/** A variable the viewer sees as an interactive film plays (spec 22, section 2.1). */
+export interface ShownVariable {
+  readonly id: NodeId;
+  /** The maker's words for it. */
+  readonly words: string;
+  readonly value: FilmValue;
 }
 
 /** What happens while playing. Subscribe with `on`. Times are the film's. */
@@ -100,6 +109,11 @@ export type PlaybackEvent =
       readonly question: AskedQuestion | null;
       readonly at: Micros;
     }
+  /**
+   * The variables on the screen, once the picture is where one changed: the film's own, then the
+   * scene's, each in the order they were made. Only where someone is watching an interactive film.
+   */
+  | { readonly kind: 'shown'; readonly shown: readonly ShownVariable[] }
   /** The old scene fades out over the new one. The stage draws it (`LoadOptions.crossfade`). */
   | {
       readonly kind: 'crossfade';
@@ -139,6 +153,8 @@ export interface PlaybackOptions {
   readonly seed: number;
   /** The scene to start with: Rehearse's scene, or the Screening room's "play from here". */
   readonly from?: SceneId;
+  /** With `from`: the scenes the film had played before it, for its chances (`PlayerOptions`). */
+  readonly before?: readonly SceneId[];
   /**
    * What the film's own variables hold as play begins, by id: a scene started part-way through the
    * film, or values the learner chose to rehearse with. One not in it has its start value.
@@ -176,6 +192,19 @@ export interface PlaybackOptions {
 /** The stage's events that are the viewer taking part. A drop follows its `drag`. */
 const VIEWER_ACTS: readonly StageEvent['kind'][] = ['click', 'key', 'keyRelease', 'drag'];
 
+/** What brings a scene in, until `until` in it. A command after a fade from black has `seq`. */
+type FadingIn =
+  | { readonly kind: 'crossfade'; readonly until: Micros }
+  | { readonly kind: 'fade'; readonly until: Micros; readonly seq: number };
+
+function fadeInOf({ transition, commands }: PlayerAction & { kind: 'load' }): FadingIn | null {
+  if (transition?.kind === 'crossfade') return { kind: 'crossfade', until: transition.duration };
+  // `transition()` numbers the fade in before the old scene's fade out, so the number after the
+  // last always belongs to a scene the stage has already dropped.
+  const last = commands.at(-1);
+  return last ? { kind: 'fade', until: last.start + last.duration, seq: last.seq + 1 } : null;
+}
+
 /** What `advance` is waiting for. */
 interface Waiting {
   readonly until: Micros;
@@ -202,6 +231,13 @@ export class Playback {
   /** What the film's variables held as the scene playing began, and what it has changed since. */
   private filmAtStart: FilmValues;
   private filmChanges: VariableChange[] = [];
+  /** Changes to the variables on the screen that the picture hasn't got to yet, in order. */
+  private shownAhead: VariableChange[] = [];
+  private readonly shownValues = new Map<NodeId, FilmValue>();
+  /** A scene has begun, so the list is worked out even if nothing has changed. */
+  private shownStale = true;
+  /** The last list said (`shown`). */
+  private onScreen: readonly ShownVariable[] = [];
   private waiting: Waiting | null = null;
   /** The question the worker has stopped at, on the scene's clock; `open` once the picture is there. */
   private asked: { readonly question: AskedQuestion; readonly at: Micros; open: boolean } | null =
@@ -217,6 +253,7 @@ export class Playback {
   private over = false;
   private saidEnded = false;
   private isPaused = false;
+  private fadingIn: FadingIn | null = null;
 
   constructor(options: PlaybackOptions) {
     this.options = options;
@@ -225,6 +262,7 @@ export class Playback {
       mode: options.mode,
       seed: options.seed,
       ...(options.from === undefined ? {} : { from: options.from }),
+      ...(options.before === undefined ? {} : { before: options.before }),
       ...(options.viewerWait === undefined ? {} : { viewerWait: options.viewerWait }),
       ...(options.watched === undefined ? {} : { watched: options.watched }),
     });
@@ -279,6 +317,11 @@ export class Playback {
     const values = { ...this.filmAtStart };
     for (const c of this.filmChanges) if (c.at <= at) values[c.variable] = c.value;
     return values;
+  }
+
+  /** The variables on the screen now, with their values where the picture is. */
+  shown(): readonly ShownVariable[] {
+    return this.onScreen;
   }
 
   /** The question on the screen, if there is one. */
@@ -353,10 +396,16 @@ export class Playback {
       // Past a question the worker runs nothing, and says nothing, until there's an answer.
       if (this.running && !this.asked) {
         let until = sceneTime + this.lookahead;
-        // Somebody will be there after that, so a question then is theirs.
-        if (this.aloneTo !== null)
-          until = Math.min(until, Math.max(sceneTime, this.aloneTo - this.sceneStart));
-        await this.advance(Math.min(until, this.player.runsTo() ?? until));
+        // Somebody is there from `aloneTo` on, so a question at that very moment is theirs.
+        if (this.aloneTo !== null) {
+          const there = this.aloneTo - this.sceneStart;
+          if (sceneTime < there) until = Math.min(until, there - 1);
+          else {
+            if (there > 0) await this.run(there - 1);
+            this.alone(null);
+          }
+        }
+        await this.run(until);
       }
       if (this.over) return;
       if (this.asked && this.asked.at < sceneTime) {
@@ -369,10 +418,72 @@ export class Playback {
       await this.perform(this.player.now(sceneTime));
       // A new scene started at `t`: draw its first moment in this frame as well.
       if (this.scene === before && this.sceneStart === startedAt) {
+        this.showVariables(sceneTime);
         this.openQuestion(sceneTime);
         return;
       }
     }
+  }
+
+  /** The picture is at `sceneTime`: the variables on the screen say what they hold there. */
+  private showVariables(sceneTime: Micros): void {
+    if (!this.asks || this.over) return;
+    let passed = 0;
+    for (const c of this.shownAhead) {
+      if (c.at > sceneTime) break;
+      this.shownValues.set(c.variable, c.value);
+      passed++;
+    }
+    if (passed === 0 && !this.shownStale) return;
+    this.shownStale = false;
+    this.shownAhead.splice(0, passed);
+    const { program, scenes } = this.options.production;
+    const method = scenes.find((s) => s.id === this.scene)?.method;
+    const type = program.types.find((t) => t.methods.some((m) => m.id === method));
+    const shown: ShownVariable[] = [];
+    for (const { id, shown: words } of [...(program.variables ?? []), ...(type?.fields ?? [])]) {
+      const value = this.shownValues.get(id);
+      if (words !== undefined && value !== undefined) shown.push({ id, words, value });
+    }
+    this.say(shown);
+  }
+
+  private say(shown: readonly ShownVariable[]): void {
+    const before = this.onScreen;
+    if (
+      shown.length === before.length &&
+      shown.every((v, i) => v.id === before[i]!.id && v.value === before[i]!.value)
+    )
+      return;
+    this.onScreen = shown;
+    this.emit({ kind: 'shown', shown });
+  }
+
+  /**
+   * A question holds the scene's clock, and with it a fade that brings the scene in: at its first
+   * moment that would be asked over black, or over the scene before. So the fade is over now, and
+   * it doesn't start again after the answer.
+   */
+  private seeWhole(sceneTime: Micros): void {
+    const { fadingIn } = this;
+    if (!fadingIn || sceneTime >= fadingIn.until) return;
+    this.fadingIn = null;
+    if (fadingIn.kind === 'crossfade') this.options.stage.endCrossfade();
+    else {
+      const { seq } = fadingIn;
+      this.options.stage.schedule([
+        {
+          kind: 'fade',
+          seq,
+          object: SCENE,
+          start: sceneTime,
+          duration: 0,
+          style: 'beginAndEndAbruptly',
+          to: 0,
+        },
+      ]);
+    }
+    this.options.stage.seek(sceneTime);
   }
 
   /** The picture is at `sceneTime`: a question there is asked now. */
@@ -380,6 +491,7 @@ export class Playback {
     const { asked, scene } = this;
     if (!asked || asked.open || scene === null || this.over || sceneTime < asked.at) return;
     asked.open = true;
+    this.seeWhole(sceneTime);
     this.allowMoves();
     this.emit({
       kind: 'question',
@@ -443,11 +555,18 @@ export class Playback {
     if (this.saidEnded) return;
     this.saidEnded = true;
     this.allowMoves();
+    // At the film's own end the last scores stay, with the last picture.
+    if (stopped) this.say([]);
     this.emit({ kind: 'ended', stopped });
   }
 
   private emit(event: PlaybackEvent): void {
     for (const listener of [...this.listeners]) listener(event);
+  }
+
+  /** Runs the scene's code to `until`, but not past where the player lets it. */
+  private async run(until: Micros): Promise<void> {
+    await this.advance(Math.min(until, this.player.runsTo() ?? until));
   }
 
   /** Runs the runtime to scene time `until`, and waits until it has sent everything up to there. */
@@ -494,6 +613,10 @@ export class Playback {
       }
       case 'variables':
         this.filmChanges.push(...message.changes);
+        this.shownAhead.push(...message.changes);
+        break;
+      case 'shown':
+        this.shownAhead.push(...message.changes);
         break;
       case 'watch':
         this.options.stage.watch(message.watches);
@@ -675,8 +798,14 @@ export class Playback {
     // The scene before may have run past its end, by the lookahead: only what it did by then counts.
     if (action.transition !== null) this.filmAtStart = this.filmAt(this.player.endedAt());
     this.filmChanges = [];
+    this.shownAhead = [];
+    this.shownStale = true;
+    this.shownValues.clear();
+    for (const [id, value] of Object.entries(this.filmAtStart))
+      this.shownValues.set(id as NodeId, value);
     this.scene = action.scene;
     this.sceneStart = this.film;
+    this.fadingIn = fadeInOf(action);
     this.started = [];
     this.allowMoves();
     if (!this.schedule(action.commands)) {
@@ -690,6 +819,7 @@ export class Playback {
       scene: action.setup,
       entry: action.entry,
       seed: action.seed,
+      chance: action.chance,
       disabled: this.options.disabled ?? [],
       scenes: action.scenes,
       sounds: soundLengths(production, this.options.shelf),

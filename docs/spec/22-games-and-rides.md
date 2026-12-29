@@ -65,8 +65,8 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **It isn't in what the automatic check looks at,** as it isn't part of the story's picture.
 - **It stays on the device,** and is never compared with another player's (section 8).
 - **Only numbers, words, and yes or no can be shown.** The program check refuses a list or an object.
-- **How a change reaches the page (S2):** a new message from the worker, `shown`, gives each changed variable's id, its value and the scene time it changed. The worker runs about 0.1 s ahead, so the page holds each one until its clock gets there. Otherwise the score would change before the coin is picked up. Only the last value in each step is sent, so a loop that counts to 1,000 at one moment sends one message.
-- **A shown variable's start value is worked out as the scene starts,** in every kind of run. Today that happens when something first reads it, so without this rule, ticking "show on the screen" could change the film (S2).
+- **How a change reaches the page (S2, built; [spec 18](18-runtime.md) section 3.4):** a new message from the worker, `shown`, gives each changed scene variable's id, its value and the scene time it changed. The film's variables already have theirs, `variables`. The worker runs about 0.1 s ahead, so the page holds each one until its clock gets there. Otherwise the score would change before the coin is picked up. Only the last value in each step is sent, so a loop that counts to 1,000 at one moment sends one message.
+- **A shown variable's start value is worked out as the scene starts,** in every kind of run. Today that happens when something first reads it, so without this rule, ticking "show on the screen" could change the film (S2). Ticking it leaves a frame's "Checked" alone, unless the start value is worked out, which only an imported or hand-made film can have: that can still change the film (S6).
 
 **In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, which holds the words the viewer sees, and is left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
 
@@ -301,6 +301,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
 - **The scene's clock stops while a question is open,** with its speech, music and timers. Otherwise, after 20 seconds of thinking, the film would rush through 20 seconds at once. So a question has a pair of messages of its own, and can't use the way a program asks the stage for something: the worker sends everything up to that moment, the page plays up to it, and then all of it stops until the answer (S2).
+- **A question asked while its scene is still fading in** ends the fade: the viewer sees the whole scene, not black or the scene before, and the fade doesn't start again after the answer (S1, 29 Dec 2026).
 - **Two questions at one moment** come one after the other, in the runtime's usual order (S2).
 - **Its words are the learner's.** The question, and the choices in 7.1, are words the viewer reads, so the Prompter may use only the script's words or the learner's own (spec 04, section 6.5).
 
@@ -321,7 +322,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - **It can be saved with a player's progress,** as its place in the list, which typed words never are (section 3).
 - **The menus offer the choices themselves.** Where an answer is compared with words, and its choices are fixed, Blocks and Tiles offer those choices, so a typing slip can't make an "if" that's never true (S7). The program check doesn't refuse other words: it runs at every edit, so it could lock a film while its choices are being changed. The Prompter's own check of a plan does refuse them.
 
-**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words. It can't see a list worked out while the film plays. There, the film stops with a message if the list is empty or has an empty choice, and a repeated choice is shown once (S2).
+**In the catalogue (spec 02):** a function of `Thing`, as the four are: `getChoiceFromUser(message: Text, choices: Text[])`, which gives `Text`. The program check refuses an empty choice and two that are the same, when the choices are fixed words. It can't see a list worked out while the film plays. There, a repeated choice is shown once (S2), and one choice alone will do. The film stops with a message if the list is empty, or has an empty choice, one that's too long or more than six. `choicesToShow` says which.
 
 **The block's words (D):** "ask to choose: {message} from {choices}".
 
@@ -343,7 +344,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compares words exactly. Alice has a comparison that forgives capitals, but an imported world's becomes "is equal to", and the import's report says so.
 
 - **A seventh comparison,** beside "=", for words on both sides. It gives true or false, so "not" gives its opposite.
-- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do."
+- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do." **This help isn't shown yet** (28 Dec 2026): neither editor has a place for help on a comparison.
 - **It ignores** capitals, and spaces at either end. Capitals are compared in the same way on every device, whatever its language: Turkish, for one, has its own small i (S2).
 - **It treats as the same** a curly and a straight apostrophe, and one space or several, the non-breaking space included. A tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong.
 - **"é" is always the same "é".** It can be stored in two ways that look alike but don't compare as equal, so both sides are put into one form first (Unicode's NFC). S2 tried it: "café" typed both ways matches, and "cafe" still doesn't.

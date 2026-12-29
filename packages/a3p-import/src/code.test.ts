@@ -995,15 +995,13 @@ describe('random numbers (spec 19, 5.3)', () => {
     });
     return [n('LocalDeclarationStatement', { local, initializer: value, isEnabled: true })];
   };
-  const random = (a: unknown, b: unknown) => ({
-    kind: 'functionCall',
-    target: { kind: 'this' },
-    callee: { kind: 'story', name: 'getRandomWholeNumber' },
-    args: { a, b },
+  const random = (from: unknown, to: unknown, gives = 'WholeNumber') => ({
+    ...{ kind: 'randomNumber', gives },
+    ...{ from, to },
   });
   const number = (value: number) => ({ kind: 'wholeNumber', value });
 
-  it('are the scene’s, with both ends in, whatever Alice’s had', () => {
+  it('have both ends in, whatever Alice’s had', () => {
     const { built, body } = build([
       ...using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))),
       ...using(pick('nextIntegerFromAToBExclusive', whole(1), whole(6))),
@@ -1023,25 +1021,35 @@ describe('random numbers (spec 19, 5.3)', () => {
     expect(valid(built)).toEqual([]);
   });
 
-  it('in an object’s own procedure are reported, as only the scene has the block', () => {
+  it('work in an object’s own procedure, as they’re on no object', () => {
     const own = userType('Seagull', javaType('SFlyer'), {
       methods: [method('hop', using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))))],
     });
     const alice = world([camera, field('seagull', own)], [], [method('myFirstMethod', [])]);
     const built = buildProgram(alice, importSetUp(alice));
-    expect(built.program.types[1]!.methods[0]!.body.map((s) => s.kind)).toEqual(['comment']);
-    expect(built.gaps).toContainEqual(
-      expect.objectContaining({ what: 'a random number', where: 'Seagull.hop' }),
-    );
+    expect(built.program.types[1]!.methods[0]!.body).toMatchObject([
+      { kind: 'local', value: random(number(1), number(6)) },
+    ]);
+    expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
 
-  it('that aren’t whole are reported', () => {
-    const { built, body } = build(using(pick('nextDoubleInRange', num(0), num(1))));
+  it('can have decimals', () => {
+    const { built, body } = build(
+      using(pick('nextDoubleInRange', num(0), num(1)), 'java.lang.Double'),
+    );
+    const end = (value: number) => ({ kind: 'number', value });
+    expect(body).toMatchObject([{ kind: 'local', value: random(end(0), end(1), 'Number') }]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('that StoryStage has nothing like are reported', () => {
+    const { built, body } = build(using(pick('nextGaussian'), 'java.lang.Double'));
     expect(body.map((s) => s.kind)).toEqual(['comment']);
     expect(built.gaps[0]).toMatchObject({
       what: 'a random number',
-      why: 'StoryStage’s random numbers are whole numbers only.',
+      why: 'StoryStage has no random number like it.',
     });
   });
 });

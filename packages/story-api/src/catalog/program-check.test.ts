@@ -467,6 +467,62 @@ describe('statements', () => {
     expect(check([same(text('yes'), bool(true))])).toHaveLength(1);
   });
 
+  it('gives chance the type of what it chooses from (spec 22, 7.3)', () => {
+    const number = (gives: 'WholeNumber' | 'Number', from: Expression, to: Expression) =>
+      ({ id: id(), kind: 'randomNumber', gives, from, to }) as const;
+    const item = (list: Expression) => ({ id: id(), kind: 'randomItem', list }) as const;
+    const words = (...items: Expression[]): Expression => ({
+      ...{ id: id(), kind: 'arrayOf' },
+      of: story('Text'),
+      items,
+    });
+    const local = (type: string, value: Expression): Statement => ({
+      ...{ id: id(), kind: 'local', name: 'x' },
+      ...{ type: story(type), value },
+    });
+    const dice = () => number('WholeNumber', whole(1), whole(6));
+    expect(check([local('WholeNumber', dice())])).toEqual([]);
+    expect(check([local('Number', dice())])).toEqual([]);
+    expect(check([local('Number', number('Number', num(0.5), whole(2)))])).toEqual([]);
+    // One with decimals isn't whole, and nor can a whole one's ends have any.
+    expect(check([local('WholeNumber', number('Number', whole(1), whole(6)))])).toHaveLength(1);
+    expect(check([local('Number', number('WholeNumber', num(0.5), whole(6)))])).toHaveLength(1);
+    expect(check([local('Text', item(words(text('Boo!'), text('Hello'))))])).toEqual([]);
+    expect(check([local('Number', item(words(text('Boo!'))))])).toHaveLength(1);
+    expect(check([local('Text', item(text('Boo!')))])).toEqual([
+      'That doesn’t fit here. Choose something else.',
+    ]);
+    expect(check([local('Text', item(words()))])).toEqual([
+      'This list is empty, so there’s nothing to choose from. Add something to it.',
+    ]);
+  });
+
+  it('refuses a question’s choices that nobody could choose between (spec 22, 7.1)', () => {
+    const ask = (choices: Expression): Statement => ({
+      ...{ id: id(), kind: 'local', name: 'x', type: story('Text') },
+      value: {
+        ...{ id: id(), kind: 'functionCall', target: cat(), details: {} },
+        callee: { kind: 'story', name: 'getChoiceFromUser' },
+        args: { message: text('Which door?'), choices },
+      },
+    });
+    const list = (...items: Expression[]): Expression => ({
+      ...{ id: id(), kind: 'arrayOf', of: story('Text') },
+      items,
+    });
+    expect(check([ask(list(text('The left door'), text('The right door')))])).toEqual([]);
+    // One being put in, with none of its choices written yet.
+    expect(check([ask({ id: id(), kind: 'none' })])).toEqual([]);
+    expect(check([ask(list({ id: id(), kind: 'none' }, { id: id(), kind: 'none' }))])).toEqual([]);
+    expect(check([ask(list(text('The left door')))])).toEqual([
+      'A question needs at least two choices. Add another one first.',
+    ]);
+    expect(check([ask(list(text('Left'), text('left')))])).toEqual([
+      'Two of the choices read the same. Capitals don’t count. Change one of them.',
+    ]);
+    expect(check([ask(text('Left'))])).toHaveLength(1);
+  });
+
   it('gives a whole number from whole sums, but a number from dividing', () => {
     const sum = (op: 'add' | 'divide'): Statement => ({
       id: id(),

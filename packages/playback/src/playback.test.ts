@@ -904,6 +904,64 @@ describe('a question to the viewer', () => {
     expect(sent.filter((m) => m.type === 'event')).toHaveLength(1);
   });
 
+  describe('at the first moment of a scene that fades in', () => {
+    /** Scene 1 goes on to scene 2 by `kind`, over a second, and scene 2 asks at once. */
+    async function quiz(kind: 'fadeToBlack' | 'crossfade') {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i === 1
+          ? {
+              ...t,
+              methods: [{ ...t.methods[0]!, body: [say(ask('Which?')), say('after')] }],
+            }
+          : t,
+      );
+      const runningOrder = base.manifest.runningOrder.map((e, i) =>
+        i === 0 ? { ...e, transition: { kind, duration: micros(1) } } : e,
+      );
+      const production = withFilmKind(
+        {
+          ...base,
+          program: { ...base.program, types },
+          manifest: { ...base.manifest, runningOrder },
+        },
+        'interactive',
+      );
+      return play(production, { viewer: true, seconds: 6 });
+    }
+
+    it('shows the scene, after a fade to black', async () => {
+      const { playback, stage } = await quiz('fadeToBlack');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.fade()).toBe(0);
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      for (const later of [0, 0.1, 0.4]) {
+        await playback.frame(micros(at / 1e6 + later));
+        expect(stage.fade()).toBe(0);
+      }
+    });
+
+    it('still fades out at its own end', async () => {
+      const { playback, stage, events } = await quiz('fadeToBlack');
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      let blackest = 0;
+      for (let later = 0; later < 10 && scenes(events).length < 3; later += 1 / 30) {
+        await playback.frame(micros(at / 1e6 + later));
+        if (scenes(events).length < 3) blackest = Math.max(blackest, stage.fade());
+      }
+      expect(scenes(events).at(-1)).toBe('s3 fadeToBlack');
+      expect(blackest).toBeGreaterThan(0.9);
+    });
+
+    it('shows the scene, not the one before, in a crossfade', async () => {
+      const { playback, stage } = await quiz('crossfade');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.calls.filter((c) => c.method === 'endCrossfade')).toHaveLength(1);
+    });
+  });
+
   it('is gone when the film is stopped', async () => {
     const { playback, events } = await play(film(), { viewer: true, seconds: 2 });
     await playback.stop();
@@ -965,9 +1023,7 @@ describe('a question to the viewer', () => {
     it('to a time after it, gets its empty answer; one at that time is asked', async () => {
       const production = withSceneOne([say(ask('First?')), say(ask('Second?'))]);
       const { playback, stage } = await watched(production);
-      expect(await fastForward(playback, 0, micros(0.95))).toMatchObject({ at: micros(0.95) });
-      expect(playback.question()).toBeNull();
-      await playback.frame(micros(1.1));
+      expect(await fastForward(playback, 0, micros(1))).toMatchObject({ at: micros(1) });
       expect(playback.question()?.message).toBe('Second?');
       expect(stage.time()).toBe(micros(1));
     });

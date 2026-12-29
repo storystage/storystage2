@@ -54,7 +54,7 @@ import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   playedProgram,
-  sceneAsks,
+  sceneVaries,
   type FrameId,
   type Production,
   type SceneId,
@@ -154,6 +154,7 @@ const NOT_YET: ScreeningState = {
   waiting: false,
   changed: false,
   question: null,
+  shown: [],
   error: null,
   captions: [],
 };
@@ -170,15 +171,25 @@ function measuredSounds(
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
   const waits = new Set(
-    timeline.scenes.filter((s) => s.waits || sceneAsks(p, s.scene)).map((s) => s.scene),
+    timeline.scenes.filter((s) => s.waits || sceneVaries(p, s.scene)).map((s) => s.scene),
   );
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths.get(scene) ?? 0,
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
-    // waits or asks has no length to fade by.
+    // waits, asks or goes by chance has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
+    // Without a scene that waits, the film plays as it was measured, so its blocks' sounds are known.
+    ...(waits.size > 0
+      ? {}
+      : {
+          blocks: (timeline.sounds ?? []).map((s) => ({
+            sound: s.sound,
+            start: s.start / 1_000_000,
+            end: (s.start + s.duration) / 1_000_000,
+          })),
+        }),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
       return clip ? files.bytes(clip) : (files.shelf?.(sound) ?? null);

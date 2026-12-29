@@ -18,10 +18,12 @@ import {
   type Statement,
   type StatementSlot,
   walk,
+  withChild,
 } from '@storystage/ast';
 import {
   canDrop,
   emptySlots,
+  fill,
   readyFor,
   type Place,
   type ValuePlace,
@@ -111,6 +113,8 @@ const BLOCK_WORDS = blockWords as Readonly<Record<string, string>>;
 export function slotWords(place: ValuePlace, node: Statement | Expression): string {
   // As Tiles names its question (spec 14, 2.3): a parameter's or detail's words, a variable's
   // own name for what it starts as, or else the slot's words ("how many times").
+  if (place.slot === 'items' && place.param !== undefined)
+    return fill(BLOCK_WORDS['slot.itemAt']!, { n: String(Number(place.param) + 1) });
   if (place.param !== undefined)
     return STORY[`param.${place.param}`] ?? STORY[`detail.${place.param}`] ?? place.param;
   if (node.kind === 'local') return node.name;
@@ -146,6 +150,7 @@ function replaced<T>(root: T, id: NodeId, by: Statement | Expression): T {
 function filled(node: Statement | Expression, slot: ValuePlace, value: Expression) {
   const holder = node as unknown as Record<string, unknown>;
   if (slot.param === undefined) return { ...node, [slot.slot]: value } as typeof node;
+  if (slot.slot === 'items') return withChild(node, 'items', Number(slot.param), value);
   const values = holder[slot.slot] as Record<string, Expression>;
   return { ...node, [slot.slot]: { ...values, [slot.param]: value } } as typeof node;
 }

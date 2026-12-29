@@ -1,4 +1,5 @@
 import type { BroughtModel } from '@storystage/a3p-import';
+import { nodeId } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
 import { exampleProduction, type Production } from '@storystage/production';
 import { render, screen, within } from '@testing-library/react';
@@ -276,6 +277,48 @@ describe('the report’s lists of what came in (decision 0095)', () => {
     );
     expect(screen.queryByText(/that came across/)).toBeNull();
     expect(screen.queryByText(/swapped/)).toBeNull();
+  });
+
+  it('offers a short wait for each loop that needs one, and has it again if one does (9.8)', async () => {
+    const gap = (loop: string | null, where: string) => ({
+      kind: 'block' as const,
+      what: 'a while loop',
+      where,
+      why: 'Put a short wait inside it.',
+      ...(loop ? { loop: nodeId(loop) } : {}),
+    });
+    const gaps = [gap('loopone', 'Scene.dance'), gap('looptwo', 'Cat.chase'), gap(null, 'Scene')];
+    const report = { gaps, counts: { ...counts, block: 3 }, swaps: [] };
+    const fine = new Set<string>();
+    const add = vi.fn((loop: string) => void fine.add(loop));
+    const page = () => (
+      <AliceReport
+        title="Moon walk"
+        filmKind="linear"
+        report={report}
+        waits={{ needed: (loop) => !fine.has(loop), add }}
+        onClose={() => {}}
+      />
+    );
+    const { rerender } = render(page());
+    const buttons = () => screen.queryAllByRole('button', { name: 'Add a short wait' });
+    // A screen reader can tell them apart by the loop's own line.
+    const lines = buttons().map(
+      (b) => document.getElementById(b.getAttribute('aria-describedby')!)!.textContent,
+    );
+    expect(lines).toEqual(['a while loop Scene.dance', 'a while loop Cat.chase']);
+    await userEvent.click(buttons()[1]!);
+    expect(add).toHaveBeenCalledExactlyOnceWith('looptwo');
+    rerender(page());
+    expect(buttons()).toHaveLength(1);
+    const said = screen.getByText(/^StoryStage added a wait of 0.1 seconds/);
+    expect(document.activeElement).toBe(said);
+    expect(said.closest('li')!.textContent).toContain('Cat.chase');
+    // Undone: the loop would stop the film again.
+    fine.clear();
+    rerender(page());
+    expect(buttons()).toHaveLength(2);
+    expect(screen.queryByText(/^StoryStage added/)).toBeNull();
   });
 
   it('names every model swapped for StoryStage’s own, the same ones together (0095, point 3)', () => {

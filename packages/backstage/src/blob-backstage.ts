@@ -1,14 +1,17 @@
 /**
  * Backstages whose files aren't in a folder the app can fetch from: a film's packed models
  * (decision 0049) and the class Backstage on this device (decision 0066). Each is a `Backstage`,
- * as `backstageFrom` makes for the shipped one, giving the stage `blob:` URLs for its model files
- * thumbnails and sketches. `combineBackstages(shipped, film, classBackstage)` puts them together, shipped
+ * as `backstageFrom` makes for the shipped one, giving the stage its model files as bytes, and
+ * `blob:` URLs for its thumbnails and sketches. A model has no URL, because the app's security
+ * policy lets a picture be shown from a `blob:` one but nothing be read from it (`connect-src`,
+ * spec 15): in the released 0.1.3 every such model was refused, and the owner kept the rule
+ * (28 Dec 2026). `combineBackstages(shipped, film, classBackstage)` puts them together, shipped
  * first, for the one model source each App passes to every stage (S2, S3, S5). The film comes
  * before the class: an id is never reused, so the two copies are the same model, and the film's
  * is in memory already, so a film opened on another device reads nothing from the class.
  *
- * - **A film's models** are in memory already (the open production's `files.models`), so their
- *   URLs are made on first use, synchronously, and kept.
+ * - **A film's models** are in memory already (the open production's `files.models`), so they're
+ *   given as they are, and their pictures' URLs are made on first use, synchronously, and kept.
  * - **The class Backstage's** files are in the host's store, read asynchronously, and could be
  *   gigabytes in all. So its records are listed at once, but a model's files are read only when
  *   `prepare` is asked for its id: the stage's mount prepares the ids a film uses before it loads
@@ -43,8 +46,6 @@ export interface DisposableBackstage {
 }
 
 const MIME: Readonly<Record<string, string>> = {
-  glb: 'model/gltf-binary',
-  vrm: 'model/gltf-binary',
   webp: 'image/webp',
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -87,9 +88,9 @@ function overBytes(
     item: (id) => byId.get(id),
     find(id): BackstageModel | null {
       const i = byId.get(id);
-      const url = i ? urlOf(i, i.files.model) : null;
-      if (!i || !url) return null;
-      return { url, joints: i.joints, ...(i.vrm ? { vrm: i.vrm } : {}) };
+      const bytes = i && !disposed ? bytesOf(i, i.files.model) : undefined;
+      if (!i || !bytes) return null;
+      return { url: '', bytes, joints: i.joints, ...(i.vrm ? { vrm: i.vrm } : {}) };
     },
     thumbnail(id) {
       const i = byId.get(id);
@@ -185,7 +186,7 @@ export interface ClassModelStore {
 export interface ClassBackstageView extends DisposableBackstage {
   /**
    * Reads these models' files (model, thumbnail and sketches), so `find`, `thumbnail` and
-   * `sketch` give their URLs. A sketch it can't read stays null; the model is still found.
+   * `sketch` give them. A sketch it can't read stays null; the model is still found.
    * Asked for a class id it doesn't know, it lists the store again first, so a model imported
    * since the view was made is found. Ids still not there, and files it can't read, are left out:
    * those models stay not found.
@@ -224,8 +225,9 @@ export async function openClassBackstage(
     return [...now.values()];
   };
   const items = await stored();
-  // Files read and not yet made into a URL. Once a URL is made, the Blob holds the only copy, so
-  // the bytes are let go: each prepared model is held once, not twice (S2's review).
+  // Files read: a model's, kept for every stage that asks, and a picture's until it's made into a
+  // URL. The Blob then holds the only copy, so the bytes are let go: each file is held once, not
+  // twice (S2's review).
   const read = new Map<string, Uint8Array>();
   // Files read or being read, so two `prepare`s at once (a `load` and a `preload`) read once.
   const reading = new Map<string, Promise<void>>();
@@ -235,7 +237,7 @@ export async function openClassBackstage(
     (item, path) => {
       const key = `${item.id}\n${path}`;
       const bytes = read.get(key);
-      read.delete(key);
+      if (path !== item.files.model) read.delete(key);
       return bytes;
     },
     urls,
