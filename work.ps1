@@ -1,8 +1,6 @@
 ﻿  $ErrorActionPreference = 'Stop'
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
   Add-Type -Namespace Win -Name Message -MemberDefinition '
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr w, string text);
     [DllImport("user32.dll")]
     public static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);'
   $A = [Windows.Automation.AutomationElement]
@@ -32,16 +30,19 @@
       Windows-Of-Mine | ForEach-Object { $_.FindFirst($all, $is) } | Select-Object -First 1
     }
   }
-  function Press($part) {
-    [void][Win.Message]::PostMessageW([IntPtr]$part.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+  function Tell($part, $message, $w = 0, $l = 0) {
+    [void][Win.Message]::PostMessageW([IntPtr]$part.Current.NativeWindowHandle, $message, [IntPtr]$w, [IntPtr]$l)
   }
+  function Press($part) { Tell $part 0xF5 } # BM_CLICK
   if (-not $env:SAVE_AS) {
     Press (Part '2' 'Button')
     exit
   }
   $name = Part '1001' 'Edit'
   [Console]::Out.WriteLine("suggested: " + $name.Current.Name)
-  [void][Win.Message]::SendMessageW([IntPtr]$name.Current.NativeWindowHandle, 0xC, [IntPtr]::Zero, $env:SAVE_AS)
+  # Typed a letter at a time over what's there: the window doesn't notice a name that's only set.
+  Tell $name 0xB1 0 (-1) # EM_SETSEL
+  foreach ($letter in $env:SAVE_AS.ToCharArray()) { Tell $name 0x102 ([int]$letter) } # WM_CHAR
   Press (Part '1' 'Button')
   if ($env:REPLACE) {
     $yes = Until-There 'question about replacing' {
