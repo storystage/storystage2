@@ -84,6 +84,15 @@ describe('the page, as a film plays', () => {
     expect(keys()).toHaveLength(4);
   });
 
+  it('lets a key go once, and only one that is down', async () => {
+    const { send, heard } = await onPage([]);
+    send('keyup', { key: 'a' });
+    expect(heard).toEqual([]);
+    // The page may say it twice: an on-screen key that a keyboard works does (S1).
+    for (const type of ['keydown', 'keyup', 'keyup']) send(type, { key: 'a' });
+    expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
+  });
+
   const none: readonly (readonly [string, readonly Watch[]])[] = [
     ['with nothing watched', []],
     ['with other things watched', [{ kind: 'proximity', a: [cat], b: [dog], distance: 1 }]],

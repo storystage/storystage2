@@ -138,9 +138,8 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
   );
   canvas.addEventListener('keyup', (e) => {
     const name = keyName(e.key);
-    if (!name) return;
-    keys.delete(name);
-    stage.keyRelease(name);
+    // The page may say so twice.
+    if (name && keys.delete(name)) stage.keyRelease(name);
   });
 }
 
