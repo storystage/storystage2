@@ -31,7 +31,7 @@ import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
@@ -1501,10 +1501,11 @@ describe('ScreeningTab', () => {
     const button = () => screen.queryByRole('button', { name: 'Move things' });
     const badges = () => document.querySelectorAll('.mv-badge').length;
     /** The film playing, with the two to move on its stage. */
-    async function playing() {
+    async function playing(before?: (user: UserEvent) => Promise<unknown>) {
       const user = userEvent.setup();
       const shown = harness({ production: withMoving() });
       const play = await screen.findByRole('button', { name: 'Play' });
+      await before?.(user);
       expect(button()).toBeNull();
       // Its space is there before a run.
       expect(document.querySelector('.sr-player .sr-below')).toBeTruthy();
@@ -1542,6 +1543,30 @@ describe('ScreeningTab', () => {
       await user.click(screen.getByRole('button', { name: 'Play' }));
       await screen.findByRole('button', { name: 'Pause' });
       expect(button()!.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    // S1's find, 29 Dec 2026: only a run from the start counted as one.
+    it.each([
+      [
+        'a click along the bar',
+        async () => {
+          const bar = screen.getByRole('slider', { name: /film/i });
+          bar.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+          fireEvent.click(bar, { clientX: 20 });
+          await waitFor(() => expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0));
+        },
+      ],
+      [
+        'choosing a later frame',
+        async (user: UserEvent) =>
+          user.click(await screen.findByRole('button', { name: 'Next frame' })),
+      ],
+    ])('is there when the first Play is from part-way in, after %s', async (_, before) => {
+      await playing(before);
+      const bar = screen.getByRole('slider', { name: /film/i });
+      expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+      expect(button()).toBeTruthy();
+      expect(badges()).toBeGreaterThan(0);
     });
 
     it('is closed again when the film is played from its start', async () => {

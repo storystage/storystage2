@@ -420,8 +420,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
     playing: state.playing,
   });
 
-  // Moving things as the film plays (spec 23): a new strip for each run, from Play at the start or
-  // after the end. A jump along the bar is still the same run.
+  // Moving things as the film plays (spec 23): a new strip for each run: the first Play, and any
+  // from the start or after the end. A jump along the bar is still the same run.
   const moves = useMemo(
     () => playable.scenes.some((s) => viewerActs(playable.program, playable, s.id).moves),
     [playable],
@@ -800,7 +800,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
                   ? frameStart(production, timeline, frame)
                   : null;
               setChosen(null);
-              if (from === null ? ended || state.time === 0 : from === 0) setRun((n) => n + 1);
+              // The first Play is a run wherever it starts: a click along the bar can come first.
+              if (run === 0 || (from === null ? ended || state.time === 0 : from === 0))
+                setRun((n) => n + 1);
               screenSignals.played();
               void player?.play(from ?? undefined);
             }
