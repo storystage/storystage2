@@ -11,7 +11,7 @@ import {
   type SceneId,
   type Storyboard,
 } from '@storystage/production';
-import { isViewerEvent } from '@storystage/story-api';
+import { isViewerEvent, isViewerQuestion, sameWords } from '@storystage/story-api';
 import { ARC_TEMPLATES } from '../storyboard/arc.ts';
 import { setArc } from '../storyboard/edits.ts';
 
@@ -106,18 +106,91 @@ export const viewerChoosesScene = (p: Production): boolean =>
 /** What running some code can do to its scene: go on, come back early, or never get past. */
 type Flow = 'through' | 'returns' | 'stops';
 
+/** What a value is in a linear film, where every answer is empty; `undefined` if it can't be told. */
+function unanswered(e: Expression): boolean | number | string | undefined {
+  switch (e.kind) {
+    case 'text':
+    case 'number':
+    case 'wholeNumber':
+    case 'boolean':
+      return e.value;
+    case 'functionCall': {
+      if (e.callee.kind !== 'story' || !isViewerQuestion(e.callee.name)) return undefined;
+      const { name } = e.callee;
+      if (name === 'getBooleanFromUser') return false;
+      return name === 'getDoubleFromUser' || name === 'getIntegerFromUser' ? 0 : '';
+    }
+    case 'not': {
+      const value = unanswered(e.value);
+      return typeof value === 'boolean' ? !value : undefined;
+    }
+    case 'compare': {
+      const [left, right] = [unanswered(e.left), unanswered(e.right)];
+      if (left === undefined || right === undefined) return undefined;
+      if (e.op === 'equal') return left === right;
+      if (e.op === 'notEqual') return left !== right;
+      if (e.op === 'sameWord')
+        return typeof left === 'string' && typeof right === 'string'
+          ? sameWords(left, right)
+          : undefined;
+      if (typeof left !== 'number' || typeof right !== 'number') return undefined;
+      if (e.op === 'less') return left < right;
+      if (e.op === 'lessOrEqual') return left <= right;
+      return e.op === 'greater' ? left > right : left >= right;
+    }
+    default:
+      return undefined;
+  }
+}
+
+const asks = (node: Statement | Expression): boolean =>
+  (node.kind === 'functionCall' &&
+    node.callee.kind === 'story' &&
+    isViewerQuestion(node.callee.name)) ||
+  childrenOf(node).some((c) => asks(c.node as Statement | Expression));
+
+/** The film with only the blocks its empty answers lead to, where an "if" asks its viewer. */
+function withNoAnswers(p: Production): Production {
+  const list = (body: readonly Statement[]): Statement[] => body.map(one);
+  const one = (s: Statement): Statement => {
+    if (s.kind === 'if') {
+      const way = asks(s.condition) ? unanswered(s.condition) : undefined;
+      if (typeof way !== 'boolean') return { ...s, then: list(s.then), else: list(s.else) };
+      const { id, enabled } = s;
+      const body = list(way ? s.then : s.else);
+      return { id, kind: 'doInOrder', body, ...(enabled === undefined ? {} : { enabled }) };
+    }
+    return 'body' in s ? { ...s, body: list(s.body) } : s;
+  };
+  const types = p.program.types.map((t) => ({
+    ...t,
+    methods: t.methods.map((m) => ({ ...m, body: list(m.body) })),
+    listeners: t.listeners.map((l) => ({ ...l, body: list(l.body) })),
+  }));
+  return { ...p, program: { ...p.program, types } };
+}
+
 /**
  * The scenes that a linear film may never play and an interactive one can, in running order.
  * The running order goes on from a scene unless its own script always jumps elsewhere, or loops
  * for ever. A jump or a fade in a timer or a collision counts too, unless the scene was waiting
  * for the viewer and now ends first (S2: a 20 s timer in a scene that no longer waits).
  *
- * Where it can't be sure, as with an "if", it takes it that the scene can be reached, so the
- * warning isn't raised for nothing.
+ * An "if" that asks the viewer always goes the way of the empty answer (27.6). Where it can't be
+ * sure, as with any other "if", it takes it that the scene can be reached, so the warning isn't
+ * raised for nothing.
  */
 export function viewerOnlyScenes(p: Production): SceneId[] {
   const order = p.manifest.runningOrder.map((r) => r.scene);
   if (order.length === 0) return [];
+  const watched = reached(withNoAnswers(p), false);
+  const played = reached(p, true);
+  return order.filter((s) => played.has(s) && !watched.has(s));
+}
+
+/** The scenes a film can come to, from its first, with its viewer's events or without them. */
+function reached(p: Production, viewer: boolean): Set<string> {
+  const order = p.manifest.runningOrder.map((r) => r.scene);
   const methods = methodsOf(p);
   const exits = (body: readonly Statement[]) => exitsOf(p, body, flowOf);
 
@@ -170,7 +243,7 @@ export function viewerOnlyScenes(p: Production): SceneId[] {
     return 'through';
   };
 
-  const ways = (scene: SceneId, viewer: boolean): string[] => {
+  const ways = (scene: SceneId): string[] => {
     const script = p.scenes.find((s) => s.id === scene)?.method;
     const type = p.program.types.find((t) => t.methods.some((m) => m.id === script));
     const entry = script === undefined ? undefined : methods.get(script);
@@ -187,15 +260,10 @@ export function viewerOnlyScenes(p: Production): SceneId[] {
     const goesOn = !(stuck || (viewer && waited)) || out.some((o) => o.fades);
     return [...out.flatMap((o) => [...o.jumps]), ...(goesOn && next ? [next] : [])];
   };
-  const reached = (viewer: boolean) => {
-    const found = new Set<string>([order[0]!]);
-    // A Set visits what's added while it's being gone through.
-    for (const scene of found) for (const to of ways(scene as SceneId, viewer)) found.add(to);
-    return found;
-  };
-  const watched = reached(false);
-  const played = reached(true);
-  return order.filter((s) => played.has(s) && !watched.has(s));
+  const found = new Set<string>([order[0]!]);
+  // A Set visits what's added while it's being gone through.
+  for (const scene of found) for (const to of ways(scene as SceneId)) found.add(to);
+  return found;
 }
 
 function returnsSomewhere(body: readonly Statement[]): boolean {

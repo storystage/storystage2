@@ -8,6 +8,7 @@ export * from './build.ts';
 export * from './cascade.ts';
 export * from './character.ts';
 export * from './drop.ts';
+export * from './film-variables.ts';
 export * from './labels.ts';
 export * from './lists.ts';
 export * from './never-runs.ts';

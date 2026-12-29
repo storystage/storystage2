@@ -13,7 +13,7 @@
  */
 import type { Statement } from '@storystage/ast';
 import { PLAN_LIMITS, type PlanStepKind } from '@storystage/production';
-import { EVENTS } from '@storystage/story-api';
+import { OFFERED_EVENTS } from '@storystage/story-api';
 import { VARIABLE_TYPES } from './names.ts';
 import { STRICT_TOOLS, TOOL_NAMES, type ToolName } from './tool-names.ts';
 
@@ -75,9 +75,7 @@ export const PLAN_STEPS = { plain: 12, deciding: 16 } as const;
 export type OfferedStepKind = (typeof OFFERED_STEP_KINDS)[number];
 
 /** The Story API's events a listener can wait for. Every scene already starts its own. */
-export const LISTENER_EVENTS: readonly string[] = EVENTS.map((e) => e.name).filter(
-  (name) => name !== 'sceneStart',
-);
+export const LISTENER_EVENTS: readonly string[] = OFFERED_EVENTS.map((e) => e.name);
 
 // ---- Building blocks -------------------------------------------------------------------------
 

@@ -477,24 +477,24 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 }
 
 /**
- * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
- * (spec 02, `isBuilt`), so the Prompter doesn't build it either. The questions to the viewer
- * (get…FromUser, decision 0100) are unbuilt until WP27.6, and `goAlong` until WP27.3 (spec 24).
+ * Why a block isn't offered, or null (section 3.1): one nothing runs yet, such as `goAlong` (spec
+ * 02, `isBuilt`), or a question to the viewer, which films can ask but the Prompter can't plan until
+ * section 6.13's part of it is built.
  */
 export function unbuilt(entry: ApiEntry): string | null {
-  if (isBuilt(entry)) return null;
-  return entry.runs === 'needs:ask'
-    ? 'StoryStage can’t ask the viewer a question during a film yet, so that block isn’t offered. Ask the learner now, or, in an interactive film, use a click or a key.'
+  if (isViewerQuestion(entry.name))
+    return 'You can’t build a question to the viewer yet, so that block isn’t offered to you. In an interactive film the learner can add one themselves, from “ask the audience” under Questions, or you can use a click or a key.';
+  return isBuilt(entry)
+    ? null
     : `StoryStage can’t run ${entry.name} yet, so that block isn’t offered.`;
 }
 
 /**
- * Why a block isn't offered in this film, or null: nothing runs it yet, or it asks the viewer
- * something and the film is linear, with nobody to answer (decision 0097).
+ * Why a block isn't offered in this film, or null: it asks the viewer something and the film is
+ * linear, with nobody to answer (decision 0097), or it isn't offered in any (`unbuilt`).
  */
 export const notOffered = (entry: ApiEntry, interactive: boolean): string | null =>
-  unbuilt(entry) ??
-  (!interactive && entry.kind === 'function' && isViewerQuestion(entry.name) ? LINEAR_FILM : null);
+  !interactive && isViewerQuestion(entry.name) ? LINEAR_FILM : unbuilt(entry);
 
 /** The problem with a step that calls one of the learner's procedures (section 6.9). */
 function ownProblem(

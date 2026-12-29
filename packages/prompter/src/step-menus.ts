@@ -101,6 +101,7 @@ export function stepQuestions(actor: string, stage: Stage, interactive: boolean)
   const cls = splitJoint(actor) ? 'Joint' : classOn(stage, actor);
   if (!cls || !canAct(cls)) return own;
   const asked = entriesOf(cls).flatMap((entry) => {
+    // Only what the plan check takes: no question to the viewer yet.
     if (entry.kind !== 'function' || notOffered(entry, interactive) !== null) return [];
     const answer = answerType((entry as FunctionEntry).returns);
     return answer === null

@@ -386,9 +386,9 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
     ).toMatchObject({ error: 'not_in_plan' });
   });
 
-  it('refuses a question to the viewer, which nothing runs yet (section 3.1, decision 0100)', () => {
+  it('refuses a question to the viewer, which it can’t plan yet (section 3.1, decision 0100)', () => {
     const { runner, run, now, original } = setUp();
-    const why = 'StoryStage can’t ask the viewer a question during a film yet';
+    const why = 'You can’t build a question to the viewer yet';
     // As a plan's step: refused before the plan is shown.
     const asked = run('propose_plan', {
       steps: [step({ action: 'getStringFromUser', details: [{ name: 'message', value: 'Hi?' }] })],

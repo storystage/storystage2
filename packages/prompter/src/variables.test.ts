@@ -597,6 +597,34 @@ describe('ticking the learner’s own', () => {
     expect(with_((c) => not(c, 'greater'))).toEqual([true, false, false]);
   });
 
+  it('builds a random number on no object, as the editors do, and reads an older film’s too', () => {
+    const plan = [secret, set('secret', { lowest: '1', highest: '9' })];
+    const t = built(plan);
+    const made = lastOf(t.scene().methods[0]!.body) as { value: Expression };
+    expect(made.value).toMatchObject({ kind: 'randomNumber', gives: 'WholeNumber' });
+    const with_ = (change: (r: RandomNumber) => Expression) => {
+      const scene = structuredClone(t.scene()) as ReturnType<typeof t.scene>;
+      const block = lastOf(scene.methods[0]!.body) as { value: Expression };
+      block.value = change(block.value as RandomNumber);
+      return ticks(scene, plan);
+    };
+    type RandomNumber = Extract<Expression, { kind: 'randomNumber' }>;
+    expect(with_((r) => r)).toEqual([true, true]);
+    // The learner's block takes its ends either way round.
+    expect(with_((r) => ({ ...r, from: r.to, to: r.from }))).toEqual([true, true]);
+    expect(with_((r) => ({ ...r, gives: 'Number' }))).toEqual([true, false]);
+    expect(with_((r) => ({ ...r, to: r.from }))).toEqual([true, false]);
+    const older = (r: RandomNumber): Expression => ({
+      id: r.id,
+      kind: 'functionCall',
+      target: { id: 'thisnode' as NodeId, kind: 'this' },
+      callee: { kind: 'story', name: 'getRandomWholeNumber' },
+      args: { a: r.from, b: r.to },
+      details: {},
+    });
+    expect(with_(older)).toEqual([true, true]);
+  });
+
   it('builds and reads "ignoring capitals", which has no opposite', () => {
     const plan = [reply, iff('{reply}', { is: 'sameWord', value: '{reply}' }), say('Higher!')];
     const t = built(plan);

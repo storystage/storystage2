@@ -1,8 +1,8 @@
 /**
- * Questions to the viewer in a linear film (spec 04, sections 2.6 and 6.13), as they'll be once
- * something plays them: here every block counts as built, whatever the catalogue says today.
+ * Questions to the viewer (spec 04, sections 3.1 and 6.13): films can ask them, and the Prompter
+ * can't plan one yet, in either kind of film. Each kind has its own reason.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   ProductionSession,
   exampleProduction,
@@ -13,11 +13,6 @@ import { checkProgram } from '@storystage/story-api/program-check';
 import type { PlanStep } from './plans.ts';
 import { PrompterRunner } from './runner.ts';
 import type { Json, JsonObject } from './transport.ts';
-
-vi.mock('@storystage/story-api', async (original) => ({
-  ...(await original<object>()),
-  isBuilt: () => true,
-}));
 
 const step = (s: Partial<PlanStep>): PlanStep => ({
   words: 'A step.',
@@ -87,8 +82,8 @@ function setUp(kind: 'interactive' | 'linear') {
   return { build, asked, problems: runner.checkSteps(steps, null).map((p) => p.message) };
 }
 
-describe('a question to the viewer, once it can be played', () => {
-  it('is never planned, offered or built in a linear film', () => {
+describe('a question to the viewer', () => {
+  it('is never planned, offered or built in a linear film, which has nobody to answer', () => {
     const { build, asked, problems } = setUp('linear');
     expect(problems).toEqual([expect.stringMatching(/^This film is linear/)]);
     expect(asked).not.toContain(ASK);
@@ -96,10 +91,11 @@ describe('a question to the viewer, once it can be played', () => {
     expect(build()).toMatchObject({ ok: false, error: 'not_allowed_here' });
   });
 
-  it('can be in an interactive one', () => {
+  it('is left to the learner to add in an interactive one', () => {
     const { build, asked, problems } = setUp('interactive');
-    expect(problems).toEqual([]);
-    expect(asked).toContain(ASK);
-    expect(build()).toMatchObject({ ok: true });
+    const why = /^You can’t build a question to the viewer yet/;
+    expect(problems).toEqual([expect.stringMatching(why)]);
+    expect(asked).not.toContain(ASK);
+    expect(build()).toMatchObject({ ok: false, message: expect.stringMatching(why) });
   });
 });

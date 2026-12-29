@@ -324,6 +324,44 @@ describe('ScreeningTab', () => {
     await waitFor(() => expect(shown.calls.some((c) => c.method === 'load')).toBe(true));
   });
 
+  it('asks the viewer under the picture, inside the player, and goes on when answered (spec 22 7)', async () => {
+    const base = withFilmKind(exampleProduction(), 'interactive');
+    const [first, ...types] = base.program.types;
+    const [method, ...methods] = first!.methods;
+    const speak = withSpeakLine().program.types[0]!.methods[0]!.body.at(-1)!;
+    if (speak.kind !== 'call') throw new Error('not a call');
+    const ask = {
+      ...speak,
+      callee: { kind: 'story' as const, name: 'say' },
+      args: {
+        text: {
+          id: nodeId('askingq'),
+          kind: 'functionCall' as const,
+          target: { id: nodeId('askingr'), kind: 'this' as const },
+          callee: { kind: 'story' as const, name: 'getStringFromUser' },
+          args: {
+            message: { id: nodeId('askingm'), kind: 'text' as const, value: 'Who goes there?' },
+          },
+          details: {},
+        },
+      },
+    };
+    const program = {
+      ...base.program,
+      types: [{ ...first!, methods: [{ ...method!, body: [ask] }, ...methods] }, ...types],
+    };
+    harness({ production: { ...base, program } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    const box = await screen.findByRole('group', { name: 'Question' }, { timeout: 5_000 });
+    expect(within(box).getByText('Who goes there?')).toBeTruthy();
+    // In the player, so it's there in full screen, and not over the picture.
+    expect(box.closest('.sr-player')).not.toBeNull();
+    expect(box.closest('.sr-picture')).toBeNull();
+    await userEvent.type(within(box).getByRole('textbox'), 'Only me{Enter}');
+    expect(screen.queryByRole('group', { name: 'Question' })).toBeNull();
+    expect(await screen.findByText(/Only me/, { selector: '.sr-caption' })).toBeTruthy();
+  });
+
   it('tells the App the place it is at', async () => {
     const { onPlaceChange } = harness();
     await screen.findByRole('button', { name: 'Play' });

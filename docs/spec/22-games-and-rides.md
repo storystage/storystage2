@@ -57,7 +57,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 - **It's a setting of a variable, not a block:** "show on the screen". It's off to start with. Scene variables and film variables both have it, in the dialog where the variable is made. So a quiz, a treasure hunt and a trail all show a score in the same way.
 - **What the viewer sees:** a few words and the value, in the top right corner, in the order the variables were made. The maker can't place it, so it never covers the captions or a scene's buttons.
-- **The words are the maker's.** A variable's name is one word, so the viewer would read "hasKey: yes". When the setting is on, the dialog shows a second box, "Words the viewer sees", already filled in from the name: "hasKey" becomes "Has key" (D). The Prompter may use only the script's words or the learner's own there, as in a question (section 7). With none given, it uses the words filled in from the name, as the dialog does, and the learner sees them in the plan and can change them there (S7). One function turns the name into words for both, beside `sceneVariableNameProblem` in `@storystage/story-api` (S6).
+- **The words are the maker's.** A variable's name is one word, so the viewer would read "hasKey: yes". When the setting is on, the dialog shows a second box, "Words the viewer sees", already filled in from the name: "hasKey" becomes "Has key" (D). The Prompter may use only the script's words or the learner's own there, as in a question (section 7). With none given, it uses the words filled in from the name, as the dialog does, and the learner sees them in the plan and can change them there (S7). One function turns the name into words for both, `viewerWords` in `@storystage/story-api/editing` (S6, built).
 - **A yes or no is shown in words:** "Has the key: yes". It reads the same by eye and by ear, and an empty box or a cross could look like a mistake (D).
 - **A film variable shows in every scene. A scene variable shows only in its own.**
 - **For a screen reader,** a change is read out politely, without interrupting. If a value changes often, as a clock does, only the latest is read, and not more than once every few seconds.
@@ -326,10 +326,18 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 
 **The block's words (D):** "ask to choose: {message} from {choices}".
 
-**On the screen (S5; nothing drawn or tried yet), for all five questions where it applies:**
+**On the screen (S5; the owner approved the drawings on 28 Dec 2026), for all five questions where it applies:**
 - **2 to 6 choices,** in two columns, of 40 characters each at most. With text at 150%, the box scrolls.
-- **Inside the picture's own box,** not a dialog over the page, which nobody would see in full screen.
+- **Inside the player, in the row under the picture,** not a dialog over the page, which nobody would see in full screen. The picture gets smaller to make room, and nothing covers it. On a phone held sideways, which only the Player can be on, the box is beside the picture (to build with the Player). It takes the place of any buttons that are there.
 - **A key already held doesn't answer.** Someone pressing Space to jump as the question opens would choose without reading it. So the focus starts on the question, and a key counts only once it has been let go and pressed again.
+
+**As built (28 Dec 2026; S5), the question box:** `QuestionBox` in `packages/ui`, one for every kind of question, in the Screening room and Rehearse now, and for the Player and a trail's question later. Give it the question's `id` as its key.
+- **The focus** starts on the question's words. Somebody typing elsewhere, as in Blocks beside Rehearse, isn't pulled away. When it closes, the focus goes back where it was.
+- **Typing** on the question goes into the answer, so nobody has to find the box first. Enter answers.
+- **An answer that won't do** is kept, with why under it (D): "Type your answer first.", "That isn’t a number. Type digits, like 2 or 0.5." or "That needs a whole number, like 3." A comma counts as a decimal point, except in thousands: "2,5" is 2.5 and "1,000" is 1000 (S2, 29 Dec 2026). Only digits, one sign and one decimal mark are taken, so "1e3" isn't a number (S1). An answer in words may be empty, as in Alice.
+- **There's no way past it** but an answer, or the player's own Pause and Stop.
+- **Where a question is made,** under the code: "Ask about the story, not the player. Don’t ask for a name, an age or anything private." (D). In a linear film it also says "Nobody can answer in a linear film, so each answer counts as no, 0 or empty.", with **Make this film interactive**.
+- **Still to come:** the limits on choices, said beside the block, with "ask to choose" itself.
 
 ### 7.2 "=, ignoring capitals" (S6's design; S2 runs it)
 

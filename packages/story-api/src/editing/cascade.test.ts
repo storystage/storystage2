@@ -210,8 +210,10 @@ describe('cascadeFor', () => {
     expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
       'cat is touching ???',
     );
-    // Nothing runs a question to the audience yet, so none is offered.
-    expect(JSON.stringify(choices)).not.toMatch(/FromUser/);
+    // "If ready? is yes" is asked where it's needed: anything can ask it (spec 22, section 7).
+    expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
+      'cat ask yes or no: ???',
+    );
   });
 
   it('offers variables in scope, and not those declared later', () => {
