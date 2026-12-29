@@ -61,11 +61,11 @@ export interface InterpreterOptions {
   readonly scenes?: readonly string[];
   /** Each sound's used length, in seconds, for `playAudio` (decision 0076). */
   readonly sounds?: Readonly<Record<string, number>>;
-  /** Called as each block (a call statement) starts, at the scene time it starts. */
   /** What the film's own variables hold as the scene begins, by id. */
   readonly variables?: Readonly<Record<string, FilmValue>>;
   /** One of the film's variables has been set, now. */
   readonly onVariable?: (variable: NodeId, value: FilmValue) => void;
+  /** Called as each block (a call statement) starts, at the scene time it starts. */
   readonly onBlock?: (node: NodeId, at: Micros) => void;
 }
 
