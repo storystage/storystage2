@@ -3,6 +3,7 @@ import {
   indexProgram,
   nodeId,
   validateProgram,
+  type FieldDecl,
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
@@ -58,6 +59,19 @@ describe('objectName (07-ux section 7.2)', () => {
     // Scene 2 has no owl yet, so the same character there gets the same name, and its voice.
     expect(objectName(withOwl, s2, 'Owl')).toBe('owl');
     expect(objectName(p, sceneId('nowhere'), 'Owl')).toBeNull();
+  });
+
+  it('numbers one that a film variable has, in every scene, whatever its capitals (S2)', () => {
+    const coins: FieldDecl = {
+      id: nodeId('coinsv'),
+      kind: 'field',
+      name: 'COINS',
+      type: { kind: 'story', name: 'WholeNumber' },
+      initial: { id: nodeId('coinsn'), kind: 'wholeNumber', value: 0 },
+    };
+    const film: Production = { ...p, program: { ...p.program, variables: [coins] } };
+    for (const scene of [s1, s2]) expect(objectName(film, scene, 'Coins')).toBe('coins2');
+    expect(objectName(p, s1, 'Coins')).toBe('coins');
   });
 });
 
