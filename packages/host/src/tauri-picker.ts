@@ -14,7 +14,9 @@ import {
   type FileErrorCode,
   type FilePicker,
   type FilmFile,
+  type FilmWriter,
 } from './files.ts';
+import { inTurn } from './in-turn.ts';
 import type { Invoke } from './speech.ts';
 
 export const PICKER_COMMANDS = {
@@ -28,14 +30,20 @@ export const PICKER_COMMANDS = {
   handBackStart: 'picker_hand_back_start',
   handBackRead: 'picker_hand_back_read',
   end: 'picker_end',
+  filmStart: 'picker_film_start',
+  filmWrite: 'picker_film_write',
+  filmFinish: 'picker_film_finish',
+  filmDiscard: 'picker_film_discard',
 } as const;
 
 /** A name: a copy's suggested name, or Collect's `folder/file`. */
 export const NAME_HEADER = 'x-storystage-name';
-/** The Collect a write belongs to. */
+/** The Collect, or the film being made, that a call belongs to. */
 export const SESSION_HEADER = 'x-storystage-session';
 /** An exported film's files, in the body's order: `mp4:1234,vtt:56,srt:78`. */
 export const FILES_HEADER = 'x-storystage-files';
+/** Where a piece of a film goes, in bytes from its start. */
+export const AT_HEADER = 'x-storystage-at';
 
 const EXTENSION = '.storystage';
 
@@ -57,6 +65,28 @@ function filmExtension(file: FilmFile): string | undefined {
   const extension = dot < 0 ? '' : file.file.slice(dot + 1).toLowerCase();
   return (FILM_EXTENSIONS as readonly string[]).includes(extension) ? extension : undefined;
 }
+
+/**
+ * A film's files one after another, and the list that says which is which. `invalid` unless each is
+ * one of `FILM_EXTENSIONS`, once.
+ */
+function joined(files: readonly FilmFile[]): { body: Uint8Array; list: string } {
+  const extensions = files.map(filmExtension);
+  if (extensions.includes(undefined) || new Set(extensions).size !== extensions.length)
+    throw new FileError('invalid');
+  const body = new Uint8Array(files.reduce((total, file) => total + file.bytes.length, 0));
+  let at = 0;
+  for (const file of files) {
+    body.set(file.bytes, at);
+    at += file.bytes.length;
+  }
+  return { body, list: files.map((file, i) => `${extensions[i]}:${file.bytes.length}`).join(',') };
+}
+
+const field = (value: unknown, name: string): unknown =>
+  typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)[name]
+    : undefined;
 
 /** Open's raw reply: the name's length in four bytes, big-endian, the name, then the file. */
 function splitOpened(reply: unknown): { name: string; bytes: Uint8Array } {
@@ -85,15 +115,65 @@ function isHandBack(
   );
 }
 
-/** `limit` stands in for `FILE_LIMIT` in tests only. */
-export function tauriPicker(invoke: Invoke, limit = FILE_LIMIT): FilePicker {
+/**
+ * `films` is whether the native layer can write a film as it's made (`readPickerKind`). `limit`
+ * stands in for `FILE_LIMIT` in tests only.
+ */
+export function tauriPicker(invoke: Invoke, films = false, limit = FILE_LIMIT): FilePicker {
   const call = (...args: Parameters<Invoke>) =>
     invoke(...args).catch((reason: unknown) => {
       throw asFileError(reason);
     });
   const end = (session: string) => call(PICKER_COMMANDS.end, { session }).catch(() => undefined);
 
+  /** The native side checks every call itself, and holds the file. */
+  const startFilm = async (name: string): Promise<FilmWriter> => {
+    const headers = { [NAME_HEADER]: encodeURIComponent(safeFileName(name)) };
+    // A command with headers has a body, though this one has nothing to say in it.
+    const started = await call(PICKER_COMMANDS.filmStart, new Uint8Array(1), { headers });
+    const session = field(started, 'session');
+    const free = field(started, 'free');
+    if (typeof session !== 'string') throw new FileError('internal');
+    const turn = inTurn();
+    let discarded = false;
+    return {
+      free: typeof free === 'number' ? free : null,
+      write: (at, bytes) =>
+        turn(async () => {
+          await call(PICKER_COMMANDS.filmWrite, bytes, {
+            headers: { [SESSION_HEADER]: session, [AT_HEADER]: String(at) },
+          });
+        }),
+      finish: (captions) =>
+        turn(async () => {
+          const { body, list } = joined(captions);
+          const done = await call(
+            PICKER_COMMANDS.filmFinish,
+            // An empty body may not cross as bytes.
+            list === '' ? new Uint8Array(1) : body,
+            {
+              headers: {
+                [SESSION_HEADER]: session,
+                ...(list === '' ? {} : { [FILES_HEADER]: list }),
+              },
+            },
+          );
+          const used = field(done, 'name');
+          if (typeof used !== 'string') throw new FileError('internal');
+          return { name: used, captions: field(done, 'captions') === true };
+        }),
+      discard: () =>
+        turn(async () => {
+          if (discarded) return;
+          discarded = true;
+          await call(PICKER_COMMANDS.filmDiscard, { session });
+        }),
+    };
+  };
+
   return {
+    ...(films ? { startFilm } : {}),
+
     async saveCopy(suggestedName, bytes) {
       if (bytes.length > limit) throw new FileError('too_big');
       const headers = { [NAME_HEADER]: encodeURIComponent(suggestedName) };
@@ -106,24 +186,12 @@ export function tauriPicker(invoke: Invoke, limit = FILE_LIMIT): FilePicker {
 
     async saveFilm(name, files) {
       // Checked before the dialog opens, so nothing is written.
-      const extensions = files.map(filmExtension);
-      if (
-        files.length === 0 ||
-        extensions.some((extension) => extension === undefined) ||
-        new Set(extensions).size !== extensions.length
-      ) {
-        throw new FileError('invalid');
-      }
+      if (files.length === 0) throw new FileError('invalid');
       if (files.some((file) => file.bytes.length > limit)) throw new FileError('too_big');
-      const body = new Uint8Array(files.reduce((total, file) => total + file.bytes.length, 0));
-      let at = 0;
-      for (const file of files) {
-        body.set(file.bytes, at);
-        at += file.bytes.length;
-      }
+      const { body, list } = joined(files);
       const headers = {
         [NAME_HEADER]: encodeURIComponent(safeFileName(name)),
-        [FILES_HEADER]: files.map((file, i) => `${extensions[i]}:${file.bytes.length}`).join(','),
+        [FILES_HEADER]: list,
       };
       await call(PICKER_COMMANDS.saveFilm, body, { headers });
     },
@@ -175,10 +243,17 @@ export function tauriPicker(invoke: Invoke, limit = FILE_LIMIT): FilePicker {
   };
 }
 
-/** The native picker on desktop; the webview's own pickers where the native layer says so. */
-export async function readPickerKind(invoke: Invoke): Promise<'native' | 'browser'> {
+/**
+ * The native picker in the apps, `native-films` where it can write a film as it's made (Windows and
+ * Mac); the webview's own pickers where the native layer says so. Ask only as the page starts: the
+ * native layer then takes away any film an earlier page was making.
+ */
+export async function readPickerKind(
+  invoke: Invoke,
+): Promise<'native' | 'native-films' | 'browser'> {
   try {
-    return (await invoke(PICKER_COMMANDS.kind)) === 'native' ? 'native' : 'browser';
+    const kind = await invoke(PICKER_COMMANDS.kind);
+    return kind === 'native' || kind === 'native-films' ? kind : 'browser';
   } catch {
     return 'browser';
   }
