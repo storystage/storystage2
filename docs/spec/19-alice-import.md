@@ -100,6 +100,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
 6. **A marker is a field of the scene** (spec 03, format 1.20.0), after the objects, so a block that goes to one or faces it comes across whole. Which blocks take one is spec 02, section 2a. **A block or a question on a marker** leaves a note, as Alice's markers move and ours don't. **A marker anywhere else** is left out and the block kept: the report names the marker, and says to choose an object there instead. A list of things goes on without it.
+8. **A block the film would stop at, whatever was chosen there** (S6, 28 Dec 2026), is a note, and reported: paint that's a picture or nothing, and a move that goes by the whole scene ("place the camera behind this scene"). Other values that can't come across are still left to choose. Three of the 54 worlds checked had one. Of the two that were played, one stopped as soon as it started, and the other when a key was pressed.
 
 ### 5.2 Joints
 
