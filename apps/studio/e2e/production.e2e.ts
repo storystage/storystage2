@@ -920,7 +920,7 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
 // The controls took another line as the scene started, and one fewer as it ended, so the picture
 // went down by 58 px and then up by 93 under the eyes of whoever was watching it (27 Dec 2026).
 test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });
   const press = (name: string) => view.getByRole('button', { name, exact: true }).click();
@@ -936,11 +936,18 @@ test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ p
       );
     });
   await expect(view.getByRole('button', { name: 'Rehearse to here' })).toBeEnabled();
-  for (const width of [1024, 1180, 1366]) {
-    await page.setViewportSize({ width, height: 900 });
+  // At a small laptop's height the cards beside the picture are what the code starts below.
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 900],
+    [1180, 900],
+    [1366, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
     await shows('Rehearse');
     const before = await places();
-    const still = (when: string) => expect.poll(places, `${when} at ${width} px`).toEqual(before);
+    const still = (when: string) =>
+      expect.poll(places, `${when} at ${width} × ${height}`).toEqual(before);
     await press('Rehearse');
     await shows('Pause');
     await still('playing');
