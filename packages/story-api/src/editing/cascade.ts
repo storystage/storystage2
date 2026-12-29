@@ -231,18 +231,22 @@ function contextOf(
   }
 }
 
-/** One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). */
+/**
+ * One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). `film`: one
+ * of the film's own, which any code reads (27.1).
+ */
 export interface InScope {
   readonly id: NodeId;
   readonly name: string;
   readonly type: TypeRef;
   readonly assignable: boolean;
   readonly field?: true;
+  readonly film?: true;
 }
 
 /**
  * The variables a value at `node` can see: earlier locals, loop items and parameters, innermost
- * first, then the scene variables of the type its method is in.
+ * first, then the scene variables of the type its method is in, then the film's.
  */
 export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
   const index = indexOf(program);
@@ -274,11 +278,22 @@ export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
         found.push({ id: f.id, name: f.name, type: f.type, assignable: true, field: true });
     at = up;
   }
+  if (index.has(node))
+    for (const f of program.variables ?? [])
+      if (f.id !== node)
+        found.push({ id: f.id, name: f.name, type: f.type, assignable: true, film: true });
   return found;
 }
 
-/** A variable's value where it's read: a local's or an input's, or a scene variable, `this`'s. */
-export function variableValue(v: InScope, mint: () => NodeId): Expression {
+/**
+ * A variable's value where it's read, or set: a local's or an input's, a scene variable, which is
+ * `this`'s, or one of the film's.
+ */
+export function variableValue(
+  v: Pick<InScope, 'id' | 'field' | 'film'>,
+  mint: () => NodeId,
+): Expression {
+  if (v.film) return { id: mint(), kind: 'filmRef', field: v.id };
   return v.field
     ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: v.id }
     : { id: mint(), kind: 'variableRef', variable: v.id };
@@ -363,7 +378,9 @@ function comparedChoices(program: Program, node: AstNode, place: ValuePlace): re
       ? other.variable
       : other.kind === 'fieldRef' && other.target.kind === 'this'
         ? other.field
-        : null;
+        : other.kind === 'filmRef'
+          ? other.field
+          : null;
   if (variable === null) return choicesIn(other);
   const found = new Set<string>();
   const take = (e: Expression | null) => choicesIn(e).forEach((c) => found.add(c));
@@ -373,7 +390,7 @@ function comparedChoices(program: Program, node: AstNode, place: ValuePlace): re
     const to = n.target;
     if (
       (to.kind === 'variableRef' && to.variable === variable) ||
-      (to.kind === 'fieldRef' && to.field === variable)
+      ((to.kind === 'fieldRef' || to.kind === 'filmRef') && to.field === variable)
     )
       take(n.value);
   });

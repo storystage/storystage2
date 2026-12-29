@@ -474,7 +474,9 @@ export function variableNameProblem(name: string, taken: readonly string[]): str
   if (name === '') return t('variable.noName');
   if (name.length > NAME_MAX) return t('variable.long');
   if (!NAME.test(name)) return t('variable.badName');
-  if (taken.includes(name)) return t('variable.taken', { name });
+  // "Coins" and "coins" can't be told apart in a menu read aloud, and one may be the film's.
+  if (taken.some((x) => x.toLowerCase() === name.toLowerCase()))
+    return t('variable.taken', { name });
   return null;
 }
 
