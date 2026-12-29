@@ -9,8 +9,8 @@ import {
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
-import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY, type BackstageId } from '@storystage/story-api';
+import { FakeStage, type FakeStageOptions } from '@storystage/stage/testing';
+import { STORY_LIBRARY, objectId, type BackstageId } from '@storystage/story-api';
 import { addSceneVariable } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -90,12 +90,12 @@ const models: ModelSourceHandle = {
 };
 const host = { program: () => exampleProduction().program } as unknown as EditorHost;
 
-function harness(production: Production) {
+function harness(production: Production, options: FakeStageOptions = {}) {
   const stages: FakeStage[] = [];
   let workers = 0;
   let ended = 0;
   const makeStage: StageMaker = async () => {
-    const stage = new FakeStage();
+    const stage = new FakeStage(options);
     stages.push(stage);
     return stage as Stage;
   };
@@ -145,6 +145,140 @@ describe('the scene view (07-ux 7.2)', () => {
         p.scenes[0]!.setup,
       ),
     );
+  });
+});
+
+describe('what the scene names and this device can’t find', () => {
+  const PENGUIN =
+    'This device can’t find the model for penguin, so it shows as an outline. It can still move and speak.';
+  const PLAIN =
+    'This scene’s backdrop isn’t all here, so it shows plain ground and sky. Choose it again in Backstage.';
+  const notes = () => screen.queryAllByText(/can’t find|isn’t all here|no joint/);
+
+  it('is said as soon as the set-up shows, before any Rehearse (S4)', async () => {
+    const { workers } = harness(exampleProduction(), { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+    expect(screen.getByText(PLAIN)).toBeTruthy();
+    expect(workers()).toBe(0);
+  });
+
+  it('says nothing when everything is here', async () => {
+    // The example's own backdrop is made up, so no stage has it.
+    const p = exampleProduction();
+    const [one, ...others] = p.scenes;
+    const plain = { ...one!, setup: { ...one!.setup, backdrop: {} } };
+    const { stages } = harness({ ...p, scenes: [plain, ...others] });
+    await waitFor(() => expect(stages[0]?.calls.some((c) => c.method === 'seek')).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(notes()).toEqual([]);
+  });
+
+  const playing = (target: Expression): Statement => ({
+    id: id(),
+    kind: 'call',
+    target,
+    callee: { kind: 'story', name: 'playAnimation' },
+    args: { clip: words('flap') },
+    details: {},
+  });
+  const field = (name: string): Expression => ({
+    id: id(),
+    kind: 'fieldRef',
+    target: self(),
+    field: nodeId(name),
+  });
+  const WARNED =
+    'This device can’t find the model for penguin, so it shows as an outline. It can still move and speak, but the film stops if a block plays one of its own animations.';
+
+  it('warns that the film may stop, if a block here plays an animation of it (S4)', async () => {
+    harness(withSceneOne([playing(field('scene1p'))]), { knownModels: [] });
+    expect(await screen.findByText(WARNED)).toBeTruthy();
+  });
+
+  it('warns of one that might be it, such as a method’s own input', async () => {
+    harness(withSceneOne([playing(self())]), { knownModels: [] });
+    expect(await screen.findByText(WARNED)).toBeTruthy();
+  });
+
+  it('doesn’t warn of an animation that something else plays', async () => {
+    harness(withSceneOne([playing(field('scene1f'))]), { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+  });
+
+  it('stops warning once the block is switched off, or one it is inside', async () => {
+    const block = playing(field('scene1p'));
+    const film = (body: Statement) => withSceneOne([body]);
+    const inside = (more: object): Statement => ({
+      id: id(),
+      kind: 'doInOrder',
+      body: [block],
+      ...more,
+    });
+    const { rerender } = harness(film({ ...block, enabled: false }), { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+    rerender(film(inside({})));
+    expect(await screen.findByText(WARNED)).toBeTruthy();
+    rerender(film(inside({ enabled: false })));
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+  });
+
+  it('leaves out a light, which still shows as one', async () => {
+    const p = exampleProduction();
+    const [one, ...others] = p.scenes;
+    const [object, ...rest] = one!.setup.objects;
+    const lamp = { ...object!, id: objectId('lamp'), class: 'Light' as const };
+    const setup = { ...one!.setup, objects: [object!, lamp, ...rest] };
+    harness({ ...p, scenes: [{ ...one!, setup }, ...others] }, { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+  });
+
+  it('names four objects, or three and how many more', async () => {
+    const p = exampleProduction();
+    const [one, ...others] = p.scenes;
+    const [object, ...rest] = one!.setup.objects;
+    const flock = ['pip', 'pop', 'pup', 'pep', 'pap'].map((name) => ({
+      ...object!,
+      id: objectId(name),
+    }));
+    const film = (objects: typeof rest) => ({
+      ...p,
+      scenes: [{ ...one!, setup: { ...one!.setup, objects } }, ...others],
+    });
+    const { rerender } = harness(film([...flock, ...rest]), { knownModels: [] });
+    expect(
+      await screen.findByText(
+        'This device can’t find the models for pip, pop, pup and 2 more, so they show as outlines. They can still move and speak.',
+      ),
+    ).toBeTruthy();
+    rerender(film([...flock.slice(1), ...rest]));
+    expect(await screen.findByText(/the models for pop, pup, pep and pap, so they/)).toBeTruthy();
+  });
+
+  it('names a joint the model hasn’t got', async () => {
+    const p = exampleProduction();
+    const [one, ...others] = p.scenes;
+    const [object, ...rest] = one!.setup.objects;
+    const posed = { ...object!, joints: { wing: { x: 0, y: 0, z: 0, w: 1 } } } as typeof object;
+    harness({
+      ...p,
+      scenes: [{ ...one!, setup: { ...one!.setup, objects: [posed!, ...rest] } }, ...others],
+    });
+    expect(
+      await screen.findByText(
+        `${object!.id} has no joint called wing, so that part of its pose isn’t shown.`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('stays, once, through Rehearse and after Stop', async () => {
+    const user = userEvent.setup();
+    harness(exampleProduction(), { knownModels: [] });
+    await screen.findByText(PENGUIN);
+    await user.click(screen.getByRole('button', { name: 'Rehearse' }));
+    await user.click(await screen.findByRole('button', { name: 'Stop' }));
+    expect(screen.getAllByText(PENGUIN)).toHaveLength(1);
+    await screen.findByRole('button', { name: 'Rehearse' });
+    expect(screen.getAllByText(PENGUIN)).toHaveLength(1);
   });
 });
 
