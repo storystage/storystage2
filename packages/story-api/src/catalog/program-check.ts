@@ -354,6 +354,19 @@ function findProblems(
         if (typeOf(node.array, self)?.kind !== 'array' && typeOf(node.array, self) !== null)
           add(node.id, 'wrongHere', 'Only a list has a length.');
         break;
+      case 'randomNumber': {
+        const ends = node.gives === 'WholeNumber' ? WHOLE : NUMBER;
+        fit(node.from, ends, self, node.id);
+        fit(node.to, ends, self, node.id);
+        break;
+      }
+      case 'randomItem':
+        if (typeOf(node.list, self)?.kind !== 'array' && typeOf(node.list, self) !== null)
+          add(node.id, 'wrongHere', 'Only a list has items.');
+        // One that's emptied as the film plays stops it there. This one always would.
+        if (node.list.kind === 'arrayOf' && node.list.items.length === 0)
+          add(node.id, 'nothingToChoose', 'A random item needs something to choose from.');
+        break;
       default:
     }
   }

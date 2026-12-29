@@ -258,6 +258,11 @@ describe('a loop that would stop the film', () => {
     const ask = (name: string) => less(asks(name), num(3));
     expect(endlessLoops(program([loop(ask('getIntegerFromUser'))]))).toEqual([]);
     expect(endlessLoops(program([loop(ask('getRandomWholeNumber'))]))).toEqual([]);
+    const dice: Expression = {
+      ...{ id: id(), kind: 'randomNumber', gives: 'WholeNumber' },
+      ...{ from: num(1), to: num(6) },
+    };
+    expect(endlessLoops(program([loop(less(dice, num(3)))]))).toEqual([]);
   });
 });
 

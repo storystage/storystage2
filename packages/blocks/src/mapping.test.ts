@@ -1,4 +1,4 @@
-import type { ListenerDecl, MethodDecl, Program, Statement } from '@storystage/ast';
+import type { Expression, ListenerDecl, MethodDecl, Program, Statement } from '@storystage/ast';
 import { nodeId } from '@storystage/ast';
 import { filmProgram, sampleProgram } from '@storystage/ast/testing';
 import * as Blockly from 'blockly/core';
@@ -42,6 +42,38 @@ const expected = (o: MethodDecl | ListenerDecl) =>
   o.kind === 'listener'
     ? { owner: o.id, body: o.body, args: o.args, details: o.details }
     : { owner: o.id, body: o.body, args: {}, details: {} };
+
+describe('chance as blocks and back (spec 22, section 7.3)', () => {
+  it('keeps which it is, its ends and its list', () => {
+    const whole = (id: string, value: number): Expression => ({
+      ...{ id: nodeId(id), kind: 'wholeNumber', value },
+    });
+    const number = (id: string, gives: 'WholeNumber' | 'Number'): Expression => ({
+      ...{ id: nodeId(id), kind: 'randomNumber', gives },
+      ...{ from: whole(`${id}a`, 1), to: whole(`${id}b`, 6) },
+    });
+    const local = (id: string, value: Expression): Statement => ({
+      ...{ id: nodeId(id), kind: 'local', name: id },
+      ...{ type: { kind: 'story', name: 'Number' }, value },
+    });
+    const list: Expression = {
+      ...{ id: nodeId('listof'), kind: 'arrayOf' },
+      ...{ of: { kind: 'story', name: 'Number' }, items: [whole('itemaa', 1), whole('itembb', 2)] },
+    };
+    const [method] = sampleProgram().types[0]!.methods;
+    const chance: MethodDecl = {
+      ...method!,
+      body: [
+        local('first', number('dicewn', 'WholeNumber')),
+        local('second', number('dicede', 'Number')),
+        local('third', { id: nodeId('itemof'), kind: 'randomItem', list }),
+      ],
+    };
+    const p = sampleProgram();
+    const program: Program = { ...p, types: [{ ...p.types[0]!, methods: [chance] }] };
+    expect(fromBlocks(throughBlockly(toBlocks(program, chance)))).toEqual(expected(chance));
+  });
+});
 
 describe('a method as blocks and back (3i.8)', () => {
   const program = sampleProgram();

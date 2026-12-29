@@ -22,7 +22,15 @@ import { isSceneVariable } from './scene-variables.ts';
 import { ENUMS } from '../catalog/types.ts';
 import type { EnumName, NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
-import { joinChoice, mathsGroup, testGroups, type OperatorGroup } from './operators.ts';
+import {
+  blank,
+  joinChoice,
+  mathsGroup,
+  randomChoice,
+  randomGroup,
+  testGroups,
+  type OperatorGroup,
+} from './operators.ts';
 import { arrowOf, describer, word, type ReferenceType, type WordsOptions } from './words.ts';
 
 export type Ask = 'number' | 'wholeNumber' | 'text';
@@ -132,6 +140,13 @@ function contextOf(
     wanted,
     ...(param ? { param } : {}),
   });
+  /** What the place `node` is in wants. */
+  const outside = () => {
+    const up = index.get(node.id);
+    if (!up?.parent) return null;
+    const param = up.key === null ? {} : { param: String(up.key) };
+    return wantedAt(program, { kind: 'value', node: up.parent, slot: up.slot, ...param });
+  };
   switch (node.kind) {
     case 'call':
     case 'functionCall': {
@@ -177,17 +192,16 @@ function contextOf(
       return at(place.slot === 'value' ? types.typeOf(node.target, self) : null);
     case 'arithmetic': {
       // Inside a whole number its sides are whole numbers, so it stays one (`÷` isn't offered).
-      const up = index.get(node.id);
-      const outer = up?.parent
-        ? wantedAt(program, {
-            kind: 'value',
-            node: up.parent,
-            slot: up.slot,
-            ...(up.key === null ? {} : { param: String(up.key) }),
-          })
-        : null;
+      const outer = outside();
       const whole = outer?.kind === 'story' && outer.name === 'WholeNumber';
       return at(whole ? WHOLE : NUMBER);
+    }
+    case 'randomNumber':
+      return at(node.gives === 'WholeNumber' ? WHOLE : NUMBER);
+    case 'randomItem': {
+      // A list of what's wanted where the item goes.
+      const of = outside();
+      return at(of && { kind: 'array', of });
     }
     case 'compare': {
       if (node.op === 'sameWord') return at(TEXT);
@@ -380,6 +394,15 @@ export function cascadeFor(
   const group = (g: OperatorGroup): Choice => ({ words: g.words, choices: g.choices });
   const maths = (whole: boolean): Choice => group(mathsGroup(mint, whole));
   const tests = (): Choice[] => testGroups(mint).map(group);
+  // Chance goes where a value of its kind can, but not in what an event is for, which is set once.
+  // Nor is a random sound or scene offered: what a film's sounds and scenes are is read from the
+  // blocks themselves (`playAudio`'s sound, `goToScene`'s scene).
+  const held = node.kind === 'arrayOf' ? indexOf(program).get(node.id)?.parent : null;
+  const ofEvent =
+    node.kind === 'listener' ||
+    (held ? indexOf(program).get(held)?.node.kind === 'listener' : false);
+  const chance = (...numbers: Parameters<typeof randomGroup>[1]): Choice[] =>
+    ofEvent ? [] : numbers.length > 0 ? [group(randomGroup(mint, numbers))] : [randomChoice(mint)];
   const joined = (): Choice => joinChoice(mint);
 
   // A marker is offered only where a block can go to it or face it (spec 02, section 2a).
@@ -437,8 +460,9 @@ export function cascadeFor(
               .map(choiceOf),
           })),
           ...variables,
+          ...chance(),
         ];
-      return [...values.map(choiceOf), ...variables];
+      return [...values.map(choiceOf), ...variables, ...chance()];
     }
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';
@@ -456,10 +480,16 @@ export function cascadeFor(
         },
         ...variables,
         maths(whole),
+        ...(whole ? chance('WholeNumber') : chance('WholeNumber', 'Number')),
       ];
     }
     if (name === 'Text')
-      return [{ words: word('cascade.otherWords'), ask: 'text' }, ...variables, joined()];
+      return [
+        { words: word('cascade.otherWords'), ask: 'text' },
+        ...variables,
+        joined(),
+        ...chance(),
+      ];
     if (name === 'Boolean') {
       const objects: Choice[] = [];
       for (const field of scene?.fields ?? []) {
@@ -492,6 +522,7 @@ export function cascadeFor(
         ...objects,
         ...variables,
         ...tests(),
+        ...chance(),
       ];
     }
     if (name === 'Paint' || name === 'Audio' || name === 'SceneId' || name === 'AnimationClip') {
@@ -513,7 +544,13 @@ export function cascadeFor(
         name === 'Audio' && options.pickReference
           ? [{ words: word('cascade.fromShelf'), pick: name }]
           : [];
-      return [...colours, ...references, ...picker, ...variables];
+      return [
+        ...colours,
+        ...references,
+        ...picker,
+        ...variables,
+        ...(name === 'Paint' ? chance() : []),
+      ];
     }
 
     const wantedClass = types.classOf(wanted);
@@ -537,7 +574,7 @@ export function cascadeFor(
       scene && types.typeFits(self, wanted)
         ? [{ words: describe.inside(thisValue(), scene.id), value: thisValue() }]
         : [];
-    return [...objects, ...self_, ...variables];
+    return [...objects, ...self_, ...variables, ...chance()];
   };
 
   if (wanted.kind === 'array') {
@@ -560,11 +597,14 @@ export function cascadeFor(
         ...variablesFor(wanted),
       ];
     }
+    // One to choose from at random starts with two things in it: an empty one would stop the film.
+    const ofChance = node.kind === 'randomItem';
+    const items = ofChance ? [1, 2].map(() => blank(mint)) : [];
     return [
       ...variablesFor(wanted),
       {
-        words: word('cascade.newList'),
-        value: { id: mint(), kind: 'arrayOf', of: wanted.of, items: [] },
+        words: word(ofChance ? 'cascade.newListOfTwo' : 'cascade.newList'),
+        value: { id: mint(), kind: 'arrayOf', of: wanted.of, items },
       },
     ];
   }
@@ -591,9 +631,13 @@ export function cascadeFor(
 
 /** The value slots of a new block still waiting for a value, in the order to ask them. */
 export function emptySlots(node: AstNode): readonly ValuePlace[] {
+  if (node.kind === 'arrayOf')
+    return node.items.flatMap((x, i): ValuePlace[] =>
+      x.kind === 'none' ? [{ kind: 'value', node: node.id, slot: 'items', param: String(i) }] : [],
+    );
   if (node.kind !== 'call' && node.kind !== 'functionCall') {
     const holder = node as unknown as Record<string, Expression | undefined>;
-    return ['times', 'condition', 'items', 'value', 'left', 'right']
+    return ['times', 'condition', 'items', 'value', 'left', 'right', 'from', 'to', 'list']
       .filter((slot) => holder[slot]?.kind === 'none')
       .map((slot) => ({ kind: 'value', node: node.id, slot }));
   }

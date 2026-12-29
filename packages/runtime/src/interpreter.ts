@@ -562,6 +562,10 @@ export class Interpreter {
         if (!Array.isArray(list)) throw bad(e.id, 'Expected a list.');
         return list.length;
       }
+      case 'randomNumber':
+      case 'randomItem':
+        // Each has its own line of numbers for each strand (spec 22, section 7.3): S2's part.
+        throw bad(e.id, 'Random values can’t be worked out yet.');
     }
   }
 }
