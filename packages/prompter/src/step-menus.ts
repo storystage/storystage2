@@ -9,13 +9,13 @@ import {
   canAct,
   classOfType,
   entriesOf,
-  isBuilt,
   type FunctionEntry,
   type TypeName,
 } from '@storystage/story-api';
 import { bracedName, canStandFor, inBraces, isNumeric, isVariableType } from './names.ts';
 import type { VariableType } from './names.ts';
 import type { Stage } from './plan-stage.ts';
+import { unbuilt } from './plans.ts';
 import { inputsOf, type StepInput } from './step-blocks.ts';
 import { COMPARED, IGNORING_CAPITALS, SAME_ONE } from './step-words.ts';
 import {
@@ -101,7 +101,8 @@ export function stepQuestions(actor: string, stage: Stage): StepQuestion[] {
   const cls = splitJoint(actor) ? 'Joint' : classOn(stage, actor);
   if (!cls || !canAct(cls)) return own;
   const asked = entriesOf(cls).flatMap((entry) => {
-    if (entry.kind !== 'function' || !isBuilt(entry)) return [];
+    // Only what the plan check takes: not a question to the viewer yet (`unbuilt`).
+    if (entry.kind !== 'function' || unbuilt(entry) !== null) return [];
     const answer = answerType((entry as FunctionEntry).returns);
     return answer === null
       ? []
