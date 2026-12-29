@@ -5,7 +5,10 @@
 //! - **The part-file is held while it's written.** On Windows no other program may write to it, move
 //!   it or delete it, and it's renamed, or deleted, through the handle that holds it. A Mac can't
 //!   refuse other programs, so there the path is first checked to be still the file held.
-//! - **Nothing is replaced but the film the person agreed to replace,** and its captions.
+//! - **A disk that refuses to rename it through its handle,** as some school's file server may, gets
+//!   it by its path instead, once it's let go, rather than the film being lost at its very end.
+//! - **No film is replaced but the one the person agreed to replace.** Captions of the film's name
+//!   are replaced without asking, as `picked::save_film` does.
 //! - **One left behind,** when the app is ended part-way, is taken away as the app next starts. A
 //!   note of each is made before the file is, in the app's own folder: folders aren't searched.
 
@@ -104,7 +107,7 @@ enum State {
 }
 
 pub struct FilmFile {
-    /// Held until the film is in its place.
+    /// Held until the film is in its place, or until the disk has refused to move it that way.
     file: Option<File>,
     id: String,
     part: PathBuf,
@@ -221,28 +224,46 @@ impl FilmFile {
     }
 
     fn put_in_place(&mut self) -> Result<(), Code> {
-        let file = self.file.as_ref().ok_or(Code::Internal)?;
-        file.sync_all().map_err(|error| code_of(&error))?;
-        let place = |stem: &str| self.folder.join(format!("{stem}.{VIDEO}"));
-        let as_agreed = match entry(&place(&self.stem))? {
-            Entry::Missing => put(file, &self.part, &place(&self.stem), false),
-            Entry::File if self.replaces => put(file, &self.part, &place(&self.stem), true),
-            // Something has turned up there since.
-            _ => Err(io::ErrorKind::AlreadyExists.into()),
-        };
-        if let Err(error) = as_agreed {
-            if code_of(&error) == Code::Locked {
-                return Err(Code::Locked);
-            }
-            // It can't go there, so it's "Our film (2)": 15 minutes' work isn't thrown away.
-            let stem = free_stem(&self.folder, &self.stem)?;
-            put(file, &self.part, &place(&stem), false).map_err(|error| code_of(&error))?;
-            self.stem = stem;
+        if let Some(file) = &self.file {
+            file.sync_all().map_err(|error| code_of(&error))?;
         }
+        self.stem = match self.move_there() {
+            // Let go of it, and try by its path. Only where a handle is what moved it.
+            Err(code) if cfg!(windows) && code != Code::Locked && self.file.is_some() => {
+                self.file = None;
+                self.move_there()?
+            }
+            moved => moved?,
+        };
         self.state = State::InPlace;
         self.file = None;
         self.notes.forget(&self.id);
         Ok(())
+    }
+
+    /// Moves the part-file to where the film belongs, and gives the name used.
+    fn move_there(&self) -> Result<String, Code> {
+        let put = |to: &Path, replace| match &self.file {
+            Some(file) => put(file, &self.part, to, replace),
+            None => put_by_path(&self.part, to, replace),
+        };
+        let place = |stem: &str| self.folder.join(format!("{stem}.{VIDEO}"));
+        let as_agreed = match entry(&place(&self.stem))? {
+            Entry::Missing => put(&place(&self.stem), false),
+            Entry::File if self.replaces => put(&place(&self.stem), true),
+            // Something has turned up there since.
+            _ => Err(io::ErrorKind::AlreadyExists.into()),
+        };
+        match as_agreed.map_err(|error| code_of(&error)) {
+            Ok(()) => Ok(self.stem.clone()),
+            Err(Code::Locked) => Err(Code::Locked),
+            // It can't go there, so it's "Our film (2)": 15 minutes' work isn't thrown away.
+            Err(_) => {
+                let stem = free_stem(&self.folder, &self.stem)?;
+                put(&place(&stem), false).map_err(|error| code_of(&error))?;
+                Ok(stem)
+            }
+        }
     }
 
     /// Takes away what was written. A film in its place is left there.
@@ -250,8 +271,11 @@ impl FilmFile {
         if self.state == State::InPlace {
             return;
         }
-        let Some(file) = self.file.take() else { return };
-        if remove(file, &self.part).is_ok() {
+        let removed = match self.file.take() {
+            Some(file) => remove(file, &self.part),
+            None => take_away(&self.part),
+        };
+        if removed.is_ok() {
             self.notes.forget(&self.id);
         }
     }
@@ -302,13 +326,13 @@ fn new_part(folder: &Path, notes: &PartNotes) -> Result<(String, PathBuf, File),
 }
 
 #[cfg(windows)]
-use windows::{make, put, remove, take_away};
+use windows::{make, put, put_by_path, remove, take_away};
 
 #[cfg(windows)]
 mod windows {
     use std::borrow::Cow;
     use std::ffi::c_void;
-    use std::fs::{File, OpenOptions};
+    use std::fs::{self, File, OpenOptions};
     use std::io;
     use std::mem::{offset_of, size_of};
     use std::os::windows::ffi::OsStrExt;
@@ -347,7 +371,22 @@ mod windows {
     /// Renames the file through its handle. A film there that's open is ERROR_SHARING_VIOLATION:
     /// Windows only says that it's refused, as it does for a read-only one.
     pub fn put(file: &File, _part: &Path, to: &Path, replace: bool) -> io::Result<()> {
-        match rename(file, to, replace) {
+        say_if_open(rename(file, to, replace), to, replace)
+    }
+
+    /// The same by its path, once nothing holds it.
+    pub fn put_by_path(part: &Path, to: &Path, replace: bool) -> io::Result<()> {
+        if !fs::symlink_metadata(part)?.is_file() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        if !replace && fs::symlink_metadata(to).is_ok() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        say_if_open(fs::rename(part, to), to, replace)
+    }
+
+    fn say_if_open(done: io::Result<()>, to: &Path, replace: bool) -> io::Result<()> {
+        match done {
             Err(error) if replace && error.raw_os_error() == Some(ERROR_ACCESS_DENIED) && is_open(to) => {
                 Err(io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION))
             }
@@ -428,7 +467,7 @@ mod windows {
 }
 
 #[cfg(unix)]
-use unix::{make, put, remove, take_away};
+use unix::{make, put, put_by_path, remove, take_away};
 
 #[cfg(unix)]
 mod unix {
@@ -456,6 +495,13 @@ mod unix {
 
     pub fn put(file: &File, part: &Path, to: &Path, replace: bool) -> io::Result<()> {
         still(file, part)?;
+        put_by_path(part, to, replace)
+    }
+
+    pub fn put_by_path(part: &Path, to: &Path, replace: bool) -> io::Result<()> {
+        if !fs::symlink_metadata(part)?.is_file() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
         if !replace && fs::symlink_metadata(to).is_ok() {
             return Err(io::ErrorKind::AlreadyExists.into());
         }

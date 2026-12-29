@@ -543,8 +543,9 @@ pub fn header(request: &Request<'_>, name: &str) -> Result<String, &'static str>
 
 /// Which picker the studio should use: `native` on Android and iPad, and `native-films` on desktop,
 /// where a film can also be written as it's made (`films.rs`). The studio's page asks once, as it
-/// starts, so any film an earlier page was making is taken away.
-#[tauri::command]
+/// starts, so any film an earlier page was making is taken away. Not on the main thread: that film
+/// may be on its way to a slow disk, and it's waited for.
+#[tauri::command(async)]
 pub fn picker_kind(films: State<'_, crate::films::Films>) -> &'static str {
     films.forget_all();
     if cfg!(desktop) {
