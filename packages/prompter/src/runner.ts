@@ -1472,11 +1472,10 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'random':
         next = {
           id: mint(),
-          kind: 'functionCall',
-          target: { id: mint(), kind: 'this' },
-          callee: { kind: 'story', name: 'getRandomWholeNumber' },
-          args: { a: value('lowest', 'WholeNumber'), b: value('highest', 'WholeNumber') },
-          details: {},
+          kind: 'randomNumber',
+          gives: 'WholeNumber',
+          from: value('lowest', 'WholeNumber'),
+          to: value('highest', 'WholeNumber'),
         };
         break;
       default:
