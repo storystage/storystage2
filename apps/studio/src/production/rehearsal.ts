@@ -118,6 +118,11 @@ export interface RehearsalOptions {
    * after the view is made: a shelf sound a block plays lasts its length and isn't missing.
    */
   readonly shelf?: () => readonly ShelfLength[];
+  /**
+   * What the film's own variables hold as the scene begins, by id, read as each run starts: the
+   * values the learner tries it with (spec 22 section 2). Never saved as their start values.
+   */
+  readonly variables?: () => Readonly<Record<string, unknown>>;
 }
 
 /** What Rehearse tells the film's music and sounds: each scene, its commands, play and pause. */
@@ -337,10 +342,11 @@ export class Rehearsal {
     // Its failure is the scene view's to report; the run loads the set-up again anyway.
     await this.setupLoad?.catch(() => undefined);
     if (run !== this.run) return null;
-    const { production, scene, stage, startWorker, shelf } = this.options;
+    const { production, scene, stage, startWorker, shelf, variables } = this.options;
     const worker = startWorker();
     const playback = new Playback({
       ...(shelf ? { shelf: shelf() } : {}),
+      ...(variables ? { variables: variables() } : {}),
       production,
       stage,
       port: worker.port,

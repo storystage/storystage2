@@ -60,6 +60,7 @@ function typesOf(program: Program): ProgramTypes {
   const fields = new Map<NodeId, FieldDecl>();
   const methods = new Map<NodeId, { method: MethodDecl; owner: TypeDecl }>();
   const variables = new Map<NodeId, TypeRef>();
+  for (const variable of program.variables ?? []) fields.set(variable.id, variable);
   for (const type of program.types) {
     for (const field of type.fields) fields.set(field.id, field);
     for (const method of type.methods) methods.set(method.id, { method, owner: type });
@@ -125,6 +126,7 @@ function typesOf(program: Program): ProgramTypes {
       case 'this':
         return self;
       case 'fieldRef':
+      case 'filmRef':
         return fields.get(e.field)?.type ?? null;
       case 'variableRef':
         return variables.get(e.variable) ?? null;

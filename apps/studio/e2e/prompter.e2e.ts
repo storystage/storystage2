@@ -373,6 +373,8 @@ test('a repeat holds the steps after it, indented, and moves with them (6.8)', a
   await page.keyboard.press('ArrowRight');
   await expect(plan.getByRole('button', { name: 'Move step 2' })).toBeFocused();
   await page.keyboard.press('Enter');
+  // Picked up once focus has gone from the handle to a drop place: an arrow before that is lost.
+  await expect(plan.getByRole('button', { name: 'Move step 2' })).not.toBeFocused();
   // React Aria's first drop place is just after step 1, where it is now; the next is before it.
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');

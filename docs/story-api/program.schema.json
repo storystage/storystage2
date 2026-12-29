@@ -18,6 +18,13 @@
       "items": {
         "$ref": "#/$defs/type"
       }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/field"
+      },
+      "description": "The film's own variables, left out when there are none. Each is a Number, WholeNumber, Text or Boolean, and starts with one written value."
     }
   },
   "$defs": {
@@ -922,6 +929,9 @@
           "$ref": "#/$defs/fieldRef"
         },
         {
+          "$ref": "#/$defs/filmRef"
+        },
+        {
           "$ref": "#/$defs/variableRef"
         },
         {
@@ -1137,6 +1147,29 @@
         },
         "target": {
           "$ref": "#/$defs/expression"
+        },
+        "field": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "filmRef": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "field"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "const": "filmRef"
+        },
+        "copiedFrom": {
+          "$ref": "#/$defs/id"
         },
         "field": {
           "$ref": "#/$defs/id"

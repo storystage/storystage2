@@ -312,6 +312,7 @@ function takenIn(program: Program, node: AstNode, place: ValuePlace): readonly E
 function sameValue(a: Expression, b: Expression): boolean {
   if (a.kind === 'enum' && b.kind === 'enum') return a.type === b.type && a.value === b.value;
   if (a.kind === 'fieldRef' && b.kind === 'fieldRef') return a.field === b.field;
+  if (a.kind === 'filmRef' && b.kind === 'filmRef') return a.field === b.field;
   return a.kind === 'this' && b.kind === 'this';
 }
 

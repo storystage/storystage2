@@ -684,9 +684,6 @@ describe('declare', () => {
       refusal({ kind: 'declare', label, parent: ids.hop, index: 0, node: field('dog') }).code,
     ).toBe('not_here');
     expect(
-      refusal({ kind: 'declare', label, parent: null, index: 0, node: field('dog') }).code,
-    ).toBe('not_here');
-    expect(
       refusal({ kind: 'declare', label, parent: ids.scene, index: 99, node: field('dog') }).code,
     ).toBe('not_here');
   });
