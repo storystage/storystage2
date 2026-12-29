@@ -26,6 +26,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
 import { asksOf, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
+import { drawingOf } from './lesson/aliceFrame.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
@@ -665,8 +666,19 @@ export function App({
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
       const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
       if (stopped) return;
+      // The world's models, drawn on its first frame. The class's are read from the device first.
+      const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
+      await prepare(
+        added.production.storyboard.cards.flatMap((c) =>
+          c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
+        ),
+      ).catch(() => undefined);
+      const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
+        drawingOf(sketchSource, id),
+      );
+      if (stopped) return;
       const world: AliceWorld = {
-        production: added.production,
+        production,
         files: { audio: new Map(), models: result.modelFiles, sounds: added.files },
         report: added.report,
         models: result.broughtModels.map((m) => m.name),

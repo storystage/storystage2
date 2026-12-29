@@ -16,7 +16,6 @@ import {
   sceneId,
   STARTING_STORY,
   type PackedModel,
-  type PlacedSketch,
   type Production,
   type SceneCard,
 } from '@storystage/production';
@@ -200,11 +199,7 @@ export function importDecodedWorld(
   alice: AliceNode,
   options: ImportOptions = {},
   /** What an `.a3w` carries besides: its models, packed for the film, and its sounds. */
-  carried: BuildOptions & {
-    readonly models?: readonly PackedModel[];
-    /** Those models' drawings, for the first frame. */
-    readonly sketches?: readonly PlacedSketch[];
-  } = {},
+  carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
 ): Extract<ImportResult, { ok: true }> {
   const world = importSetUp(alice, {
     grounds: ALICE_GROUNDS,
@@ -246,7 +241,8 @@ export function importDecodedWorld(
       cards: [card],
     },
     script: [],
-    frames: [{ ...firstFrame(scene), sketches: carried.sketches ?? [] }],
+    // The page draws the models on it (`drawFirstFrame`).
+    frames: [firstFrame(scene)],
   };
 
   // The import makes what `checkReferences` asks for; anything else is a bug here, not the file's.
