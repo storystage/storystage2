@@ -93,6 +93,7 @@ export function countingFor(classes: ClassFolders, invoke: Invoke): ClassFolders
     emptyBin: (shown) => classes.emptyBin(shown),
     binnedPupils: () => classes.binnedPupils(),
     restorePupil: (id) => classes.restorePupil(id),
+    clearAllProgress: () => classes.clearAllProgress(),
     backstage: () => classes.backstage(),
     study: () => classes.study(),
     async open(id) {
@@ -102,6 +103,7 @@ export function countingFor(classes: ClassFolders, invoke: Invoke): ClassFolders
     },
     deviceFilms: () => classes.deviceFilms(),
     unreadDeviceFilms: () => classes.unreadDeviceFilms(),
+    deviceFilmsHaveProgress: () => classes.deviceFilmsHaveProgress(),
     moveDeviceFilms: (to) => classes.moveDeviceFilms(to),
     async openDevice() {
       const opened = await classes.openDevice();

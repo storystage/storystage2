@@ -123,6 +123,7 @@ pub struct FilmFile {
     saved: Vec<String>,
     notes: PartNotes,
     limit: u64,
+    by_path: bool,
 }
 
 impl FilmFile {
@@ -154,6 +155,7 @@ impl FilmFile {
             saved: Vec::new(),
             notes: notes.clone(),
             limit: DISK_LIMIT,
+            by_path: false,
         })
     }
 
@@ -169,6 +171,11 @@ impl FilmFile {
 
     pub fn is_in_place(&self) -> bool {
         self.state == State::InPlace
+    }
+
+    /// Whether the disk refused to move it through its handle, so it went by its path.
+    pub fn went_by_path(&self) -> bool {
+        self.by_path
     }
 
     /// Writes a piece at `at`. It may go back over what's written, but never leaves a gap.
@@ -230,7 +237,7 @@ impl FilmFile {
         self.stem = match self.move_there() {
             // Let go of it, and try by its path. Only where a handle is what moved it.
             Err(code) if cfg!(windows) && code != Code::Locked && self.file.is_some() => {
-                self.file = None;
+                self.let_go();
                 self.move_there()?
             }
             moved => moved?,
@@ -239,6 +246,12 @@ impl FilmFile {
         self.file = None;
         self.notes.forget(&self.id);
         Ok(())
+    }
+
+    /// From here on it's moved by its path, now or once a player has closed the old film.
+    fn let_go(&mut self) {
+        self.file = None;
+        self.by_path = true;
     }
 
     /// Moves the part-file to where the film belongs, and gives the name used.

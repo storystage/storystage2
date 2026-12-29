@@ -291,6 +291,23 @@ describe('a film written as it’s made, in the Windows and Mac apps', () => {
     expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: true });
   });
 
+  it('tells the studio once when a film went into its place by its path', async () => {
+    let told = 0;
+    const by = async (byPath: boolean) => {
+      const invoke: Invoke = async (command) =>
+        command === PICKER_COMMANDS.filmStart
+          ? { session, free: null }
+          : { name: 'Our film', captions: false, byPath };
+      const film = await tauriPicker(invoke, true, undefined, () => told++).startFilm!('Our film');
+      expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: false });
+      await film.finish(captions);
+    };
+    await by(false);
+    expect(told).toBe(0);
+    await by(true);
+    expect(told).toBe(1);
+  });
+
   it('takes its calls in turn, and is taken away only once', async () => {
     let written = () => {};
     const { picker, commands } = films({

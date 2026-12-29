@@ -31,6 +31,9 @@ const step = (actor: string): PlanStep => ({
 const CHOICES: StepChoices = {
   actors: ['this', 'penguin', 'fox'],
   blocks: () => [TURN],
+  questionActors: [],
+  questions: () => [],
+  names: [],
 };
 
 function open(actor: string, world: StepWorld) {
@@ -151,7 +154,7 @@ describe('StepEditor and Talk to type', () => {
             }}
             number={1}
             world={{ lines: [] }}
-            choices={{ actors: ['this', 'penguin'], blocks: () => [SAY] }}
+            choices={{ ...CHOICES, actors: ['this', 'penguin'], blocks: () => [SAY] }}
             onSave={onSave}
             onClose={() => {}}
           />

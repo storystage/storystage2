@@ -33,6 +33,7 @@ What it adds:
 - **A scene's tracks** (workplan 27.3, spec 24 section 4; S4): `SceneSetup.tracks`, left out when there are none. Each is `{ id, points, looped, rails }`, with `rails`, `{ gauge }` in metres, left out for a hidden line. Each is also a field of the scene's type, of type `Track`. A track with no field, or a field with no track, is refused, and so is a track that can't be drawn (`TRACK_LIMITS`).
 - **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
 - **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
+- **How a "play" sound block plays** (workplan 11.13; Story API 0.20.0; S2 and S6): `playAudio` takes the details `volume`, `fadeIn`, `fadeOut`, `playFrom` and `playTo`, each optional. A block without them plays as before.
 
 ## 1.20.0
 
