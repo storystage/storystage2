@@ -173,6 +173,48 @@ describe('what the scene names and this device can’t find', () => {
     expect(notes()).toEqual([]);
   });
 
+  const playing = (target: Expression): Statement => ({
+    id: id(),
+    kind: 'call',
+    target,
+    callee: { kind: 'story', name: 'playAnimation' },
+    args: { clip: words('flap') },
+    details: {},
+  });
+  const field = (name: string): Expression => ({
+    id: id(),
+    kind: 'fieldRef',
+    target: self(),
+    field: nodeId(name),
+  });
+  const WARNED =
+    'This device can’t find the model for penguin, so it shows as an outline. It can still move and speak, but the film stops if a block plays one of its own animations.';
+
+  it('warns that the film may stop, if a block here plays an animation of it (S4)', async () => {
+    harness(withSceneOne([playing(field('scene1p'))]), { knownModels: [] });
+    expect(await screen.findByText(WARNED)).toBeTruthy();
+  });
+
+  it('warns of one that might be it, such as a method’s own input', async () => {
+    harness(withSceneOne([playing(self())]), { knownModels: [] });
+    expect(await screen.findByText(WARNED)).toBeTruthy();
+  });
+
+  it('doesn’t warn of an animation that something else plays', async () => {
+    harness(withSceneOne([playing(field('scene1f'))]), { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+  });
+
+  it('leaves out a light, which still shows as one', async () => {
+    const p = exampleProduction();
+    const [one, ...others] = p.scenes;
+    const [object, ...rest] = one!.setup.objects;
+    const lamp = { ...object!, id: objectId('lamp'), class: 'Light' as const };
+    const setup = { ...one!.setup, objects: [object!, lamp, ...rest] };
+    harness({ ...p, scenes: [{ ...one!, setup }, ...others] }, { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+  });
+
   it('names four objects, or three and how many more', async () => {
     const p = exampleProduction();
     const [one, ...others] = p.scenes;

@@ -4,9 +4,14 @@
  * the scene's objects, as the lists beside it do, where the rough cut names the models. A sound the
  * film hasn't got is its bar's "Missing sound", in the Sound view.
  */
+import { walk } from '@storystage/ast';
 import type { Missing } from '@storystage/playback';
+import type { Production, SceneId } from '@storystage/production';
 import { NeutralNote } from '@storystage/ui';
+import { useMemo } from 'react';
 import { words } from '../strings.ts';
+import { classMethods } from './characters.ts';
+import { isLight } from './lights.ts';
 
 const list = (items: readonly string[]) =>
   new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(items);
@@ -20,24 +25,62 @@ const some = (names: ReadonlySet<string>) => {
   return list(count > 0 ? [...shown, words.t('production.missing.more', { count })] : shown);
 };
 
-export function MissingNote({ missing }: { readonly missing: readonly Missing[] }) {
+/**
+ * Whether a block here plays an animation, and what it plays it on is or may be one of `objects`.
+ * An outline hasn't its model's own animations, so the film stops there (S4). A person can play the
+ * shared ones too: the words say "if", so a block that plays one of those isn't told apart.
+ */
+function mayPlayOwn(p: Production, scene: SceneId, objects: ReadonlySet<string>): boolean {
+  const method = p.scenes.find((s) => s.id === scene)?.method;
+  const type = p.program.types.find((t) => t.methods.some((m) => m.id === method));
+  if (!type) return false;
+  const others = new Set(type.fields.filter((f) => !objects.has(f.name)).map((f) => f.id));
+  let plays = false;
+  for (const part of [type, ...classMethods(p, scene).map((c) => c.method)])
+    walk(part, (node) => {
+      if (node.kind !== 'call' || node.callee.kind !== 'story') return;
+      if (node.callee.name !== 'playAnimation') return;
+      if (node.target?.kind !== 'fieldRef' || !others.has(node.target.field)) plays = true;
+    });
+  return plays;
+}
+
+export interface MissingNoteProps {
+  readonly production: Production;
+  readonly scene: SceneId;
+  readonly missing: readonly Missing[];
+}
+
+export function MissingNote({ production, scene, missing }: MissingNoteProps) {
+  // A light that isn't here is still a light, and a plain one.
+  const setup = production.scenes.find((s) => s.id === scene)?.setup;
+  const lights = new Set<string>(setup?.objects.filter(isLight).map((o) => o.id));
   const objects = new Set<string>();
   const joints = new Map<string, Set<string>>();
   let backdrop = false;
   for (const m of missing) {
-    if (m.kind === 'model') objects.add(m.object);
-    else if (m.kind === 'joint')
+    if (m.kind === 'model') {
+      if (!lights.has(m.object)) objects.add(m.object);
+    } else if (m.kind === 'joint')
       joints.set(m.object, (joints.get(m.object) ?? new Set<string>()).add(m.joint));
     else if (m.kind === 'backdrop') backdrop = true;
   }
+  // The scene view draws again all through a run, so the blocks are looked at only when they change.
+  const named = [...objects].join(' ');
+  const stops = useMemo(
+    () => named !== '' && mayPlayOwn(production, scene, new Set(named.split(' '))),
+    [production, scene, named],
+  );
   if (objects.size === 0 && joints.size === 0 && !backdrop) return null;
   return (
     <NeutralNote>
       {objects.size > 0 && (
         <span>
-          {words.plural('production.missing.models', objects.size, {
-            names: some(objects),
-          })}{' '}
+          {words.plural(
+            stops ? 'production.missing.modelsStop' : 'production.missing.models',
+            objects.size,
+            { names: some(objects) },
+          )}{' '}
         </span>
       )}
       {backdrop && <span>{words.t('production.missing.backdrop')} </span>}

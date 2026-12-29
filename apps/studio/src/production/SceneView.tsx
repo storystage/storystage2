@@ -678,7 +678,11 @@ export default function SceneView(props: SceneViewProps) {
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
       {state.notReached && <NeutralNote>{words.t('production.rehearse.notReached')}</NeutralNote>}
-      <MissingNote missing={shownScene === scene ? [...lost, ...state.missing] : state.missing} />
+      <MissingNote
+        production={production}
+        scene={scene}
+        missing={shownScene === scene ? [...lost, ...state.missing] : state.missing}
+      />
     </section>
   );
 }
