@@ -315,6 +315,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
 - **The scene's clock stops while a question is open,** with its speech, music and timers. Otherwise, after 20 seconds of thinking, the film would rush through 20 seconds at once. So a question has a pair of messages of its own, and can't use the way a program asks the stage for something: the worker sends everything up to that moment, the page plays up to it, and then all of it stops until the answer (S2).
+- **A question asked while its scene is still fading in** ends the fade: the viewer sees the whole scene, not black or the scene before, and the fade doesn't start again after the answer (S1, 29 Dec 2026).
 - **Two questions at one moment** come one after the other, in the runtime's usual order (S2).
 - **Its words are the learner's.** The question, and the choices in 7.1, are words the viewer reads, so the Prompter may use only the script's words or the learner's own (spec 04, section 6.5).
 
@@ -339,17 +340,25 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 
 **The block's words (D):** "ask to choose: {message} from {choices}".
 
-**On the screen (S5; nothing drawn or tried yet), for all five questions where it applies:**
+**On the screen (S5; the owner approved the drawings on 28 Dec 2026), for all five questions where it applies:**
 - **2 to 6 choices,** in two columns, of 40 characters each at most. With text at 150%, the box scrolls.
-- **Inside the picture's own box,** not a dialog over the page, which nobody would see in full screen.
+- **Inside the player, in the row under the picture,** not a dialog over the page, which nobody would see in full screen. The picture gets smaller to make room, and nothing covers it. On a phone held sideways, which only the Player can be on, the box is beside the picture (to build with the Player). It takes the place of any buttons that are there.
 - **A key already held doesn't answer.** Someone pressing Space to jump as the question opens would choose without reading it. So the focus starts on the question, and a key counts only once it has been let go and pressed again.
+
+**As built (28 Dec 2026; S5), the question box:** `QuestionBox` in `packages/ui`, one for every kind of question, in the Screening room and Rehearse now, and for the Player and a trail's question later. Give it the question's `id` as its key.
+- **The focus** starts on the question's words. Somebody typing elsewhere, as in Blocks beside Rehearse, isn't pulled away. When it closes, the focus goes back where it was.
+- **Typing** on the question goes into the answer, so nobody has to find the box first. Enter answers.
+- **An answer that won't do** is kept, with why under it (D): "Type your answer first.", "That isn’t a number. Type digits, like 2 or 0.5." or "That needs a whole number, like 3." A comma counts as a decimal point, except in thousands: "2,5" is 2.5 and "1,000" is 1000 (S2, 29 Dec 2026). Only digits, one sign and one decimal mark are taken, so "1e3" isn't a number (S1). An answer in words may be empty, as in Alice.
+- **There's no way past it** but an answer, or the player's own Pause and Stop.
+- **Where a question is made,** under the code: "Ask about the story, not the player. Don’t ask for a name, an age or anything private." (D). In a linear film it also says "Nobody can answer in a linear film, so each answer counts as no, 0 or empty.", with **Make this film interactive**.
+- **Still to come:** the limits on choices, said beside the block, with "ask to choose" itself.
 
 ### 7.2 "=, ignoring capitals" (S6's design; S2 runs it)
 
 A typed quiz marks "Yes" wrong when the maker wrote "yes". "Is equal to" compares words exactly. Alice has a comparison that forgives capitals, but an imported world's becomes "is equal to", and the import's report says so.
 
 - **A seventh comparison,** beside "=", for words on both sides. It gives true or false, so "not" gives its opposite.
-- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do."
+- **Its words (D): "{left} = {right}, ignoring capitals".** The owner agreed to it as "is the same word as". Beside "=" in the menu, that looks like the one for words, with "=" for numbers. It's also wrong for an answer of two words, such as "New York". **Its help says:** "Extra spaces and the shape of an apostrophe don't matter either. Spelling and accents do." **This help isn't shown yet** (28 Dec 2026): neither editor has a place for help on a comparison.
 - **It ignores** capitals, and spaces at either end. Capitals are compared in the same way on every device, whatever its language: Turkish, for one, has its own small i (S2).
 - **It treats as the same** a curly and a straight apostrophe, and one space or several, the non-breaking space included. A tablet's keyboard types a curly apostrophe where the maker may have typed a straight one, and a child can't see why "don't" is wrong.
 - **"é" is always the same "é".** It can be stored in two ways that look alike but don't compare as equal, so both sides are put into one form first (Unicode's NFC). S2 tried it: "café" typed both ways matches, and "cafe" still doesn't.

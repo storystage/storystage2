@@ -29,8 +29,11 @@ const GOES_TO: ReadonlySet<string> = new Set([
 /** The questions about an `other` that need only its place. The rest need its size too. */
 const ASKS_ABOUT: ReadonlySet<string> = new Set(['getDistanceTo', 'isFacing']);
 
-/** Whether blocks and questions can be on something of this class: a marker does nothing. */
-export const canAct = (cls: ApiClass): boolean => cls !== 'Marker';
+/**
+ * Whether blocks and questions can be on something of this class. A marker does nothing, and nor
+ * does a track, which has none in the catalogue (spec 24).
+ */
+export const canAct = (cls: ApiClass): boolean => cls !== 'Marker' && cls !== 'Track';
 
 /**
  * Whether a Story API block or question takes a marker in this input or detail. For a Story API

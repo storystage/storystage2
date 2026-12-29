@@ -1003,7 +1003,7 @@ test('keeps pictures of the scenes for people to look at', async ({ page }, info
 
 test('crossfades from one scene to the next (8.3)', async ({ page }) => {
   await open(page);
-  const [before, start, middle, end] = await call<number[][]>(page, 'crossfadeSky');
+  const [before, start, middle, end, ...ended] = await call<number[][]>(page, 'crossfadeSky');
   // At the start, the old sky; half way, half of each; at the end, the new sky alone.
   for (let i = 0; i < 3; i++) {
     expect(Math.abs(start![i]! - before![i]!)).toBeLessThan(6);
@@ -1011,6 +1011,8 @@ test('crossfades from one scene to the next (8.3)', async ({ page }) => {
   }
   expect(end![2]!).toBeLessThan(80);
   expect(before![2]!).toBeGreaterThan(200);
+  // Ended early, the new sky alone, at once.
+  expect(ended).toEqual([end, end, end]);
 });
 
 test('measures what characters and crossfades cost each frame (WP4c, 8.3)', async ({ page }) => {

@@ -14,7 +14,8 @@ import {
   isEnumName,
   isKindOf,
 } from '../catalog/catalog.ts';
-import { DETAILS } from '../catalog/details.ts';
+import { buttonWordsFit } from '../button-words.ts';
+import { clashOf, DETAILS } from '../catalog/details.ts';
 import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
@@ -676,6 +677,13 @@ export function cascadeFor(
     ];
   }
 
+  // Which of the joystick's buttons, and the words on it, are known before the scene runs (spec 22,
+  // section 5.2), so nothing worked out as it plays is offered.
+  const button = node.kind === 'listener' && node.event === 'buttonPress' ? place.param : null;
+  if (button === 'buttonWords') return valuesFor(wanted, undefined).filter((c) => c.ask === 'text');
+  if (button === 'button')
+    return valuesFor(wanted, undefined).filter((c) => c.value?.kind === 'enum');
+
   // In a listener's keys or objects, those it has already aren't offered again ("W or W").
   const taken = takenIn(program, node, place);
   const fitting = valuesFor(wanted, keysOf(program, node)).filter(
@@ -732,7 +740,7 @@ export function detailsToAdd(
   }
   const given = 'details' in found ? Object.keys(found.details) : [];
   return offered
-    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript)
+    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript && !clashOf(d, given))
     .map((name) => ({ name, words: word(`detail.${name}`) }));
 }
 
@@ -753,6 +761,19 @@ export function answer(ask: Ask, text: string, mint: () => NodeId, range?: Numbe
     ok: true,
     value: { id: mint(), kind: ask === 'wholeNumber' ? 'wholeNumber' : 'number', value: n },
   };
+}
+
+/** `answer`, checked against whatever limit the place itself has. */
+export function answerAt(
+  program: Program,
+  place: ValuePlace,
+  ask: Ask,
+  text: string,
+  mint: () => NodeId,
+): Answer {
+  if (place.slot === 'details' && place.param === 'buttonWords' && !buttonWordsFit(text))
+    return { ok: false, reason: word('check.longButton') };
+  return answer(ask, text, mint, rangeAt(program, place));
 }
 
 /** The limit on the value at `place`, if its parameter or detail has one. */

@@ -1,10 +1,18 @@
 import { nodeId, validateRules } from '@storystage/ast';
-import type { Expression, ListenerDecl, MethodDecl, Program, Statement } from '@storystage/ast';
+import type {
+  Expression,
+  FieldDecl,
+  ListenerDecl,
+  MethodDecl,
+  Program,
+  Statement,
+} from '@storystage/ast';
 import { VIEWER_EVENTS, VIEWER_QUESTIONS } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import {
+  asksIn,
   asksViewer,
   hasChances,
   filmKindFor,
@@ -95,6 +103,11 @@ describe('a film made before 1.19.0 (decision 0097, point 11)', () => {
   it.each([...VIEWER_EVENTS])('is interactive with a listener for %s', (event) => {
     const film = opened(before(listening(listener(event))));
     expect(film.production.manifest.filmKind).toBe('interactive');
+  });
+
+  it.each([...VIEWER_QUESTIONS])('finds %s in the code that asks it, however deep', (name) => {
+    expect(asksIn(asking(question(name)).program.types[0]!)).toBe(true);
+    expect(asksIn(listener('clickOnScreen'))).toBe(false);
   });
 
   it.each([...VIEWER_QUESTIONS])('is interactive with %s, inside another block', (name) => {
@@ -256,6 +269,47 @@ describe('hasChances', () => {
     const [s1, s2] = p.scenes.map((s) => s.id);
     const varies = (scene: typeof s1) => sceneVaries(withFilmKind(film, 'interactive'), scene!);
     expect([varies(s1), varies(s2)]).toEqual([true, false]);
+  });
+
+  const varying = (film: Production) =>
+    p.scenes.map((s) => sceneVaries(withFilmKind(film, 'interactive'), s.id));
+  const field = (id: string, value: Expression): FieldDecl => ({
+    id: nodeId(id),
+    kind: 'field',
+    name: 'wait',
+    type: { kind: 'story', name: 'WholeNumber' },
+    initial: value,
+  });
+
+  it('counts a variable of the scene that starts by chance', () => {
+    const film = withTypes([{ ...scene1!, fields: [field('kindwait', random)] }, ...others]);
+    expect(varying(film)).toEqual([true, false, false]);
+  });
+
+  it('counts a film variable, once an answer, the viewer or chance may set one', () => {
+    const [scene2, ...rest] = others;
+    const [main, ...methods] = scene2!.methods;
+    const read = asks({ id: nodeId('kindread'), kind: 'filmRef', field: nodeId('kindhow') });
+    const reads = { ...scene2!, methods: [{ ...main!, body: [read] }, ...methods] };
+    const start: Expression = { id: nodeId('kindfive'), kind: 'wholeNumber', value: 5 };
+    const film = (first: Program['types'][number]): Production => ({
+      ...p,
+      program: {
+        ...p.program,
+        variables: [field('kindhow', start)],
+        types: [first, reads, ...rest],
+      },
+    });
+    // Nothing can have changed it: it's as it was measured.
+    expect(varying(film(scene1!))).toEqual([false, false, false]);
+    expect(varying(film(asking(question('getIntegerFromUser')).program.types[0]!))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(varying(film(asking(random).program.types[0]!))).toEqual([true, true, false]);
+    const clicked = listening(listener('clickOnScreen')).program.types[0]!;
+    expect(varying(film(clicked))).toEqual([false, true, false]);
   });
 });
 

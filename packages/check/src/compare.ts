@@ -85,7 +85,13 @@ export interface SilentSound {
 }
 
 export interface FrameRun {
+  /** With only the sketches that say where something goes (`plannedSketches`). */
   readonly frame: Frame;
+  /**
+   * Whether the frame still has sketches an Alice import drew (spec 19, section 8). It isn't a
+   * picture of the shot yet, so what's on screen and not on it says nothing.
+   */
+  readonly importDrew?: boolean;
   /** The scene's place in the running order, and the frame's number ("2.1"). */
   readonly sceneNumber: number;
   readonly frameNumber: string;
@@ -393,7 +399,7 @@ export function compareFrame(run: FrameRun): CheckItem[] {
     }
 
   // Characters on screen that the sketch hasn't got. A light can't be seen (S3, 26 Dec).
-  for (const c of unsketched)
+  for (const c of run.importDrew ? [] : unsketched)
     if (onScreen(c) && !c.light)
       add({
         id: `extra:${c.object}`,

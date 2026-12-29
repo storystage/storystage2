@@ -47,6 +47,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `MovableTurnable.moveAndOrientTo` | `SMovableTurnable.moveAndOrientTo` | — | Move Component To |
 | `MovableTurnable.place` | `SMovableTurnable.place` | — | Set Actor Location, from the target’s bounds |
 | `MovableTurnable.setVehicle` | `SModel.setVehicle`, `SCamera.setVehicle`, `SMarker.setVehicle` | — | Attach Actor To Actor |
+| `MovableTurnable.goAlong` | — | — | Spline component, and Set Actor Transform at a distance along it |
 | `Scene.getAtmosphereColor` | `SScene.getAtmosphereColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.setAtmosphereColor` | `SScene.setAtmosphereColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.getFromAboveLightColor` | `SScene.getFromAboveLightColor` | — | Sky Atmosphere and Directional Light settings |
@@ -150,6 +151,8 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `arrowKeyPress` | `SScene.addArrowKeyPressListener` | — | Input actions |
 | `numberKeyPress` | `SScene.addNumberKeyPressListener` | — | Input actions |
 | `moveWithArrowKeys` | `SScene.addObjectMoverFor` | — | Input actions with Add Movement Input |
+| `steerWithJoystick` | — | — | Input actions with Add Movement Input |
+| `buttonPress` | — | — | Input actions |
 | `letViewerMove` | `SScene.addDefaultModelManipulation` | — | Input actions with a Physics Handle |
 | `droppedOn` | — | — | Actor overlap and hit events |
 | `timer` | `SScene.addTimeListener` | — | Set Timer by Event |

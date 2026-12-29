@@ -50,7 +50,7 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   playedProgram,
@@ -180,6 +180,16 @@ function measuredSounds(
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
     // waits, asks or goes by chance has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
+    // Without a scene that waits, the film plays as it was measured, so its blocks' sounds are known.
+    ...(waits.size > 0
+      ? {}
+      : {
+          blocks: (timeline.sounds ?? []).map((s) => ({
+            sound: s.sound,
+            start: s.start / 1_000_000,
+            end: (s.start + s.duration) / 1_000_000,
+          })),
+        }),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
       return clip ? files.bytes(clip) : (files.shelf?.(sound) ?? null);
@@ -756,6 +766,17 @@ export function ScreeningTab(props: ScreeningTabProps) {
             void slot.get()?.seek(t);
           }}
           player={<div ref={canvasRef} className="sr-canvas" />}
+          {...(state.question
+            ? {
+                below: (
+                  <QuestionBox
+                    key={state.question.id}
+                    {...state.question}
+                    onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
+                  />
+                ),
+              }
+            : {})}
           captions={state.captions}
           error={state.error}
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}

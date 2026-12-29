@@ -129,7 +129,7 @@ describe('calls (spec 19, 5.1)', () => {
     ]);
   });
 
-  it('keep a question to the audience, and say it doesn’t work yet', () => {
+  it('keep a question to the audience, which the film asks its viewer', () => {
     const { built, body } = build([
       statement(
         invoke(on(cat), javaMethod('SModel', 'say'), [
@@ -140,7 +140,7 @@ describe('calls (spec 19, 5.1)', () => {
     expect(body[0]).toMatchObject({
       args: { text: { kind: 'functionCall', callee: { name: 'getStringFromUser' } } },
     });
-    expect(built.gaps).toMatchObject([{ kind: 'block', why: /don’t work in StoryStage yet/ }]);
+    expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
 
@@ -861,7 +861,7 @@ describe('events (spec 19, section 6)', () => {
     );
 
   it('give a timer a time where Alice’s goes off as often as it can, as ours stops the film', () => {
-    const timer = (seconds: number) => {
+    const timer = (seconds: number | object) => {
       const lambda = n('LambdaExpression', {
         value: n('UserLambda', {
           requiredParameters: [],
@@ -869,7 +869,10 @@ describe('events (spec 19, section 6)', () => {
         }),
       });
       const add = statement(
-        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(seconds)]),
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [
+          lambda,
+          typeof seconds === 'number' ? num(seconds) : (seconds as ReturnType<typeof num>),
+        ]),
       );
       const init = method('initializeEventListeners', [add], { level: 'MANAGED' });
       const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
@@ -882,6 +885,12 @@ describe('events (spec 19, section 6)', () => {
       gaps: [{ kind: 'value', what: 'add time listener, seconds' }],
     });
     expect(timer(2)).toMatchObject({ args: { seconds: { value: 2 } }, gaps: [] });
+    // Nor can it ask the viewer: nobody can answer before the scene starts (spec 02, section 3).
+    const asks = invoke(on(cat), javaMethod('SThing', 'getDoubleFromUser'), [text('How often?')]);
+    expect(timer(asks)).toMatchObject({
+      args: { seconds: { kind: 'none' } },
+      gaps: [{ kind: 'value', what: 'timer, seconds', why: /needs choosing again/ }],
+    });
   });
 
   it('keep a scene-start listener that does more, without its call to the script', () => {

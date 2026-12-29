@@ -1,0 +1,9 @@
+{
+  "title": "Two friends",
+  "backdrop": "grass",
+  "objects": [
+    { "name": "grace", "class": "Biped", "item": "makehuman/Biped/p17", "position": { "x": -1.5, "y": 0, "z": 0 } },
+    { "name": "yusuf", "class": "Biped", "item": "makehuman/Biped/p19", "position": { "x": 1.5, "y": 0, "z": 0 } }
+  ],
+  "program": []
+}
