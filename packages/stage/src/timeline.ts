@@ -56,6 +56,8 @@ import type { Box } from './hull.ts';
 import { RAILS, railTop } from './rails.ts';
 import { trackCurve, type TrackCurve } from './track.ts';
 import { trackRun, type Run } from './track-run.ts';
+import { levelAhead } from './slide.ts';
+import { gone, STEER_TURN, steered, type Push } from './steering.ts';
 import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
 import {
   grownTurned,
@@ -71,8 +73,11 @@ import {
   freshBody,
   isAction,
   naturalLength,
+  steeredSteps,
+  steeredWalk,
   steps,
   trackWalk,
+  type SteeredWalk,
   type Walking,
   resolveAction,
   type Action,
@@ -341,6 +346,16 @@ type Resolved =
       steps: Walking | null;
       flies?: boolean;
     }
+  /** A push of the joystick, in what carries the object: how fast, how far round, and facing where. */
+  | {
+      kind: 'steer';
+      speed: number;
+      turns: number;
+      facing: number;
+      /** From the scene's axes to those of what carries it. */
+      back: Quat;
+      steps: SteeredWalk | null;
+    }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
@@ -378,12 +393,19 @@ type Resolved =
  * number would draw a wrong picture with no error (S2).
  */
 const OWN_SEQ = 2 ** 52;
+/** Everywhere the joystick has been pushed, for one object, and how it steps. */
+interface Steering {
+  readonly pushes: Push[];
+  steps: SteeredWalk | null;
+}
+
 /** What a command can do that leaves its object somewhere else, or on something else. */
 const PLACING_KINDS: readonly Resolved['kind'][] = [
   'translate',
   'rotate',
   'shift',
   'goAlong',
+  'steer',
   'vehicle',
   'shot',
   'action',
@@ -1045,11 +1067,14 @@ export class Timeline {
    * it at `since`: a move of the viewer's comes after everything else at its time.
    */
   movedByBlock(object: ObjectId, since: Micros): boolean {
+    const until = this.pushes(this.now);
     return this.commands.some((c, i) => {
       if (c.object !== object || c.start > this.now || this.placings.has(c.seq)) return false;
+      const r = this.resolve(i);
+      if (r.kind === 'steer')
+        return (r.speed !== 0 || r.turns !== 0) && until.get(i)! > since && this.now > since;
       if (c.duration === 0 ? c.start <= since : c.start + c.duration <= since || this.now <= since)
         return false;
-      const r = this.resolve(i);
       return PLACING_KINDS.includes(r.kind);
     });
   }
@@ -1634,20 +1659,66 @@ export class Timeline {
   /** The scene at `t`, counting commands before index `limit` (in start, seq order) only. */
   private evaluate(t: Micros, limit = this.commands.length): SceneState {
     const state = this.fresh();
+    const until = this.pushes(t, limit);
+    const steering = new Map<ObjectId, Steering>();
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
       if (this.placing && i >= this.placing.at && !this.placing.turns.has(i)) continue;
       const r = this.resolve(i);
+      if (r.kind === 'steer') {
+        const s = state.get(c.object)!;
+        const end = until.get(i)!;
+        const { by, turns } = steered(r, (Math.min(t, end) - c.start) / 1_000_000);
+        s.position = add(s.position, rotate(r.back, by));
+        s.rotation = mul(axisTurns(rotate(r.back, UP), turns), s.rotation);
+        let so = steering.get(c.object);
+        if (!so) steering.set(c.object, (so = { pushes: [], steps: null }));
+        // By its height, so its steps don't skip while it grows.
+        const tall = r.steps?.walk.height ?? 1;
+        so.pushes.push({ start: c.start / 1_000_000, end: end / 1_000_000, speed: r.speed / tall });
+        so.steps = r.steps;
+        continue;
+      }
       const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
       apply(state.get(c.object)!, r, p, t, c, state);
       this.flying(state.get(c.object)!, r, t, c);
     }
     // Wings turn nothing round, and they'd ask where the "place" goes.
     if (this.placing) return state;
-    for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit);
-    for (const id of this.lifted.keys()) this.airborne(state.get(id)!, id, t, limit);
+    for (const [id, { pushes, steps }] of steering) {
+      if (!steps) continue;
+      const went = gone(pushes, t / 1_000_000);
+      const tall = steps.walk.height;
+      steeredSteps(state.get(id)!, steps, {
+        ahead: went.ahead * tall,
+        back: went.back * tall,
+        lately: (of) => went.lately((speed) => of(speed * tall)),
+        moving: went.moving,
+      });
+    }
+    for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit, until);
+    for (const id of this.lifted.keys()) this.airborne(state.get(id)!, id, t, limit, until);
     return state;
+  }
+
+  /**
+   * Until when each push of the joystick holds: the same object's next one, or for ever. By where the
+   * push is among the commands. Only those begun by `t` count, so nothing looks ahead.
+   */
+  private pushes(t: Micros, limit = this.commands.length): ReadonlyMap<number, Micros> {
+    const until = new Map<number, Micros>();
+    const last = new Map<ObjectId, number>();
+    for (let i = 0; i < limit; i++) {
+      const c = this.commands[i]!;
+      if (c.start > t) break;
+      if (c.kind !== 'steer') continue;
+      const before = last.get(c.object);
+      if (before !== undefined) until.set(before, c.start);
+      last.set(c.object, i);
+      until.set(i, Infinity);
+    }
+    return until;
   }
 
   /**
@@ -1655,7 +1726,13 @@ export class Timeline {
    * block of its own. Someone carried (in a boat, say) isn't moving, nor is someone turning on the
    * spot. The learner's own spread, fold or turn of a wing wins (`worn-wings.ts`).
    */
-  private beating(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
+  private beating(
+    s: ObjectState,
+    id: ObjectId,
+    t: Micros,
+    limit: number,
+    until: ReadonlyMap<number, Micros>,
+  ): void {
     // Walking somewhere themselves, they beat already.
     if (s.body?.layers.some((l) => l.coded)) return;
     const seconds = (at: Micros) => at / 1_000_000;
@@ -1667,9 +1744,9 @@ export class Timeline {
       const c = this.commands[i]!;
       if (c.start > t) break;
       const r = this.resolve(i);
-      const end = c.start + c.duration;
+      const end = until.get(i) ?? c.start + c.duration;
       if (c.object !== id) {
-        if (c.duration > 0 && travels(r)) moves.push({ object: c.object, start: c.start, end });
+        if (end > c.start && travels(r)) moves.push({ object: c.object, start: c.start, end });
       } else if (r.kind === 'vehicle') rides.push({ on: r.vehicle, from: c.start });
     }
     const worn = rides.flatMap(({ on, from }, i) => {
@@ -1720,19 +1797,30 @@ export class Timeline {
    * spread, fold or turn has them, as with worn wings. So does one that a move takes through the
    * air (`fliesBy`, issue 1477). One after another is one flight.
    */
-  private airborne(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
+  private airborne(
+    s: ObjectState,
+    id: ObjectId,
+    t: Micros,
+    limit: number,
+    until: ReadonlyMap<number, Micros>,
+  ): void {
     const flights: Span[] = [];
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
-      if (c.object !== id || c.duration === 0) continue;
+      const end = until.get(i) ?? c.start + c.duration;
+      if (c.object !== id || end === c.start) continue;
       const r = this.resolve(i);
       const flies =
         r.kind === 'translate' || r.kind === 'shift' || r.kind === 'goAlong'
           ? r.flies
-          : r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0;
-      if (flies)
-        flights.push({ start: c.start / 1_000_000, end: (c.start + c.duration) / 1_000_000 });
+          : r.kind === 'steer'
+            ? r.steps?.walk.flies && r.speed !== 0
+            : r.kind === 'action' &&
+              r.action.kind === 'walk' &&
+              r.action.flies &&
+              r.action.total > 0;
+      if (flies) flights.push({ start: c.start / 1_000_000, end: end / 1_000_000 });
     }
     if (flights.length === 0) return;
     const flight = this.flights.get(id);
@@ -1933,6 +2021,19 @@ export class Timeline {
           );
         case 'goAlong':
           return this.alongTrack(before, c);
+        case 'steer': {
+          const steps = steeredWalk(this.world, before, c.object, here);
+          const ahead = levelAhead(here.rotation);
+          return {
+            kind: 'steer',
+            speed: c.forwards * (c.speed ?? steps?.walk.walkSpeed ?? THING_SPEED),
+            // To its right, which is from +Z towards -X.
+            turns: -STEER_TURN * c.across,
+            facing: Math.atan2(ahead.x, ahead.z) / (2 * Math.PI),
+            back: conjugate(carrier.rotation),
+            steps,
+          };
+        }
         case 'rotate':
           return { kind: 'rotate', axis: carried(rotate(axes(c.space), c.axis)), turns: c.turns };
         case 'turnToFace': {
@@ -2117,7 +2218,7 @@ export class Timeline {
       run,
       here,
       carrier: self.vehicle === null ? IDENTITY_Q : scenePose(state, self.vehicle).rotation,
-      pace: walk?.walkSpeed ?? TRACK_SPEED,
+      pace: walk?.walkSpeed ?? THING_SPEED,
       steps: walk && !beats ? trackWalk(this.world, state, c.object, here, run.length) : null,
       ...(flies && this.lifted.has(c.object) ? { flies } : {}),
     };
@@ -2423,6 +2524,13 @@ export class Timeline {
         finite(c.laps ?? 1, c.speed ?? 1);
         if (!((c.laps ?? 1) > 0)) throw bad('Laps are more than 0.');
         if (!((c.speed ?? 1) > 0)) throw bad('A speed is more than 0.');
+        break;
+      case 'steer':
+        if (!(Math.abs(c.forwards) <= 1 && Math.abs(c.across) <= 1))
+          throw bad('A joystick goes from -1 to 1 each way.');
+        finite(c.speed ?? 1);
+        if (!((c.speed ?? 1) > 0)) throw bad('A speed is more than 0.');
+        if (c.duration !== 0) throw bad('A push of the joystick holds until the next one.');
         break;
       case 'moveTo':
         path(c.pathStyle);
@@ -2782,8 +2890,8 @@ function boarding(
   return { kind: 'vehicle', vehicle, shift: position, turn: rotation };
 }
 
-/** How fast a thing goes along a track unless it's told, in metres a second (S1, 28 Dec). */
-const TRACK_SPEED = 2;
+/** How fast a thing goes along a track, or steered, unless it's told, in metres a second (S1, 28 Dec). */
+const THING_SPEED = 2;
 /** How far in front of its middle a thing follows a track, and behind, as a part of its length. */
 const FOLLOWS_AT = 0.35;
 
@@ -2797,7 +2905,9 @@ const travels = (r: Resolved): boolean =>
     ? length(r.delta) > 1e-6
     : r.kind === 'goAlong'
       ? r.run.length > 1e-6
-      : r.kind === 'action' && r.action.kind === 'walk' && r.action.total > 1e-6;
+      : r.kind === 'steer'
+        ? r.speed !== 0
+        : r.kind === 'action' && r.action.kind === 'walk' && r.action.total > 1e-6;
 
 const blendOf = (from: string | null, p: number): Blend | null =>
   p >= 1 ? null : { from, amount: p };
