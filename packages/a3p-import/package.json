@@ -9,6 +9,7 @@
     "./worker": "./src/alice-worker.ts",
     "./worker-client": "./src/worker-client.ts",
     "./a3w": "./src/import-a3w.ts",
+    "./first-frame": "./src/first-frame.ts",
     "./models": "./src/models.ts",
     "./sounds": "./src/sounds.ts",
     "./short-wait": "./src/short-wait.ts",
