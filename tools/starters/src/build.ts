@@ -9,6 +9,7 @@
 import {
   idMinter,
   indexProgram,
+  markAll,
   newProgram,
   type EditOperation,
   type Expression,
@@ -987,5 +988,7 @@ export function buildStarter(spec: StarterSpec): Production {
     throw new Error(`${spec.id} waits for its viewer, so its filmKind must be interactive.`);
   const problems = checkReferences(p);
   if (problems.length) throw new Error(`${spec.id}: ${JSON.stringify(problems)}`);
-  return p;
+  // AI wrote the code of every film made here, so each block says so (spec 01, section 4.7). A
+  // scene's own script method is where the learner's code goes too, so it has no mark.
+  return { ...p, program: markAll(p.program, new Set(p.scenes.map((s) => s.method))) };
 }
