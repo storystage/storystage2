@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.20.0, a draft for comment.** 132 blocks, 16 events, 31 details and 25 value types.
+**Version 0.20.0, a draft for comment.** 133 blocks, 16 events, 35 details and 26 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -76,6 +76,7 @@ Alice's forward is -Z, but a glTF model faces +Z, so some of these axes have the
 | `Flyer` | `JointedModel` | concrete | flyer | `SFlyer` |
 | `Swimmer` | `JointedModel` | concrete | swimmer | `SSwimmer` |
 | `Slitherer` | `JointedModel` | concrete | slitherer | `SSlitherer` |
+| `Track` | — | concrete | track | — |
 <!-- /reference:classes -->
 
 Alice's shapes (box, sphere, cone and the others) are Props here. A joint can turn but not move.
@@ -110,6 +111,7 @@ Alice's shapes (box, sphere, cone and the others) are Props here. A joint can tu
 | `JointChain` | `neck`, `tail` | storystage |
 | `Way` | `usual`, `briskly`, `slowly`, `sneaking`, `crawling`, `backwards`, `sidewaysLeft`, `sidewaysRight` | storystage |
 | `BodyMove` | `jump`, `longJump`, `dodgeForward`, `dodgeBackward`, `dodgeLeft`, `dodgeRight`, `pushUps`, `sitUps`, `chop`, `dig`, `hammer`, `pickaxe`, `saw`, `workA`, `workB`, `workC`, `fishingCast`, `fishingWait`, `fishingBite`, `fishingTug`, `fishingReel`, `fishingStruggle`, `fishingCatch`, `appearFromAir`, `appearFromGround`, `throw`, `useItem`, `holdA`, `holdB`, `holdC` | storystage |
+| `TrackDirection` | `forwards`, `backwards` | storystage |
 | `ParticleEffect` | `smoke`, `sparkles`, `snow`, `embers`, `splash`, `bubbles` | storystage |
 | `Weather` | `clear`, `rain`, `snow`, `embers`, `sparkles`, `bubbles` | storystage |
 | `ColorLook` | `natural`, `blackAndWhite`, `sepia`, `night`, `warm`, `cool` | storystage |
@@ -152,6 +154,10 @@ A whole number fits where a number is wanted, a colour or a model's original col
 | `fadeOut` | `Number` | `0` | positiveOrZero | fade out for |
 | `playFrom` | `Number` | `0` | positiveOrZero | play from |
 | `playTo` | `Number` | the sound’s end | positive | play to |
+| `speed` | `Number` | its own walk, or 2 metres a second for anything that has none | positive | how fast |
+| `trackDirection` | `TrackDirection` | `forwards` | — | which way |
+| `laps` | `Number` | `1` | positive | how many times round |
+| `faceAlong` | `Boolean` | `true` | — | face along the track |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /reference:details -->
@@ -247,12 +253,13 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 
 ### 6.2 Added by StoryStage
 
-StoryStage can't run one of these yet: `getChoiceFromUser`, as with the four questions above.
+StoryStage can't run two of these yet: `getChoiceFromUser`, as with the four questions above, and `goAlong`.
 
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `getChoiceFromUser` | function | `message: Text`, `choices: Text[]` | `Text` | — | ask to choose: {message} from {choices} |
+| `MovableTurnable` | `goAlong` | procedure | `track: Track` | — | `speed`, `duration` (left out: worked out from the speed), `trackDirection`, `laps`, `faceAlong`, `animationStyle` (left out: the same speed from start to finish) | go along {track} |
 | `Scene` | `setWeather` | procedure | `weather: Weather` | — | `duration`, `animationStyle`, `heaviness` | change the weather to {weather} |
 | `Scene` | `goToScene` | procedure | `scene: SceneId` | — | — | go to {scene} |
 | `Scene` | `fadeToBlack` | procedure | — | — | `duration` | fade to black |

@@ -62,6 +62,7 @@ import {
 } from 'react';
 import {
   playedProgram,
+  sceneVaries,
   viewerActs,
   type FrameId,
   type Production,
@@ -164,6 +165,8 @@ const NOT_YET: ScreeningState = {
   showing: null,
   waiting: false,
   changed: false,
+  question: null,
+  shown: [],
   error: null,
   captions: [],
 };
@@ -179,13 +182,15 @@ function measuredSounds(
   files: SoundSource,
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
-  const waits = new Set(timeline.scenes.filter((s) => s.waits).map((s) => s.scene));
+  const waits = new Set(
+    timeline.scenes.filter((s) => s.waits || sceneVaries(p, s.scene)).map((s) => s.scene),
+  );
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths.get(scene) ?? 0,
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
-    // waits has no length to fade by.
+    // waits, asks or goes by chance has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
     // Without a scene that waits, the film plays as it was measured, so its blocks' sounds are known.
     ...(waits.size > 0
