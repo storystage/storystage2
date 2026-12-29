@@ -1,0 +1,15 @@
+# A trial of S8's, never for main: lists the parts of Windows' Save window for a test.
+name: Save window trial
+on:
+  push:
+    branches: [s8/save-window-trial]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: powershell
+        run: ./dump.ps1
