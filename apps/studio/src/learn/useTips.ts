@@ -87,15 +87,25 @@ export function useTips(learner: string | null, blocked: boolean): Tips {
 
   useEffect(() => {
     if (!watching || open || settings.seen.includes(AI_TIP)) return;
+    // It waits while a pointer is down: it would cover where a dragged block goes.
+    let held = false;
+    const hold = (e: Event) => {
+      held = e.type === 'pointerdown';
+    };
+    const presses = ['pointerdown', 'pointerup', 'pointercancel'];
+    for (const type of presses) document.addEventListener(type, hold, true);
     const timer = setInterval(() => {
-      const found = aiTip();
+      const found = held ? null : aiTip();
       if (!found) return;
       const next = { ...settings, seen: [...settings.seen, found.tip.control] };
       setSettings(next);
       writeTips(learner, next);
       setOpen({ ...found, box: found.anchor.getBoundingClientRect() });
     }, LOOK_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      for (const type of presses) document.removeEventListener(type, hold, true);
+    };
   }, [watching, open, learner, settings]);
 
   return {
