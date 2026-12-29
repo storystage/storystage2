@@ -1,72 +1,10 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { nodeId, type Expression, type FieldDecl, type Statement } from '@storystage/ast';
-import { demoProduction, saveProduction, withFilmKind } from '@storystage/production';
 import { expect, test, type Page } from '@playwright/test';
 import { openFilm } from './parity/film.ts';
+import { coinsFilm } from './coins-film.ts';
 
 // Somebody's place in a film (spec 22, section 3), the whole way: saved in the browser as a scene
 // begins, asked about after a reload, carried on from with what they had, and cleared.
-
-const COINS = nodeId('coinsvar');
-let n = 0;
-const id = () => nodeId(`place${(++n).toString(36).padStart(3, '0')}`);
-const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
-const coins = (): Expression => ({ id: id(), kind: 'filmRef', field: COINS });
-
-/** Scene 1 finds three coins at once. Scene 2 says how many there are, for a while. */
-function film() {
-  const p = demoProduction();
-  const [one, two] = p.manifest.runningOrder.map(
-    (r) => p.scenes.find((s) => s.id === r.scene)!.method,
-  );
-  const types = p.program.types.map((t) => {
-    const object = t.fields.find((f) => f.name === 'penguin');
-    const found: Statement = {
-      id: id(),
-      kind: 'assign',
-      target: coins(),
-      value: whole(3),
-    } as never;
-    const say = (): Statement => ({
-      id: id(),
-      kind: 'call',
-      target: {
-        id: id(),
-        kind: 'fieldRef',
-        target: { id: id(), kind: 'this' },
-        field: object!.id,
-      },
-      callee: { kind: 'story', name: 'say' },
-      args: {
-        text: {
-          id: id(),
-          kind: 'join',
-          left: { id: id(), kind: 'text', value: 'Coins so far: ' },
-          right: coins(),
-        },
-      },
-      details: { duration: { id: id(), kind: 'number', value: 25 } },
-    });
-    return {
-      ...t,
-      methods: t.methods.map((m) =>
-        m.id === one ? { ...m, body: [found] } : m.id === two ? { ...m, body: [say()] } : m,
-      ),
-    };
-  });
-  const variables = [
-    {
-      id: COINS,
-      kind: 'field',
-      name: 'coins',
-      type: { kind: 'story', name: 'WholeNumber' },
-      initial: whole(0),
-    } satisfies FieldDecl,
-  ];
-  return saveProduction(
-    withFilmKind({ ...p, program: { ...p.program, types, variables } }, 'interactive'),
-  );
-}
 
 const SAVED = /This browser remembers your place in this story/;
 const ASKED =
@@ -74,7 +12,7 @@ const ASKED =
 
 /** Opened from a file, a film is in My films once it's saved. */
 async function start(page: Page) {
-  await openFilm(page, film(), 'Blocks');
+  await openFilm(page, coinsFilm(), 'Blocks');
   await page.keyboard.press('Control+s');
   await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
   return screeningRoom(page);
@@ -165,7 +103,7 @@ test('a jump along the bar leaves a saved place as it was', async ({ page }) => 
 
 test('a film opened from a file is put in My films, with the place reached', async ({ page }) => {
   test.setTimeout(150_000);
-  await openFilm(page, film(), 'Blocks');
+  await openFilm(page, coinsFilm(), 'Blocks');
   let { room, button } = await screeningRoom(page);
   await button('Play').click();
   await expect(room.getByText('This story can’t remember your place yet.')).toBeInViewport({
