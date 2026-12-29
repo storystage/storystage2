@@ -1040,10 +1040,9 @@ describe('a question to the viewer', () => {
   });
 
   describe('run ahead of', () => {
-    async function watched(production: Production) {
+    async function watched(production: Production, port = runtime()) {
       await settle();
       const stage = new FakeStage();
-      const port = runtime();
       const options = { production, stage, port, seed: 1, trace: true, viewer: true } as const;
       const playback = new Playback({ ...options, mode: 'rehearse' });
       await playback.start();
@@ -1058,6 +1057,33 @@ describe('a question to the viewer', () => {
       await playback.frame(micros(1.1));
       expect(playback.question()?.message).toBe('Second?');
       expect(stage.time()).toBe(micros(1));
+    });
+
+    it('takes no click, key or push on the way, and starts from there with the joystick as it is', async () => {
+      const sent: string[] = [];
+      const port = runtime((m) => {
+        if (m.type === 'event') sent.push(m.event.kind);
+      });
+      const production = withSceneOne([say('one'), say('two')], [listener('clickOnScreen', [])]);
+      const { playback, stage } = await watched(production, port);
+      const allow = vi.spyOn(stage.viewer, 'allow');
+      let changed = 0;
+      let acted = 0;
+      playback.on((e) => {
+        if (e.kind === 'viewer') changed++;
+        if (e.kind !== 'commands' || acted++ > 0) return;
+        stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 });
+        playback.event({ kind: 'key', key: 'a', at: 0 });
+        playback.control({ kind: 'button', button: 1 });
+        playback.control({ kind: 'steer', across: 0, forwards: 1 });
+      });
+      await fastForward(playback, 0, micros(0.9));
+      expect(acted).toBeGreaterThan(0);
+      expect(sent).toEqual(['steer']);
+      expect(changed).toBe(1);
+      expect(allow).toHaveBeenLastCalledWith(true);
+      stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 });
+      expect(sent).toEqual(['steer', 'click']);
     });
 
     it('to a block, is answered on the way, and asked at the block itself', async () => {
