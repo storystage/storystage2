@@ -216,17 +216,25 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
   const { smallPlayerWorld } = await import('@storystage/a3p-import/testing-a3w');
   await startWithClass(page, ['Sam']);
   await page.getByRole('row', { name: 'Sam' }).click();
-  await page.getByRole('button', { name: /^Film:/ }).click();
-  await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
-  await page.getByLabel('An Alice world to open').setInputFiles({
-    name: 'player.a3w',
-    mimeType: 'application/octet-stream',
-    buffer: Buffer.from(await smallPlayerWorld()),
-  });
+  const buffer = Buffer.from(await smallPlayerWorld());
+  const openWorld = async () => {
+    await page.getByRole('button', { name: /^Film:/ }).click();
+    await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
+    await page
+      .getByLabel('An Alice world to open')
+      .setInputFiles({ name: 'player.a3w', mimeType: 'application/octet-stream', buffer });
+  };
+  await openWorld();
   // The world's own sound and the learner's own model need a licence before the film opens.
   const asks = page.getByRole('dialog', { name: 'Where did these come from?' });
   await expect(asks).toBeVisible({ timeout: 60_000 });
   await asks.getByRole('button', { name: 'Not sure about the rest' }).click();
+  // Cancelled, then opened again: it's all still answered (9.8).
+  await asks.getByRole('button', { name: 'Cancel' }).click();
+  await expect(asks).toHaveCount(0);
+  await openWorld();
+  await expect(asks).toBeVisible({ timeout: 60_000 });
+  await expect(asks.getByText('Not answered yet')).toHaveCount(0);
   await asks.getByRole('button', { name: 'Open the film' }).click();
   // The real worker, picture tools and sound decoder: nothing is left out.
   const report = page.getByRole('dialog', { name: 'From Alice: player' });

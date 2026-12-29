@@ -422,6 +422,53 @@ export interface FilmFile {
 /** What an exported film's files may end in: the video and its two caption formats. */
 export const FILM_EXTENSIONS = ['mp4', 'vtt', 'srt'] as const;
 
+/** The largest film written to the disk as it's made: just under what a USB stick's FAT32 takes. */
+export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
+
+/** The most bytes in one `FilmWriter.write`. */
+export const FILM_WRITE_LIMIT = 8 * 1024 * 1024;
+
+/** What `FilmWriter.finish` saved. */
+export interface FinishedFilm {
+  /** The name used, without an extension. */
+  readonly name: string;
+  /** Whether every caption file asked for is beside the film. */
+  readonly captions: boolean;
+}
+
+/**
+ * An exported film on its way to the disk as it's made (11.11), so a long one is never held in
+ * memory. Until `finish` has worked there's no whole film: only a part-file, which `discard` takes
+ * away. Nothing here does that by itself, so a film that took an hour is never lost to a failure
+ * somebody can put right.
+ */
+export interface FilmWriter {
+  /** The room where the film is going, in bytes. `null` where nothing says, as in the browser. */
+  readonly free: number | null;
+  /**
+   * Writes a piece at `at`, one at a time. It may go back over what's written, as an MP4's first
+   * bytes are filled in last, but never leaves a gap: past the end, or a piece over
+   * `FILM_WRITE_LIMIT`, is `invalid`. Past `FILM_DISK_LIMIT` is `too_big`. Those write nothing, and
+   * the film can go on. After any other failure it can't: only `discard` is left.
+   */
+  write(at: number, bytes: Uint8Array): Promise<void>;
+  /**
+   * Puts the film in its place, with its captions (`.vtt`, `.srt`) beside it under the same name.
+   * It throws only if the film isn't there. `locked` can be asked again, once the player that has
+   * the old film open is closed; after any other code but `invalid`, only `discard` is left.
+   *
+   * If the film is there but not all its captions, `captions` is `false`, and asking again tries
+   * those alone.
+   */
+  finish(captions: readonly FilmFile[]): Promise<FinishedFilm>;
+  /**
+   * Takes away what was written. It waits for what's under way first, and once the film is in its
+   * place it does nothing. So a Cancel can come too late: go by what `finish` says, not by Cancel
+   * having been pressed. A second one does nothing either: a newer film may have the name by then.
+   */
+  discard(): Promise<void>;
+}
+
 /**
  * The system's own file picker (decision 0065): the device, a school drive, OneDrive, Google
  * Drive. StoryStage has no sign-in of its own. Everything read here is untrusted, and goes
@@ -454,6 +501,13 @@ export interface FilePicker {
    * studio saves the files its own way.
    */
   saveFilm?(name: string, files: readonly FilmFile[]): Promise<void>;
+  /**
+   * Asks where an exported film goes, before it's made, and gives what writes it there (11.11).
+   * `name` is as `safeFileName` gives it. Call it straight from a press: the browser opens its
+   * dialog only then. Missing where a film can't be written as it's made: Firefox, Safari, Android
+   * and iPad.
+   */
+  startFilm?(name: string): Promise<FilmWriter>;
 }
 
 /**

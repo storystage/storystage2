@@ -26,7 +26,7 @@ import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
-import { asksOf, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
+import { asksOf, fileMark, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
@@ -67,6 +67,7 @@ import { AboutCard } from './settings/AboutCard.tsx';
 import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
+import { GamepadCard } from './settings/GamepadCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
 import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
@@ -74,6 +75,7 @@ import { lookForFilms, type Unopened } from './settings/unopened.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
 import { Shell, type Overlay } from './shell/Shell.tsx';
+import type { LicenceFields } from './sound/SoundLicence.tsx';
 import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
 import { useModelSource } from './stage/useModelSource.ts';
 import { useVoices } from './speech/useVoices.ts';
@@ -201,7 +203,17 @@ interface AliceWorld {
 type AliceStep =
   // No `stop` once it's being saved as a film: that can't be cancelled part-way.
   | { readonly kind: 'opening'; readonly progress: AliceProgress; readonly stop?: () => void }
-  | { readonly kind: 'asking'; readonly world: AliceWorld; readonly asks: readonly AliceAsk[] }
+  | {
+      readonly kind: 'asking';
+      readonly world: AliceWorld;
+      readonly asks: readonly AliceAsk[];
+      /** Which file it came from (`fileMark`), for its answers to be kept by. */
+      readonly file: string | null;
+      /** What was answered before, for the same file. */
+      readonly kept?: readonly LicenceFields[] | undefined;
+      /** The film open before it couldn't be saved, so the questions are back. */
+      readonly notSaved?: boolean;
+    }
   | {
       readonly kind: 'report';
       readonly title: string;
@@ -368,6 +380,16 @@ export function App({
   const [reveal, setReveal] = useState<{ node: NodeId; n: number } | null>(null);
   // What came across from the Alice world just opened, until it's read and closed.
   const [aliceStep, setAliceStep] = useState<AliceStep | null>(null);
+  /**
+   * The last answers to an Alice file's questions, so an import that's cancelled or can't be saved
+   * doesn't ask them all again. For the pupil whose folder is open, and never written down: they
+   * can hold somebody's name.
+   */
+  const aliceAnswers = useRef<{
+    readonly folder: PupilFolder;
+    readonly file: string | null;
+    readonly fields: readonly LicenceFields[];
+  } | null>(null);
   const aliceInput = useRef<HTMLInputElement>(null);
   const editors = useEditorHost(studio.session, setSaid, host.policy.editor.locked);
   // The frames Rehearse has played since they last changed (07-ux 2.3), for this session only.
@@ -694,7 +716,14 @@ export function App({
         models: result.broughtModels.map((m) => m.name),
       };
       const asks = asksOf(world.production, result.broughtModels, added.files);
-      if (asks.length > 0) return setAliceStep({ kind: 'asking', world, asks });
+      if (asks.length > 0) {
+        const mark = await fileMark(file);
+        if (stopped) return;
+        const last = aliceAnswers.current;
+        const same = mark !== null && last?.folder === folder && last.file === mark;
+        const kept = same ? last.fields : undefined;
+        return setAliceStep({ kind: 'asking', world, asks, file: mark, kept });
+      }
       await openWorld(world);
     } catch (error) {
       if (stopped) return;
@@ -707,15 +736,22 @@ export function App({
    * An Alice world, all there: this film is saved, then the world opens as a new one. A dialog stays
    * up through both saves, so nobody can change film or pupil until the new film is open.
    */
-  const openWorld = async ({ production, files, report, models }: AliceWorld) => {
+  const openWorld = async (
+    { production, files, report, models }: AliceWorld,
+    asked?: Extract<AliceStep, { kind: 'asking' }>,
+  ) => {
     if (!folder) return setAliceStep(null);
     setAliceStep((step) => ({
       kind: 'opening',
       progress: step?.kind === 'opening' ? step.progress : null,
     }));
     try {
-      // This film's save failed: it stays open, and the failure's words show.
-      if (!(await saving.saveAll())) return setAliceStep(null);
+      // This film's save failed: it stays open, and the failure's words show. With questions
+      // answered, they come back as they were, to try again.
+      if (!(await saving.saveAll()))
+        return setAliceStep(
+          asked ? { ...asked, kept: aliceAnswers.current?.fields, notSaved: true } : null,
+        );
       await opened(
         folder,
         { status: 'ok', production, files, message: null, original: null },
@@ -933,8 +969,13 @@ export function App({
         <AliceLicences
           production={aliceStep.world.production}
           asks={aliceStep.asks}
+          kept={aliceStep.kept}
+          onAnswers={(fields) => {
+            if (folder) aliceAnswers.current = { folder, file: aliceStep.file, fields };
+          }}
+          problem={aliceStep.notSaved ? failed : null}
           onDone={(production) =>
-            void openWorld({ ...aliceStep.world, production }).catch((error: unknown) =>
+            void openWorld({ ...aliceStep.world, production }, aliceStep).catch((error: unknown) =>
               setNote(folderProblem(error, atHome)),
             )
           }
@@ -1072,6 +1113,7 @@ export function App({
                   models={models}
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
                 />
+                <GamepadCard />
                 <ReportProblemCard host={host} models={models} />
               </WithUpdates>
             }
