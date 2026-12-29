@@ -56,6 +56,7 @@ describe('palette', () => {
       'getStringFromUser',
       'getDoubleFromUser',
       'getIntegerFromUser',
+      'getChoiceFromUser',
     ]);
     // Everything else is run: by the story library, or by the runtime itself.
     for (const e of ENTRIES.filter(isBuilt))

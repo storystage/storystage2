@@ -393,6 +393,72 @@ describe('the turning arrows in the cascade', () => {
   });
 });
 
+describe('a question with choices (spec 22, section 7.1)', () => {
+  const TEXT = { kind: 'story', name: 'Text' } as const;
+  const words_ = (value: string): Expression => ({ id: mint(), kind: 'text', value });
+  const ask = (...choices: string[]): Expression => ({
+    ...{ id: mint(), kind: 'functionCall', target: field(ID.cat), details: {} },
+    callee: { kind: 'story', name: 'getChoiceFromUser' },
+    args: {
+      message: words_('Which door?'),
+      choices: { ...{ id: mint(), kind: 'arrayOf', of: TEXT }, items: choices.map(words_) },
+    },
+  });
+
+  it('starts with two choices to write', () => {
+    const asked: Expression = {
+      ...(ask() as Extract<Expression, { kind: 'functionCall' }>),
+      args: { message: none(), choices: none() },
+    };
+    expect(emptySlots(asked).map((s) => s.param)).toEqual(['message', 'choices']);
+    const { program, place } = withBlock(call(field(ID.cat), 'say', { text: asked }));
+    const slot = { ...place, node: asked.id, slot: 'args', param: 'choices' };
+    expect(wantedAt(program, slot)).toEqual({ kind: 'array', of: TEXT });
+    const made = cascadeFor(program, slot, mint).at(-1)!;
+    expect(made.words).toBe('A new list');
+    expect(emptySlots(made.value!)).toHaveLength(2);
+  });
+
+  it('offers its choices where its answer is compared with words', () => {
+    const compared = (left: Expression, ...before: Statement[]) => {
+      const test: Expression = {
+        ...{ id: mint(), kind: 'compare', op: 'equal' },
+        ...{ left, right: none() },
+      };
+      const branch = { ...(newControl('if', mint) as Statement & { kind: 'if' }), condition: test };
+      return words(
+        cascadeFor(
+          scene([...before, branch]),
+          { kind: 'value', node: test.id, slot: 'right' },
+          mint,
+        ),
+      );
+    };
+    // The question itself, then a variable that starts as its answer, or is set to another's.
+    expect(compared(ask('Left', 'Right')).slice(0, 3)).toEqual(['Left', 'Right', 'Other words…']);
+    // One nobody has written yet isn't offered.
+    expect(compared(ask('Left', '')).slice(0, 2)).toEqual(['Left', 'Other words…']);
+    const local: Statement = {
+      ...{ id: mint(), kind: 'local', name: 'door', type: TEXT },
+      value: ask('Left', 'Right'),
+    };
+    const read = (): Expression => ({ id: mint(), kind: 'variableRef', variable: local.id });
+    expect(compared(read(), local).slice(0, 2)).toEqual(['Left', 'Right']);
+    const again: Statement = {
+      ...{ id: mint(), kind: 'assign' },
+      ...{ target: read(), value: ask('Right', 'Neither') },
+    };
+    expect(compared(read(), local, again).slice(0, 4)).toEqual([
+      'Left',
+      'Right',
+      'Neither',
+      'Other words…',
+    ]);
+    // Any other words have none.
+    expect(compared(words_('Left'))[0]).toBe('Other words…');
+  });
+});
+
 describe('chance, on no object (spec 22, section 7.3)', () => {
   const group = (choices: readonly Choice[]) =>
     choices.find((c) => c.words === 'random')?.choices ?? [];

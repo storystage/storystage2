@@ -19,6 +19,7 @@ export const VIEWER_QUESTIONS = [
   'getStringFromUser',
   'getDoubleFromUser',
   'getIntegerFromUser',
+  'getChoiceFromUser',
 ] as const;
 
 export type ViewerQuestion = (typeof VIEWER_QUESTIONS)[number];

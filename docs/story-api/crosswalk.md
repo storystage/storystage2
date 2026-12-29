@@ -19,6 +19,7 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Thing.getStringFromUser` | `SThing.getStringFromUser` | — | A UI widget that waits for input |
 | `Thing.getDoubleFromUser` | `SThing.getDoubleFromUser` | — | A UI widget that waits for input |
 | `Thing.getIntegerFromUser` | `SThing.getIntegerFromUser` | — | A UI widget that waits for input |
+| `Thing.getChoiceFromUser` | — | — | A UI widget that waits for input |
 | `Turnable.turn` | `STurnable.turn` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.roll` | `STurnable.roll` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.turnToFace` | `STurnable.turnToFace` | `gaze` | Find Look at Rotation |

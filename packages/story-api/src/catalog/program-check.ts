@@ -11,6 +11,7 @@
  * Reached by `@storystage/story-api/program-check`, so that only what needs it depends on `ast`.
  */
 import { walk } from '@storystage/ast';
+import { choicesProblem } from '../choices.ts';
 import { indexOf, perProgram } from '../editing/cache.ts';
 import { BOOLEAN, NUMBER, programTypes, storyType as story, TEXT, WHOLE } from './program-types.ts';
 import type {
@@ -194,6 +195,13 @@ function findProblems(
     );
     for (const values of [node.args, node.details])
       markersIn(node.id, name, values, self, (param) => takesMarker(name, param));
+    const choices = node.args['choices'];
+    if (name === 'getChoiceFromUser' && choices?.kind === 'arrayOf') {
+      const problem = choicesProblem(
+        choices.items.map((c) => (c.kind === 'text' ? c.value : null)),
+      );
+      if (problem) add(node.id, problem, `The choices: ${problem}.`, 'choices', '');
+    }
     const joint = node.args['joint'];
     if (
       name === 'getJoint' &&
