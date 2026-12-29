@@ -721,21 +721,48 @@ describe('LiveSounds: a film with a lot of sound', () => {
     expect(read).toEqual(['song', 'door']);
   });
 
-  it('keeps a block’s sound where it isn’t known when it will play', async () => {
-    const named = structuredClone(production) as unknown as {
-      program: { types: { methods: unknown[] }[] };
+  it('reads and keeps everything in a film that waits, so each scene’s music starts on time', async () => {
+    const { ctx, sounds, read, on } = await playing(1, {});
+    await sounds.prepare(scenes);
+    expect(read.toSorted()).toEqual(['march', 'song', 'waltz']);
+    // Each scene is known only as the viewer goes to it: the third after 40 s, then the first.
+    sounds.scene(s2, 0);
+    sounds.play(0, 1);
+    await on(40);
+    for (const [scene, cueAt] of [
+      [s3, 2],
+      [s1, 0],
+    ] as const) {
+      const at = ctx.currentTime;
+      const before = ctx.sources.length;
+      sounds.scene(scene, at);
+      // Its source is there at once, from the file's own start.
+      expect(ctx.sources.length).toBe(before + 1);
+      expect(ctx.sources.at(-1)!.started).toEqual({ when: at + cueAt, offset: 0 });
+      await on(20);
+    }
+    expect(read).toHaveLength(3);
+  });
+
+  it('gives everything’s memory back when it’s closed, once nothing is heard', async () => {
+    const { ctx, sounds, from, on } = await playing(Infinity);
+    const made: Float32Array[] = [];
+    ctx.decodeAudioData = (data) => {
+      const samples = new Float32Array(100);
+      made.push(samples);
+      return Promise.resolve({
+        ...{ duration: data.byteLength, length: 100, numberOfChannels: 1 },
+        getChannelData: () => samples,
+      });
     };
-    named.program.types[0]!.methods.push({
-      kind: 'call',
-      callee: { kind: 'story', name: 'playAudio' },
-      args: { audioSource: { kind: 'text', value: 'door' } },
-    });
-    const { sounds, read, from, on } = await playing(1, {
-      production: named as unknown as Production,
-    });
     await from(0);
-    await on(80);
-    expect(read.filter((s) => s === 'door')).toEqual(['door']);
+    await on(1);
+    const kept = () => made.map((m) => m.length > 0);
+    expect(kept()).toEqual([true, true, true, true]);
     sounds.dispose();
+    // The song, first read, still fades out.
+    expect(kept()).toEqual([true, false, false, false]);
+    await on(1);
+    expect(kept()).toEqual([false, false, false, false]);
   });
 });

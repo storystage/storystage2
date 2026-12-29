@@ -21,10 +21,12 @@
  * click or a key, a line from the last run may not come this time: one with no line known live
  * near it by `UNSAID_SECONDS` after its start ends there, and the music comes back up after it.
  *
- * A sound's audio is unpacked whole, and a minute of it takes about 20 MB. So a film's sounds are
- * kept once read only while they come to less than `KEEP_BYTES`. Past that, each is read
- * `AHEAD_SECONDS` before it's heard, and let go once nothing playing or coming soon needs it. When
- * each starts, stops and fades is worked out the same either way.
+ * A sound's audio is unpacked whole, and a minute of it takes about 20 MB. So where all that will
+ * play is known (`blocks`), a film's sounds are kept once read only while they come to less than
+ * `KEEP_BYTES`. Past that, each is read `AHEAD_SECONDS` before it's heard, and let go once nothing
+ * playing or coming soon needs it. When each starts, stops and fades is worked out the same either
+ * way. In Rehearse, and in a film that waits for the viewer, nobody knows which scene comes next or
+ * when, so everything is read before it plays, and kept.
  */
 import {
   SOUND_LINES,
@@ -73,9 +75,9 @@ export interface LiveSoundsOptions {
   /** A sound's file, or `null` when the film hasn't got it. */
   readonly bytes: (sound: SoundRef) => Promise<Uint8Array | null> | Uint8Array | null;
   /**
-   * Every sound the film's `playAudio` blocks play, in film seconds, where that's known: a
-   * measured film that doesn't wait for the viewer. Without it, such a sound can come at any
-   * moment, so those named in words stay read.
+   * Every sound the film's `playAudio` blocks play, in film seconds: only for a measured film that
+   * doesn't wait for the viewer, where every scene comes when it's known to. With it, a long film's
+   * sounds are read a little ahead and let go after; without it, all are read first and kept.
    */
   readonly blocks?: readonly Coming[];
   /** `KEEP_BYTES`, unless a test gives another. */
@@ -230,7 +232,6 @@ export class LiveSounds {
   #first: ReadonlySet<SoundRef> = new Set();
   /** The film's sounds come to more than is kept, so nothing more is read before it's needed. */
   #full = false;
-  readonly #named: readonly SoundRef[];
   /** How many sources are playing each sound's audio, or are waiting to. */
   readonly #playing = new Map<BufferLike, number>();
   /** Audio let go of that a source is still fading out. */
@@ -248,7 +249,6 @@ export class LiveSounds {
 
   constructor(options: LiveSoundsOptions) {
     this.#options = options;
-    this.#named = options.blocks ? [] : soundsNamed(options.production);
     const duck = (line: SoundLine) => {
       const gain = options.out.context.createGain();
       gain.connect(options.out.track(TRACK_OF[line]));
@@ -258,12 +258,22 @@ export class LiveSounds {
   }
 
   /**
-   * Reads what's needed to play from `from`, in seconds from the start of the first of `scenes`:
-   * what's heard soon after, and every sound named in words that could come at any time. The rest
-   * of `scenes`' sounds are read after that, for as long as they come to less than is kept.
+   * Reads the cues of `scenes`, those carried into the first, and every sound named in words. With
+   * `blocks`, it waits only for what's heard soon after `from`, in seconds from the start of the
+   * first of `scenes`. The rest are read after that, for as long as they come to less than is kept.
    */
   async prepare(scenes: readonly SceneId[], from = 0): Promise<void> {
-    const { production: p, lengthOf, blocks = [] } = this.#options;
+    const { production: p, lengthOf, blocks } = this.#options;
+    const all = new Set<SoundRef>(blocks ? blocks.map((c) => c.sound) : soundsNamed(p));
+    for (const line of SOUND_LINES) {
+      for (const scene of scenes) for (const c of musicOf(p, scene, line)) all.add(c.sound);
+      const into = scenes[0] === undefined ? null : carriedInto(p, scenes[0], line);
+      if (into) all.add(into.cue.sound);
+    }
+    if (!blocks) {
+      await Promise.all([...all].map((s) => this.#buffer(s)));
+      return;
+    }
     const places: ScenePlace[] = [];
     let start = 0;
     for (const [i, scene] of scenes.entries()) {
@@ -276,16 +286,9 @@ export class LiveSounds {
     const soon = [...SOUND_LINES.flatMap((l) => musicPlays(p, places, lengthOf, l)), ...blocks]
       .filter((c) => c.end > from && c.start <= from + AHEAD_SECONDS)
       .map((c) => c.sound);
-    const first = new Set<SoundRef>([...this.#named, ...soon]);
-    this.#first = first;
-    await Promise.all([...first].map((s) => this.#buffer(s)));
-    const rest = new Set<SoundRef>(blocks.map((c) => c.sound));
-    for (const line of SOUND_LINES) {
-      for (const scene of scenes) for (const c of musicOf(p, scene, line)) rest.add(c.sound);
-      const into = scenes[0] === undefined ? null : carriedInto(p, scenes[0], line);
-      if (into) rest.add(into.cue.sound);
-    }
-    void this.#readRest(rest);
+    this.#first = new Set(soon);
+    await Promise.all([...this.#first].map((s) => this.#buffer(s)));
+    void this.#readRest(all);
   }
 
   /** Reads `sounds` one after another, until what's read comes to as much as is kept. */
@@ -432,8 +435,9 @@ export class LiveSounds {
     this.end();
     for (const line of SOUND_LINES) this.#ducks[line].disconnect();
     this.#full = true;
+    for (const sound of [...this.#ready.keys()]) this.#drop(sound);
+    // Any still being read are given back as they come.
     this.#buffers.clear();
-    this.#ready.clear();
   }
 
   /** The scene's place starting at `at`, or its latest: live, the one playing. */
@@ -468,6 +472,7 @@ export class LiveSounds {
       .then((b) => {
         // Unless it was let go of meanwhile (`dispose`).
         if (this.#buffers.get(sound) === buffer) this.#ready.set(sound, b);
+        else if (b) giveBack(b);
         return b;
       });
     this.#buffers.set(sound, buffer);
@@ -475,7 +480,7 @@ export class LiveSounds {
   }
 
   #keep(): number {
-    return this.#options.keep ?? KEEP_BYTES;
+    return this.#options.blocks ? (this.#options.keep ?? KEEP_BYTES) : Infinity;
   }
 
   /** What the audio read so far takes up. */
@@ -498,10 +503,9 @@ export class LiveSounds {
 
   /** The sounds that can't be let go of now. */
   #needed(): Set<SoundRef> {
-    if (!this.#clock) return new Set([...this.#named, ...this.#first]);
+    if (!this.#clock) return new Set(this.#first);
     const until = this.#until();
     return new Set([
-      ...this.#named,
       ...[...this.#voices.values()].map((v) => v.sound),
       ...this.#coming().flatMap((c) => (c.start <= until ? [c.sound] : [])),
     ]);
@@ -521,13 +525,19 @@ export class LiveSounds {
       .sort((a, b) => (next.get(b) ?? Infinity) - (next.get(a) ?? Infinity) || 0);
     for (const sound of spare) {
       if (size <= this.#keep()) return;
-      const buffer = this.#ready.get(sound)!;
-      size -= bytesOf(buffer);
-      this.#buffers.delete(sound);
-      this.#ready.delete(sound);
-      if (this.#playing.has(buffer)) this.#going.add(buffer);
-      else giveBack(buffer);
+      size -= bytesOf(this.#ready.get(sound));
+      this.#drop(sound);
     }
+  }
+
+  /** Lets go of a sound's audio, and gives its memory back once no source has it. */
+  #drop(sound: SoundRef): void {
+    const buffer = this.#ready.get(sound);
+    this.#buffers.delete(sound);
+    this.#ready.delete(sound);
+    if (!buffer) return;
+    if (this.#playing.has(buffer)) this.#going.add(buffer);
+    else giveBack(buffer);
   }
 
   /** The music under the lines known so far, from now: from `was` if it was already playing. */
