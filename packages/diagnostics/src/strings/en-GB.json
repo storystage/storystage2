@@ -21,6 +21,7 @@
   "report.settings": "Settings in force",
   "report.policySource": "Set by: {source}",
   "report.policySet": "The school set: {keys}",
+  "report.policyInUse": "Settings in use: {keys}",
   "report.policyNone": "nothing",
   "report.selftest": "Self-test",
   "report.selftestNotRun": "The self-test wasn’t run.",
