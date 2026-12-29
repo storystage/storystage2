@@ -159,7 +159,12 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 
 ## 8. Marking (9.3)
 
-`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type, with no storyboard frames.
+`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type.
+
+An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
+
+- the logline "Who wants what and what stands in their way?" and the synopsis "What happens, from the beginning to the end?". Both are text in the film, not hints, so the Code editor is open from the start, whatever the teacher's setting for imports (WP10.8). They're `STARTING_STORY`, in `@storystage/production`. While either is still word for word this, it isn't the learner's own story: `ownStory` gives it as empty, for the Prompter and Learn;
+- one frame, blank but for the world's own models: those the import brought in, not Backstage's. Each is drawn once, from the front, with the black and white sketch every imported model gets (spec 17), in rows across the frame, up to the 30 a frame holds. A stand-in has no model to draw, so it's left out. An `.a3p` brings no models, so its frame is blank.
 
 `manifest.filmKind` (`03-production-format.md` section 1.8; decision 0097, point 11) goes by the world's own blocks: interactive if it has an event for a click or a key, or a question to the viewer, and linear otherwise. All of Alice's 34 starters are linear.
 

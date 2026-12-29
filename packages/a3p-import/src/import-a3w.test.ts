@@ -107,6 +107,10 @@ describe('importAlicePlayerWorld', () => {
       ['class/Quadruped/tiger', 'alice-gallery'],
       ['class/Biped/robot', 'not-sure'],
     ]);
+    // Its own models are drawn on the first frame, from the sketches that came with them.
+    const drawn = r.production.frames[0]!.sketches;
+    expect(drawn.map((s) => s.item)).toEqual(['class/Quadruped/tiger', 'class/Biped/robot']);
+    expect(drawn.every((s) => s.facing === 'front' && s.pose === null)).toBe(true);
     const withSounds = await addAliceSounds(r, async () => 1);
     const file = await saveProduction(withSounds.production, {
       audio: new Map(),
