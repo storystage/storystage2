@@ -28,6 +28,7 @@ export interface BufferLike {
   /** Its samples in each channel, and its channels: what it takes up, at four bytes a sample. */
   readonly length?: number;
   readonly numberOfChannels?: number;
+  getChannelData?(channel: number): { readonly buffer: ArrayBufferLike };
 }
 
 export interface SourceLike {

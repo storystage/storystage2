@@ -82,6 +82,23 @@ export interface LiveSoundsOptions {
   readonly keep?: number;
 }
 
+/**
+ * Gives a sound's memory back at once. Without it the browser frees what's let go of only when it
+ * next tidies up, over a minute later in Edge: it doesn't see how much there is. A browser with no
+ * `transfer` (Safari before 17.4) still frees it then.
+ */
+function giveBack(buffer: BufferLike): void {
+  try {
+    for (let c = 0; c < (buffer.numberOfChannels ?? 0); c++) {
+      const data = buffer.getChannelData?.(c).buffer as
+        { transfer?: (length: number) => unknown } | undefined;
+      data?.transfer?.(0);
+    }
+  } catch {
+    // It's only sooner.
+  }
+}
+
 /** A sound that will play, in film seconds. */
 export interface Coming {
   readonly sound: SoundRef;
@@ -214,6 +231,10 @@ export class LiveSounds {
   /** The film's sounds come to more than is kept, so nothing more is read before it's needed. */
   #full = false;
   readonly #named: readonly SoundRef[];
+  /** How many sources are playing each sound's audio, or are waiting to. */
+  readonly #playing = new Map<BufferLike, number>();
+  /** Audio let go of that a source is still fading out. */
+  readonly #going = new Set<BufferLike>();
   /** The voiced lines, in film seconds, by where they are. */
   #spoken = new Map<string, Line>();
   /** Set while a line from the last run waits to be known live. */
@@ -500,9 +521,12 @@ export class LiveSounds {
       .sort((a, b) => (next.get(b) ?? Infinity) - (next.get(a) ?? Infinity) || 0);
     for (const sound of spare) {
       if (size <= this.#keep()) return;
-      size -= bytesOf(this.#ready.get(sound));
+      const buffer = this.#ready.get(sound)!;
+      size -= bytesOf(buffer);
       this.#buffers.delete(sound);
       this.#ready.delete(sound);
+      if (this.#playing.has(buffer)) this.#going.add(buffer);
+      else giveBack(buffer);
     }
   }
 
@@ -638,8 +662,16 @@ export class LiveSounds {
       end: w.end,
       points: w.gain,
     };
+    this.#playing.set(buffer, (this.#playing.get(buffer) ?? 0) + 1);
     source.onended = () => {
       gain.disconnect();
+      source.buffer = null;
+      const others = this.#playing.get(buffer)! - 1;
+      if (others > 0) this.#playing.set(buffer, others);
+      else {
+        this.#playing.delete(buffer);
+        if (this.#going.delete(buffer)) giveBack(buffer);
+      }
       if (this.#voices.get(key) !== voice) return;
       this.#voices.delete(key);
       this.#letGo();

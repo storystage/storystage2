@@ -668,6 +668,36 @@ describe('LiveSounds: a film with a lot of sound', () => {
     expect(await heard(1)).toEqual(all);
   });
 
+  it('gives a sound’s memory back as it’s let go, but never while it’s heard', async () => {
+    const { ctx, sounds, from, on } = await playing(1);
+    const made: Float32Array[] = [];
+    ctx.decodeAudioData = (data) => {
+      const samples = new Float32Array(100);
+      made.push(samples);
+      return Promise.resolve({
+        ...{ duration: data.byteLength, length: 100, numberOfChannels: 1 },
+        getChannelData: () => samples,
+      });
+    };
+    const kept = () => made.map((m) => m.length > 0);
+    await from(0);
+    await on(34);
+    // The song plays on under the march, which starts at 35 s, for a second.
+    expect(kept()).toEqual([true, true]);
+    await on(1);
+    expect(kept()).toEqual([true, true]);
+    await on(1.5);
+    // The waltz is read by now too.
+    expect(kept()).toEqual([false, true, true]);
+    // A jump: the song and the door are read, and the others go once their sources have stopped.
+    sounds.end();
+    await sounds.prepare(scenes, 62);
+    await settle();
+    expect(kept()).toEqual([false, true, true, true, true]);
+    await on(1);
+    expect(kept()).toEqual([false, false, false, true, true]);
+  });
+
   it('keeps a film’s sounds once read, when they come to less than is kept', async () => {
     const { read, from, on } = await playing(100_000_000);
     await from(0);
