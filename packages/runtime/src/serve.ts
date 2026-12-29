@@ -2,7 +2,13 @@
  * The worker's side of `messages.ts` (WP6.1, 6.4, 6.5): one run of one scene, paced by the wall
  * clock (live) or by `advance` (fixed). Its timers are passed in, so tests never wait.
  */
-import { indexProgram, validateProgram, type NodeId, type TypeDecl } from '@storystage/ast';
+import {
+  indexProgram,
+  isFilmValue,
+  validateProgram,
+  type NodeId,
+  type TypeDecl,
+} from '@storystage/ast';
 import { MICROS_PER_SECOND, type Micros, type StageCommand } from '@storystage/story-api';
 import { EventRouter } from './events.ts';
 import { Interpreter } from './interpreter.ts';
@@ -15,6 +21,7 @@ import {
   type RuntimeError,
   type RuntimeSceneEnding,
   type ToRuntime,
+  type VariableChange,
 } from './messages.ts';
 import { RuntimeFault, Scheduler } from './scheduler.ts';
 import type { StoryLibrary } from './story.ts';
@@ -50,6 +57,8 @@ interface Loaded {
   readonly router: EventRouter;
   readonly entry: NodeId;
   readonly out: StageCommand[];
+  /** The film variables set since the last flush. */
+  readonly changes: VariableChange[];
 }
 
 const fault = (code: RuntimeError['code'], detail: string): RuntimeError => ({
@@ -58,6 +67,9 @@ const fault = (code: RuntimeError['code'], detail: string): RuntimeError => ({
   at: 0,
   detail,
 });
+
+const isTable = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Runs one scene on `port`, until the worker is ended. */
 export function serve(
@@ -97,6 +109,7 @@ export function serve(
   const flush = () => {
     if (!run) return;
     sendRan();
+    if (run.changes.length > 0) post({ type: 'variables', changes: run.changes.splice(0) });
     const commands = run.out.splice(0);
     if (commands.length > 0 || !pace)
       post({ type: 'commands', commands, until: run.scheduler.now, sentAt: timers.now() });
@@ -156,11 +169,15 @@ export function serve(
       post({ type: 'error', error: fault('protocol', 'The load has no scenes.') });
       return;
     }
-    const { sounds } = message;
+    const { sounds, variables } = message;
     if (
-      sounds !== undefined &&
-      (typeof sounds !== 'object' || sounds === null || Array.isArray(sounds))
+      variables !== undefined &&
+      !(isTable(variables) && Object.values(variables).every(isFilmValue))
     ) {
+      post({ type: 'error', error: fault('protocol', "The load's variables aren't a table.") });
+      return;
+    }
+    if (sounds !== undefined && !isTable(sounds)) {
       post({ type: 'error', error: fault('protocol', "The load's sounds aren't a table.") });
       return;
     }
@@ -197,6 +214,7 @@ export function serve(
       },
     });
     const out: StageCommand[] = [];
+    const changes: VariableChange[] = [];
     const interpreter = new Interpreter(message.program, {
       scheduler,
       library,
@@ -205,6 +223,13 @@ export function serve(
       seed: message.seed,
       scenes: message.scenes,
       ...(sounds === undefined ? {} : { sounds }),
+      ...(variables === undefined ? {} : { variables }),
+      onVariable: (variable, value) => {
+        const at = scheduler.now;
+        const same = changes.findIndex((c) => c.at === at && c.variable === variable);
+        if (same >= 0) changes.splice(same, 1);
+        changes.push({ variable, value, at });
+      },
       onBlock: (node, at) => {
         if (tracing) ran.push({ node, at });
       },
@@ -213,7 +238,7 @@ export function serve(
     const router = new EventRouter(scheduler, interpreter, type, (watches) =>
       post({ type: 'watch', watches }),
     );
-    run = { scheduler, interpreter, router, entry: message.entry, out };
+    run = { scheduler, interpreter, router, entry: message.entry, out, changes };
     post({ type: 'loaded' });
   };
 

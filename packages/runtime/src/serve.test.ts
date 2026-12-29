@@ -1506,3 +1506,102 @@ describe('a scene variable (the owner’s choice of 2 Dec 2026; workplan 7.18)',
     ]);
   });
 });
+
+describe('the film’s own variables (section 3.1)', () => {
+  const COINS = nodeId('coinsv');
+  const coins = (): Expression => ({ id: id(), kind: 'filmRef', field: COINS });
+  const add = (): Statement => ({
+    id: id(),
+    kind: 'assign',
+    target: coins(),
+    value: { id: id(), kind: 'arithmetic', op: 'add', left: coins(), right: num(1) },
+  });
+  const film = (body: readonly Statement[], listeners: readonly ListenerDecl[] = []): Program => ({
+    ...program(body, listeners),
+    variables: [
+      {
+        id: COINS,
+        kind: 'field',
+        name: 'coins',
+        type: { kind: 'story', name: 'Number' },
+        initial: num(2),
+      },
+    ],
+  });
+  const run = async (p: Program, variables?: Record<string, unknown>) => {
+    const w = worker();
+    await w.settle();
+    await w.send({ ...load(p), ...(variables ? { variables } : {}) } as ToRuntime);
+    await w.send({ type: 'start', mode: FIXED });
+    return w;
+  };
+  const thousand = (): Statement => ({
+    id: id(),
+    kind: 'count',
+    times: { id: id(), kind: 'wholeNumber', value: 1000 },
+    body: [add()],
+  });
+
+  it('begin with the load’s values, or their start', async () => {
+    for (const [variables, said_] of [
+      [undefined, 'cat 2'],
+      [{ [COINS]: 7 }, 'cat 7'],
+      [{ [COINS]: 'seven', other1: 3 }, 'cat 2'],
+    ] as const) {
+      const w = await run(film([say(of(CAT), coins())]), variables);
+      await w.send({ type: 'advance', until: micros(0.1) });
+      expect(said(w.heard)).toEqual([`0:${said_}`]);
+    }
+  });
+
+  it('tell each change with its time, once a moment, before the step’s commands', async () => {
+    const w = await run(
+      film([thousand(), say(of(CAT), coins(), 0.5), add(), say(of(CAT), coins())]),
+    );
+    await w.send({ type: 'advance', until: micros(0.4) });
+    await w.send({ type: 'advance', until: micros(1) });
+    expect(of_(w.heard, 'variables').map((m) => m.changes)).toEqual([
+      [{ variable: COINS, value: 1002, at: 0 }],
+      [{ variable: COINS, value: 1003, at: micros(0.5) }],
+    ]);
+    const types = w.heard.map((m) => m.type);
+    expect(types.indexOf('variables')).toBeLessThan(types.indexOf('commands'));
+  });
+
+  it('say nothing in a film that sets none', async () => {
+    const w = await run(film([say(of(CAT), coins())]));
+    await w.send({ type: 'advance', until: micros(2) });
+    expect(of_(w.heard, 'variables')).toEqual([]);
+  });
+
+  it('tell the last change before the scene ends', async () => {
+    const goTo: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: text('s2') },
+      details: {},
+    };
+    const w = await run(film([add(), goTo]));
+    await w.send({ type: 'advance', until: micros(1) });
+    const types = w.heard.map((m) => m.type);
+    expect(types.indexOf('variables')).toBeGreaterThan(0);
+    expect(types.indexOf('variables')).toBeLessThan(types.indexOf('sceneChange'));
+  });
+
+  it('are refused in a load that isn’t a table of plain values', async () => {
+    for (const variables of [[1], null, { [COINS]: { value: 1 } }, { [COINS]: NaN }]) {
+      const w = worker();
+      await w.settle();
+      await w.send({ ...load(film([])), variables } as unknown as ToRuntime);
+      expect(of_(w.heard, 'error')[0]?.error.code).toBe('protocol');
+    }
+  });
+
+  it('stop the film when given what they can’t hold', async () => {
+    const w = await run(film([{ id: id(), kind: 'assign', target: coins(), value: list(num(1)) }]));
+    await w.send({ type: 'advance', until: micros(1) });
+    expect(of_(w.heard, 'error')[0]?.error.code).toBe('bad_value');
+  });
+});

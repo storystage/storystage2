@@ -40,7 +40,11 @@ function mapMarkable(program: Program, change: (node: Markable) => Markable): Pr
     return isMarkable(next) ? (change(next) as AstNode as T) : next;
   };
   const types = program.types.map(visit);
-  return types.some((t, i) => t !== program.types[i]) ? { ...program, types } : program;
+  const variables = program.variables?.map(visit);
+  const same =
+    types.every((t, i) => t === program.types[i]) &&
+    (variables ?? []).every((v, i) => v === program.variables![i]);
+  return same ? program : { ...program, types, ...(variables && { variables }) };
 }
 
 /**

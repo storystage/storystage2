@@ -404,6 +404,9 @@ function findProblems(
     return problems;
   }
 
+  // A film variable's start is one written value, so nothing in it asks what `this` is.
+  for (const variable of program.variables ?? [])
+    walk(variable, (node) => visit(node, { kind: 'story', name: 'Scene' }));
   for (const type of program.types) {
     const self: TypeRef = { kind: 'user', type: type.id };
     if (type.extends.kind === 'story' && !EXTENDABLE.has(type.extends.name))

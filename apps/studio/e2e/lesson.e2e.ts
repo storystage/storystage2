@@ -454,3 +454,49 @@ test('a press on a damaged film’s card opens its page, never its bin button', 
   ).toBeFocused();
   await expect(page.getByRole('button', { name: /^Look at the version saved/ })).not.toHaveCount(0);
 });
+
+test('a loop that would stop an Alice world gets a short wait, and the film plays on (9.8)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { playerArchive } = await import('@storystage/a3p-import/testing-a3w');
+  const code = `    while (true) {
+    }`;
+  await startWithClass(page, ['Sam']);
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await page.getByRole('button', { name: /^Film:/ }).click();
+  await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
+  await page.getByLabel('An Alice world to open').setInputFiles({
+    name: 'endless.a3w',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(
+      playerArchive({ scene: { fields: '  SSphere ball <- new SSphere();', code } }),
+    ),
+  });
+  const report = page.getByRole('dialog', { name: 'From Alice: endless' });
+  await expect(report).toBeVisible({ timeout: 60_000 });
+  const add = report.getByRole('button', { name: 'Add a short wait' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const said = report.getByText(/^StoryStage added a wait of 0\.1 seconds/);
+  await expect(said).toBeFocused();
+  await expect(add).toHaveCount(0);
+  expect(await seriousIssues(page)).toEqual([]);
+  await report.getByRole('button', { name: 'Start working' }).click();
+
+  const stops = page.getByText(/^This loop goes round and round/);
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.waitForTimeout(3_000);
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await expect(stops).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  // Without the wait it stops, so the test would notice.
+  await page.getByRole('button', { name: /^Undo/ }).click();
+  await expect(page.getByText('Undone: Add a short wait to a loop')).toBeAttached();
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(stops.first()).toBeVisible({ timeout: 30_000 });
+});

@@ -3,15 +3,16 @@
  * stale, Checked or Look at, and keeping a flag. Cheap enough to call for every frame on every
  * render: the program's and each set-up's share of `basis` are hashed once and cached.
  */
-import { withoutMarks, type Program } from '@storystage/ast';
+import { walk, withoutMarks, type NodeId, type Program } from '@storystage/ast';
 import {
+  isInteractive,
   playedProgram,
   stableJson,
   type CheckItem,
   type Frame,
   type FrameId,
   type Production,
-  type Scene,
+  type SceneId,
 } from '@storystage/production';
 
 /** A short, stable hash of text (53 bits, as hex). Not for security: only to see a change. */
@@ -43,7 +44,7 @@ const SORTED: Rule = { write: stableJson, kept: new WeakMap() };
  */
 const AS_WRITTEN: Rule = { write: (value) => JSON.stringify(value), kept: new WeakMap() };
 
-const hashOnce = <T extends Program | Scene>(
+const hashOnce = <T extends object>(
   value: T,
   { write, kept }: Rule,
   asHashed: (value: T) => object = (v) => v,
@@ -62,6 +63,34 @@ const asPlayed = (program: Program): Program => ({
   ...withoutMarks(program),
   schemaVersion: '1.0.0',
 });
+
+/** The types of a program whose code reads or sets one of the film's own variables. */
+const filmUsers = new WeakMap<Program, ReadonlySet<NodeId>>();
+function usersOf(program: Program): ReadonlySet<NodeId> {
+  let users = filmUsers.get(program);
+  if (!users) {
+    const found = new Set<NodeId>();
+    if (program.variables)
+      for (const type of program.types)
+        walk(type, (node) => void (node.kind === 'filmRef' && found.add(type.id)));
+    filmUsers.set(program, (users = found));
+  }
+  return users;
+}
+
+/**
+ * Whether a scene's code may use the film's own variables: its own does, or a class of the learner's
+ * does, which any scene can use. What such a scene does depends on the scenes before it.
+ */
+export function usesFilmVariables(production: Production, scene: SceneId): boolean {
+  const users = usersOf(production.program);
+  if (users.size === 0) return false;
+  const methods = new Map(production.scenes.map((s) => [s.method, s.id]));
+  return production.program.types.some((type) => {
+    const mine = type.methods.map((m) => methods.get(m.id)).find((id) => id !== undefined);
+    return users.has(type.id) && (mine === undefined || mine === scene);
+  });
+}
 
 /** What a frame's check result depends on, without the result itself. */
 const frameWithoutCheck = ({ check: _, ...rest }: Frame) => rest;
@@ -90,6 +119,19 @@ function basisBy(
       write(lines),
       // Only when there are any, so a result without speak lines keeps the basis it had.
       ...(others.length > 0 ? [write(others)] : []),
+      // The scenes before it set the film's variables: their set-ups, their order and, where one can
+      // wait for the viewer, how long each is planned to be.
+      ...(usesFilmVariables(production, frame.scene)
+        ? [
+            ...production.scenes.map((s) => hashOnce(s, rule)),
+            hashOnce(production.manifest.runningOrder, rule),
+            isInteractive(production)
+              ? hashOnce(production.frames, rule, (all) =>
+                  all.map((f) => [f.scene, f.lengthSeconds]),
+                )
+              : '',
+          ]
+        : []),
     ].join('|'),
   );
 }

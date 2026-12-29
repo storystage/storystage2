@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STATEMENT_KINDS } from '@storystage/ast';
+import { COMPARE_OPS, STATEMENT_KINDS } from '@storystage/ast';
 import { PLAN_STEP_KINDS } from '@storystage/production';
 import { EVENTS } from '@storystage/story-api';
 import { CHANGE_TOOLS, PLAN_TOOLS, READ_TOOLS, TOOL_NAMES } from './tool-names.ts';
@@ -128,7 +128,10 @@ describe('the tool list (spec 04, section 3)', () => {
   it('offers its own list of step kinds, whatever kinds the format can keep (6.13)', () => {
     // Written out, so a kind can't reach Claude unless somebody means it to. The bytes of every
     // tool are held by the tools' pin (pins.test.ts).
-    const offered = ['do', 'add', 'change', 'when', 'stage', 'repeat'];
+    const offered = [
+      ...['do', 'add', 'change', 'when', 'stage', 'repeat'],
+      ...['variable', 'set', 'if', 'otherwise'],
+    ];
     expect(OFFERED_STEP_KINDS).toEqual(offered);
     for (const name of ['propose_plan', 'revise_plan'])
       expect(schemaOf(name).properties?.steps?.items?.properties?.kind?.enum).toEqual(offered);
@@ -138,6 +141,15 @@ describe('the tool list (spec 04, section 3)', () => {
   it("uses the AST's names for control blocks", () => {
     for (const kind of CONTROL_KINDS) expect(STATEMENT_KINDS).toContain(kind);
     expect(schemaOf('insert_control').properties?.kind?.enum).toEqual(CONTROL_KINDS);
+  });
+
+  it('names every comparison an if step can make, as the prompt does (6.13)', () => {
+    for (const name of ['propose_plan', 'revise_plan']) {
+      const details = [...objects(schemaOf(name))]
+        .map(([, o]) => o.properties?.details?.description ?? '')
+        .find((d) => d.includes('For if,'));
+      for (const op of COMPARE_OPS) expect(details).toMatch(new RegExp(`\\b${op}\\b`));
+    }
   });
 
   it("uses the Story API's names for events, leaving out the scene start every scene has", () => {
@@ -153,6 +165,13 @@ const good: Readonly<Record<string, unknown>> = {
     position: { x: 0, y: 0, z: 2 },
     scale: 1,
     narration: 'A cat appears in the middle of your scene.',
+    plan_step: 1,
+  },
+  add_variable: {
+    name: 'score',
+    type: 'WholeNumber',
+    value: '0',
+    narration: 'Your scene can now remember a score.',
     plan_step: 1,
   },
   set_property: {
@@ -287,10 +306,10 @@ describe('checkToolInput (spec 04, section 1.6)', () => {
     expect(refused('add_model', withField('add_model', 'name', ''))).toMatch(/name/);
   });
 
-  it('wants between 1 and 12 plan steps', () => {
-    expect(refused('propose_plan', { steps: [] })).toMatch(/1 to 12 steps/);
+  it('wants between 1 and 16 plan steps: the runner holds a plan with no if to 12 (6.13)', () => {
+    expect(refused('propose_plan', { steps: [] })).toMatch(/1 to 16 steps/);
     const step = (good.propose_plan as { steps: unknown[] }).steps[0];
-    expect(refused('propose_plan', { steps: Array(13).fill(step) })).toMatch(/1 to 12 steps/);
+    expect(refused('propose_plan', { steps: Array(17).fill(step) })).toMatch(/1 to 16 steps/);
     expect(refused('revise_plan', { plan: 'p1', steps: [step] })).toBeNull();
   });
 

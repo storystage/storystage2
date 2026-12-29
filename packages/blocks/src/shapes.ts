@@ -367,6 +367,8 @@ export function expressionShape(
       return v(null, [{ kind: 'words', text: word('block.this') }]);
     case 'fieldRef':
       return v(null, row('block.fieldRef', { target: value('TARGET') }));
+    case 'filmRef':
+      return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'variableRef':
       return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'arithmetic':
@@ -511,6 +513,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'arithmetic',
   'compare',

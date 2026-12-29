@@ -63,6 +63,10 @@ export function addsTooDeep(edit: EditOperation, index: Index): boolean {
 const declared = (index: Index, id: NodeId, kind: AstNode['kind']) =>
   index.get(id)?.node.kind === kind;
 
+/** A field of a scene or a class, or with `ofFilm`, one of the film's own variables. */
+const isField = (index: Index, id: NodeId, ofFilm: boolean) =>
+  declared(index, id, 'field') && (index.get(id)!.parent === null) === ofFilm;
+
 function typeKnown(ref: TypeRef, index: Index): boolean {
   if (ref.kind === 'array') return typeKnown(ref.of, index);
   return ref.kind !== 'user' || declared(index, ref.type, 'type');
@@ -100,7 +104,10 @@ function selfContained(node: AstNode, index: Index): boolean {
     case 'comment':
       break;
     case 'fieldRef':
-      if (!declared(index, node.field, 'field')) return false;
+      if (!isField(index, node.field, false)) return false;
+      break;
+    case 'filmRef':
+      if (!isField(index, node.field, true)) return false;
       break;
     case 'arrayOf':
       if (!typeKnown(node.of, index)) return false;
@@ -110,8 +117,8 @@ function selfContained(node: AstNode, index: Index): boolean {
       if (node.callee.kind !== 'story') return false;
       break;
     case 'assign':
-      // Whether the target can be set is a rule: a field or a list's item always can.
-      if (node.target.kind !== 'fieldRef' && node.target.kind !== 'arrayItem') return false;
+      // Whether the target can be set is a rule: a field, a film variable or a list's item can.
+      if (!['fieldRef', 'filmRef', 'arrayItem'].includes(node.target.kind)) return false;
       break;
     default:
       return false;
@@ -156,6 +163,8 @@ export function rulesStillHold(edit: EditOperation, index: Index): boolean {
     case 'setArgument': {
       const { node } = index.get(edit.node)!;
       if (edit.value === null || (node.kind === 'assign' && edit.slot === 'target')) return false;
+      // What a film variable can start with is a rule.
+      if (node.kind === 'field' && isField(index, node.id, true)) return false;
       const slot = (node as unknown as Record<string, unknown>)[edit.slot];
       const inMap = shapeOf(node.kind).maps?.includes(edit.slot) ?? false;
       const old = (inMap ? (slot as Record<string, AstNode | undefined>)[edit.param!] : slot) as

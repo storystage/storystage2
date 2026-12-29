@@ -8,7 +8,7 @@
  * and live play, exporting and tests all take the same path. Pause and speed are the clock's
  * (`LiveClock`), not the worker's.
  */
-import type { NodeId } from '@storystage/ast';
+import { filmValues, type FilmValues, type NodeId } from '@storystage/ast';
 import {
   ProductionPlayer,
   playedProgram,
@@ -23,6 +23,7 @@ import {
   type Port,
   type RuntimeError,
   type ToRuntime,
+  type VariableChange,
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 
@@ -46,6 +47,8 @@ export type PlaybackEvent =
       readonly scene: SceneId;
       readonly transition: Transition | null;
       readonly at: Micros;
+      /** What the film's own variables hold as it starts. */
+      readonly variables: FilmValues;
     }
   /** The runtime's commands for the scene playing, as the stage got them. For measuring. */
   | {
@@ -115,6 +118,11 @@ export interface PlaybackOptions {
   readonly seed: number;
   /** The scene to start with: Rehearse's scene, or the Screening room's "play from here". */
   readonly from?: SceneId;
+  /**
+   * What the film's own variables hold as play begins, by id: a scene started part-way through the
+   * film, or values the learner chose to rehearse with. One not in it has its start value.
+   */
+  readonly variables?: Readonly<Record<string, unknown>>;
   /** Ends the worker: `dispose` calls it (`startRuntimeWorker`'s `terminate`). */
   readonly terminate?: () => void;
   /** Blocks switched off for this run (WP6.4). */
@@ -169,6 +177,9 @@ export class Playback {
   private awaitingLoaded = false;
   /** With `trace`: the blocks the scene has started, on its own clock, to name a refused one. */
   private started: { readonly node: NodeId; readonly at: Micros }[] = [];
+  /** What the film's variables held as the scene playing began, and what it has changed since. */
+  private filmAtStart: FilmValues;
+  private filmChanges: VariableChange[] = [];
   private waiting: Waiting | null = null;
   /**
    * Whether the scene's code is still running in the worker. A stop, a scene change or an
@@ -190,6 +201,7 @@ export class Playback {
       ...(options.viewerWait === undefined ? {} : { viewerWait: options.viewerWait }),
       ...(options.watched === undefined ? {} : { watched: options.watched }),
     });
+    this.filmAtStart = filmValues(options.production.program, options.variables);
     this.stopListening.push(
       options.port.listen((message) => this.handle(message)),
       options.stage.onEvent((event) => this.event(event)),
@@ -229,6 +241,16 @@ export class Playback {
 
   ended(): boolean {
     return this.over;
+  }
+
+  /**
+   * What the film's variables hold at `at` in the scene playing, on its clock. The runtime runs ahead
+   * of the picture, so what it's done after `at` isn't in this.
+   */
+  filmAt(at: Micros): FilmValues {
+    const values = { ...this.filmAtStart };
+    for (const c of this.filmChanges) if (c.at <= at) values[c.variable] = c.value;
+    return values;
   }
 
   /** Loads the first scene, at film time 0. */
@@ -351,6 +373,9 @@ export class Playback {
         break;
       case 'ask':
         this.answer(message);
+        break;
+      case 'variables':
+        this.filmChanges.push(...message.changes);
         break;
       case 'watch':
         this.options.stage.watch(message.watches);
@@ -527,6 +552,9 @@ export class Playback {
       });
       return;
     }
+    // The scene before may have run past its end, by the lookahead: only what it did by then counts.
+    if (action.transition !== null) this.filmAtStart = this.filmAt(this.player.endedAt());
+    this.filmChanges = [];
     this.scene = action.scene;
     this.sceneStart = this.film;
     this.started = [];
@@ -545,13 +573,20 @@ export class Playback {
       disabled: this.options.disabled ?? [],
       scenes: action.scenes,
       sounds: soundLengths(production, this.options.shelf),
+      variables: this.filmAtStart,
     });
     port.post({
       type: 'start',
       mode: this.options.trace ? { kind: 'fixed', trace: true } : { kind: 'fixed' },
     });
     this.running = true;
-    this.emit({ kind: 'scene', scene: action.scene, transition: action.transition, at: this.film });
+    this.emit({
+      kind: 'scene',
+      scene: action.scene,
+      transition: action.transition,
+      at: this.film,
+      variables: this.filmAtStart,
+    });
     const missing = stage.missing();
     this.missingReported = missing.length;
     if (missing.length > 0) this.emit({ kind: 'missing', scene: action.scene, missing });
