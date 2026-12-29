@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STATEMENT_KINDS } from '@storystage/ast';
+import { COMPARE_OPS, STATEMENT_KINDS } from '@storystage/ast';
 import { PLAN_STEP_KINDS } from '@storystage/production';
 import { EVENTS } from '@storystage/story-api';
 import { CHANGE_TOOLS, PLAN_TOOLS, READ_TOOLS, TOOL_NAMES } from './tool-names.ts';
@@ -141,6 +141,15 @@ describe('the tool list (spec 04, section 3)', () => {
   it("uses the AST's names for control blocks", () => {
     for (const kind of CONTROL_KINDS) expect(STATEMENT_KINDS).toContain(kind);
     expect(schemaOf('insert_control').properties?.kind?.enum).toEqual(CONTROL_KINDS);
+  });
+
+  it('names every comparison an if step can make, as the prompt does (6.13)', () => {
+    for (const name of ['propose_plan', 'revise_plan']) {
+      const details = [...objects(schemaOf(name))]
+        .map(([, o]) => o.properties?.details?.description ?? '')
+        .find((d) => d.includes('For if,'));
+      for (const op of COMPARE_OPS) expect(details).toMatch(new RegExp(`\\b${op}\\b`));
+    }
   });
 
   it("uses the Story API's names for events, leaving out the scene start every scene has", () => {
