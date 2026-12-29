@@ -71,8 +71,20 @@ const SAVE_WINDOW = `
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
   }
   $mine = Is $A::ProcessIdProperty ([int]$env:APP_PID)
-  $main = Wait-For $A::RootElement ([Windows.Automation.TreeScope]::Children) $mine 'main window'
-  $save = Wait-For $main $all (Is $A::ClassNameProperty '#32770') 'Save window'
+  # Beside the app's own window or inside it: Windows lists it either way.
+  $save = $null
+  for ($n = 0; -not $save -and $n -lt 160; $n++) {
+    foreach ($window in $A::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $mine)) {
+      if ($window.Current.ClassName -eq '#32770') { $save = $window }
+      if (-not $save) { $save = $window.FindFirst($all, (Is $A::ClassNameProperty '#32770')) }
+      if ($save) { break }
+    }
+    if (-not $save) { Start-Sleep -Milliseconds 250 }
+  }
+  if (-not $save) {
+    $seen = $A::RootElement.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition)
+    throw "There's no Save window, only: $(($seen | ForEach-Object { "$($_.Current.ProcessId) $($_.Current.ClassName) '$($_.Current.Name)'" }) -join '; ')"
+  }
   $button = [Windows.Automation.ControlType]::Button
   if (-not $env:SAVE_AS) {
     Press (Wait-For $save $all (Both (Is $A::AutomationIdProperty '2') (Is $A::ControlTypeProperty $button)) 'Cancel')
