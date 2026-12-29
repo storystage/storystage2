@@ -418,7 +418,10 @@ function heard() {
   const calls: unknown[][] = [];
   const ms = (n: number) => Math.round(n * 1000) / 1000;
   const sounds: ScreeningSounds = {
-    prepare: (scenes) => (calls.push(['prepare', [...scenes]]), Promise.resolve()),
+    prepare: (scenes, from) => (
+      calls.push(['prepare', [...scenes], ms(from ?? 0)]),
+      Promise.resolve()
+    ),
     scene: (scene, at, length) => void calls.push(['scene', scene, ms(at), ms(length ?? NaN)]),
     play: (time, speed) => void calls.push(['play', ms(time), speed]),
     commands: (scene, commands, at) =>
@@ -611,10 +614,44 @@ describe('ScreeningPlayer’s music and sounds', () => {
     expect(woken).toEqual(['before']);
     expect(given).toBe(timeline);
     const calls = h.take();
-    expect(calls[0]).toEqual(['prepare', order]);
+    expect(calls[0]).toEqual(['prepare', order, 0]);
     expect(calls[1]).toEqual(['end']);
     expect(calls.filter((c) => c[0] === 'scene').map((c) => c[1])).toEqual(order);
     expect(calls.at(-1)).toEqual(['play', 0, 1]);
+  });
+
+  it('reads the scenes in the order they played, past one a "go to scene" jumps over (S2)', async () => {
+    await settle();
+    const h = heard();
+    const p = exampleProduction();
+    const { method } = p.scenes.find((s) => s.id === 's1')!;
+    const jump: Statement = {
+      id: nodeId('jumptothird'),
+      kind: 'call',
+      target: { id: nodeId('jumpofscene'), kind: 'this' },
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: { id: nodeId('thethird'), kind: 'text', value: 's3' } },
+      details: {},
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => (m.id === method ? { ...m, body: [...m.body, jump] } : m)),
+    }));
+    const film = { ...p, program: { ...p.program, types } };
+    const { player } = setup(film, { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's3']);
+    const from = timeline.scenes[1]!.start + 500_000;
+    await player.play(micros(from / 1_000_000));
+    expect(h.take()[0]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    player.pause();
+    h.take();
+    // The same after a jump along the bar while it plays.
+    await player.play(micros(0));
+    h.take();
+    const seeking = player.seek(micros(from / 1_000_000));
+    expect(h.calls[1]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    await seeking;
   });
 
   it('goes quiet on Pause, and on Play goes on from there, sounds and all', async () => {
@@ -630,9 +667,9 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await after(1000);
     await player.play();
     const calls = h.take();
-    // Read once only, and told everything again from the paused place.
-    expect(calls.some((c) => c[0] === 'prepare')).toBe(false);
-    expect(calls[0]).toEqual(['end']);
+    // Read from the paused place, and told everything again from there.
+    expect(calls[0]).toEqual(['prepare', ['s1', 's2', 's3'], 0.3]);
+    expect(calls[1]).toEqual(['end']);
     expect(calls.at(-1)).toEqual(['play', 0.3, 1]);
   });
 
@@ -644,8 +681,11 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await player.play();
     h.take();
     const seeking = player.seek(timeline.scenes[1]!.start);
-    // Before the new driver has fast-forwarded.
-    expect(h.calls).toEqual([['end']]);
+    // Before the new driver has fast-forwarded: quiet, and reading what's heard from there.
+    expect(h.calls).toEqual([
+      ['end'],
+      ['prepare', ['s1', 's2', 's3'], Math.round(timeline.scenes[1]!.start / 1000) / 1000],
+    ]);
     await seeking;
     expect(h.calls.at(-1)![0]).toBe('play');
   });
@@ -942,6 +982,11 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     return { calls, sounds };
   };
 
+  it('reads its sounds with every scene, as an answer may lead to any', async () => {
+    await settle();
+    expect(await readOnPlay(asking())).toEqual(['s1', 's2', 's3']);
+  });
+
   async function playing(more: Partial<ScreeningPlayerOptions> = {}) {
     await settle();
     const s = setup(asking(), more);
@@ -949,6 +994,46 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     await s.player.play();
     return s;
   }
+
+  it('gives the variables on the screen, and has them right after a jump', async () => {
+    await settle();
+    const p = asking();
+    const points = {
+      id: nodeId('pointsv'),
+      kind: 'field' as const,
+      name: 'points',
+      type: { kind: 'story' as const, name: 'Number' as const },
+      initial: { id: nodeId('points0'), kind: 'number' as const, value: 0 },
+      shown: 'Points',
+    };
+    const [first, ...rest] = p.program.types;
+    const [method] = first!.methods;
+    const add: Statement = {
+      id: id(),
+      kind: 'assign',
+      target: { ...the(PENGUIN), field: points.id } as Expression,
+      value: { id: id(), kind: 'number', value: 3 },
+    };
+    const type = {
+      ...first!,
+      fields: [...first!.fields, points],
+      methods: [{ ...method!, body: [say(words('one')), add, say(words('two'))] }],
+    };
+    const film = { ...p, program: { ...p.program, types: [type, ...rest] } };
+    const { player, after } = setup(film);
+    const now = () => player.state.shown.map((v) => `${v.words} ${v.value}`);
+    await player.prepare();
+    expect(now()).toEqual([]);
+    await player.play();
+    await after(500);
+    expect(now()).toEqual(['Points 0']);
+    await after(600);
+    expect(now()).toEqual(['Points 3']);
+    await player.seek(micros(0.5));
+    expect(now()).toEqual(['Points 0']);
+    await player.seek(micros(1.5));
+    expect(now()).toEqual(['Points 3']);
+  });
 
   it('holds the film, still playing, and goes on from there with the answer', async () => {
     const { player, shown, after } = await playing();
@@ -1016,5 +1101,119 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     await after(1000);
     expect(player.state.question?.message).toBe('Your name?');
     expect(player.answer(before + 1000, 'Ada')).toBe(false);
+  });
+});
+
+/** The scenes whose sounds are read on Play, where scene 1 goes to scene 3 as it's measured. */
+async function readOnPlay(production: Production): Promise<unknown> {
+  const jump: Statement = {
+    id: nodeId('jumptothird'),
+    kind: 'call',
+    target: { id: nodeId('jumpofscene'), kind: 'this' },
+    callee: { kind: 'story', name: 'goToScene' },
+    args: { scene: { id: nodeId('thethird'), kind: 'text', value: 's3' } },
+    details: {},
+  };
+  const [first, ...rest] = production.program.types;
+  const method = { ...first!.methods[0]!, body: [...first!.methods[0]!.body, jump] };
+  const program = {
+    ...production.program,
+    types: [{ ...first!, methods: [method, ...first!.methods.slice(1)] }, ...rest],
+  };
+  const h = heard();
+  const { player } = setup({ ...production, program }, { sounds: () => h.sounds });
+  const timeline = (await player.prepare())!;
+  expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's3']);
+  await player.play();
+  player.dispose();
+  return h.calls.find((c) => c[0] === 'prepare')![1];
+}
+
+describe('A film with chances (spec 22, section 7.3)', () => {
+  let made = 0;
+  const id = () => nodeId(`qc${(made++).toString(36).padStart(4, '0')}`);
+  const PENGUIN = nodeId('scene1p');
+  /** Scene 1 says a random number, twice. */
+  const film = (kind: 'interactive' | 'linear'): Production => {
+    const p = exampleProduction();
+    const say = (): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: { id: id(), kind: 'fieldRef', target: { id: id(), kind: 'this' }, field: PENGUIN },
+      callee: { kind: 'story', name: 'say' },
+      args: {
+        text: {
+          id: id(),
+          kind: 'join',
+          left: { id: id(), kind: 'text', value: '' },
+          right: {
+            id: id(),
+            kind: 'randomNumber',
+            gives: 'WholeNumber',
+            from: { id: id(), kind: 'wholeNumber', value: 1 },
+            to: { id: id(), kind: 'wholeNumber', value: 1_000_000 },
+          },
+        },
+      },
+      details: {},
+    });
+    const [first, ...rest] = p.program.types;
+    const method = { ...first!.methods[0]!, body: [say(), say()] };
+    return withFilmKind(
+      { ...p, program: { ...p.program, types: [{ ...first!, methods: [method] }, ...rest] } },
+      kind,
+    );
+  };
+  const start = async (kind: 'interactive' | 'linear') => {
+    await settle();
+    let seed = 100;
+    const s = setup(film(kind), { newSeed: () => ++seed });
+    const timeline = (await s.player.prepare())!;
+    const measured = timeline.lines.filter((l) => l.scene === 's1').map((l) => l.text);
+    const caption = () => s.player.state.captions[0]?.text.replace('PENGUIN: ', '');
+    return { ...s, measured, caption, seeds: () => seed - 100 };
+  };
+
+  it('reads its sounds with every scene, as chance may lead to any', async () => {
+    await settle();
+    expect(await readOnPlay(film('interactive'))).toEqual(['s1', 's2', 's3']);
+    expect(await readOnPlay(film('linear'))).toEqual(['s1', 's3']);
+  });
+
+  it('has new ones each time it’s played from the beginning', async () => {
+    const { player, after, measured, caption } = await start('interactive');
+    const seen: (string | undefined)[] = [];
+    for (let i = 0; i < 2; i++) {
+      await player.play(0);
+      await after(500);
+      seen.push(caption());
+      expect(player.state.changed).toBe(true);
+      player.pause();
+    }
+    expect(seen[0]).toMatch(/^\d+$/);
+    expect(new Set([...seen, measured[0]]).size).toBe(3);
+  });
+
+  it('keeps them through a pause, and has the measured film’s after a jump', async () => {
+    const { player, after, measured, caption, seeds } = await start('interactive');
+    await player.play();
+    await after(300);
+    const mine = caption();
+    player.pause();
+    await player.play();
+    await after(100);
+    expect(caption()).toBe(mine);
+    expect(seeds()).toBe(1);
+    await player.seek(micros(1.5));
+    expect(caption()).toBe(measured[1]);
+    expect(player.state.changed).toBe(false);
+  });
+
+  it('never changes in a linear film', async () => {
+    const { player, after, measured, caption, seeds } = await start('linear');
+    await player.play();
+    await after(500);
+    expect(caption()).toBe(measured[0]);
+    expect(seeds()).toBe(0);
   });
 });

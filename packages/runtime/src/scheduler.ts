@@ -7,6 +7,7 @@
 import type { NodeId } from '@storystage/ast';
 import type { Micros, StageErrorCode, StageQuery } from '@storystage/story-api';
 import type { RuntimeErrorCode } from './messages.ts';
+import { strandOf, type Strand } from './chance.ts';
 import type { Question } from './questions.ts';
 
 export type Wait =
@@ -28,6 +29,8 @@ export interface Thread {
   done: boolean;
   /** The block it's on, for highlighting (WP7.9). */
   running: NodeId | null;
+  /** What it's known by, for its chances. */
+  strand: Strand;
 }
 
 interface RunningThread extends Thread {
@@ -119,10 +122,11 @@ export class Scheduler {
     return this.queue.length === 0 && this.asked === null;
   }
 
-  /** Starts a thread at the present. It runs when the loop reaches it. */
-  spawn(task: Task<unknown>): Thread {
+  /** Starts a thread at the present. It runs when the loop reaches it. `strand`: for its chances. */
+  spawn(task: Task<unknown>, strand: Strand = strandOf('')): Thread {
     const thread: RunningThread = {
       id: this.nextId++,
+      strand,
       task,
       done: false,
       running: null,

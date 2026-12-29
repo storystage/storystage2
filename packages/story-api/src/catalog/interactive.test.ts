@@ -55,11 +55,11 @@ describe('the interactive blocks (decision 0097)', () => {
       }
   });
 
-  it('are the four questions, each a function in the catalogue, and nothing else there', () => {
+  it('are the five questions, each a function in the catalogue, and nothing else there', () => {
     for (const name of VIEWER_QUESTIONS)
       expect(ENTRIES.find((e) => e.name === name)?.kind, name).toBe('function');
     const fromUser = ENTRIES.filter((e) => /FromUser$/.test(e.name)).map((e) => e.name);
     expect([...VIEWER_QUESTIONS].sort()).toEqual(fromUser.sort());
-    expect(ENTRIES.filter((e) => isViewerQuestion(e.name))).toHaveLength(4);
+    expect(ENTRIES.filter((e) => isViewerQuestion(e.name))).toHaveLength(5);
   });
 });

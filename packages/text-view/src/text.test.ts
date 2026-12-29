@@ -85,6 +85,16 @@ class Scene1 extends Scene {`);
     expect(javaText(JSON.parse(words)).text).toContain('if (sameWord(x, 2.0) && (!false))');
   });
 
+  it('writes chance as functions of its own', () => {
+    const p = sampleProgram();
+    const chance = JSON.stringify(p).replace(
+      '"kind":"compare","op":"less","left"',
+      '"kind":"randomNumber","gives":"WholeNumber","from"',
+    );
+    const text = javaText(JSON.parse(chance.replace(/("from":\{[^{}]*\},)"right"/, '$1"to"'))).text;
+    expect(text).toContain('randomWholeNumber(x, 2.0)');
+  });
+
   it('has a span for every node the Python-like text has', () => {
     const p = sampleProgram();
     const nodes = (spans: readonly { node: string }[]) => spans.map((s) => s.node).sort();

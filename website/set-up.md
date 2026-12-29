@@ -78,7 +78,7 @@ IT managers can fix the settings so they can't be changed on the device: with a 
 
 **Where it goes:**
 
-- **Windows:** `%PROGRAMDATA%\StoryStage\policy.properties`, created by an administrator.
+- **Windows:** `%PROGRAMDATA%\StoryStage\policy.properties`, created by an administrator. Make the file in that folder, or copy it there. Don't drag it in, as StoryStage may then treat it as not made by an administrator.
 - **iPad:** managed app configuration, from your device management.
 - **Chromebook (and Android):** managed configuration, through managed Google Play.
 
@@ -97,7 +97,29 @@ IT managers can fix the settings so they can't be changed on the device: with a 
 | `study.enabled` | The editor study, in pilot schools only |
 | `update.channel`, `update.automatic`, `update.pin` | On Windows: stable or pilot updates, or none; whether they install automatically or wait for someone to choose them; and holding a version through a term. [More on updates](it-requirements.md#updates) |
 
-The Prompter's four levels come from the first three: off, Explain only, Plan only, or Full. A lock only ever narrows what's allowed: it can't switch the Prompter on for a learner, who still needs an adult to set it up. If the policy can't be read, the Prompter stays off. **[Open: a ready-made example for each platform, with the release (WP15.3).]**
+The Prompter's four levels come from the first three: off, Explain only, Plan only, or Full. A lock only ever narrows what's allowed: it can't switch the Prompter on for a learner, who still needs an adult to set it up. If the policy can't be read, the Prompter, talk to type, importing models, the model search and updates are all off. The code editor isn't locked, though, and pupils start in Blocks. **[Open: a ready-made example for each platform, with the release (WP15.3).]**
+
+#### Check the lock on a Windows computer
+
+The Windows app doesn't show a warning if a setting is misspelt. So check once after you put the lock in place:
+
+1. Close StoryStage and open it again. It reads the lock only when it starts.
+2. In **Settings**, under **Report a problem**, choose **Make the report**. Nothing is sent.
+3. Find "Settings in force", then "Set by":
+   - **file**, with nothing after it: the policy file was read, and an administrator made it.
+   - **none:** no policy file was found.
+   - **unreadable (narrowing only):** none of your settings is in force. The line that starts "policy file:" says why.
+4. Compare the list after "The school set" with the settings you meant to make. If one is missing, look for a line that starts "policy file:". It says which line is wrong, and why.
+
+If "Set by" says "file (narrowing only)", an administrator didn't make the policy file, or it was dragged into the folder. StoryStage then ignores any setting that allows more, or that chooses the code editor or updates. To put it right:
+
+1. Copy `policy.properties` to a safe place.
+2. Delete the StoryStage folder in `C:\ProgramData`. StoryStage keeps nothing else there.
+3. As an administrator, make the folder and the file again, from your own list of settings if you have one. If you use the copy, read it through first, as somebody else may have written it.
+
+Follow these steps, not the report's advice to run `takeown`: whoever made the file could still change it afterwards.
+
+The browser version doesn't read the school lock.
 
 ## Something wrong?
 

@@ -26,7 +26,7 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 
 - **A joint** (`02-story-api.md` section 5) is an object and one of its joints, `{ kind: 'joint', object, joint }`. The Story API's blocks turn, roll and point it, but it doesn't move (decision 0051). `getJoint` makes one from a `JointId` without asking the stage, so a joint the model hasn't got is the stage's `unknown_joint` when a block uses it (the editor says `noSuchJoint` before that). `getJointChain` asks the stage (`jointChain`) and gives the chain's joints from the root out, or an empty list. Both are the runtime's (`runs: 'runtime'`), in `JOINT_LIBRARY`; anything else is a `bad_value` fault at the block, and an answer to another question a `protocol` fault.
 - **A field with `initial: null`** is the scene object of that name, until something is assigned to it. Assigning changes which object the field holds, as in Alice.
-- **A field with a value** is worked out the first time it's read, on each object separately.
+- **A field with a value** is worked out the first time it's read, on each object separately. One of the scene's that the viewer sees (`shown`) is worked out as the scene starts, in every kind of run (section 3.4).
 - **`and` and `or` stop early,** as in Alice.
 - **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
 - **A block nothing runs yet** is a `not_built` fault at that block. None is left today.
@@ -36,7 +36,7 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 - **A parameter left out** gets its default, worked out in the called method.
 - **Arguments** are worked out in sorted order, so the order doesn't depend on how the program was built.
 - **Story API calls** go to a `StoryLibrary`: one function per block, which emits stage commands, sleeps, asks the stage and returns a value. A question (`yield { kind: 'ask', query }`) resumes with the stage's whole answer, a `StageQueryResult` such as `{ kind: 'distance', value: 2.5 }`, not its `value` alone. WP4.3 supplies it (S3): `STORY_LIBRARY` in `@storystage/story-api`, which fits the runtime's type as it is. A block refuses a value it can't use by throwing `StoryFault`, and the runtime reports that as a `bad_value` fault at the block, with the block's own words in `detail`, whether it refuses straight away or after waiting. The runtime holds only what the catalog marks `runs: 'runtime'`.
-- **Random numbers** come from the run's seed, so deterministic runs repeat (WP6.5).
+- **Random numbers** come from the run's seed, so deterministic runs repeat (WP6.5): section 3.3.
 
 ### 3.1 Ending a scene (WP8.3)
 
@@ -63,15 +63,38 @@ The catalog still marks the three blocks `runs: 'needs:sceneChange'`. They're th
 "Ask yes or no", "ask for words", "ask for a number", "ask for a whole number" and "ask to choose" (`questions.ts`; [spec 22](22-games-and-rides.md) section 7; protocol 6).
 
 - **A question stops everything, and scene time with it:** every strand and timer. The worker sends all that came before that moment, in `commands` with `until` just short of it, then `question`, with an `id`, what's asked and the exact time. It runs nothing more until `reply` with that `id`. Live, scene time then goes on from the question's moment, however long the answer took.
-- **`Question`** has its `kind` (`yesOrNo`, `words`, `number`, `wholeNumber` or `choice`), the maker's `message` and, for `choice`, the `choices`: a repeated one is sent once.
+- **`Question`** has its `kind` (`yesOrNo`, `words`, `number`, `wholeNumber` or `choice`), the maker's `message` and, for `choice`, the `choices` to show, by S6's `choicesToShow`: one that reads the same as an earlier one is left out, and one alone will do.
 - **An answer that doesn't fit is ignored,** and the question stays: a number that isn't finite, one that isn't whole for `wholeNumber`, words that aren't one of the choices. No words at all is a fair answer to `words`.
 - **Two at one moment** come one after the other, each with its own `id`.
-- **A choice with nothing to choose,** or with a choice that has no words, is a `bad_choices` fault at the question, whoever is there.
+- **A list that can't be shown** is a fault at the question, whoever is there: `bad_choices` for one with nothing to choose or a choice with no words, `many_choices` for more than six, and `long_choice` for one over 40 characters. The program check has already refused the ones it can see.
 - **Whether anyone can answer** is what the main thread last said in `viewer`, whatever is loaded. Until it says so, nobody can. With `from`, nobody can until that block starts, which is for Rehearse to here.
 - **When nobody can,** a question gives its empty answer at once: no, no words, or 0. A `while` loop that comes round to the same question again waits there for good, as a scene does for a click that never comes: "while the answer isn't Paris, ask" would otherwise never end. That goes for a question in a method the loop calls, too. "For each" and "count" loops carry on.
 - **`finished`** is sent once the scene's script has ended, or waits so with all it started ended or waiting too. So the scene ends as any other does.
 
+### 3.3 Chance (WP27.8)
+
+`randomNumber` and `randomItem` (`chance.ts`; [spec 22](22-games-and-rides.md) section 7.3; protocol 7).
+
+- **Each random block has its own line of numbers for each strand that uses it,** begun from four things: the run's seed, which visit to the scene this is, what the strand is known by, and the block's id. So another random block never changes it, nor does the order that strands run in.
+- **A strand is known by what started it:** the scene's own method; or an event's block, the objects it was for, and how often it has run for them. Then, for each "do together" or "each together" on the way, that block and the place in its list. One in a loop goes on with its line each time round.
+- **A variable's start value by chance** has its own line, so it's the same whichever strand reads it first.
+- **`load` has `chance`:** the run's own `seed`, the same in every scene, and the `visit`, 1 for the first. The player counts the visits (`ProductionPlayer`), and a jump into the film gives it the scenes before (`before`), so its chances are the film's there. Rehearse and the check play one scene, as a first visit.
+- **Ends that aren't whole** for a whole number, and a list with nothing in it, are `bad_value` faults at the block.
+- **Today's block of the scene** (`getRandomWholeNumber`) keeps the line that all of them share, from `load`'s `seed`.
+- **An interactive film's chances are new each time it's played from the beginning** in the Screening room (`ScreeningPlayerOptions.newSeed`), today's block included. Such a film is followed live, as one that waits for the viewer is. A jump into it, measuring, Rehearse, the check and exports keep the fixed seed, and so does every linear film.
+
 **Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** control events.
+
+### 3.4 Variables shown to the viewer (WP27.1)
+
+A score on the screen ([spec 22](22-games-and-rides.md) section 2.1; protocol 8).
+
+- **The scene's own come in `shown`,** sent and shaped as `variables` is: each change with the scene time it happened, the last value at any one moment, before the `commands` of the same step. Each one's start value comes at 0. The film's own come in `variables` already.
+- **The page holds each change until its picture gets there** (`Playback`), as the worker runs ahead: otherwise the score would change before the coin is picked up.
+- **`Playback.shown()`** and the `shown` event give the list to draw: `id`, `words` and `value`, the film's variables first and then the scene's, each in the order they were made. `ScreeningState.shown` and `RehearsalState.shown` hold it for the two players. It has every variable shown, so what draws it keeps to four.
+- **The list is empty** in a linear film, in an export or a check, and once play is stopped. At the film's own end, the last values stay with the last picture.
+- **A start value that can't be worked out** stops the scene as it starts, with a `bad_value` fault.
+- **"Checked" stays** when a variable is shown or not: the check's hash leaves out `shown`.
 
 ## 4. Limits
 
@@ -128,5 +151,6 @@ It's sent even when it's empty, so the main thread can always hand it on. A dist
 | Ending a scene: the message, stopping every strand, defaults, faults, and loading the next scene into the same worker (section 3.1) | `serve.test.ts`, "ending a scene" | Unit |
 | The TR1 evaluation programs in StoryStage 2 AST (the WP6 done-when): the 21 rows of `docs/eval/requests.jsonl` that build code, and the `penguin-animated` start. Each passes its row's code checks, is valid, and runs on `STORY_LIBRARY` sending the commands it should, `anim-06`'s head turn included | `tr1.test.ts` | Unit |
 | Questions to the viewer: holding, answers, loops, and nobody there (section 3.2) | `questions.test.ts`, over `inMemoryPorts`; `playback.test.ts` | Unit |
+| Chance: each block's own line, strands, visits, seeds and faults (section 3.3) | `chance.test.ts`; `player.test.ts`; `screening-player.test.ts` | Unit |
 | Joints: `getJoint` and `getJointChain` through `serve`, on the Story API's blocks | `joints.test.ts` | Unit |
 | Fast-forward to a block (WP6.4) | With WP7.4, which drives it through fixed-step `advance` | Unit |

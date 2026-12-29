@@ -268,6 +268,10 @@ function describe(program: Program, options: WordsOptions): Describer {
         return fill(word('words.item'), { index: part(e.index), list: part(e.array) });
       case 'arrayLength':
         return fill(word('words.length'), { list: part(e.array) });
+      case 'randomNumber':
+        return fill(word(`words.random${e.gives}`), { from: part(e.from), to: part(e.to) });
+      case 'randomItem':
+        return fill(word('words.randomItem'), { list: part(e.list) });
     }
   }
 

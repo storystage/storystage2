@@ -30,11 +30,13 @@ import {
   copyProblem,
   describer,
   fill,
+  inEventAlone,
   itemChange,
   namesAt,
   newAssign,
   newLocal,
   refusedWords,
+  word,
   type MenuChange,
   type NameInScope,
   type PaletteLine,
@@ -69,7 +71,7 @@ import {
 import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
-import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
+import { addItemAsk, addItemWords, chooseNeeded, takeOutItem } from './listItems.ts';
 import { limitsFor, numberProblem } from './numberField.ts';
 import { picturedChoice, picturesFor } from './pictures.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
@@ -695,6 +697,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           block.customContextMenu = menuOn(block);
           addDetailOn(block);
           addItemOn(block);
+          chooseOn(block);
           dragsAlone(block);
         }
       }
@@ -773,6 +776,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // A question dropped anywhere but a value goes back and says why, on screen and aloud.
       const missed = question && loose.find((b) => b.id === question!.id);
       if (missed) showNote(missedQuestion(question!.fits ?? fitsFor(missed).length));
+      // An event that holds no blocks has no place for one: nothing else says why it went back.
+      else if (inEventAlone(program, owner)) showNote(word('drop.eventAlone'));
       else host.announce(WORDS['editor.looseBlock']!);
       putBack();
       return;
@@ -883,18 +888,53 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
    */
   function addItemOn(block: Blockly.BlockSvg) {
     if (!host || !options.ask || block.type !== nodeType('arrayOf')) return;
-    const name = addItemName(host.program(), block.id as NodeId);
-    if (!name) return;
+    const add = addItemWords(host.program(), block.id as NodeId);
+    if (!add) return;
     const empty = block.inputList.every((i) => !i.connection);
     block
       .appendDummyInput(ADD_DETAIL_INPUT)
       .appendField(
         new AddDetailField(
           (b) => void addItem(b.id as NodeId),
-          WORDS[empty ? 'block.chooseItem' : 'block.addItem']!,
-          name,
+          empty ? WORDS['block.chooseItem']! : add.shows,
+          add.name,
         ),
       );
+  }
+
+  /** "choose ▾" on something an event needs that hasn't been chosen yet (spec 23). */
+  function chooseOn(block: Blockly.BlockSvg) {
+    if (!host || !options.ask || block.type !== nodeType('none')) return;
+    const needs = chooseNeeded(host.program(), block.id as NodeId);
+    if (!needs) return;
+    block
+      .appendDummyInput(ADD_DETAIL_INPUT)
+      .appendField(
+        new AddDetailField(
+          (b) => void chooseNeed(b.id as NodeId),
+          WORDS['block.chooseItem'],
+          needs.name,
+        ),
+      );
+  }
+
+  /** What an event needs, asked for and put in its place, as one step. */
+  async function chooseNeed(empty: NodeId) {
+    const anchor = ws?.getBlockById(empty)?.getSvgRoot() ?? null;
+    if (!host || !options.ask || asking) return;
+    const needs = chooseNeeded(host.program(), empty);
+    if (!needs) return;
+    const { place, label } = needs;
+    const put = (v: Expression, program: Program) => canDrop(program, place, v, options);
+    asking = true;
+    let value: Expression | null = null;
+    try {
+      const answer = await options.ask({ program: host.program(), place, label, anchor });
+      if (answer) value = await whole(answer, put, anchor);
+    } finally {
+      asking = false;
+    }
+    if (value && host) applyChange(put(value, host.program()), value.id);
   }
 
   /** Another key or object, asked for, as one step ("Add up arrow to when W is pressed"). */

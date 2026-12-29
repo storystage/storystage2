@@ -38,6 +38,7 @@ interface Options {
   readonly unreal: string;
   readonly bml?: string;
   readonly details?: readonly string[];
+  readonly leftOut?: Readonly<Record<string, string>>;
   readonly task?: Task;
   readonly alice?: readonly string[];
 }
@@ -50,6 +51,7 @@ const fields = (on: ApiClass, name: string, params: readonly ParamDef[], o: Opti
   name,
   params,
   details: o.details ?? [],
+  ...(o.leftOut === undefined ? {} : { leftOut: o.leftOut }),
   runs: o.runs,
   task: o.task ?? '4.3',
   alice: o.alice ?? (o.task ? [] : [`${ALICE[on]}.${name}`]),
@@ -227,6 +229,14 @@ export const ENTRIES: readonly ApiEntry[] = [
   fromUser('getStringFromUser', 'Text'),
   fromUser('getDoubleFromUser', 'Number'),
   fromUser('getIntegerFromUser', 'WholeNumber'),
+  // StoryStage's own (the owner's choice of 27 Dec 2026; spec 22, section 7.1): the words chosen.
+  func(
+    'Thing',
+    'getChoiceFromUser',
+    [param('message', 'Text'), param('choices', 'Text[]')],
+    'Text',
+    { alice: [], task: '27.6', runs: 'runtime', unreal: ASK },
+  ),
 
   // Turnable
   proc('Turnable', 'turn', [param('direction', 'TurnDirection'), param('amount', 'Number')], {
@@ -309,6 +319,17 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'command:vehicle',
     unreal: 'Attach Actor To Actor',
     alice: ['SModel.setVehicle', 'SCamera.setVehicle', 'SMarker.setVehicle'],
+  }),
+  // StoryStage's own (spec 24): a train along its rails, a camera along a line nobody sees.
+  proc('MovableTurnable', 'goAlong', [param('track', 'Track')], {
+    task: '27.3',
+    details: ['speed', 'duration', 'trackDirection', 'laps', 'faceAlong', 'animationStyle'],
+    leftOut: {
+      duration: 'worked out from the speed',
+      animationStyle: 'the same speed from start to finish',
+    },
+    runs: 'needs:goAlong',
+    unreal: 'Spline component, and Set Actor Transform at a distance along it',
   }),
 
   // Scene
@@ -596,7 +617,9 @@ export const ENTRIES: readonly ApiEntry[] = [
  * What each `needs:` asks of the stage contract. The rest of WP4.3's needs are in the contract
  * now; these wait for their own work packages.
  */
-export const STAGE_NEEDS: Readonly<Record<string, string>> = {};
+export const STAGE_NEEDS: Readonly<Record<string, string>> = {
+  goAlong: 'Go along one of the scene’s tracks (spec 24, section 3)',
+};
 
 /** Changes to commands the contract already has, still to make. */
 export const STAGE_CHANGES: readonly string[] = [];

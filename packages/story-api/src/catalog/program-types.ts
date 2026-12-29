@@ -134,6 +134,12 @@ function typesOf(program: Program): ProgramTypes {
         return { kind: 'array', of: e.of };
       case 'arrayLength':
         return WHOLE;
+      case 'randomNumber':
+        return e.gives === 'WholeNumber' ? WHOLE : NUMBER;
+      case 'randomItem': {
+        const list = typeOf(e.list, self);
+        return list?.kind === 'array' ? list.of : null;
+      }
       case 'arrayItem': {
         const array = typeOf(e.array, self);
         return array?.kind === 'array' ? array.of : null;

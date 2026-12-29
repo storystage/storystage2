@@ -9,18 +9,28 @@
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
 import { SPEEDS, startRuntimeWorker, type Missing, type RuntimeWorker } from '@storystage/playback';
-import { sceneKeys, type Production, type SceneId } from '@storystage/production';
+import { sceneKeys, viewerActs, type Production, type SceneId } from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
 import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
+import { MoveBadges } from '../moving/MoveBadges.tsx';
+import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
@@ -325,6 +335,17 @@ export default function SceneView(props: SceneViewProps) {
     const { arrows, others } = sceneKeys(production, scene);
     return arrows.length + others.length > 0;
   }, [production, scene]);
+  // Moving things as the scene plays (spec 23): a new strip for each run.
+  const moves = useMemo(
+    () => viewerActs(production.program, production, scene).moves,
+    [production, scene],
+  );
+  const [moveShown, setMoveShown] = useState(NOT_SHOWN);
+  const [run, setRun] = useState({ n: 0, starting: false });
+  const starting = state.status === 'starting';
+  if (run.starting !== starting) setRun({ n: run.n + (starting ? 1 : 0), starting });
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const toControls = useCallback(() => controlsRef.current?.querySelector('button')?.focus(), []);
 
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
   const editable = editableOf(stage);
@@ -472,7 +493,7 @@ export default function SceneView(props: SceneViewProps) {
               {words.t('production.rehearse.stop')}
             </Button>
           </Room>
-          <div className="pr-scene-controls">
+          <div className="pr-scene-controls" ref={controlsRef}>
             {state.status === 'idle' && (
               <>
                 <Button
@@ -552,6 +573,13 @@ export default function SceneView(props: SceneViewProps) {
           onKeyUp={() => sayLooked()}
           onWheel={() => sayLooked()}
         />
+        {moves && stage && !idle && (
+          <MoveBadges
+            viewer={stage.viewer}
+            playing={state.status === 'playing' && !state.question}
+            {...moveShown}
+          />
+        )}
         {state.speech.length > 0 && (
           <div className="pr-captions">
             {state.speech.map((s, i) => (
@@ -573,6 +601,25 @@ export default function SceneView(props: SceneViewProps) {
           </div>
         )}
       </DropZone>
+      {/*
+       * The row under the picture. Its space is there before a run, so the page doesn't move as one
+       * starts. A question has it while it's asked: the film waits for nothing else.
+       */}
+      {moves &&
+        (stage && !idle ? (
+          <MoveStrip
+            hidden={!!state.question}
+            key={run.n}
+            viewer={stage.viewer}
+            scene={scene}
+            playing={state.status === 'playing'}
+            ended={state.status === 'ended'}
+            onShow={setMoveShown}
+            onFocusHome={toControls}
+          />
+        ) : (
+          <div className="pr-move-room" hidden={!!state.question} />
+        ))}
       {state.question && (
         <QuestionBox
           key={state.question.id}

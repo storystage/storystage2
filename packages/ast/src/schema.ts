@@ -8,6 +8,7 @@ import {
   AI_MARKS,
   ARITHMETIC_OPS,
   COMPARE_OPS,
+  RANDOM_NUMBERS,
   EXPRESSION_KINDS,
   LOGIC_OPS,
   STATEMENT_KINDS,
@@ -138,8 +139,13 @@ export const PROGRAM_SCHEMA = {
       listeners: listOf('listener'),
     }),
     field: {
-      ...markable('field', { name: NAME, type: TYPE_REF, initial: orNull('expression') }),
-      description: 'Has "ai" only when "initial" is not null: a scene object is never marked.',
+      ...markable(
+        'field',
+        { name: NAME, type: TYPE_REF, initial: orNull('expression'), shown: ref('textValue') },
+        ['shown'],
+      ),
+      description:
+        'Has "ai" or "shown" only when "initial" is not null: a scene object is never marked, and has no value to show. "shown" is the words the viewer sees beside a variable as an interactive film plays, and is left out when it is not shown.',
     },
     method: markable('method', {
       name: NAME,
@@ -195,6 +201,12 @@ export const PROGRAM_SCHEMA = {
     arrayOf: node('arrayOf', { of: TYPE_REF, items: listOf('expression') }),
     arrayItem: node('arrayItem', { array: EXPRESSION, index: EXPRESSION }),
     arrayLength: node('arrayLength', { array: EXPRESSION }),
+    randomNumber: node('randomNumber', {
+      gives: { enum: RANDOM_NUMBERS },
+      from: EXPRESSION,
+      to: EXPRESSION,
+    }),
+    randomItem: node('randomItem', { list: EXPRESSION }),
   },
 } as const;
 

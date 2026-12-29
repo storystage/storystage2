@@ -13,6 +13,13 @@ import { endlessLoops } from './loops.ts';
 export const SHORT_WAIT = 0.1;
 
 /**
+ * The loops that `shortWait` has an edit for. It looks through the whole program, so the page asks
+ * once for each program, not once for each loop: a file can name hundreds.
+ */
+export const loopsToMend = (program: Program): ReadonlySet<NodeId> =>
+  new Set(endlessLoops(program).map((f) => f.loop.id));
+
+/**
  * The edit that puts a short wait last in this loop, so what's already there still comes first. Null
  * when there's nothing to do: the loop isn't there any more, or the learner has already changed it
  * so that it wouldn't stop the film. `label` is the edit's name, for Undo.

@@ -59,6 +59,8 @@ export const SHAPES: Readonly<Record<NodeKind, Shape>> = {
   arrayOf: { lists: ['items'] },
   arrayItem: { singles: ['array', 'index'] },
   arrayLength: { singles: ['array'] },
+  randomNumber: { singles: ['from', 'to'] },
+  randomItem: { singles: ['list'] },
 };
 
 /** A kind from a newer format has no known insides, so a walk treats it as a leaf. */

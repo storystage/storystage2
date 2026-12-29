@@ -177,7 +177,7 @@ describe('ExportDialog', () => {
     // The example plans 4 seconds for scene 2.
     setup({ timeline: timeline(true), production: p });
     expect(
-      screen.getByText(/Scene 2 waits for a click or a key.*for up to 4 seconds, the length you/),
+      screen.getByText(/Scene 2 waits for the viewer, but.*for up to 4 seconds, the length you/),
     ).toBeTruthy();
     cleanup();
     for (const [lengthSeconds, time] of [
@@ -193,9 +193,7 @@ describe('ExportDialog', () => {
     const frames = p.frames.filter((f) => f.scene !== 's2');
     setup({ timeline: timeline(true), production: { ...p, frames } });
     expect(
-      screen.getByText(
-        /Scene 2 waits for a click or a key.*ends 5 seconds after its blocks finish/,
-      ),
+      screen.getByText(/Scene 2 waits for the viewer, but.*ends 5 seconds after its blocks finish/),
     ).toBeTruthy();
   });
 

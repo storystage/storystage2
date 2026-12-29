@@ -255,7 +255,7 @@ describe('useModelSource', () => {
     await result.current.prepare([crate.id]);
     const found = () => result.current.source.find(crate.id as BackstageId);
     const before = found();
-    expect(before).toMatchObject({ url: expect.stringMatching(/^blob:/) });
+    expect(before).toMatchObject({ url: '', bytes: new Uint8Array([1]) });
 
     stored = [crate, duck];
     await act(() => result.current.relistClass());
