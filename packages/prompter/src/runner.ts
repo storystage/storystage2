@@ -85,6 +85,7 @@ import {
   type OwnMove,
   type PlanCode,
 } from './own-moves.ts';
+import { theirOwn } from './own-words.ts';
 import { stageAfter, stepMoves } from './plan-stage.ts';
 import {
   checkPlan,
@@ -105,7 +106,18 @@ import {
 import { stepsDone } from './progress.ts';
 import { heldBy } from './repeats.ts';
 import { asks, isDecision } from './decisions.ts';
-import { chainOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
+import {
+  bracedName,
+  isVariableType,
+  readableIn,
+  readVariable,
+  variableType,
+  variablesIn,
+  type VariableType,
+} from './names.ts';
+import { addSceneVariable } from '@storystage/story-api/editing';
+import { answerType, given, isCompareOp, noCapitals, setForm } from './variables.ts';
+import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
 import { SHIPPED_CATALOGUE } from './shipped-catalogue.ts';
 import { sideProblems } from './sides.ts';
@@ -228,6 +240,9 @@ const SCALE = { min: 0.05, max: 20 };
 const LIGHT_PROPERTIES = { brightness: 'brightness', colour: 'colour', reach: 'reach' } as const;
 const PAINTS: ReadonlySet<string> = new Set(enumValues('Color'));
 
+/** The tools the runner can run: those Claude is sent, and one still being built (section 6.13). */
+type KnownTool = ToolName | 'add_variable';
+
 type Input = Readonly<Record<string, unknown>>;
 type Result = ToolOutcome;
 
@@ -264,7 +279,6 @@ function nextBeside(steps: readonly PlanStep[], number: number): PlanStep | unde
   const after = number + (steps[number - 1]?.holds ?? 0);
   return held[after] === held[number - 1] ? steps[after] : undefined;
 }
-const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -554,7 +568,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     return stepWords(step, this.#world(frame), before);
   }
 
-  run(name: ToolName, input: JsonObject): Result {
+  run(name: KnownTool, input: JsonObject): Result {
     switch (name) {
       case 'explain':
         // The panel shows any text after this as a second reply: the pilot's runs wrote one that
@@ -579,6 +593,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'add_event_listener':
         return this.#change(name, input);
       case 'add_model':
+      case 'add_variable':
       case 'set_property':
         return this.#change(name, input);
       case 'stage_scene':
@@ -702,19 +717,18 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       ...(type ? { code: this.#code(program, type, onFrame !== undefined) } : {}),
       words: {
         forFrame: onFrame !== undefined,
-        learners: (words) => this.#learners(words, theirs),
+        learners: this.#learners(theirs),
       },
       interactive: isInteractive(production),
     };
   }
 
-  /** Whether words are the learner's own (section 6.5), with the steps they've written too. */
-  #learners(words: string, theirs: readonly PlanStep[] = []): boolean {
-    const own = [
+  /** Everything the learner has written (section 6.5), with the steps they've written too. */
+  #learners(theirs: readonly PlanStep[] = []): string[] {
+    return [
       ...this.#learnerWords,
       ...theirs.flatMap((s) => [s.words, ...s.details.map((d) => d.value)]),
     ];
-    return words.trim() !== '' && own.some((w) => squash(w).includes(squash(words)));
   }
 
   /** The code a plan is checked against (section 6.9). */
@@ -863,7 +877,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
 
   // ---- Changes -----------------------------------------------------------------------------------
 
-  #change(name: ToolName, input: Input): Result {
+  #change(name: KnownTool, input: Input): Result {
     const steps = this.#agreed?.steps ?? [];
     const number = typeof input.plan_step === 'number' ? input.plan_step : 0;
     const step = steps[number - 1];
@@ -887,13 +901,21 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const program = this.#setup.session.program();
     const type = this.#sceneType(program);
     if (!type) return fail('unknown_method', "This scene can't be found in the program.");
-    const scene = this.#sceneObjects(type, program);
+    // Inside an event, a step can use what the event gives (section 6.13).
+    const listener = this.#listeners.get(eventOf(steps, number - 1));
+    const handler = listener ? indexProgram(program).get(listener)?.node : undefined;
+    const scene: SceneObjects = {
+      ...this.#sceneObjects(type, program),
+      given: handler?.kind === 'listener' ? handler.params : [],
+    };
     const mint = idMinter(program, this.#setup.random);
 
     switch (name) {
       case 'insert_statement':
         return this.#insert(input, step, number, scene, mint, (parent) =>
-          this.#call(input, number, parent, scene, mint),
+          step.kind === 'set'
+            ? this.#set(step, type, scene, mint)
+            : this.#call(input, number, parent, scene, mint),
         );
       case 'insert_control': {
         const serves = text(input.kind) === 'doTogether' ? groupStart(steps, number) : number;
@@ -904,6 +926,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       }
       case 'add_model':
         return this.#landing(number, this.#addModel(input));
+      case 'add_variable':
+        return this.#landing(number, this.#addVariable(input, type, scene, mint));
       case 'set_property':
         return this.#landing(number, this.#setProperty(input));
       case 'stage_scene':
@@ -1275,7 +1299,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       ...pairs(input.details),
     ]);
     if (unseen) return fail('not_in_plan', unseen);
-    const said = WORDED.has(procedure) ? this.#speech(input, args.text) : null;
+    const words = pairs(input.arguments).find((a) => a.name === 'text')?.value;
+    const said = WORDED.has(procedure) ? this.#speech(input, words, true, scene) : null;
     if (said) return said;
     // Spec 06 section 4.1: a speak line built from a script line keeps the line's id, so the
     // check can say when the line changes later. #speech has checked the id and the words.
@@ -1330,7 +1355,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const lined = onlyInput(move, 'text');
     for (const param of move.inputs) {
       if (param.kind !== 'text') continue;
-      const said = this.#speech(input, args[param.id], param === lined);
+      const words = pairs(input.arguments).find((a) => a.name === param.name)?.value;
+      const said = this.#speech(input, words, param === lined, scene);
       if (said) return said;
     }
     // The Prompter's own rule: no new loop by calling, though the editors allow one.
@@ -1362,8 +1388,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
    * Words in the film come from the script or the learner's own words (section 6.5): what a
    * character says or thinks, on-screen text, and a learner's text input (6.9).
    */
-  #speech(input: Input, value: Expression | undefined, lineFills = true): Result | null {
-    const words = value?.kind === 'text' ? value.value : '';
+  #speech(input: Input, words = '', lineFills: boolean, scene: SceneObjects): Result | null {
     const lineId = lineFills ? text(input.line) : '';
     if (lineId) {
       const line = this.#setup.session.production().script.find((l) => l.id === lineId);
@@ -1377,12 +1402,95 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         'not_in_script',
         'In a frame, words in the film are a script line: give its exact words and its id in line.',
       );
-    return this.#learners(words)
+    // By the plan check's own rule, for the names looked up in them too (section 6.13).
+    const names = readableIn(scene.type, scene.given);
+    return theirOwn(words, (name) => names.get(name)?.type, this.#learners())
       ? null
       : fail(
           'not_in_script',
           "Words in the film, said or shown, come from the script or the learner's own words. Ask the learner what they should be.",
         );
+  }
+
+  /** A `set` step's block (section 6.13), as the step says it: its call has been held to that. */
+  #set(
+    step: PlanStep,
+    scene: TypeDecl,
+    objects: SceneObjects,
+    mint: () => NodeId,
+  ): Statement | Result {
+    const field = variablesIn(scene).find((f) => f.name === step.action);
+    if (!field)
+      return fail('unknown_object', `There's no variable called ${step.action} in this scene.`);
+    const type = variableType(field);
+    let wrong: Result | null = null;
+    const value = (setting: string, wanted: TypeName): Expression => {
+      const made = toValue(given(step, setting) ?? '', wanted, objects, mint);
+      if (made.ok) return made.expression;
+      wrong ??= fail('bad_argument', `${setting}: ${made.message}`);
+      return { id: mint(), kind: 'none' };
+    };
+    let next: Expression;
+    switch (setForm(step)) {
+      case 'to':
+        next = value('to', type);
+        break;
+      case 'by': {
+        const by = given(step, 'by')!;
+        const less = by.startsWith('-');
+        const number = less ? toValue(by.slice(1), type, objects, mint) : null;
+        next = {
+          id: mint(),
+          kind: 'arithmetic',
+          op: number?.ok ? 'subtract' : 'add',
+          left: readVariable(field, mint),
+          right: number?.ok ? number.expression : value('by', type),
+        };
+        break;
+      }
+      case 'random':
+        next = {
+          id: mint(),
+          kind: 'functionCall',
+          target: { id: mint(), kind: 'this' },
+          callee: { kind: 'story', name: 'getRandomWholeNumber' },
+          args: { a: value('lowest', 'WholeNumber'), b: value('highest', 'WholeNumber') },
+          details: {},
+        };
+        break;
+      default:
+        return fail('bad_argument', 'A set block needs to, by, or lowest and highest.');
+    }
+    if (wrong) return wrong;
+    return { id: mint(), kind: 'assign', target: readVariable(field, mint), value: next };
+  }
+
+  /** A `variable` step's scene variable (section 6.13), as "Add a scene variable…" makes one. */
+  #addVariable(input: Input, scene: TypeDecl, objects: SceneObjects, mint: () => NodeId): Result {
+    const name = text(input.name);
+    const type = text(input.type);
+    if (!isVariableType(type))
+      return fail('bad_argument', 'type is WholeNumber, Number, Text or Boolean.');
+    const start = toValue(
+      text(input.value),
+      type,
+      { ...objects, type: { ...scene, fields: [] } },
+      mint,
+    );
+    if (!start.ok) return fail('bad_argument', `value: ${start.message}`);
+    const program = this.#setup.session.program();
+    const added = addSceneVariable(
+      program,
+      scene.id,
+      name,
+      story(type),
+      start.expression,
+      undefined,
+      mint,
+    );
+    if (!added)
+      return fail('would_break_program', `A variable can't be called ${name} in this scene.`);
+    return this.#apply(added.edits) ?? ok(added.edits[0]!.label, { variable: added.id, name });
   }
 
   #control(input: Input, scene: SceneObjects, mint: () => NodeId): Statement | Result {
@@ -1432,6 +1540,29 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const fn = text(c.function);
     if (text(c.target) === '' && (fn === 'true' || fn === 'false'))
       return { id: mint(), kind: 'boolean', value: fn === 'true' };
+    const variable = bracedName(text(c.target));
+    if (variable !== null && fn === '') {
+      const named = readableIn(scene.type, scene.given).get(variable);
+      if (!named)
+        return fail('unknown_object', `There's nothing called ${variable} to look up here.`);
+      const holds = answerType(named.type);
+      if (holds !== null) return this.#compared(c, variable, named.read(mint), holds, scene, mint);
+      // Whether who the event gives is somebody.
+      const is = text(c.is);
+      const other = objectRef(text(c.value), scene, mint);
+      if ((is !== 'equal' && is !== 'notEqual') || !other)
+        return fail(
+          'bad_argument',
+          `Compare ${variable} with an object: is equal or notEqual, and its name as value.`,
+        );
+      return {
+        id: mint(),
+        kind: 'compare',
+        op: is,
+        left: named.read(mint),
+        right: other.expression,
+      };
+    }
     const joint = splitJoint(text(c.target))
       ? jointRef(text(c.target), scene, mint, (object) => this.#jointsOf(object))
       : null;
@@ -1439,11 +1570,9 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const target = joint ?? objectRef(text(c.target), scene, mint);
     if (!target) return fail('unknown_object', `There's no ${text(c.target)} in this scene.`);
     const entry = findEntry(target.class, fn);
-    if (!entry || entry.kind !== 'function' || entry.returns !== 'Boolean')
-      return fail(
-        'unknown_method',
-        `A ${target.class} has no ${fn} question that answers true or false.`,
-      );
+    const answer = entry?.kind === 'function' ? answerType(entry.returns) : null;
+    if (!entry || answer === null)
+      return fail('unknown_method', `A ${target.class} has no ${fn} question a condition can ask.`);
     const notYet = unbuilt(entry);
     if (notYet) return fail('unknown_method', notYet);
     const args = this.#values(
@@ -1463,7 +1592,33 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       args: args.values,
       details: {},
     };
-    return text(c.is) === 'false' ? { id: mint(), kind: 'not', value: asked } : asked;
+    return this.#compared(c, fn, asked, answer, scene, mint);
+  }
+
+  /** A question's answer as the condition takes it: as it is, turned round, or compared (6.13). */
+  #compared(
+    c: Input,
+    name: string,
+    asked: Expression,
+    answer: VariableType,
+    scene: SceneObjects,
+    mint: () => NodeId,
+  ): Expression | Result {
+    const is = text(c.is) || 'true';
+    if (answer === 'Boolean') {
+      if (is !== 'true' && is !== 'false')
+        return fail('bad_argument', `${name} is true or false: give is as true or false.`);
+      return is === 'false' ? { id: mint(), kind: 'not', value: asked } : asked;
+    }
+    if (!isCompareOp(is))
+      return fail('bad_argument', `${name} isn't true or false: compare it, with is and value.`);
+    if (is === 'sameWord' && answer !== 'Text') return fail('bad_argument', noCapitals(name));
+    // A whole number is compared as one, and any other number as it's given.
+    const value = text(c.value);
+    const wanted = answer === 'WholeNumber' && /^-?\d+$/.test(value) ? answer : 'Number';
+    const right = toValue(value, answer === 'Text' ? 'Text' : wanted, scene, mint);
+    if (!right.ok) return fail('bad_argument', `value: ${right.message}`);
+    return { id: mint(), kind: 'compare', op: is, left: asked, right: right.expression };
   }
 
   // ---- The scene's set-up (spec 04, section 3.1) -----------------------------------------------

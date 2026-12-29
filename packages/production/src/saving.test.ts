@@ -9,6 +9,7 @@ import {
   nameSounds,
   openFromFolder,
   openFromPicker,
+  openUnreadVersion,
   readWholeFilm,
   saveCopy,
   type CopyPicker,
@@ -467,6 +468,77 @@ describe('sounds kept once in the folder (spec 03, section 1.4.1)', () => {
       saveProduction(film.production, film.files).length,
     );
     expect(packed.bytes.length).toBeLessThan(5000);
+  });
+
+  describe('a version of a film whose record can’t be read (issue 1496)', () => {
+    /** The folder with a film of two sounds, whose record is then lost, and what it still gives. */
+    const damaged = async () => {
+      const film = withSounds({ sn1: mp3(1), sn2: mp3(2) });
+      const made = fakeFolder();
+      await new ProductionSaver(made.folder, { key: null }).save(
+        film.production,
+        film.files,
+        'auto',
+      );
+      const { current, sounds } = made.saved.get('production-1')!;
+      const versions = new Map([['v-2-new.storystage', current.bytes]]);
+      const unread = {
+        async readUnread(_key: string, version: string) {
+          const bytes = versions.get(version);
+          if (!bytes) throw fileError('not_found');
+          return bytes;
+        },
+        async readUnreadKept(_key: string, name: string) {
+          const bytes = sounds.get(name);
+          if (!bytes) throw fileError('not_found');
+          return bytes;
+        },
+      };
+      return { film, unread, versions, sounds, ...made };
+    };
+
+    it('opens with its sounds, and saves as a new film that opens again', async () => {
+      const { film, unread, folder, saved } = await damaged();
+      const opened = await openUnreadVersion(unread, 'production-1', 'v-2-new.storystage');
+      if (opened.status !== 'ok') throw new Error(opened.status);
+      expect(opened.production).toEqual(film.production);
+      const before = saved.get('production-1')!.current;
+      const { production, files, soundNames } = opened;
+      const saver = new ProductionSaver(folder, { key: null, soundNames: soundNames! });
+      expect(await saver.save(production, files, 'asked')).toMatchObject({ key: 'production-2' });
+      const again = await openFromFolder(folder, 'production-2');
+      if (again.status !== 'ok') throw new Error(again.status);
+      expect(again.production).toEqual(film.production);
+      expect(again.files.sounds).toEqual(film.files.sounds);
+      // The damaged film is as it was: moving it to the bin is the caller's last step.
+      expect(saved.get('production-1')!.current).toBe(before);
+    });
+
+    it('is broken when it’s cut short or a sound is missing, so an older one is worth trying', async () => {
+      const { unread, versions, sounds } = await damaged();
+      const whole = versions.get('v-2-new.storystage')!;
+      versions.set('v-3-cut.storystage', whole.slice(0, whole.length / 2));
+      expect(await openUnreadVersion(unread, 'production-1', 'v-3-cut.storystage')).toMatchObject({
+        status: 'broken',
+      });
+      sounds.clear();
+      expect(await openUnreadVersion(unread, 'production-1', 'v-2-new.storystage')).toMatchObject({
+        status: 'broken',
+      });
+    });
+
+    it('is unavailable, never broken, when another program holds it', async () => {
+      const { unread } = await damaged();
+      const held = { ...unread, readUnread: () => Promise.reject(fileError('locked')) };
+      expect(await openUnreadVersion(held, 'production-1', 'v-2-new.storystage')).toMatchObject({
+        status: 'unavailable',
+        problem: { code: 'locked' },
+      });
+      const sound = { ...unread, readUnreadKept: () => Promise.reject(fileError('locked')) };
+      expect(await openUnreadVersion(sound, 'production-1', 'v-2-new.storystage')).toMatchObject({
+        status: 'unavailable',
+      });
+    });
   });
 
   it('keeps the original of a migrated film whole, its sounds put back', async () => {

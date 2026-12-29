@@ -14,7 +14,12 @@ import {
 
 const scene: SceneObjects = {
   type: {
-    fields: ['penguin', 'fox', 'tree'].map((name) => ({ id: `f-${name}`, kind: 'field', name })),
+    fields: ['penguin', 'fox', 'tree'].map((name) => ({
+      id: `f-${name}`,
+      kind: 'field',
+      name,
+      initial: null,
+    })),
   } as unknown as TypeDecl,
   classOf: (field) => (field.name === 'tree' ? 'Prop' : 'Flyer'),
 };

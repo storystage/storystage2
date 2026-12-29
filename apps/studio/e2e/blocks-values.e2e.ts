@@ -233,3 +233,56 @@ test('a paint’s drop-down takes the paint off with the original colours, in Bl
     'Undo: Change red to original colours in penguin paint',
   );
 });
+
+test('a number typed past its limit goes back to the one before, and says why', async ({
+  page,
+}) => {
+  const FADE = nodeId('chfade');
+  const film = JSON.parse(JSON.stringify(demoProduction())) as Production;
+  const scene = film.program.types.find((t) =>
+    t.methods.some((m) => m.id === film.scenes[0]!.method),
+  )!;
+  const body = scene.methods.find((m) => m.id === film.scenes[0]!.method)!.body as unknown[];
+  body.unshift({
+    id: nodeId('cheeee'),
+    kind: 'call',
+    target: {
+      id: nodeId('chrefq'),
+      kind: 'fieldRef',
+      target: { id: nodeId('chthiq'), kind: 'this' },
+      field: scene.fields.find((f) => f.name === 'penguin')!.id,
+    },
+    callee: { kind: 'story', name: 'setOpacity' },
+    args: { opacity: { id: FADE, kind: 'number', value: 0.5 } },
+    details: {},
+  });
+  await openFilm(page, saveProduction(film), 'Blocks');
+  await inView(page);
+  const chip = page.locator(`.pr-workspace [data-id="${FADE}"] .blocklyField`).first();
+  const box = page.locator('.blocklyHtmlInput');
+  const note = page.locator('.ss-drop-note');
+
+  await chip.click();
+  await box.fill('5');
+  await box.press('Enter');
+  await expect(note).toHaveText('That change wasn’t made. That needs a number from 0 to 1.');
+  await expect(chip).toHaveText('0.5');
+  await expect(undoButton(page)).toBeDisabled();
+
+  // Escape from a wrong number is only a change of mind.
+  await expect(note).toHaveCount(0, { timeout: 15_000 });
+  await chip.click();
+  await box.fill('5');
+  await box.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  await expect(chip).toHaveText('0.5');
+
+  // One that will do is one step, as before.
+  await chip.click();
+  await box.fill('0.25');
+  await box.press('Enter');
+  await expect(undoButton(page)).toBeEnabled();
+  await expect(note).toHaveCount(0);
+  expect(JSON.stringify(await savedProgram(page))).toContain('"value":0.25');
+});

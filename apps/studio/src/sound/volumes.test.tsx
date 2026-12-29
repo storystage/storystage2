@@ -37,7 +37,7 @@ describe('Volumes', () => {
     expect(slider('Music').getAttribute('aria-valuetext')).toBe('70%');
     expect(slider('Sound FX').getAttribute('aria-valuetext')).toBe('90%');
     expect((percent('Music') as HTMLInputElement).value).toBe('70%');
-    expect(screen.getByText('Music is quieter under speech.')).toBeTruthy();
+    expect(screen.getByText('Music and background sounds are quieter under speech.')).toBeTruthy();
   });
 
   it('shows the film’s own mix', () => {

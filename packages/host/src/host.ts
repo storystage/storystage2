@@ -12,6 +12,7 @@ import {
   type PrompterKey,
   type PrompterTransport,
 } from '@storystage/prompter';
+import { bytesInvoke } from './bodies.ts';
 import { browserPicker } from './browser-picker.ts';
 import { browserStore } from './browser-store.ts';
 import { storedClassFolders } from './class-folders.ts';
@@ -171,12 +172,13 @@ export async function tauriHost(
   prompter: PrompterTransport,
   Channel?: ChannelClass,
 ): Promise<HostInterface> {
-  const [policy, version, pickerKind, backstageFolder, updates] = await Promise.all([
+  const [policy, version, pickerKind, backstageFolder, updates, files] = await Promise.all([
     readPolicy(invoke),
     readVersion(invoke),
     readPickerKind(invoke),
     readBackstageFolder(invoke),
     Channel ? tauriUpdates(invoke, Channel) : null,
+    bytesInvoke(invoke),
   ]);
   const reachable = policy.source === 'unreadable' ? offTransport : prompter;
   const speech = policy.speech.dictation && Channel ? tauriSpeech(invoke, Channel) : null;
@@ -188,8 +190,8 @@ export async function tauriHost(
     version,
     speech,
     // Requests count against whoever's folder is open (24.5).
-    classes: countingFor(storedClassFolders(tauriStore(invoke)), invoke),
-    picker: pickerKind === 'native' ? tauriPicker(invoke) : browserPicker(),
+    classes: countingFor(storedClassFolders(tauriStore(files)), invoke),
+    picker: pickerKind === 'native' ? tauriPicker(files) : browserPicker(),
     prompterUsage: tauriUsage(invoke),
     // The native store, in the app's own data: never cleared by a browser.
     storagePersistent: async () => true,
