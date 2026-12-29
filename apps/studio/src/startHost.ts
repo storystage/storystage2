@@ -31,6 +31,10 @@ export const inWindowsApp = (
   userAgent: string = navigator.userAgent,
 ): boolean => inTauri(window) && /\bWindows NT\b/.test(userAgent);
 
+/** Whether this is a Chromebook, which makes a long film only at 720p for now (spec 08 section 4). */
+export const onChromebook = (userAgent: string = navigator.userAgent): boolean =>
+  /\bCrOS\b/.test(userAgent);
+
 const loadTauri = async (): Promise<TauriCore> => {
   const core = await import('@tauri-apps/api/core');
   return { invoke: core.invoke as Invoke, Channel: core.Channel as unknown as ChannelClass };

@@ -81,12 +81,15 @@ describe('ExportDialog', () => {
       true,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
-    expect(props.onExport).toHaveBeenCalledWith({
-      titleCard: true,
-      byline: 'A film by Ana and Sam',
-      captionsOnPicture: true,
-      resolution: '720p',
-    });
+    expect(props.onExport).toHaveBeenCalledWith(
+      {
+        titleCard: true,
+        byline: 'A film by Ana and Sam',
+        captionsOnPicture: true,
+        resolution: '720p',
+      },
+      expect.any(Number),
+    );
   });
 
   it('follows the names in the credits until the learner types a byline (WP11.8)', async () => {
@@ -146,7 +149,10 @@ describe('ExportDialog', () => {
     expect(screen.getByText('The file will be about 182 MB.')).toBeTruthy();
     expect(screen.getByText(/^4K looks sharpest.*takes much longer to make\.$/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
-    expect(props.onExport).toHaveBeenCalledWith(expect.objectContaining({ resolution: '4k' }));
+    expect(props.onExport).toHaveBeenCalledWith(
+      expect.objectContaining({ resolution: '4k' }),
+      expect.any(Number),
+    );
   });
 
   it('says before exporting that a film is too long for 4K, its credits included', async () => {
@@ -427,11 +433,6 @@ describe('ExportDialog', () => {
     it('is saved by itself, and the words say so', () => {
       setup({ job: { kind: 'done', name: 'Kite', capped: false, captions: false } });
       expect(screen.getByRole('status').textContent).toBe('Kite is saved.');
-      cleanup();
-      setup({ job: { kind: 'unsaved', name: 'Kite', captions: false }, saveTo: 'folder' });
-      expect(screen.getByRole('status').textContent).toBe(
-        'Kite is made. Now choose a folder for it. Videos is a good place. The browser won’t save straight into Documents, Desktop or Downloads, so choose a folder inside one of those, or make a new folder.',
-      );
     });
   });
 
@@ -477,17 +478,71 @@ describe('ExportDialog', () => {
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
   });
 
-  it('in a browser that asks for a folder, says what goes in it and where', async () => {
-    const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin' }, saveTo: 'folder' });
-    const status = screen.getByRole('status').textContent ?? '';
-    expect(status).toContain('The Lost Penguin is made. Now choose a folder for it');
-    expect(status).toContain('the film and its two caption files all go there');
-    expect(status).toContain('Videos is a good place');
-    expect(status).toContain('Documents, Desktop or Downloads, so choose a folder inside one');
-    expect(status).toContain('or make a new folder.');
-    expect(screen.queryByRole('button', { name: 'Save it' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder…' }));
+  it('in a browser that asks for a folder, says so before Export film is pressed', () => {
+    const folder = /^When you press Export film, the browser asks where to save it\./;
+    setup({ saveTo: 'folder' });
+    const note = screen.getByText(folder).textContent ?? '';
+    expect(note).toContain('Make a new folder for your films');
+    expect(note).toContain(
+      'Documents, Desktop or Downloads, but a folder inside one of them is fine',
+    );
+    // Read out with the button it's about.
+    const button = screen.getByRole('button', { name: 'Export film' });
+    const described = button.getAttribute('aria-describedby')!.split(' ');
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(note);
+    cleanup();
+    setup();
+    expect(screen.queryByText(folder)).toBeNull();
+    cleanup();
+    setup({
+      saveTo: 'folder',
+      job: { kind: 'running', step: 'frames', fraction: 0.1, secondsLeft: 90 },
+    });
+    expect(screen.queryByText(folder)).toBeNull();
+    // Nor beside Try again, Save it or Save the captions: it names Export film, and was read before.
+    for (const job of [
+      { kind: 'failed', words: 'No room.' },
+      { kind: 'unsaved', name: 'Kite' },
+      { kind: 'done', name: 'Kite', capped: false, captionsLeft: true },
+    ] as const) {
+      cleanup();
+      setup({ saveTo: 'folder', job });
+      expect(screen.queryByText(folder)).toBeNull();
+    }
+    cleanup();
+    setup({ saveTo: 'folder', job: { kind: 'done', name: 'Kite', capped: false } });
+    expect(screen.getByText(folder)).toBeTruthy();
+  });
+
+  it('says to leave the place alone while a film is written there', () => {
+    const running = { kind: 'running', step: 'frames', fraction: 0.1, secondsLeft: 90 } as const;
+    const saved = /^Keep StoryStage open and the computer awake until the film is finished/;
+    setup({ job: running, device: { toDisk: true } });
+    expect(screen.getByText(saved).textContent).toContain('USB stick, leave it in');
+    cleanup();
+    setup({ job: running });
+    expect(screen.queryByText(saved)).toBeNull();
+  });
+
+  it('says when a saved film’s captions aren’t, and saves those', async () => {
+    const props = setup({
+      job: { kind: 'done', name: 'Kite (2)', capped: false, captions: true, captionsLeft: true },
+    });
+    const { textContent } = screen.getByRole('alert');
+    expect(textContent).toBe('Kite (2) is saved, but its caption files aren’t.');
+    expect(screen.queryByText(/with its captions beside it/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save the captions' }));
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
+    // Or another film.
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    expect(props.onExport).toHaveBeenCalledOnce();
+  });
+
+  it('gives how long the film is with the choices, for the room it needs', async () => {
+    const props = setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    // A minute, and the title card.
+    expect(props.onExport).toHaveBeenCalledWith(expect.objectContaining({ titleCard: true }), 64);
   });
 
   it('offers Export film beside Save it, for a learner who changed the film', async () => {

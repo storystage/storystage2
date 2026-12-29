@@ -14,8 +14,12 @@ import {
   distributionProblems,
   exportFilm,
   hasSound,
+  longestFilm,
   usedModels,
+  type ExportFilmOptions,
+  type ExportProgress,
   type FilmExport,
+  type FilmMade,
   type FilmVoices,
 } from '@storystage/export';
 import { startRuntimeWorker, type RuntimeWorker, type Timeline } from '@storystage/playback';
@@ -63,12 +67,13 @@ import type { ExportSlot } from './exportSlot.ts';
 import { HistoryButtons, useHistory } from '../history.tsx';
 import { screenSignals } from '../learn/signals.ts';
 import { words } from '../strings.ts';
-import { saveFilm, saveFilmTo } from './saveFilm.ts';
+import { choosePlace, whyStopped, type ChosenPlace } from './filmPlace.ts';
+import { saveFilm } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
-import { inWindowsApp } from '../startHost.ts';
+import { inWindowsApp, onChromebook } from '../startHost.ts';
 import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
@@ -525,9 +530,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // Export film: one job for the tab's life, so Keep working can close the dialog while it goes
   // on. Each run makes its own hidden stage and lets it go at the end. Leaving the tab stops it.
   const save = props.saveFilm ?? ((film: FilmExport) => saveFilm(host, film));
-  // Without the host's own save (the browser version, iPad for now), the film is saved by the
-  // folder picker or a download, which a browser allows only straight after a click: the film
-  // waits for Save it.
+  // Without the host's own save (Firefox and Safari, iPad for now), the film is saved by a
+  // download, which a browser allows only straight after a click: the film waits for Save it.
   const saveOnClick = !props.saveFilm && !host.picker.saveFilm;
   // The export the App keeps: one started here earlier, or a new one.
   const [job] = useState(() => exports.get() ?? new ExportJob({ save, saveOnClick }));
@@ -536,17 +540,24 @@ export function ScreeningTab(props: ScreeningTabProps) {
   useEffect(() => {
     if (exports.get() !== job) exports.put(job);
   }, [exports, job]);
-  /** The export as the learner asked for it: this film, these choices. */
-  const exportRun =
-    (chosen: ExportChoices): ExportRun =>
-    async (signal, onProgress) => {
+  // Where the host can write a film as it's made, the learner chooses the place first, and the film
+  // can be longer (11.11).
+  const toDisk = !props.saveFilm && host.picker.startFilm !== undefined;
+  const device = { toDisk, chromebook: onChromebook() };
+  /** The film as the learner asked for it: these choices, and what's in it now. */
+  const exporting =
+    <Film,>(
+      chosen: ExportChoices,
+      film: (options: Omit<ExportFilmOptions, 'file'>) => Promise<Film>,
+    ) =>
+    async (signal: AbortSignal, onProgress: (progress: ExportProgress) => void): Promise<Film> => {
       await models.prepare(usedModels(production));
       const hidden = await make(hiddenCanvas(RESOLUTIONS[chosen.resolution]), {
         hidden: true,
         models: models.source,
       });
       try {
-        return await exportFilm({
+        return await film({
           production,
           find: models.item,
           ...(props.settableModels ? { settableModels: props.settableModels } : {}),
@@ -560,14 +571,49 @@ export function ScreeningTab(props: ScreeningTabProps) {
           // Its Sound FX and music: the film's imported files and the shelf's.
           shelf: models.shelf,
           sounds: filmSoundFiles(production, soundSource, props.decodeSound ?? decodeForExport),
-          // An app refuses a file over the host's limit; a browser saves any.
-          ...(host.picker.saveFilm ? { maxBytes: FILE_LIMIT } : {}),
+          limit: longestFilm(device, chosen.resolution),
           ...props.exportOptions,
         });
       } finally {
         hidden.dispose();
       }
     };
+  /** Held in memory until it's made, then saved. */
+  const exportRun = (chosen: ExportChoices): ExportRun =>
+    exporting(chosen, (options) =>
+      // An app refuses a file over the host's limit; a browser saves any.
+      exportFilm({ ...options, ...(host.picker.saveFilm ? { maxBytes: FILE_LIMIT } : {}) }),
+    );
+  /** Written where the learner chose, as it's made. */
+  const exportInto =
+    (chosen: ExportChoices, { file }: ChosenPlace): ExportRun<FilmMade> =>
+    async (signal, onProgress) => {
+      try {
+        const run = exporting(chosen, (options) => exportFilm({ ...options, file }));
+        return await run(signal, onProgress);
+      } catch (e) {
+        // The export takes its file away, but not if something failed before it began.
+        await file.discard().catch(() => undefined);
+        throw whyStopped(e);
+      }
+    };
+  const startExport = (chosen: ExportChoices, seconds: number) => {
+    const { picker } = host;
+    if (!toDisk || !picker.startFilm) return job.start(exportRun(chosen));
+    // A browser opens its dialog only straight from the press, so nothing is awaited before it.
+    job.startIn(
+      () =>
+        choosePlace(
+          picker as Required<Pick<typeof picker, 'startFilm'>>,
+          production.manifest.title,
+          {
+            seconds,
+            resolution: chosen.resolution,
+          },
+        ),
+      (place) => exportInto(chosen, place),
+    );
+  };
   const exportState = useSyncExternalStore(
     (l) => job.subscribe(l),
     () => job.state,
@@ -695,10 +741,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           fourK={fourK}
           canSound={canSound}
           job={exportState}
-          onExport={(chosen) => job.start(exportRun(chosen))}
+          onExport={startExport}
           onStop={() => job.stop()}
           onSaveAgain={() => void job.saveAgain()}
-          saveTo={!props.saveFilm && saveFilmTo(host) === 'folder' ? 'folder' : 'file'}
+          // The apps ask for a file, whose captions go beside it; a browser asks for a folder.
+          saveTo={toDisk && !host.picker.saveFilm ? 'folder' : 'file'}
+          device={device}
           voices={props.voicesOffer}
         />
         {props.voicesOffer}

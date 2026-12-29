@@ -1,5 +1,5 @@
 import { basisFor } from '@storystage/check';
-import { browserHost, type HostInterface } from '@storystage/host';
+import { browserHost, FileError, type FilePicker, type HostInterface } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
   exampleProduction,
@@ -42,6 +42,7 @@ import { useStudio } from '../studio.ts';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
+import { writingFilm } from './testing.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
 
 /** No shipped Backstage folder and no class: stand-ins only, as in a test. */
@@ -132,6 +133,8 @@ function harness(
     files?: ProductionFiles;
     importWorker?: () => ImportWorker;
     saveFilm?: (film: FilmExport) => Promise<void>;
+    /** The host asks where a film goes first, and writes it there as it's made (11.11). */
+    startFilm?: FilePicker['startFilm'];
     voices?: FilmVoices;
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
@@ -166,6 +169,9 @@ function harness(
   const onPlayed = vi.fn<NonNullable<ScreeningTabProps['onPlayed']>>();
   const onOpenProductionStage = vi.fn<ScreeningTabProps['onOpenProductionStage']>();
   const slot = exportSlot<ExportJob>();
+  const tabHost: HostInterface = over.startFilm
+    ? { ...host, picker: { ...host.picker, saveFilm: undefined, startFilm: over.startFilm } }
+    : host;
   let latest: ReturnType<typeof useStudio> | null = null;
   /** What the App holds for the tab: the studio, the one model source and the export slot. */
   function Tab({ active = true, shown = true }: { active?: boolean; shown?: boolean }) {
@@ -187,7 +193,7 @@ function harness(
     return (
       <ScreeningTab
         studio={studio}
-        host={host}
+        host={tabHost}
         active={active}
         onPlaceChange={onPlaceChange}
         onPlayed={onPlayed}
@@ -449,6 +455,140 @@ describe('ScreeningTab', () => {
     expect(forExport).toHaveLength(1);
     expect(forExport[0]!.stage.calls.some((c) => c.method === 'dispose')).toBe(true);
   }, 20_000);
+
+  describe('where a film is written as it’s made (11.11)', () => {
+    /** An encoder that writes its file, as the real one does, and stops if it can't. */
+    const WRITING = {
+      ...FAKE_ENCODING,
+      backend: {
+        ...FAKE_ENCODING.backend,
+        open: async ({ write }: Parameters<EncoderBackend['open']>[0]) => ({
+          addFrame: async () => undefined,
+          addAudio: async () => undefined,
+          finish: async () => {
+            await write?.(0, new Uint8Array(8));
+            return new ArrayBuffer(0);
+          },
+          cancel: async () => undefined,
+        }),
+      } satisfies EncoderBackend,
+    };
+    const openDialog = async () => {
+      await screen.findByRole('button', { name: 'Play' });
+      await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+      return screen.findByRole('dialog', { name: 'Export film' });
+    };
+    const press = (dialog: HTMLElement, name = 'Export film') =>
+      userEvent.click(within(dialog).getByRole('button', { name }));
+    const slow = { timeout: 10_000 };
+
+    it('asks for the place first, writes the film there, and says the name it was given', async () => {
+      const { writer, pieces, captions, done } = writingFilm('The Lost Penguin (2)');
+      const startFilm = vi.fn(async () => writer);
+      harness({ startFilm, exportOptions: WRITING });
+      const dialog = await openDialog();
+      expect(
+        within(dialog).getByText(/^When you press Export film, the browser asks where/),
+      ).toBeTruthy();
+      expect(startFilm).not.toHaveBeenCalled();
+      await press(dialog);
+      expect(startFilm).toHaveBeenCalledExactlyOnceWith('The Lost Penguin');
+      await screen.findByText(
+        'The Lost Penguin (2) is saved, with its captions beside it.',
+        {},
+        slow,
+      );
+      expect(pieces).toHaveLength(1);
+      expect(captions.map((f) => f.file)).toEqual(['The Lost Penguin.vtt', 'The Lost Penguin.srt']);
+      expect(done).toEqual(['finish']);
+    }, 20_000);
+
+    it('leaves the dialog as it was when the learner backs out of choosing', async () => {
+      const startFilm = vi.fn(() => Promise.reject(new FileError('cancelled')));
+      const { slot } = harness({ startFilm, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      await waitFor(() => expect(startFilm).toHaveBeenCalledOnce());
+      expect(slot.get()?.state).toEqual({ kind: 'idle' });
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      await press(dialog);
+      expect(startFilm).toHaveBeenCalledTimes(2);
+    });
+
+    it('says when the disk filled up, takes the part-film away, and can start again', async () => {
+      const { writer, done } = writingFilm('The Lost Penguin', { write: 'full' });
+      harness({ startFilm: async () => writer, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      const said = await within(dialog).findByRole('alert', {}, slow);
+      expect(said.textContent).toMatch(
+        /^There’s no room left there, so the export stopped and the film wasn’t saved\./,
+      );
+      expect(done).toContain('discard');
+      expect(done).not.toContain('finish');
+      expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
+    }, 20_000);
+
+    it('says when the place can’t be written to any more', async () => {
+      const { writer, done } = writingFilm('The Lost Penguin', { write: 'unreadable' });
+      harness({ startFilm: async () => writer, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      const said = await within(dialog).findByRole('alert', {}, slow);
+      expect(said.textContent).toMatch(
+        /^The film couldn’t be saved there, so the export stopped\./,
+      );
+      expect(done).toContain('discard');
+    }, 20_000);
+
+    it('takes the file away when the film never begins', async () => {
+      const { writer, done } = writingFilm('The Lost Penguin');
+      let hiddenStages = 0;
+      harness({
+        startFilm: async () => writer,
+        exportOptions: WRITING,
+        stage: async (_canvas, { hidden }) => {
+          // The dialog's check has the first of them.
+          if (hidden && done.length === 0 && ++hiddenStages > 1) throw new Error('No WebGL');
+          return new FakeStage() as Stage;
+        },
+      });
+      const dialog = await openDialog();
+      await waitFor(
+        () =>
+          expect(
+            within(dialog).queryByText('Checking the film against its storyboard…'),
+          ).toBeNull(),
+        slow,
+      );
+      hiddenStages = 1;
+      await press(dialog);
+      await within(dialog).findByRole('alert', {}, slow);
+      expect(done).toEqual(['discard']);
+    }, 20_000);
+
+    it('saves the captions by themselves when only they were lost', async () => {
+      const { writer, captions, done } = writingFilm('The Lost Penguin', {
+        finish: ['noCaptions'],
+      });
+      harness({ startFilm: async () => writer, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      await within(dialog).findByText(
+        'The Lost Penguin is saved, but its caption files aren’t.',
+        {},
+        slow,
+      );
+      await press(dialog, 'Save the captions');
+      await within(dialog).findByText(
+        'The Lost Penguin is saved, with its captions beside it.',
+        {},
+        slow,
+      );
+      expect(captions).toHaveLength(2);
+      expect(done).toEqual(['finish', 'finish']);
+    }, 20_000);
+  });
 
   it('says nothing of 4K outside the Windows app (0103)', async () => {
     harness();

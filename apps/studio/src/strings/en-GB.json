@@ -982,6 +982,8 @@
   "pack.leftOut": "Left out",
   "pack.notOpened": "The file couldn’t be opened. Try again.",
   "screening.export": "Export film",
+  "exportFilm.noRoom": "There may not be enough room there for this film. It could need up to {size}, and {free} is free. Choose another place.",
+  "exportFilm.full": "There’s no room left there, so the export stopped and the film wasn’t saved. Choose another place, then export again.",
   "exportHeader.running": "exporting {percent}%",
   "exportHeader.unsaved": "the exported film isn’t saved yet",
   "exportHeader.stopped": "the export stopped",

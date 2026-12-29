@@ -70,25 +70,38 @@ async function standIns(
         { getFile: async () => new File([new Uint8Array(bytes)], name) },
       ];
       const keepFile = w.keepFile as (file: string, base64: string) => Promise<void>;
+      // An empty folder. The film is written there as it's made (11.11), going back over its start
+      // at the end, so each piece goes where it says.
+      const files = new Set<string>();
       w.showDirectoryPicker = async () => ({
-        async getFileHandle(file: string) {
+        async getFileHandle(file: string, options?: { create?: boolean }) {
+          if (!options?.create && !files.has(file))
+            throw new DOMException('Not there', 'NotFoundError');
+          files.add(file);
           return {
             async createWritable() {
-              const parts: Uint8Array[] = [];
+              const parts: { position: number; data: Uint8Array }[] = [];
               return {
-                write: async (b: Uint8Array) => void parts.push(new Uint8Array(b)),
+                write: async ({ position, data }: { position: number; data: Uint8Array }) =>
+                  void parts.push({ position, data: new Uint8Array(data) }),
                 close: async () => {
+                  const all = new Uint8Array(
+                    Math.max(0, ...parts.map((p) => p.position + p.data.length)),
+                  );
+                  for (const { position, data } of parts) all.set(data, position);
                   const url = await new Promise<string>((done) => {
                     const reader = new FileReader();
                     reader.onload = () => done(reader.result as string);
-                    reader.readAsDataURL(new Blob(parts as BlobPart[]));
+                    reader.readAsDataURL(new Blob([all]));
                   });
                   await keepFile(file, url.slice(url.indexOf(',') + 1));
                 },
+                abort: async () => {},
               };
             },
           };
         },
+        removeEntry: async (file: string) => void files.delete(file),
       });
     },
     { name, bytes: [...bytes] },
@@ -281,24 +294,18 @@ async function film(id: string) {
   // An export that's refused, fails or can't be saved says why in an alert. That stops the run at
   // once, with its words, not when the time runs out.
   const alert = dialog.getByRole('alert');
-  const exported = async (next: Locator, timeout?: number) => {
-    await next
-      .or(alert)
-      .first()
-      .waitFor(timeout ? { timeout } : {});
+  const exported = async (next: Locator, timeout: number) => {
+    await next.or(alert).first().waitFor({ timeout });
     if (!(await alert.count())) return;
     const why = (await alert.allInnerTexts()).join(' ').trim();
     await browser.close();
     throw new Error(`${id}: the export stopped. ${why}`);
   };
   await dialog.getByRole('button', { name: 'Export film' }).click();
-  // The made film waits for the learner's click, as Chrome's folder picker needs (#1059, #1064).
-  // Here the picker is `standIns`'s: each file written to it goes to `out`, with no download.
+  // Chrome asks for a folder in that press, and the film is saved there as it's made (11.11). Here
+  // the picker is `standIns`'s: each file written to it goes to `out`, with no download.
   // A long voiced film takes more than the 20 minutes a step gets (the pigs, two minutes long).
-  const choose = dialog.getByRole('button', { name: 'Choose a folder…' });
-  await exported(choose, 3_600_000);
-  await choose.click();
-  await exported(dialog.getByText(/is saved(, with its captions beside it)?\./));
+  await exported(dialog.getByText(/is saved(, with its captions beside it)?\./), 3_600_000);
   step('saved');
   // What the export says about the film. A speak line it couldn't voice stops the run: a class
   // film with a silent line is broken, and a note in a long run's output is easily missed.

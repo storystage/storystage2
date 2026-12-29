@@ -4,6 +4,9 @@
  * is. It runs `exportFilm` (through `run`), tracks the step and the time left, stops at once on
  * **Stop export**, and saves the film through the host when it's made, or, with `saveOnClick`,
  * when the learner presses **Save it**.
+ *
+ * Where a film can be written to the disk as it's made (11.11), the learner chooses the place first
+ * (`startIn`), and the film is put there by itself once it's made.
  */
 import {
   ExportError,
@@ -12,13 +15,27 @@ import {
   type ExportProgress,
   type ExportStep,
   type FilmExport,
+  type FilmMade,
 } from '@storystage/export';
+import { words } from './strings.ts';
 
 /** Runs the export, stopping when `signal` aborts. The host binds the stage and the film. */
-export type ExportRun = (
+export type ExportRun<Film extends FilmMade = FilmExport> = (
   signal: AbortSignal,
   onProgress: (progress: ExportProgress) => void,
-) => Promise<FilmExport>;
+) => Promise<Film>;
+
+/** Where a film is written as it's made (11.11). The host binds its `FilmWriter`. */
+export interface FilmPlace {
+  /**
+   * Puts the film in its place, its captions beside it, and gives the name used. Throws only if the
+   * film isn't there: with the code `locked` it can be asked again. If `captions` is false the film
+   * is there but they aren't, and asking again tries those alone.
+   */
+  save(film: FilmMade): Promise<{ readonly name: string; readonly captions: boolean }>;
+  /** Takes away what was written. Once the film is in its place it does nothing. */
+  discard(): Promise<void>;
+}
 
 export type ExportJobState =
   | { readonly kind: 'idle' }
@@ -52,6 +69,8 @@ export type ExportJobState =
       readonly sound?: FilmExport['sound'];
       /** Whether it has captions, saved beside it; always set here. */
       readonly captions?: boolean;
+      /** The film is saved, but not all its captions: `saveAgain` tries those. */
+      readonly captionsLeft?: boolean;
     }
   /** Refused before it started, each reason in plain words. */
   | { readonly kind: 'refused'; readonly reasons: readonly string[] }
@@ -74,15 +93,27 @@ export interface ExportJobOptions {
 
 const SAVE_WORDS = 'The film was made, but it could not be saved. Try saving it again.';
 
+const coded = (e: unknown, code: string) =>
+  typeof e === 'object' && e !== null && (e as { code?: unknown }).code === code;
 /** The host's `FileError('cancelled')`: the learner closed the save dialog. */
-const backedOut = (e: unknown) =>
-  typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'cancelled';
+const backedOut = (e: unknown) => coded(e, 'cancelled');
+/** Why a film couldn't be saved where it was going: the studio's own words, if it gave some. */
+const notWritten = (e: unknown) =>
+  e instanceof ExportError ? e.message : new ExportError('not_written').message;
+
+/** Taking away a part-file: nothing more can be done if it can't be. */
+const quietly = (work: Promise<void>) => work.catch(() => undefined);
 
 export class ExportJob {
   private readonly options: ExportJobOptions;
   private readonly listeners = new Set<() => void>();
   private stopping: AbortController | null = null;
-  private made: FilmExport | null = null;
+  /** A film that's made and not all saved, and how it's saved. */
+  private made: { readonly film: FilmMade; save(): ReturnType<FilmPlace['save']> } | null = null;
+  /** Where the film is going, if it's written there as it's made. */
+  private place: FilmPlace | null = null;
+  /** The learner is being asked where the film goes. */
+  private choosing: object | null = null;
   /** A save is in progress: another Save it, or a new export, waits for it (S5's review). */
   private saving = false;
   private started = 0;
@@ -106,7 +137,52 @@ export class ExportJob {
    * learner asked for it now: the film and the choices at the moment they pressed Export film.
    */
   start(run: ExportRun | undefined = this.options.run): void {
-    if (this.running || this.saving || !run) return;
+    if (this.running || this.saving || this.choosing || !run) return;
+    this.begin(run, null, async (film) => {
+      await this.options.save(film);
+      return { name: film.name, captions: hasCaptions(film) };
+    });
+  }
+
+  /**
+   * Asks where the film goes, then starts an export that's written there as it's made. Call it
+   * straight from the press: a browser opens its dialog only then. A film that's made but not saved
+   * is kept until there's a place for the new one.
+   */
+  startIn<Place extends FilmPlace>(
+    choose: () => Promise<Place>,
+    run: (place: Place) => ExportRun<FilmMade>,
+  ): void {
+    if (this.running || this.saving || this.choosing) return;
+    const choosing = {};
+    this.choosing = choosing;
+    choose().then(
+      (place) => {
+        // The studio closed meanwhile.
+        if (this.choosing !== choosing) return void quietly(place.discard());
+        this.choosing = null;
+        this.begin(run(place), place, (film) => place.save(film));
+      },
+      (e: unknown) => {
+        if (this.choosing !== choosing) return;
+        this.choosing = null;
+        if (backedOut(e)) return;
+        const words = notWritten(e);
+        this.set(
+          this.state.kind === 'unsaved' ? { ...this.state, words } : { kind: 'failed', words },
+        );
+      },
+    );
+  }
+
+  private begin<Film extends FilmMade>(
+    run: ExportRun<Film>,
+    place: FilmPlace | null,
+    save: (film: Film) => ReturnType<FilmPlace['save']>,
+  ): void {
+    // The last film, if it was never put in its place.
+    if (this.place) void quietly(this.place.discard());
+    this.place = place;
     const stopping = new AbortController();
     this.stopping = stopping;
     this.made = null;
@@ -117,9 +193,10 @@ export class ExportJob {
       this.set({ kind: 'running', ...p, secondsLeft: this.secondsLeft(p.fraction) });
     }).then(
       async (film) => {
-        if (this.stopping !== stopping) return;
-        this.made = film;
-        if (this.options.saveOnClick)
+        // Stopped just as it was made, so the export hasn't taken it away.
+        if (this.stopping !== stopping) return void (place && quietly(place.discard()));
+        this.made = { film, save: () => save(film) };
+        if (this.options.saveOnClick && !place)
           this.set({ kind: 'unsaved', name: film.name, captions: hasCaptions(film) });
         else await this.saveMade();
       },
@@ -134,8 +211,17 @@ export class ExportJob {
     );
   }
 
-  /** Stop export: stops at once and keeps nothing. */
+  /**
+   * Stop export: stops at once and keeps nothing. The studio stops it as it closes, too, when a film
+   * that's written to the disk may still be waiting for **Save it**.
+   */
   stop(): void {
+    this.choosing = null;
+    if (this.state.kind === 'unsaved' && this.place && !this.saving) {
+      void quietly(this.place.discard());
+      this.made = null;
+      this.set({ kind: 'idle' });
+    }
     if (!this.running) return;
     this.stopping?.abort();
     this.stopping = null;
@@ -144,30 +230,46 @@ export class ExportJob {
 
   /**
    * **Save it**: the film that's made, saved (again, after backing out or a failed save). A press
-   * while it's saving does nothing, so it never opens a second picker or download.
+   * while it's saving does nothing, so it never opens a second picker or download. For a film whose
+   * captions weren't all saved, it saves those.
    */
   async saveAgain(): Promise<void> {
-    if (this.state.kind === 'unsaved') await this.saveMade();
+    const { state } = this;
+    if (state.kind === 'unsaved' || (state.kind === 'done' && state.captionsLeft))
+      await this.saveMade();
   }
 
   private async saveMade(): Promise<void> {
-    const film = this.made;
-    if (!film || this.saving) return;
+    if (!this.made || this.saving) return;
+    const { film, save } = this.made;
     this.saving = true;
     const captions = hasCaptions(film);
     try {
-      await this.options.save(film);
+      const saved = await save();
+      const captionsLeft = captions && !saved.captions;
       this.stopping = null;
-      this.made = null;
+      if (!captionsLeft) this.made = null;
       this.set({
         kind: 'done',
-        name: film.name,
+        name: saved.name,
         capped: film.capped,
         ...(film.limit === undefined ? {} : { limit: film.limit }),
         sound: film.sound,
         captions,
+        ...(captionsLeft ? { captionsLeft } : {}),
       });
     } catch (e) {
+      if (this.place) {
+        if (coded(e, 'locked')) {
+          const inUse = words.t('export.inUse', { name: film.name });
+          return this.set({ kind: 'unsaved', name: film.name, captions, words: inUse });
+        }
+        // It can't be put there now, and can't be put anywhere else.
+        void quietly(this.place.discard());
+        this.stopping = null;
+        this.made = null;
+        return this.set({ kind: 'failed', words: notWritten(e) });
+      }
       // The film is kept either way, so Save it tries the same film again.
       if (backedOut(e)) this.set({ kind: 'unsaved', name: film.name, captions });
       else this.set({ kind: 'unsaved', name: film.name, captions, words: SAVE_WORDS });
