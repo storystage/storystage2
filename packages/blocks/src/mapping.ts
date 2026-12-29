@@ -121,6 +121,7 @@ export function namesOf(program: Program): Map<string, string> {
       }
     }
   };
+  for (const v of program.variables ?? []) names.set(v.id, v.name);
   for (const t of program.types) {
     names.set(t.id, t.name);
     for (const f of t.fields) names.set(f.id, f.name);
@@ -354,6 +355,8 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
           ...base(e, nodeType(e.kind), { field: e.field, label: names.get(e.field) ?? '' }),
           inputs: { TARGET: { block: expression(e.target) } },
         };
+      case 'filmRef':
+        return base(e, nodeType(e.kind), { variable: e.field, label: names.get(e.field) ?? '' });
       case 'variableRef':
         return base(e, nodeType(e.kind), {
           variable: e.variable,
@@ -390,6 +393,14 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
         };
       case 'arrayLength':
         return { ...base(e, nodeType(e.kind)), inputs: { ARRAY: { block: expression(e.array) } } };
+      case 'randomNumber':
+        return {
+          ...base(e, nodeType(e.kind)),
+          fields: { OP: e.gives },
+          inputs: { FROM: { block: expression(e.from) }, TO: { block: expression(e.to) } },
+        };
+      case 'randomItem':
+        return { ...base(e, nodeType(e.kind)), inputs: { LIST: { block: expression(e.list) } } };
     }
   }
 }
@@ -597,6 +608,8 @@ export function expressionOf(b: BlockState): Expression {
       return { ...own(b), kind: 'this' };
     case nodeType('fieldRef'):
       return { ...own(b), kind: 'fieldRef', target: slot(b, 'TARGET'), field: x.field as NodeId };
+    case nodeType('filmRef'):
+      return { ...own(b), kind: 'filmRef', field: x.variable as NodeId };
     case nodeType('variableRef'):
       return { ...own(b), kind: 'variableRef', variable: x.variable as NodeId };
     case nodeType('arithmetic'):
@@ -633,6 +646,16 @@ export function expressionOf(b: BlockState): Expression {
       return { ...own(b), kind: 'arrayItem', array: slot(b, 'ARRAY'), index: slot(b, 'INDEX') };
     case nodeType('arrayLength'):
       return { ...own(b), kind: 'arrayLength', array: slot(b, 'ARRAY') };
+    case nodeType('randomNumber'):
+      return {
+        ...own(b),
+        kind: 'randomNumber',
+        gives: op(),
+        from: slot(b, 'FROM'),
+        to: slot(b, 'TO'),
+      };
+    case nodeType('randomItem'):
+      return { ...own(b), kind: 'randomItem', list: slot(b, 'LIST') };
   }
   throw new BlocksMismatch(`a ${b.type} block where a value goes`);
 }

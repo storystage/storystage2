@@ -3,6 +3,7 @@
  * section 2). Every load and every edit comes through here.
  */
 import type { NodeId } from './ids.ts';
+import { fitsFilm } from './film-variables.ts';
 import { isTooDeep, validateSchema, type SchemaProblem } from './schema.ts';
 import type {
   AstNode,
@@ -33,6 +34,7 @@ export type ProblemCode =
   | 'bad_call'
   | 'bad_parameter'
   | 'bad_mark'
+  | 'bad_variable'
   /** From a check passed in (WP4.2, WP8). */
   | 'outside';
 
@@ -66,14 +68,16 @@ function checkRules(program: Program): Problem[] {
 
   const seen = new Set<NodeId>();
   const types = new Set<NodeId>();
-  const fields = new Set<NodeId>();
+  /** Each field, and whether it's the film's own. */
+  const fields = new Map<NodeId, boolean>();
+  const ofFilm = new Set<NodeId>(program.variables?.map((v) => v.id));
   const methods = new Map<NodeId, MethodDecl>();
   const variables = new Set<NodeId>();
   walkProgram(program, (node) => {
     if (seen.has(node.id)) add('duplicate_id', `Two nodes have the id ${node.id}.`, node.id);
     seen.add(node.id);
     if (node.kind === 'type') types.add(node.id);
-    else if (node.kind === 'field') fields.add(node.id);
+    else if (node.kind === 'field') fields.set(node.id, ofFilm.has(node.id));
     else if (node.kind === 'method') methods.set(node.id, node);
     else if (node.kind === 'local' || node.kind === 'parameter' || node.kind === 'loopItem')
       variables.add(node.id);
@@ -139,8 +143,13 @@ function checkRules(program: Program): Problem[] {
         }
         break;
       case 'fieldRef':
-        if (!fields.has(e.field)) add('missing_reference', `There is no field ${e.field}.`, e.id);
+        if (fields.get(e.field) !== false)
+          add('missing_reference', `There is no field ${e.field}.`, e.id);
         expression(e.target);
+        return;
+      case 'filmRef':
+        if (fields.get(e.field) !== true)
+          add('missing_reference', `The film has no variable ${e.field}.`, e.id);
         return;
       case 'functionCall':
         call(e);
@@ -174,7 +183,7 @@ function checkRules(program: Program): Problem[] {
     if (target.kind === 'variableRef') {
       if (scope.get(target.variable)?.assignable === false)
         add('bad_assign', `${scope.get(target.variable)!.name} can't be changed.`, at);
-    } else if (target.kind !== 'fieldRef' && target.kind !== 'arrayItem')
+    } else if (!['fieldRef', 'filmRef', 'arrayItem'].includes(target.kind))
       add('bad_assign', `Can't assign to a ${target.kind}.`, at);
   };
 
@@ -249,6 +258,18 @@ function checkRules(program: Program): Problem[] {
   };
 
   unique(program.types);
+  if (program.variables) {
+    if (program.variables.length === 0)
+      problems.push({
+        code: 'shape',
+        message: 'A film with no variables has no list of them.',
+        node: null,
+      });
+    unique(program.variables);
+    for (const variable of program.variables)
+      if (!fitsFilm(variable))
+        add('bad_variable', `${variable.name} can't be one of the film's variables.`, variable.id);
+  }
   for (const type of program.types) {
     typeRef(type.extends, type.id);
     unique([...type.fields, ...type.methods]);

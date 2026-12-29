@@ -4,7 +4,7 @@
  * for captions. The rough cut (11.1) and the export (11.3) start with one. A deterministic run
  * (WP6.5) gives the same timeline every time.
  */
-import type { NodeId } from '@storystage/ast';
+import type { FilmValues, NodeId } from '@storystage/ast';
 import { waitsForViewer, type SceneId, type Transition } from '@storystage/production';
 import type { RuntimeError } from '@storystage/runtime';
 import {
@@ -38,6 +38,11 @@ export interface MeasuredScene {
    * its last stage command, so its segment shows how long it plays before it waits.
    */
   readonly waits: boolean;
+  /**
+   * What the film's own variables hold as it starts, for playing it by itself as the film does.
+   * `measure` always gives it; optional so a timeline built by hand needn't.
+   */
+  readonly variables?: FilmValues;
 }
 
 /**
@@ -148,6 +153,7 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
     scene: SceneId;
     transition: Transition | null;
     start: Micros;
+    variables: FilmValues;
     ownEnd?: Micros;
   }[] = [];
   const blocks: MeasuredBlock[] = [];
@@ -159,7 +165,12 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
   const heard = (e: PlaybackEvent) => {
     switch (e.kind) {
       case 'scene':
-        scenes.push({ scene: e.scene, transition: e.transition, start: e.at });
+        scenes.push({
+          scene: e.scene,
+          transition: e.transition,
+          start: e.at,
+          variables: e.variables,
+        });
         break;
       case 'own':
         scenes.at(-1)!.ownEnd = e.at;

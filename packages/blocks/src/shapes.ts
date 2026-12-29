@@ -7,7 +7,13 @@
  * classes has the same parameters on both) and one for each node kind of spec 01 section 1.
  * Words come from the Story API's strings and this package's own, never from code.
  */
-import { ARITHMETIC_OPS, COMPARE_OPS, LOGIC_OPS, type Statement } from '@storystage/ast';
+import {
+  ARITHMETIC_OPS,
+  COMPARE_OPS,
+  LOGIC_OPS,
+  RANDOM_NUMBERS,
+  type Statement,
+} from '@storystage/ast';
 import {
   DETAILS,
   ENTRIES,
@@ -361,6 +367,8 @@ export function expressionShape(
       return v(null, [{ kind: 'words', text: word('block.this') }]);
     case 'fieldRef':
       return v(null, row('block.fieldRef', { target: value('TARGET') }));
+    case 'filmRef':
+      return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'variableRef':
       return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'arithmetic':
@@ -408,6 +416,13 @@ export function expressionShape(
       );
     case 'arrayLength':
       return v('WholeNumber', row('block.arrayLength', { array: value('ARRAY') }));
+    case 'randomNumber':
+      return v(null, [
+        { kind: 'choice', field: 'OP', options: options(RANDOM_NUMBERS) },
+        ...row('block.randomNumber', { from: value('FROM'), to: value('TO') }),
+      ]);
+    case 'randomItem':
+      return v(null, row('block.randomItem', { list: value('LIST') }));
     default:
       throw new Error(`No block for an expression of kind ${kind}`);
   }
@@ -498,6 +513,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'arithmetic',
   'compare',
@@ -507,4 +523,6 @@ export const EXPRESSION_KINDS = [
   'arrayOf',
   'arrayItem',
   'arrayLength',
+  'randomNumber',
+  'randomItem',
 ] as const;

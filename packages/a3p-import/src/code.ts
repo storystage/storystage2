@@ -593,32 +593,25 @@ export function buildProgram(
     return is('key', wanted);
   };
 
-  /** Whether the code being read is the scene's: only the scene picks random numbers. */
-  let onScene = true;
-
   /**
-   * Alice's random numbers, which are on no object: the scene's `getRandomWholeNumber`, whose ends
-   * are both included (spec 19, 5.3). A random true or false is 1 out of 0 and 1.
+   * Alice's random numbers, which are on no object, as StoryStage's aren't (spec 22, section 7.3).
+   * Both ends of a whole one are included (spec 19, 5.3). A random true or false is 1 out of 0 and 1.
    */
   const randomNumber = (name: string, given: readonly AliceNode[]): Expression | null => {
     const lost = (why: string) => {
       gap({ kind: 'value', what: 'a random number', why });
       return null;
     };
-    const known = /^next(Boolean|Integer(From0ToNExclusive|FromAToBExclusive|FromAToBInclusive))$/;
-    if (!known.test(name)) return lost('StoryStage’s random numbers are whole numbers only.');
-    if (!onScene)
-      return lost(
-        'In StoryStage only the scene picks one. Pick it in one of the scene’s procedures, and give it to this one as an input.',
-      );
+    const known =
+      /^next(Boolean|DoubleInRange|Integer(From0ToNExclusive|FromAToBExclusive|FromAToBInclusive))$/;
+    if (!known.test(name)) return lost('StoryStage has no random number like it.');
     const whole = (value: number): Expression => ({ id: mint(), kind: 'wholeNumber', value });
-    const between = (a: Expression, b: Expression): Expression => ({
+    const between = (from: Expression, to: Expression): Expression => ({
       id: mint(),
-      kind: 'functionCall',
-      target: { id: mint(), kind: 'this' },
-      callee: { kind: 'story', name: 'getRandomWholeNumber' },
-      args: { a, b },
-      details: {},
+      kind: 'randomNumber',
+      gives: name === 'nextDoubleInRange' ? 'Number' : 'WholeNumber',
+      from,
+      to,
     });
     if (name === 'nextBoolean')
       return {
@@ -632,7 +625,7 @@ export function buildProgram(
     const last = ends[ends.length - 1];
     const first = ends.length > 1 ? ends[0] : whole(0);
     if (!first || !last) return null;
-    if (name.endsWith('Inclusive')) return between(first, last);
+    if (!name.endsWith('Exclusive')) return between(first, last);
     // Alice leaves the last one out; here it's in, so it stops one sooner.
     return between(
       first,
@@ -1551,7 +1544,6 @@ export function buildProgram(
     });
 
   // ---- Kept classes ----
-  onScene = false;
   const keptTypes: TypeDecl[] = [...kept].map((t) => {
     where = textProp(t, 'name') ?? 'a class';
     inClass = t;

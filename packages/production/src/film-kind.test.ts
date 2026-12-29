@@ -195,6 +195,7 @@ describe('playedProgram', () => {
   it.each([
     ['getBooleanFromUser', { kind: 'boolean', value: false }],
     ['getStringFromUser', { kind: 'text', value: '' }],
+    ['getChoiceFromUser', { kind: 'text', value: '' }],
     ['getDoubleFromUser', { kind: 'number', value: 0 }],
     ['getIntegerFromUser', { kind: 'wholeNumber', value: 0 }],
   ] as const)('answers %s for nobody in a linear film', (name, answer) => {

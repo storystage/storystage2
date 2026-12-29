@@ -171,7 +171,7 @@ export interface ScreeningState {
    * can lead where the measured film never went. `null` in any other film, whose time says it.
    */
   readonly showing: Showing | null;
-  /** The scene on the stage has done its own blocks, and waits for a click or a key. */
+  /** The scene on the stage has done its own blocks, and waits for the viewer. */
   readonly waiting: boolean;
   /** The viewer's click or key has made the scene on the stage its own, not as it was measured. */
   readonly changed: boolean;
@@ -284,11 +284,17 @@ export class ScreeningPlayer {
       const sounds = this.soundsFor(timeline);
       this.set({ starting: { voices: this.voicesMade } });
       const atEnd = this.state.time >= timeline.length;
+      let at = from ?? (atEnd ? 0 : this.state.time);
+      const read = this.readSounds(at);
       if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
         await this.seek(from ?? (atEnd ? 0 : this.state.time));
-      await sounds.ready;
+      await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
       while (this.busy) await this.busy;
+      while (this.press === press && this.state.time !== at) {
+        await this.readSounds((at = this.state.time));
+        while (this.busy) await this.busy;
+      }
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
       this.press = null;
       this.clock.play();
@@ -329,12 +335,16 @@ export class ScreeningPlayer {
     if (this.state.playing) {
       this.sounds?.made?.end();
       this.sounds?.speech?.stop();
+      // While the picture catches up. One that's late starts part-way in.
+      void this.readSounds(t);
     }
     await this.busy;
     const all = segments(this.options.production, timeline);
     const segment = sceneAt(all, t);
     if (!segment) return;
     const waits = all.some((s) => s.waits);
+    // As the measured film left them, so a jump shows what playing up to there would.
+    const { variables } = timeline.scenes[all.indexOf(segment)]!;
     this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
@@ -348,6 +358,7 @@ export class ScreeningPlayer {
         viewer: true,
         seed: this.options.seed,
         from: segment.scene,
+        ...(variables ? { variables } : {}),
         // Every block's start, for the frame a click leads to.
         ...(waits ? { trace: true } : {}),
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
@@ -529,20 +540,31 @@ export class ScreeningPlayer {
     }
   }
 
+  /** Reads the music and sounds heard soon after film time `t`, and more if there's room. */
+  private async readSounds(t: Micros): Promise<void> {
+    const { timeline } = this.state;
+    if (!timeline) return;
+    // The scenes as they played, which "go to scene" can take out of their order. Where one waits
+    // for the viewer, any may come next.
+    const order = timeline.scenes.some((s) => s.waits)
+      ? this.options.production.manifest.runningOrder.map((r) => r.scene)
+      : timeline.scenes.map((s) => s.scene);
+    // A file that won't read is silent, and the film plays on.
+    await this.sounds?.made?.prepare(order, t / MICROS).catch(() => undefined);
+  }
+
   /**
-   * The film's music and sounds, and its speak lines, made the first time: reading every file
-   * they need, and making every line not made yet, as the export does before it starts.
+   * The film's music and sounds, and its speak lines, made the first time: every line not made yet
+   * is, as the export does before it starts.
    */
   private soundsFor(timeline: Timeline): { ready: Promise<void> } {
     if (!this.sounds) {
       const made = this.options.sounds?.(timeline) ?? null;
       const speech = this.options.speech?.(timeline) ?? null;
-      const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
-      // A file that won't read, or a line that can't be made, is silent, and the film plays on.
-      const ready = Promise.all([
-        made?.prepare(order).catch(() => undefined),
+      // A line that can't be made is silent, and the film plays on.
+      const ready = Promise.resolve(
         speech?.prepare((made) => this.linesMade(made)).catch(() => undefined),
-      ]).then(() => void (this.voicesMade = null));
+      ).then(() => void (this.voicesMade = null));
       this.sounds = { made, speech, ready };
     }
     return this.sounds;

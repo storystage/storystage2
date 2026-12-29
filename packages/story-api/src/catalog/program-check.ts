@@ -11,6 +11,7 @@
  * Reached by `@storystage/story-api/program-check`, so that only what needs it depends on `ast`.
  */
 import { walk } from '@storystage/ast';
+import { choicesProblem } from '../choices.ts';
 import { indexOf, perProgram } from '../editing/cache.ts';
 import { BOOLEAN, NUMBER, programTypes, storyType as story, TEXT, WHOLE } from './program-types.ts';
 import type {
@@ -194,6 +195,13 @@ function findProblems(
     );
     for (const values of [node.args, node.details])
       markersIn(node.id, name, values, self, (param) => takesMarker(name, param));
+    const choices = node.args['choices'];
+    if (name === 'getChoiceFromUser' && choices?.kind === 'arrayOf') {
+      const problem = choicesProblem(
+        choices.items.map((c) => (c.kind === 'text' ? c.value : null)),
+      );
+      if (problem) add(node.id, problem, `The choices: ${problem}.`, 'choices', '');
+    }
     const joint = node.args['joint'];
     if (
       name === 'getJoint' &&
@@ -354,6 +362,19 @@ function findProblems(
         if (typeOf(node.array, self)?.kind !== 'array' && typeOf(node.array, self) !== null)
           add(node.id, 'wrongHere', 'Only a list has a length.');
         break;
+      case 'randomNumber': {
+        const ends = node.gives === 'WholeNumber' ? WHOLE : NUMBER;
+        fit(node.from, ends, self, node.id);
+        fit(node.to, ends, self, node.id);
+        break;
+      }
+      case 'randomItem':
+        if (typeOf(node.list, self)?.kind !== 'array' && typeOf(node.list, self) !== null)
+          add(node.id, 'wrongHere', 'Only a list has items.');
+        // One that's emptied as the film plays stops it there. This one always would.
+        if (node.list.kind === 'arrayOf' && node.list.items.length === 0)
+          add(node.id, 'nothingToChoose', 'A random item needs something to choose from.');
+        break;
       default:
     }
   }
@@ -379,6 +400,9 @@ function findProblems(
     return problems;
   }
 
+  // A film variable's start is one written value, so nothing in it asks what `this` is.
+  for (const variable of program.variables ?? [])
+    walk(variable, (node) => visit(node, { kind: 'story', name: 'Scene' }));
   for (const type of program.types) {
     const self: TypeRef = { kind: 'user', type: type.id };
     if (type.extends.kind === 'story' && !EXTENDABLE.has(type.extends.name))

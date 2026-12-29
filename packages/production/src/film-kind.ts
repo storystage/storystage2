@@ -60,6 +60,7 @@ function emptyAnswer(id: NodeId, question: ViewerQuestion): Expression {
     case 'getBooleanFromUser':
       return { id, kind: 'boolean', value: false };
     case 'getStringFromUser':
+    case 'getChoiceFromUser':
       return { id, kind: 'text', value: '' };
     case 'getDoubleFromUser':
       return { id, kind: 'number', value: 0 };
