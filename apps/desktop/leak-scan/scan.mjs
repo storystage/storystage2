@@ -139,7 +139,10 @@ const checks = [
   ],
   ['a path out of the pupil folders is refused', report.classes?.escape === 'internal'],
   ['a file that isn’t there reads as not found', report.classes?.missing === 'not_found'],
-  ['the desktop app has the native file picker', report.pickerKind === 'native'],
+  [
+    'the desktop app has the native file picker, which can write a film as it’s made',
+    report.pickerKind === 'native-films',
+  ],
   ['the shipped Backstage is served to the page', report.backstage?.manifest === 200],
   [
     "speak line's engine is served from the app, as WebAssembly",

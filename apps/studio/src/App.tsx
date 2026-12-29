@@ -64,6 +64,7 @@ import { AboutCard } from './settings/AboutCard.tsx';
 import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
+import { GamepadCard } from './settings/GamepadCard.tsx';
 import { SettingsFromContext, settingsFrom } from './settings/settingsFrom.ts';
 import { SettingsInForceCard } from './settings/SettingsInForceCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
@@ -1050,6 +1051,7 @@ function StudioApp({
                   models={models}
                   {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
                 />
+                <GamepadCard />
                 <ReportProblemCard host={host} models={models} />
               </WithUpdates>
             }
