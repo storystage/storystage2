@@ -160,6 +160,36 @@ describe('mixFilm', () => {
     expect(mix.samples[at(10) + 10]).toBe(0);
   });
 
+  it('plays a block’s own part of a sound, at its own volume and with its fades', () => {
+    const part = {
+      ...knock(1, 2),
+      playFrom: micros(0.5),
+      level: [
+        [0, 0],
+        [micros(1), 0.5],
+        [micros(1.5), 0.5],
+        [micros(2), 0],
+      ] as const,
+    };
+    const mix = mixFilm({ ...base, production: full, sounds: [part], files: files().files });
+    expect(mix.samples[at(1)]).toBe(0);
+    // The file says where it is: its trim is 2, the part starts half a second in.
+    expect(mix.samples[at(1.5)]).toBeCloseTo(0.03 * 0.25, 5);
+    expect(mix.samples[at(2.25)]).toBeCloseTo(0.0375 * 0.5, 5);
+    expect(mix.samples[at(2.75)]).toBeCloseTo(0.0425 * 0.25, 5);
+    expect(mix.samples[at(3) + 1]).toBe(0);
+    // Cut by its scene's end, it goes quiet over 10 ms.
+    const cut = mixFilm({
+      ...base,
+      production: full,
+      sounds: [{ ...part, duration: micros(1.2) }],
+      files: files().files,
+    });
+    expect(cut.samples[at(2.18)]).toBeCloseTo(0.0368 * 0.5, 4);
+    expect(Math.abs(cut.samples[at(2.2) - 1]!)).toBeLessThan(0.0001);
+    expect(cut.samples[at(2.2) + 1]).toBe(0);
+  });
+
   it('plays the music as musicPlays places it, looping its part to the scene’s end', () => {
     const p = withSceneMusic(full, s1, [cue()]);
     const mix = mixFilm({ ...base, production: p, files: files().files });
