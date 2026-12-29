@@ -812,6 +812,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                 news={savedPlace.news.what}
                 keptIn={savedPlace.news.keptIn}
                 onOk={savedPlace.onOk}
+                onKeep={savedPlace.onKeep}
               />
             )
           }

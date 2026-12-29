@@ -19,12 +19,16 @@ export interface PlaceKeeper {
   /** The school's setting, or one that can't be read, says not to save. */
   readonly off: boolean;
   read(): Promise<Progress | null>;
-  /**
-   * `false` if saving is off, or the film isn't in the folder itself yet: one opened from a file is
-   * there once it's changed or saved. Its place would have nothing to be beside.
-   */
+  /** `false` if saving is off, or the film isn't kept itself. */
   save(place: Progress): Promise<boolean>;
   clear(): Promise<void>;
+  /**
+   * Whether the film is in My films, for a place to be beside. One opened from a file isn't, until
+   * it's changed or saved.
+   */
+  filmKept(): boolean;
+  /** Puts the film in My films; `false` if that fails. `null` for one that can't be changed. */
+  readonly keepFilm: (() => Promise<boolean>) | null;
   /** What the learner has pressed OK to, so it isn't said again while the film is open. */
   readonly known: Set<PlaceNews>;
 }
@@ -35,11 +39,13 @@ type Folder = Pick<PupilFolder, 'progress' | 'saveProgress' | 'clearProgress'>;
 export function placeKeeper(
   folder: Folder,
   key: () => string | null,
-  { keptIn, off }: Pick<PlaceKeeper, 'keptIn' | 'off'>,
+  { keptIn, off, keepFilm }: Pick<PlaceKeeper, 'keptIn' | 'off' | 'keepFilm'>,
 ): PlaceKeeper {
   return {
     keptIn,
     off,
+    keepFilm,
+    filmKept: () => key() !== null,
     async read() {
       const film = key();
       return film === null ? null : folder.progress(film);
@@ -95,6 +101,8 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
   /** Reads, saves and clears, one after another. */
   const work = useRef<Promise<unknown>>(Promise.resolve());
   const saidNotSaved = useRef(false);
+  /** The place reached in a film that isn't in My films, for if it's put there. */
+  const unkept = useRef<Progress | null>(null);
 
   const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
     const done = work.current.then(job);
@@ -116,8 +124,9 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
       return null;
     });
   const clear = () => {
-    // It isn't remembered any more.
-    setNews((now) => (now === 'saved' ? null : now));
+    // It isn't remembered any more, and there's none to keep.
+    unkept.current = null;
+    setNews((now) => (now === 'saved' || now === 'notKept' ? null : now));
     if (on)
       void inTurn(() => saves.clear()).catch((e: unknown) =>
         logProblem('A saved place could not be cleared.', e),
@@ -181,7 +190,11 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
       if (!on) return;
       void inTurn(async () => {
         const place = (await places)?.place(scene, variables);
-        if (place && (await saves.save(place))) say('saved');
+        if (!place) return;
+        if (!saves.filmKept()) {
+          unkept.current = place;
+          if (saves.keepFilm) say('notKept');
+        } else if (await saves.save(place)) say('saved');
       }).catch((e: unknown) => {
         logProblem('A place could not be saved.', e);
         notSaved();
@@ -222,8 +235,21 @@ export function useSavedPlace({ production, keeper, player, wake }: SavedPlaceOp
       } as const),
     news: saves ? { what: news, keptIn: saves.keptIn } : null,
     onOk: () => {
-      if (news === 'saved' || news === 'off') saves?.known.add(news);
+      if (news === 'saved' || news === 'off' || news === 'notKept') saves?.known.add(news);
       setNews(null);
+    },
+    /** Puts the film in My films, with the place reached. The studio says it if that fails. */
+    onKeep: () => {
+      if (!saves?.keepFilm) return;
+      const { keepFilm } = saves;
+      void inTurn(async () => {
+        if (!(await keepFilm())) return;
+        const place = unkept.current;
+        if (place && (await saves.save(place))) say('saved');
+      }).catch((e: unknown) => {
+        logProblem('A place could not be saved.', e);
+        notSaved();
+      });
     },
   };
 }

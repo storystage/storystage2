@@ -132,19 +132,21 @@ export function StartAgainQuestion({
 }
 
 /** What the line under the player can say. */
-export type PlaceNews = 'saved' | 'changed' | 'off' | 'notSaved';
+export type PlaceNews = 'saved' | 'changed' | 'off' | 'notSaved' | 'notKept';
 
 export interface PlaceLineProps {
   readonly news: PlaceNews | null;
   readonly keptIn: PlaceKeptIn;
   onOk(): void;
+  /** For `notKept`: saves the film to My films, which has somewhere for a place. */
+  onKeep?(): void;
 }
 
 /**
  * It comes under everything else, so no button moves or is covered, and the film plays on. The focus
  * stays in the game. Keep it there with `news` null, so that a screen reader hears it when it comes.
  */
-export function PlaceLine({ news, keptIn, onOk }: PlaceLineProps) {
+export function PlaceLine({ news, keptIn, onOk, onKeep }: PlaceLineProps) {
   const words =
     news === null
       ? null
@@ -160,9 +162,16 @@ export function PlaceLine({ news, keptIn, onOk }: PlaceLineProps) {
     <div ref={line} className="ss-place-line">
       <span role="status">{words}</span>
       {words !== null && (
-        <Button variant="secondary" onPress={onOk}>
-          {messages.t('place.ok')}
-        </Button>
+        <div className="ss-place-answers">
+          {news === 'notKept' && onKeep && (
+            <Button variant="secondary" onPress={onKeep}>
+              {messages.t('place.keepFilm')}
+            </Button>
+          )}
+          <Button variant="secondary" onPress={onOk}>
+            {messages.t(news === 'notKept' ? 'place.notNow' : 'place.ok')}
+          </Button>
+        </div>
       )}
     </div>
   );

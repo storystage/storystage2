@@ -114,4 +114,17 @@ describe('the line that says a place is saved', () => {
     rerender(<PlaceLine news="notSaved" keptIn="device" onOk={onOk} />);
     expect(line.textContent).toBe('Your place couldn’t be saved. You can keep playing.');
   });
+
+  it('offers to save a film that isn’t in My films, or not now', async () => {
+    const onOk = vi.fn();
+    const onKeep = vi.fn();
+    render(<PlaceLine news="notKept" keptIn="browser" onOk={onOk} onKeep={onKeep} />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'This story can’t remember your place yet. To keep it next time, save the film to My films.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save to My films' }));
+    expect([onKeep.mock.calls.length, onOk.mock.calls.length]).toEqual([1, 0]);
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(onOk).toHaveBeenCalledTimes(1);
+  });
 });

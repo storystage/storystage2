@@ -162,3 +162,28 @@ test('a jump along the bar leaves a saved place as it was', async ({ page }) => 
   // It says so itself.
   await expect(room.getByText(SAVED)).toHaveCount(0);
 });
+
+test('a film opened from a file is put in My films, with the place reached', async ({ page }) => {
+  test.setTimeout(150_000);
+  await openFilm(page, film(), 'Blocks');
+  let { room, button } = await screeningRoom(page);
+  await button('Play').click();
+  await expect(room.getByText('This story can’t remember your place yet.')).toBeInViewport({
+    ratio: 1,
+    timeout: 30_000,
+  });
+  expect(await violations(page, '.sr-rough-cut')).toEqual([]);
+  await button('Save to My films').click();
+  await expect(room.getByText(SAVED)).toBeVisible();
+  // Saving doesn't stop the film.
+  await expect(button('Pause')).toBeVisible();
+
+  await page.reload();
+  await page
+    .getByRole('row', { name: /Lost Penguin/ })
+    .first()
+    .click();
+  ({ room, button } = await screeningRoom(page));
+  await button('Play').click();
+  await expect(room.getByRole('group', { name: ASKED })).toBeVisible();
+});

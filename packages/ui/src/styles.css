@@ -1016,6 +1016,7 @@
 /* What it says about saving, under everything else. It's always there, and takes no room empty. */
 .ss-place-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   color: var(--ss-text);
@@ -1026,10 +1027,18 @@
   background: var(--ss-panel-2);
   --ss-surface: var(--ss-panel-2);
 }
+.ss-place-answers {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .ss-place-line > [role='status'] {
-  flex: 1;
   min-width: 0;
   line-height: 1.35;
+  /* Its buttons go under it rather than squeeze it. */
+  flex: 1 1 18em;
 }
 
 /* Move things (spec 23, section 4): the button, and its strip under the picture. */

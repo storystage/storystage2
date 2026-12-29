@@ -458,6 +458,8 @@ export function App({
 
   // Somebody's place in the film that's open (spec 22, section 3).
   const saver = film?.saver;
+  const { readOnly } = studio;
+  const { saveAsked } = saving;
   const savedPlace = useMemo(
     () =>
       folder && saver
@@ -465,9 +467,10 @@ export function App({
             // The apps have a version; the browser keeps films itself, and may clear them.
             keptIn: host.version === null ? 'browser' : 'device',
             off: !host.policy.progress.save,
+            keepFilm: readOnly === null ? saveAsked : null,
           })
         : null,
-    [folder, saver, host],
+    [folder, saver, host, readOnly, saveAsked],
   );
 
   /** Starts working on `production`, saved with `saver`. */

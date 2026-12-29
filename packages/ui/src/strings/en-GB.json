@@ -143,5 +143,8 @@
   "place.changed": "This film has changed since it was last played, so it starts from the beginning.",
   "place.off": "Your school has turned off saving, so this story starts from the beginning each time.",
   "place.notSaved": "Your place couldn’t be saved. You can keep playing.",
+  "place.notKept": "This story can’t remember your place yet. To keep it next time, save the film to My films.",
+  "place.keepFilm": "Save to My films",
+  "place.notNow": "Not now",
   "place.ok": "OK"
 }

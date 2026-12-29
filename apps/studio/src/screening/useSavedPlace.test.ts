@@ -56,13 +56,18 @@ interface Options {
   off?: boolean;
   kept?: Progress | null;
   fails?: 'read' | 'save';
-  /** Before the film's first save. */
-  noKey?: boolean;
+  /** The film isn't in My films yet: `fixed` can't be put there, and the others can. */
+  notKept?: 'fixed' | 'fails' | 'works';
 }
 
 /** The place's file: its folder keeps one, and says what was done to it. */
-function start({ production = film(), off = false, kept = null, fails, noKey }: Options = {}) {
+function start({ production = film(), off = false, kept = null, fails, notKept }: Options = {}) {
   const file = { kept, saves: 0, clears: 0, reads: 0 };
+  let key = notKept ? null : 'film';
+  const keepFilm = vi.fn(() => {
+    if (notKept === 'works') key = 'film';
+    return Promise.resolve(notKept === 'works');
+  });
   const keeper: PlaceKeeper = placeKeeper(
     {
       progress: () => {
@@ -81,8 +86,8 @@ function start({ production = film(), off = false, kept = null, fails, noKey }: 
         return Promise.resolve();
       },
     },
-    () => (noKey ? null : 'film'),
-    { keptIn: 'device', off },
+    () => key,
+    { keptIn: 'device', off, keepFilm: notKept === 'fixed' ? null : keepFilm },
   );
   const player = fakePlayer();
   const wake = vi.fn();
@@ -236,12 +241,54 @@ describe('A place in a film', () => {
     expect(page().news!.what).toBe('notSaved');
   });
 
-  it('is neither saved nor spoken of until the film itself is in the folder', async () => {
-    const { play, scene, page, file } = start({ noKey: true });
+  it('can be kept, with the film, by somebody playing one that isn’t in My films', async () => {
+    const { play, scene, page, file, done } = start({ notKept: 'works' });
+    await play();
+    await scene('s2', { [COINS]: 3 });
+    expect(page().news!.what).toBe('notKept');
+    expect(file.saves).toBe(0);
+    act(() => page().onKeep());
+    await done();
+    // The place they had already, not the next one.
+    expect(file.kept).toMatchObject({ scene: 1, values: { [COINS]: 3 } });
+    expect(page().news!.what).toBe('saved');
+  });
+
+  it('isn’t offered again after "Not now", nor once there’s no place to keep', async () => {
+    const one = start({ notKept: 'works' });
+    await one.play();
+    await one.scene('s2');
+    act(() => one.page().onOk());
+    await one.scene('s3');
+    expect(one.page().news!.what).toBeNull();
+
+    const other = start({ notKept: 'works' });
+    await other.play();
+    await other.scene('s2');
+    act(() => other.page().told.current.ended());
+    await other.done();
+    expect(other.page().news!.what).toBeNull();
+  });
+
+  it('is still offered when the film can’t be saved', async () => {
+    const { play, scene, page, file, done } = start({ notKept: 'fails' });
     await play();
     await scene('s2');
-    expect(page().news!.what).toBeNull();
+    act(() => page().onKeep());
+    await done();
+    expect(page().news!.what).toBe('notKept');
     expect(file.saves).toBe(0);
+  });
+
+  it('isn’t spoken of where the film can’t be put in My films, or saving is off', async () => {
+    const fixed = start({ notKept: 'fixed' });
+    await fixed.play();
+    await fixed.scene('s2');
+    expect(fixed.page().news!.what).toBeNull();
+    const off = start({ notKept: 'works', off: true });
+    await off.play();
+    await off.scene('s2');
+    expect(off.page().news!.what).toBe('off');
   });
 
   it('couldn’t be saved where the film can’t be looked at, which isn’t saving being off', async () => {

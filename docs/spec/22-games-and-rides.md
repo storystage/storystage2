@@ -92,6 +92,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **It's never** in a shared copy, an export, a diagnostic bundle or a request to the Prompter.
 - **A school can switch it off** (a new key in spec 05). A game then starts from the beginning each time, and says so.
 - **The browser version** says that the browser may clear saved progress. No words on screen promise that it's safe.
+- **A film opened from a file isn't in My films until it's changed or saved,** so a place has nowhere to be kept (S5). When one would have been, the line under the film says so and offers "Save to My films" or "Not now" (D). Saving keeps the place already reached, and the film plays on. A film that can't be changed isn't offered it, and nor is anyone while the school's switch is off.
 - **Teachers can't see it.** The teacher notes say so, so nobody uses a quiz as an assessment.
 - **A choice from a list can still be personal,** if a maker asks about the player ("Do you have a disability?"). A line beside the blocks and one in the teacher notes say not to ask about the player themselves (D).
 
