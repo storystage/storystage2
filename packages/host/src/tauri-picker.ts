@@ -117,9 +117,15 @@ function isHandBack(
 
 /**
  * `films` is whether the native layer can write a film as it's made (`readPickerKind`). `limit`
- * stands in for `FILE_LIMIT` in tests only.
+ * stands in for `FILE_LIMIT` in tests only. `wentByPath` is told when the disk refused to put a
+ * film in its place the usual way, so it went there by its path (spec 05 section 6.5).
  */
-export function tauriPicker(invoke: Invoke, films = false, limit = FILE_LIMIT): FilePicker {
+export function tauriPicker(
+  invoke: Invoke,
+  films = false,
+  limit = FILE_LIMIT,
+  wentByPath: () => void = () => undefined,
+): FilePicker {
   const call = (...args: Parameters<Invoke>) =>
     invoke(...args).catch((reason: unknown) => {
       throw asFileError(reason);
@@ -136,6 +142,7 @@ export function tauriPicker(invoke: Invoke, films = false, limit = FILE_LIMIT): 
     if (typeof session !== 'string') throw new FileError('internal');
     const turn = inTurn();
     let discarded = false;
+    let told = false;
     return {
       free: typeof free === 'number' ? free : null,
       write: (at, bytes) =>
@@ -160,6 +167,10 @@ export function tauriPicker(invoke: Invoke, films = false, limit = FILE_LIMIT): 
           );
           const used = field(done, 'name');
           if (typeof used !== 'string') throw new FileError('internal');
+          if (field(done, 'byPath') === true && !told) {
+            told = true;
+            wentByPath();
+          }
           return { name: used, captions: field(done, 'captions') === true };
         }),
       discard: () =>

@@ -61,7 +61,9 @@ export async function startHost(
   }
   try {
     const { invoke, Channel } = await (options.load ?? loadTauri)();
-    return await tauriHost(invoke, tauriTransport(invoke, Channel), Channel);
+    return await tauriHost(invoke, tauriTransport(invoke, Channel), Channel, () =>
+      logProblem('A film went into its place by its path: the disk refused the usual way.'),
+    );
   } catch (e) {
     logProblem(
       'StoryStage could not reach the app’s native layer; it runs as the browser version.',

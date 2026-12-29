@@ -123,6 +123,7 @@ pub struct FilmFile {
     saved: Vec<String>,
     notes: PartNotes,
     limit: u64,
+    by_path: bool,
 }
 
 impl FilmFile {
@@ -154,6 +155,7 @@ impl FilmFile {
             saved: Vec::new(),
             notes: notes.clone(),
             limit: DISK_LIMIT,
+            by_path: false,
         })
     }
 
@@ -169,6 +171,11 @@ impl FilmFile {
 
     pub fn is_in_place(&self) -> bool {
         self.state == State::InPlace
+    }
+
+    /// Whether the disk refused to move it through its handle, so it went by its path.
+    pub fn went_by_path(&self) -> bool {
+        self.by_path
     }
 
     /// Writes a piece at `at`. It may go back over what's written, but never leaves a gap.
@@ -231,7 +238,9 @@ impl FilmFile {
             // Let go of it, and try by its path. Only where a handle is what moved it.
             Err(code) if cfg!(windows) && code != Code::Locked && self.file.is_some() => {
                 self.file = None;
-                self.move_there()?
+                let stem = self.move_there()?;
+                self.by_path = true;
+                stem
             }
             moved => moved?,
         };
