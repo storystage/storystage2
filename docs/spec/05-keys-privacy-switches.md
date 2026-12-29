@@ -287,7 +287,7 @@ Until this is built, only the report in **Report a problem** says that a school'
 
 | `source` | `trusted` | What the card says (D's words) |
 |---|---|---|
-| `unreadable` | always `false` | **"The settings file on this device can’t be read"** "None of its settings are in use. To be safe, the Prompter, Talk to type, importing models and some other things are off." |
+| `unreadable` | always `false` | **"This device’s settings for StoryStage can’t be read"** "None of them are in use. To be safe, the Prompter, Talk to type, importing models and some other things are off." |
 | `file` | `false` | **"An administrator didn’t make the settings file on this device"** "StoryStage uses it only to turn things off or limit them, and ignores the rest." |
 | `file` or `managed` | `true` | **"Some of your school’s settings aren’t in use"** "StoryStage doesn’t know their names. Check how they’re spelt. The school’s other settings are in use." |
 
