@@ -221,7 +221,7 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 
 ### 4.7 The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec): the field, `setAi`, `aiChanges`, `applyStep`, `markAll`, `withoutMarks`, version 1.1.0 and the check's hash.** The rest follows in the order `14-editors.md` section 3j gives, so until then no film has a mark. The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
+**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec): the field, `setAi`, `aiChanges`, `applyStep`, `markAll`, `withoutMarks`, version 1.1.0 and the check's hash.** So is S4's: `ProductionSession.apply`, and the test that scene and object steps never need a mark (`packages/production/src/session.test.ts`). The rest follows in the order `14-editors.md` section 3j gives, so until then no film has a mark. The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
 
 **The field.** `ai`, optional, `'made'` or `'changed'`, beside `copiedFrom`. It says nothing else: not who, when, or which model.
 
@@ -319,7 +319,7 @@ class Scene1(Scene):
 
 ## 7. Versions
 
-`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7). **The promise (WP2.6):**
+`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7), and the other things `packages/ast/CHANGELOG.md` lists for it. **The promise (WP2.6):**
 
 - **Semantic versions.** A patch changes no meaning; a minor adds something an older reader can skip; a major changes something it can't.
 - **Migrating keeps the original.** `openProgram` never changes what it's given. It returns the migrated program and the original, and WP8 keeps the original file beside the new one.

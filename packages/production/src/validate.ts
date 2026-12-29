@@ -9,16 +9,18 @@
  * fields are allowed (spec 03, section 1.2: a minor version adds what an older reader can skip).
  */
 import { validateManifest as validateBackstage, MANIFEST_VERSION } from '@storystage/backstage';
-import { SHOT_TYPES, STORY_CLASSES } from '@storystage/story-api';
+import { SHOT_TYPES, STORY_CLASSES, type TrackSetup } from '@storystage/story-api';
 import {
   CHECK_KINDS,
   CHECK_OUTCOMES,
   FILM_KINDS,
   HOLDING_STEP_KINDS,
   PLAN_STEP_KINDS,
+  SOUND_LINES,
   type PlanStepKind,
 } from './types.ts';
 import { SOUND_LIMITS } from './sound.ts';
+import { trackProblems } from './tracks.ts';
 
 export interface ShapeOptions {
   /** True for a newer file, opened read-only: fields this version doesn't know are allowed. */
@@ -278,27 +280,58 @@ export function lightChangeProblems(light: unknown): string[] {
   return s.problems;
 }
 
+/** A scene's tracks (format 1.21.0; spec 24 section 4). */
+function tracks(s: Shape, v: unknown, path: string) {
+  const before = s.problems.length;
+  s.array(v, path, (track, p) => {
+    if (!s.object(track, p, ['id', 'points', 'looped'], ['rails'])) return;
+    s.string(track.id, join(p, 'id'));
+    s.boolean(track.looped, join(p, 'looped'));
+    s.array(track.points, join(p, 'points'), (point, q) => {
+      if (!s.object(point, q, ['position'], ['heading'])) return;
+      vec3(s, point.position, join(q, 'position'));
+      if (point.heading !== undefined) s.number(point.heading, join(q, 'heading'));
+    });
+    if (track.rails === undefined) return;
+    if (s.object(track.rails, join(p, 'rails'), ['gauge']))
+      s.number(track.rails.gauge, join(p, 'rails.gauge'));
+  });
+  // Only tracks of the right shape can be measured.
+  if (s.problems.length > before) return;
+  for (const { at, problem } of trackProblems(v as readonly TrackSetup[]))
+    s.fail(`${path}${at}`, problem);
+}
+
 /** `scenes/<id>.json`: a `Scene`, with its `SceneSetup`. */
 export function checkSceneShape(v: unknown, where: string, options: ShapeOptions = {}): string[] {
   const s = new Shape(where, options);
-  if (!s.object(v, '', ['id', 'setup', 'method'], ['music'])) return s.problems;
+  const sound = SOUND_LINES.flatMap((line) => [line, `${line}Stop`]);
+  if (!s.object(v, '', ['id', 'setup', 'method'], sound)) return s.problems;
   s.string(v.id, 'id');
   s.string(v.method, 'method');
-  // Music on the scene's timeline (format 1.9.0); `checkReferences` checks each cue's sound.
-  if (v.music !== undefined)
-    s.array(v.music, 'music', (cue, p) => {
-      const keys = ['sound', 'start', 'from', 'to', 'fadeIn', 'fadeOut', 'loop', 'volume'];
-      if (!s.object(cue, p, [...keys, 'carriesOn'])) return;
-      s.string(cue.sound, join(p, 'sound'));
-      for (const k of ['start', 'from', 'to', 'fadeIn', 'fadeOut'] as const)
-        s.number(cue[k], join(p, k), 0, SOUND_LIMITS.seconds * 10);
-      s.number(cue.volume, join(p, 'volume'), 0, 1);
-      s.boolean(cue.loop, join(p, 'loop'));
-      s.boolean(cue.carriesOn, join(p, 'carriesOn'));
-    });
+  // Music on the scene's timeline (format 1.9.0), and background sounds and each line's stop
+  // (1.21.0); `checkReferences` checks each cue's sound.
+  for (const line of SOUND_LINES) {
+    if (v[line] !== undefined)
+      s.array(v[line], line, (cue, p) => {
+        const keys = ['sound', 'start', 'from', 'to', 'fadeIn', 'fadeOut', 'loop', 'volume'];
+        if (!s.object(cue, p, [...keys, 'carriesOn'])) return;
+        s.string(cue.sound, join(p, 'sound'));
+        for (const k of ['start', 'from', 'to', 'fadeIn', 'fadeOut'] as const)
+          s.number(cue[k], join(p, k), 0, SOUND_LIMITS.seconds * 10);
+        s.number(cue.volume, join(p, 'volume'), 0, 1);
+        s.boolean(cue.loop, join(p, 'loop'));
+        s.boolean(cue.carriesOn, join(p, 'carriesOn'));
+      });
+    const at = `${line}Stop`;
+    const stop = v[at];
+    if (stop !== undefined && s.object(stop, at, ['at', 'fadeOut']))
+      for (const k of ['at', 'fadeOut'] as const)
+        s.number(stop[k], join(at, k), 0, SOUND_LIMITS.seconds * 10);
+  }
   const setup = v.setup;
-  if (!s.object(setup, 'setup', ['backdrop', 'objects', 'camera', 'markers'], ['shadows']))
-    return s.problems;
+  const always = ['backdrop', 'objects', 'camera', 'markers'];
+  if (!s.object(setup, 'setup', always, ['shadows', 'tracks'])) return s.problems;
   // Everything casts a shadow unless this is false (format 1.12.0).
   if (setup.shadows !== undefined) s.boolean(setup.shadows, 'setup.shadows');
   const b = setup.backdrop;
@@ -334,6 +367,7 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     s.string(m.id, join(p, 'id'));
     transform(s, m.transform, join(p, 'transform'));
   });
+  if (setup.tracks !== undefined) tracks(s, setup.tracks, 'setup.tracks');
   return s.problems;
 }
 

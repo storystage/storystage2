@@ -105,6 +105,12 @@ describe('a repeat in the plan (04-prompter §6.8)', () => {
     expect(heldWords([3])).toBe('step 3');
     expect(heldWords([2, 3])).toBe('steps 2 and 3');
     expect(heldWords([2, 3, 4, 5])).toBe('steps 2 to 5');
+    expect(stepName({ id: 'i', text: 'If score is 3:', holding: [7, 8], chain: 'part' }, 6)).toBe(
+      'Step 6: If score is 3, with steps 7 and 8 inside',
+    );
+    const inside = { id: 'j', text: 'Hop.', inside: true, insideStep: 6, chain: 'end' as const };
+    expect(stepName(inside, 7)).toBe('Step 7, inside step 6: Hop.');
+    expect(stepName({ ...inside, done: true }, 7)).toBe('Step 7, inside step 6, done: Hop.');
     expect(stepName({ id: 'r', text: 'Repeat 2 times:', holding: [4] }, 3)).toBe(
       'Step 3: Repeat 2 times, holding step 4',
     );

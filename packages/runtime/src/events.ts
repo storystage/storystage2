@@ -1,11 +1,13 @@
 /**
  * Listeners (WP6.2, `docs/spec/02-story-api.md` section 6). The router starts what starts by
  * itself, matches stage events to listeners, and applies `multipleEventPolicy` and
- * `heldKeyPolicy`. It also works out what the stage has to watch for proximity and view events
- * (`Stage.watch`), which `serve` sends the main thread (`docs/spec/18-runtime.md`, section 5).
+ * `heldKeyPolicy`. It also works out what the stage has to watch for proximity and view events, and
+ * what the viewer may move (`Stage.watch`), which `serve` sends the main thread
+ * (`docs/spec/18-runtime.md`, section 5).
  */
 import type { ListenerDecl, NodeId, TypeDecl } from '@storystage/ast';
 import {
+  eventDefault,
   micros,
   objectId,
   type ObjectId,
@@ -106,7 +108,10 @@ export class EventRouter {
         listener,
         args,
         details,
-        policy: enumValue(details.multipleEventPolicy, 'ignore'),
+        policy: enumValue(
+          details.multipleEventPolicy,
+          String(eventDefault(listener.event, 'multipleEventPolicy')),
+        ),
         held: enumValue(details.heldKeyPolicy, 'fireMultiple'),
         running: 0,
         queue: [],
@@ -141,6 +146,8 @@ export class EventRouter {
       case 'viewEnter':
       case 'viewExit':
         return [{ kind: 'view', objects: this.names(args.set, listener.id) }];
+      case 'letViewerMove':
+        return [{ kind: 'viewerMove', objects: this.names(args.objects, listener.id) }];
       default:
         return [];
     }
@@ -216,6 +223,12 @@ export class EventRouter {
         });
         break;
       }
+      case 'dropped':
+        this.dropped(event.object, event.onto);
+        break;
+      case 'drag':
+        // No block listens for it: the player needs it, as the viewer taking part.
+        break;
     }
   }
 
@@ -269,6 +282,24 @@ export class EventRouter {
         { duration: ARROW_MOVE.seconds },
       ),
     );
+  }
+
+  /**
+   * What the viewer let go of, on the first of `onto` that a block names with it (spec 23, section
+   * 9): so a chest in front of a house counts before the house, and a table no block names doesn't
+   * count at all. Every block that names those two runs. Never the other way round.
+   */
+  private dropped(name: string, onto: readonly string[]): void {
+    const object = this.object(name);
+    const named = this.armed.filter(
+      ({ listener, args }) => listener.event === 'droppedOn' && inSet(args.objects, object),
+    );
+    const target = onto
+      .map((each) => this.object(each))
+      .find((each) => named.some(({ args }) => inSet(args.onto, each)));
+    if (!target) return;
+    for (const armed of named)
+      if (inSet(armed.args.onto, target)) this.trigger(armed, { object, target });
   }
 
   private pair(event: string, a: string, b: string, also: (armed: Armed) => boolean): void {

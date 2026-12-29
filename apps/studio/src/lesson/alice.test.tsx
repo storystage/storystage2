@@ -115,6 +115,7 @@ async function inStudio(startAlice: () => ImportWorker) {
   const store = memoryStore();
   const classes = memoryClassFolders(undefined, undefined, store);
   const sam = await classes.addPupil('Sam');
+  await classes.addPupil('Ada');
   const host: HostInterface = {
     ...browserHost,
     // None to fetch: looking for one that isn't there can take longer than a test waits.
@@ -331,6 +332,65 @@ describe('Open an Alice world (spec 19)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
     expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
+  });
+
+  // An interrupted import keeps its answers (9.8).
+  const answer = async () => {
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+    return asks;
+  };
+  const madeIt = (asks: HTMLElement) =>
+    within(asks).getByRole<HTMLInputElement>('radio', { name: /Made it myself/ }).checked;
+
+  it('goes back to the questions, with their answers, when the film open now can’t be saved', async () => {
+    const { store } = await inStudio(aliceWorker(await withRocket()));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Kite');
+    const writing = vi.spyOn(store, 'write').mockRejectedValue(new Error('no room'));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Open the film' }));
+    // Why is said there too, as the header is behind the questions.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog', { name: 'Where did this come from?' })).getByRole('alert')
+          .textContent,
+      ).toMatch(/save/),
+    );
+    const asks = screen.getByRole('dialog', { name: 'Where did this come from?' });
+    expect(madeIt(asks)).toBe(true);
+    // Once there's room, the same button opens it.
+    writing.mockRestore();
+    await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+  });
+
+  it('has the answers again when the same file is opened after Cancel, and no other file does', async () => {
+    await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Cancel' }));
+    // The same file, whatever it's called now.
+    await pick('moon walk (1).a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    expect(madeIt(asks)).toBe(true);
+    await userEvent.click(within(asks).getByRole('button', { name: 'Cancel' }));
+    await pick('moon walk.a3w', 'another world');
+    expect(madeIt(await screen.findByRole('dialog', { name: 'Where did this come from?' }))).toBe(
+      false,
+    );
+  });
+
+  it('never shows one pupil’s answers to another', async () => {
+    await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Film:/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Switch pupil' }));
+    await userEvent.click(await screen.findByRole('row', { name: 'Ada' }));
+    await screen.findByRole('textbox', { name: 'Title' });
+    await pick('moon walk.a3w', 'a world');
+    expect(madeIt(await screen.findByRole('dialog', { name: 'Where did this come from?' }))).toBe(
+      false,
+    );
   });
 
   it.each([
