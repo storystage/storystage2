@@ -165,12 +165,14 @@ async function readVersion(invoke: Invoke): Promise<string | null> {
  * The Tauri apps' host. `invoke` is Tauri's, and `prompter` is the native transport, both passed
  * in by the Tauri entry point so this package has no Tauri in it. If the policy can't be read,
  * the studio gets no way to reach the Prompter at all, as well as the native layer refusing.
- * `Channel` is Tauri's: without it there are no speech models.
+ * `Channel` is Tauri's: without it there are no speech models. `filmWentByPath` is told when a film
+ * couldn't be put in its place the usual way (`tauriPicker`).
  */
 export async function tauriHost(
   invoke: Invoke,
   prompter: PrompterTransport,
   Channel?: ChannelClass,
+  filmWentByPath?: () => void,
 ): Promise<HostInterface> {
   const [policy, version, pickerKind, backstageFolder, updates, files] = await Promise.all([
     readPolicy(invoke),
@@ -182,6 +184,9 @@ export async function tauriHost(
   ]);
   const reachable = policy.source === 'unreadable' ? offTransport : prompter;
   const speech = policy.speech.dictation && Channel ? tauriSpeech(invoke, Channel) : null;
+  const folders = storedClassFolders(tauriStore(files), { saveProgress: policy.progress.save });
+  // Before anybody's folder opens. One that couldn't go is never read, and goes at a later start.
+  if (policy.progress.clear) void folders.clearAllProgress().catch(() => undefined);
   return {
     policy,
     prompter: reachable,
@@ -190,8 +195,11 @@ export async function tauriHost(
     version,
     speech,
     // Requests count against whoever's folder is open (24.5).
-    classes: countingFor(storedClassFolders(tauriStore(files)), invoke),
-    picker: pickerKind === 'native' ? tauriPicker(files) : browserPicker(),
+    classes: countingFor(folders, invoke),
+    picker:
+      pickerKind === 'browser'
+        ? browserPicker()
+        : tauriPicker(files, pickerKind === 'native-films', undefined, filmWentByPath),
     prompterUsage: tauriUsage(invoke),
     // The native store, in the app's own data: never cleared by a browser.
     storagePersistent: async () => true,
