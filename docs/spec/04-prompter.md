@@ -1129,8 +1129,8 @@ A step can hold only plain values and the names of objects, so a learner can bui
 
 **The test of this design is The Gate,** the finished film of use case 9 (`docs/curriculum/teacher-pack/class-films.md`): it remembers a secret number and counts the guesses, and answers "Higher!", "Lower!" or "Right!". The learner would read:
 
-> 1. Make a variable, secret, a whole number that starts at 0.
-> 2. Make a variable, guesses, a whole number that starts at 0.
+> 1. Make a scene variable, secret: a whole number that starts as 0.
+> 2. Make a scene variable, guesses: a whole number that starts as 0.
 > 3. Set secret to a random whole number from 1 to 9.
 > 4. When you press a number key from 1 to 9…
 > 5. Add 1 to guesses.
@@ -1156,6 +1156,8 @@ Part B's rules, build and ticks (28 Dec 2026): `names.ts` has the names in brace
 
 Part C's rules, build and ticks (28 Dec 2026), in the same files. A name in braces is a scene variable or, inside an event, what the event gives. `{model}`, `{a}` and `{b}` can act, be a block's object and be compared with somebody; `{number}` and the other numbers can be a value or be said; `{moveDirection}` and `{turnDirection}` can be a direction. Not yet: comparing `{key}`, as a key event can say which keys it's for, and giving `{model}` to one of the learner's own blocks. The Gate, built from its plan, was played in the real runtime with three seeds: it answered every guess rightly and counted them.
 
+The step editor's lists (28 Dec 2026, `step-menus.ts`), beside `stepActors` and `stepBlocks`, on the panel and the runner. `questionActors` gives who and what a question can be about; `stepQuestions`, what can be asked of one, with its settings and the kind of answer; `comparisonsFor`, the ways to compare that answer, with their words; `stepNames`, the names in braces a step can use, with the learner's words for each and whether it can act; and `namesFor`, those that fit a setting. A test tries every question and comparison they offer against the plan check, which refuses none. `stepActors` doesn't list who an event gives, as the editor of today would show the braces.
+
 #### The shape: the same 12 fields
 
 A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). There are four new kinds:
@@ -1164,7 +1166,7 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 |---|---|---|---|---|
 | `if` | "If the penguin is facing the tree:" | The question, as a block asks it: `penguin`, `isFacing`, `tree` | `is` and `value`, below | The steps inside, from 1 |
 | `otherwise` | "Otherwise:", or "Otherwise, if …:" | All `""`, or a question as for `if` | As for `if`, or empty | As for `if` |
-| `variable` | "Make a variable, score, a whole number that starts at 0." | `this`, the variable's name, `""` | `type` and `value` | 0 |
+| `variable` | "Make a scene variable, score: a whole number that starts as 0." | `this`, the variable's name, `""` | `type` and `value` | 0 |
 | `set` | "Add 1 to score." | `this`, the variable's name, `""` | One of the three forms in part B | 0 |
 
 #### Part A: decisions
@@ -1183,7 +1185,7 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 **A name in braces is a value to look up:** `{score}`. It can stand wherever a step gives a value, and inside words: `Right! You took {guesses} guesses.` Braces keep the word *score* and the variable apart. In words, braces around anything that isn't a name in scope stay as the learner typed them.
 
 - **Comparing:** `is` is one of `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`, as the code has them, or S6's `sameWord` once it's built (spec 22, section 7.2: words on both sides, whatever the capitals; the owner's yes of 27 Dec 2026). D's words for it are "is equal to {b}, ignoring capitals". `value` is what it's compared with. The left side is a function that gives a value (`penguin`, `getDistanceTo`, `tree`, "is less than", `2`), or a name in braces as the `actor`, with no `action`.
-- **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has. In an interactive film, a third setting, `shown`, puts it on the screen (spec 22, section 2.1). It holds the words the viewer sees beside the value, which are the script's or the learner's (6.5). With none given, they're filled in from the variable's name, as the variable's dialog does: "Make a variable, guesses, a whole number that starts at 0, shown on the screen as “Guesses”." For a variable that's already there, that's a `change` step.
+- **`variable`** makes a scene variable (spec 14, section 2.7): `type` is one of its four, and `value` a plain starting value. It sets the scene up, so it comes before the first when step. The name follows `sceneVariableNameProblem`. The learner sees it in the plan and can change it there. A step can also use a variable the scene already has. In an interactive film, a third setting, `shown`, puts it on the screen (spec 22, section 2.1). It holds the words the viewer sees beside the value, which are the script's or the learner's (6.5). With none given, they're filled in from the variable's name, as the variable's dialog does: "Make a scene variable, guesses: a whole number that starts as 0, shown on the screen as “Guesses”." For a variable that's already there, that's a `change` step.
 - **`set`** takes one of three forms: `to`, a value or a name; `by`, a number to add; or `lowest` and `highest`, for a random whole number. The last is built in one place, as random numbers move from the scene's block to the maths menu, where D's words are "random whole number from … to …", "random number with decimals from … to …" and "random item from …" (spec 22, section 7.3; the owner's yes of 27 Dec 2026). The last two come to a step once that is built.
 - **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no. Only the plan check refuses that (S6): the studio runs the program check on every edit, so a film that already has one could then not be edited at all. A whole number and a number are the same kind.
 - **Film variables** (27.1) are used the same way, once they're built.

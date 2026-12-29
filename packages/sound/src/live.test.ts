@@ -1,7 +1,8 @@
 import { withSceneCues, withSceneStop, type Production } from '@storystage/production';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, type FakeGain, type FakeSource } from './fake-audio.ts';
-import { LiveSounds, levelAt, soundsNamed, type LiveSoundsOptions } from './live.ts';
+import { levelAt } from './effects.ts';
+import { LiveSounds, soundsNamed, type LiveSoundsOptions } from './live.ts';
 import { createSoundOut } from './out.ts';
 import { cue, p0, s1, s2, withCues } from './testing.ts';
 
@@ -170,6 +171,34 @@ describe('LiveSounds', () => {
     expect(fx!.started).toEqual({ when: 1.5, offset: 2 });
     expect(fx!.stopsAt).toBe(3.5);
     expect(level(fx!, 3.5)).toBe(0);
+  });
+
+  it('plays a block’s own part of a sound, at its own loudness', async () => {
+    const { ctx, sounds, level } = await rig(p0);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [
+      {
+        kind: 'sound',
+        seq: 1,
+        start: 1_000_000,
+        duration: 2_000_000,
+        sound: 'sn1',
+        playFrom: 500_000,
+        level: [
+          [0, 0],
+          [1_000_000, 0.6],
+        ],
+      },
+    ]);
+    await flush();
+    const [knock] = ctx.sources;
+    // Its clip's trim starts 2 seconds in, and the block's part half a second after that.
+    expect(knock!.started).toEqual({ when: 1, offset: 2.5 });
+    expect(knock!.stopsAt).toBe(3);
+    expect(level(knock!, 1.5)).toBeCloseTo(0.3, 5);
+    expect(level(knock!, 2.5)).toBeCloseTo(0.6, 5);
+    expect(level(knock!, 3)).toBe(0);
   });
 
   it('plays a sound in the place it names, for a scene the running order plays twice', async () => {
