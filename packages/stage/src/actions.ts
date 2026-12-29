@@ -35,6 +35,7 @@ import {
   add,
   axisTurns,
   conjugate,
+  dot,
   heading,
   IDENTITY_Q,
   length,
@@ -42,11 +43,13 @@ import {
   rotate,
   scale,
   sub,
+  times,
   v,
 } from './math.ts';
 import { WALKER, type Navigation } from './navigation.ts';
 import { armRound, type Hug } from './hug.ts';
 import { stopAt, type HandSize, type Rod } from './rods.ts';
+import { forwardOnSeat, guessedSeat, NO_THIGHS, type Seat, type Thighs } from './sitting.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
 const UP = v(0, 1, 0);
@@ -109,6 +112,11 @@ export interface BodyState {
   restSince: Micros;
   /** On something: its hips are on a seat, not its feet on the ground. */
   seated: boolean;
+  /**
+   * On something their legs can't hang in front of, such as the middle of a bed: how high above
+   * their own origin their feet go, in the scene, and how far they've got there, from 0 to 1.
+   */
+  footing: { height: number; amount: number } | null;
   layers: Layer[];
   reach: { target: Target | Vec3; hand: Hand | null; weight: number } | null;
   holding: { object: ObjectId; hand: Hand | null }[];
@@ -123,6 +131,7 @@ export const freshBody = (): BodyState => ({
   rest: 'stand',
   restSince: 0,
   seated: false,
+  footing: null,
   layers: [],
   reach: null,
   holding: [],
@@ -157,6 +166,12 @@ interface Pose {
   readonly rotation: Quat;
 }
 
+/**
+ * What's left out of somebody's pose when somebody else goes by one of their joints, or two people
+ * who look at or reach for each other would each wait on the other.
+ */
+export type LeftOut = 'look' | 'lookAndReach';
+
 /** What the actions need of the timeline and the scene. */
 export interface World {
   readonly library: HumanLibrary | null;
@@ -174,9 +189,14 @@ export interface World {
   /** Whether it hops when it walks (its Backstage entry's `gait: 'hop'`). */
   hops(object: ObjectId): boolean;
   pose(state: unknown, object: ObjectId): Pose;
-  targetPose(state: unknown, target: Target): Pose;
+  /** Where a target is, and which way it faces. A joint is where it really is at `t` (#1488). */
+  targetNow(state: unknown, target: Target, t: Micros, but?: LeftOut): Pose;
   /** The box round a target in the scene's axes. */
-  box(state: unknown, target: Target): Box;
+  box(state: unknown, target: Target, t: Micros): Box;
+  /** Its seat, in its own axes at scale 1, or null if its top isn't where to sit. */
+  seat(object: ObjectId): Seat | null;
+  /** Where somebody's thighs are as they sit, at scale 1, or null if they've no skin to go by. */
+  thighs(object: ObjectId): Thighs | null;
   /** The object's box at scale 1, in its own axes. */
   ownBox(object: ObjectId): Box | null;
   lens(state: unknown): number;
@@ -188,8 +208,11 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
-  /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
-  rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /**
+   * The body of the character a target is, or is a joint of, in the scene, with its arms and
+   * legs or without. None for a thing.
+   */
+  rods(state: unknown, target: Target, t: Micros, limbs?: boolean): readonly Rod[];
   /**
    * Who `object` is hugging, if it reaches for somebody close who reaches for it too (`hug.ts`).
    * Null if it isn't.
@@ -255,6 +278,8 @@ export type Action =
       rest: Rest;
       seatedDuring: boolean;
       seatedAfter: boolean;
+      /** Where the feet go once seated, if not on the ground (`BodyState.footing`). */
+      footing: number | null;
       delta: Vec3;
       turns: number;
     }
@@ -396,19 +421,52 @@ function destination(
   const to = c.to;
   if (typeof to === 'object' && 'edge' in to)
     return { to: edgePoint(world, state, c.object, to.edge, from), face: null };
-  const pose = world.targetPose(state, to);
+  const pose = world.targetNow(state, to, c.start);
   if (typeof to === 'string' && !world.isObject(to))
     return { to: flat(pose.position, from.y), face: null };
   // A thing: the nearest point to the walker of its footprint, a step out from it. A long animal
   // stops further out, its nose just short of the thing.
-  const box = world.box(state, to);
+  const box = world.box(state, to, c.start);
   const { ahead } = reaches(world, state, c.object);
   const step = Math.max(STEP, ahead + Math.min(0.15, ahead / 4));
   const clamp = (x: number, low: number, high: number) =>
     Math.min(Math.max(x, low - step), high + step);
   const at = v(clamp(from.x, box.min.x, box.max.x), from.y, clamp(from.z, box.min.z, box.max.z));
-  const middle = centre(box);
-  return { to: at, face: flat(middle, from.y) };
+  const middle = flat(centre(box), from.y);
+  return {
+    to: typeof to === 'string' ? at : beside(world, state, to, c.start, at, middle),
+    face: middle,
+  };
+}
+
+/**
+ * Where to stop by a joint without standing in whoever it belongs to: `at`, or else the nearest
+ * clear place as far round the joint. So a walk to the head of somebody lying down stops beside
+ * them, whichever way it came. If nowhere is clear, `at`.
+ */
+function beside(
+  world: World,
+  state: unknown,
+  target: Target,
+  t: Micros,
+  at: Vec3,
+  middle: Vec3,
+): Vec3 {
+  const rods = world.rods(state, target, t, true);
+  const level = (p: Vec3) => flat(p, 0);
+  const clear = (p: Vec3) =>
+    rods.every((r) => {
+      const [a, b] = [level(r.from), level(r.to)];
+      const along = sub(b, a);
+      const k = dot(sub(level(p), a), along) / Math.max(1e-9, dot(along, along));
+      const near = add(a, scale(along, Math.max(0, Math.min(1, k))));
+      return length(sub(level(p), near)) >= r.skin + 0.8 * WALKER.radius;
+    });
+  const out = sub(at, middle);
+  const round = (n: number) => add(middle, rotate(axisTurns(v(0, 1, 0), n / 24), out));
+  for (let n = 0; n <= 12; n++)
+    for (const p of [round(n), round(-n)]) if (clear(p)) return n === 0 ? at : p;
+  return at;
 }
 
 /**
@@ -644,7 +702,9 @@ export function resolveAction(
       return postureAction(world, c, state, here, was, body, size, ground);
     case 'reach': {
       const near = body
-        ? body.nearerHand(toModel(here, size, pointOf(world, state, c.target, here.position)))
+        ? body.nearerHand(
+            toModel(here, size, pointOf(world, state, c.target, here.position, c.start)),
+          )
         : null;
       // With its free hand, or what it holds would be left in the air.
       const full = (h: Hand) => was.holding.some((held) => (held.hand ?? 'right') === h);
@@ -730,10 +790,10 @@ export function resolveAction(
 }
 
 /** Where a target is to reach for: the nearest point of a thing, or a marker's or joint's place. */
-function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3): Vec3 {
+function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3, t: Micros): Vec3 {
   if (typeof target === 'object' && 'x' in target) return target;
   if (typeof target === 'string' && world.isObject(target)) {
-    const box = world.box(state, target);
+    const box = world.box(state, target, t);
     const clamp = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high);
     return v(
       clamp(near.x, box.min.x, box.max.x),
@@ -741,7 +801,7 @@ function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3
       clamp(near.z, box.min.z, box.max.z),
     );
   }
-  return world.targetPose(state, target).position;
+  return world.targetNow(state, target, t, 'lookAndReach').position;
 }
 
 const toModel = (pose: Pose, size: Vec3, p: Vec3): Vec3 => {
@@ -773,10 +833,26 @@ function carryPose(
   return { position: sub(at, offset), rotation: turn };
 }
 
+/** The middle of a thing's seat, in the scene, and how far in front of that it ends, if it does. */
+function seatFor(world: World, state: Parameters<World['scale']>[0], on: Target, t: Micros) {
+  const box = world.box(state, on, t);
+  const middle = centre(box);
+  const thing = world.isObject(on) ? (on as ObjectId) : null;
+  const own = thing && world.ownBox(thing);
+  const seat = own && world.seat(thing);
+  if (!seat || !own)
+    return { at: v(middle.x, guessedSeat(box), middle.z), edge: null, found: false };
+  const { position, rotation } = world.pose(state, thing!);
+  const size = world.scale(state, thing!);
+  const { y } = add(position, rotate(rotation, times({ ...centre(own), y: seat.height }, size)));
+  const edge = seat.edge === null ? null : seat.edge * size.z;
+  return { at: { ...middle, y }, edge, found: true };
+}
+
 function postureAction(
   world: World,
   c: Extract<ActionCommand, { kind: 'posture' }>,
-  state: unknown,
+  state: Parameters<World['scale']>[0],
   here: Pose,
   was: BodyState,
   body: Body | null,
@@ -796,34 +872,39 @@ function postureAction(
       rest,
       seatedDuring: false,
       seatedAfter: false,
+      footing: null,
       ...still,
       ...extra,
     }) as Action;
   switch (c.posture) {
     case 'sit': {
       if (!c.on) return clipped('sitDownOnFloor', 'sitFloor');
-      const box = world.box(state, c.on);
-      const tall = box.max.y - box.min.y;
-      const seat = v(
-        (box.min.x + box.max.x) / 2,
-        box.min.y + (tall > 0.7 ? 0.45 * tall : tall),
-        (box.min.z + box.max.z) / 2,
-      );
+      const seat = seatFor(world, state, c.on, c.start);
       const facing = world.isObject(c.on)
-        ? heading(world.targetPose(state, c.on).rotation)
+        ? heading(world.targetNow(state, c.on, c.start).rotation)
         : heading(here.rotation);
       const turn = yawTurn(facing);
       const end = world.library?.get('sitDown');
       const hips = body && end ? end.keys[end.keys.length - 1]!.pose.hips : v(0, 0, 0);
       const h = body ? body.hipsHeight : 0;
-      // The hips land on the seat.
-      const inModel = v(hips.x * h * size.x, (h + hips.y * h) * size.y, hips.z * h * size.z);
-      const root = sub(seat, rotate(turn, inModel));
+      // The underside of the thighs lands on the seat, with the middle of the hips above it.
+      const { under, thigh } = (seat.found && body && world.thighs(c.object)) || NO_THIGHS;
+      const inModel = v(
+        hips.x * h * size.x,
+        (h + hips.y * h - under) * size.y,
+        hips.z * h * size.z,
+      );
+      // Somebody small, or on a table, sits further forward, so their legs hang in front of it: as
+      // far as their knees, or for somebody very round, as far as they stick out in front.
+      const front = world.ownBox(c.object)?.max.z ?? 0;
+      const forward = seat.found ? forwardOnSeat(seat.edge, Math.max(thigh, front) * size.z) : 0;
+      const root = add(seat.at, rotate(turn, sub(v(0, 0, forward ?? 0), inModel)));
       return clipped('sitDown', 'sit', {
         delta: sub(root, here.position),
         turns: shortest(facing - heading(here.rotation)),
         seatedDuring: true,
         seatedAfter: true,
+        footing: forward === null ? seat.at.y - root.y : null,
       });
     }
     case 'lie':
@@ -855,6 +936,10 @@ const flying = (flight: Flight, pace: { walkSpeed: number; runSpeed: number }) =
   walkSpeed: Math.max(PLAIN_WALK, pace.walkSpeed),
   runSpeed: Math.max(PLAIN_RUN, pace.runSpeed),
 });
+
+/** Where somebody's feet go as they sit down, `amount` of the way there. */
+const footing = (a: Action & { kind: 'posture' }, amount: number): BodyState['footing'] =>
+  a.footing === null ? null : { height: a.footing, amount };
 
 /** How long an action takes at its own pace, in seconds. */
 export function naturalLength(a: Action): number {
@@ -1034,6 +1119,8 @@ export function applyAction(
       body.reach = null;
       if (going) {
         body.seated = a.seatedDuring;
+        if (a.seatedAfter) body.footing = footing(a, p);
+        else if (body.footing) body.footing = { ...body.footing, amount: 1 - p };
         const fade = body.rest === 'stand' ? FROM_STANDING : FROM_REST;
         if (a.clip)
           body.layers.push({
@@ -1048,6 +1135,7 @@ export function applyAction(
         if (a.clip || body.rest !== a.rest) body.restSince = c.start + c.duration;
         body.rest = a.rest;
         body.seated = a.seatedAfter;
+        body.footing = footing(a, 1);
       }
       return;
     }
@@ -1428,12 +1516,21 @@ export function bodyPose(
   if (!b.seated && !airborne) pose = shape.ground(pose);
   const here = world.pose(state, object);
   const model = (p: Vec3) => toModel(here, s.scale, p);
+  // On a low seat the knees come up, or the feet would be in the ground. On one a little too high,
+  // the shins go down as far as they can.
+  if (b.seated) {
+    const { height, amount } = b.footing ?? { height: 0, amount: 0 };
+    const ground = world.ground();
+    const y = ground + (here.position.y + height - ground) * amount;
+    const floor = model({ ...here.position, y }).y;
+    pose = shape.feetDown(shape.feetUp(pose, floor), floor);
+  }
   const scene = (p: Vec3) =>
     add(here.position, rotate(here.rotation, v(p.x * s.scale.x, p.y * s.scale.y, p.z * s.scale.z)));
   const reaching = new Set<Hand>();
   if (b.reach && b.reach.weight > 0) {
     const hand0 = b.reach.hand ?? 'right';
-    const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)));
+    const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)), t);
     const hand = b.reach.hand ?? shape.nearerHand(model(point));
     const to = handTo(world, {
       ...{ state, object, scale: s.scale, shape, pose, hand, point, scene, t },
@@ -1451,19 +1548,19 @@ export function bodyPose(
   for (const held of b.holding) {
     const hand = held.hand ?? 'right';
     if (reaching.has(hand)) continue;
-    const box = world.box(state, held.object);
+    const box = world.box(state, held.object, t);
     pose = shape.reach(pose, hand, model(centre(box)), 1);
     reaching.add(hand);
   }
   if (b.look && b.look.weight > 0) {
-    const box = world.isObject(b.look.target) ? world.box(state, b.look.target) : null;
+    const box = world.isObject(b.look.target) ? world.box(state, b.look.target, t) : null;
     const point = box
       ? v(
           (box.min.x + box.max.x) / 2,
           box.min.y + 0.85 * (box.max.y - box.min.y),
           (box.min.z + box.max.z) / 2,
         )
-      : world.targetPose(state, b.look.target).position;
+      : world.targetNow(state, b.look.target, t, 'look').position;
     pose = shape.look(pose, model(point), b.look.weight, LOOK_LIMIT);
   }
   // Surprised, the head tips back a little, as the face comes and goes, so a surprise reads on

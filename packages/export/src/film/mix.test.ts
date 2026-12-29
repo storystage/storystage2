@@ -1,7 +1,9 @@
 import {
   exampleProduction,
   withMix,
+  withSceneCues,
   withSceneMusic,
+  withSceneStop,
   withSound,
   type MusicCue,
   type SceneId,
@@ -11,6 +13,7 @@ import { micros } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { SpokenLine } from './captions.ts';
 import {
+  hasSound,
   mixFilm as mixer,
   playedSounds,
   soundsToPrepare,
@@ -157,6 +160,36 @@ describe('mixFilm', () => {
     expect(mix.samples[at(10) + 10]).toBe(0);
   });
 
+  it('plays a block’s own part of a sound, at its own volume and with its fades', () => {
+    const part = {
+      ...knock(1, 2),
+      playFrom: micros(0.5),
+      level: [
+        [0, 0],
+        [micros(1), 0.5],
+        [micros(1.5), 0.5],
+        [micros(2), 0],
+      ] as const,
+    };
+    const mix = mixFilm({ ...base, production: full, sounds: [part], files: files().files });
+    expect(mix.samples[at(1)]).toBe(0);
+    // The file says where it is: its trim is 2, the part starts half a second in.
+    expect(mix.samples[at(1.5)]).toBeCloseTo(0.03 * 0.25, 5);
+    expect(mix.samples[at(2.25)]).toBeCloseTo(0.0375 * 0.5, 5);
+    expect(mix.samples[at(2.75)]).toBeCloseTo(0.0425 * 0.25, 5);
+    expect(mix.samples[at(3) + 1]).toBe(0);
+    // Cut by its scene's end, it goes quiet over 10 ms.
+    const cut = mixFilm({
+      ...base,
+      production: full,
+      sounds: [{ ...part, duration: micros(1.2) }],
+      files: files().files,
+    });
+    expect(cut.samples[at(2.18)]).toBeCloseTo(0.0368 * 0.5, 4);
+    expect(Math.abs(cut.samples[at(2.2) - 1]!)).toBeLessThan(0.0001);
+    expect(cut.samples[at(2.2) + 1]).toBe(0);
+  });
+
   it('plays the music as musicPlays places it, looping its part to the scene’s end', () => {
     const p = withSceneMusic(full, s1, [cue()]);
     const mix = mixFilm({ ...base, production: p, files: files().files });
@@ -242,6 +275,34 @@ describe('mixFilm', () => {
     expect(mix.samples[at(15)]).toBeCloseTo(0.15, 3);
   });
 
+  it('plays background sounds at the Sound FX volume, lowered under a voiced line', () => {
+    const p = withMix(
+      withSceneCues(p0, s1, 'background', [cue({ carriesOn: true, volume: 0.5 })]),
+      {
+        speech: 0,
+        music: 0,
+        effects: 0.8,
+      },
+    );
+    const stopped = withSceneStop(p, s2, 'background', { at: 2, fadeOut: 1 });
+    const mix = mixFilm({
+      ...base,
+      production: stopped,
+      lines: [line(5, 1)],
+      files: files().files,
+      voices,
+    });
+    expect(mix.heard).toBe(true);
+    // Half a second into the loop's part, which starts 2 seconds into the file.
+    expect(mix.samples[at(0.5)]).toBeCloseTo(0.025 * 0.5 * 0.8, 4);
+    // 5.5 s is 2 s into the second time round: 0.04, at 0.4 of itself.
+    expect(mix.samples[at(5.5)]).toBeCloseTo(0.04 * 0.5 * 0.8 * 0.4, 4);
+    // It carries on over the cut, fades from 11 to 12, and is silent after.
+    expect(mix.samples[at(10.9)]).toBeGreaterThan(0);
+    expect(mix.samples[at(11.5)]).toBeCloseTo((0.02 + 0.01) * 0.5 * 0.8 * 0.5, 3);
+    expect(mix.samples.slice(at(12) + 1).every((v) => v === 0)).toBe(true);
+  });
+
   it('keeps it within ±1 where tracks pile up', () => {
     const loud: FilmSounds = {
       prepare: async () => undefined,
@@ -296,7 +357,45 @@ describe('soundsToPrepare', () => {
   });
 });
 
+describe('hasSound', () => {
+  const line = (kind: 'caption' | 'say' | 'think') => ({
+    scene: s1,
+    object: 'owl',
+    text: 'Hello',
+    kind,
+    start: 0,
+    duration: 1_000_000,
+    length: 1_000_000,
+  });
+  it('is true for a speak line, a sound effect or a played scene’s music, and only those', () => {
+    expect(hasSound(full, { lines: [], sounds: [], scenes })).toBe(false);
+    expect(hasSound(full, { lines: [line('say'), line('think')], scenes })).toBe(false);
+    expect(hasSound(full, { lines: [line('caption')], scenes })).toBe(true);
+    expect(hasSound(full, { lines: [], sounds: [knock(1, 1)], scenes })).toBe(true);
+    const p = withSceneMusic(full, s2, [cue()]);
+    expect(hasSound(p, { lines: [], scenes })).toBe(true);
+    // Its scene isn't in the film.
+    expect(hasSound(p, { lines: [], scenes: [scenes[0]!] })).toBe(false);
+  });
+});
+
 describe('playedSounds', () => {
+  it('gives a background sound under effects, in the order played', () => {
+    const p = withSceneCues(full, s2, 'background', [cue({ sound: 'kenney/fx/rain' })]);
+    const late = { ...knock(15, 1, s2) };
+    expect(playedSounds(p, [late], scenes)).toEqual({
+      music: [],
+      effects: ['kenney/fx/rain', 'sn1'],
+    });
+    expect(soundsToPrepare(p, [], scenes)).toEqual(['kenney/fx/rain']);
+    expect(hasSound(p, { lines: [], sounds: [], scenes })).toBe(true);
+    // Stopped as its only later scene starts, one never heard isn't credited or read.
+    const silent = withSceneCues(full, s1, 'background', [
+      cue({ sound: 'kenney/fx/rain', start: 99, carriesOn: true }),
+    ]);
+    expect(playedSounds(silent, [], scenes)).toEqual({ music: [], effects: [] });
+  });
+
   it('gives each sound once, under music if a cue plays it, else under effects', () => {
     const p = withSceneMusic(full, s2, [cue({ sound: 'kenney/music/theme' })]);
     const both = withSceneMusic(full, s1, [cue()]);

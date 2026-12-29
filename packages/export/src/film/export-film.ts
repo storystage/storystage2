@@ -24,6 +24,7 @@ import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
 import { ExportError, exportMp4, probeExport, type AudioPieces } from '../encoder/export-mp4.ts';
+import { stayAwake } from './awake.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
 import {
   filmCredits,
@@ -109,7 +110,10 @@ export interface ExportFilmOptions extends CreditOptions {
 
 export interface FilmExport {
   readonly mp4: ArrayBuffer;
-  /** The captions, WebVTT (`.vtt`) and SRT (`.srt`), to save beside the film. */
+  /**
+   * The captions, WebVTT (`.vtt`) and SRT (`.srt`), to save beside the film. With no captions
+   * there's nothing to save: `srt` is empty (`hasCaptions`).
+   */
   readonly vtt: string;
   readonly srt: string;
   /** For the file names: the title, with what a file name can't have taken out. */
@@ -243,7 +247,19 @@ const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||
   (e instanceof ExportError && e.code === 'cancelled');
 
+/** Whether an exported film has captions, so its caption files are worth saving. */
+export const hasCaptions = (film: Pick<FilmExport, 'srt'>): boolean => film.srt !== '';
+
 export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport> {
+  const sleep = stayAwake();
+  try {
+    return await makeFilm(options);
+  } finally {
+    sleep();
+  }
+}
+
+async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
   const problems = distributionProblems(production, options.find, options.settableModels);
   if (problems.length > 0) throw new FilmRefused(problems);

@@ -90,7 +90,15 @@ export interface UnreadProduction {
   readonly state: UnreadState;
   /** Newest first. Empty if its folder can't be looked in just now. */
   readonly versions: readonly UnreadVersion[];
+  /**
+   * It has the untouched original of a migrated production: `readUnread` gives it by
+   * `UNREAD_ORIGINAL`. Nothing says when it was saved, so offer it last, with no date.
+   */
+  readonly original: boolean;
 }
+
+/** What `PupilFolder.readUnread` calls a film's original. */
+export const UNREAD_ORIGINAL = 'original.storystage';
 
 /** A pupil removed from the class, kept until the bin is emptied. */
 export interface BinnedPupil {
@@ -190,6 +198,16 @@ export interface PupilFolder {
    * never that there are none.
    */
   unread(): Promise<readonly UnreadProduction[]>;
+  /**
+   * One version of a `damaged` film in `unread()`, by its id there, or its original
+   * (`UNREAD_ORIGINAL`): to open it, and save it as a new film. Its bytes go through
+   * `openFromFolder`'s checks, as any version's do. `locked` if the film can't be read just now:
+   * stop there and say so, as an older version isn't the answer. `invalid` for a film that isn't
+   * damaged, or an id that isn't a version's; `not_found` for one that's gone.
+   */
+  readUnread(key: ProductionKey, version: string): Promise<Uint8Array>;
+  /** One kept file of a `damaged` film, failing as `readUnread` and `readKept` do. */
+  readUnreadKept(key: ProductionKey, name: string): Promise<Uint8Array>;
   read(key: ProductionKey): Promise<Uint8Array>;
   /**
    * Saves a production. `key` is `null` for a new one, which gets a key. The write is atomic: a
@@ -226,7 +244,11 @@ export interface PupilFolder {
   /** Keeps the untouched original of a migrated production (spec 03 1.2). The first one stays. */
   keepOriginal(key: ProductionKey, bytes: Uint8Array): Promise<void>;
   readOriginal(key: ProductionKey): Promise<Uint8Array | null>;
-  /** Moves a production, its backups and its original to the class's bin. */
+  /**
+   * Moves a production, its backups and its original to the class's bin. A `damaged` one goes as it
+   * is. One that can't be read just now is `locked`, and one only a newer StoryStage can read is
+   * `unreadable`: both stay.
+   */
   remove(key: ProductionKey): Promise<void>;
 }
 
@@ -328,9 +350,11 @@ export interface ClassFolders {
    * since gained a class list, so Pupils and folders can offer to move them (07-ux section 9.4).
    */
   deviceFilms(): Promise<readonly ProductionInfo[]>;
+  /** The films in the device's own folder that `deviceFilms()` leaves out (`PupilFolder.unread`). */
+  unreadDeviceFilms(): Promise<readonly UnreadProduction[]>;
   /**
    * Moves every film in the device's own folder, with its backups and original, into a pupil's
-   * folder. Gives how many moved. `not_found` for a pupil who isn't in the class. For the teacher
+   * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't in the class. For the teacher
    * or the adult at home: the studio checks who may.
    */
   moveDeviceFilms(to: PupilId): Promise<number>;
@@ -347,7 +371,7 @@ export interface ClassFolders {
   unreadInBin(): Promise<readonly UnreadProduction[]>;
   /**
    * Back from the bin. `not_found` while its pupil is out of the class list: `restorePupil`
-   * first.
+   * first. A film that can't be read comes back as it is.
    */
   restore(pupil: PupilId, key: ProductionKey): Promise<void>;
   /** For the teacher only: pupils removed from the class, newest first, until the bin is emptied. */
@@ -398,6 +422,53 @@ export interface FilmFile {
 /** What an exported film's files may end in: the video and its two caption formats. */
 export const FILM_EXTENSIONS = ['mp4', 'vtt', 'srt'] as const;
 
+/** The largest film written to the disk as it's made: just under what a USB stick's FAT32 takes. */
+export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
+
+/** The most bytes in one `FilmWriter.write`. */
+export const FILM_WRITE_LIMIT = 8 * 1024 * 1024;
+
+/** What `FilmWriter.finish` saved. */
+export interface FinishedFilm {
+  /** The name used, without an extension. */
+  readonly name: string;
+  /** Whether every caption file asked for is beside the film. */
+  readonly captions: boolean;
+}
+
+/**
+ * An exported film on its way to the disk as it's made (11.11), so a long one is never held in
+ * memory. Until `finish` has worked there's no whole film: only a part-file, which `discard` takes
+ * away. Nothing here does that by itself, so a film that took an hour is never lost to a failure
+ * somebody can put right.
+ */
+export interface FilmWriter {
+  /** The room where the film is going, in bytes. `null` where nothing says, as in the browser. */
+  readonly free: number | null;
+  /**
+   * Writes a piece at `at`, one at a time. It may go back over what's written, as an MP4's first
+   * bytes are filled in last, but never leaves a gap: past the end, or a piece over
+   * `FILM_WRITE_LIMIT`, is `invalid`. Past `FILM_DISK_LIMIT` is `too_big`. Those write nothing, and
+   * the film can go on. After any other failure it can't: only `discard` is left.
+   */
+  write(at: number, bytes: Uint8Array): Promise<void>;
+  /**
+   * Puts the film in its place, with its captions (`.vtt`, `.srt`) beside it under the same name.
+   * It throws only if the film isn't there. `locked` can be asked again, once the player that has
+   * the old film open is closed; after any other code but `invalid`, only `discard` is left.
+   *
+   * If the film is there but not all its captions, `captions` is `false`, and asking again tries
+   * those alone.
+   */
+  finish(captions: readonly FilmFile[]): Promise<FinishedFilm>;
+  /**
+   * Takes away what was written. It waits for what's under way first, and once the film is in its
+   * place it does nothing. So a Cancel can come too late: go by what `finish` says, not by Cancel
+   * having been pressed. A second one does nothing either: a newer film may have the name by then.
+   */
+  discard(): Promise<void>;
+}
+
 /**
  * The system's own file picker (decision 0065): the device, a school drive, OneDrive, Google
  * Drive. StoryStage has no sign-in of its own. Everything read here is untrusted, and goes
@@ -430,6 +501,13 @@ export interface FilePicker {
    * studio saves the files its own way.
    */
   saveFilm?(name: string, files: readonly FilmFile[]): Promise<void>;
+  /**
+   * Asks where an exported film goes, before it's made, and gives what writes it there (11.11).
+   * `name` is as `safeFileName` gives it. Call it straight from a press: the browser opens its
+   * dialog only then. Missing where a film can't be written as it's made: Firefox, Safari, Android
+   * and iPad.
+   */
+  startFilm?(name: string): Promise<FilmWriter>;
 }
 
 /**

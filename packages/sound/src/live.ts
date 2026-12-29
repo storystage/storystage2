@@ -11,6 +11,7 @@
  *
  * The music is lowered under voiced speak lines by `duckOf`, as the export lowers it, through a
  * gain of its own between the music and the Music track, so the film's volumes never fight it.
+ * Background sounds are lowered just the same, on their way to the Sound FX track (workplan 11.13).
  * Live, a line is known only as the runtime gets to it, a moment ahead of the picture (its
  * lookahead, 0.1 s), too late to go down before it or to join it to the line before. So a scene's
  * lines from its last whole run of the code as it is now (`spoken`) are taken at its start, as its
@@ -20,8 +21,15 @@
  * click or a key, a line from the last run may not come this time: one with no line known live
  * near it by `UNSAID_SECONDS` after its start ends there, and the music comes back up after it.
  */
-import type { Production, SceneId, SoundRef } from '@storystage/production';
+import {
+  SOUND_LINES,
+  type Production,
+  type SceneId,
+  type SoundLine,
+  type SoundRef,
+} from '@storystage/production';
 import { duckOf, type SpeechSpan } from './duck.ts';
+import { effectGain, levelAt } from './effects.ts';
 import { carriedInto, musicOf } from './music.ts';
 import type { BufferLike, GainLike, SoundOut, SourceLike, Track } from './out.ts';
 import { CLICK_FREE_SECONDS, musicPlays, type ScenePlace } from './plays.ts';
@@ -34,6 +42,9 @@ export interface CommandLike {
   readonly duration: number;
   readonly sound?: string;
   readonly missing?: true;
+  /** Where it plays from, inside the part the film uses, and its loudness (`SoundPart`). */
+  readonly playFrom?: number;
+  readonly level?: readonly (readonly [number, number])[];
 }
 
 /** A voiced speak line, in microseconds from its scene's start, as `commands` gives its times. */
@@ -64,6 +75,8 @@ type Points = readonly (readonly [number, number])[];
 interface Wanted {
   readonly sound: SoundRef;
   readonly track: Track;
+  /** The Sound view's line it's from: lowered under speech. `null` for a block's sound. */
+  readonly line: SoundLine | null;
   readonly start: number;
   readonly end: number;
   readonly offset: number;
@@ -84,6 +97,9 @@ interface Voice {
 }
 
 const MICROS = 1_000_000;
+
+/** The track whose volume each line plays at. */
+const TRACK_OF: Readonly<Record<SoundLine, Track>> = { music: 'music', background: 'effects' };
 
 /**
  * A loop's end this near its file's decoded end is that end: a shelf sound's `length` is given
@@ -113,23 +129,6 @@ export const UNSAID_SECONDS = 0.35;
 interface Line extends SpeechSpan {
   readonly heard: boolean;
   said: boolean;
-}
-
-/**
- * A level on straight ramps between `points`: the first holds before them and the last after.
- * At a time two points share, the later one's level. No points is full (1), as S2's `duckOf`
- * gives none when there's no speech (agreed with S2, 27 Nov).
- */
-export function levelAt(points: Points, t: number): number {
-  if (points.length === 0) return 1;
-  if (t < points[0]![0]) return points[0]![1];
-  let i = 0;
-  while (i + 1 < points.length && points[i + 1]![0] <= t) i++;
-  const [t0, v0] = points[i]!;
-  const next = points[i + 1];
-  if (!next) return v0;
-  const [t1, v1] = next;
-  return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
 }
 
 /** Where a play is in its file at film time `t`, from its place at `start`. */
@@ -177,26 +176,32 @@ export class LiveSounds {
   #spoken = new Map<string, Line>();
   /** Set while a line from the last run waits to be known live. */
   #unsaid: ReturnType<typeof setTimeout> | undefined;
-  /** The music under speech: between the music's voices and the Music track. */
-  readonly #duck: GainLike;
-  /** What `#duck` was last told, in film seconds. */
+  /** Each line under speech: between its voices and its track. */
+  readonly #ducks: Readonly<Record<SoundLine, GainLike>>;
+  /** What `#ducks` were last told, in film seconds. */
   #ducked: Points = [];
   /** While playing: film time `film` is at the context's `at`, and the picture's speed. */
   #clock: { film: number; at: number; speed: number } | null = null;
 
   constructor(options: LiveSoundsOptions) {
     this.#options = options;
-    this.#duck = options.out.context.createGain();
-    this.#duck.connect(options.out.track('music'));
+    const duck = (line: SoundLine) => {
+      const gain = options.out.context.createGain();
+      gain.connect(options.out.track(TRACK_OF[line]));
+      return gain;
+    };
+    this.#ducks = { music: duck('music'), background: duck('background') };
   }
 
-  /** Reads the music of `scenes`, the cue carried into the first, and every sound named in words. */
+  /** Reads the cues of `scenes`, those carried into the first, and every sound named in words. */
   async prepare(scenes: readonly SceneId[]): Promise<void> {
     const p = this.#options.production;
     const sounds = new Set<SoundRef>(soundsNamed(p));
-    for (const scene of scenes) for (const c of musicOf(p, scene)) sounds.add(c.sound);
-    const into = scenes[0] === undefined ? null : carriedInto(p, scenes[0]);
-    if (into) sounds.add(into.cue.sound);
+    for (const line of SOUND_LINES) {
+      for (const scene of scenes) for (const c of musicOf(p, scene, line)) sounds.add(c.sound);
+      const into = scenes[0] === undefined ? null : carriedInto(p, scenes[0], line);
+      if (into) sounds.add(into.cue.sound);
+    }
     await Promise.all([...sounds].map((s) => this.#buffer(s)));
   }
 
@@ -212,6 +217,8 @@ export class LiveSounds {
         scene: last.scene,
         start: last.start,
         length: Math.max(0, at - last.start),
+        // Kept, so what had faded out by then stays silent up to the cut (S3).
+        ...(last.expected === undefined ? {} : { expected: last.expected }),
       };
     const run = this.#options.runLength?.(scene) ?? null;
     this.#scenes.push(
@@ -284,24 +291,18 @@ export class LiveSounds {
       const start = place.start + c.start / MICROS;
       const end = start + c.duration / MICROS;
       const trim = p.manifest.sounds?.find((s) => s.id === c.sound)?.trim.start ?? 0;
-      const gain: Points =
-        end - start > CLICK_FREE_SECONDS
-          ? [
-              [start, 1],
-              [end - CLICK_FREE_SECONDS, 1],
-              [end, 0],
-            ]
-          : [[start, 1]];
+      const from = trim + (c.playFrom ?? 0) / MICROS;
       this.#effects.set(`fx:${c.seq ?? `${scene}:${c.start}:${c.sound}`}`, {
         sound: c.sound,
         track: 'effects',
+        line: null,
         start,
         end,
-        offset: trim,
-        from: trim,
-        to: trim + (end - start),
+        offset: from,
+        from,
+        to: from + (end - start),
         loop: false,
-        gain,
+        gain: effectGain(start, end, c.level),
       });
     }
     this.#plan();
@@ -331,7 +332,7 @@ export class LiveSounds {
   /** Lets the sounds' audio go. The output is the caller's. */
   dispose(): void {
     this.end();
-    this.#duck.disconnect();
+    for (const line of SOUND_LINES) this.#ducks[line].disconnect();
     this.#buffers.clear();
     this.#ready.clear();
   }
@@ -375,7 +376,7 @@ export class LiveSounds {
   #lower(was: number | undefined): void {
     if (!this.#clock) return;
     this.#ducked = duckOf([...this.#spoken.values()]);
-    this.#ramp(this.#duck, this.#ducked, this.#now(), was);
+    for (const line of SOUND_LINES) this.#ramp(this.#ducks[line], this.#ducked, this.#now(), was);
     this.#watch();
   }
 
@@ -417,15 +418,16 @@ export class LiveSounds {
     const now = this.#now();
     const wanted = new Map<string, Wanted>(this.#effects);
     const { production, lengthOf } = this.#options;
-    for (const m of musicPlays(production, this.#scenes, lengthOf))
-      wanted.set(`music:${m.scene}:${m.index}`, { ...m, track: 'music' });
+    for (const line of SOUND_LINES)
+      for (const m of musicPlays(production, this.#scenes, lengthOf, line))
+        wanted.set(`${line}:${m.scene}:${m.index}`, { ...m, track: TRACK_OF[line], line });
     for (const [key, voice] of this.#voices) {
       const w = wanted.get(key);
       if (!w || w.sound !== voice.sound || w.end <= now) this.#silence(key, now);
     }
     for (const [key, w] of wanted) {
       if (w.end <= now) {
-        if (w.track === 'effects') this.#effects.delete(key);
+        if (w.line === null) this.#effects.delete(key);
         continue;
       }
       if (!this.#ready.has(w.sound)) {
@@ -466,7 +468,7 @@ export class LiveSounds {
     }
     source.playbackRate.value = this.#clock!.speed;
     source.connect(gain);
-    gain.connect(w.track === 'music' ? this.#duck : out.track(w.track));
+    gain.connect(w.line === null ? out.track(w.track) : this.#ducks[w.line]);
     const voice: Voice = {
       sound: w.sound,
       start: from,

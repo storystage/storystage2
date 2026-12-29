@@ -1,8 +1,11 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import {
   IDENTITY,
   StageError,
   backstageId,
   jointName,
+  micros,
   objectId,
   type SceneSetup,
   type Vec3,
@@ -10,8 +13,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { Picked, PoseEvent } from '../contract.ts';
 import { toView } from '../editing.ts';
-import { length, sub, v } from '../math.ts';
-import { SETUP } from '../testing/conformance.ts';
+import { axisTurns, length, sub, v } from '../math.ts';
+import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
 import { tinyHumanUrl } from './tiny-model.ts';
@@ -71,6 +74,82 @@ async function posing(model: Parameters<typeof tinyHumanUrl>[0] = {}) {
 }
 
 const near = (a: Vec3, b: Vec3, within = 1e-3) => expect(length(sub(a, b))).toBeLessThan(within);
+
+describe("a joint's turn, on a model that was turned round to face the front (issue 1441)", () => {
+  const chest = jointName('chest');
+  const ways = [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), v(0.48, 0.6, 0.64)];
+  const joints = ['chest', 'head', 'leftUpperArm', 'rightLowerArm', 'leftUpperLeg'].map(jointName);
+
+  it('goes the same way as on one that always did', async () => {
+    const [front, back] = [await posing(), await posing({ facing: 'back' })];
+    const ends = ['head', 'leftHand', 'rightHand', 'leftFoot'];
+    for (const joint of joints)
+      for (const way of ways.slice(2)) {
+        const pose = { [joint]: axisTurns(way, 0.12) };
+        for (const { stage } of [front, back]) stage.setObject(pat, { joints: pose });
+        for (const j of ends) near(back.place(j), front.place(j));
+      }
+    // And it does turn: the hand goes with the chest.
+    const before = back.place('leftHand');
+    back.stage.setObject(pat, { joints: { [chest]: axisTurns(ways[0]!, 0.12) } });
+    expect(length(sub(back.place('leftHand'), before))).toBeGreaterThan(0.05);
+  });
+
+  /** Up, in front and a little to one side of Pat, who faces -Z. */
+  const above = v(0.4, 2.6, -1.5);
+  for (const facing of ['front', 'back'] as const) {
+    /** Which way Pat's head faces in the scene, and where a hand is, after a command. */
+    const after = async (command: object) => {
+      const { stage, place, setup } = await posing({ facing });
+      const spot = objectId('spot');
+      const markers = [{ id: spot, transform: { ...IDENTITY, position: above } }];
+      await stage.load({ ...setup, markers });
+      const { views } = stage as unknown as {
+        views: Map<string, { jointNodes: Map<string, TransformNode> }>;
+      };
+      stage.schedule([cmd(0, 1, { object: pat, target: spot, ...command } as never)]);
+      stage.seek(micros(2));
+      const head = views.get(pat)!.jointNodes.get('head')!;
+      // The way its file has it face.
+      const ahead = new Vector3(0, 0, facing === 'back' ? -1 : 1);
+      const { x, y, z } = Vector3.TransformNormal(ahead, head.computeWorldMatrix(true)).normalize();
+      return { faces: v(x, y, z), eyes: place('head'), hand: place('rightHand') };
+    };
+
+    it(`doesn't change a look or a reach, which were right all along (${facing})`, async () => {
+      const { faces, eyes } = await after({ kind: 'lookAt' });
+      const way = sub(above, eyes);
+      near(faces, v(way.x / length(way), way.y / length(way), way.z / length(way)), 0.15);
+      const reached = await after({ kind: 'reach', then: 'stay' });
+      expect(reached.hand.y).toBeGreaterThan(reached.eyes.y);
+    });
+
+    it(`points a joint up at something above it (${facing})`, async () => {
+      // As the Story API's `pointAt` has it: about +Z × d, with d the way there in Pat's axes.
+      const { faces } = await after({
+        ...{ kind: 'joint', joint: 'head', target: undefined },
+        ...{ axis: v(-1, 0, 0), turns: 0.1 },
+      });
+      near(faces, v(0, Math.sin(0.2 * Math.PI), -Math.cos(0.2 * Math.PI)), 0.02);
+    });
+  }
+
+  for (const facing of ['front', 'back'] as const)
+    it(`takes an effect on a joint with it (${facing})`, async () => {
+      const { stage, place } = await posing({ facing });
+      const { timeline } = stage as unknown as {
+        timeline: {
+          current(): unknown;
+          effectSource(state: unknown, effect: object, time: number): { at: Vec3 };
+        };
+      };
+      for (const way of ways) {
+        stage.setObject(pat, { joints: { [chest]: axisTurns(way, 0.12) } });
+        const effect = { object: pat, joint: 'leftHand', effect: 'sparkle', size: 1 };
+        near(timeline.effectSource(timeline.current(), effect, 0).at, place('leftHand'), 0.01);
+      }
+    });
+});
 
 describe('drag posing, by a hand or foot (5.9, decision 0073)', () => {
   for (const [name, model] of [
