@@ -1260,6 +1260,32 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
     await moves[1];
   });
 
+  it('is known as it will be when the film was paused during the move', async () => {
+    const { player } = await start();
+    await player.play();
+    // Moved to the start while it plays, then paused before it gets there.
+    const toStart = player.seek(0);
+    player.pause();
+    expect(player.playsFromStart()).toBe(true);
+    await toStart;
+    expect(player.playsFromStart()).toBe(true);
+  });
+
+  it('isn’t one after a jump made while Play waits for the first scene', async () => {
+    // Whenever the jump comes, Play mustn't start between the two moves.
+    for (const turns of [0, 1, 2, 4, 8, 16, 32]) {
+      const { player, said, on, timeline, whole: length } = await start();
+      const toStart = player.seek(0);
+      const playing = player.play();
+      for (let i = 0; i < turns; i++) await Promise.resolve();
+      await Promise.all([toStart, playing, player.seek(timeline.scenes[1]!.start)]);
+      expect(player.state.playing).toBe(true);
+      await on(length + 2000);
+      expect([turns, said]).toEqual([turns, []]);
+      player.dispose();
+    }
+  });
+
   it('isn’t at the film’s end when a scene fails', async () => {
     const { player, said, on, whole: length } = await start(film(true));
     await player.play();

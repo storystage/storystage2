@@ -236,8 +236,8 @@ export class ScreeningPlayer {
   private disposed = false;
   /** The film is where a play of the viewer's own starts, and hasn't been played from there. */
   private atStart = false;
-  /** The move under way, if any: the last one asked for, and whether it's to the film's start. */
-  private moving: { readonly toStart: boolean } | null = null;
+  /** The move under way, if any: the last one asked for. */
+  private moving: { readonly fresh: boolean } | null = null;
   /** This play is the viewer's own (`ScreeningPlayerOptions.own`). */
   private isOwn = false;
   /** Something went wrong in this play, so its end isn't the film's. */
@@ -328,7 +328,7 @@ export class ScreeningPlayer {
   playsFromStart(from?: Micros): boolean {
     // Play waits for a move under way, so it's from where that goes: the first scene may still be
     // starting when Play is pressed.
-    if (from === undefined && this.moving) return this.moving.toStart;
+    if (from === undefined && this.moving) return this.moving.fresh && !this.state.playing;
     const to = this.jumpFor(from);
     return to === null ? this.atStart : to <= 0;
   }
@@ -354,7 +354,8 @@ export class ScreeningPlayer {
       await moved();
       await sounds.ready;
       // A jump made while the lines were: the film plays from there.
-      while (this.busy) await this.busy;
+      // One waiting for another isn't busy yet, so it's asked about too.
+      while (this.busy || this.moving) await this.busy;
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
       this.press = null;
       if (this.atStart) this.isOwn = true;
@@ -415,7 +416,7 @@ export class ScreeningPlayer {
 
   /** `fresh`: a play of the viewer's own starts there, so its chances are new. */
   private async move(to: Micros | PlaceToPlay, fresh: boolean): Promise<void> {
-    const moving = { toStart: fresh && !this.state.playing };
+    const moving = { fresh };
     this.moving = moving;
     try {
       await this.moveTo(to, fresh);
