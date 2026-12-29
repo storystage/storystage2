@@ -60,6 +60,8 @@ export interface PickerPage {
   showSaveFilePicker?(options: object): Promise<PickedFileHandle>;
   showOpenFilePicker?(options: object): Promise<PickedFileHandle[]>;
   showDirectoryPicker?(options: object): Promise<PickedFolderHandle>;
+  /** Android, where a film isn't written as it's made even if there's a folder picker. */
+  readonly android?: boolean;
   /** Downloads `bytes` as `name`. The browser asks where, or puts it in Downloads. */
   download(name: string, bytes: Uint8Array): void;
   /** A file input. `null` if the person closed it. */
@@ -154,6 +156,14 @@ export function pageFallbacks(
   };
 }
 
+/**
+ * Whether the browser is on Android. A tablet's Chrome may ask for the desktop site and say it's
+ * Linux, so Linux with a touch screen counts too: a Linux laptop with one only keeps the shorter
+ * films. A Chromebook says `CrOS`, and isn't counted.
+ */
+export const onAndroid = (userAgent: string, touchPoints: number): boolean =>
+  /\bAndroid\b/.test(userAgent) || (/\bLinux\b/.test(userAgent) && touchPoints > 0);
+
 function windowPage(): PickerPage {
   const found = window as unknown as Record<string, unknown>;
   // Bound to `window`, as the browser requires. Missing outside Chromium.
@@ -165,6 +175,7 @@ function windowPage(): PickerPage {
     showSaveFilePicker: bound('showSaveFilePicker') as PickerPage['showSaveFilePicker'],
     showOpenFilePicker: bound('showOpenFilePicker') as PickerPage['showOpenFilePicker'],
     showDirectoryPicker: bound('showDirectoryPicker') as PickerPage['showDirectoryPicker'],
+    android: onAndroid(navigator.userAgent, navigator.maxTouchPoints),
     ...pageFallbacks(),
   };
 }
@@ -172,10 +183,10 @@ function windowPage(): PickerPage {
 /** `limit` stands in for `FILE_LIMIT` in tests only. */
 export function browserPicker(page: () => PickerPage = windowPage, limit = FILE_LIMIT): FilePicker {
   return {
-    /** Only where there's a folder picker, so the studio can say who has long films. */
+    /** Only on a computer with a folder picker, so the studio can say who has long films. */
     get startFilm() {
-      const pick = page().showDirectoryPicker;
-      if (!pick) return undefined;
+      const { showDirectoryPicker: pick, android } = page();
+      if (!pick || android) return undefined;
       // Nothing is awaited before the dialog: the browser opens it only straight from a press.
       return (name: string) =>
         guarded(async () => {
