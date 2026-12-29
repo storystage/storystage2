@@ -344,6 +344,22 @@ describe('its music, sounds and voices', () => {
     } as unknown as Production;
   };
 
+  it('are read with every scene in the running order, as any may come next', async () => {
+    const h = heard();
+    const read: unknown[] = [];
+    const sounds = (): ScreeningSounds => ({
+      ...h.options.sounds(),
+      prepare: async (scenes) => void read.push([...scenes]),
+    });
+    // Measured without a click, scene 1 goes to scene 3; a click may take it to scene 2.
+    const r = await room(waiting([goTo('s2')], 'interactive', [goTo('s3')]), {
+      ...h.options,
+      sounds,
+    });
+    await r.player.play();
+    expect(read).toEqual([['s1', 's2', 's3']]);
+  });
+
   it('start with the scene on the stage, not the ones after it', async () => {
     const h = heard();
     const r = await room(film(), h.options);

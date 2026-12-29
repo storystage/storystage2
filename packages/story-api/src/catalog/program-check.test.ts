@@ -497,6 +497,32 @@ describe('statements', () => {
     ]);
   });
 
+  it('refuses a question’s choices that nobody could choose between (spec 22, 7.1)', () => {
+    const ask = (choices: Expression): Statement => ({
+      ...{ id: id(), kind: 'local', name: 'x', type: story('Text') },
+      value: {
+        ...{ id: id(), kind: 'functionCall', target: cat(), details: {} },
+        callee: { kind: 'story', name: 'getChoiceFromUser' },
+        args: { message: text('Which door?'), choices },
+      },
+    });
+    const list = (...items: Expression[]): Expression => ({
+      ...{ id: id(), kind: 'arrayOf', of: story('Text') },
+      items,
+    });
+    expect(check([ask(list(text('The left door'), text('The right door')))])).toEqual([]);
+    // One being put in, with none of its choices written yet.
+    expect(check([ask({ id: id(), kind: 'none' })])).toEqual([]);
+    expect(check([ask(list({ id: id(), kind: 'none' }, { id: id(), kind: 'none' }))])).toEqual([]);
+    expect(check([ask(list(text('The left door')))])).toEqual([
+      'A question needs at least two choices. Add another one first.',
+    ]);
+    expect(check([ask(list(text('Left'), text('left')))])).toEqual([
+      'Two of the choices read the same. Capitals don’t count. Change one of them.',
+    ]);
+    expect(check([ask(text('Left'))])).toHaveLength(1);
+  });
+
   it('gives a whole number from whole sums, but a number from dividing', () => {
     const sum = (op: 'add' | 'divide'): Statement => ({
       id: id(),
