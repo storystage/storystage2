@@ -128,7 +128,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 ## 7. On the stage (S3)
 
 - **The curve is our own code,** without Babylon.js, so the test stage and the real one can't differ. It measures its length once, and finds the place for a distance along it. The same distance always gives the same place, so exports match.
-- **The rails are one mesh,** built again only when the track changes. They cast and take shadows. A person walks over them, and never round them.
+- **The rails are one mesh,** built again only when the track changes. They cast and take shadows: those on the ground as far as 25 m from the camera, so that a long railway doesn't make a person's shadow soft, and a raised part as far as anything else (60 m). A person walks over them, and never round them.
 - **Sleepers have clear gaps between them** (the owner's rule, 28 Dec). They're half a gauge apart, and a quarter of that is wood: for Alice's trains, 25 cm of wood, then a gap of 75 cm.
 - **The gaps still show on a bend.** Sleepers come closer together at their inner ends there. Where that would leave a gap of less than twice a sleeper's width, they're set further apart. They're also further apart if a scene would have more than 4,000.
 - **The owner sees a picture of a straight and a bend** before the rails are merged.

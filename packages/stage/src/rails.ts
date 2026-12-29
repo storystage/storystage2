@@ -310,6 +310,20 @@ export function sleeperShares(wanted: readonly number[], most = MOST_SLEEPERS): 
   return wanted.map((n) => (all <= most ? most : Math.max(2, Math.floor((most * n) / all))));
 }
 
+/**
+ * The corners of some rails, as x, y, z after one another, in two lots: those of the parts on posts,
+ * each with the ground under it, where its post stands; and the rest, which lie on the ground.
+ */
+export function offGround(positions: ArrayLike<number>): { tall: number[]; low: number[] } {
+  const [tall, low]: [number[], number[]] = [[], []];
+  for (let i = 0; i + 2 < positions.length; i += 3) {
+    const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+    if (y > OFF_GROUND) tall.push(x, y, z, x, 0, z);
+    else low.push(x, y, z);
+  }
+  return { tall, low };
+}
+
 /** Every track's rails in a scene. A track that hasn't changed since the last time isn't made again. */
 export class SceneRails {
   private made = new Map<string, Rails>();

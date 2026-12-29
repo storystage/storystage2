@@ -6,10 +6,10 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { TrackSetup, Vec3 } from '@storystage/story-api';
-import { SceneRails, type Triangles } from '../rails.ts';
+import { SceneRails, offGround, type Triangles } from '../rails.ts';
 import { farthest } from '../shadow-fit.ts';
 import { plainMaterial } from './materials.ts';
-import type { Still } from './shadows.ts';
+import type { Still, StillReach } from './shadows.ts';
 
 const METAL = { r: 0.5, g: 0.52, b: 0.55 };
 const WOOD = { r: 0.36, g: 0.25, b: 0.17 };
@@ -22,7 +22,7 @@ export class DrawnRails implements Still {
   readonly meshes: readonly [metal: Mesh, wood: Mesh];
   private readonly rails = new SceneRails();
   private drawn: readonly unknown[] = [];
-  private ends: { readonly along: Vec3; readonly points: readonly Vec3[] } | null = null;
+  private ends: { readonly along: Vec3; readonly reach: StillReach } | null = null;
 
   constructor(scene: Scene, tracks: readonly TrackSetup[]) {
     const mesh = (name: string, colour: typeof METAL) => {
@@ -47,16 +47,17 @@ export class DrawnRails implements Still {
   }
 
   /** The corners furthest each way along and across the light: all a shadow map is fitted to. */
-  reach(along: Vec3): readonly Vec3[] {
+  reach(along: Vec3): StillReach {
     const { x, y, z } = along;
     const { ends } = this;
-    if (ends && ends.along.x === x && ends.along.y === y && ends.along.z === z) return ends.points;
-    const points = this.meshes.flatMap((m) => {
-      const positions = m.getVerticesData('position');
-      return positions ? farthest(along, positions) : [];
-    });
-    this.ends = { along: { x, y, z }, points };
-    return points;
+    if (ends && ends.along.x === x && ends.along.y === y && ends.along.z === z) return ends.reach;
+    const parts = this.meshes.map((m) => offGround(m.getVerticesData('position') ?? []));
+    const reach = {
+      tall: parts.flatMap(({ tall }) => farthest(along, tall)),
+      low: parts.flatMap(({ low }) => farthest(along, low)),
+    };
+    this.ends = { along: { x, y, z }, reach };
+    return reach;
   }
 }
 
