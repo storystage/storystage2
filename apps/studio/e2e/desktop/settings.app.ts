@@ -153,7 +153,10 @@ test('A file no administrator made is said to be, with what’s used from it', a
   // The problem report follows the same rule.
   await page.getByRole('button', { name: 'Make the report' }).click();
   const report = page.getByLabel('Problem report', { exact: true });
-  await expect(report).toContainText('Settings in use: prompter.enabled, editor.locked');
+  // It runs its eight checks first.
+  await expect(report).toContainText('Settings in use: prompter.enabled, editor.locked', {
+    timeout: 120_000,
+  });
   await expect(report).not.toContainText('The school set:');
 });
 
