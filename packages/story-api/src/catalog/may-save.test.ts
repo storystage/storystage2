@@ -685,6 +685,24 @@ describe('the games that are still saved', () => {
     expect(saves(judge(one, scene('Scene2', [])), SCORE)).toBe(true);
   });
 
+  it('coins counted with a joystick’s button, as the viewer presses it (27.4)', () => {
+    const button = (name: string, ...body: Statement[]): ListenerDecl => ({
+      ...listener('buttonPress', body),
+      args: { button: { id: id(), kind: 'enum', type: 'JoystickButton', value: name } },
+      details: { buttonWords: text('Jump') },
+    });
+    const steer = { ...listener('steerWithJoystick', []), args: { object: self() } };
+    const door = when(equal(film(GUESS), num(1234)), [goTo('s2')]);
+    const verdict = (coin: ListenerDecl) => {
+      const listeners = [steer, button('button1', door), coin];
+      const one = scene('Scene1', [set(film(GUESS), ask())], { listeners });
+      return saves(judge(one, scene('Scene2', [])), SCORE);
+    };
+    expect(verdict(button('button2', point()))).toBe(true);
+    // The button isn't a way round the rule: a number typed at the start still can't steer the score.
+    expect(verdict(button('button2', when(equal(film(GUESS), num(7)), [point()])))).toBe(false);
+  });
+
   it('coins counted beside a door that asks for its code as it’s clicked', () => {
     const code = local('code', ask());
     const door = click(code, when(equal(ref(code), num(1234)), [goTo('s2')]));
