@@ -254,6 +254,18 @@ class JavaWriter {
           this.operand(e.array);
           this.write('.length');
           break;
+        case 'randomNumber':
+          this.write(e.gives === 'WholeNumber' ? 'randomWholeNumber(' : 'randomNumber(');
+          this.expression(e.from);
+          this.write(', ');
+          this.expression(e.to);
+          this.write(')');
+          break;
+        case 'randomItem':
+          this.write('randomItem(');
+          this.expression(e.list);
+          this.write(')');
+          break;
         default:
           this.write(NEWER);
       }

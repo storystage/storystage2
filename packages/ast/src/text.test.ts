@@ -161,6 +161,17 @@ describe('programText', () => {
     expect(asText(expr('opopop', not))).toBe('not same_word(None, None)');
   });
 
+  it('writes chance with Python’s own names', () => {
+    const number = (gives: string) =>
+      asText(
+        expr('opopop', { kind: 'randomNumber', gives, from: none('fromaa'), to: none('toaaaa') }),
+      );
+    expect(number('WholeNumber')).toBe('random.randint(None, None)');
+    expect(number('Number')).toBe('random.uniform(None, None)');
+    const item = expr('opopop', { kind: 'randomItem', list: none('listaa') });
+    expect(asText(item)).toBe('random.choice(None)');
+  });
+
   it('writes a user type and a list of them', () => {
     const scene = sampleProgram().types[0]!;
     const cat: TypeDecl = {

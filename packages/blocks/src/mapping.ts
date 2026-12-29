@@ -390,6 +390,14 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
         };
       case 'arrayLength':
         return { ...base(e, nodeType(e.kind)), inputs: { ARRAY: { block: expression(e.array) } } };
+      case 'randomNumber':
+        return {
+          ...base(e, nodeType(e.kind)),
+          fields: { OP: e.gives },
+          inputs: { FROM: { block: expression(e.from) }, TO: { block: expression(e.to) } },
+        };
+      case 'randomItem':
+        return { ...base(e, nodeType(e.kind)), inputs: { LIST: { block: expression(e.list) } } };
     }
   }
 }
@@ -633,6 +641,16 @@ export function expressionOf(b: BlockState): Expression {
       return { ...own(b), kind: 'arrayItem', array: slot(b, 'ARRAY'), index: slot(b, 'INDEX') };
     case nodeType('arrayLength'):
       return { ...own(b), kind: 'arrayLength', array: slot(b, 'ARRAY') };
+    case nodeType('randomNumber'):
+      return {
+        ...own(b),
+        kind: 'randomNumber',
+        gives: op(),
+        from: slot(b, 'FROM'),
+        to: slot(b, 'TO'),
+      };
+    case nodeType('randomItem'):
+      return { ...own(b), kind: 'randomItem', list: slot(b, 'LIST') };
   }
   throw new BlocksMismatch(`a ${b.type} block where a value goes`);
 }

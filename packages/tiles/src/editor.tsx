@@ -390,7 +390,7 @@ export class TileEditor implements CodeEditor {
       return false;
     }
     const was = this.focusKey;
-    if (change.focus) this.focusKey = change.focus;
+    if (change.focus) this.focusKey = change.focusAt ?? change.focus;
     this.refocus = true;
     const before = host.program();
     const result = host.apply(change.edits, change.label, this.id);
@@ -734,7 +734,9 @@ export class TileEditor implements CodeEditor {
     anchor.scrollIntoView({ block: 'nearest' });
     const label =
       slot.param !== undefined
-        ? word(`param.${slot.param}`)
+        ? slot.slot === 'items'
+          ? t('slot.itemAt', { n: String(Number(slot.param) + 1) })
+          : word(`param.${slot.param}`)
         : pending.node.kind === 'local'
           ? pending.node.name
           : t(`slot.${slot.slot}`);

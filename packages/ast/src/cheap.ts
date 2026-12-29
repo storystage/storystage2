@@ -90,6 +90,8 @@ function selfContained(node: AstNode, index: Index): boolean {
     case 'join':
     case 'arrayItem':
     case 'arrayLength':
+    case 'randomNumber':
+    case 'randomItem':
     case 'doInOrder':
     case 'doTogether':
     case 'count':
