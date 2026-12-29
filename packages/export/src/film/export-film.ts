@@ -5,24 +5,19 @@
  * captions are saved beside it as WebVTT and SRT.
  *
  * Refused before anything is drawn when a model may not leave the school (3.12), or when the
- * film stops with an error. A film longer than 10 minutes stops at the cap and says so.
+ * film stops with an error. A film longer than 10 minutes, or 15 if it's written to a `file` as
+ * it's made (11.11), stops at the cap and says so.
  * Speak lines are voiced with the studio's sounds (`voices`, spec 08 section 4), and Sound FX and
  * music played from the studio's decoded files (`sounds`, decision 0076): prepared first, then
  * mixed into one track (`mixFilm`), music lowered under speech. Recorded lines and narration come
  * later: they need their times.
  */
 import { mayDistribute, type BackstageItem } from '@storystage/backstage';
-import {
-  FILM_CAP,
-  Playback,
-  measure,
-  type RuntimeWorker,
-  type Timeline,
-} from '@storystage/playback';
+import { Playback, measure, type RuntimeWorker, type Timeline } from '@storystage/playback';
 import { VIEWER_WAIT, type Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
-import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
+import type { AudioCodecChoice, EncoderBackend, FilmTarget, Frame } from '../encoder/backend.ts';
 import { ExportError, exportMp4, probeExport, type AudioPieces } from '../encoder/export-mp4.ts';
 import { stayAwake } from './awake.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
@@ -36,7 +31,7 @@ import {
 import { drawPart, filmPlan, loadOverlayFonts, partAt, type FramePart } from './overlay.ts';
 import { mixFilm, playedSounds, soundsToPrepare, type FilmSounds } from './mix.ts';
 import { TRACK_RATE, voicedLines, type FilmVoices } from './soundtrack.ts';
-import { FILM_FILE_LIMIT, fitsResolution } from './size.ts';
+import { FILM_DISK_LIMIT, FILM_FILE_LIMIT, fitsResolution, longestFilm } from './size.ts';
 import { offeredByline, titleCard } from './titles.ts';
 
 const FPS = 30;
@@ -91,7 +86,8 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly resolution?: Resolution;
   /**
    * The largest file that can be saved, where there's a limit: the export stops as soon as the film
-   * passes it. In 4K it's `FILM_FILE_LIMIT` at most everywhere, as the file is held in memory.
+   * passes it. Held in memory, a 4K film is `FILM_FILE_LIMIT` at most everywhere. Written to a
+   * `file`, any film is `FILM_DISK_LIMIT` at most.
    */
   readonly maxBytes?: number;
   /** Default: an offscreen 2D canvas (`canvasCompositor`). */
@@ -104,12 +100,18 @@ export interface ExportFilmOptions extends CreditOptions {
   readonly sounds?: FilmSounds;
   readonly signal?: AbortSignal;
   readonly onProgress?: (progress: ExportProgress) => void;
-  /** Default 10 minutes. */
+  /**
+   * Writes the film here as it's made, so a long one is never all in memory (11.11). It's
+   * discarded if the export is refused, stops or fails. Once it's made, the caller finishes it,
+   * with its captions.
+   */
+  readonly file?: FilmTarget;
+  /** Default 10 minutes, or 15 with a `file`. */
   readonly limit?: Micros;
 }
 
-export interface FilmExport {
-  readonly mp4: ArrayBuffer;
+/** A film that's been made. */
+export interface FilmMade {
   /**
    * The captions, WebVTT (`.vtt`) and SRT (`.srt`), to save beside the film. With no captions
    * there's nothing to save: `srt` is empty (`hasCaptions`).
@@ -118,8 +120,10 @@ export interface FilmExport {
   readonly srt: string;
   /** For the file names: the title, with what a file name can't have taken out. */
   readonly name: string;
-  /** The film was longer than 10 minutes, so it stops there. */
+  /** The film was longer than the limit, so it stops there. */
   readonly capped: boolean;
+  /** The limit it was held to. */
+  readonly limit?: Micros;
   readonly seconds: number;
   /**
    * The speak lines' sound, for the dialog's note; `null` when the film has none. `silent`
@@ -136,6 +140,11 @@ export interface FilmExport {
      */
     readonly unplayed?: number;
   } | null;
+}
+
+/** A film that's been made and is held in memory, to save. */
+export interface FilmExport extends FilmMade {
+  readonly mp4: ArrayBuffer;
 }
 
 /** The export can't start. Each reason is in plain words. */
@@ -202,7 +211,7 @@ export function fileName(title: string): string {
 export function measureForExport(
   options: Pick<
     ExportFilmOptions,
-    'production' | 'stage' | 'startWorker' | 'seed' | 'shelf' | 'signal' | 'limit'
+    'production' | 'stage' | 'startWorker' | 'seed' | 'shelf' | 'signal' | 'limit' | 'file'
   >,
 ): Promise<Timeline> {
   const worker = options.startWorker();
@@ -213,7 +222,7 @@ export function measureForExport(
     terminate: worker.terminate,
     seed: options.seed,
     viewerWait: VIEWER_WAIT,
-    limit: options.limit ?? FILM_CAP,
+    limit: filmLimit(options),
     ...(options.shelf ? { shelf: options.shelf } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   });
@@ -247,19 +256,31 @@ const cancelled = (e: unknown) =>
   (e instanceof Error && e.name === 'AbortError') ||
   (e instanceof ExportError && e.code === 'cancelled');
 
-/** Whether an exported film has captions, so its caption files are worth saving. */
-export const hasCaptions = (film: Pick<FilmExport, 'srt'>): boolean => film.srt !== '';
+/** Where the film stops: the caller's limit, or what's right for where it's written. */
+const filmLimit = ({ limit, file }: Pick<ExportFilmOptions, 'limit' | 'file'>): Micros =>
+  limit ?? longestFilm({ toDisk: file !== undefined });
 
-export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport> {
+/** Whether an exported film has captions, so its caption files are worth saving. */
+export const hasCaptions = (film: Pick<FilmMade, 'srt'>): boolean => film.srt !== '';
+
+export function exportFilm(
+  options: ExportFilmOptions & { readonly file?: undefined },
+): Promise<FilmExport>;
+export function exportFilm(options: ExportFilmOptions): Promise<FilmMade>;
+export async function exportFilm(options: ExportFilmOptions): Promise<FilmMade> {
   const sleep = stayAwake();
   try {
     return await makeFilm(options);
+  } catch (e) {
+    // Whatever stopped it, even before a frame was drawn.
+    await options.file?.discard().catch(() => undefined);
+    throw e;
   } finally {
     sleep();
   }
 }
 
-async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
+async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExport> {
   const { production, stage, signal } = options;
   const problems = distributionProblems(production, options.find, options.settableModels);
   if (problems.length > 0) throw new FilmRefused(problems);
@@ -281,9 +302,9 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const resolution = options.resolution ?? '720p';
   const size = RESOLUTIONS[resolution];
   const fourK = resolution === '4k';
-  const most = fourK
-    ? Math.min(FILM_FILE_LIMIT, options.maxBytes ?? FILM_FILE_LIMIT)
-    : options.maxBytes;
+  const { file } = options;
+  const largest = file ? FILM_DISK_LIMIT : fourK ? FILM_FILE_LIMIT : Infinity;
+  const most = Math.min(largest, options.maxBytes ?? Infinity);
   const report = (step: ExportStep, fraction: number) => options.onProgress?.({ step, fraction });
 
   const checkLength = (length: Micros) => {
@@ -398,14 +419,24 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
       ...(audio ? { audio } : {}),
       ...(signal ? { signal } : {}),
       ...(fourK ? { steadyBitrate: true } : {}),
-      ...(most === undefined ? {} : { maxBytes: most }),
+      ...(most === Infinity ? {} : { maxBytes: most }),
+      // Discarded by `exportFilm`, once.
+      ...(file
+        ? {
+            file: {
+              write: (at: number, bytes: Uint8Array) => file.write(at, bytes),
+              discard: async () => undefined,
+            },
+          }
+        : {}),
     });
     return {
-      mp4: result.bytes,
+      ...(result.bytes ? { mp4: result.bytes } : {}),
       vtt: webVtt(plan.captions),
       srt: srt(plan.captions),
       name: fileName(production.manifest.title),
       capped: timeline.end.kind === 'cap',
+      limit: filmLimit(options),
       seconds,
       sound,
     };

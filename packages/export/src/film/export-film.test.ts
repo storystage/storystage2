@@ -19,7 +19,13 @@ import { FakeStage } from '@storystage/stage/testing';
 import { measure } from '@storystage/playback';
 import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
-import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
+import type {
+  AudioChunk,
+  EncoderBackend,
+  FilmTarget,
+  Frame,
+  SessionConfig,
+} from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
 import {
   FilmRefused,
@@ -33,7 +39,7 @@ import {
 } from './export-film.ts';
 import { usedModels } from './credits.ts';
 import type { FramePart } from './overlay.ts';
-import { FILM_FILE_LIMIT, LONGEST_4K } from './size.ts';
+import { FILM_FILE_LIMIT, LONGEST_4K, longestFilm } from './size.ts';
 import type { FilmSounds } from './mix.ts';
 import type { FilmVoices, VoicedLine } from './soundtrack.ts';
 
@@ -389,6 +395,52 @@ describe('exportFilm', () => {
     expect(seen.at(-1)!.fraction).toBe(1);
   });
 
+  describe('written to the disk as it’s made (11.11)', () => {
+    const place = () => {
+      const calls: string[] = [];
+      const file: FilmTarget = {
+        write: async () => void calls.push('write'),
+        discard: async () => void calls.push('discard'),
+      };
+      return { file, calls };
+    };
+
+    it('gives the film’s file to the encoder, and leaves it for the caller to finish', async () => {
+      await settle();
+      const { file, calls } = place();
+      const { options, encoder } = setup({ file });
+      const film = await exportFilm(options);
+      await encoder.log.config!.write!(0, new Uint8Array(4));
+      expect(calls).toEqual(['write']);
+      expect(film.srt).not.toBe('');
+    });
+
+    it('may be 15 minutes long, not 10', () => {
+      expect(longestFilm({ toDisk: true })).toBe(micros(900));
+      expect(longestFilm({ toDisk: false })).toBe(micros(600));
+      // On a Chromebook, only at 720p for now (the owner, 26 Dec).
+      const chromebook = { toDisk: true, chromebook: true };
+      expect(longestFilm(chromebook, '720p')).toBe(micros(900));
+      expect(longestFilm(chromebook, '1080p')).toBe(micros(600));
+      expect(longestFilm({ toDisk: true }, '1080p')).toBe(micros(900));
+    });
+
+    it('discards the file once, whatever stops it', async () => {
+      await settle();
+      const abort = new AbortController();
+      const stops: Partial<ExportFilmOptions>[] = [
+        // Refused before anything is drawn.
+        { resolution: '4k', limit: micros(200), production: neverEnding() },
+        { signal: abort.signal, onProgress: () => abort.abort() },
+      ];
+      for (const over of stops) {
+        const { file, calls } = place();
+        await expect(exportFilm(setup({ ...over, file }).options)).rejects.toThrow();
+        expect(calls).toEqual(['discard']);
+      }
+    });
+  });
+
   it('stops at the length cap and says so', async () => {
     await settle();
     const { options } = setup({ limit: micros(1) });
@@ -471,6 +523,27 @@ function speaking(): Production {
         { ...type1!, methods: [{ ...method!, body: [...method!.body, speak] }, ...methods] },
         ...types,
       ],
+    },
+  };
+}
+
+/** The same, but the penguin says it over and over, for as long as the film lasts. */
+function neverEnding(): Production {
+  const p = speaking();
+  const [type1, ...types] = p.program.types;
+  const [method, ...methods] = type1!.methods;
+  const over: Statement = {
+    id: nodeId('foreverw'),
+    kind: 'while',
+    condition: { id: nodeId('foreverc'), kind: 'boolean', value: true },
+    body: [method!.body.at(-1)!],
+  };
+  const body = [...method!.body.slice(0, -1), over];
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: [{ ...type1!, methods: [{ ...method!, body }, ...methods] }, ...types],
     },
   };
 }

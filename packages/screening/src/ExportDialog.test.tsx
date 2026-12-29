@@ -1,5 +1,6 @@
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import { estimateBytes } from '@storystage/export';
 import { micros } from '@storystage/story-api';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -212,6 +213,69 @@ describe('ExportDialog', () => {
     });
     expect(screen.getByText(/Scene 2 would still be playing after 10 minutes/)).toBeTruthy();
     expect(screen.queryByText(/scenes after it/)).toBeNull();
+  });
+
+  describe('a film of over 10 minutes (11.11)', () => {
+    /** Three scenes, of 6, 5 and 1 minutes. */
+    const long = (): Timeline => {
+      const [one, two] = timeline().scenes;
+      const at = (minutes: number) => micros(minutes * 60);
+      return {
+        ...timeline(),
+        scenes: [
+          { ...one!, start: at(0), length: at(6), own: at(6) },
+          { ...two!, start: at(6), length: at(5), own: at(5) },
+          { ...two!, scene: sceneId('s3'), start: at(11), length: at(1), own: at(1) },
+        ],
+        length: at(12),
+      };
+    };
+    const stops = /Scene 2 would still be playing after 10 minutes.*The scenes after it won’t be/;
+    const notes = () => document.querySelector('.sr-export')!.textContent!;
+
+    it('says where it stops, and where to make a longer one, on a device that holds it in memory', () => {
+      setup({ timeline: long() });
+      expect(notes()).toMatch(stops);
+      expect(notes()).toContain(
+        'To export up to 15 minutes, use the Windows app, or Chrome or Edge on a computer.',
+      );
+      // Nothing in it goes on for ever.
+      expect(notes()).not.toContain('loop');
+      // The size is of what will be made.
+      const made = estimateBytes(604, '720p') / 1_000_000;
+      expect(notes()).toContain(`The file will be about ${Math.round(made)} MB.`);
+      expect(screen.getByRole('button', { name: 'Export film' })).toHaveProperty('disabled', false);
+    });
+
+    it('says nothing where it’s written to the disk as it’s made', () => {
+      setup({ timeline: long(), device: { toDisk: true } });
+      expect(notes()).not.toMatch(/minutes/);
+    });
+
+    it('sends a Chromebook to 720p, for now', async () => {
+      setup({ timeline: long(), device: { toDisk: true, chromebook: true } });
+      expect(notes()).not.toMatch(/minutes/);
+      await userEvent.click(screen.getByRole('radio', { name: '1080p' }));
+      expect(notes()).toMatch(stops);
+      expect(notes()).toContain('To export up to 15 minutes, choose 720p.');
+    });
+
+    it('stops one that never ends at 15 minutes, with nowhere longer to go', () => {
+      const film: Timeline = { ...long(), length: micros(900), end: { kind: 'cap' } };
+      setup({ timeline: film, device: { toDisk: true } });
+      expect(notes()).toContain('Scene 3 would still be playing after 15 minutes');
+      expect(notes()).toContain('look for a loop that never ends');
+      expect(notes()).not.toContain('To export up to');
+      cleanup();
+      // Nor on a device that stops at 10: somewhere else, it would only stop at 15.
+      setup({ timeline: film });
+      expect(notes()).toContain('Scene 2 would still be playing after 10 minutes');
+      expect(notes()).toContain('look for a loop that never ends');
+      expect(notes()).not.toContain('To export up to');
+      cleanup();
+      setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
+      expect(notes()).toContain('The film is longer than 15 minutes, so it stops there.');
+    });
   });
 
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {

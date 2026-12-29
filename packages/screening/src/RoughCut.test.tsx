@@ -348,9 +348,9 @@ describe('RoughCut', () => {
     ).toBeTruthy();
   });
 
-  it('says when the film is cut at 10 minutes', () => {
+  it('says when the film is cut at 15 minutes', () => {
     setup({ timeline: timeline({ end: { kind: 'cap' } }) });
-    expect(screen.getByText(/longer than 10 minutes/)).toBeTruthy();
+    expect(screen.getByText(/longer than 15 minutes/)).toBeTruthy();
   });
 });
 

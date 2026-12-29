@@ -16,7 +16,7 @@ import {
   voicedLines,
   type FilmVoices,
 } from '@storystage/export';
-import type { RuntimeWorker, Timeline } from '@storystage/playback';
+import { FILM_CAP, type RuntimeWorker, type Timeline } from '@storystage/playback';
 import type { Production } from '@storystage/production';
 import type { MandatoryCredits } from '@storystage/screening';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -73,6 +73,8 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
           seed,
           shelf: models.shelf,
           signal: stop.signal,
+          // As long as the rough cut, whatever this device can export.
+          limit: FILM_CAP,
         });
         if (!stop.signal.aborted) setMeasured({ of: timeline, is });
       } finally {

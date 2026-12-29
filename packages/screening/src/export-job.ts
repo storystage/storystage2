@@ -46,6 +46,8 @@ export type ExportJobState =
       readonly kind: 'done';
       readonly name: string;
       readonly capped: boolean;
+      /** The limit it was held to (`FilmMade.limit`), for a film that stopped there. */
+      readonly limit?: FilmExport['limit'];
       /** The speak lines' sound, for the dialog's note (`FilmExport.sound`); always set here. */
       readonly sound?: FilmExport['sound'];
       /** Whether it has captions, saved beside it; always set here. */
@@ -157,7 +159,14 @@ export class ExportJob {
       await this.options.save(film);
       this.stopping = null;
       this.made = null;
-      this.set({ kind: 'done', name: film.name, capped: film.capped, sound: film.sound, captions });
+      this.set({
+        kind: 'done',
+        name: film.name,
+        capped: film.capped,
+        ...(film.limit === undefined ? {} : { limit: film.limit }),
+        sound: film.sound,
+        captions,
+      });
     } catch (e) {
       // The film is kept either way, so Save it tries the same film again.
       if (backedOut(e)) this.set({ kind: 'unsaved', name: film.name, captions });
