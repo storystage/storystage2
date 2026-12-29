@@ -201,6 +201,8 @@ A film can ask for a number as well as for words, so an age or a phone number co
 
 **The fingerprint** is made from the whole program as it's played, words and their order included, never from a date or a version. It's checked before anything else is read. It also holds a number for the way places are counted: `WORDS_ORDER`, exported beside `whatMayBeSaved`, which goes up with any change that could put them in another order. Otherwise, if an update to StoryStage collected the words in another order, the same film would give the same fingerprint and its places would mean other words.
 
+The program's `schemaVersion` is left out of it. Opening an older film raises that number even when nothing else about the film changes, so with it in, such an update would clear every saved place. **A migration that alters a program does clear the saved places** of the films it alters, as they're played differently. Whoever adds one says so in its pull request (S1, 29 Dec 2026).
+
 **What this doesn't hide:** what the film did because of an answer. "If the answer = 'Sam', set who to 'Sam'" saves which way the story went, and that can show what was typed. So can a quiz's score. S8 accepts that.
 
 **Nor the scene reached, which is always saved and which this check doesn't judge** (S1, S6 and S8, 28 Dec). "If age is less than 10, go to scene 3, otherwise go to scene 4" saves which way somebody went. That's a choice, not something missed: the maker writes each way out by hand, with a scene for each, and "Carry on" couldn't work without it.
