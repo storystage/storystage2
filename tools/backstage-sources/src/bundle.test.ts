@@ -51,6 +51,8 @@ afterEach(async () => {
 
 /** A fetched folder and its lock, as `pnpm backstage:fetch` leaves them. */
 async function bundle(): Promise<BackstageLock> {
+  // A test may make more than one.
+  if (dir) await rm(dir, { recursive: true, force: true });
   dir = await mkdtemp(join(tmpdir(), 'backstage-bundle-'));
   const text = `${JSON.stringify(manifest, null, 2)}\n`;
   const catalogue = catalogueText(manifest as never);
