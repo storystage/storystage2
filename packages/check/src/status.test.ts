@@ -1,4 +1,11 @@
-import { markAll, nodeId, SCHEMA_VERSION, type ListenerDecl } from '@storystage/ast';
+import {
+  markAll,
+  nodeId,
+  SCHEMA_VERSION,
+  type Expression,
+  type ListenerDecl,
+  type NodeId,
+} from '@storystage/ast';
 import {
   exampleProduction,
   openProduction,
@@ -9,7 +16,14 @@ import {
   type Production,
 } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
-import { basisBefore, basisFor, checkState, frameStatus, keepFlag } from './status.ts';
+import {
+  basisBefore,
+  basisFor,
+  checkState,
+  frameStatus,
+  keepFlag,
+  usesFilmVariables,
+} from './status.ts';
 
 const flag = (id: string) => ({
   id,
@@ -191,5 +205,98 @@ describe('frame status', () => {
     const p = checked([flag('a')]);
     const again = checked([passed('b')]);
     expect(basisFor(p, p.frames[0]!)).toBe(basisFor(again, again.frames[0]!));
+  });
+});
+
+describe('a scene that uses the film’s variables (spec 22, section 2)', () => {
+  const COINS = nodeId('coinsv');
+  const coins: Expression = { id: nodeId('coinsr'), kind: 'filmRef', field: COINS };
+  /** The example with a film variable that the third scene reads. */
+  function film(): Production {
+    const p = exampleProduction();
+    const third = p.scenes[2]!.method;
+    const zero = (id: NodeId): Expression => ({ id, kind: 'wholeNumber', value: 0 });
+    const note = {
+      id: nodeId('setcns'),
+      kind: 'assign',
+      target: coins,
+      value: zero(nodeId('zeroaa')),
+    } as const;
+    return {
+      ...p,
+      program: {
+        ...p.program,
+        types: p.program.types.map((t) => ({
+          ...t,
+          methods: t.methods.map((m) => (m.id === third ? { ...m, body: [note, ...m.body] } : m)),
+        })),
+        variables: [
+          {
+            id: COINS,
+            kind: 'field',
+            name: 'coins',
+            type: { kind: 'story', name: 'WholeNumber' },
+            initial: zero(nodeId('zerobb')),
+          },
+        ],
+      },
+    };
+  }
+  /** Which scenes' frames have another basis in `b` than in `a`. */
+  const changed = (a: Production, b: Production) => [
+    ...new Set(
+      a.frames.flatMap((f, i) => (basisFor(a, f) === basisFor(b, b.frames[i]!) ? [] : [f.scene])),
+    ),
+  ];
+  const moved = (p: Production): Production => ({
+    ...p,
+    scenes: p.scenes.map((s, i) =>
+      i === 0 ? { ...s, setup: { ...s.setup, objects: s.setup.objects.slice(1) } } : s,
+    ),
+  });
+
+  it('goes stale when a scene before it changes, and no other scene does', () => {
+    expect(changed(film(), moved(film()))).toEqual(['s1', 's3']);
+    expect(changed(exampleProduction(), moved(exampleProduction()))).toEqual(['s1']);
+  });
+
+  it('goes stale with the running order, and with the planned lengths where a scene can wait', () => {
+    const p = film();
+    const order = [...p.manifest.runningOrder].reverse();
+    expect(changed(p, { ...p, manifest: { ...p.manifest, runningOrder: order } })).toEqual(['s3']);
+    const longer = (q: Production): Production => ({
+      ...q,
+      frames: q.frames.map((f) => (f.scene === 's1' ? { ...f, lengthSeconds: 60 } : f)),
+    });
+    expect(changed(p, longer(p))).not.toContain('s3');
+    const game = withFilmKind(p, 'interactive');
+    expect(changed(game, longer(game))).toContain('s3');
+  });
+
+  it('counts a class of the learner’s that uses one, as any scene can have it', () => {
+    const p = exampleProduction();
+    const { program } = film();
+    const cls = {
+      ...program.types[0]!,
+      id: nodeId('clsabc'),
+      name: 'Cat',
+      methods: [],
+      fields: [],
+    };
+    const uses: ListenerDecl = {
+      id: nodeId('lisabc'),
+      kind: 'listener',
+      event: 'timer',
+      args: { seconds: coins },
+      details: {},
+      params: [],
+      body: [],
+    };
+    const types = [...p.program.types, { ...cls, listeners: [uses] }];
+    const q = { ...p, program: { ...program, types } };
+    expect(usesFilmVariables(q, p.scenes[0]!.id)).toBe(true);
+    expect(usesFilmVariables(film(), p.scenes[0]!.id)).toBe(false);
+    expect(usesFilmVariables(film(), p.scenes[2]!.id)).toBe(true);
+    expect(usesFilmVariables(p, p.scenes[2]!.id)).toBe(false);
   });
 });

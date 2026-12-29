@@ -142,6 +142,7 @@ export class ProductionPlayer {
   private lastCommandEnds: Micros = 0;
   private pending: Pending | null = null;
   private own: Micros | null = null;
+  private lastEnded: Micros = 0;
   /**
    * A waiting scene in a run with no viewer, once its own blocks have finished (rule 11). `limit`
    * is its length, set once, so a timer can't move it on. `underWay` is when the last command
@@ -171,6 +172,15 @@ export class ProductionPlayer {
    */
   ownEnd(): Micros | null {
     return this.own;
+  }
+
+  /**
+   * When the last scene to end did, on its own clock, to the exact time: its code counts up to then,
+   * whichever picture noticed, and through any fade after it (the film's variables, spec 18
+   * section 3.1).
+   */
+  endedAt(): Micros {
+    return this.lastEnded;
   }
 
   /** Loads the first scene. */
@@ -278,6 +288,7 @@ export class ProductionPlayer {
     const stopped = this.waitingOut?.stopped ?? false;
     this.pending = null;
     this.waitingOut = null;
+    this.lastEnded = at;
     // A scene that ended on its own may still have listeners running; one a block ended has stopped.
     const stop: PlayerAction[] = ending.kind === 'finished' && !stopped ? [{ kind: 'stop' }] : [];
     return [...stop, ...this.after(at, ending)];

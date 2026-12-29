@@ -9,6 +9,7 @@ import type {
   AstNode,
   Declaration,
   Expression,
+  FieldDecl,
   Program,
   Statement,
   TypeDecl,
@@ -66,7 +67,7 @@ export interface SetArgument extends Labelled {
 }
 export interface Declare extends Labelled {
   readonly kind: 'declare';
-  /** `null` for a type, which the program holds. */
+  /** `null` for a type or one of the film's own variables, which the program holds. */
   readonly parent: NodeId | null;
   readonly index: number;
   readonly node: Declaration;
@@ -225,6 +226,17 @@ const removed = <T>(list: readonly T[], at: number): T[] => [
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
+/** The lists the program holds itself. */
+type OwnSlot = 'types' | 'variables';
+const ownList = (program: Program, slot: string): readonly (TypeDecl | FieldDecl)[] =>
+  program[slot as OwnSlot] ?? [];
+
+/** The program with one of its own lists replaced. One with no film variables has no list of them. */
+function withOwnList(program: Program, slot: string, list: readonly AstNode[]): Program {
+  if (slot === 'variables' && list.length === 0) return without(program, 'variables');
+  return { ...program, [slot]: list };
+}
+
 /** The program with the node at `id` replaced, copying only the path down to it. */
 function update(
   program: Program,
@@ -235,9 +247,9 @@ function update(
   const at = index.get(id)!;
   const next = change(at.node);
   if (at.parent === null) {
-    const types = [...program.types];
-    types[at.key as number] = next as TypeDecl;
-    return { ...program, types };
+    const list: AstNode[] = [...ownList(program, at.slot)];
+    list[at.key as number] = next;
+    return withOwnList(program, at.slot, list);
   }
   return update(program, index, at.parent, (parent) => withChild(parent, at.slot, at.key, next));
 }
@@ -299,7 +311,8 @@ function placeInList(
 }
 
 function takeOut(program: Program, index: Index, at: Location): Program {
-  if (at.parent === null) return { ...program, types: removed(program.types, at.key as number) };
+  if (at.parent === null)
+    return withOwnList(program, at.slot, removed(ownList(program, at.slot), at.key as number));
   return update(program, index, at.parent, (p) => ({
     ...p,
     [at.slot]: removed(listAt(p, at.slot), at.key as number),
@@ -410,16 +423,16 @@ function setArgument(program: Program, index: Index, edit: SetArgument) {
   };
 }
 
-/** Which kinds of parent hold each kind of declaration, and in which list. */
-const DECLARATION_HOMES: ReadonlyMap<
+/** The list each kind of declaration goes in, by the kind of its parent: `film` is the program. */
+const DECLARATION_HOMES: ReadonlyMap<string, Readonly<Record<string, string>>> = new Map<
   string,
-  { parents: readonly (string | null)[]; slot: string }
-> = new Map([
-  ['type', { parents: [null], slot: 'types' }],
-  ['field', { parents: ['type'], slot: 'fields' }],
-  ['method', { parents: ['type'], slot: 'methods' }],
-  ['listener', { parents: ['type'], slot: 'listeners' }],
-  ['parameter', { parents: ['method', 'listener'], slot: 'params' }],
+  Readonly<Record<string, string>>
+>([
+  ['type', { film: 'types' }],
+  ['field', { type: 'fields', film: 'variables' }],
+  ['method', { type: 'methods' }],
+  ['listener', { type: 'listeners' }],
+  ['parameter', { method: 'params', listener: 'params' }],
 ]);
 
 function declare(program: Program, index: Index, edit: Declare) {
@@ -429,20 +442,18 @@ function declare(program: Program, index: Index, edit: Declare) {
       : undefined;
   if (!home) throw new EditRefused('not_here');
   const parent = edit.parent === null ? null : found(index, edit.parent);
-  if (!home.parents.includes(parent?.node.kind ?? null)) throw new EditRefused('not_here');
-  const list = parent ? listAt(parent.node, home.slot) : program.types;
+  const slot = home[parent?.node.kind ?? 'film'];
+  if (slot === undefined) throw new EditRefused('not_here');
+  const list = parent ? listAt(parent.node, slot) : ownList(program, slot);
   if (!isIndex(edit.index, list.length)) throw new EditRefused('not_here');
   const inverse = { kind: 'remove', label: edit.label, node: edit.node.id } as EditOperation;
   if (edit.parent === null)
     return {
-      program: {
-        ...program,
-        types: inserted(program.types, edit.index, edit.node as TypeDecl),
-      },
+      program: withOwnList(program, slot, inserted(list, edit.index, edit.node)),
       inverse,
     };
   return {
-    program: placeInList(program, index, edit.parent, home.slot, edit.index, edit.node),
+    program: placeInList(program, index, edit.parent, slot, edit.index, edit.node),
     inverse,
   };
 }
@@ -714,7 +725,8 @@ function spoken(expression: Expression | undefined, index: Index): string {
   switch (expression?.kind) {
     case 'this':
       return 'the scene';
-    case 'fieldRef': {
+    case 'fieldRef':
+    case 'filmRef': {
       const field = index.get(expression.field)?.node;
       return (field && nameOf(field)) ?? 'it';
     }

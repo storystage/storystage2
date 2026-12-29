@@ -121,6 +121,7 @@ export function namesOf(program: Program): Map<string, string> {
       }
     }
   };
+  for (const v of program.variables ?? []) names.set(v.id, v.name);
   for (const t of program.types) {
     names.set(t.id, t.name);
     for (const f of t.fields) names.set(f.id, f.name);
@@ -354,6 +355,8 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
           ...base(e, nodeType(e.kind), { field: e.field, label: names.get(e.field) ?? '' }),
           inputs: { TARGET: { block: expression(e.target) } },
         };
+      case 'filmRef':
+        return base(e, nodeType(e.kind), { variable: e.field, label: names.get(e.field) ?? '' });
       case 'variableRef':
         return base(e, nodeType(e.kind), {
           variable: e.variable,
@@ -605,6 +608,8 @@ export function expressionOf(b: BlockState): Expression {
       return { ...own(b), kind: 'this' };
     case nodeType('fieldRef'):
       return { ...own(b), kind: 'fieldRef', target: slot(b, 'TARGET'), field: x.field as NodeId };
+    case nodeType('filmRef'):
+      return { ...own(b), kind: 'filmRef', field: x.variable as NodeId };
     case nodeType('variableRef'):
       return { ...own(b), kind: 'variableRef', variable: x.variable as NodeId };
     case nodeType('arithmetic'):
