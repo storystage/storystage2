@@ -16,7 +16,7 @@ import { ENTRIES, micros } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { AT_ONCE, endlessLoops, loopGaps } from './loops.ts';
-import { SHORT_WAIT, shortWait } from './short-wait.ts';
+import { loopsToMend, SHORT_WAIT, shortWait } from './short-wait.ts';
 
 // Spec 19, 5.5: the report's loops are the ones the runtime itself stops the film at.
 
@@ -296,7 +296,9 @@ describe('a short wait (9.8)', () => {
   it('is for that loop only, and only while it would stop the film', () => {
     const [one, two] = [loop(bool(true)), loop(bool(true))];
     const made = program([one, two]);
+    expect([...loopsToMend(made)]).toEqual([one.id, two.id]);
     const after = applyEdits(made, [shortWait(made, one.id, LABEL)!]);
+    expect([...loopsToMend(after)]).toEqual([two.id]);
     expect(endlessLoops(after).map((f) => f.loop.id)).toEqual([two.id]);
     // Pressed again, or the learner has put something in it or taken it out.
     expect(shortWait(after, one.id, LABEL)).toBeNull();

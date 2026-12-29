@@ -263,6 +263,13 @@
       "fromAlice": [
         "SSlitherer"
       ]
+    },
+    {
+      "name": "Track",
+      "extends": null,
+      "abstract": false,
+      "words": "track",
+      "fromAlice": []
     }
   ],
   "types": {
@@ -1128,6 +1135,20 @@
       ]
     },
     {
+      "name": "TrackDirection",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "forwards",
+          "words": "forwards"
+        },
+        {
+          "name": "backwards",
+          "words": "backwards"
+        }
+      ]
+    },
+    {
       "name": "ParticleEffect",
       "origin": "storystage",
       "values": [
@@ -1419,6 +1440,34 @@
       "defaultMeans": "the sound’s end",
       "range": "positive",
       "words": "play to"
+    },
+    {
+      "name": "speed",
+      "type": "Number",
+      "default": null,
+      "defaultMeans": "its own walk, or 2 metres a second for anything that has none",
+      "range": "positive",
+      "notWith": "duration",
+      "words": "how fast"
+    },
+    {
+      "name": "trackDirection",
+      "type": "TrackDirection",
+      "default": "forwards",
+      "words": "which way"
+    },
+    {
+      "name": "laps",
+      "type": "Number",
+      "default": 1,
+      "range": "positive",
+      "words": "how many times round"
+    },
+    {
+      "name": "faceAlong",
+      "type": "Boolean",
+      "default": true,
+      "words": "face along the track"
     },
     {
       "name": "setOfVisuals",
@@ -2315,6 +2364,36 @@
       ],
       "crosswalk": {
         "unreal": "Attach Actor To Actor"
+      }
+    },
+    {
+      "class": "MovableTurnable",
+      "name": "goAlong",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "track",
+          "type": "Track",
+          "words": "track"
+        }
+      ],
+      "details": [
+        "speed",
+        "duration",
+        "trackDirection",
+        "laps",
+        "faceAlong",
+        "animationStyle"
+      ],
+      "leftOut": {
+        "duration": "worked out from the speed",
+        "animationStyle": "the same speed from start to finish"
+      },
+      "words": "go along {track}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spline component, and Set Actor Transform at a distance along it"
       }
     },
     {

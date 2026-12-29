@@ -316,7 +316,7 @@ After all three: "Your films are fine. A teacher or the IT team can put this rig
 
 Talk to type has no line today where it's off: its card in Settings and the mics just aren't there. The card above names it.
 
-A slip in a name outside `prompter.` stays ignored (3.5). This card is what makes that safe enough.
+A slip in a name outside `prompter.` or `progress.` stays ignored (3.5). This card is what makes that safe enough.
 
 ## 4. Updates and channels
 

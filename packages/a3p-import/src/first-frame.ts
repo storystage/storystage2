@@ -9,9 +9,9 @@
 import type { BackstageItem } from '@storystage/backstage';
 import {
   frameId,
+  sketchesInRows,
   type Frame,
   type PackedModel,
-  type PlacedSketch,
   type Production,
   type SceneId,
 } from '@storystage/production';
@@ -29,15 +29,6 @@ export const firstFrame = (scene: SceneId): Frame => ({
   links: [],
 });
 
-/** The most sketches a frame holds (`07-ux.md` section 6.9). */
-const MOST = 30;
-/** A sketch's height at size 1, as a share of the frame's (`07-ux.md` section 6.5). */
-const STANDARD_HEIGHT = 0.3;
-/** The biggest a sketch can be drawn, against its standard size. */
-const BIGGEST = 3;
-const FRAME_ASPECT = 16 / 9;
-/** How much of its own space each one fills, so there's white between them. */
-const FILL = 0.8;
 /** Part of Backstage's set this many times wider than it's tall has little to see from the front… */
 const FLAT = 6;
 /** …and this many times wider, it's ground laid flat: only a line. */
@@ -84,7 +75,7 @@ export async function drawFirstFrame(
   const drawn = found.flat().sort((a, b) => a.at - b.at);
   const [first, ...rest] = production.frames;
   if (!first || drawn.length === 0) return production;
-  return { ...production, frames: [{ ...first, sketches: inRows(drawn) }, ...rest] };
+  return { ...production, frames: [{ ...first, sketches: sketchesInRows(drawn) }, ...rest] };
 }
 
 /** How one of the world's own models is drawn, or null if its front sketch isn't in the film. */
@@ -96,31 +87,6 @@ function ownDrawing(
   const svg = front && files.get(`models/${folder}/${front.file}`);
   return svg ? { section: item.section, aspect: aspectOf(svg) } : null;
 }
-
-function inRows(drawn: readonly { readonly id: BackstageId; readonly aspect: number }[]) {
-  const shown = drawn.slice(0, MOST);
-  const columns = Math.ceil(Math.sqrt(shown.length));
-  const rows = Math.ceil(shown.length / columns);
-  return shown.map(({ id, aspect }, i): PlacedSketch => {
-    const row = Math.floor(i / columns);
-    // The last row may have fewer, and is still in the middle.
-    const across = row === rows - 1 ? shown.length - row * columns : columns;
-    const height = Math.min(FILL / rows, (FILL / columns / aspect) * FRAME_ASPECT);
-    return {
-      id: `k${i + 1}`,
-      item: id,
-      facing: 'front',
-      pose: null,
-      x: round(((i % columns) + 0.5) / across),
-      y: round((row + 0.5) / rows),
-      scale: round(Math.min(BIGGEST, height / STANDARD_HEIGHT)),
-      flipped: false,
-      layer: i,
-    };
-  });
-}
-
-const round = (n: number) => Math.round(n * 10000) / 10000;
 
 /** A sketch's width over its height, from the file our own renderer wrote. */
 function aspectOf(svg: Uint8Array): number {
