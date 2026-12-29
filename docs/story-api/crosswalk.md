@@ -151,6 +151,8 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `arrowKeyPress` | `SScene.addArrowKeyPressListener` | — | Input actions |
 | `numberKeyPress` | `SScene.addNumberKeyPressListener` | — | Input actions |
 | `moveWithArrowKeys` | `SScene.addObjectMoverFor` | — | Input actions with Add Movement Input |
+| `steerWithJoystick` | — | — | Input actions with Add Movement Input |
+| `buttonPress` | — | — | Input actions |
 | `letViewerMove` | `SScene.addDefaultModelManipulation` | — | Input actions with a Physics Handle |
 | `droppedOn` | — | — | Actor overlap and hit events |
 | `timer` | `SScene.addTimeListener` | — | Set Timer by Event |

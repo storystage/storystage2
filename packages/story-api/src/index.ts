@@ -11,6 +11,13 @@
 export * from './vocabulary.ts';
 export { sameWords } from './same-words.ts';
 export { CHOICES, choicesProblem, choicesToShow, type ChoicesProblem } from './choices.ts';
+export {
+  BUTTON_WORDS_LIMIT,
+  buttonWordsFit,
+  buttonWordsShown,
+  wordsOnButton,
+  wordsOnButtons,
+} from './button-words.ts';
 export * from './stage-commands.ts';
 export * from './catalog/index.ts';
 export * from './procedures/index.ts';
