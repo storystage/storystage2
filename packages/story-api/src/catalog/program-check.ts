@@ -36,7 +36,9 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
+import { buttonWordsFit } from '../button-words.ts';
 import { clashOf } from './details.ts';
+import { isViewerQuestion } from './interactive.ts';
 import { canAct, takesMarker } from './markers.ts';
 import { shownProblem } from './shown.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';
@@ -266,12 +268,37 @@ function findProblems(
     );
     for (const values of [node.args, node.details])
       markersIn(node.id, node.event, values, self, () => false);
+    // An event's own values are read once, as the scene is set up. A question there would be asked
+    // before the film's first moment, and in a linear film a timer's "every 0 seconds" stops it.
+    for (const value of [...Object.values(node.args), ...Object.values(node.details)])
+      walk(value, (inside) => {
+        if (
+          inside.kind === 'functionCall' &&
+          inside.callee.kind === 'story' &&
+          isViewerQuestion(inside.callee.name)
+        )
+          add(inside.id, 'questionInEvent', `${node.event} can’t ask ${inside.callee.name}.`);
+      });
     // Each key event takes only its own keys: an arrow listener can't be for A (spec 02, 6a).
     const keys = Object.hasOwn(node.details, 'keys') ? node.details['keys'] : undefined;
     if (event.keys && keys?.kind === 'arrayOf')
       for (const item of keys.items)
         if (item.kind === 'enum' && !event.keys.includes(item.value))
           add(item.id, 'notThisEventsKey', `${node.event} isn’t for ${item.value}.`, 'keys');
+    // Which button, and the words on it, are fixed before the scene runs, as its strip is drawn
+    // first (spec 22, section 5.2). A value of the wrong kind has been said already.
+    const isA = (value: Expression, type: string) => named({ value }, self)['value'] === type;
+    const button = node.event === 'buttonPress' ? node.args['button'] : undefined;
+    if (button && button.kind !== 'enum' && isA(button, 'JoystickButton'))
+      add(button.id, 'wrongHere', 'Which button is chosen in the event.', 'button', '');
+    const says = Object.hasOwn(node.details, 'buttonWords')
+      ? node.details['buttonWords']
+      : undefined;
+    if (says?.kind === 'text') {
+      if (!buttonWordsFit(says.value))
+        add(says.id, 'longButton', 'The words on a button are too long.', 'buttonWords', '');
+    } else if (says && isA(says, 'Text'))
+      add(says.id, 'writtenWords', 'The words on a button are written ones.', 'buttonWords', '');
     // No keys or objects chosen: the listener never runs (the owner, 24 Nov 2026).
     for (const [name, value] of Object.entries(node.details)) {
       const code = NOTHING_CHOSEN[name];

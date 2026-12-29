@@ -14,7 +14,7 @@ import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/sta
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Segmented } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
@@ -567,6 +567,13 @@ export default function SceneView(props: SceneViewProps) {
           </div>
         )}
       </DropZone>
+      {state.question && (
+        <QuestionBox
+          key={state.question.id}
+          {...state.question}
+          onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
+        />
+      )}
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.

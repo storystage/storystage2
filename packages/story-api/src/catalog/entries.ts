@@ -160,7 +160,7 @@ const paintAndOpacity = (on: 'Model' | 'Ground'): readonly ApiEntry[] => [
 ];
 
 const fromUser = (name: string, returns: TypeName): FunctionEntry =>
-  func('Thing', name, [param('message', 'Text')], returns, { runs: 'needs:ask', unreal: ASK });
+  func('Thing', name, [param('message', 'Text')], returns, { runs: 'runtime', unreal: ASK });
 
 const BUBBLE = [
   'duration',
@@ -235,7 +235,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     'getChoiceFromUser',
     [param('message', 'Text'), param('choices', 'Text[]')],
     'Text',
-    { alice: [], task: '27.6', runs: 'needs:ask', unreal: ASK },
+    { alice: [], task: '27.6', runs: 'runtime', unreal: ASK },
   ),
 
   // Turnable
@@ -618,8 +618,9 @@ export const ENTRIES: readonly ApiEntry[] = [
  * now; these wait for their own work packages.
  */
 export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  ask: 'Ask the learner for a value while a program runs (the runtime, not the stage)',
   goAlong: 'Go along one of the scene’s tracks (spec 24, section 3)',
+  joystick:
+    'The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2)',
 };
 
 /** Changes to commands the contract already has, still to make. */

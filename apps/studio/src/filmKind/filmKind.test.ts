@@ -1,4 +1,4 @@
-import { nodeId, type ListenerDecl, type Statement } from '@storystage/ast';
+import { nodeId, type Expression, type ListenerDecl, type Statement } from '@storystage/ast';
 import {
   duplicateScene,
   exampleProduction,
@@ -120,6 +120,45 @@ describe('scenes only a click or a key reaches', () => {
     expect(cut(film({ 1: clicks, 2: { script: [maybe] } }))).toEqual([]);
     // Scene 3 is out of the film either way, so the switch changes nothing.
     expect(cut(film({ 2: { script: [goTo(4)] } }))).toEqual([]);
+  });
+
+  it('names one that only an answer reaches, as a linear film’s answers are all empty (27.6)', () => {
+    const ask = (name: string): Expression => ({
+      id: id(),
+      kind: 'functionCall',
+      target: { id: id(), kind: 'this' },
+      callee: { kind: 'story', name },
+      args: { message: { id: id(), kind: 'text', value: 'Which door?' } },
+      details: {},
+    });
+    const is = (
+      left: Expression,
+      value: string,
+      op: 'equal' | 'sameWord' = 'equal',
+    ): Expression => ({
+      id: id(),
+      kind: 'compare',
+      op,
+      left,
+      right: { id: id(), kind: 'text', value },
+    });
+    const either = (condition: Expression, yes: number, no: number) =>
+      cut(
+        film({
+          1: { script: [{ id: id(), kind: 'if', condition, then: [goTo(yes)], else: [goTo(no)] }] },
+          2: { script: [goTo(4)] },
+        }),
+      );
+    // Yes goes to 3, and no to 2, which goes to 4.
+    expect(either(ask('getBooleanFromUser'), 3, 2)).toEqual([3]);
+    expect(either({ id: id(), kind: 'not', value: ask('getBooleanFromUser') }, 2, 3)).toEqual([3]);
+    expect(either(is(ask('getStringFromUser'), 'left'), 3, 2)).toEqual([3]);
+    expect(either(is(ask('getStringFromUser'), 'left', 'sameWord'), 3, 2)).toEqual([3]);
+    // The empty answer goes there itself.
+    expect(either(ask('getBooleanFromUser'), 2, 3)).toEqual([2]);
+    // One it can't tell: what's asked is held in a variable.
+    const held: Expression = { id: id(), kind: 'variableRef', variable: id() };
+    expect(either(is(held, 'left'), 3, 2)).toEqual([]);
   });
 
   it('names one a timer went to while the scene waited (S2)', () => {
