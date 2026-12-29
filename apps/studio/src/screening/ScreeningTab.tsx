@@ -50,7 +50,7 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
 import {
   useCallback,
   useEffect,
@@ -79,7 +79,6 @@ import { HistoryButtons, useHistory } from '../history.tsx';
 import { screenSignals } from '../learn/signals.ts';
 import { MoveBadges } from '../moving/MoveBadges.tsx';
 import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
-import { UnderPicture } from '../moving/UnderPicture.tsx';
 import { isDrag } from '../moving/stageMoves.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
@@ -828,11 +827,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           {...(moves || state.question
             ? {
                 below: (
-                  <UnderPicture
-                    moves={
-                      moves &&
+                  <>
+                    {/* A question takes the row while it's asked: the film waits for nothing else. */}
+                    {moves &&
                       (stage && run > 0 && playingScene ? (
                         <MoveStrip
+                          hidden={!!state.question}
                           key={run}
                           viewer={stage.viewer}
                           scene={playingScene}
@@ -843,12 +843,16 @@ export function ScreeningTab(props: ScreeningTabProps) {
                         />
                       ) : (
                         // Its button's space is there before a run, so the page doesn't move.
-                        <div className="sr-move-room" />
-                      ))
-                    }
-                    question={state.question}
-                    onAnswer={(id, answer) => slot.get()?.answer(id, answer)}
-                  />
+                        <div className="sr-move-room" hidden={!!state.question} />
+                      ))}
+                    {state.question && (
+                      <QuestionBox
+                        key={state.question.id}
+                        {...state.question}
+                        onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
+                      />
+                    )}
+                  </>
                 ),
               }
             : {})}

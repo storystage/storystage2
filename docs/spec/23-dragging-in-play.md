@@ -68,6 +68,7 @@ One **Move things** button under the picture opens a strip of ordinary buttons, 
 - **It isn't on the picture,** so it never covers the film or takes a click from it, and no key pressed in it reaches the film: not the arrows, not Space on a button, not a letter typed in the box that finds an object.
 - **The page doesn't jump.** If any scene in the run has something to move, the button's row has its space from the start of the run. In a scene with nothing to move, the button is off.
 - **Focus isn't lost.** On a pause the strip's buttons stay, switched off in a way that keeps focus. If the scene ends with focus in the strip, it goes to the play control.
+- **A question to the viewer** (`22-games-and-rides.md`, section 7) has the row under the picture while it's asked, in place of the button and the strip, and there are no badges. After the answer, the strip is as it was, open or closed. If the focus was in it, the strip has it back.
 - **Done ends the move,** and so does choosing another object.
 - **Buttons are 44 px,** and repeat while held, but nothing needs holding. **A big step is one for each press,** held or not: it's a metre, so repeating it would go too fast to stop (S3). A direction button steps **as it's pressed down**, not as it's let go, so that holding it can repeat. That's allowed (WCAG 2.5.2): the opposite button and **Put it back** both undo it. Please don't change it to act on release.
 - **A screen reader** hears:

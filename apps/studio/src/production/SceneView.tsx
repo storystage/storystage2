@@ -14,7 +14,7 @@ import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/sta
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Segmented } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
 import {
   useCallback,
   useEffect,
@@ -30,7 +30,6 @@ import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { MoveBadges } from '../moving/MoveBadges.tsx';
 import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
-import { UnderPicture } from '../moving/UnderPicture.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
@@ -598,11 +597,12 @@ export default function SceneView(props: SceneViewProps) {
         )}
       </DropZone>
       {/* Move things' space is there before a run, so the page doesn't move as one starts. */}
-      <UnderPicture
-        moves={
-          moves &&
+      <>
+        {/* A question takes the row while it's asked: the film waits for nothing else. */}
+        {moves &&
           (stage && !idle ? (
             <MoveStrip
+              hidden={!!state.question}
               key={run.n}
               viewer={stage.viewer}
               scene={scene}
@@ -612,12 +612,16 @@ export default function SceneView(props: SceneViewProps) {
               onFocusHome={toControls}
             />
           ) : (
-            <div className="pr-move-room" />
-          ))
-        }
-        question={state.question}
-        onAnswer={(id, answer) => rehearsal()?.answer(id, answer)}
-      />
+            <div className="pr-move-room" hidden={!!state.question} />
+          ))}
+        {state.question && (
+          <QuestionBox
+            key={state.question.id}
+            {...state.question}
+            onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
+          />
+        )}
+      </>
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.

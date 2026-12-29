@@ -86,13 +86,8 @@ export function QuestionBox({ kind, message, choices, onAnswer }: QuestionBoxPro
     }
     return () => {
       if (!here.contains(document.activeElement)) return;
-      if (!(before instanceof HTMLElement)) return;
-      const back = () => before.isConnected && before.focus({ preventScroll: true });
-      back();
-      // What had it can be hidden while the question is asked, and still is at this moment.
-      queueMicrotask(() => {
-        if (document.activeElement === document.body) back();
-      });
+      if (before instanceof HTMLElement && before.isConnected)
+        before.focus({ preventScroll: true });
     };
   }, []);
 

@@ -846,6 +846,9 @@
   display: grid;
   gap: 8px;
 }
+.ss-move[hidden] {
+  display: none;
+}
 .ss-move-row,
 .ss-move-group {
   display: flex;
