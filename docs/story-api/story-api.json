@@ -1406,6 +1406,42 @@
       "words": "how blurry the rest is"
     },
     {
+      "name": "volume",
+      "type": "Number",
+      "default": 1,
+      "range": "portion",
+      "words": "how loud"
+    },
+    {
+      "name": "fadeIn",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "fade in for"
+    },
+    {
+      "name": "fadeOut",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "fade out for"
+    },
+    {
+      "name": "playFrom",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "play from"
+    },
+    {
+      "name": "playTo",
+      "type": "Number",
+      "default": null,
+      "defaultMeans": "the sound’s end",
+      "range": "positive",
+      "words": "play to"
+    },
+    {
       "name": "speed",
       "type": "Number",
       "default": null,
@@ -1483,7 +1519,13 @@
           "words": "sound"
         }
       ],
-      "details": [],
+      "details": [
+        "volume",
+        "fadeIn",
+        "fadeOut",
+        "playFrom",
+        "playTo"
+      ],
       "words": "play {audioSource}",
       "origin": "alice",
       "fromAlice": [

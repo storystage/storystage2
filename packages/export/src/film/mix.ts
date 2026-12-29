@@ -4,7 +4,8 @@
  * - **Speech:** each speak line voiced at its caption's start (`soundtrack`).
  * - **Sound FX:** each sound a `playAudio` block played, from its trim, at its start, for the
  *   time it played (cut by its scene's end), fading over its last 10 ms so it doesn't click
- *   wherever it stops, as Rehearse's player does.
+ *   wherever it stops, as Rehearse's player does. Its block's own part, volume and fades are the
+ *   measuring run's (`SoundPart`, workplan 11.13).
  * - **Music:** the scenes' cues as `musicPlays` places them, with their fades, loops and
  *   crossfades (S3's `@storystage/sound`), lowered under speech by `duckOf`, as Rehearse plays it.
  * - **Background sounds:** the same, from their own line, but at the Sound FX track's volume
@@ -25,8 +26,15 @@ import {
   type SceneId,
   type SoundLine,
 } from '@storystage/production';
-import { duckOf, levelsFrom, loopEndOf, musicPlays, type ScenePlace } from '@storystage/sound';
-import type { Micros } from '@storystage/story-api';
+import {
+  duckOf,
+  effectGain,
+  levelsFrom,
+  loopEndOf,
+  musicPlays,
+  type ScenePlace,
+} from '@storystage/sound';
+import type { Micros, SoundPart } from '@storystage/story-api';
 import type { SpokenLine } from './captions.ts';
 import { FADE, TRACK_RATE, soundtrack, voicedLines, type FilmVoices } from './soundtrack.ts';
 
@@ -45,7 +53,7 @@ export interface FilmSounds {
 }
 
 /** A sound the film plays, as the measuring run gives it (`MeasuredSound`). */
-export interface PlayedSound {
+export interface PlayedSound extends SoundPart {
   readonly scene: SceneId;
   readonly sound: string;
   readonly start: Micros;
@@ -181,15 +189,19 @@ export function mixFilm(input: MixInput): FilmMix {
     heard = true;
     const from = sampleAt(seconds(offset + s.start));
     const count = Math.max(0, Math.min(sampleAt(seconds(s.duration)), length - from));
-    const skip = clipOf(p, s.sound)?.trim.start ?? 0;
-    return [{ file, skip, from, count, fade: Math.min(FADE, count) }];
+    const skip = (clipOf(p, s.sound)?.trim.start ?? 0) + seconds(s.playFrom ?? 0);
+    // With its own loudness, that ends in silence by itself.
+    const gain = s.level ? effectGain(0, seconds(s.duration), s.level) : null;
+    return [{ file, skip, from, count, gain, fade: gain ? 0 : Math.min(FADE, count) }];
   });
   const effectsPiece = (at: number, count: number) => {
     const out = new Float32Array(count);
     for (const s of effects) {
       const last = Math.min(s.count, at + count - s.from);
+      const gain = s.gain ? levelsFrom(s.gain) : null;
       for (let k = Math.max(0, at - s.from); k < last; k++) {
         let v = read(s.file, s.skip + k / TRACK_RATE);
+        if (gain) v *= gain(k / TRACK_RATE);
         const left = s.count - k;
         if (left <= s.fade) v *= (left - 1) / s.fade;
         out[s.from + k - at]! += v;

@@ -358,6 +358,7 @@ const gapFor = (loop: While, where: string): ImportGap => ({
   what: 'a while loop',
   where,
   why: `${isTrue(loop.condition) ? 'It' : 'Once it starts, it'} can go round without taking any time. Alice allows that, but StoryStage stops the film there. Put a short wait inside it.`,
+  loop: loop.id,
 });
 
 /** Each thing a test asks or reads, as words to compare: the same question twice is the same. */

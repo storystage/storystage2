@@ -24,7 +24,7 @@ import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove, type Stage } from './plan-stage.ts';
 import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
 import { bracedName, type VariableType } from './names.ts';
-import { classOn, given, isCompareOp, setForm, type CompareOp } from './variables.ts';
+import { classOn, given, isCompareOp, nameWords, setForm, type CompareOp } from './variables.ts';
 import { paintName, splitJoint, toValue } from './values.ts';
 
 /** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
@@ -41,23 +41,6 @@ function valueWords(value: string, type: TypeName | undefined, stage: Stage): st
   }
   // A variable reads by its name: "moves forward steps". Among words, it keeps its braces.
   return type === 'Text' ? value : nameWords(value, stage);
-}
-
-/** What an event gives, in words (part C). S6 is to add them to the editors' words, with D's check. */
-const GIVEN: Readonly<Record<string, string>> = {
-  model: 'whichever one it is',
-  a: 'the first one',
-  b: 'the other one',
-  number: 'the number pressed',
-  key: 'the key pressed',
-  moveDirection: 'the arrow’s direction',
-  turnDirection: 'the arrow’s direction',
-};
-/** A name in braces as a step says it: a variable's name, or what the event gives. */
-function nameWords(value: string, stage: Stage): string {
-  const name = bracedName(value);
-  if (name === null) return value;
-  return stage.given.has(name) ? (GIVEN[name] ?? name) : name;
 }
 
 /**
@@ -154,10 +137,12 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   return [`${who(step.actor, classOf, stage)} ${phrase}`, ...extra].join(', ');
 }
 
+/** What follows an “ignoring capitals” comparison, once it says what with. */
+export const IGNORING_CAPITALS = ', ignoring capitals';
 /** Each comparison's words. S6 is to add them to the editors' words, for every reader (6.13). */
-const COMPARED: Readonly<Record<CompareOp, string>> = {
+export const COMPARED: Readonly<Record<CompareOp, string>> = {
   equal: 'is equal to',
-  // ", ignoring capitals" comes after what it's compared with.
+  // A step says IGNORING_CAPITALS after what it's compared with.
   sameWord: 'is equal to',
   notEqual: 'isn’t equal to',
   less: 'is less than',
@@ -165,24 +150,29 @@ const COMPARED: Readonly<Record<CompareOp, string>> = {
   greater: 'is more than',
   greaterOrEqual: 'is more than or equal to',
 };
+/** Whether something is somebody: "the one clicked is fox". */
+export const SAME_ONE: Readonly<Partial<Record<CompareOp, string>>> = {
+  equal: 'is',
+  notEqual: 'isn’t',
+};
 const quoted = (words: string) => `“${words}”`;
 /** A value as a step says it: a variable by its name, a number or true as given, words in quotes. */
 const plainOr = (value: string, isText: boolean, stage: Stage) =>
   bracedName(value) !== null ? nameWords(value, stage) : isText ? quoted(value) : value;
 
 const STARTS: Readonly<Record<VariableType, (value: string) => string>> = {
-  WholeNumber: (v) => `a whole number that starts at ${v}`,
-  Number: (v) => `a number that starts at ${v}`,
-  Text: (v) => (v === '' ? 'words, with none to start with' : `words that start as ${quoted(v)}`),
+  WholeNumber: (v) => `a whole number that starts as ${v}`,
+  Number: (v) => `a number that starts as ${v}`,
+  Text: (v) => (v === '' ? 'text that starts with no words' : `text that starts as ${quoted(v)}`),
   Boolean: (v) => `true or false, starting as ${v}`,
 };
 
-/** A `variable` step's words: "make a variable, score, a whole number that starts at 0". */
+/** A `variable` step's words: "make a scene variable, score: a whole number that starts as 0". */
 function variableWords(step: PlanStep): string {
   const starts = STARTS[given(step, 'type') as VariableType] as
     (typeof STARTS)[VariableType] | undefined;
-  const what = starts ? `, ${starts(given(step, 'value') ?? '')}` : '';
-  return `make a variable, ${step.action}${what}`;
+  const what = starts ? `: ${starts(given(step, 'value') ?? '')}` : '';
+  return `make a scene variable, ${step.action}${what}`;
 }
 
 /** A `set` step's words: "set reply to “Yes”", "add 1 to score" or a random whole number. */
@@ -234,8 +224,9 @@ function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanSt
     variable === null
       ? entry?.kind === 'function' && entry.returns === 'Text'
       : variables.get(variable) === 'Text';
+  const someone = variable !== null && step.action === '' && classOn(stage, step.actor);
   const compared = isCompareOp(is)
-    ? `${COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}${is === 'sameWord' ? ', ignoring capitals' : ''}`
+    ? `${(someone ? SAME_ONE[is] : undefined) ?? COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}${is === 'sameWord' ? IGNORING_CAPITALS : ''}`
     : null;
   let says: string;
   if (compared !== null) says = `${asked} ${compared}`.trim();

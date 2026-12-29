@@ -3,6 +3,8 @@
  * as it was, in plain words, with where it was. An import with no gaps has an empty report.
  */
 
+import type { NodeId } from '@storystage/ast';
+
 export type GapKind = 'model' | 'setUp' | 'class' | 'block' | 'value' | 'event' | 'unknown';
 
 export interface ImportGap {
@@ -14,6 +16,8 @@ export interface ImportGap {
   readonly where: string;
   /** Why it couldn't come across, or what was done instead. */
   readonly why: string;
+  /** A loop that would stop the film: which one, so a short wait can be added (`shortWait`). */
+  readonly loop?: NodeId;
 }
 
 /** "MangoTree" or "BROWN_SAVANA_GRASS" in words: "mango tree", "brown savana grass". */
