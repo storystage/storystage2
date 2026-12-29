@@ -57,6 +57,12 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     const down = canvas.height / (canvas.clientHeight || canvas.height);
     stage.click(e.offsetX * across, e.offsetY * down);
   });
+  // The keys that are down, let go when something else has the focus: nothing says so later.
+  const keys = new Set<string>();
+  canvas.addEventListener('blur', () => {
+    for (const name of keys) stage.keyRelease(name);
+    keys.clear();
+  });
   canvas.addEventListener('keydown', (e) => {
     // Look around's keys, while it's on; a scene's own keys otherwise.
     if (stage.viewKey(e.key, { shift: e.shiftKey })) {
@@ -64,7 +70,10 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
       return;
     }
     const name = keyName(e.key);
-    if (name) stage.key(name);
+    if (name) {
+      keys.add(name);
+      stage.key(name);
+    }
     if (SCROLLING_KEYS.includes(e.key)) e.preventDefault();
   });
   // The scene view (07-ux section 7.2): handles, taps and Look around, in CSS pixels.
@@ -129,7 +138,9 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
   );
   canvas.addEventListener('keyup', (e) => {
     const name = keyName(e.key);
-    if (name) stage.keyRelease(name);
+    if (!name) return;
+    keys.delete(name);
+    stage.keyRelease(name);
   });
 }
 

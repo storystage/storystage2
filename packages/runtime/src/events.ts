@@ -253,6 +253,12 @@ export class EventRouter {
     }
   }
 
+  /** These were pressed in the scene before, and are still down: no event of this scene runs yet. */
+  hold(keys: readonly string[], buttons: readonly number[]): void {
+    for (const key of keys) this.down.add(key);
+    for (const button of buttons) this.buttons.add(button);
+  }
+
   private click(name: string | null, x: number, y: number): void {
     this.each('clickOnScreen', (armed) => this.trigger(armed, { x, y }));
     if (name === null) return;

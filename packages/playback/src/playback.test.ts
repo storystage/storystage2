@@ -598,6 +598,79 @@ describe('the runtime’s messages', () => {
     });
   });
 
+  // S1's find: a slow press could skip a scene.
+  describe.each([
+    ['a key', 'keyPress', { kind: 'key', key: 'a' }, { kind: 'keyRelease', key: 'a' }],
+    [
+      'a button',
+      'buttonPress',
+      { kind: 'button', button: 1 },
+      { kind: 'buttonRelease', button: 1 },
+    ],
+  ] as const)('%s held from one scene to the next', (_, event, press, release) => {
+    const choice = (type: string, value: string): Expression => ({
+      id: id(),
+      kind: 'enum',
+      type,
+      value,
+    });
+    /** Scenes 1 and 2 each go on to the next at a press. Pressed from 0.5 s, 30 times a second. */
+    const held = async (policy: string, act?: (scene: string) => 'up' | null) => {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i > 1
+          ? t
+          : {
+              ...t,
+              listeners: [
+                {
+                  ...listener(
+                    event,
+                    [goTo(`s${i + 2}`)],
+                    event === 'buttonPress' ? { button: choice('JoystickButton', 'button1') } : {},
+                  ),
+                  details: { heldKeyPolicy: choice('HeldKeyPolicy', policy) },
+                },
+              ],
+            },
+      );
+      const program = { ...base.program, types };
+      let now = 's1';
+      const { events } = await play(withFilmKind({ ...base, program }, 'interactive'), {
+        viewer: true,
+        seconds: 4,
+        at: (t, playback) => {
+          if (t === micros(1 / 30))
+            playback.on((e) => {
+              if (e.kind !== 'scene') return;
+              now = e.scene;
+              if (act?.(`${now} loads`) === 'up') playback.event({ ...release, at: 0 });
+            });
+          if (t < micros(0.5)) return;
+          if (act?.(now) === 'up') playback.event({ ...release, at: 0 });
+          playback.event({ ...press, at: 0 });
+        },
+      });
+      return scenes(events).map((s) => s.split(' ')[0]);
+    };
+
+    it('is one press, not a new one in each scene', async () => {
+      expect(await held('fireOnceOnPress')).toEqual(['s1', 's2']);
+    });
+
+    it('still counts as held, for an event that goes on while it is', async () => {
+      expect(await held('fireMultiple')).toEqual(['s1', 's2', 's3']);
+    });
+
+    it('is a new press once it has been let go, in the scene or as it loads', async () => {
+      let times = 0;
+      const inScene = (scene: string) => (scene === 's2' && times++ === 10 ? 'up' : null);
+      expect(await held('fireOnceOnPress', inScene)).toEqual(['s1', 's2', 's3']);
+      const loading = (scene: string) => (scene === 's2 loads' ? 'up' : null);
+      expect(await held('fireOnceOnPress', loading)).toEqual(['s1', 's2', 's3']);
+    });
+  });
+
   describe('things the viewer moves (spec 23)', () => {
     const penguin = objectId('penguin');
     const fox = objectId('fox');

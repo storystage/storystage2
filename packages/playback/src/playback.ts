@@ -244,6 +244,9 @@ export class Playback {
   private isPaused = false;
   /** Running ahead without drawing (`alone`), so the viewer takes no part. */
   private isAhead = false;
+  /** The keys and buttons the film has been told are down, and hasn't been told are let go. */
+  private readonly keysDown = new Set<string>();
+  private readonly buttonsDown = new Set<1 | 2>();
   /** Where the joystick is, for a scene that starts with it pushed: nothing more comes from it. */
   private push: ViewerControl & { readonly kind: 'steer' } = NO_PUSH;
 
@@ -451,10 +454,16 @@ export class Playback {
 
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
+    // Even while a scene loads and hears nothing: it starts with what's still down.
+    if (event.kind === 'keyRelease') this.keysDown.delete(event.key);
+    if (event.kind === 'buttonRelease') this.buttonsDown.delete(event.button);
     if (this.over || this.awaitingLoaded || this.scene === null) return;
     if (this.held() && isPress(event)) return;
     // The way there is the film's own: what's done meanwhile isn't meant for it.
     if (this.isAhead && VIEWER_ACTS.includes(event.kind)) return;
+    // Once its code has stopped, a press is for the next scene, if it's held until then.
+    if (this.running && event.kind === 'key') this.keysDown.add(event.key);
+    if (this.running && event.kind === 'button') this.buttonsDown.add(event.button);
     // The program hears only what something is dropped on, never that it's being moved (spec 23).
     if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
     if (VIEWER_ACTS.includes(event.kind))
@@ -530,6 +539,12 @@ export class Playback {
     if (this.awaitingLoaded) {
       if (message.type === 'loaded') {
         this.awaitingLoaded = false;
+        if (this.keysDown.size + this.buttonsDown.size > 0)
+          this.options.port.post({
+            type: 'held',
+            keys: [...this.keysDown],
+            buttons: [...this.buttonsDown],
+          });
         this.givePush();
       }
       // A load the runtime refused never sends `loaded`.

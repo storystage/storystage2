@@ -67,6 +67,21 @@ describe('the page, as a film plays', () => {
   beforeEach(() => vi.stubGlobal('window', new EventTarget()));
   afterEach(() => vi.unstubAllGlobals());
 
+  it('lets go of its keys when it loses the focus, as nothing says so later', async () => {
+    const { send, heard } = await onPage([]);
+    const keys = () =>
+      heard.flatMap((e) =>
+        e.kind === 'key' || e.kind === 'keyRelease' ? [`${e.kind} ${e.key}`] : [],
+      );
+    send('keydown', { key: 'a' });
+    send('keydown', { key: 'b' });
+    send('keyup', { key: 'b' });
+    send('blur');
+    expect(keys()).toEqual(['key a', 'key b', 'keyRelease b', 'keyRelease a']);
+    send('blur');
+    expect(keys()).toHaveLength(4);
+  });
+
   const none: readonly (readonly [string, readonly Watch[]])[] = [
     ['with nothing watched', []],
     ['with other things watched', [{ kind: 'proximity', a: [cat], b: [dog], distance: 1 }]],
