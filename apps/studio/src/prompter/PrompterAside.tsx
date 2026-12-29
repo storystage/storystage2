@@ -33,6 +33,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import { useSettingsFrom } from '../settings/settingsFrom.ts';
 import { useFieldSpeech } from '../speech/talkToType.tsx';
 import type { StudioSource } from '../studio.ts';
 import { words } from '../strings.ts';
@@ -313,6 +314,7 @@ export function PrompterAside({
   openReportEmail = null,
 }: PrompterAsideProps) {
   const state = usePanelState(panel);
+  const from = useSettingsFrom();
   useAnnouncements(state, onAnnounce);
   const spoken = useSpokenSteps(state.entries, learner, voice);
   const [ownOpen, setOwnOpen] = useState(true);
@@ -425,7 +427,7 @@ export function PrompterAside({
           <NeutralNote>
             {phase === 'notSetUp'
               ? words.t('prompter.notSetUp')
-              : messages.t('note.prompterOffBySchool')}
+              : messages.t(from === 'school' ? 'note.prompterOffBySchool' : 'note.prompterOffHere')}
           </NeutralNote>
           {/* For anyone: the wizard's first page sends a learner back (the owner's choice). */}
           {phase === 'notSetUp' && onSetUp && (
