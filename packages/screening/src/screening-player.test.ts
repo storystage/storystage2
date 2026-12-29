@@ -371,7 +371,10 @@ function heard() {
   const calls: unknown[][] = [];
   const ms = (n: number) => Math.round(n * 1000) / 1000;
   const sounds: ScreeningSounds = {
-    prepare: (scenes) => (calls.push(['prepare', [...scenes]]), Promise.resolve()),
+    prepare: (scenes, from) => (
+      calls.push(['prepare', [...scenes], ms(from ?? 0)]),
+      Promise.resolve()
+    ),
     scene: (scene, at, length) => void calls.push(['scene', scene, ms(at), ms(length ?? NaN)]),
     play: (time, speed) => void calls.push(['play', ms(time), speed]),
     commands: (scene, commands, at) =>
@@ -564,10 +567,44 @@ describe('ScreeningPlayer’s music and sounds', () => {
     expect(woken).toEqual(['before']);
     expect(given).toBe(timeline);
     const calls = h.take();
-    expect(calls[0]).toEqual(['prepare', order]);
+    expect(calls[0]).toEqual(['prepare', order, 0]);
     expect(calls[1]).toEqual(['end']);
     expect(calls.filter((c) => c[0] === 'scene').map((c) => c[1])).toEqual(order);
     expect(calls.at(-1)).toEqual(['play', 0, 1]);
+  });
+
+  it('reads the scenes in the order they played, past one a "go to scene" jumps over (S2)', async () => {
+    await settle();
+    const h = heard();
+    const p = exampleProduction();
+    const { method } = p.scenes.find((s) => s.id === 's1')!;
+    const jump: Statement = {
+      id: nodeId('jumptothird'),
+      kind: 'call',
+      target: { id: nodeId('jumpofscene'), kind: 'this' },
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: { id: nodeId('thethird'), kind: 'text', value: 's3' } },
+      details: {},
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => (m.id === method ? { ...m, body: [...m.body, jump] } : m)),
+    }));
+    const film = { ...p, program: { ...p.program, types } };
+    const { player } = setup(film, { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's3']);
+    const from = timeline.scenes[1]!.start + 500_000;
+    await player.play(micros(from / 1_000_000));
+    expect(h.take()[0]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    player.pause();
+    h.take();
+    // The same after a jump along the bar while it plays.
+    await player.play(micros(0));
+    h.take();
+    const seeking = player.seek(micros(from / 1_000_000));
+    expect(h.calls[1]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    await seeking;
   });
 
   it('goes quiet on Pause, and on Play goes on from there, sounds and all', async () => {
@@ -583,9 +620,9 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await after(1000);
     await player.play();
     const calls = h.take();
-    // Read once only, and told everything again from the paused place.
-    expect(calls.some((c) => c[0] === 'prepare')).toBe(false);
-    expect(calls[0]).toEqual(['end']);
+    // Read from the paused place, and told everything again from there.
+    expect(calls[0]).toEqual(['prepare', ['s1', 's2', 's3'], 0.3]);
+    expect(calls[1]).toEqual(['end']);
     expect(calls.at(-1)).toEqual(['play', 0.3, 1]);
   });
 
@@ -597,8 +634,11 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await player.play();
     h.take();
     const seeking = player.seek(timeline.scenes[1]!.start);
-    // Before the new driver has fast-forwarded.
-    expect(h.calls).toEqual([['end']]);
+    // Before the new driver has fast-forwarded: quiet, and reading what's heard from there.
+    expect(h.calls).toEqual([
+      ['end'],
+      ['prepare', ['s1', 's2', 's3'], Math.round(timeline.scenes[1]!.start / 1000) / 1000],
+    ]);
     await seeking;
     expect(h.calls.at(-1)![0]).toBe('play');
   });

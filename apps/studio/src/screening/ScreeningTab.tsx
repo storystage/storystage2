@@ -170,6 +170,16 @@ function measuredSounds(
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
     // waits has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
+    // Without a scene that waits, the film plays as it was measured, so its blocks' sounds are known.
+    ...(waits.size > 0
+      ? {}
+      : {
+          blocks: (timeline.sounds ?? []).map((s) => ({
+            sound: s.sound,
+            start: s.start / 1_000_000,
+            end: (s.start + s.duration) / 1_000_000,
+          })),
+        }),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
       return clip ? files.bytes(clip) : (files.shelf?.(sound) ?? null);
