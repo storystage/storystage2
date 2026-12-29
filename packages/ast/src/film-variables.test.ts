@@ -232,7 +232,17 @@ describe('filmValues', () => {
       [filmIds.name]: 'hello',
       [filmIds.found]: true,
     });
-    for (const coins of [NaN, Infinity, null, [1], { value: 1 }])
+    for (const coins of [NaN, Infinity, null, [1], { value: 1 }, 0.5])
       expect(filmValues(p, { [filmIds.coins]: coins })[filmIds.coins]).toBe(0);
+  });
+
+  it('keeps part of one for a Number, but not for a WholeNumber', () => {
+    const half = (name: string) => {
+      const type = { kind: 'story', name } as const;
+      const variables = p.variables!.map((v) => (v.id === filmIds.coins ? { ...v, type } : v));
+      return filmValues({ ...p, variables }, { [filmIds.coins]: 0.5 })[filmIds.coins];
+    };
+    expect(half('Number')).toBe(0.5);
+    expect(half('WholeNumber')).toBe(0);
   });
 });

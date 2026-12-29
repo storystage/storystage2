@@ -1,4 +1,4 @@
-import { ENTRIES, ENUMS } from '@storystage/story-api';
+import { ENTRIES, ENUMS, EVENTS } from '@storystage/story-api';
 import * as Blockly from 'blockly/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blockTypes, defineBlocks, shapeOf } from './definitions.ts';
@@ -47,6 +47,19 @@ describe('a block for everything a program holds (3i.1)', () => {
     const words = (event: string) => listenerShape(event).parts[0];
     expect(words('sceneStart')).toEqual({ kind: 'words', text: 'also when the scene starts' });
     expect(words('clickOnObject')).toEqual({ kind: 'words', text: 'when an object is clicked' });
+  });
+
+  it('puts what an event needs in its words, never the slot’s own name', () => {
+    const read = (event: string, details: string[] = []) =>
+      listenerShape(event, details)
+        .parts.map((p) => (p.kind === 'words' ? p.text : p.kind === 'value' ? p.input : p.kind))
+        .join(' ');
+    expect(read('timer')).toBe('every ARG_seconds seconds statements');
+    expect(read('collisionStart')).toBe('when ARG_setA touches ARG_setB statements');
+    expect(read('proximityEnter')).toBe(
+      'when ARG_setA gets within ARG_distance of ARG_setB statements',
+    );
+    for (const { name } of EVENTS) expect(read(name), name).not.toMatch(/[{}]/);
   });
 
   it('words a block from the Story API’s words, target first', () => {

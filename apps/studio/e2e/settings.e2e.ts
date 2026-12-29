@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { DEV_STUDIO } from './devStudio.ts';
 
 /** The version that's built, as the page says it. */
 const { version: VERSION } = JSON.parse(
@@ -318,4 +319,37 @@ test('films StoryStage can’t open are counted before a pupil or the bin goes',
   expect(await seriousIssues(page)).toEqual([]);
   await empty.getByRole('button', { name: 'Empty the bin' }).click();
   await expect(bin.getByText('The bin is empty.')).toBeVisible();
+});
+
+// Spec 05 section 3.9: a settings file that no administrator made, as a learner's would be. The
+// browser version has no settings of its own, so a test gives them on the development server.
+test('Settings says why something is off when a school didn’t choose it', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.addInitScript(() => {
+    const storage = window.localStorage;
+    storage.setItem('storystage.appearance', JSON.stringify({ theme: 'light', textSize: 1.5 }));
+    window.__storystagePrompter = { level: 'off', replies: [] };
+    window.__storystagePolicy = {
+      source: 'file',
+      trusted: false,
+      diagnostic: 'Line 2: unknown setting, ignored.',
+      set: ['editor.locked'],
+      editor: { default: 'blocks', locked: true },
+    };
+  });
+  await page.goto(`${DEV_STUDIO}/?example`);
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.getByText('Set to Blocks on this device. Settings says why.')).toBeVisible();
+  await expect(page.getByText('The Prompter is off on this device.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const card = page.getByRole('region', {
+    name: 'An administrator didn’t make the settings file on this device',
+  });
+  // The first thing there, as that's what sent people here.
+  await expect(card.getByRole('heading').first()).toBeInViewport();
+  await expect(card.getByText('Line 2: unknown setting, ignored.')).toBeVisible();
+  await expect(card.getByRole('listitem')).toHaveText(['editor.locked']);
+  await expect(page.getByText(/your school/i)).toHaveCount(0);
+  expect(await seriousIssues(page)).toEqual([]);
 });

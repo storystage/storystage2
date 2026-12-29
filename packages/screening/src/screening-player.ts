@@ -34,7 +34,7 @@ import { asksViewer, hasChances, type Production, type SceneId } from '@storysta
 import type { Answer } from '@storystage/runtime';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
-import type { Micros } from '@storystage/story-api';
+import { soundPart, type Micros } from '@storystage/story-api';
 import { LiveFilm, type LiveSound, type Showing } from './live-film.ts';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
@@ -121,7 +121,16 @@ export function soundFrom(
       m.start >= s.start &&
       m.start < s.start + s.length &&
       m.start + m.duration > t
-        ? [{ kind: 'sound', seq, sound: m.sound, start: m.start - s.start, duration: m.duration }]
+        ? [
+            {
+              kind: 'sound',
+              seq,
+              sound: m.sound,
+              start: m.start - s.start,
+              duration: m.duration,
+              ...soundPart(m),
+            },
+          ]
         : [],
     );
     if (commands.length > 0) sounds.commands(s.scene, commands, s.start / MICROS);
@@ -146,6 +155,7 @@ function tellSounds(made: ScreeningSounds, start: Micros, sounds: readonly LiveS
       sound: s.sound,
       start: s.start - start,
       duration: s.duration,
+      ...soundPart(s),
     })),
     start / MICROS,
   );

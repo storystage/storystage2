@@ -78,6 +78,9 @@ function own(node: object): unknown {
  * A value chosen in place (from a chip's drop-down, or a number typed in) is a new node, as every
  * answer in the shared model is (spec 14, sections 2.3 and 5.3): a value whose own content differs
  * from the program's node with its id gets a new id. The nodes in it and around it keep theirs.
+ *
+ * A statement the program has takes its AI mark from there, not from the block, which still says
+ * "made" after the change that made it "changed" (section 3j.7).
  */
 function renewChosen<T>(
   node: T,
@@ -90,9 +93,10 @@ function renewChosen<T>(
   const copy: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(node)) copy[k] = renewChosen(v, known, taken, renewed);
   const { id, kind } = node as { id?: unknown; kind?: unknown };
-  if (typeof id === 'string' && typeof kind === 'string' && EXPRESSIONS.has(kind)) {
+  if (typeof id === 'string' && typeof kind === 'string') {
     const was = known.get(id as NodeId)?.node;
-    if (was && !same(own(was), own(node))) {
+    if (was && !EXPRESSIONS.has(kind)) copy.ai = 'ai' in was ? was.ai : undefined;
+    if (was && EXPRESSIONS.has(kind) && !same(own(was), own(node))) {
       const fresh = mintId(taken);
       taken.add(fresh);
       renewed.set(id as NodeId, fresh);

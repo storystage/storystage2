@@ -12,6 +12,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/Engines/Extensions/engine.readTexture.js';
 import { Layer } from '@babylonjs/core/Layers/layer.js';
+import { FloatingOriginCurrentScene } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides.js';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { Ray as PickRay } from '@babylonjs/core/Culling/ray.core.js';
@@ -840,6 +841,7 @@ export class BabylonStage implements EditableStage {
     const close = () => {
       this.dropPreloaded();
       this.engine.dispose();
+      this.forget();
     };
     if (this.underWay.size === 0) return close();
     const closeOnce = () => {
@@ -978,7 +980,33 @@ export class BabylonStage implements EditableStage {
 
   private dropScene(scene: Scene | null, library: ModelLibrary | null): void {
     library?.dispose();
+    // Its drawing order knows every object, and Babylon.js's compiled shaders keep a dropped scene.
+    scene?.setRenderingOrder(0);
     scene?.dispose();
+  }
+
+  /**
+   * Lets go of what a closed stage drew. A page can keep hold of the stage itself (React keeps a
+   * component's last state), and Babylon.js of the last scene drawn: about 50 MB for seven people.
+   */
+  private forget(): void {
+    this.library = null;
+    this.camera = null;
+    this.timeline = new Timeline();
+    this.views = new Map();
+    this.owners = new Map();
+    this.shapes = new Map();
+    this.cores.clear();
+    this.overhead = [];
+    this.watches = [];
+    this.showSky = null;
+    this.showFade = null;
+    this.glow = null;
+    this.shadows = null;
+    this.lamps = null;
+    this.particles = null;
+    this.film = null;
+    FloatingOriginCurrentScene.getScene = () => undefined;
   }
 
   private dropPreloaded(): void {

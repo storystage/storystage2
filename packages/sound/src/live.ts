@@ -29,6 +29,7 @@ import {
   type SoundRef,
 } from '@storystage/production';
 import { duckOf, type SpeechSpan } from './duck.ts';
+import { effectGain, levelAt } from './effects.ts';
 import { carriedInto, musicOf } from './music.ts';
 import type { BufferLike, GainLike, SoundOut, SourceLike, Track } from './out.ts';
 import { CLICK_FREE_SECONDS, musicPlays, type ScenePlace } from './plays.ts';
@@ -41,6 +42,9 @@ export interface CommandLike {
   readonly duration: number;
   readonly sound?: string;
   readonly missing?: true;
+  /** Where it plays from, inside the part the film uses, and its loudness (`SoundPart`). */
+  readonly playFrom?: number;
+  readonly level?: readonly (readonly [number, number])[];
 }
 
 /** A voiced speak line, in microseconds from its scene's start, as `commands` gives its times. */
@@ -125,23 +129,6 @@ export const UNSAID_SECONDS = 0.35;
 interface Line extends SpeechSpan {
   readonly heard: boolean;
   said: boolean;
-}
-
-/**
- * A level on straight ramps between `points`: the first holds before them and the last after.
- * At a time two points share, the later one's level. No points is full (1), as S2's `duckOf`
- * gives none when there's no speech (agreed with S2, 27 Nov).
- */
-export function levelAt(points: Points, t: number): number {
-  if (points.length === 0) return 1;
-  if (t < points[0]![0]) return points[0]![1];
-  let i = 0;
-  while (i + 1 < points.length && points[i + 1]![0] <= t) i++;
-  const [t0, v0] = points[i]!;
-  const next = points[i + 1];
-  if (!next) return v0;
-  const [t1, v1] = next;
-  return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
 }
 
 /** Where a play is in its file at film time `t`, from its place at `start`. */
@@ -304,25 +291,18 @@ export class LiveSounds {
       const start = place.start + c.start / MICROS;
       const end = start + c.duration / MICROS;
       const trim = p.manifest.sounds?.find((s) => s.id === c.sound)?.trim.start ?? 0;
-      const gain: Points =
-        end - start > CLICK_FREE_SECONDS
-          ? [
-              [start, 1],
-              [end - CLICK_FREE_SECONDS, 1],
-              [end, 0],
-            ]
-          : [[start, 1]];
+      const from = trim + (c.playFrom ?? 0) / MICROS;
       this.#effects.set(`fx:${c.seq ?? `${scene}:${c.start}:${c.sound}`}`, {
         sound: c.sound,
         track: 'effects',
         line: null,
         start,
         end,
-        offset: trim,
-        from: trim,
-        to: trim + (end - start),
+        offset: from,
+        from,
+        to: from + (end - start),
         loop: false,
-        gain,
+        gain: effectGain(start, end, c.level),
       });
     }
     this.#plan();

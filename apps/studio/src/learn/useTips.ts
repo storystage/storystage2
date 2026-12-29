@@ -3,10 +3,14 @@
  * first time it's a control with a tip, shows that tip. A tip counts as seen as it shows. Nothing
  * shows while tips are off, Learn or Settings is open, a guided film's card is open (its step says
  * what to do), or during a study task, which logs Learn as help (spec 14 section 6): then a use
- * isn't counted, so its tip waits for the next one.
+ * isn't counted, so its tip waits for the next one. The mark "made with AI" isn't pressed, so its tip
+ * shows as one first comes into view.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { readTips, tipAt, writeTips, type TipAt, type TipSettings } from './tips.ts';
+import { AI_TIP, aiTip, readTips, tipAt, writeTips, type TipAt, type TipSettings } from './tips.ts';
+
+/** How often a badge "AI" is looked for, until its tip has shown. */
+const LOOK_MS = 1000;
 
 export interface Tips {
   readonly settings: TipSettings;
@@ -80,6 +84,19 @@ export function useTips(learner: string | null, blocked: boolean): Tips {
         document.removeEventListener(type, listen as EventListener, true);
     };
   }, [watching, learner, settings]);
+
+  useEffect(() => {
+    if (!watching || open || settings.seen.includes(AI_TIP)) return;
+    const timer = setInterval(() => {
+      const found = aiTip();
+      if (!found) return;
+      const next = { ...settings, seen: [...settings.seen, found.tip.control] };
+      setSettings(next);
+      writeTips(learner, next);
+      setOpen({ ...found, box: found.anchor.getBoundingClientRect() });
+    }, LOOK_MS);
+    return () => clearInterval(timer);
+  }, [watching, open, learner, settings]);
 
   return {
     settings,

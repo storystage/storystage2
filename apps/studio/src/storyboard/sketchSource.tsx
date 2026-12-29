@@ -89,6 +89,28 @@ function measure(url: string) {
   image.src = url;
 }
 
+/** How long to wait for a sketch file before going on without its shape. */
+const SHAPE_WAIT_MS = 5_000;
+
+/** A sketch file's shape, width over height, or `null` if it can't be loaded. */
+export const sketchShape = (url: string): Promise<number | null> =>
+  new Promise((resolve) => {
+    const look = () => {
+      const aspect = aspects.get(url);
+      if (aspect === undefined && !failed.has(url)) return;
+      done(aspect ?? null);
+    };
+    const done = (aspect: number | null) => {
+      clearTimeout(timer);
+      stop();
+      resolve(aspect);
+    };
+    const timer = setTimeout(() => done(null), SHAPE_WAIT_MS);
+    const stop = subscribe(look);
+    measure(url);
+    look();
+  });
+
 export interface Sketches {
   /** A sketch's name: a model's from Backstage, or a mark's, backdrop's or stand-in's. */
   name(item: SketchItem): string;
