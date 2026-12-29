@@ -775,11 +775,8 @@ function neverDropped(steps: readonly PlanStep[], world: PlanWorld): Map<number,
     const dropped = s.action === 'droppedOn' ? (groups[i] ?? []) : [];
     if (dropped.length === 0 || dropped.some((n) => movable.has(n))) return;
     const said = dropped.reduce((left, right) => fill(word('words.or'), { left, right }));
-    // D's words, as the editors have them (`never.dropped`).
-    found.set(
-      i,
-      `The viewer can’t move ${said}, so this never runs. Add it to “let the viewer move”.`,
-    );
+    // In the editors' own words.
+    found.set(i, fill(word('never.dropped'), { names: said }));
   });
   return found;
 }
