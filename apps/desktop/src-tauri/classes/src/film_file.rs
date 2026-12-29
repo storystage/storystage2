@@ -237,10 +237,8 @@ impl FilmFile {
         self.stem = match self.move_there() {
             // Let go of it, and try by its path. Only where a handle is what moved it.
             Err(code) if cfg!(windows) && code != Code::Locked && self.file.is_some() => {
-                self.file = None;
-                let stem = self.move_there()?;
-                self.by_path = true;
-                stem
+                self.let_go();
+                self.move_there()?
             }
             moved => moved?,
         };
@@ -248,6 +246,12 @@ impl FilmFile {
         self.file = None;
         self.notes.forget(&self.id);
         Ok(())
+    }
+
+    /// From here on it's moved by its path, now or once a player has closed the old film.
+    fn let_go(&mut self) {
+        self.file = None;
+        self.by_path = true;
     }
 
     /// Moves the part-file to where the film belongs, and gives the name used.
