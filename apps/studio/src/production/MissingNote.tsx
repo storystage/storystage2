@@ -4,7 +4,7 @@
  * the scene's objects, as the lists beside it do, where the rough cut names the models. A sound the
  * film hasn't got is its bar's "Missing sound", in the Sound view.
  */
-import { walk } from '@storystage/ast';
+import { childrenOf, type AstNode } from '@storystage/ast';
 import type { Missing } from '@storystage/playback';
 import type { Production, SceneId } from '@storystage/production';
 import { NeutralNote } from '@storystage/ui';
@@ -28,21 +28,26 @@ const some = (names: ReadonlySet<string>) => {
 /**
  * Whether a block here plays an animation, and what it plays it on is or may be one of `objects`.
  * An outline hasn't its model's own animations, so the film stops there (S4). A person can play the
- * shared ones too: the words say "if", so a block that plays one of those isn't told apart.
+ * shared ones too: the words say "if", so a block that plays one of those isn't told apart. A block that's
+ * switched off never runs, nor does anything inside it.
  */
 function mayPlayOwn(p: Production, scene: SceneId, objects: ReadonlySet<string>): boolean {
   const method = p.scenes.find((s) => s.id === scene)?.method;
   const type = p.program.types.find((t) => t.methods.some((m) => m.id === method));
   if (!type) return false;
   const others = new Set(type.fields.filter((f) => !objects.has(f.name)).map((f) => f.id));
-  let plays = false;
-  for (const part of [type, ...classMethods(p, scene).map((c) => c.method)])
-    walk(part, (node) => {
-      if (node.kind !== 'call' || node.callee.kind !== 'story') return;
-      if (node.callee.name !== 'playAnimation') return;
-      if (node.target?.kind !== 'fieldRef' || !others.has(node.target.field)) plays = true;
-    });
-  return plays;
+  const plays = (node: AstNode): boolean => {
+    if ('enabled' in node && node.enabled === false) return false;
+    if (
+      node.kind === 'call' &&
+      node.callee.kind === 'story' &&
+      node.callee.name === 'playAnimation' &&
+      (node.target?.kind !== 'fieldRef' || !others.has(node.target.field))
+    )
+      return true;
+    return childrenOf(node).some((child) => plays(child.node));
+  };
+  return [type, ...classMethods(p, scene).map((c) => c.method)].some(plays);
 }
 
 export interface MissingNoteProps {

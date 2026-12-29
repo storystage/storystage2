@@ -205,6 +205,23 @@ describe('what the scene names and this device can’t find', () => {
     expect(await screen.findByText(PENGUIN)).toBeTruthy();
   });
 
+  it('stops warning once the block is switched off, or one it is inside', async () => {
+    const block = playing(field('scene1p'));
+    const film = (body: Statement) => withSceneOne([body]);
+    const inside = (more: object): Statement => ({
+      id: id(),
+      kind: 'doInOrder',
+      body: [block],
+      ...more,
+    });
+    const { rerender } = harness(film({ ...block, enabled: false }), { knownModels: [] });
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+    rerender(film(inside({})));
+    expect(await screen.findByText(WARNED)).toBeTruthy();
+    rerender(film(inside({ enabled: false })));
+    expect(await screen.findByText(PENGUIN)).toBeTruthy();
+  });
+
   it('leaves out a light, which still shows as one', async () => {
     const p = exampleProduction();
     const [one, ...others] = p.scenes;
