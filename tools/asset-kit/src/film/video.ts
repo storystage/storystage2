@@ -52,7 +52,7 @@ export interface Video {
 }
 
 /** Runs in the page. It stands in for the two boxes a person would choose a file or a folder in. */
-const STAND_INS = `(() => {
+export const STAND_INS = `(() => {
   const saved = (window.__saved = new Map());
   window.print = () => {};
   window.showOpenFilePicker = async () => [
@@ -69,20 +69,23 @@ const STAND_INS = `(() => {
       files.add(name);
       return {
         createWritable: async () => {
-          const parts = [];
+          // Pieces that follow on stay as they are, so a long film isn't in memory twice.
+          const parts = [], back = [];
           let end = 0;
           return {
             write: async (part) => {
               const data = part.data ?? part;
               const bytes = new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data).slice();
               const at = part.position ?? end;
-              parts.push({ at, bytes });
+              const over = Math.min(bytes.length, end - at);
+              if (over > 0) back.push({ at, bytes: bytes.subarray(0, over) });
+              parts.push(bytes.subarray(over));
               end = Math.max(end, at + bytes.length);
             },
             close: async () => {
-              const all = new Uint8Array(end);
-              for (const { at, bytes } of parts) all.set(bytes, at);
-              saved.set(name.slice(name.lastIndexOf('.')).toLowerCase(), new Blob([all]));
+              let all = new Blob(parts);
+              for (const { at, bytes } of back) all = new Blob([all.slice(0, at), bytes, all.slice(at + bytes.length)]);
+              saved.set(name.slice(name.lastIndexOf('.')).toLowerCase(), all);
             },
             abort: async () => {},
           };
