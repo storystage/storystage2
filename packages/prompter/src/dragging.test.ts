@@ -158,10 +158,17 @@ describe('dropping one thing on another', () => {
         counts: () => true,
         staged: false,
         listenerFits: (s, l) =>
-          listenerFits(s, l, new Map(scene().fields.map((f) => [f.id, f.name])), () => true),
+          listenerFits(s, l, new Map(scene().fields.map((f) => [f.id, f.name])), (name) =>
+            scene().fields.some((f) => f.name === name),
+          ),
       });
     expect(ticks(steps)).toEqual([true, true]);
     expect(ticks([move(), drop({ actor: 'fox', target: 'penguin' })])).toEqual([false, false]);
+    // A drop waits its turn unless the step says otherwise (spec 23, section 9).
+    const again = (multipleEventPolicy: string) =>
+      ticks([steps[0]!, drop({}, { multipleEventPolicy })])[1];
+    expect(again('enqueue')).toBe(true);
+    expect(again('ignore')).toBe(false);
   });
 
   it('lets a step use what was dropped, and what it was dropped on', () => {
