@@ -321,12 +321,13 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **"Use arrow buttons instead"** changes the joystick for a cross of four, and "Press again to stop" then works for them: forwards and left can stay on together, to go round a corner. Pressing one again stops that one, and forwards and backwards take each other's place, as left and right do. So nobody has to drag or hold. The choice lasts as long as the others in 5.1.
 - **For a screen reader and a switch, the arrow buttons are the way in:** the joystick itself is a drag, so it's hidden from a screen reader, and "Use arrow buttons instead" is a button beside it.
 - **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
-- **A push goes on into the next scene** if that has a joystick too, from the screen, a keyboard or a gamepad (S2, 29 Dec 2026). So somebody who's walking from one scene to the next needn't push again. In a scene without one, it's let go.
+- **A push goes on into the next scene** if that has a joystick too, from the screen, a keyboard or a gamepad (S2, 29 Dec 2026). So somebody who's walking from one scene to the next needn't push again. In a scene without one, it's let go. A button that's held stays down in the same way, so an event for letting it go runs only when it is.
 
 **A gamepad:**
 - **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
 - **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
-- **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere.
+- **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere. If that's the only one there, the line under the picture says so: "This gamepad won't work here. Use the joystick on the screen instead.", or the buttons, or Show buttons if they're hidden (D). Settings says to try its cable or USB receiver. The same gamepad can be known by its cable and not over Bluetooth (S1, 29 Dec 2026).
+- **Where a page may not ask for gamepads,** as in another site's frame, there are none, and the film plays on.
 - **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
 - **Nothing about the gamepad is kept or sent,** its name included.
 

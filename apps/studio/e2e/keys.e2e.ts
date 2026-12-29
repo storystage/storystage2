@@ -151,7 +151,9 @@ test('a button is its key: pressed, held and let go', async ({ page }) => {
   await button('E key').hover();
   await page.mouse.down();
   await expect.poll(() => heard(page)).toContain('e down');
-  await expect(room.getByText('Let go!')).toHaveCount(0);
+  // Looked at once, as an `expect` would wait until the words had gone again (S2).
+  await page.waitForTimeout(1_000);
+  expect(await room.getByText('Let go!').count()).toBe(0);
   await page.mouse.up();
   await expect(room.getByText('Let go!')).toBeVisible();
 

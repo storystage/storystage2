@@ -132,15 +132,32 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       letGo();
     };
   }, [active, letGo]);
-  // A push goes on into the next scene, as nothing more comes from a finger that's kept still. A
-  // scene with no joystick lets it go, and so do keys that mean something else there.
+  /** What the keys down on a keyboard come to, for this scene's controls. */
+  const type = useCallback(
+    (its: NonNullable<typeof controls>) => {
+      const typed = [...film.typed];
+      film.steer.push('keyboard', pushOf(new Set(typed.flatMap((k) => its.steer.get(k) ?? []))));
+      for (const button of [1, 2] as const)
+        film.press.set(
+          'keyboard',
+          button,
+          typed.some((k) => its.press.get(k) === button),
+        );
+    },
+    [film],
+  );
+  // What's held goes on into the next scene, as nothing more comes from a finger that's kept still,
+  // and an event there for letting go mustn't run while nobody has. What the scene hasn't got is
+  // let go.
   useEffect(() => {
     const { controls: its } = now.current;
-    if (!its?.joystick) return letGo();
-    for (const key of film.typed) if (!its.steer.has(key)) film.typed.delete(key);
-    film.steer.push('keyboard', pushOf(new Set([...film.typed].flatMap((k) => its.steer.get(k)!))));
-    film.press.letGo();
-  }, [scene, film, letGo]);
+    if (!its) return letGo();
+    for (const key of film.typed)
+      if (!its.steer.has(key) && !its.press.has(key)) film.typed.delete(key);
+    if (!its.joystick) film.steer.letGo();
+    film.press.letGo((button) => its.buttons.some((b) => b.key === controlKey(button)));
+    type(its);
+  }, [scene, film, letGo, type]);
 
   /** While a button's own press is on its way, so it isn't taken for a keyboard's. */
   const sending = useRef(false);
@@ -173,14 +190,7 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       if (e.type === 'keyup') film.typed.delete(key);
       else if (!playable || e.ctrlKey || e.altKey || e.metaKey) return;
       else film.typed.add(key);
-      const ways = [...film.typed].flatMap((k) => its.steer.get(k) ?? []);
-      film.steer.push('keyboard', pushOf(new Set(ways)));
-      for (const button of [1, 2] as const)
-        film.press.set(
-          'keyboard',
-          button,
-          [...film.typed].some((k) => its.press.get(k) === button),
-        );
+      type(its);
     };
     picture?.addEventListener('keydown', listen, true);
     picture?.addEventListener('keyup', listen, true);
@@ -188,7 +198,7 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       picture?.removeEventListener('keydown', listen, true);
       picture?.removeEventListener('keyup', listen, true);
     };
-  }, [host, film]);
+  }, [host, film, type]);
   /** One that's kept on in the strip goes off as its key is pressed on a keyboard. */
   const onKeyboard = (heard: (key: string) => void) => {
     const picture = host.current;
@@ -211,11 +221,12 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       production.manifest.runningOrder.some((r) => hasControls(sceneControls(production, r.scene))),
     [production],
   );
-  const [pad, setPad] = useState<'ready' | 'lost' | null>(null);
+  const [pad, setPad] = useState<'ready' | 'lost' | 'unknown' | null>(null);
   useEffect(() => {
     if (!forPads) return;
     return watchPads({
       onReady: () => setPad('ready'),
+      onUnknown: (there) => setPad((was) => (there ? 'unknown' : was === 'unknown' ? null : was)),
       onLost: () => {
         const stops = now.current.playing;
         setPad(stops ? 'lost' : null);
@@ -237,6 +248,16 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
     setWasPlaying(playing);
     if (playing && pad === 'lost') setPad(null);
   }
+
+  /** What's said of a gamepad, under the picture. For one that won't work, what's there to use. */
+  const padNews = () => {
+    if (pad === null) return null;
+    if (pad !== 'unknown') return words.t(pad === 'ready' ? 'keys.padReady' : 'keys.padLost');
+    if (!controls) return null;
+    if (!choice.shown) return words.t('keys.padUnknown.hidden');
+    const joystick = controls.joystick && !choice.arrows;
+    return words.t(joystick ? 'keys.padUnknown.joystick' : 'keys.padUnknown.buttons');
+  };
 
   const strip = [...(controls?.buttons ?? []), ...keys];
   return (
@@ -267,7 +288,7 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       {/* Under everything, so no button moves; and always there, so a screen reader hears it. */}
       {forPads && (
         <p role="status" className="ss-keys-news">
-          {pad === null ? null : words.t(pad === 'ready' ? 'keys.padReady' : 'keys.padLost')}
+          {padNews()}
         </p>
       )}
     </>
