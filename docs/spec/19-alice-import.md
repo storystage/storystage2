@@ -100,12 +100,15 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
 6. **A marker is a field of the scene** (spec 03, format 1.20.0), after the objects, so a block that goes to one or faces it comes across whole. Which blocks take one is spec 02, section 2a. **A block or a question on a marker** leaves a note, as Alice's markers move and ours don't. **A marker anywhere else** is left out and the block kept: the report names the marker, and says to choose an object there instead. A list of things goes on without it.
+8. **A block the film would stop at, whatever was chosen there** (S6, 28 Dec 2026), is a note, and reported: paint that's a picture or nothing, and a move that goes by the whole scene ("place the camera behind this scene"). Other values that can't come across are still left to choose. Three of the 54 worlds checked had one. Of the two that were played, one stopped as soon as it started, and the other when a key was pressed.
+
+7. **`place` comes across as two blocks at once** (28 Dec 2026): `orientTo`, then `place`, in a do together, with the same duration and animation style. Alice's `place` also turns the thing to face as the other one does, and StoryStage's only moves it. Run against Alice's own code, the two end in the same place in all six directions. If which thing it is can change each time it's asked (a random one, or a method of the learner's), `place` comes across alone, and the report says that Alice's turns it too.
 
 ### 5.2 Joints
 
 `getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. **A block a joint hasn't got** leaves a note too: Alice's joints move as well as turn, and StoryStage's only turn (0051). Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6). **A part Backstage's model hasn't got** leaves a note and a report too: the stage stops the film at such a block (`unknown_joint`). Alice's car has doors, and the Backstage car that takes its place has none. `aliceModelsFrom` gives each model's joints. In a class of the learner's own, the block goes only if none of its objects has the part.
 
-**Blocks aimed at a joint** differ from Alice in three ways (spec 02, section 2b, rule 11). With `place`, Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; StoryStage counts only the head's turn, from the way its object faces, and goes by the way the object faces for the rest. Alice lines the thing up with the joint itself; StoryStage lines it up with the middle of the joint's skin. With `orientTo` and `moveAndOrientTo`, Alice lines the thing up with the joint's own axes, which are tilted at most joints; StoryStage goes by how far the joint has turned from rest.
+**Blocks aimed at a joint** differ from Alice in three ways (spec 02, section 2b, rule 11). With `place`, Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; StoryStage counts only the head's turn, from the way its object faces, and goes by the way the object faces for the rest. Alice lines the thing up with the joint itself; StoryStage lines it up with the middle of the joint's skin. With `orientTo` and `moveAndOrientTo`, Alice lines the thing up with the joint's own axes, which are tilted at most joints; StoryStage goes by how far the joint has turned from rest. The report has a line for each of the three aimed at a joint, saying to play the scene and check. None of the 54 worlds tried has one.
 
 ### 5.3 Values
 
@@ -117,7 +120,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 5. **A size of 0** (`setHeight` 0, `resize` by 0), which Alice worlds hide things with, is 0.01, too small to see, and reported: the film stops at a size of 0.
 
-6. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
 ### 5.4 The last check
 
@@ -164,7 +167,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
 
 - the logline "Who wants what and what stands in their way?" and the synopsis "What happens, from the beginning to the end?". Both are text in the film, not hints, so the Code editor is open from the start, whatever the teacher's setting for imports (WP10.8). They're `STARTING_STORY`, in `@storystage/production`. While either is still word for word this, it isn't the learner's own story: `ownStory` gives it as empty, for the Prompter and Learn;
-- one frame, blank but for the world's own models: those the import brought in, not Backstage's. Each is drawn once, from the front, with the black and white sketch every imported model gets (spec 17), in rows across the frame, up to the 30 a frame holds. A stand-in has no model to draw, so it's left out. An `.a3p` brings no models, so its frame is blank.
+- one frame, blank but for the world's models, the world's own and Backstage's (the owner, 29 Dec 2026). Each is drawn once, from the front, with the black and white sketch every model has (spec 17), in rows across the frame. A frame holds 30, so they go in this order: the world's own, then Backstage's cast, props and set, with the flattest of the set last. Left out are any past 30, a stand-in, which has no model to draw, and Backstage's ground laid flat, such as a pond or a flat stretch of grass: from the front it's only a line. The page draws them (`drawFirstFrame`), once the import is done, as the worker can't load Backstage's sketches to see what shape they are.
 
 `manifest.filmKind` (`03-production-format.md` section 1.8; decision 0097, point 11) goes by the world's own blocks: interactive if it has an event for a click or a key, or a question to the viewer, and linear otherwise. All of Alice's 34 starters are linear.
 

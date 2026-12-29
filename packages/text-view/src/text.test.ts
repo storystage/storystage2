@@ -68,6 +68,11 @@ describe('javaText (Alice’s Java formatter, WP7.6)', () => {
 `);
   });
 
+  it('writes “=, ignoring capitals” as a function of its own', () => {
+    const words = JSON.stringify(sampleProgram()).replace('"op":"less"', '"op":"sameWord"');
+    expect(javaText(JSON.parse(words)).text).toContain('if (sameWord(x, 2.0) && (!false))');
+  });
+
   it('has a span for every node the Python-like text has', () => {
     const p = sampleProgram();
     const nodes = (spans: readonly { node: string }[]) => spans.map((s) => s.node).sort();

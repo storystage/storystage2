@@ -119,6 +119,44 @@ describe('a block dropped from the palette (3i.6)', () => {
     expect(freshIn(program, blocksOf(main.body))).toEqual([]);
   });
 
+  it('is found in a value inside a value, and in an event’s own values', () => {
+    const num = (value: number): Expression => ({ id: mint(), kind: 'number', value });
+    const sum = { id: mint(), kind: 'arithmetic', op: 'add', left: num(1), right: num(2) } as const;
+    const wait: Statement = {
+      id: mint(),
+      kind: 'call',
+      target: cat(),
+      callee: { kind: 'story', name: 'delay' },
+      args: { duration: sum },
+      details: {},
+    };
+    const timer = mint();
+    const seconds = num(2);
+    const listener = {
+      id: timer,
+      kind: 'listener',
+      event: 'timer',
+      args: { seconds },
+      details: {},
+      params: [],
+      body: [wait],
+    } as const;
+    const held = {
+      ...program,
+      types: [{ ...scene, listeners: [listener] }, ...program.types.slice(1)],
+    };
+    const read = { owner: timer, args: { seconds }, details: {}, body: [wait] };
+    expect(freshIn(held, read)).toEqual([]);
+    const asked = num(9);
+    expect(freshIn(held, { ...read, args: { seconds: asked } })).toEqual([
+      { place: { kind: 'value', node: timer, slot: 'args', param: 'seconds' }, node: asked },
+    ]);
+    const inSum = { ...wait, args: { duration: { ...sum, right: asked } } };
+    expect(freshIn(held, { ...read, body: [inSum] })).toEqual([
+      { place: { kind: 'value', node: sum.id, slot: 'right' }, node: asked },
+    ]);
+  });
+
   it('is told apart when it holds blocks the program has, which a step would copy', () => {
     const empty = newControl('doTogether', mint) as Statement & { body: readonly Statement[] };
     const holding = { ...empty, body: [main.body[0]!] };

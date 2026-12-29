@@ -10,7 +10,6 @@ import { importAliceModels } from '@storystage/backstage-import/alice-models';
 import { packFolder, type ImportTools } from '@storystage/backstage-import';
 import type { PackedModel } from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
-import { sketchesOf } from './first-frame.ts';
 import type { ImportGap } from './gaps.ts';
 import {
   ifWhole,
@@ -165,7 +164,7 @@ export async function importAlicePlayerWorld(
           ? 'It’s one of The Sims 2’s models, which StoryStage can’t use.'
           : null),
     },
-    { models: packed, sound, sketches: sketchesOf(packed, modelFiles) },
+    { models: packed, sound },
   );
 
   // The world's own pictures come later (decision 0095, point 5): the report lists them.

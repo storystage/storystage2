@@ -116,9 +116,16 @@ import {
   type VariableType,
 } from './names.ts';
 import { addSceneVariable } from '@storystage/story-api/editing';
-import { answerType, given, isCompareOp, setForm } from './variables.ts';
+import { answerType, given, isCompareOp, noCapitals, setForm } from './variables.ts';
 import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
+import {
+  questionActors,
+  stepNames,
+  stepQuestions,
+  type StepName,
+  type StepQuestion,
+} from './step-menus.ts';
 import { SHIPPED_CATALOGUE } from './shipped-catalogue.ts';
 import { sideProblems } from './sides.ts';
 import { stepActors, stepBlocks, type StepBlock } from './step-blocks.ts';
@@ -497,6 +504,21 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   stepBlocks(actor: string, before: readonly PlanStep[], frame: string | null): StepBlock[] {
     const world = this.#world(frame);
     return stepBlocks(actor, stageAfter(before, world), world);
+  }
+
+  /** Who and what a question after `before` can be about (section 6.13). */
+  questionActors(before: readonly PlanStep[], frame: string | null): string[] {
+    return questionActors(stageAfter(before, this.#world(frame)));
+  }
+
+  /** What a question after `before` can ask of `actor` (section 6.13). */
+  stepQuestions(actor: string, before: readonly PlanStep[], frame: string | null): StepQuestion[] {
+    return stepQuestions(actor, stageAfter(before, this.#world(frame)));
+  }
+
+  /** The names in braces a step after `before` can use (section 6.13). */
+  stepNames(before: readonly PlanStep[], frame: string | null): StepName[] {
+    return stepNames(stageAfter(before, this.#world(frame)));
   }
 
   /** Who can do a step that comes after `before` (S5's review). */
@@ -1612,6 +1634,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     }
     if (!isCompareOp(is))
       return fail('bad_argument', `${name} isn't true or false: compare it, with is and value.`);
+    if (is === 'sameWord' && answer !== 'Text') return fail('bad_argument', noCapitals(name));
     // A whole number is compared as one, and any other number as it's given.
     const value = text(c.value);
     const wanted = answer === 'WholeNumber' && /^-?\d+$/.test(value) ? answer : 'Number';

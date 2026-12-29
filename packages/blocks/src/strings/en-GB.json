@@ -17,6 +17,7 @@
   "block.op.divide": "÷",
   "block.op.remainder": "remainder",
   "block.op.equal": "=",
+  "block.op.sameWord": "=, ignoring capitals",
   "block.op.notEqual": "≠",
   "block.op.less": "<",
   "block.op.lessOrEqual": "≤",

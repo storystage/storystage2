@@ -48,18 +48,23 @@ import { heldBy, holdable, holderWords } from './repeats.ts';
 import { LISTENER_EVENTS, type OfferedStepKind } from './tools.ts';
 import {
   answerType,
+  cantCompare,
   classOn,
   compareProblem,
   givenActorProblem,
+  givenCant,
   givenTargetProblem,
   isHere,
   nameTaken,
+  nameWords,
   namesOn,
   notHere,
+  opening,
   saidOn,
   sameNames,
   sameOneProblem,
   setProblem,
+  shortWords,
   theirWords,
   variableProblem,
 } from './variables.ts';
@@ -485,14 +490,14 @@ function questionProblem(
     const holds = namesOn(stage)(variable);
     if (holds === undefined) return notHere(variable);
     if (action !== '' || targetOf(step) !== '')
-      return `A question about ${variable} is about its value, so it needs no block and no object.`;
+      return `This question is only about ${nameWords(actor, stage)}, so it doesn’t need a block or an object.`;
     const other = step.details.find((d) => d.name !== 'is' && d.name !== 'value');
     if (other) return `A question has no ${other.name} setting.`;
     if (classOn(stage, actor) !== undefined) return sameOneProblem(step, variable, stage);
     const answer = answerType(holds);
     return answer === null
-      ? `A step can’t compare ${variable} yet.`
-      : compareProblem(step, variable, answer, stage, world);
+      ? cantCompare(variable, stage)
+      : compareProblem(step, opening(variable, stage), answer, stage, world);
   }
   if (action.trim() === '') return 'Say what this step asks.';
   const joint = splitJoint(actor);
@@ -518,7 +523,7 @@ function questionProblem(
     return `${action} isn’t a question you can ask about the ${who}.`;
   const answer = answerType(entry.returns);
   if (answer === null) return `A step can’t ask ${action} yet.`;
-  const compared = compareProblem(step, action, answer, stage, world);
+  const compared = compareProblem(step, `“${shortWords(entry)}”`, answer, stage, world);
   if (compared) return compared;
   const known = new Set(['is', 'value', ...entry.params.map((p) => p.name)]);
   const unknown = step.details.find((d) => !known.has(d.name));
@@ -601,8 +606,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (!entry || entry.kind !== 'procedure') {
         const given = bracedName(step.actor);
         // What an event gives is only as much as every one of them can do.
-        if (given !== null)
-          return `${given} could be a thing or a person, so a step can’t have it ${step.action}. Name who does this instead.`;
+        if (given !== null) return givenCant(given, step.action, stage);
         const who = step.actor === 'this' ? 'scene' : step.actor;
         return `The ${who} has no ${step.action} block.`;
       }
@@ -631,7 +635,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       const said = given('text') ?? world.lines.get(step.line);
       // A script line's voice is made before the scene runs, so nothing can be looked up in it.
       if (step.action === 'speakLine' && looksUp(said ?? '', saidOn(stage)))
-        return 'Speak line says a line exactly as it’s written. Use say for words with a variable in them.';
+        return 'Speak line says a line exactly as it’s written. To put a variable in the words, use say instead.';
       return wordsProblem(given('text'), step, true, world, stage);
     }
     case 'add':

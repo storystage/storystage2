@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { simsThing } from './sims.ts';
 import { importAlicePlayerWorld, type A3wImportOptions } from './import-a3w.ts';
 import { readA3wParts } from './read-a3w.ts';
+import { drawFirstFrame } from './first-frame.ts';
 import { addAliceSounds } from './sounds.ts';
 import {
   modelClass,
@@ -108,10 +109,11 @@ describe('importAlicePlayerWorld', () => {
       ['class/Biped/robot', 'not-sure'],
     ]);
     // Its own models are drawn on the first frame, from the sketches that came with them.
-    const drawn = r.production.frames[0]!.sketches;
+    const withModels = await drawFirstFrame(r.production, r.modelFiles, async () => null);
+    const drawn = withModels.frames[0]!.sketches;
     expect(drawn.map((s) => s.item)).toEqual(['class/Quadruped/tiger', 'class/Biped/robot']);
     expect(drawn.every((s) => s.facing === 'front' && s.pose === null)).toBe(true);
-    const withSounds = await addAliceSounds(r, async () => 1);
+    const withSounds = await addAliceSounds({ ...r, production: withModels }, async () => 1);
     const file = await saveProduction(withSounds.production, {
       audio: new Map(),
       models: r.modelFiles,

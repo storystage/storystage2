@@ -9,6 +9,7 @@
  * Owner: S3. Spec: `docs/spec/03-production-format.md`, section 2.3; `07-ux.md`, section 7.7.
  */
 export * from './duck.ts';
+export * from './effects.ts';
 export * from './live.ts';
 export * from './music.ts';
 export * from './out.ts';
