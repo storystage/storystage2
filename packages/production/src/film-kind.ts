@@ -78,16 +78,25 @@ export const asksViewer = anywhere(isQuestion);
  */
 export const hasChances = anywhere(isChance);
 
-/** Whether `scene` runs one of these: in its own code, or a method that code calls, however deep. */
+/**
+ * Whether `scene` runs one of these: in its own code, in a method that code calls, however deep, or
+ * in what a variable of its own or of a learner's class starts at.
+ */
 function sceneRuns(p: Production, scene: SceneId, is: (node: AstNode) => boolean): boolean {
   const { types } = p.program;
   const entry = p.scenes.find((s) => s.id === scene)?.method;
   const own = types.find((t) => t.methods.some((m) => m.id === entry));
   if (!own) return false;
+  const first = new Set(p.scenes.map((s) => s.method));
+  const starts = types.filter((t) => t === own || !t.methods.some((m) => first.has(m.id)));
   const methods = new Map(types.flatMap((t) => t.methods.map((m) => [m.id, m] as const)));
   const seen = new Set<NodeId>();
   // A method nothing calls never runs, so only the scene's first and its listeners start it.
-  const waiting: AstNode[] = [methods.get(entry!)!, ...own.listeners];
+  const waiting: AstNode[] = [
+    methods.get(entry!)!,
+    ...own.listeners,
+    ...starts.flatMap((t) => t.fields),
+  ];
   let found = false;
   while (!found && waiting.length > 0) {
     walk(waiting.pop()!, (node) => {
@@ -106,9 +115,18 @@ function sceneRuns(p: Production, scene: SceneId, is: (node: AstNode) => boolean
 export const sceneAsks = (p: Production, scene: SceneId): boolean =>
   asksViewer(p) && sceneRuns(p, scene, isQuestion);
 
-/** Whether `scene` may run for another time than it was measured: by an answer, or by chance. */
+const isFilmVariable = (node: AstNode): boolean => node.kind === 'filmRef';
+
+/** Whether a film's variables may hold something else than when it was measured. */
+const isUnsettled = anywhere((node) => isInteractiveBlock(node) || isChance(node));
+
+/**
+ * Whether `scene` may run for another time than it was measured: by an answer, by chance, or by a
+ * film variable that one of those, or the viewer, may have set in another scene.
+ */
 export const sceneVaries = (p: Production, scene: SceneId): boolean =>
-  sceneAsks(p, scene) || (hasChances(p) && sceneRuns(p, scene, isChance));
+  isUnsettled(p) &&
+  sceneRuns(p, scene, (node) => isQuestion(node) || isChance(node) || isFilmVariable(node));
 
 /** The production as a film of kind `filmKind`. A pure change: its blocks stay as they are. */
 export const withFilmKind = (p: Production, filmKind: FilmKind): Production => ({

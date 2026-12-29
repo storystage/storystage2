@@ -143,9 +143,19 @@ export class FakeStage implements EditableStage {
     return [...this.lost, ...this.timeline.missingSounds()];
   }
 
+  /** How black the scene's fade makes the picture now, from 0 to 1. */
+  fade(): number {
+    return this.timeline.fade();
+  }
+
   /** Records preloading; there's nothing to get ready. */
   async preload(setup: SceneSetup): Promise<void> {
     this.record('preload', [setup]);
+  }
+
+  /** Recorded: the fake stage draws no crossfade. */
+  endCrossfade(): void {
+    this.record('endCrossfade', []);
   }
 
   /** A crossfade is recorded; the fake stage draws nothing, so the old scene simply goes. */

@@ -301,6 +301,7 @@ It runs after 27.4, on an iPad, an iPhone and an Android phone, in the browser a
 - An answer in words can be used while playing and is never saved.
 - They come back to both editors' menus when they work.
 - **The scene's clock stops while a question is open,** with its speech, music and timers. Otherwise, after 20 seconds of thinking, the film would rush through 20 seconds at once. So a question has a pair of messages of its own, and can't use the way a program asks the stage for something: the worker sends everything up to that moment, the page plays up to it, and then all of it stops until the answer (S2).
+- **A question asked while its scene is still fading in** ends the fade: the viewer sees the whole scene, not black or the scene before, and the fade doesn't start again after the answer (S1, 29 Dec 2026).
 - **Two questions at one moment** come one after the other, in the runtime's usual order (S2).
 - **Its words are the learner's.** The question, and the choices in 7.1, are words the viewer reads, so the Prompter may use only the script's words or the learner's own (spec 04, section 6.5).
 

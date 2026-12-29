@@ -1024,6 +1024,10 @@ export class BabylonStage implements EditableStage {
     this.leaving = null;
   }
 
+  endCrossfade(): void {
+    this.dropLeaving();
+  }
+
   /**
    * The old scene of a crossfade, at the new scene's time: it moves on as far as the new one has
    * come, or holds still on a stage drawing at "low" quality, live, and fades out. Once the
