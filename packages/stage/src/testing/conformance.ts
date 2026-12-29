@@ -1328,6 +1328,24 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
         close(((turned % 1) + 1) % 1, 0.75);
       });
 
+      it('stops when a scene is loaded, though it was still pushed (S2)', async () => {
+        const stage = await loaded();
+        stage.schedule([steer(0, cat, 1, 0)]);
+        stage.seek(micros(2));
+        const start = SETUP.objects.find((o) => o.id === cat)!.transform.position;
+        close(Math.abs(stage.transform(cat).position.z - start.z), 2);
+        await stage.load(SETUP);
+        for (const t of [0, 5]) {
+          stage.seek(micros(t));
+          close(stage.transform(cat).position.x, start.x);
+          close(stage.transform(cat).position.z, start.z);
+        }
+        // Still pushed as the new scene starts: its own event says so again.
+        stage.schedule([steer(5, cat, 1, 0)]);
+        stage.seek(micros(6));
+        close(Math.abs(stage.transform(cat).position.z - start.z), 1);
+      });
+
       it('goes no further than all the way', async () => {
         const stage = await loaded();
         expect(() => stage.schedule([steer(0, cat, 1.5, 0)])).toThrow(StageError);
