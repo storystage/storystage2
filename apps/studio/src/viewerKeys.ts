@@ -38,7 +38,7 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
     const down = new Map<string, string>();
     const pass = (e: KeyboardEvent) => {
       const canvas = host.current?.querySelector('canvas');
-      if (!canvas || !PASSED.test(e.key)) return;
+      if (!canvas) return;
       // Shift may have come or gone since the press.
       const key = e.key.toLowerCase();
       const heard = e.target === canvas;
@@ -54,6 +54,7 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
         down.set(key, e.key);
         return;
       }
+      if (!PASSED.test(e.key)) return;
       if (!on.current || e.ctrlKey || e.altKey || e.metaKey) return;
       const from = e.target;
       const idle =
@@ -66,12 +67,11 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
       // The arrows would scroll the page as well.
       if (e.key.startsWith('Arrow')) e.preventDefault();
     };
-    // A key let go in another window is never heard here, so it's let go as this one loses the focus,
-    // or the picture does. Said to the picture before it hears that itself, each is let go once.
+    // A key let go in another window is never heard here, so it's let go as this one loses the focus.
+    // Not when only the picture does: pressing an on-screen key takes it (S3).
     const left = (e: FocusEvent) => {
       const canvas = host.current?.querySelector('canvas');
-      // Another thing on the page losing it changes nothing: its keys are still heard.
-      if (!canvas || (e.target instanceof Node && e.target !== canvas)) return;
+      if (!canvas || e.target instanceof Node) return;
       const keys = [...down.values()];
       down.clear();
       for (const key of keys) canvas.dispatchEvent(new KeyboardEvent('keyup', { key }));

@@ -127,14 +127,16 @@ describe('useViewerKeys', () => {
     expect(heard).toHaveLength(4);
   });
 
-  it('lets go once of a key on the picture when the picture loses the focus', () => {
+  it('keeps a key down when only the picture loses the focus, as an on-screen key takes it', () => {
     const { heard } = show(film('keyPress'));
     const picture = screen.getByLabelText('picture');
-    fireEvent.keyDown(picture, { key: 'g' });
+    // Space and Enter are never passed on, but one the picture heard is let go wherever that is (S2).
+    for (const key of ['g', ' ']) fireEvent.keyDown(picture, { key });
     fireEvent.blur(picture);
+    expect(heard).toEqual(['keydown g', 'keydown  ']);
+    for (const key of ['g', ' ']) fireEvent.keyUp(screen.getByText('Pause'), { key });
     fireEvent.blur(window);
-    fireEvent.keyUp(document.body, { key: 'g' });
-    expect(heard).toEqual(['keydown g', 'keyup g']);
+    expect(heard.slice(2)).toEqual(['keyup g', 'keyup  ']);
   });
 
   it('lets go only a key the picture heard pressed, wherever it’s let go (S5)', () => {
