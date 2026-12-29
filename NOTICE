@@ -9,7 +9,8 @@ pnpm-lock.yaml by `pnpm notice`, and CI fails when they are out of date or when 
 breaks the policy (CLAUDE.md rule 8; tools/repo/src/licences.ts). This header is
 tools/repo/notice-header.txt. Rust crates in apps/desktop are checked
 against the same policy by cargo-deny (apps/desktop/src-tauri/deny.toml) and are listed in
-the "Native layer" section, kept by hand until the app bundles carry their own notices (WP15).
+the "Native layer" section, kept by hand until the app bundles carry their own notices (WP15);
+`pnpm licences` names any that's missing.
 Backstage models and sketches carry their licence, credit line and source in backstage.json.
 
 Each line: package  version(s)  licence.
@@ -57,7 +58,7 @@ FFmpeg (libavcodec's AAC encoder and libavutil, unmodified, as WebAssembly)  LGP
   Its licence, our copy of its exact source and how to replace the file:
   aac-encoder/SOURCE.txt and aac-encoder/COPYING.LGPLv2.1.txt beside the browser version
 
-== Native layer (Rust, apps/desktop/src-tauri/Cargo.toml, direct dependencies) ==
+== Native layer (Rust, every Cargo.toml in apps/desktop, direct dependencies) ==
 
 tauri  2  Apache-2.0 OR MIT
 tauri-build  2  Apache-2.0 OR MIT
@@ -80,6 +81,19 @@ rustls  0.23  Apache-2.0 OR ISC OR MIT
 tokio  1  MIT
 zeroize  1  Apache-2.0 OR MIT
 tauri-plugin-fs  2  Apache-2.0 OR MIT
+tauri-plugin-dialog  2  Apache-2.0 OR MIT
+tauri-plugin-opener  2  Apache-2.0 OR MIT
+base64  0.22  MIT OR Apache-2.0
+flate2  1  MIT OR Apache-2.0
+zip  9  MIT
+ring  0.17  Apache-2.0 AND ISC
+getrandom  0.4  MIT OR Apache-2.0
+libc  0.2  MIT OR Apache-2.0
+windows  0.62  MIT OR Apache-2.0
+jni  0.21  MIT OR Apache-2.0
+ndk  0.9  MIT OR Apache-2.0
+ndk-context  0.1  MIT OR Apache-2.0
+ndk-sys  0.6  MIT OR Apache-2.0
 Tauri's template for the .msi  2.12.3  Apache-2.0 OR MIT  (changed; apps/desktop/src-tauri/windows/main.wxs)
 
 == Bundled files (apps/desktop/src-tauri/speech-models.json) ==
