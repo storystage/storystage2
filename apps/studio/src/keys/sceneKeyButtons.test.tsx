@@ -233,4 +233,17 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     rerender(<Player p={p} />);
     expect(screen.queryByText(lost)).toBeNull();
   });
+
+  it('says so of a gamepad that can’t work here, until it goes', () => {
+    render(<Player p={film(...all)} />);
+    const other = Object.assign(pad([0, 0], 0), { mapping: '' });
+    pads = [other];
+    tell('gamepadconnected', other);
+    const wont = 'This gamepad won’t work here. Try its cable or USB receiver.';
+    expect(screen.getByText(wont).getAttribute('role')).toBe('status');
+    expect(sent).toEqual([]);
+    pads = [];
+    tell('gamepaddisconnected', other);
+    expect(screen.queryByText(wont)).toBeNull();
+  });
 });

@@ -42,6 +42,13 @@ const buttonOf = (key: string): 1 | 2 | null =>
 /** Its arrow buttons, by the way each pushes. */
 const WAY = new Map<string, string>(Object.entries(STEER_KEYS).map(([way, key]) => [key, way]));
 
+/** What's said of a gamepad, under the picture. */
+const PAD_NEWS = {
+  ready: 'keys.padReady',
+  lost: 'keys.padLost',
+  unknown: 'keys.padUnknown',
+} as const;
+
 export interface SceneKeyButtonsProps {
   /** What holds the stage's canvas. */
   readonly host: RefObject<HTMLElement | null>;
@@ -211,11 +218,12 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       production.manifest.runningOrder.some((r) => hasControls(sceneControls(production, r.scene))),
     [production],
   );
-  const [pad, setPad] = useState<'ready' | 'lost' | null>(null);
+  const [pad, setPad] = useState<'ready' | 'lost' | 'unknown' | null>(null);
   useEffect(() => {
     if (!forPads) return;
     return watchPads({
       onReady: () => setPad('ready'),
+      onUnknown: (there) => setPad((was) => (there ? 'unknown' : was === 'unknown' ? null : was)),
       onLost: () => {
         const stops = now.current.playing;
         setPad(stops ? 'lost' : null);
@@ -267,7 +275,7 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
       {/* Under everything, so no button moves; and always there, so a screen reader hears it. */}
       {forPads && (
         <p role="status" className="ss-keys-news">
-          {pad === null ? null : words.t(pad === 'ready' ? 'keys.padReady' : 'keys.padLost')}
+          {pad === null ? null : words.t(PAD_NEWS[pad])}
         </p>
       )}
     </>
