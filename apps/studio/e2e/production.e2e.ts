@@ -315,6 +315,37 @@ test('a question dragged from the palette marks the values it fits, and a miss s
   await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
 });
 
+test('a timer reads “every … seconds” in Blocks, and a question goes in it', async ({ page }) => {
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /^every .* seconds$/ }).click();
+  const timer = page.locator('.pr-workspace .ss_listener');
+  await expect(timer).toBeVisible();
+  // Its words were "every {seconds} seconds", with the value after them.
+  const x = async (at: Locator) => (await at.boundingBox())!.x;
+  const word = (name: string) =>
+    timer.locator(':scope > .blocklyLabelField').filter({ hasText: new RegExp(`^${name}$`) });
+  const seconds = timer.locator('.ss_none');
+  expect(await x(word('every'))).toBeLessThan(await x(seconds));
+  expect(await x(seconds)).toBeLessThan(await x(word('seconds')));
+
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const question = flyoutBlock(page, 'getHeight');
+  await flyoutScrolledTo(page, question);
+  const from = (await question.boundingBox())!;
+  const to = (await seconds.boundingBox())!;
+  await page.mouse.move(from.x + from.height / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + to.height / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(timer.locator('.ss_storyfn_getHeight')).toBeVisible();
+  await expect(undoButton(page)).toHaveText(/height/);
+});
+
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
   page,
 }) => {
@@ -438,6 +469,9 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
 test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
   page,
 }) => {
+  // 23 to 26 s on GitHub, most of it two accessibility checks and a rehearsal: a slower machine
+  // passed the usual 30 s.
+  test.setTimeout(90_000);
   await openCode(page);
   await page.getByRole('button', { name: 'Add a marker here' }).click();
   const fields = page.getByRole('group', { name: 'Where marker1 is' });
@@ -479,17 +513,19 @@ test('a marker is put on the ground and named, and the penguin turns to face it 
   await page.getByRole('button', { name: 'Remove byTheDoor from the scene' }).click();
   await expect(page.getByText('byTheDoor stays: one block in the code uses it.')).toBeVisible();
 
-  // It plays.
+  // It plays. Rehearse to here leaves the block marked. A whole rehearsal marks it for a moment,
+  // which a machine that froze for the 3 s scene never saw (27 Dec 2026). By its id, as a block's
+  // text has every block below it too.
   const view = page.getByRole('region', { name: 'Scene view' });
-  await view.getByRole('button', { name: 'Rehearse', exact: true }).click();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('.pr-workspace .ss-highlight-rehearse')
-        ?.textContent?.includes('byTheDoor'),
-    null,
-    { polling: 'raf', timeout: 45_000 },
+  const turned = page.locator(
+    '.pr-workspace .blocklyBlockCanvas:not(.blocklyFlyout *) .ss_story_turnToFace',
   );
+  await turned.click({ position: { x: 8, y: 8 } });
+  await view.getByRole('button', { name: 'Rehearse to here' }).click();
+  await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const marked = page.locator('.pr-workspace .ss-highlight-rehearse');
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toHaveAttribute('data-id', (await turned.getAttribute('data-id'))!);
   await view.getByRole('button', { name: 'Stop' }).click();
   await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
@@ -879,6 +915,42 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
   await expect(view.getByRole('button', { name: 'Restart' })).toBeVisible();
   expect(await main.evaluate((m) => m.scrollTop)).toBe(0);
   await expect(view.locator('canvas')).toBeInViewport({ ratio: 1 });
+});
+
+// The controls took another line as the scene started, and one fewer as it ended, so the picture
+// went down by 58 px and then up by 93 under the eyes of whoever was watching it (27 Dec 2026).
+test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openCode(page);
+  const view = page.getByRole('region', { name: 'Scene view' });
+  const press = (name: string) => view.getByRole('button', { name, exact: true }).click();
+  const shows = (name: string) =>
+    expect(view.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 15_000 });
+  // From the scene view's own top, as a press can scroll the page.
+  const places = () =>
+    page.evaluate(() => {
+      const top = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect().top;
+      return ['.pr-scene-view', '.pr-scene-tools', '.pr-code'].map((selector) =>
+        Math.round(top(selector) - top('.pr-scene')),
+      );
+    });
+  await expect(view.getByRole('button', { name: 'Rehearse to here' })).toBeEnabled();
+  for (const width of [1024, 1180, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await shows('Rehearse');
+    const before = await places();
+    const still = (when: string) => expect.poll(places, `${when} at ${width} px`).toEqual(before);
+    await press('Rehearse');
+    await shows('Pause');
+    await still('playing');
+    // Ended: Restart and Stop, and no Pause.
+    await expect(view.getByRole('button', { name: 'Pause' })).toHaveCount(0, { timeout: 15_000 });
+    await still('ended');
+    await press('Stop');
+    await shows('Rehearse');
+    await still('stopped');
+  }
 });
 
 // Blockly lets go of the chosen block as focus leaves it for the button, so this said "Choose a

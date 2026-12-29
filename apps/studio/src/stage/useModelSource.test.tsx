@@ -3,7 +3,7 @@ import { browserHost, type HostInterface } from '@storystage/host';
 import { exampleProduction, type Production, type ProductionFiles } from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { servingShelf, shelfSound, SHELF_DOOR, SHELF_WAVES } from '../sound/testing.ts';
 
 const SHELF_RAIN = shelfSound('kenney/Effect/rain', 'Rain', 4);
@@ -235,7 +235,8 @@ describe('useModelSource', () => {
     };
     const [crate, duck] = [model('crate'), model('duck')];
     let stored = [crate];
-    const store = { list: async () => stored, read: async () => new Uint8Array([1]) };
+    const read = vi.fn(async (_id: string, _path: string) => new Uint8Array([1]));
+    const store = { list: async () => stored, read };
     const from = {
       ...host,
       classes: { ...host.classes, backstage: () => store },
@@ -243,6 +244,13 @@ describe('useModelSource', () => {
     const { result } = renderHook(() => useModelSource(from, exampleProduction(), NO_FILES));
     const shown = () => result.current.catalogue.map((i) => i.id);
     await waitFor(() => expect(shown()).toEqual([crate.id]));
+    // Its card's picture, with no film using it: the model itself isn't read.
+    const crateId = crate.id as BackstageId;
+    expect(result.current.thumbnail(crateId)).toBeNull();
+    const picture = await result.current.readThumbnail!(crateId);
+    expect(picture).toMatch(/^blob:/);
+    expect(result.current.thumbnail(crateId)).toBe(picture);
+    expect(read.mock.calls).toEqual([[crate.id, 'thumb.webp']]);
     // The film open now has the crate on its stage.
     await result.current.prepare([crate.id]);
     const found = () => result.current.source.find(crate.id as BackstageId);

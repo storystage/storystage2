@@ -205,7 +205,7 @@ describe('ScreeningPlayer', () => {
     });
     await player.prepare();
     expect(player.state.error).toEqual({
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
       node: null,
     });
   });
@@ -240,7 +240,7 @@ describe('ScreeningPlayer', () => {
     for (let i = 0; i < 10 && player.state.playing; i++) await after(100);
     expect(player.state.playing).toBe(false);
     expect(player.state.error).toMatchObject({ node: bad.id });
-    expect(player.state.error?.words).toMatch(/can't use/);
+    expect(player.state.error?.words).toMatch(/can’t use/);
   });
 
   it('draws a still the film has passed without moving, and moves to one in another scene first', async () => {
@@ -438,6 +438,20 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
       ['scene', S3, 12, 3],
       ['play', 6, 1],
     ]);
+  });
+
+  it('gives a sound its block’s own part and loudness, and one without them neither', () => {
+    const own = { playFrom: micros(0.5), level: [[0, 0.4]] as const };
+    const told: unknown[] = [];
+    const h = heard();
+    const spy = {
+      ...h.sounds,
+      commands: ((_, given) => void told.push(...given)) as ScreeningSounds['commands'],
+    };
+    const [bell, ...others] = timeline.sounds!;
+    soundFrom(spy, all, { ...timeline, sounds: [{ ...bell!, ...own }, ...others] }, 0);
+    expect(told[0]).toMatchObject({ sound: 'bell', ...own });
+    for (const key of ['playFrom', 'level']) expect(told[1]).not.toHaveProperty(key);
   });
 
   it('gives each sound not over yet, from its scene’s start, so one playing is heard part-way', () => {
@@ -723,5 +737,103 @@ describe('ScreeningPlayer’s speech (the owner’s choice of 29 Nov 2026)', () 
     await quiet.player.prepare();
     await quiet.player.play();
     expect(quiet.player.state.playing).toBe(true);
+  });
+});
+
+/** Speak lines that take until `made` is called for each, as a real film's first ones do. */
+function slowSpeech(of: number) {
+  const s = spoken();
+  let told: ((m: { made: number; of: number }) => void) | undefined;
+  let done = () => {};
+  const speech: ScreeningVoices = {
+    ...s.speech,
+    prepare: (onMade) => {
+      told = onMade;
+      return new Promise((r) => (done = r));
+    },
+  };
+  return { ...s, speech, made: (n: number) => (n < of ? told?.({ made: n, of }) : done()) };
+}
+
+describe('A press on Play, while the film gets ready (S4’s find, 27 Dec 2026)', () => {
+  async function ready() {
+    const s = slowSpeech(3);
+    const it = setup(exampleProduction(), { speech: () => s.speech });
+    const timeline = (await it.player.prepare())!;
+    return { ...it, s, timeline };
+  }
+
+  it('shows at once, says how many voices are made, then plays', async () => {
+    const { player, s } = await ready();
+    const playing = player.play();
+    expect(player.state).toMatchObject({ playing: false, starting: { voices: null } });
+    await settle();
+    s.made(1);
+    expect(player.state.starting).toEqual({ voices: { made: 1, of: 3 } });
+    s.made(3);
+    await playing;
+    expect(player.state).toMatchObject({ playing: true, starting: null, time: 0 });
+  });
+
+  it('starts the scene once, however often it’s pressed', async () => {
+    const { player, s, workers: w } = await ready();
+    const before = w.started();
+    const presses = [player.play(), player.play(), player.play()];
+    await settle();
+    s.made(3);
+    await Promise.all(presses);
+    expect(w.started()).toBe(before + 1);
+    expect(s.take().filter((c) => c[0] === 'from')).toHaveLength(1);
+  });
+
+  it('is stopped by Pause, and can be pressed again while the same voices are made', async () => {
+    const { player, s, after } = await ready();
+    const first = player.play();
+    await settle();
+    s.made(1);
+    player.pause();
+    expect(player.state).toMatchObject({ playing: false, starting: null });
+    // One made after that says nothing.
+    s.made(2);
+    expect(player.state.starting).toBeNull();
+    const again = player.play();
+    expect(player.state.starting).toEqual({ voices: { made: 2, of: 3 } });
+    s.made(3);
+    await Promise.all([first, again]);
+    expect(player.state.playing).toBe(true);
+    await after(300);
+    expect(player.state.time).toBe(micros(0.3));
+  });
+
+  it('stays stopped when the voices are made after a Pause', async () => {
+    const { player, s, after } = await ready();
+    const playing = player.play();
+    await settle();
+    player.pause();
+    s.made(3);
+    await playing;
+    await after(300);
+    expect(player.state).toMatchObject({ playing: false, starting: null, time: 0 });
+    expect(s.take().filter((c) => c[0] === 'from')).toEqual([]);
+  });
+
+  it('plays from where the learner jumps meanwhile', async () => {
+    const { player, s, timeline, after } = await ready();
+    const playing = player.play();
+    await settle();
+    const to = timeline.scenes[1]!.start;
+    const seeking = player.seek(to);
+    s.made(3);
+    await Promise.all([playing, seeking]);
+    expect(player.state).toMatchObject({ playing: true, time: to });
+    await after(300);
+    expect(player.state.time).toBe(to + micros(0.3));
+  });
+
+  it('isn’t left starting when the scene can’t start', async () => {
+    const { player, shown } = await ready();
+    shown.load = () => Promise.reject(new Error('no'));
+    await player.play().catch(() => undefined);
+    expect(player.state).toMatchObject({ playing: false, starting: null });
   });
 });

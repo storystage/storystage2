@@ -61,6 +61,13 @@ const PLAN: PlanStep[] = [
   { id: 'c', text: 'The owl says “Here is the key.”' },
   { id: 'd', text: 'Medium shot of both, held for 3 seconds.' },
 ];
+/** An “If” with its “Otherwise”: one line down the whole chain (spec 04 section 6.13). */
+const CHOOSING: PlanStep[] = [
+  { id: 'i', text: 'If score is more than 3:', holding: [2], chain: 'part' },
+  { id: 'j', text: 'The owl hops up.', inside: true, insideStep: 1, chain: 'part' },
+  { id: 'o', text: 'Otherwise:', holding: [4], chain: 'part' },
+  { id: 'k', text: 'The owl turns away.', inside: true, insideStep: 3, chain: 'end' },
+];
 
 const SCENES = [
   {
@@ -208,7 +215,7 @@ function Sheet({ theme }: { theme: Theme }) {
             speech={{
               phase: 'idle',
               level: 0,
-              problem: "I didn't catch that. Try again, a little closer.",
+              problem: 'I didn’t catch that. Try again, a little closer.',
               toggle: () => {},
               cancel: () => {},
             }}
@@ -223,6 +230,12 @@ function Sheet({ theme }: { theme: Theme }) {
 
         <Section title="The Prompter's plan">
           <PlanSteps steps={plan} onReorder={setPlan} onEdit={() => {}} />
+          <PlanSteps
+            label="A plan that chooses"
+            steps={CHOOSING}
+            onReorder={() => {}}
+            onEdit={() => {}}
+          />
         </Section>
 
         <Section title="Dialog">

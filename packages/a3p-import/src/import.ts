@@ -14,6 +14,7 @@ import {
   filmKindFor,
   FORMAT_VERSION,
   sceneId,
+  STARTING_STORY,
   type PackedModel,
   type Production,
   type SceneCard,
@@ -21,6 +22,7 @@ import {
 import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
+import { firstFrame } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
@@ -92,11 +94,6 @@ export interface ImportReport {
    * them; empty if none was. Not gaps, and not in `counts`. One with nothing close is a gap.
    */
   readonly swaps: readonly AliceSwap[];
-  /**
-   * Whether the viewer could drag things with the mouse in Alice, which StoryStage can't do yet, so
-   * it's a gap too. In a film that came in linear, it was all the viewer could do (S5, D's words).
-   */
-  readonly dragged: boolean;
 }
 
 /** One of the world's own sounds, as it was in the file (`addAliceSounds` puts it in the film). */
@@ -238,9 +235,14 @@ export function importDecodedWorld(
     },
     program: built.program,
     scenes: [{ id: scene, setup: world.setup, method: built.sceneMethod }],
-    storyboard: { logline: '', synopsis: '', arc: { template: 'free', parts: [] }, cards: [card] },
+    storyboard: {
+      ...STARTING_STORY,
+      arc: { template: 'free', parts: [] },
+      cards: [card],
+    },
     script: [],
-    frames: [],
+    // The page draws the models on it (`drawFirstFrame`).
+    frames: [firstFrame(scene)],
   };
 
   // The import makes what `checkReferences` asks for; anything else is a bug here, not the file's.
@@ -259,7 +261,7 @@ export function importDecodedWorld(
   return {
     ok: true,
     production,
-    report: { gaps, counts, swaps: world.swaps, dragged: built.dragged },
+    report: { gaps, counts, swaps: world.swaps },
     sizes: world.sizes,
     modelFiles: new Map(),
     broughtModels: [],

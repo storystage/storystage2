@@ -1,7 +1,7 @@
 {
-  "$schema": "https://storystage.org/spec/story-api/0.19/story-api.schema.json",
-  "$id": "https://storystage.org/spec/story-api/0.19/story-api.json",
-  "version": "0.19.0",
+  "$schema": "https://storystage.org/spec/story-api/0.20/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.20/story-api.json",
+  "version": "0.20.0",
   "status": "draft",
   "language": "en-GB",
   "space": {
@@ -1385,6 +1385,42 @@
       "words": "how blurry the rest is"
     },
     {
+      "name": "volume",
+      "type": "Number",
+      "default": 1,
+      "range": "portion",
+      "words": "how loud"
+    },
+    {
+      "name": "fadeIn",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "fade in for"
+    },
+    {
+      "name": "fadeOut",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "fade out for"
+    },
+    {
+      "name": "playFrom",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "play from"
+    },
+    {
+      "name": "playTo",
+      "type": "Number",
+      "default": null,
+      "defaultMeans": "the sound’s end",
+      "range": "positive",
+      "words": "play to"
+    },
+    {
       "name": "setOfVisuals",
       "type": "Thing[]",
       "default": null,
@@ -1434,7 +1470,13 @@
           "words": "sound"
         }
       ],
-      "details": [],
+      "details": [
+        "volume",
+        "fadeIn",
+        "fadeOut",
+        "playFrom",
+        "playTo"
+      ],
       "words": "play {audioSource}",
       "origin": "alice",
       "fromAlice": [
@@ -4404,6 +4446,65 @@
       }
     },
     {
+      "name": "letViewerMove",
+      "needs": [
+        {
+          "name": "objects",
+          "type": "Model[]",
+          "words": "what the viewer moves"
+        }
+      ],
+      "gives": [],
+      "details": [],
+      "words": "let the viewer move {objects}",
+      "fromAlice": [
+        "SScene.addDefaultModelManipulation"
+      ],
+      "crosswalk": {
+        "unreal": "Input actions with a Physics Handle"
+      }
+    },
+    {
+      "name": "droppedOn",
+      "needs": [
+        {
+          "name": "objects",
+          "type": "Model[]",
+          "words": "what the viewer moves"
+        },
+        {
+          "name": "onto",
+          "type": "Model[]",
+          "words": "what it’s dropped on"
+        }
+      ],
+      "gives": [
+        {
+          "name": "object",
+          "type": "Model",
+          "words": "what moves",
+          "fromAlice": []
+        },
+        {
+          "name": "target",
+          "type": "Model",
+          "words": "target",
+          "fromAlice": []
+        }
+      ],
+      "details": [
+        "multipleEventPolicy"
+      ],
+      "defaults": {
+        "multipleEventPolicy": "enqueue"
+      },
+      "words": "when {objects} is dropped on {onto}",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Actor overlap and hit events"
+      }
+    },
+    {
       "name": "timer",
       "needs": [
         {
@@ -4738,12 +4839,6 @@
         "STextModel.setCharAt"
       ],
       "why": "Java’s string editing, left over on Alice’s text model. `getValue` and `setValue` stay."
-    },
-    {
-      "members": [
-        "SScene.addDefaultModelManipulation"
-      ],
-      "why": "Dragging objects while a film plays. It would share the screen with the scene view’s drag handles (7.1) and the Rehearse controls, and it’s pointer-only (decision 0051)."
     },
     {
       "members": [

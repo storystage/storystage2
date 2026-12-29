@@ -5,7 +5,7 @@
  * `@storystage/check`): where everyone ended, what they said and when. So any program that gets
  * there succeeds, however it's built, in either editor.
  */
-import { nodeId, type Statement } from '@storystage/ast';
+import { SCHEMA_VERSION, nodeId, type Statement } from '@storystage/ast';
 import {
   FORMAT_VERSION,
   frameId,
@@ -165,7 +165,7 @@ function film(task: StudyTask, cast: readonly Cast[], body: readonly Statement[]
       models: [],
     },
     program: {
-      schemaVersion: '1.0.0',
+      schemaVersion: SCHEMA_VERSION,
       types: [
         {
           id: id('type'),

@@ -138,7 +138,9 @@ class Writer {
   }
 
   private operand(e: Expression): void {
-    if (!OPERATORS.has(e.kind)) {
+    // Written as a function, it needs no brackets of its own.
+    const asFunction = e.kind === 'compare' && e.op === 'sameWord';
+    if (asFunction || !OPERATORS.has(e.kind)) {
       this.expression(e);
       return;
     }
@@ -191,6 +193,15 @@ class Writer {
         case 'arithmetic':
         case 'compare':
         case 'logic':
+          // Python has no such comparison, so it's a function there.
+          if (e.op === 'sameWord') {
+            this.write('same_word(');
+            this.expression(e.left);
+            this.write(', ');
+            this.expression(e.right);
+            this.write(')');
+            break;
+          }
           this.operand(e.left);
           this.write(` ${SYMBOLS[e.op]!} `);
           this.operand(e.right);

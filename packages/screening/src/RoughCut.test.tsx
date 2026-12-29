@@ -67,6 +67,29 @@ describe('RoughCut', () => {
     expect(bar.getAttribute('aria-valuetext')).toBe('0:38 of 1:12');
   });
 
+  it('is Pause as soon as Play is pressed, with how the voices are getting on', () => {
+    const { onPlayPause } = setup({ starting: { voices: { made: 3, of: 13 } } });
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onPlayPause).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe(
+      'Getting your characters’ voices ready. This can take a few minutes. The film will start by itself.',
+    );
+    const bar = screen.getByRole('progressbar', { name: 'Voices ready' });
+    expect(bar.getAttribute('aria-valuetext')).toBe('3 of 13');
+    cleanup();
+    // With only a line or two left, it doesn't speak of minutes.
+    setup({ starting: { voices: { made: 11, of: 13 } } });
+    expect(screen.getByRole('status').textContent).toBe(
+      'Getting your characters’ voices ready. The film will start by itself.',
+    );
+    cleanup();
+    // Anything shorter needs no words.
+    setup({ starting: { voices: null } });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
   it('names a segment for each scene, by number and heading', () => {
     setup();
     for (const name of ['1. Ice shelf, morning', '2. Forest, night', '3. Ice shelf, evening'])
@@ -122,12 +145,12 @@ describe('RoughCut', () => {
     expect(screen.getByRole('button', { name: 'Move scene 2' })).toBeTruthy();
   });
 
-  it('marks a scene that waits for a click, and adds "+" to the length', () => {
+  it('marks a scene that waits for the viewer, and adds "+" to the length', () => {
     const t = timeline();
     setup({
       timeline: { ...t, scenes: t.scenes.map((s, i) => (i === 1 ? { ...s, waits: true } : s)) },
     });
-    expect(screen.getByText('waits for a click')).toBeTruthy();
+    expect(screen.getByText('waits for the viewer')).toBeTruthy();
     expect(screen.getByText('0:38 / 1:12+')).toBeTruthy();
     expect(screen.getByText('0:30+')).toBeTruthy();
   });
@@ -137,6 +160,8 @@ describe('RoughCut', () => {
     expect(screen.queryByText(/waiting for the viewer/)).toBeNull();
     // Space and Enter press Pause unless the picture has been clicked, so those say to (D).
     const both = 'Click or tap something in the picture';
+    const drag = 'Drag something in the picture';
+    const all = 'Click, tap or drag something in the picture';
     for (const [events, key, note] of [
       [['clickOnObject'], null, `${both}.`],
       [['numberKeyPress'], null, 'Press a key.'],
@@ -144,6 +169,25 @@ describe('RoughCut', () => {
       [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
       [['keyPress'], 'space', 'Click the picture first, then press a key.'],
       [['clickOnScreen', 'keyPress'], 'enter', `${both}. To use a key, click the picture first.`],
+      [['letViewerMove'], null, `${drag}, or use Move things.`],
+      [['letViewerMove', 'droppedOn'], null, `${drag}, or use Move things.`],
+      [['clickOnObject', 'letViewerMove'], null, `${all}, or use Move things.`],
+      [['letViewerMove', 'keyPress'], 'g', `${drag}, use Move things, or press a key.`],
+      [
+        ['letViewerMove', 'keyPress'],
+        'space',
+        `${drag}, or use Move things. To use a key, click the picture first.`,
+      ],
+      [
+        ['clickOnScreen', 'letViewerMove', 'keyPress'],
+        'enter',
+        `${all}, or use Move things. To use a key, click the picture first.`,
+      ],
+      [
+        ['clickOnScreen', 'keyPress', 'letViewerMove'],
+        null,
+        `${all}, use Move things, or press a key.`,
+      ],
     ] as const) {
       cleanup();
       const p = exampleProduction();
@@ -208,9 +252,9 @@ describe('RoughCut', () => {
     const node = nodeId('badblk');
     const props = setup({
       time: micros(21),
-      error: { words: "This block got something it can't use.", node },
+      error: { words: 'This block got something it can’t use.', node },
     });
-    expect(screen.getByRole('alert').textContent).toBe("This block got something it can't use.");
+    expect(screen.getByRole('alert').textContent).toBe('This block got something it can’t use.');
     await userEvent.click(screen.getByRole('button', { name: 'Fix on the Production stage' }));
     expect(props.onOpenProductionStage).toHaveBeenCalledWith(node, { scene: S2, frame: 'f2' });
   });
@@ -245,10 +289,10 @@ describe('RoughCut', () => {
     });
     expect(
       screen.getByText(
-        "Scene 2 uses red fox, which this device can't find, so it shows as an outline. Choose it again in Backstage.",
+        'Scene 2 uses red fox, which this device can’t find, so it shows as an outline. Choose it again in Backstage.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/Scene 2's backdrop isn't all here/)).toBeTruthy();
+    expect(screen.getByText(/Scene 2’s backdrop isn’t all here/)).toBeTruthy();
   });
 
   it("names the joints a model hasn't got, and says nothing empty (S3's #542)", () => {
@@ -268,15 +312,15 @@ describe('RoughCut', () => {
     });
     expect(
       screen.getByText(
-        "In scene 1, owl has no joints called tailFan and crest, so those parts of its pose aren't shown.",
+        'In scene 1, owl has no joints called tailFan and crest, so those parts of its pose aren’t shown.',
       ),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "In scene 1, pip has no joint called wing, so that part of its pose isn't shown.",
+        'In scene 1, pip has no joint called wing, so that part of its pose isn’t shown.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/which this device can't find/)).toBeNull();
+    expect(screen.queryByText(/which this device can’t find/)).toBeNull();
   });
 
   it('says how many sounds a scene plays that the film hasn’t got (decision 0076)', () => {
@@ -295,11 +339,11 @@ describe('RoughCut', () => {
       }),
     });
     expect(
-      screen.getByText("In scene 1, a sound that's played isn't in this film, so it's silent."),
+      screen.getByText('In scene 1, a sound that’s played isn’t in this film, so it’s silent.'),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "In scene 2, 2 sounds that are played aren't in this film, so they're silent.",
+        'In scene 2, 2 sounds that are played aren’t in this film, so they’re silent.',
       ),
     ).toBeTruthy();
   });
@@ -320,7 +364,7 @@ describe('RoughCut', () => {
     });
     expect(
       screen.getByText(
-        "Scene 1 uses fox and penguin, which this device can't find, so they show as outlines. Choose them again in Backstage.",
+        'Scene 1 uses fox and penguin, which this device can’t find, so they show as outlines. Choose them again in Backstage.',
       ),
     ).toBeTruthy();
   });

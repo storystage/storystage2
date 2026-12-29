@@ -52,7 +52,15 @@ import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
 import type { Box } from './hull.ts';
-import type { Navigation, NavigationArea, NavigationMaker } from './navigation.ts';
+import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
+import {
+  grownTurned,
+  turnedBox,
+  type Navigation,
+  type NavigationArea,
+  type NavigationMaker,
+  type Obstacle,
+} from './navigation.ts';
 import {
   applyAction,
   bodyPose,
@@ -66,8 +74,9 @@ import {
   type OwnWalk,
   type Shown,
   type World,
+  type LeftOut,
 } from './actions.ts';
-import { Body } from './humanoid/body.ts';
+import { Body, type Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import {
   IDENTITY_Q,
@@ -91,7 +100,9 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
-import { jointNow } from './joint-places.ts';
+import { backNow, jointNow, rodsNow, skinBox, type JointsNow } from './joint-places.ts';
+import { between, isHugged, type Hug } from './hug.ts';
+import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
   SCENE_MOST,
   TICK,
@@ -123,10 +134,17 @@ export interface Shape {
   readonly joints: readonly JointName[];
   /** Its box at scale 1, around its own origin. */
   readonly box: Box;
+  /**
+   * The parts of it that are in somebody's way, in its own space at scale 1, if that isn't its
+   * whole box: a door frame's posts, so people walk between them. They turn as it turns.
+   */
+  readonly solid?: readonly Box[];
   /** Where each joint rests, in the object's own space at scale 1. */
   readonly jointPlaces: ReadonlyMap<JointName, Vec3>;
   /** Which way each joint faces at rest, in the model's axes; as the model faces, if not given. */
   readonly jointTurns?: ReadonlyMap<JointName, Quat>;
+  /** What each joint hangs from; as its class's joints do, if not given. */
+  readonly jointParents?: ReadonlyMap<JointName, JointName | null>;
   /** The model's own clips, by name, and how long each is in seconds. */
   readonly clips?: ReadonlyMap<string, number>;
   /** Its own clips for walking, running and standing, if it isn't a humanoid (`gaits.ts`). */
@@ -142,6 +160,28 @@ export interface Shape {
    * its mesh (`babylon/arm-room.ts`). Without it, its arms are held as KayKit's clips hold them.
    */
   readonly armHang?: number;
+  /**
+   * How high the top of it is at each of `seatPlaces` at scale 1, or null for a gap: where its
+   * seat is (`sitting.ts`). Worked out when it's first asked for. Without it, sitting on it goes
+   * by a guess.
+   */
+  readonly tops?: () => readonly (number | null)[];
+  /**
+   * For a humanoid: the points each thigh moves, as it rests at scale 1, for how far their
+   * underside is below its hips as it sits. Worked out when it's first asked for. Without it, the
+   * middle of its hips goes on the seat.
+   */
+  readonly thighs?: () => ReadonlyMap<JointName | null, readonly Vec3[]>;
+  /**
+   * Its body as rods, as it rests at scale 1 (`rods.ts`): what a reaching hand stops at. Worked out
+   * when it's first asked for. Without it, a hand goes where it's told.
+   */
+  readonly rods?: () => readonly Rod[];
+  /**
+   * A box round the skin each joint moves, as it rests at scale 1: what "place" beside a joint
+   * measures from. Worked out when it's first asked for. Without it, a joint is a point.
+   */
+  readonly jointBoxes?: () => ReadonlyMap<JointName | null, Box>;
   /** For a placed light: what it gives out, before the set-up's own values (`lamps.ts`). */
   readonly light?: LightLook;
 }
@@ -167,7 +207,7 @@ export function standInBox(size?: Vec3): Box {
   if (!size) return STAND_IN_BOX;
   const fits = (n: number) => Number.isFinite(n) && n > 0 && n <= 1000;
   if (!fits(size.x) || !fits(size.y) || !fits(size.z))
-    throw bad("A stand-in's size is more than 0 and at most 1,000 metres each way.");
+    throw bad('A stand-in’s size is more than 0 and at most 1,000 metres each way.');
   return { min: v(-size.x / 2, 0, -size.z / 2), max: v(size.x / 2, size.y, size.z / 2) };
 }
 
@@ -273,9 +313,9 @@ function along(delta: Vec3, bend: Bend | undefined, p: number): Vec3 {
 
 /** A command reduced to scene terms, worked out once at its start time. */
 type Resolved =
-  | { kind: 'translate'; delta: Vec3; bend?: Bend }
+  | { kind: 'translate'; delta: Vec3; bend?: Bend; flies?: boolean }
   | { kind: 'rotate'; axis: Vec3; turns: number }
-  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend }
+  | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend; flies?: boolean }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
@@ -362,7 +402,7 @@ const unknown = (id: ObjectId) =>
 const bad = (message: string) => new StageError('bad_argument', message);
 const badPaint = (paint: string) => bad(`There is no paint called ${paint}.`);
 /** For what the contract has and this stage doesn't do yet. */
-const notYet = (what: string) => bad(`The stage can't do ${what} yet.`);
+const notYet = (what: string) => bad(`The stage can’t do ${what} yet.`);
 
 /** Where an object is in the scene: its own pose, carried by its vehicles. */
 function scenePose(state: SceneState, id: ObjectId): Pose {
@@ -375,6 +415,12 @@ function scenePose(state: SceneState, id: ObjectId): Pose {
   }
   return { position, rotation };
 }
+
+/** Where something at `pose` from `carrier` is, in whatever `carrier` is in. */
+const carriedBy = (carrier: Pose, pose: Pose): Pose => ({
+  position: add(carrier.position, rotate(carrier.rotation, pose.position)),
+  rotation: mul(carrier.rotation, pose.rotation),
+});
 
 /** The pose that puts something at `pose` when it's carried by `carrier`. */
 function relativeTo(carrier: Pose, pose: Pose): Pose {
@@ -405,6 +451,10 @@ const hex = ({ r, g, b }: Colour) =>
     )
     .join('')}`;
 
+/** What somebody's body is doing, but for where it looks, or what it reaches for as well. */
+const without = (body: BodyState | null, but: LeftOut): BodyState | null =>
+  body && { ...body, look: null, ...(but === 'lookAndReach' ? { reach: null } : {}) };
+
 export class Timeline {
   /** The set-up loaded, as the scene view has changed it since (`setObject`). */
   private setup: SceneSetup | null = null;
@@ -412,6 +462,8 @@ export class Timeline {
   private markers = new Map<string, Pose>();
   private shapes = new Map<ObjectId, Shape>();
   private classes = new Map<ObjectId, StoryClass>();
+  /** Those that can walk, in the set-up's order. */
+  private movers: readonly ObjectId[] = [];
   private baseSky: Sky = skyOf({});
   private baseLens = ALICE_LENS;
   /** Whether you can see into the ground, as into the sea, so things may go under it. */
@@ -434,14 +486,26 @@ export class Timeline {
   private makeNavigation: NavigationMaker | null = null;
   private walkable = new Map<string, Navigation | null>();
   private bodies = new Map<ObjectId, Body | null>();
+  /** Each thing's seat, and each sitter's thighs, once they've been asked for. */
+  private readonly seats = new WeakMap<Shape, Seat | null>();
+  private readonly sitters = new WeakMap<Shape, Thighs | null>();
   /** Each animal's walk in code, if it has legs or wings and no walk clip (`coded-gait.ts`). */
   private codedGaits = new Map<ObjectId, CodedGait | null>();
   /** The scene's lights that shine: the first `LAMPS_MOST` in the set-up. */
   private shining: ObjectId[] = [];
   /** Pairs of wings to wear, which beat while whoever they ride on moves (`worn-wings.ts`). */
   private wornPairs: ObjectId[] = [];
+  /** How far each worn pair's wearer has moved its back since it was put on (`withBack`). */
+  private backs = new WeakMap<SceneState, Map<ObjectId, Pose | null>>();
+  private apart = new WeakMap<SceneState, { t: Micros; of: Map<string, JointsNow> }>();
+  private hands = new WeakMap<readonly Rod[], Map<Hand, HandSize>>();
   /** How each bird that walks on the ground flies up in the air. */
   private flights = new Map<ObjectId, Flight>();
+  /**
+   * Those that fly in code when a block of their own moves them, and how long their legs are: the
+   * birds that fly up in the air in code, and flyers with wings and no legs, but no pair to wear.
+   */
+  private lifted = new Map<ObjectId, number>();
   private readonly world: World = this.makeWorld();
 
   /**
@@ -453,6 +517,8 @@ export class Timeline {
     this.library = library;
     this.makeNavigation = navigation;
     this.walkable.clear();
+    this.backs = new WeakMap();
+    this.apart = new WeakMap();
   }
 
   /** What a character shows after the last `seek`: its pose, its own clips and its face. */
@@ -477,15 +543,185 @@ export class Timeline {
       flight: (object) => this.flights.get(object) ?? null,
       hops: (object) => this.shapes.get(object)?.hop === true,
       pose: (state, object) => scenePose(state as SceneState, object),
-      targetPose: (state, target) => this.targetPose(state as SceneState, target),
-      box: (state, target) => this.subject(state as SceneState, [target]),
+      targetNow: (state, target, t, but) => this.targetNow(state as SceneState, target, t, but),
+      box: (state, target, t) =>
+        this.subject(state as SceneState, [target], (of) => {
+          const { position } = this.targetNow(state as SceneState, of, t);
+          return { ...this.targetPose(state as SceneState, of), position };
+        }),
       ownBox: (object) => this.shapes.get(object)?.box ?? null,
+      seat: (object) => this.seatIn(object),
+      thighs: (object) => this.thighsIn(object),
       lens: (state) => (state as SceneState).get(CAMERA)?.lens ?? this.baseLens,
       classOf: (object) => this.classes.get(object) ?? null,
       obstacles: (state) => this.areaOf(state as SceneState).obstacles,
       navigation: (state, extra) => this.navigationAt(state as SceneState, extra),
       ground: () => (this.floor ? this.floor.max.y : 0),
+      rods: (state, target, t, limbs) => this.rodsOf(state as SceneState, target, t, limbs),
+      handSize: (object, hand) => this.handSize(object, hand),
+      hug: (state, object, target, t) => this.hugOf(state as SceneState, object, target, t),
       isObject: (target) => typeof target === 'string' && this.start.has(target),
+      mover: (object) => Math.max(0, this.movers.indexOf(object)),
+    };
+  }
+
+  /** A thing's seat, in its own axes at scale 1, or null if its top isn't where to sit. */
+  private seatIn(object: ObjectId): Seat | null {
+    const shape = this.shapes.get(object);
+    if (!shape) return null;
+    let seat = this.seats.get(shape);
+    if (seat === undefined) {
+      seat = shape.tops
+        ? seatOf(this.classes.get(object)!, shape.box, shape.tops())
+        : standInSeat(shape.box);
+      this.seats.set(shape, seat);
+    }
+    return seat;
+  }
+
+  /** Where somebody's thighs are as they sit, at scale 1. */
+  private thighsIn(object: ObjectId): Thighs | null {
+    const shape = this.shapes.get(object);
+    const body = this.bodies.get(object);
+    const sat = this.library?.get('sitDown')?.keys.at(-1)?.pose;
+    if (!shape?.thighs || !body || !sat) return null;
+    let thighs = this.sitters.get(shape);
+    if (thighs === undefined) {
+      thighs = thighsOf(body, sat, shape.jointPlaces, shape.thighs());
+      this.sitters.set(shape, thighs);
+    }
+    return thighs;
+  }
+
+  /**
+   * The body of the character a target is, or is a joint of, where it is in the scene: its head,
+   * neck and trunk, and the joint. As if it weren't reaching itself, or two people reaching for
+   * each other would each wait on the other.
+   */
+  private rodsOf(state: SceneState, target: Target, t: Micros, limbs = false): readonly Rod[] {
+    const object = typeof target === 'string' ? target : target.object;
+    const s = state.get(object as ObjectId);
+    const shape = this.shapes.get(object as ObjectId);
+    // A cup or a door is held and pushed, with moving parts or without.
+    if (!s || !shape?.rods || !ACTORS.includes(this.classes.get(object as ObjectId)!)) return [];
+    const joint = typeof target === 'string' ? null : target.joint;
+    const rods = shape.rods().filter((r) => limbs || isCore(r) || r.joint === joint);
+    if (rods.length === 0) return [];
+    const pose = scenePose(state, object as ObjectId);
+    const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
+    const size = Math.cbrt(s.scale.x * s.scale.y * s.scale.z);
+    return rodsNow(rods, this.stillNow(state, object as ObjectId, t, 'lookAndReach')).map((r) => ({
+      ...{ joint: r.joint, from: inScene(r.from), to: inScene(r.to) },
+      ...{ thick: r.thick * size, skin: r.skin * size },
+    }));
+  }
+
+  /** Who `object` is hugging: who it reaches for, if they reach for it too (`hug.ts`). */
+  private hugOf(state: SceneState, object: ObjectId, target: Target, t: Micros): Hug | null {
+    const split = (at: Target) =>
+      typeof at === 'string'
+        ? { who: at as ObjectId, joint: null }
+        : { who: at.object as ObjectId, joint: at.joint };
+    const { who, joint } = split(target);
+    const s = state.get(who);
+    const [shape, own] = [this.shapes.get(who), this.shapes.get(object)];
+    const back = s?.body?.reach;
+    if (who === object || !s || !shape?.rods || !own?.rods || !back || 'x' in Object(back.target))
+      return null;
+    const theirs = split(back.target as Target);
+    if (theirs.who !== object || !isHugged(joint) || !isHugged(theirs.joint)) return null;
+    if (!this.bodies.get(who) || !this.bodies.get(object)) return null;
+    const [here, there] = [scenePose(state, object), scenePose(state, who)];
+    const level = (p: Vec3) => unit(v(p.x, 0, p.z));
+    const ahead = level(sub(there.position, here.position));
+    const [mine, facing] = [here, there].map((p) => level(rotate(p.rotation, v(0, 0, 1))));
+    if (!ahead || !mine || !facing) return null;
+    const now = this.stillNow(state, who, t, 'lookAndReach');
+    const inScene = (p: Vec3) => add(there.position, rotate(there.rotation, times(p, s.scale)));
+    const [chest, neck] = (['chest', 'neck'] as JointName[]).map((j) => {
+      const at = jointNow(j, now)?.at;
+      return at && inScene(at);
+    });
+    if (!chest || !neck) return null;
+    const upright = (neck.y - chest.y) / Math.max(1e-6, length(sub(neck, chest)));
+    // As they rest, so that nobody changes over as they move.
+    const tall = (id: ObjectId, of: Shape) =>
+      (of.jointPlaces.get('neck' as JointName)?.y ?? 0) * state.get(id)!.scale.y;
+    const [high, low] = [tall(object, own), tall(who, shape)];
+    const more = high - low;
+    const apart = length(
+      sub(v(there.position.x, 0, there.position.z), v(here.position.x, 0, here.position.z)),
+    );
+    const weight =
+      back.weight *
+      // Each in the other's place, there's no way round.
+      between(apart / Math.max(1e-6, Math.min(high, low)), 0.03, 0.17) *
+      between(upright, 0.6, 0.85) *
+      between(dot(mine, ahead), 0.3, 0.7) *
+      between(-dot(facing, ahead), 0.3, 0.7);
+    if (weight <= 0) return null;
+    return {
+      ...{ weight, chest, neck, ahead },
+      trunk: this.rodsOf(state, who, t),
+      over: Math.abs(more) > 1e-6 ? more > 0 : object < who,
+    };
+  }
+
+  /**
+   * How big a hand is, at scale 1. Its thickness allows for the cuff at its wrist, half way between
+   * the hand's own and the arm's, or a coat's sleeve goes in.
+   */
+  private handSize(object: ObjectId, hand: Hand): HandSize {
+    const shape = this.shapes.get(object);
+    const wrist = shape?.jointPlaces.get(`${hand}Hand` as JointName);
+    if (!wrist || !shape?.rods) return { thick: 0, long: 0 };
+    const all = shape.rods();
+    let known = this.hands.get(all);
+    if (!known) this.hands.set(all, (known = new Map()));
+    const before = known.get(hand);
+    if (before) return before;
+    const thickest = (joint: string) =>
+      Math.max(0, ...all.filter((r) => r.joint === joint).map((r) => r.skin));
+    const own = new RegExp(`^${hand}(Hand|Thumb|Index|Middle|Ring|Little)`);
+    const arm = thickest(`${hand}LowerArm`);
+    // Some have only fingers (Bat Pot), and some an arm with no hand drawn (Cool Bee).
+    const fingers = all.filter((r) => r.joint !== null && own.test(r.joint)).map((r) => r.skin);
+    const palm = thickest(`${hand}Hand`) || Math.max(0, ...fingers) || arm;
+    const ends = all
+      .filter((r) => r.joint !== null && own.test(r.joint))
+      .flatMap((r) => [r.from, r.to].map((p) => length(sub(p, wrist)) + r.thick));
+    const size = {
+      thick: Math.max(palm, (palm + arm) / 2),
+      long: Math.max(0, ...ends),
+    };
+    known.set(hand, size);
+    return size;
+  }
+
+  /** How somebody stands, but for where they look or reach, worked out once for a moment. */
+  private stillNow(state: SceneState, object: ObjectId, t: Micros, but: LeftOut): JointsNow {
+    let known = this.apart.get(state);
+    if (known?.t !== t) this.apart.set(state, (known = { t, of: new Map() }));
+    const key = `${but} ${object}`;
+    let now = known.of.get(key);
+    if (!now) {
+      const s = state.get(object)!;
+      const shown = bodyPose(this.world, state, object, { ...s, body: without(s.body, but) }, t);
+      known.of.set(key, (now = this.jointsNow(object, s, shown)));
+    }
+    return now;
+  }
+
+  private jointsNow(object: ObjectId, s: ObjectState, shown: Shown): JointsNow {
+    const shape = this.shapes.get(object)!;
+    return {
+      cls: this.classes.get(object)!,
+      rest: shape.jointPlaces,
+      facing: shape.jointTurns ?? new Map(),
+      ...(shape.jointParents ? { parents: shape.jointParents } : {}),
+      turned: shown.joints ?? s.joints,
+      body: this.bodies.get(object) ?? null,
+      shown,
     };
   }
 
@@ -498,7 +734,10 @@ export class Timeline {
     const area = roomier(this.areaOf(state), extra);
     const key = area.obstacles
       .map((b) =>
-        [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((n) => n.toFixed(2)).join(','),
+        (b.corners ?? [b.min, b.max])
+          .flatMap((p) => [p.x, p.y, p.z])
+          .map((n) => n.toFixed(2))
+          .join(','),
       )
       .join(';');
     if (!this.walkable.has(key)) this.walkable.set(key, this.makeNavigation(area));
@@ -518,6 +757,7 @@ export class Timeline {
     this.markers = new Map(setup.markers.map((m) => [m.id, m.transform]));
     this.shapes = shapes;
     this.classes = new Map(setup.objects.map((o) => [o.id, o.class]));
+    this.movers = setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id);
     this.bodies = new Map(
       [...this.shapes].map(
         ([id, shape]) => [id, Body.of(shape.jointPlaces, shape.armHang)] as const,
@@ -542,6 +782,17 @@ export class Timeline {
           isWornPair(this.shapes.get(o.id)!.joints, this.codedGaits.get(o.id) ?? null),
       )
       .map((o) => o.id);
+    this.lifted = new Map(
+      setup.objects.flatMap(({ id, class: cls }) => {
+        const flight = this.flights.get(id);
+        if (flight) return flight.own ? [] : [[id, flight.legLength] as const];
+        const shape = this.shapes.get(id)!;
+        const coded = this.codedGaits.get(id);
+        const winged = cls === 'Flyer' && coded && coded.wings.length > 1 && !coded.legs.length;
+        if (!winged || shape.gaits?.move || this.wornPairs.includes(id)) return [];
+        return [[id, (shape.box.max.y - shape.box.min.y) * LEG_SHARE] as const];
+      }),
+    );
     this.walkable.clear();
     this.baseSky = skyOf(setup.backdrop);
     this.floor = isRoom(setup.backdrop) ? ROOM_FLOOR : null;
@@ -676,6 +927,12 @@ export class Timeline {
   /** Throws a `StageError` and adds none of them if any one is invalid. */
   schedule(commands: readonly StageCommand[]): void {
     for (const c of commands) this.validate(c);
+    // Read now, not in the middle of the film as they first sit down.
+    for (const c of commands)
+      if (c.kind === 'posture' && c.posture === 'sit' && c.on) {
+        if (typeof c.on === 'string') this.seatIn(c.on as ObjectId);
+        this.thighsIn(c.object);
+      }
     this.add(structuredClone(commands));
   }
 
@@ -753,8 +1010,11 @@ export class Timeline {
     // A command can change how later ones resolve, but never earlier ones.
     const fresh = new Set(added);
     const first = this.commands.findIndex((c) => fresh.has(c));
-    for (let i = first; i >= 0 && i < this.commands.length; i++)
-      this.resolved.delete(this.commands[i]!.seq);
+    // But for a "place" that starts with a turn written after it (`facingThen`).
+    const start = this.commands[first]?.start;
+    this.commands.forEach((c, i) => {
+      if (first >= 0 && (i >= first || c.start === start)) this.resolved.delete(c.seq);
+    });
     const from = this.commands[first]?.start ?? Infinity;
     for (const [key, { time }] of this.sources) if (time >= from) this.sources.delete(key);
     if (added.some((c) => FLASH_KINDS.includes(c.kind))) this.flashes?.use(this.lookChanges());
@@ -800,12 +1060,17 @@ export class Timeline {
 
   /** The same, from where things are in `state`. A thing being carried isn't in the way. */
   private areaOf(state: SceneState): NavigationArea {
-    const obstacles: Box[] = [];
+    const obstacles: Obstacle[] = [];
     const include: Vec3[] = [];
     for (const [id, cls] of this.classes) {
-      include.push(scenePose(state, id).position);
-      if (!ACTORS.includes(cls) && !this.isLight(id) && state.get(id)!.vehicle === null)
-        obstacles.push(this.subject(state, [id]));
+      const { position, rotation } = scenePose(state, id);
+      include.push(position);
+      if (ACTORS.includes(cls) || this.isLight(id) || state.get(id)!.vehicle !== null) continue;
+      const solid = this.shapes.get(id)?.solid;
+      const size = state.get(id)!.scale;
+      const inScene = (p: Vec3) => add(position, rotate(rotation, times(p, size)));
+      if (solid) obstacles.push(...solid.map((part) => turnedBox(part, inScene)));
+      else obstacles.push(this.subject(state, [id]));
     }
     return this.floor ? { obstacles, include, bounds: this.floor } : { obstacles, include };
   }
@@ -1057,7 +1322,7 @@ export class Timeline {
   ): Source {
     const s = state.get(c.object)!;
     const shape = this.shapes.get(c.object)!;
-    const pose = scenePose(state, c.object);
+    const pose = this.drawnPose(state, c.object, time);
     const inScene = (p: Vec3) => add(pose.position, rotate(pose.rotation, times(p, s.scale)));
     const size = times(extents(shape.box), s.scale);
     // What suits the object: the middle of its two longest sides, so a long boat's splash is big
@@ -1066,14 +1331,7 @@ export class Timeline {
     const suits = Math.max(EFFECT_LEAST, (middle! + longest!) / 2) * c.size;
     if (c.joint !== undefined) {
       const shown = bodyPose(this.world, state, c.object, s, time);
-      const at = jointNow(c.joint, {
-        cls: this.classes.get(c.object)!,
-        rest: shape.jointPlaces,
-        facing: shape.jointTurns ?? new Map(),
-        turned: shown.joints ?? s.joints,
-        body: this.bodies.get(c.object) ?? null,
-        shown,
-      });
+      const at = jointNow(c.joint, this.jointsNow(c.object, s, shown))?.at;
       return { at: inScene(at ?? centre(shape.box)), size: suits, wide: 0, tall: 0 };
     }
     const wide = (size.x + size.z) / 4;
@@ -1096,6 +1354,73 @@ export class Timeline {
   /** An object's transform in the scene after the last `seek`. */
   transform(object: ObjectId): Transform {
     return sceneTransform(this.state, this.require(this.state, object));
+  }
+
+  /**
+   * Where an object is drawn after the last `seek`: its `transform`, but for worn wings, which go
+   * with their wearer's back as it bows, sits or breathes (the owner's report, 26 Dec 2026).
+   * Distances, touching and blocks go by `transform`, as they always have.
+   */
+  drawn(object: ObjectId): Transform {
+    const pose = this.drawnPose(this.state, this.require(this.state, object), this.now);
+    return { ...pose, scale: this.state.get(object)!.scale };
+  }
+
+  private drawnPose(
+    state: SceneState,
+    id: ObjectId,
+    t: Micros,
+    limit = this.commands.length,
+  ): Pose {
+    const { position, rotation, vehicle } = state.get(id)!;
+    if (vehicle === null) return { position, rotation };
+    const back = this.withBack(state, id, t, limit);
+    const own = back ? carriedBy(back, { position, rotation }) : { position, rotation };
+    return carriedBy(this.drawnPose(state, vehicle, t, limit), own);
+  }
+
+  /**
+   * How a worn pair's wearer has moved its back since the pair was put on, in the wearer's own
+   * axes; null for anything else. So a pair stays just where it was put, on the wearer as it
+   * stood at that moment, however the scene is played or sought. The wearer's looking and
+   * reaching don't turn its back, so they're left out.
+   */
+  private withBack(state: SceneState, id: ObjectId, t: Micros, limit: number): Pose | null {
+    if (!this.wornPairs.includes(id)) return null;
+    let known = this.backs.get(state);
+    if (!known) this.backs.set(state, (known = new Map()));
+    if (known.has(id)) return known.get(id)!;
+    const wearer = state.get(id)!.vehicle!;
+    const now = this.back(state, wearer, t);
+    const then = now && this.backWhenPutOn(id, wearer, t, limit);
+    let moved: Pose | null = null;
+    if (now && then) {
+      const rotation = mul(now.rotation, conjugate(then.rotation));
+      moved = { position: sub(now.position, rotate(rotation, then.position)), rotation };
+    }
+    known.set(id, moved);
+    return moved;
+  }
+
+  /** The wearer's back at the moment `id` last got onto it, which may be the scene's start. */
+  private backWhenPutOn(id: ObjectId, wearer: ObjectId, t: Micros, limit: number): Pose | null {
+    for (let i = limit - 1; i >= 0; i--) {
+      const c = this.commands[i]!;
+      if (c.start > t || c.object !== id || c.kind !== 'vehicle') continue;
+      const r = this.resolve(i);
+      // A ride that would loop back changed nothing (`boarding`).
+      if (r.kind === 'vehicle' && r.vehicle === c.vehicle)
+        return this.back(this.evaluate(c.start, i), wearer, c.start);
+    }
+    return this.back(this.start, wearer, 0);
+  }
+
+  /** Where someone's upper back is from their own place, at their size; null if they've no body. */
+  private back(state: SceneState, wearer: ObjectId, t: Micros): Pose | null {
+    if (!this.bodies.get(wearer)) return null;
+    const s = state.get(wearer)!;
+    const back = backNow(this.stillNow(state, wearer, t, 'lookAndReach'));
+    return back && { position: times(back.position, s.scale), rotation: back.rotation };
   }
 
   speech(object: ObjectId): Speech | null {
@@ -1219,19 +1544,54 @@ export class Timeline {
     return out;
   }
 
+  /** A "place" that `facingThen` is looking past, and the turns that start with it. */
+  private placing: {
+    readonly at: number;
+    readonly turns: ReadonlySet<number>;
+    /** The turns as they are without the "place", kept for this look only. */
+    readonly resolved: Map<number, Resolved>;
+  } | null = null;
+
+  /**
+   * How what "place" moves (command `i`) will face, once it and any turn of its own that starts at
+   * the same moment are done, whichever was written first. "Point at" and "turn to face" written
+   * after it don't count: they go by where it will be, so each would wait on the other.
+   */
+  private facingThen(i: number, carrier: Quat): Quat {
+    const c = this.commands[i]!;
+    const turns = this.commands.flatMap((o, k) => {
+      if (k <= i || o.start !== c.start || o.object !== c.object) return [];
+      const turn = o.kind === 'rotate' || (o.kind === 'orient' && !isPointAt(o.to));
+      return turn ? [k] : [];
+    });
+    const own = this.commands.filter((o) => o.start === c.start && o.object === c.object);
+    const end = Math.max(...own.map((o) => o.start + o.duration)) as Micros;
+    const was = this.placing;
+    this.placing = { at: i, turns: new Set(turns), resolved: new Map() };
+    try {
+      const then = this.evaluate(end, Math.max(i, ...turns) + 1);
+      return mul(carrier, then.get(c.object)!.rotation);
+    } finally {
+      this.placing = was;
+    }
+  }
+
   /** The scene at `t`, counting commands before index `limit` (in start, seq order) only. */
   private evaluate(t: Micros, limit = this.commands.length): SceneState {
     const state = this.fresh();
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
+      if (this.placing && i >= this.placing.at && !this.placing.turns.has(i)) continue;
       const r = this.resolve(i);
       const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
       apply(state.get(c.object)!, r, p, t, c, state);
       this.flying(state.get(c.object)!, r, t, c);
     }
+    // Wings turn nothing round, and they'd ask where the "place" goes.
+    if (this.placing) return state;
     for (const id of this.wornPairs) this.beating(state.get(id)!, id, t, limit);
-    for (const [id, { own }] of this.flights) if (!own) this.airborne(state.get(id)!, id, t, limit);
+    for (const id of this.lifted.keys()) this.airborne(state.get(id)!, id, t, limit);
     return state;
   }
 
@@ -1302,36 +1662,55 @@ export class Timeline {
   /**
    * A bird walking, running, coming on or going off up in the air flies in code (the owner's
    * choice, 25 Dec): its legs trail, and its wings spread and beat, unless the learner's own
-   * spread, fold or turn has them, as with worn wings. One after another is one flight.
+   * spread, fold or turn has them, as with worn wings. So does one that a move takes through the
+   * air (`fliesBy`, issue 1477). One after another is one flight.
    */
   private airborne(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
     const flights: Span[] = [];
     for (let i = 0; i < limit; i++) {
       const c = this.commands[i]!;
       if (c.start > t) break;
-      if (c.object !== id || (c.kind !== 'walk' && c.kind !== 'enter')) continue;
+      if (c.object !== id || c.duration === 0) continue;
       const r = this.resolve(i);
-      if (r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0)
+      const flies =
+        r.kind === 'translate' || r.kind === 'shift'
+          ? r.flies
+          : r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0;
+      if (flies)
         flights.push({ start: c.start / 1_000_000, end: (c.start + c.duration) / 1_000_000 });
     }
     if (flights.length === 0) return;
-    const flight = this.flights.get(id)!;
-    if (flight.own) return;
+    const flight = this.flights.get(id);
+    // With no legs, its wings beat from where they rest, as they do on a `walk`: once if on both.
+    const { gait } = flight?.own === null ? flight : { gait: this.codedGaits.get(id)! };
+    if (!flight && s.body?.layers.some((l) => l.coded)) return;
     const now = t / 1_000_000;
     const layers = (s.body ??= freshBody()).layers;
-    const add = (clip: 'fly' | 'trail', beat: ReturnType<typeof beatAt>) => {
+    const add = (clip: 'fly' | 'trail' | 'walk', beat: ReturnType<typeof beatAt>) => {
       if (beat)
         layers.push({
           clip,
-          time: beat.elapsed * flight.gait.beat,
+          time: beat.elapsed * gait.beat,
           weight: beat.weight,
           whole: true,
           own: false,
           coded: true,
         });
     };
-    add('trail', beatAt(flights, [], now));
-    add('fly', beatAt(flights, this.heldWings(id, t, limit), now));
+    if (flight) add('trail', beatAt(flights, [], now));
+    add(flight ? 'fly' : 'walk', beatAt(flights, this.heldWings(id, t, limit), now));
+  }
+
+  /**
+   * Whether a move has a bird fly (issue 1477): one that starts up in the air, higher above the
+   * ground than its legs are long, or takes it up or down by more than that. So a nudge on the
+   * ground is no flight, nor is being carried, which is no move of its own.
+   */
+  private fliesBy(id: ObjectId, tall: number, from: Pose, move: Vec3): boolean {
+    const legs = this.lifted.get(id);
+    if (legs === undefined || length(move) < 1e-6) return false;
+    const ground = this.floor ? this.floor.max.y : 0;
+    return Math.max(from.position.y - ground, Math.abs(move.y)) > legs * tall;
   }
 
   /**
@@ -1358,7 +1737,32 @@ export class Timeline {
     layers.push({ clip: move.clip, time: elapsed, weight, whole: true, own: true });
   }
 
-  /** Where a target is in the scene. A joint rests where the model has it, carried by its object. */
+  /**
+   * Where a target is at `t`, as it's drawn: what blocks go by (#1488). A joint is where the
+   * object's pose has put it, turned as every joint above it has turned it. An animal's own clips
+   * aren't counted, as for particles (`joint-places.ts`).
+   */
+  private targetNow(state: SceneState, target: Target, t: Micros, but?: LeftOut): Pose {
+    if (typeof target === 'string') return this.targetPose(state, target);
+    const { object, joint } = target;
+    const s = state.get(object)!;
+    const joints = () =>
+      but
+        ? this.stillNow(state, object, t, but)
+        : this.jointsNow(object, s, bodyPose(this.world, state, object, s, t));
+    const now = this.shapes.has(object) ? jointNow(joint, joints()) : null;
+    if (!now) return this.targetPose(state, target);
+    const pose = scenePose(state, object);
+    return {
+      position: add(pose.position, rotate(pose.rotation, times(now.at, s.scale))),
+      rotation: mul(pose.rotation, now.turn),
+    };
+  }
+
+  /**
+   * Where a target rests: what the camera and the questions go by. A joint is where the model has
+   * it, carried by its object.
+   */
   private targetPose(state: SceneState, target: Target): Pose {
     if (typeof target === 'string')
       return state.has(target) ? scenePose(state, target) : this.markers.get(target)!;
@@ -1382,10 +1786,22 @@ export class Timeline {
     return { middle, size: Math.max(size.x * scaled.x, size.y * scaled.y, size.z * scaled.z) };
   }
 
+  /**
+   * What carries an object as it's drawn, so that worn wings taken off or handed to someone else
+   * in the middle of a bow stay where they are.
+   */
+  private carrierDrawn(before: SceneState, c: StageCommand, i: number): Pose {
+    const { vehicle } = before.get(c.object)!;
+    if (vehicle === null) return ORIGIN;
+    const back = this.withBack(before, c.object, c.start, i);
+    const carrier = scenePose(before, vehicle);
+    return back ? carriedBy(carrier, back) : carrier;
+  }
+
   /** Works out what command `i` means in scene terms, from the scene just before it starts. */
   private resolve(i: number): Resolved {
     const c = this.commands[i]!;
-    const cached = this.resolved.get(c.seq);
+    const cached = this.resolved.get(c.seq) ?? this.placing?.resolved.get(c.seq);
     if (cached) return cached;
     const before = this.evaluate(c.start, i);
     const self = before.get(c.object)!;
@@ -1393,7 +1809,7 @@ export class Timeline {
     const carrier = self.vehicle === null ? ORIGIN : scenePose(before, self.vehicle);
     // Commands reason in scene terms; the object's own pose is relative to what carries it.
     const carried = (direction: Vec3) => rotate(conjugate(carrier.rotation), direction);
-    const at = (target: Target) => this.targetPose(before, target);
+    const at = (target: Target) => this.targetNow(before, target, c.start);
     const axes = (space: Space): Quat =>
       space === 'scene'
         ? IDENTITY_Q
@@ -1458,7 +1874,7 @@ export class Timeline {
         }
         case 'place':
           return moveBy(
-            sub(this.placement(before, c.object, c.relation, c.target, c.gap), here.position),
+            sub(this.placement(before, c, this.facingThen(i, carrier.rotation)), here.position),
           );
         case 'rotate':
           return { kind: 'rotate', axis: carried(rotate(axes(c.space), c.axis)), turns: c.turns };
@@ -1472,7 +1888,7 @@ export class Timeline {
         case 'orient':
           return {
             kind: 'rotate',
-            ...turnTo(this.orientation(before, here, c.to, c.up, this.isLight(c.object))),
+            ...turnTo(this.orientation(here, c.to, at, c.up, this.isLight(c.object))),
           };
         case 'resize':
           return { kind: 'resize', factor: c.factor };
@@ -1524,7 +1940,7 @@ export class Timeline {
             },
           };
         case 'vehicle':
-          return boarding(before, c.object, c.vehicle, carrier);
+          return boarding(before, c.object, c.vehicle, this.carrierDrawn(before, c, i));
         case 'shot': {
           const lens = self.lens ?? this.baseLens;
           const { pose, follow } = this.shotPose(before, here, c.shot, c.targets, lens);
@@ -1581,16 +1997,26 @@ export class Timeline {
       // Only the character actions are left (WP4c).
       return { kind: 'action', action: resolveAction(this.world, c, before, here) };
     };
-    const r = resolved();
-    this.resolved.set(c.seq, r);
+    let r = resolved();
+    if (
+      (r.kind === 'translate' || r.kind === 'shift') &&
+      this.fliesBy(c.object, self.scale.y, here, rotate(carrier.rotation, r.delta))
+    )
+      r = { ...r, flies: true };
+    // What `facingThen` works out leaves a "place" out, so it's kept only until that's done.
+    (this.placing?.resolved ?? this.resolved).set(c.seq, r);
     return r;
   }
 
   /** The box round some targets, in the scene's axes. A marker or a joint is a 30 cm cube. */
-  private subject(state: SceneState, targets: readonly Target[]): Box {
+  private subject(
+    state: SceneState,
+    targets: readonly Target[],
+    at = (target: Target) => this.targetPose(state, target),
+  ): Box {
     const corners: Vec3[] = [];
     for (const target of targets) {
-      const pose = this.targetPose(state, target);
+      const pose = at(target);
       const box = typeof target === 'string' ? this.shapes.get(target)?.box : undefined;
       const s = box ? state.get(target as ObjectId)!.scale : v(1, 1, 1);
       const { min, max } = box ?? { min: v(-0.15, -0.15, -0.15), max: v(0.15, 0.15, 0.15) };
@@ -1691,39 +2117,65 @@ export class Timeline {
     return { position, rotation: lookRotation(sub(middle, position), UP) ?? pose.rotation };
   }
 
-  /** Where `object` goes to be `relation` its target, the boxes `gap` apart, in the target's axes. */
+  /**
+   * Where a "place" puts its object: beside its target, their outsides `gap` apart, in the target's
+   * axes. The object's outside is its box's as it will be `facing`. A joint's is the skin it moves,
+   * and the two line up middle to middle; it goes by the way its object faces, but for a head, which
+   * has a front of its own.
+   */
   private placement(
     state: SceneState,
-    object: ObjectId,
-    relation: Extract<StageCommand, { kind: 'place' }>['relation'],
-    target: Target,
-    gap: number,
+    c: Extract<StageCommand, { kind: 'place' }>,
+    facing: Quat,
   ): Vec3 {
-    const [axis, sign] = RELATIONS[relation];
-    const pose = this.targetPose(state, target);
-    const theirs = typeof target === 'string' ? this.shapes.get(target)?.box : undefined;
-    const theirScale =
-      typeof target === 'string' && state.has(target) ? state.get(target)!.scale : v(1, 1, 1);
-    const mine = this.shapes.get(object)?.box;
-    const myScale = state.get(object)!.scale;
-    const edge = (box: Box | undefined, s: Vec3, side: 'min' | 'max') =>
-      box ? box[side][axis] * s[axis] : 0;
-    const along =
-      sign > 0
-        ? edge(theirs, theirScale, 'max') + gap - edge(mine, myScale, 'min')
-        : edge(theirs, theirScale, 'min') - gap - edge(mine, myScale, 'max');
-    const offset = { x: 0, y: 0, z: 0, [axis]: along } as Vec3;
-    return add(pose.position, rotate(pose.rotation, offset));
+    const { target, gap } = c;
+    const [axis, sign] = RELATIONS[c.relation];
+    const along = { x: 0, y: 0, z: 0, [axis]: sign } as Vec3;
+    /** From an origin to the middle of its box, and to three of its faces from there. */
+    const turned = (box: Box, size: Vec3, by: Quat) => {
+      const { x, y, z } = scale(times(extents(box), size), 0.5);
+      const halves = [v(x, 0, 0), v(0, y, 0), v(0, 0, z)].map((half) => rotate(by, half));
+      return { middle: rotate(by, times(centre(box), size)), halves };
+    };
+    const reach = (halves: readonly Vec3[], way: Vec3) =>
+      halves.reduce((sum, half) => sum + Math.abs(dot(half, way)), 0);
+    const none: Box = { min: v(0, 0, 0), max: v(0, 0, 0) };
+    const mine = turned(this.shapes.get(c.object)?.box ?? none, state.get(c.object)!.scale, facing);
+    if (typeof target === 'string') {
+      const { position, rotation } = this.targetPose(state, target);
+      const way = rotate(rotation, along);
+      const box = this.shapes.get(target)?.box;
+      const size = state.get(target)?.scale ?? v(1, 1, 1);
+      const edge = box ? sign * box[sign > 0 ? 'max' : 'min'][axis] * size[axis] : 0;
+      const far = edge + gap + reach(mine.halves, way) - dot(mine.middle, way);
+      return add(position, scale(way, far));
+    }
+    const { position, rotation } = this.targetNow(state, target, c.start);
+    const shape = this.shapes.get(target.object);
+    const way = rotate(
+      target.joint === 'head' ? rotation : scenePose(state, target.object).rotation,
+      along,
+    );
+    const rest = shape?.jointPlaces.get(target.joint) ?? v(0, 0, 0);
+    const box = skinBox(target.joint, shape?.jointBoxes?.()) ?? { min: rest, max: rest };
+    // From the joint, as the model rests.
+    const skin = turned(
+      { min: sub(box.min, rest), max: sub(box.max, rest) },
+      state.get(target.object)!.scale,
+      rotation,
+    );
+    const far = reach(skin.halves, way) + gap + reach(mine.halves, way);
+    return sub(add(add(position, skin.middle), scale(way, far)), mine.middle);
   }
 
   private orientation(
-    state: SceneState,
     here: Pose,
     to: Orientation,
+    at: (target: Target) => Pose,
     upTarget?: Target,
     light = false,
   ): Quat | null {
-    const up = upTarget ? rotate(this.targetPose(state, upTarget).rotation, UP) : UP;
+    const up = upTarget ? rotate(at(upTarget).rotation, UP) : UP;
     if (to === 'upright') {
       // Keep the way it faces, as far as it can with its top up.
       const facing = rotate(here.rotation, FORWARD);
@@ -1731,12 +2183,12 @@ export class Timeline {
       return lookRotation(unit(level) ? level : rotate(here.rotation, v(0, -1, 0)), up);
     }
     if ('pointAt' in to) {
-      const way = sub(this.targetPose(state, to.pointAt).position, here.position);
+      const way = sub(at(to.pointAt).position, here.position);
       // Straight up or down, nothing says which way round to be, and an object stays as it is. A
       // light is the same whichever way round, and one above somebody has to point down at them.
       return lookRotation(way, up) ?? (light ? lookRotation(way, FORWARD) : null);
     }
-    return this.targetPose(state, to.lineUpWith).rotation;
+    return at(to.lineUpWith).rotation;
   }
 
   /** The `resize` factors that make one dimension `to` metres, keeping what `policy` says. */
@@ -1775,7 +2227,7 @@ export class Timeline {
     const exists = (id: ObjectId) => {
       this.require(this.start, id);
     };
-    if (!(c.seq < OWN_SEQ)) throw bad("That number is kept for the stage's own moves.");
+    if (!(c.seq < OWN_SEQ)) throw bad('That number is kept for the stage’s own moves.');
     const inSpace = (space: Space) => {
       if (typeof space === 'object') this.checkTarget(space.asSeenBy);
     };
@@ -1783,9 +2235,9 @@ export class Timeline {
     // Anything can play a sound, the scene too, as in Alice (`playAudio` is on `SThing`).
     const sceneToo = c.kind === 'sound' && c.object === SCENE;
     if (!sceneToo && (isSky ? c.object !== SCENE : c.object === SCENE))
-      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can't do that.`);
+      throw bad(isSky ? 'Only the scene has a sky, light and fog.' : `The scene can’t do that.`);
     if (!isSky && !sceneToo) exists(c.object);
-    if (c.kind === 'effect' && c.object === CAMERA) throw bad("The camera can't do that.");
+    if (c.kind === 'effect' && c.object === CAMERA) throw bad('The camera can’t do that.');
     if (c.kind === 'lens' && c.object !== CAMERA) throw bad('Only the camera has a lens.');
     if (CAMERA_KINDS.includes(c.kind) && c.object !== CAMERA)
       throw bad('Only the camera can do that.');
@@ -1801,7 +2253,7 @@ export class Timeline {
     };
     const path = (pathStyle: string | undefined) => {
       if (pathStyle !== undefined && pathStyle !== 'beeLine' && pathStyle !== 'smooth')
-        throw bad(`There's no path called ${pathStyle}.`);
+        throw bad(`There’s no path called ${pathStyle}.`);
     };
     const colour = (paint: string) => {
       if (!paintColour(paint)) throw badPaint(paint);
@@ -1810,7 +2262,7 @@ export class Timeline {
       if (this.classes.get(c.object) !== cls) throw bad(`Only ${what} has that.`);
     };
     if (isAction(c)) {
-      if (c.object === CAMERA) throw bad("The camera can't do that.");
+      if (c.object === CAMERA) throw bad('The camera can’t do that.');
       switch (c.kind) {
         case 'walk':
           if (typeof c.to !== 'object' || !('edge' in c.to)) this.checkTarget(c.to);
@@ -1824,7 +2276,7 @@ export class Timeline {
         case 'pickUp':
         case 'putDown':
           exists(c.target);
-          if (c.target === c.object || c.target === CAMERA) throw bad("It can't hold that.");
+          if (c.target === c.object || c.target === CAMERA) throw bad('It can’t hold that.');
           break;
         case 'clip':
           // The shared clips are humanoid ones; anything else plays only its own.
@@ -1890,7 +2342,7 @@ export class Timeline {
         break;
       case 'pose':
         if (!['straight', 'wingsSpread', 'wingsFolded'].includes(c.pose))
-          throw bad(`There's no pose called ${c.pose}.`);
+          throw bad(`There’s no pose called ${c.pose}.`);
         break;
       case 'opacity':
         if (!(c.to >= 0 && c.to <= 1)) throw bad('Opacity goes from 0 to 1.');
@@ -1898,7 +2350,7 @@ export class Timeline {
       case 'vehicle':
         if (c.vehicle !== null) {
           exists(c.vehicle);
-          if (c.vehicle === c.object) throw bad(`${c.object} can't ride on itself.`);
+          if (c.vehicle === c.object) throw bad(`${c.object} can’t ride on itself.`);
         }
         break;
       case 'shot': {
@@ -1937,9 +2389,9 @@ export class Timeline {
         if (!(c.to >= 0 && c.to <= 1)) throw bad('A fade goes from 0 to 1.');
         break;
       case 'effect':
-        if (!EFFECTS.includes(c.effect)) throw bad(`There's no effect called ${c.effect}.`);
+        if (!EFFECTS.includes(c.effect)) throw bad(`There’s no effect called ${c.effect}.`);
         if (c.joint !== undefined) this.checkTarget({ object: c.object, joint: c.joint });
-        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad("An effect's size is above 0.");
+        if (!(Number.isFinite(c.size) && c.size > 0)) throw bad('An effect’s size is above 0.');
         if (c.colour !== undefined) colour(c.colour);
         break;
       case 'lamp':
@@ -1947,16 +2399,16 @@ export class Timeline {
         checkLamp(c);
         break;
       case 'weather':
-        if (!WEATHERS.includes(c.weather)) throw bad(`There's no weather called ${c.weather}.`);
+        if (!WEATHERS.includes(c.weather)) throw bad(`There’s no weather called ${c.weather}.`);
         if (!(c.heaviness >= 0 && c.heaviness <= 1)) throw bad('Weather goes from 0 to 1.');
         break;
       case 'focus':
         if (c.target !== null) this.checkTarget(c.target);
-        if (c.target === CAMERA) throw bad("The camera can't focus on itself.");
+        if (c.target === CAMERA) throw bad('The camera can’t focus on itself.');
         if (!(c.blur >= 0 && c.blur <= 1)) throw bad('A blur goes from 0 to 1.');
         break;
       case 'colourLook':
-        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There's no colour look called ${c.look}.`);
+        if (!COLOUR_LOOKS.includes(c.look)) throw bad(`There’s no colour look called ${c.look}.`);
         break;
       case 'darkCorners':
       case 'sunFlare':
@@ -1978,7 +2430,7 @@ type SceneLooks = Sky & {
   readonly sunFlare: number;
 } & Looks;
 
-const notLight = (object: ObjectId) => bad(`${object} isn't a light.`);
+const notLight = (object: ObjectId) => bad(`${object} isn’t a light.`);
 
 /** The area with everything in the way, and a room's walls, `extra` metres nearer. */
 function roomier(area: NavigationArea, extra: number): NavigationArea {
@@ -1989,7 +2441,9 @@ function roomier(area: NavigationArea, extra: number): NavigationArea {
   });
   return {
     ...area,
-    obstacles: area.obstacles.map((b) => grown(b, extra)),
+    obstacles: area.obstacles.map((b) =>
+      b.corners ? grownTurned(b.corners, extra) : grown(b, extra),
+    ),
     ...(area.bounds ? { bounds: grown(area.bounds, -extra) } : {}),
   };
 }
@@ -2040,6 +2494,8 @@ const RELATIONS = {
   inFrontOf: ['z', 1],
   behind: ['z', -1],
 } as const satisfies Record<string, readonly ['x' | 'y' | 'z', 1 | -1]>;
+
+const isPointAt = (to: Orientation): boolean => typeof to === 'object' && 'pointAt' in to;
 
 const isPoint = (target: Target | Vec3): target is Vec3 =>
   typeof target === 'object' && !('joint' in target);
@@ -2093,7 +2549,7 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
 function poseTurn(q: Quat): Quat {
   const n = Math.hypot(q.x, q.y, q.z, q.w);
   if (![q.x, q.y, q.z, q.w].every(Number.isFinite) || !(Math.abs(n - 1) <= 1e-3))
-    throw bad("A joint's turn must be a unit quaternion.");
+    throw bad('A joint’s turn must be a unit quaternion.');
   return { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n };
 }
 
@@ -2158,7 +2614,7 @@ function startingState(
     const light = given ? lampOf(given, o?.light) : null;
     const vehicle = o?.vehicle ?? null;
     if (vehicle !== null) {
-      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn't in the scene.`);
+      if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn’t in the scene.`);
       for (let ride: ObjectId | null = vehicle; ride !== null; ride = vehicles.get(ride) ?? null)
         if (ride === id) throw bad(`${id} ends up riding on itself.`);
     }
@@ -2403,6 +2859,7 @@ function bodyHash(b: BodyState, n: (x: number) => string): string {
     b.rest,
     b.restSince,
     b.seated ? 'seated' : '',
+    ...(b.footing ? [`feet:${n(b.footing.height)}x${n(b.footing.amount)}`] : []),
     b.layers.map((l) => `${l.clip}@${n(l.time)}x${n(l.weight)}`).join(','),
     b.reach ? `reach:${target(b.reach.target)}:${b.reach.hand ?? ''}:${n(b.reach.weight)}` : '',
     b.holding.map((h) => h.object).join(','),

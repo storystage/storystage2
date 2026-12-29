@@ -12,7 +12,7 @@
  */
 import { walk } from '@storystage/ast';
 import { indexOf, perProgram } from '../editing/cache.ts';
-import { BOOLEAN, NUMBER, programTypes, storyType as story, WHOLE } from './program-types.ts';
+import { BOOLEAN, NUMBER, programTypes, storyType as story, TEXT, WHOLE } from './program-types.ts';
 import type {
   Args,
   AstNode,
@@ -147,7 +147,7 @@ function findProblems(
     add(
       at,
       isMarker(type) ? 'noMarkerHere' : 'wrongHere',
-      `This doesn't fit a ${JSON.stringify(wanted)}.`,
+      `This doesn’t fit a ${JSON.stringify(wanted)}.`,
     );
   };
 
@@ -180,7 +180,7 @@ function findProblems(
       return;
     }
     if (!canAct(cls)) {
-      add(node.id, 'markerActs', `A marker can't ${name}.`, name, '');
+      add(node.id, 'markerActs', `A marker can’t ${name}.`, name, '');
       return;
     }
     if (entry.kind === 'function' && node.kind === 'call')
@@ -221,7 +221,7 @@ function findProblems(
       add(
         node.id,
         'notOnThis',
-        `${found.method.name} isn't on this object.`,
+        `${found.method.name} isn’t on this object.`,
         found.method.name,
         '',
       );
@@ -257,7 +257,7 @@ function findProblems(
     if (event.keys && keys?.kind === 'arrayOf')
       for (const item of keys.items)
         if (item.kind === 'enum' && !event.keys.includes(item.value))
-          add(item.id, 'notThisEventsKey', `${node.event} isn't for ${item.value}.`, 'keys');
+          add(item.id, 'notThisEventsKey', `${node.event} isn’t for ${item.value}.`, 'keys');
     // No keys or objects chosen: the listener never runs (the owner, 24 Nov 2026).
     for (const [name, value] of Object.entries(node.details)) {
       const code = NOTHING_CHOSEN[name];
@@ -336,8 +336,9 @@ function findProblems(
         break;
       case 'compare':
         if (node.op !== 'equal' && node.op !== 'notEqual') {
-          fit(node.left, NUMBER, self, node.id);
-          fit(node.right, NUMBER, self, node.id);
+          const sides = node.op === 'sameWord' ? TEXT : NUMBER;
+          fit(node.left, sides, self, node.id);
+          fit(node.right, sides, self, node.id);
         }
         break;
       case 'arrayOf':
@@ -381,7 +382,7 @@ function findProblems(
   for (const type of program.types) {
     const self: TypeRef = { kind: 'user', type: type.id };
     if (type.extends.kind === 'story' && !EXTENDABLE.has(type.extends.name))
-      add(type.id, 'cantExtend', `${type.name} can't extend ${type.extends.name}.`, type.name, '');
+      add(type.id, 'cantExtend', `${type.name} can’t extend ${type.extends.name}.`, type.name, '');
     walk(type, (node) => visit(node, self));
     for (const method of type.methods) {
       if (method.returns === null) continue;

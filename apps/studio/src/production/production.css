@@ -180,6 +180,21 @@
   font-weight: 700;
   color: var(--ss-muted);
 }
+/* The mark that's saved with the film, beside a scene variable: "AI", and a pencil once changed. */
+.pr-ai-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+}
+.pr-ai-saved > svg {
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+}
 .pr-new-form {
   display: flex;
   flex-direction: column;
@@ -413,22 +428,14 @@
 }
 
 /*
- * A chip that is only a choice (a key, a direction, a sound): zelos draws it as a "full block
- * field", its words and ▾ white on the block's own colour, which is our white chip. So they take
- * the chip's words colour, as every other value's words do. (Blockly's own rule is !important.)
- * So does the + or = between a maths or test's two sides (7.18), which was white on white.
+ * A choice in a value (a key, a sound, true or false, the + between two numbers): zelos draws its
+ * words and ▾ white, for a block of its own colour, but every value of ours is a white chip. So
+ * they take the chip's words colour. (Blockly's own rule is !important.)
  */
-.pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > .blocklyDropdownText,
-.pr-workspace .ss_sound > .blocklyDropdownField > .blocklyDropdownText,
-.pr-workspace
-  :is(.ss_arithmetic, .ss_compare, .ss_logic)
-  > .blocklyDropdownField
-  > .blocklyDropdownText {
+.pr-workspace .ss-family-value > .blocklyDropdownField > .blocklyDropdownText {
   fill: var(--on-block) !important;
 }
-.pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > image,
-.pr-workspace .ss_sound > .blocklyDropdownField > image,
-.pr-workspace :is(.ss_arithmetic, .ss_compare, .ss_logic) > .blocklyDropdownField > image {
+.pr-workspace .ss-family-value > .blocklyDropdownField > image {
   filter: brightness(0.3);
 }
 
@@ -471,12 +478,26 @@
   stroke-dasharray: none;
 }
 
-/* The AI mark on what the Prompter added, in its colours everywhere. */
+/* The AI badge on what the Prompter has just built, in its colours everywhere. */
 .pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect {
   fill: var(--ss-prompter);
 }
 .pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect ~ .blocklyText {
   fill: var(--ss-on-prompter);
+}
+.pr-workspace .ss-ai-mark > .ss-ai-pencil {
+  fill: var(--ss-on-prompter);
+  pointer-events: none;
+}
+/* And the mark that's saved with the film: only an outline, in the block's own text colour. */
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .blocklyFieldRect {
+  fill: transparent;
+  stroke: var(--on-block);
+  stroke-width: 1px;
+}
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .blocklyFieldRect ~ .blocklyText,
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .ss-ai-pencil {
+  fill: var(--on-block);
 }
 
 /*
@@ -550,8 +571,12 @@
   stroke-width: 2px;
   stroke-dasharray: 6 4;
 }
-.pr-workspace .blocklyDisabledPattern > .blocklyLabelField > .blocklyText {
-  fill: var(--ss-muted);
+/*
+ * Its words, "add detail ▾", its AI badge, and a value typed in it: each is drawn in the block's
+ * words' colour, which can't be told from the panel in one theme or the other.
+ */
+.pr-workspace .blocklyDisabledPattern[class*='ss-family-'] {
+  --on-block: var(--ss-muted);
 }
 
 /* The current frame's links, over the Code editor (07-ux 7.3; WP10.8). */
@@ -677,6 +702,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* One place for controls that take turns, as wide as the widest. */
+.pr-scene-swap {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+}
+.pr-scene-swap > * {
+  grid-area: 1 / 1;
 }
 /* Set up this scene from your storyboard? (WP10.10) */
 .pr-from-storyboard {

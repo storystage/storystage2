@@ -30,11 +30,11 @@ import {
 import type { Production, SceneId } from '@storystage/production';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
-import type { Micros } from '@storystage/story-api';
+import { soundPart, type Micros } from '@storystage/story-api';
 import { LiveFilm, type LiveSound, type Showing } from './live-film.ts';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
-import type { HeardLine, ScreeningSpeech } from './screening-speech.ts';
+import type { HeardLine, LinesMade, ScreeningSpeech } from './screening-speech.ts';
 
 /** What the player tells the film's music and sounds: S3's `LiveSounds`. */
 export type ScreeningSounds = Pick<
@@ -110,7 +110,16 @@ export function soundFrom(
       m.start >= s.start &&
       m.start < s.start + s.length &&
       m.start + m.duration > t
-        ? [{ kind: 'sound', seq, sound: m.sound, start: m.start - s.start, duration: m.duration }]
+        ? [
+            {
+              kind: 'sound',
+              seq,
+              sound: m.sound,
+              start: m.start - s.start,
+              duration: m.duration,
+              ...soundPart(m),
+            },
+          ]
         : [],
     );
     if (commands.length > 0) sounds.commands(s.scene, commands, s.start / MICROS);
@@ -135,9 +144,15 @@ function tellSounds(made: ScreeningSounds, start: Micros, sounds: readonly LiveS
       sound: s.sound,
       start: s.start - start,
       duration: s.duration,
+      ...soundPart(s),
     })),
     start / MICROS,
   );
+}
+
+/** What the film waits for before it plays: its speak lines, or `null` for anything shorter. */
+export interface Starting {
+  readonly voices: LinesMade | null;
 }
 
 export interface ScreeningState {
@@ -147,11 +162,16 @@ export interface ScreeningState {
   readonly time: Micros;
   readonly playing: boolean;
   /**
+   * Play has been pressed, and the film isn't playing yet: its scene is starting, its sounds are
+   * being read, or its speak lines made, which can take minutes. `null` otherwise.
+   */
+  readonly starting: Starting | null;
+  /**
    * In a film with a scene that waits for the viewer, the scene and frame on the stage: a click
    * can lead where the measured film never went. `null` in any other film, whose time says it.
    */
   readonly showing: Showing | null;
-  /** The scene on the stage has done its own blocks, and waits for a click or a key. */
+  /** The scene on the stage has done its own blocks, and waits for the viewer. */
   readonly waiting: boolean;
   /** The viewer's click or key has made the scene on the stage its own, not as it was measured. */
   readonly changed: boolean;
@@ -173,6 +193,10 @@ export class ScreeningPlayer {
   /** The film time the current driver's time 0 stands for. */
   private offset: Micros = 0;
   private busy: Promise<void> | null = null;
+  /** The Play press the film is starting for; another one, or a Pause, takes its place. */
+  private press: object | null = null;
+  /** How many of the film's speak lines are made, while the rest are. */
+  private voicesMade: LinesMade | null = null;
   /**
    * The driver a frame is being drawn on, if any: the page asks on every animation frame, and one
    * still drawing when the next comes would otherwise write its older time after the newer one,
@@ -194,6 +218,7 @@ export class ScreeningPlayer {
     timeline: null,
     time: 0,
     playing: false,
+    starting: null,
     showing: null,
     waiting: false,
     changed: false,
@@ -243,25 +268,49 @@ export class ScreeningPlayer {
     }
   }
 
-  /** Plays from `from`, or else from where the film is; from the start again if it had ended. */
+  /**
+   * Plays from `from`, or else from where the film is; from the start again if it had ended.
+   * `state.starting` says so at once, until it plays. Pressed again meanwhile, it does nothing
+   * more; `pause` stops it from starting.
+   */
   async play(from?: Micros): Promise<void> {
     const timeline = this.state.timeline;
-    if (!timeline || this.disposed) return;
+    if (!timeline || this.disposed || this.press) return;
+    const press = {};
+    this.press = press;
     // In the press itself, before anything waits, so the audio may start.
     this.options.wake?.();
-    const sounds = this.soundsFor(timeline);
-    const atEnd = this.state.time >= timeline.length;
-    if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
-      await this.seek(from ?? (atEnd ? 0 : this.state.time));
-    await sounds.ready;
-    if (this.disposed || this.state.timeline !== timeline) return;
-    this.clock.play();
-    if (this.playback) this.playback.paused = false;
-    this.set({ playing: true });
-    this.sound();
+    try {
+      const sounds = this.soundsFor(timeline);
+      this.set({ starting: { voices: this.voicesMade } });
+      const atEnd = this.state.time >= timeline.length;
+      if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
+        await this.seek(from ?? (atEnd ? 0 : this.state.time));
+      await sounds.ready;
+      // A jump made while the lines were: the film plays from there.
+      while (this.busy) await this.busy;
+      if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
+      this.press = null;
+      this.clock.play();
+      if (this.playback) this.playback.paused = false;
+      this.set({ playing: true, starting: null });
+      this.sound();
+    } finally {
+      if (this.press === press) this.notStarting();
+    }
   }
 
+  /** The film isn't starting any more: it was stopped first, or couldn't. */
+  private notStarting(): void {
+    if (!this.press) return;
+    this.press = null;
+    if (!this.disposed) this.set({ starting: null });
+  }
+
+  /** Pauses the film, or stops it from starting. Lines being made go on, for the next Play. */
   pause(): void {
+    this.notStarting();
+    if (!this.state.playing) return;
     this.clock.pause();
     if (this.playback) this.playback.paused = true;
     this.sounds?.made?.pause();
@@ -296,6 +345,7 @@ export class ScreeningPlayer {
         port: worker.port,
         terminate: worker.terminate,
         mode: 'production',
+        viewer: true,
         seed: this.options.seed,
         from: segment.scene,
         // Every block's start, for the frame a click leads to.
@@ -474,6 +524,7 @@ export class ScreeningPlayer {
       this.clock.pause();
       this.sounds?.made?.pause();
       this.sounds?.speech?.stop();
+      this.notStarting();
       this.set({ playing: false, error: { words: e.words, node: e.error.node } });
     }
   }
@@ -490,11 +541,16 @@ export class ScreeningPlayer {
       // A file that won't read, or a line that can't be made, is silent, and the film plays on.
       const ready = Promise.all([
         made?.prepare(order).catch(() => undefined),
-        speech?.prepare().catch(() => undefined),
-      ]).then(() => undefined);
+        speech?.prepare((made) => this.linesMade(made)).catch(() => undefined),
+      ]).then(() => void (this.voicesMade = null));
       this.sounds = { made, speech, ready };
     }
     return this.sounds;
+  }
+
+  private linesMade(made: LinesMade): void {
+    this.voicesMade = made;
+    if (this.press) this.set({ starting: { voices: made } });
   }
 
   /**

@@ -100,10 +100,15 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 5. **An argument a block doesn't take,** or a value of the wrong kind, keeps the block and drops the argument, and is reported.
 
 6. **A marker is a field of the scene** (spec 03, format 1.20.0), after the objects, so a block that goes to one or faces it comes across whole. Which blocks take one is spec 02, section 2a. **A block or a question on a marker** leaves a note, as Alice's markers move and ours don't. **A marker anywhere else** is left out and the block kept: the report names the marker, and says to choose an object there instead. A list of things goes on without it.
+8. **A block the film would stop at, whatever was chosen there** (S6, 28 Dec 2026), is a note, and reported: paint that's a picture or nothing, and a move that goes by the whole scene ("place the camera behind this scene"). Other values that can't come across are still left to choose. Three of the 54 worlds checked had one. Of the two that were played, one stopped as soon as it started, and the other when a key was pressed.
+
+7. **`place` comes across as two blocks at once** (28 Dec 2026): `orientTo`, then `place`, in a do together, with the same duration and animation style. Alice's `place` also turns the thing to face as the other one does, and StoryStage's only moves it. Run against Alice's own code, the two end in the same place in all six directions. If which thing it is can change each time it's asked (a random one, or a method of the learner's), `place` comes across alone, and the report says that Alice's turns it too.
 
 ### 5.2 Joints
 
 `getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. **A block a joint hasn't got** leaves a note too: Alice's joints move as well as turn, and StoryStage's only turn (0051). Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6). **A part Backstage's model hasn't got** leaves a note and a report too: the stage stops the film at such a block (`unknown_joint`). Alice's car has doors, and the Backstage car that takes its place has none. `aliceModelsFrom` gives each model's joints. In a class of the learner's own, the block goes only if none of its objects has the part.
+
+**Blocks aimed at a joint** differ from Alice in three ways (spec 02, section 2b, rule 11). With `place`, Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; StoryStage counts only the head's turn, from the way its object faces, and goes by the way the object faces for the rest. Alice lines the thing up with the joint itself; StoryStage lines it up with the middle of the joint's skin. With `orientTo` and `moveAndOrientTo`, Alice lines the thing up with the joint's own axes, which are tilted at most joints; StoryStage goes by how far the joint has turned from rest. The report has a line for each of the three aimed at a joint, saying to play the scene and check. None of the 54 worlds tried has one.
 
 ### 5.3 Values
 
@@ -115,7 +120,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 5. **A size of 0** (`setHeight` 0, `resize` by 0), which Alice worlds hide things with, is 0.01, too small to see, and reported: the film stops at a size of 0.
 
-6. **Comparing words** (`contentEquals`, `equalsIgnoreCase`) is "is equal to". Where Alice took capital and small letters as the same, the report says StoryStage doesn't.
+6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
 ### 5.4 The last check
 
@@ -132,6 +137,8 @@ Everything above can still miss something, and one statement mustn't lose the le
 
 Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`loopGaps`, `src/loops.ts`; 26 December 2026), and the report names each one that can go round without taking any time. The loop itself is left as it was, for the learner to put a short wait in.
 
+**The report can add the wait** (9.8; December 2026). Each of these warnings says which loop it's about (`ImportGap.loop`), and `shortWait` (`src/short-wait.ts`) gives the edit: a wait of 0.1 seconds, last in the loop. So what's in the loop still comes first, and it goes round ten times a second, soon enough for "if the cat is touching the dog" to seem to happen at once. It's the learner's choice, one loop at a time, and Undo takes it back. It gives nothing if the loop has gone, or wouldn't stop the film any more. It doesn't make the world play as it did in Alice, and the words mustn't say so.
+
 1. **What takes time:** every Story API block except the five that are over at once (`AT_ONCE`) and any given 0 seconds. A block of the learner's does if everything it can do does, and an `if` does if both its sides do. A test proves the list complete, so a new block without a duration can't be missed.
 2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.
 3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
@@ -141,6 +148,8 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 
 `initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
 
+**Dragging** (spec 23, section 7; Dec 2026). `addDefaultModelManipulation` comes in as `letViewerMove`, which always names its objects. With none listed, Alice lets the viewer drag everything, so the import lists every object that's drawn, 3D text included. An object in Alice's list that can't be moved here, such as the camera, is left out and named in the report. A list kept in a variable is reported and left to choose, and so is one with nothing left in it, as letting the viewer move everything isn't what the world did. The part that moves the camera, by dragging the background, is always in the report. None of the 34 starter worlds uses it, nor any of the 20 shared worlds tried, so only files made for the tests have checked this.
+
 **Which key it was:** `event.isKey(W)` becomes "key is equal to W", with the key the event gives. An arrow or a number event gives a direction or a number instead, so it's compared with that: Up is forward, 3 is 3. A key StoryStage hasn't got (F5) leaves a note, reported.
 
 **A timer with no time:** Alice's 0 seconds goes off as often as it can. StoryStage's timer needs a time, and the film stops at one without, so it's given 0.1 seconds, reported.
@@ -149,11 +158,16 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 
 `importAliceWorld` returns the production and a report: each gap with what it was in Alice (in words, from the Story API's and the gallery's names), where it was (class, method, and the statement's place), and why it couldn't come across. Every message is in plain words and never quotes the file's text beyond names the import has already shown. An import with no gaps has an empty report. WP9's done-when holds the starter projects to that: no errors, or every gap reported.
 
-The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11). `dragged` says whether the viewer could drag things with the mouse (`addDefaultModelManipulation`), which StoryStage can't do yet: it's a gap, and where the film came in linear it was all the viewer could do, so the studio can say so (25 Dec 2026).
+The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11).
 
 ## 8. Marking (9.3)
 
-`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type, with no storyboard frames.
+`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type.
+
+An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
+
+- the logline "Who wants what and what stands in their way?" and the synopsis "What happens, from the beginning to the end?". Both are text in the film, not hints, so the Code editor is open from the start, whatever the teacher's setting for imports (WP10.8). They're `STARTING_STORY`, in `@storystage/production`. While either is still word for word this, it isn't the learner's own story: `ownStory` gives it as empty, for the Prompter and Learn;
+- one frame, blank but for the world's models, the world's own and Backstage's (the owner, 29 Dec 2026). Each is drawn once, from the front, with the black and white sketch every model has (spec 17), in rows across the frame. A frame holds 30, so they go in this order: the world's own, then Backstage's cast, props and set, with the flattest of the set last. Left out are any past 30, a stand-in, which has no model to draw, and Backstage's ground laid flat, such as a pond or a flat stretch of grass: from the front it's only a line. The page draws them (`drawFirstFrame`), once the import is done, as the worker can't load Backstage's sketches to see what shape they are.
 
 `manifest.filmKind` (`03-production-format.md` section 1.8; decision 0097, point 11) goes by the world's own blocks: interactive if it has an event for a click or a key, or a question to the viewer, and linear otherwise. All of Alice's 34 starters are linear.
 

@@ -15,7 +15,10 @@ export interface Migration {
   readonly up: (json: Json) => Json;
 }
 
-/** Every migration so far. There are none: 1.0.0 is the first version. */
+/**
+ * Every migration so far. There are none: 1.1.0 only added the mark "made with AI", which an older
+ * film does without.
+ */
 export const MIGRATIONS: readonly Migration[] = [];
 
 export type Opened =
@@ -46,8 +49,8 @@ export interface OpenOptions {
   readonly validate?: (json: unknown) => readonly Problem[];
 }
 
-const DAMAGED = "This file can't be opened: part of it is damaged.";
-const TOO_OLD = "This film was made with a very old StoryStage, so this one can't open it.";
+const DAMAGED = 'This file can’t be opened: part of it is damaged.';
+const TOO_OLD = 'This film was made with a very old StoryStage, so this one can’t open it.';
 const NEWER =
   'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
 

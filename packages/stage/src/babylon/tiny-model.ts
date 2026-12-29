@@ -91,11 +91,13 @@ export function tinySkeletonUrl(
   {
     clips = [],
     joints,
+    held = [],
     extensions,
     emissive,
     cutOut = false,
     twoSided = false,
     seeThrough = false,
+    meshName,
   }: {
     clips?: readonly TinyClip[];
     /**
@@ -103,6 +105,8 @@ export function tinySkeletonUrl(
      * held by the first.
      */
     joints?: readonly string[];
+    /** What holds each corner of the skin instead, by the joint's name. */
+    held?: readonly string[];
     extensions?: object;
     emissive?: readonly [number, number, number];
     /** Whether the surface is a cut-out, glTF's `alphaMode: 'MASK'`. */
@@ -114,13 +118,20 @@ export function tinySkeletonUrl(
     twoSided?: boolean;
     /** Whether it's blended over what's behind it, glTF's `alphaMode: 'BLEND'`. */
     seeThrough?: boolean;
+    /** The mesh's name. It then comes before the bones, as the horse's tail does. */
+    meshName?: string;
   } = {},
 ): string {
   const bones = skeleton.map((b) => b.name);
   const parts: Uint8Array[] = [
     new Uint8Array(new Float32Array(POSITIONS).buffer),
     new Uint8Array(new Uint16Array(INDICES).buffer),
-    new Uint8Array(VERTICES * 4),
+    new Uint8Array(
+      Array.from({ length: VERTICES }, (_, i) => [
+        Math.max(0, (joints ?? bones).indexOf(held[i] ?? '')),
+        ...[0, 0, 0],
+      ]).flat(),
+    ),
     new Uint8Array(new Float32Array(Array(VERTICES).fill([1, 0, 0, 0]).flat()).buffer),
     new Uint8Array(new Float32Array(bones.flatMap(() => IDENTITY)).buffer),
     // Every clip's two key times, 0 and 1 seconds, then each clip's two rotations.
@@ -152,12 +163,12 @@ export function tinySkeletonUrl(
     };
   });
   const tops = skeleton.flatMap((b, i) => (b.parent === undefined ? [i] : []));
-  nodes.push({ name: 'Body', mesh: 0, skin: 0 });
+  nodes.push({ name: meshName ?? 'Body', mesh: 0, skin: 0 });
   const json = {
     asset: { version: '2.0' },
     ...(extensions ? { extensions } : {}),
     scene: 0,
-    scenes: [{ nodes: [...tops, bones.length] }],
+    scenes: [{ nodes: meshName ? [bones.length, ...tops] : [...tops, bones.length] }],
     nodes,
     meshes: [
       {
@@ -353,6 +364,7 @@ export function tinyHumanUrl({
   byTable = false,
   rooted,
   clips = [],
+  held = [],
 }: {
   facing?: 'front' | 'back';
   twisted?: boolean;
@@ -361,6 +373,7 @@ export function tinyHumanUrl({
   byTable?: boolean;
   rooted?: 'joint' | 'plain';
   clips?: readonly TinyClip[];
+  held?: readonly string[];
 } = {}): string {
   const flip = facing === 'back' ? -1 : 1;
   // Resting in an A-pose, as MakeHuman's people do: each arm hangs 45 degrees from the shoulder.
@@ -429,7 +442,7 @@ export function tinyHumanUrl({
   return tinySkeletonUrl(bones, {
     ...(facing === 'back' ? { extensions: { VRM: { specVersion: '0.0' } } } : {}),
     ...(rooted ? { joints: ['spine', ...joints] } : {}),
-    clips,
+    ...{ clips, held },
   });
 }
 

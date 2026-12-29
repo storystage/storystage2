@@ -147,6 +147,31 @@ mod desktop {
         }
     }
 
+    /// Asks the studio to save because the session is ending. The number to wait for, or `None` if
+    /// there's nothing to lose.
+    #[cfg(windows)]
+    pub fn session_ending(app: &AppHandle) -> Option<u64> {
+        let closing = app.state::<Closing>();
+        let (turn, studio) = {
+            let mut inner = closing.lock();
+            (inner.waiting.session_ending()?, inner.studio.clone())
+        };
+        if let Some(studio) = studio {
+            let _ = studio.send(turn);
+        }
+        Some(turn)
+    }
+
+    #[cfg(windows)]
+    pub fn session_answer(app: &AppHandle, turn: u64) -> Option<Answer> {
+        app.state::<Closing>().lock().waiting.session_answer(turn)
+    }
+
+    #[cfg(windows)]
+    pub fn session_gave_up(app: &AppHandle, turn: u64) {
+        app.state::<Closing>().lock().waiting.session_gave_up(turn);
+    }
+
     fn finish(app: &AppHandle, turn: u64, answer: Answer) {
         let answered = app.state::<Closing>().lock().waiting.answered(turn, answer);
         if answered == Some(Answer::Close) {
@@ -157,6 +182,8 @@ mod desktop {
 
 #[cfg(desktop)]
 pub use desktop::{requested, Closing};
+#[cfg(windows)]
+pub use desktop::{session_answer, session_ending, session_gave_up};
 
 /// The studio starts listening. It hears a number each time the window is asked to close, and
 /// gives it back with `close_answer`.

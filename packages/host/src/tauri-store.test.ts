@@ -1,11 +1,18 @@
+import { offTransport } from '@storystage/prompter';
 import { describe, expect, it } from 'vitest';
+import policy from '../../../apps/desktop/src-tauri/policy/fixtures/policy-in-force.json';
 import parts from '../../../apps/desktop/src-tauri/classes/fixtures/parts.json';
 import { storedClassFolders } from './class-folders.ts';
 import { FileError } from './files.ts';
+import { tauriHost, VERSION_COMMAND } from './host.ts';
+import { POLICY_COMMAND } from './policy.ts';
 import type { Invoke } from './speech.ts';
 import { isSafePart, type StorePath } from './store.ts';
 import { CLASSES_COMMANDS, PATH_HEADER, tauriStore } from './tauri-store.ts';
-import { describeClassFoldersContract } from './testing/conformance.ts';
+import {
+  describeClassFoldersContract,
+  describeUnreadFilmsContract,
+} from './testing/conformance.ts';
 import { memoryStore } from './testing/memory-files.ts';
 
 interface Call {
@@ -55,6 +62,49 @@ function nativeCommands(calls: Call[] = []): Invoke {
 describeClassFoldersContract('the native store', () =>
   storedClassFolders(tauriStore(nativeCommands())),
 );
+
+describeUnreadFilmsContract('the native store', () => tauriStore(nativeCommands()));
+
+describe('the school’s switch for saved progress, as the app starts (spec 05 section 6.8)', () => {
+  const place = { film: '0123456789abcdef0123456789abcdef', scene: 1, values: {}, places: {} };
+  const start = (files: Invoke, progress: { save: boolean; clear: boolean }) =>
+    tauriHost(async (command, args, options) => {
+      if (command === POLICY_COMMAND) return { ...policy, progress };
+      if (command === VERSION_COMMAND) return '1.4.2';
+      return files(command, args, options);
+    }, offTransport);
+  const withPlace = async () => {
+    const files = nativeCommands();
+    const host = await start(files, { save: true, clear: false });
+    const ava = await host.classes.addPupil('Ava');
+    const folder = await host.classes.open(ava.id);
+    const { key } = await folder.write(null, 'Film', new Uint8Array([1]));
+    expect(await folder.saveProgress(key, place)).toBe(true);
+    /** What's there once the switch is on again. */
+    const later = async () => {
+      const again = await start(files, { save: true, clear: false });
+      return (await again.classes.open(ava.id)).progress(key);
+    };
+    return { files, ava, key, later };
+  };
+
+  it('deletes what’s saved when the school has turned it off', async () => {
+    const { files, ava, key, later } = await withPlace();
+    const host = await start(files, { save: false, clear: true });
+    const folder = await host.classes.open(ava.id);
+    expect(await folder.saveProgress(key, place)).toBe(false);
+    expect(await later()).toBeNull();
+  });
+
+  it('only stops saving when nobody plainly said so', async () => {
+    const { files, ava, key, later } = await withPlace();
+    const host = await start(files, { save: false, clear: false });
+    const folder = await host.classes.open(ava.id);
+    expect(await folder.progress(key)).toBeNull();
+    expect(await folder.saveProgress(key, { ...place, scene: 2 })).toBe(false);
+    expect(await later()).toEqual(place);
+  });
+});
 
 describe('the native store', () => {
   const bytes = new TextEncoder().encode('a film');

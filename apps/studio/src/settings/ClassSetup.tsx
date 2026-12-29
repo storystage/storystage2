@@ -4,14 +4,16 @@
  * the name page (PS1); reached from the studio's header, or from the name page's corner.
  */
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
-import type {
-  BinnedProduction,
-  BinnedPupil,
-  BinnedStoredModel,
-  HostInterface,
-  ProductionInfo,
-  PupilId,
-  UsageToday,
+import {
+  BinChangedError,
+  type BinnedProduction,
+  type BinnedPupil,
+  type BinnedStoredModel,
+  type HostInterface,
+  type ProductionInfo,
+  type PupilId,
+  type UnreadProduction,
+  type UsageToday,
 } from '@storystage/host';
 import { collectClass, handBackClass, type HandBackReport } from '@storystage/production';
 import { Button, Dialog, Icon, NeutralNote } from '@storystage/ui';
@@ -24,6 +26,13 @@ import { ClassModelsCard, classModel, type ClassModel } from './ClassModels.tsx'
 import { DeviceFilmsCard } from './DeviceFilms.tsx';
 import { startImportWorker } from './importWorker.ts';
 import { PupilsCard, type OpenNow, type PupilFilms } from './Pupils.tsx';
+import {
+  emptyBinWords,
+  lookForFilms,
+  notCollectedWords,
+  unopenedRow,
+  type Unopened,
+} from './unopened.ts';
 import { StudyCard, studyOn } from '../study/StudyCard.tsx';
 
 const DEVICE = 'device';
@@ -46,8 +55,10 @@ export function ClassSetup({
   const [version, setVersion] = useState(0);
   const [pupils, setPupils] = useState<readonly PupilFilms[] | null>(null);
   const [bin, setBin] = useState<readonly BinnedProduction[]>([]);
+  const [unopenedInBin, setUnopenedInBin] = useState<Unopened>([]);
   const [removed, setRemoved] = useState<readonly BinnedPupil[]>([]);
   const [deviceFilms, setDeviceFilms] = useState<readonly ProductionInfo[]>([]);
+  const [unopenedOnDevice, setUnopenedOnDevice] = useState<Unopened>([]);
   const [models, setModels] = useState<readonly ClassModel[]>([]);
   const [binnedModels, setBinnedModels] = useState<readonly BinnedStoredModel[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -64,14 +75,24 @@ export function ClassSetup({
     void (async () => {
       const list = await classes.pupils();
       const withFilms = await Promise.all(
-        list.map(async (pupil) => ({
-          pupil,
-          films: newestFirst(await (await classes.folder(pupil.id)).list()),
-        })),
+        list.map(async (pupil) => {
+          const folder = await classes.folder(pupil.id);
+          const { films, unopened } = await lookForFilms(
+            () => folder.unread(),
+            () => folder.list(),
+          );
+          return { pupil, films: newestFirst(films), unopened };
+        }),
       );
-      const binned = await classes.bin();
+      const { films: binned, unopened: notOpened } = await lookForFilms(
+        () => classes.unreadInBin(),
+        () => classes.bin(),
+      );
       const binnedPupils = await classes.binnedPupils();
-      const device = await classes.deviceFilms();
+      const { films: device, unopened: deviceUnopened } = await lookForFilms(
+        () => classes.unreadDeviceFilms(),
+        () => classes.deviceFilms(),
+      );
       const stored = await classes.backstage().list();
       const storedBin = await classes.backstage().bin();
       // Only the class's pupils: a tick for anyone else is dropped (6.2).
@@ -83,8 +104,10 @@ export function ClassSetup({
       setModels(stored.map(classModel).sort((a, b) => a.name.localeCompare(b.name, 'en-GB')));
       setBinnedModels([...storedBin].sort((a, b) => b.binnedAt.localeCompare(a.binnedAt)));
       setDeviceFilms(newestFirst(device));
+      setUnopenedOnDevice(deviceUnopened);
       setPupils(withFilms.sort((a, b) => a.pupil.name.localeCompare(b.pupil.name, 'en-GB')));
       setBin([...binned].sort((a, b) => b.binnedAt.localeCompare(a.binnedAt)));
+      setUnopenedInBin(notOpened);
       setRemoved(binnedPupils);
     })().catch(() => {
       if (!gone) setProblem(words.t('lesson.folderProblem'));
@@ -159,9 +182,10 @@ export function ClassSetup({
             />
           </div>
           <div className="st-column">
-            {pupils.length > 0 && deviceFilms.length > 0 && (
+            {pupils.length > 0 && deviceFilms.length + (unopenedOnDevice?.length ?? 0) > 0 && (
               <DeviceFilmsCard
                 films={deviceFilms}
+                unopened={unopenedOnDevice ?? []}
                 pupils={pupils}
                 deviceOpen={open.pupil === DEVICE}
                 classes={classes}
@@ -188,6 +212,7 @@ export function ClassSetup({
             )}
             <BinCard
               bin={bin}
+              unopened={unopenedInBin}
               removed={removed}
               models={binnedModels}
               pupils={pupils}
@@ -219,7 +244,12 @@ function CollectCard({
     setReport(null);
     const outcome = await collectClass(host.classes, host.picker);
     setBusy(false);
-    if (outcome.ok) return setSaid(words.plural('settings.collect.done', outcome.count));
+    if (outcome.ok) {
+      const left = notCollectedWords(outcome.unopened, outcome.unchecked);
+      return setSaid(
+        `${words.plural('settings.collect.done', outcome.count)}${left ? ` ${left}` : ''}`,
+      );
+    }
     if (outcome.code === 'cancelled') return setSaid(null);
     setSaid(
       outcome.code === 'invalid'
@@ -353,6 +383,7 @@ function UsageCard({
 
 function BinCard({
   bin,
+  unopened,
   removed,
   models,
   pupils,
@@ -360,6 +391,8 @@ function BinCard({
   act,
 }: {
   bin: readonly BinnedProduction[];
+  /** The films in the bin that StoryStage can't open (issue 1496). */
+  unopened: Unopened;
   /** Pupils removed from the class, newest first, who can be put back with their films. */
   removed: readonly BinnedPupil[];
   /** Class models moved to the bin (the class Backstage's own bin). */
@@ -369,6 +402,12 @@ function BinCard({
   act: (work: () => Promise<unknown>) => Promise<boolean>;
 }) {
   const [emptying, setEmptying] = useState(false);
+  // What the Empty box was opened with, from a fresh look at the bin; `null` if it couldn't look.
+  const [asked, setAsked] = useState<{
+    films: number;
+    unopened: readonly UnreadProduction[];
+    foundMore: boolean;
+  } | null>(null);
   const inClass = (id: string) => id === DEVICE || pupils.some((p) => p.pupil.id === id);
   const whose = (id: string) => {
     if (id === DEVICE) return words.t('settings.bin.device');
@@ -379,21 +418,49 @@ function BinCard({
       ? words.t('settings.bin.whoseRemoved', { name: gone.name })
       : words.t('settings.bin.gone');
   };
-  const anyGone = bin.some((b) => !inClass(b.pupil));
+  const anyGone = [...bin, ...(unopened ?? [])].some((b) => !inClass(b.pupil));
   // Putting a pupil back brings their films back with them: one step, as removing was.
   const restorePupil = (id: string) =>
     act(async () => {
       await classes.restorePupil(id);
       for (const b of bin) if (b.pupil === id) await classes.restore(id, b.key);
     });
-  const emptyWords = [
-    bin.length > 0 ? words.plural('settings.bin.emptyFilms', bin.length) : '',
-    removed.length > 0 ? words.plural('settings.bin.emptyPupils', removed.length) : '',
-    models.length > 0 ? words.plural('settings.bin.emptyModels', models.length) : '',
-    words.t('settings.bin.cantUndo'),
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const openBox = async (foundMore: boolean) => {
+    const found = await lookForFilms(
+      () => classes.unreadInBin(),
+      () => classes.bin(),
+    ).catch(() => null);
+    setAsked(
+      found?.unopened ? { films: found.films.length, unopened: found.unopened, foundMore } : null,
+    );
+    setEmptying(true);
+  };
+  // Through `act`, so the list behind the box is read again too.
+  const ask = () => act(() => openBox(false));
+  const empty = (shown: readonly UnreadProduction[]) =>
+    act(async () => {
+      try {
+        await classes.emptyBin(shown);
+      } catch (error) {
+        // It found a film the box didn't mention, and deleted nothing: show the box again.
+        if (error instanceof BinChangedError) return openBox(true);
+        throw error;
+      }
+      await classes.backstage().emptyBin();
+    });
+  const emptyWords = asked
+    ? [
+        ...(asked.foundMore ? [words.t('settings.bin.foundMore')] : []),
+        ...emptyBinWords({
+          films: asked.films,
+          unopened: asked.unopened,
+          pupils: removed.length,
+          models: models.length,
+        }),
+      ]
+    : [words.t('settings.bin.emptyUnchecked')];
+  const nothingListed =
+    bin.length === 0 && !unopened?.length && removed.length === 0 && models.length === 0;
   return (
     <section className="st-card" aria-labelledby="st-bin-title">
       <h3 id="st-bin-title" className="st-card-title">
@@ -407,8 +474,9 @@ function BinCard({
             : 'settings.bin.help',
         )}
       </p>
-      {bin.length === 0 && removed.length === 0 && models.length === 0 ? (
-        <p className="st-note">{words.t('settings.bin.empty')}</p>
+      {unopened === null && <p className="st-note">{words.t('settings.bin.unchecked')}</p>}
+      {nothingListed ? (
+        unopened && <p className="st-note">{words.t('settings.bin.empty')}</p>
       ) : (
         <>
           {removed.length > 0 && (
@@ -416,14 +484,16 @@ function BinCard({
               <h4 className="st-subtitle">{words.t('settings.bin.pupils')}</h4>
               <ul className="st-films">
                 {removed.map((r) => {
-                  const films = bin.filter((b) => b.pupil === r.pupil.id).length;
+                  const films = [...bin, ...(unopened ?? [])].filter(
+                    (b) => b.pupil === r.pupil.id,
+                  ).length;
                   return (
                     <li key={r.pupil.id} className="st-film st-binned">
                       <Icon name="person_remove" />
                       <span className="st-binned-text">
                         <span className="st-row-name">{r.pupil.name}</span>
                         <span className="st-row-count">
-                          {words.plural('settings.filmCount', films)} ·{' '}
+                          {unopened && `${words.plural('settings.filmCount', films)} · `}
                           {words.t('settings.bin.removedWhen', { when: sinceWords(r.binnedAt) })}
                         </span>
                       </span>
@@ -463,9 +533,28 @@ function BinCard({
                 </Button>
               </li>
             ))}
+            {unopened?.map((film) => (
+              <li key={`${film.pupil}/${film.key}`} className="st-film st-binned">
+                <span className="st-binned-text">
+                  <span className="st-row-name">{unopenedRow(film.state)}</span>
+                  <span className="st-row-count">{whose(film.pupil)}</span>
+                </span>
+                <Button
+                  variant="quiet"
+                  icon="restore_from_trash"
+                  isDisabled={!inClass(film.pupil)}
+                  aria-label={words.t('settings.bin.restoreNamed', {
+                    name: unopenedRow(film.state),
+                  })}
+                  onPress={() => void act(() => classes.restore(film.pupil, film.key))}
+                >
+                  {words.t('settings.bin.restore')}
+                </Button>
+              </li>
+            ))}
           </ul>
           {anyGone && <NeutralNote>{words.t('settings.bin.goneNote')}</NeutralNote>}
-          {bin.length === 0 && removed.length > 0 && (
+          {bin.length === 0 && unopened?.length === 0 && removed.length > 0 && (
             <p className="st-note">{words.t('settings.noFilms')}</p>
           )}
           {models.length > 0 && (
@@ -497,7 +586,7 @@ function BinCard({
               </ul>
             </>
           )}
-          <Button variant="secondary" icon="delete" onPress={() => setEmptying(true)}>
+          <Button variant="secondary" icon="delete" onPress={() => void ask()}>
             {words.t('settings.bin.emptyBin')}
           </Button>
         </>
@@ -508,21 +597,34 @@ function BinCard({
         title={words.t('settings.bin.emptyTitle')}
         icon="delete"
       >
-        <p className="st-dialog-text">{emptyWords}</p>
+        {emptyWords.map((paragraph) => (
+          <p key={paragraph} className="st-dialog-text">
+            {paragraph}
+          </p>
+        ))}
         <div className="st-actions">
-          <Button
-            variant="stop"
-            icon="delete"
-            onPress={() => {
-              setEmptying(false);
-              void act(async () => {
-                await classes.emptyBin();
-                await classes.backstage().emptyBin();
-              });
-            }}
-          >
-            {words.t('settings.bin.emptyBin')}
-          </Button>
+          {asked ? (
+            <Button
+              variant="stop"
+              icon="delete"
+              onPress={() => {
+                setEmptying(false);
+                void empty(asked.unopened);
+              }}
+            >
+              {words.t('settings.bin.emptyBin')}
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setEmptying(false);
+                void ask();
+              }}
+            >
+              {words.t('lesson.tryAgain')}
+            </Button>
+          )}
           <Button variant="secondary" onPress={() => setEmptying(false)}>
             {words.t('settings.cancel')}
           </Button>

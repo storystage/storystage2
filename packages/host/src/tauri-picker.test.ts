@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CollectedFile } from './files.ts';
 import type { Invoke } from './speech.ts';
 import {
+  AT_HEADER,
   FILES_HEADER,
   NAME_HEADER,
   PICKER_COMMANDS,
@@ -120,7 +121,7 @@ describe('the native picker (spec 05 section 6.5)', () => {
 
   it('refuses a clash, an unsafe name or a file over the limit before asking for a folder', async () => {
     const { invoke, calls } = native();
-    const picker = tauriPicker(invoke, 3);
+    const picker = tauriPicker(invoke, false, 3);
     for (const files of [
       [film('Sam', 'Pip.storystage'), film('sam', 'pip.storystage')],
       [film('../Ava')],
@@ -203,6 +204,7 @@ describe('saving an exported film in the apps', () => {
     sent.length = 0;
     const picker = tauriPicker(
       recording(async () => undefined),
+      false,
       5,
     );
     for (const files of [
@@ -223,9 +225,109 @@ describe('saving an exported film in the apps', () => {
   });
 });
 
+describe('a film written as it’s made, in the Windows and Mac apps', () => {
+  const session = 'a'.repeat(32);
+  /** The native side's answers, by command, and what it was sent, in the order it arrived. */
+  function films(answers: Partial<Record<string, () => Promise<unknown>>> = {}) {
+    const sent: Call[] = [];
+    const invoke: Invoke = async (command, args, options) => {
+      sent.push({ command, args, headers: options?.headers });
+      const answer = answers[command];
+      if (answer) return answer();
+      if (command === PICKER_COMMANDS.filmStart) return { session, free: 5_000_000_000 };
+      if (command === PICKER_COMMANDS.filmFinish) return { name: 'Our film', captions: true };
+      return undefined;
+    };
+    return { sent, picker: tauriPicker(invoke, true), commands: () => sent.map((s) => s.command) };
+  }
+  const captions = [
+    { file: 'film.vtt', bytes: bytes('WEBVTT') },
+    { file: 'film.srt', bytes: bytes('1') },
+  ];
+
+  it('is offered only where the native layer can', () => {
+    expect(tauriPicker(async () => undefined).startFilm).toBeUndefined();
+    expect(films().picker.startFilm).toBeDefined();
+  });
+
+  it('sends a safe name, each piece with its place, then the captions', async () => {
+    const { picker, sent } = films();
+    const film = await picker.startFilm!('The Owl: part 1 é');
+    expect(film.free).toBe(5_000_000_000);
+    await film.write(0, bytes('pictures'));
+    await film.write(8, bytes('more'));
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: true });
+    expect(decodeURIComponent(sent[0]?.headers?.[NAME_HEADER] ?? '')).toBe('The Owl part 1 é');
+    expect(sent.slice(1).map((s) => [text(s.args as Uint8Array), s.headers])).toEqual([
+      ['pictures', { [SESSION_HEADER]: session, [AT_HEADER]: '0' }],
+      ['more', { [SESSION_HEADER]: session, [AT_HEADER]: '8' }],
+      ['WEBVTT1', { [SESSION_HEADER]: session, [FILES_HEADER]: 'vtt:6,srt:1' }],
+    ]);
+  });
+
+  it('finishes a film with no captions, and says when the room isn’t known', async () => {
+    const { picker, sent } = films({
+      [PICKER_COMMANDS.filmStart]: async () => ({ session, free: null }),
+    });
+    const film = await picker.startFilm!('Our film');
+    expect(film.free).toBeNull();
+    await film.finish([]);
+    expect(sent.at(-1)?.headers).toEqual({ [SESSION_HEADER]: session });
+  });
+
+  it('gives the native side’s answers: cancelled, locked, and captions that aren’t there', async () => {
+    const closed = films({ [PICKER_COMMANDS.filmStart]: () => Promise.reject('cancelled') });
+    await expect(closed.picker.startFilm!('Our film')).rejects.toMatchObject({ code: 'cancelled' });
+
+    const answers = [
+      () => Promise.reject('locked'),
+      async () => ({ name: 'Our film', captions: false }),
+      async () => ({ name: 'Our film', captions: true }),
+    ];
+    const { picker } = films({ [PICKER_COMMANDS.filmFinish]: () => answers.shift()!() });
+    const film = await picker.startFilm!('Our film');
+    await expect(film.finish(captions)).rejects.toMatchObject({ code: 'locked' });
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: false });
+    expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: true });
+  });
+
+  it('tells the studio once when a film went into its place by its path', async () => {
+    let told = 0;
+    const by = async (byPath: boolean) => {
+      const invoke: Invoke = async (command) =>
+        command === PICKER_COMMANDS.filmStart
+          ? { session, free: null }
+          : { name: 'Our film', captions: false, byPath };
+      const film = await tauriPicker(invoke, true, undefined, () => told++).startFilm!('Our film');
+      expect(await film.finish(captions)).toEqual({ name: 'Our film', captions: false });
+      await film.finish(captions);
+    };
+    await by(false);
+    expect(told).toBe(0);
+    await by(true);
+    expect(told).toBe(1);
+  });
+
+  it('takes its calls in turn, and is taken away only once', async () => {
+    let written = () => {};
+    const { picker, commands } = films({
+      [PICKER_COMMANDS.filmWrite]: () => new Promise<void>((done) => (written = done)),
+    });
+    const film = await picker.startFilm!('Our film');
+    const all = [film.write(0, bytes('x')), film.discard(), film.discard()];
+    await new Promise((done) => setTimeout(done));
+    expect(commands()).toEqual([PICKER_COMMANDS.filmStart, PICKER_COMMANDS.filmWrite]);
+    written();
+    await Promise.all(all);
+    expect(commands().slice(2)).toEqual([PICKER_COMMANDS.filmDiscard]);
+  });
+});
+
 describe('which picker the apps use', () => {
   it('is native where the native layer says so, and the browser’s otherwise', async () => {
     expect(await readPickerKind(async () => 'native')).toBe('native');
+    expect(await readPickerKind(async () => 'native-films')).toBe('native-films');
+    expect(await readPickerKind(async () => 'something else')).toBe('browser');
     expect(await readPickerKind(async () => 'browser')).toBe('browser');
     expect(await readPickerKind(() => Promise.reject(new Error('no such command')))).toBe(
       'browser',
