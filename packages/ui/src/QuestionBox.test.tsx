@@ -95,6 +95,13 @@ describe('QuestionBox', () => {
     ['number', '', 'Type your answer first.'],
     ['number', 'lots', 'That isn’t a number. Type digits, like 2 or 0.5.'],
     ['wholeNumber', '2.5', 'That needs a whole number, like 3.'],
+    ['wholeNumber', '2,5', 'That needs a whole number, like 3.'],
+    ['number', '0x10', 'That isn’t a number. Type digits, like 2 or 0.5.'],
+    ['number', '1e3', 'That isn’t a number. Type digits, like 2 or 0.5.'],
+    ['number', '1,00,000', 'That isn’t a number. Type digits, like 2 or 0.5.'],
+    ['number', '1.2.3', 'That isn’t a number. Type digits, like 2 or 0.5.'],
+    ['number', '--2', 'That isn’t a number. Type digits, like 2 or 0.5.'],
+    ['number', '-', 'That isn’t a number. Type digits, like 2 or 0.5.'],
   ] as const)('says why %s “%s” won’t do, and keeps what was typed', async (kind, typed, why) => {
     const { onAnswer, show } = ask({ kind });
     show();
@@ -112,11 +119,25 @@ describe('QuestionBox', () => {
     expect(onAnswer.mock.calls).toEqual([[7]]);
   });
 
-  it('reads a comma as a point', async () => {
-    const { onAnswer, show } = ask({ kind: 'number' });
+  // S2's review: "1,000" was taken as 1.
+  it.each([
+    ['number', ' 0,5 ', 0.5],
+    ['number', '2,50', 2.5],
+    ['number', '0,125', 0.125],
+    ['number', '1,000', 1000],
+    ['number', '-1,234.5', -1234.5],
+    ['number', '.5', 0.5],
+    ['number', '5.', 5],
+    ['number', '+3', 3],
+    ['number', '−3', -3],
+    ['wholeNumber', '1,000', 1000],
+    ['wholeNumber', '12,345,678', 12345678],
+    ['wholeNumber', '007', 7],
+  ] as const)('reads %s “%s” as %d', async (kind, typed, answer) => {
+    const { onAnswer, show } = ask({ kind });
     show();
-    await userEvent.type(field(), ' 0,5 {Enter}');
-    expect(onAnswer.mock.calls).toEqual([[0.5]]);
+    await userEvent.type(field(), `${typed}{Enter}`);
+    expect(onAnswer.mock.calls).toEqual([[answer]]);
   });
 
   it('gives the focus back when it closes', async () => {

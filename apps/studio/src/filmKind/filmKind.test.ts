@@ -131,10 +131,14 @@ describe('scenes only a click or a key reaches', () => {
       args: { message: { id: id(), kind: 'text', value: 'Which door?' } },
       details: {},
     });
-    const is = (left: Expression, value: string): Expression => ({
+    const is = (
+      left: Expression,
+      value: string,
+      op: 'equal' | 'sameWord' = 'equal',
+    ): Expression => ({
       id: id(),
       kind: 'compare',
-      op: 'equal',
+      op,
       left,
       right: { id: id(), kind: 'text', value },
     });
@@ -149,6 +153,7 @@ describe('scenes only a click or a key reaches', () => {
     expect(either(ask('getBooleanFromUser'), 3, 2)).toEqual([3]);
     expect(either({ id: id(), kind: 'not', value: ask('getBooleanFromUser') }, 2, 3)).toEqual([3]);
     expect(either(is(ask('getStringFromUser'), 'left'), 3, 2)).toEqual([3]);
+    expect(either(is(ask('getStringFromUser'), 'left', 'sameWord'), 3, 2)).toEqual([3]);
     // The empty answer goes there itself.
     expect(either(ask('getBooleanFromUser'), 2, 3)).toEqual([2]);
     // One it can't tell: what's asked is held in a variable.

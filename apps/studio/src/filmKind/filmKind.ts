@@ -11,7 +11,7 @@ import {
   type SceneId,
   type Storyboard,
 } from '@storystage/production';
-import { isViewerEvent, isViewerQuestion } from '@storystage/story-api';
+import { isViewerEvent, isViewerQuestion, sameWords } from '@storystage/story-api';
 import { ARC_TEMPLATES } from '../storyboard/arc.ts';
 import { setArc } from '../storyboard/edits.ts';
 
@@ -129,6 +129,10 @@ function unanswered(e: Expression): boolean | number | string | undefined {
       if (left === undefined || right === undefined) return undefined;
       if (e.op === 'equal') return left === right;
       if (e.op === 'notEqual') return left !== right;
+      if (e.op === 'sameWord')
+        return typeof left === 'string' && typeof right === 'string'
+          ? sameWords(left, right)
+          : undefined;
       if (typeof left !== 'number' || typeof right !== 'number') return undefined;
       if (e.op === 'less') return left < right;
       if (e.op === 'lessOrEqual') return left <= right;
