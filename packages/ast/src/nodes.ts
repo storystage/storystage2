@@ -67,6 +67,11 @@ export interface FieldDecl extends NodeBase, CanBeMarked {
   readonly type: TypeRef;
   /** `null` for a scene object: how it starts is in the scene's set-up. */
   readonly initial: Expression | null;
+  /**
+   * The words the viewer sees beside a variable's value while an interactive film plays (spec 22,
+   * section 2.1). Left out when it isn't shown. Never on a scene object.
+   */
+  readonly shown?: string;
 }
 
 export interface MethodDecl extends NodeBase, CanBeMarked {

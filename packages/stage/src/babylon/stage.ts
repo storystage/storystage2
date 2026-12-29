@@ -716,9 +716,11 @@ export class BabylonStage implements EditableStage {
     await looksReady(scene, this.film);
     // A load meanwhile replaced the scene: the frame is the new one's.
     if (scene !== this.scene) return this.renderFrame();
-    if (this.leaving) {
-      await readyOrGone(this.leaving.scene);
-      await looksReady(this.leaving.scene, this.leaving.film);
+    // Kept, as the crossfade may end meanwhile.
+    const { leaving } = this;
+    if (leaving) {
+      await readyOrGone(leaving.scene);
+      await looksReady(leaving.scene, leaving.film);
       if (scene !== this.scene) return this.renderFrame();
       this.drawLeaving();
     }
@@ -1022,6 +1024,10 @@ export class BabylonStage implements EditableStage {
     target.dispose();
     this.dropScene(scene, library);
     this.leaving = null;
+  }
+
+  endCrossfade(): void {
+    this.dropLeaving();
   }
 
   /**

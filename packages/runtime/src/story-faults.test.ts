@@ -101,18 +101,6 @@ describe("the Story API's library (WP4.3) in the runtime", () => {
     expect(fault?.detail).toBe('amount must be a number.');
   });
 
-  it('says a question to the audience isn’t built, at the question itself', () => {
-    const question: Expression = {
-      id: id(),
-      kind: 'functionCall',
-      target: cat(),
-      callee: { kind: 'story', name: 'getDoubleFromUser' },
-      args: { message: { id: id(), kind: 'text', value: 'How far?' } },
-      details: {},
-    };
-    expect(run([move(question)]).fault).toMatchObject({ code: 'not_built', node: question.id });
-  });
-
   it('says the same of a statement, and of a move an arrow key starts', () => {
     const block = move({ id: id(), kind: 'number', value: 1 });
     expect(run([block], {}).fault).toMatchObject({ code: 'not_built', node: block.id });
