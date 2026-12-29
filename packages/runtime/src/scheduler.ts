@@ -7,14 +7,21 @@
 import type { NodeId } from '@storystage/ast';
 import type { Micros, StageErrorCode, StageQuery } from '@storystage/story-api';
 import type { RuntimeErrorCode } from './messages.ts';
+import { strandOf, type Strand } from './chance.ts';
+import type { Question } from './questions.ts';
 
 export type Wait =
   | { readonly kind: 'sleep'; readonly duration: Micros }
   | { readonly kind: 'join'; readonly threads: readonly Thread[] }
   /** Ask the stage. Everything waits, so the answer can't depend on the order of messages. */
-  | { readonly kind: 'ask'; readonly query: StageQuery };
+  | { readonly kind: 'ask'; readonly query: StageQuery }
+  /** Ask the viewer. Everything waits, and scene time with it. */
+  | { readonly kind: 'question'; readonly question: Question; readonly node: NodeId }
+  /** Nothing will ever wake it, as nobody can answer it (spec 18, section 3.2). */
+  | { readonly kind: 'never' };
 
-/** A strand of work: yields what it waits for, and gets back the answer to an `ask`. */
+/** A strand of work: yields what it waits for, and gets back the answer to an `ask` or a
+ * `question`. */
 export type Task<T = void> = Generator<Wait, T, unknown>;
 
 export interface Thread {
@@ -22,12 +29,18 @@ export interface Thread {
   done: boolean;
   /** The block it's on, for highlighting (WP7.9). */
   running: NodeId | null;
+  /** What it's known by, for its chances. */
+  strand: Strand;
 }
 
 interface RunningThread extends Thread {
   readonly task: Task<unknown>;
   joiners: RunningThread[];
   waitingFor: number;
+  /** The strands it's waiting for. */
+  children: readonly RunningThread[];
+  /** It waits for good. */
+  never: boolean;
 }
 
 /** Why the program can't go on. The studio turns the code into plain words (WP6.3). */
@@ -67,12 +80,16 @@ export class EndRun {
 export type RunResult =
   | { readonly kind: 'ran' }
   /** A thread needs the stage. Call `answer` or `refuse`, then run again. */
-  | { readonly kind: 'asking'; readonly query: StageQuery };
+  | { readonly kind: 'asking'; readonly query: StageQuery }
+  /** A thread has a question for the viewer. Call `answer`, then run again. */
+  | { readonly kind: 'questioning'; readonly question: Question; readonly node: NodeId };
 
 export interface SchedulerOptions {
   readonly onFault?: (fault: RuntimeFault) => void;
   /** After an `EndRun`, with its reason. */
   readonly onEnd?: (reason: unknown) => void;
+  /** Once a strand waits for good: called then, and as each other strand ends, to ask `settled`. */
+  readonly onSettle?: () => void;
 }
 
 export class Scheduler {
@@ -83,13 +100,16 @@ export class Scheduler {
   current: Thread | null = null;
   private nextId = 0;
   private queue: { at: Micros; thread: RunningThread; value: unknown }[] = [];
-  private asked: { thread: RunningThread; query: StageQuery } | null = null;
+  private asked: { thread: RunningThread; result: RunResult } | null = null;
+  private someNever = false;
   private readonly threads = new Set<RunningThread>();
   private readonly onFault: (fault: RuntimeFault) => void;
   private readonly onEnd: (reason: unknown) => void;
+  private readonly onSettle: () => void;
 
   constructor(options: SchedulerOptions = {}) {
     this.onEnd = options.onEnd ?? (() => undefined);
+    this.onSettle = options.onSettle ?? (() => undefined);
     this.onFault =
       options.onFault ??
       ((fault) => {
@@ -102,15 +122,18 @@ export class Scheduler {
     return this.queue.length === 0 && this.asked === null;
   }
 
-  /** Starts a thread at the present. It runs when the loop reaches it. */
-  spawn(task: Task<unknown>): Thread {
+  /** Starts a thread at the present. It runs when the loop reaches it. `strand`: for its chances. */
+  spawn(task: Task<unknown>, strand: Strand = strandOf('')): Thread {
     const thread: RunningThread = {
       id: this.nextId++,
+      strand,
       task,
       done: false,
       running: null,
       joiners: [],
       waitingFor: 0,
+      children: [],
+      never: false,
     };
     this.threads.add(thread);
     this.wake(thread, this.now);
@@ -120,7 +143,7 @@ export class Scheduler {
   /** Runs everything due up to and including `until`. */
   runUntil(until: Micros): RunResult {
     while (!this.stopped) {
-      if (this.asked) return { kind: 'asking', query: this.asked.query };
+      if (this.asked) return this.asked.result;
       const next = this.queue[0];
       if (!next || next.at > until) break;
       this.queue.shift();
@@ -131,7 +154,17 @@ export class Scheduler {
     return { kind: 'ran' };
   }
 
-  /** The stage's answer to the question `runUntil` returned. */
+  /**
+   * Whether a strand has done all it ever will: it has ended, or it waits for good, by itself or for
+   * strands that all have.
+   */
+  settled(thread: Thread): boolean {
+    const { done, never, children, waitingFor } = thread as RunningThread;
+    // With none left to wait for, it's about to go on.
+    return done || never || (waitingFor > 0 && children.every((c) => this.settled(c)));
+  }
+
+  /** The answer to what `runUntil` returned, the stage's or the viewer's. */
   answer(value: unknown): void {
     const { thread } = this.takeAsked();
     this.wake(thread, this.now, value);
@@ -186,6 +219,7 @@ export class Scheduler {
   private resume(thread: RunningThread, value: unknown): void {
     let step: IteratorResult<Wait, unknown>;
     this.current = thread;
+    thread.children = [];
     try {
       step = thread.task.next(value);
     } catch (e) {
@@ -217,11 +251,22 @@ export class Scheduler {
         this.wake(thread, this.now + wait.duration);
         break;
       case 'ask':
-        this.asked = { thread, query: wait.query };
+        this.asked = { thread, result: { kind: 'asking', query: wait.query } };
+        break;
+      case 'question': {
+        const { question, node } = wait;
+        this.asked = { thread, result: { kind: 'questioning', question, node } };
+        break;
+      }
+      case 'never':
+        thread.never = true;
+        this.someNever = true;
+        this.onSettle();
         break;
       case 'join': {
         const live = wait.threads.filter((t) => !t.done) as RunningThread[];
         thread.waitingFor = live.length;
+        thread.children = wait.threads as RunningThread[];
         if (live.length === 0) this.wake(thread, this.now);
         for (const child of live) child.joiners.push(thread);
       }
@@ -233,5 +278,6 @@ export class Scheduler {
     thread.running = null;
     this.threads.delete(thread);
     for (const joiner of thread.joiners) if (--joiner.waitingFor === 0) this.wake(joiner, this.now);
+    if (this.someNever) this.onSettle();
   }
 }

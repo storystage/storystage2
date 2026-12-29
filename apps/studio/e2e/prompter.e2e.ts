@@ -185,7 +185,8 @@ for (const theme of ['dark', 'light'] as const)
     // Chosen, a block has a second outline over its own.
     const path = block.locator(':scope > .blocklyPath').first();
     await block.locator(':scope > .ss-ai-mark').click();
-    await expect(path).toHaveAttribute('aria-label', /^AI, The penguin/);
+    await expect(path).toHaveAttribute('aria-label', /^The penguin/);
+    await expect(path).toHaveAttribute('aria-roledescription', 'statement, Made with AI');
 
     // Typed into a box of the same lines; Enter finishes, and it's one step.
     await words.click();

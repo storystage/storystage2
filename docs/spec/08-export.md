@@ -63,6 +63,11 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 **Rules.**
 
 - **One worker, scene after scene.** The driver reuses one runtime worker: a new `load` resets it (spec 18 section 3.1).
+- **Chance** (spec 18 section 3.3). An interactive film with a random block has a new seed each time the Screening room plays it from the beginning, and is followed live. A jump, the check, Rehearse, measuring and the export keep the fixed seed, so two exports are the same, and playing a film never changes its export.
+- **Questions to the viewer** (spec 18 section 3.2; spec 22 section 7). With `viewer: true`, in an interactive film, the driver stops the picture at a question's exact moment, however late the clock, and says so with `question`; the host holds its clock and what's heard there. `answer(id, value)` goes on from it, and counts as the viewer taking part (`viewer`). Meanwhile a click or a key does nothing, and nothing can be moved.
+    - **`ScreeningPlayer` and `Rehearsal`** both have `state.question` and `answer(id, value)`, for one question box (S5). The film is still `playing` meanwhile: Pause, Stop and a jump work, and a question answered while paused goes on at Play. A film that asks is followed live, as one that waits for the viewer is.
+    - **With nobody there,** in an export, a linear film, the check and measuring, each gets its empty answer. Running ahead does too, up to the time or the block it's going to. The export's window names each scene that asks.
+    - **A run where something was asked** doesn't set how long the scene is now, nor when its music fades out: another answer may make it another length.
 - **The film's own variables** (spec 18 section 3.1). The driver keeps what they hold from scene to scene, says it as each scene starts, and takes the values to begin with (`PlaybackOptions.variables`). The measured film has them for each scene, so:
     - **a jump in the Screening room** starts its scene with what the measured film had there, and shows what the export does;
     - **the check** plays a scene that uses them with what the film brings to it, by running through the scenes before it first (section 9.2);
@@ -92,7 +97,7 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 
 The worker's own file is `packages/runtime/src/worker.ts`: `serve(self, STORY_LIBRARY)`. The driver starts it with `new Worker(new URL(…), { type: 'module' })`.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** an export has no player, so film variables begin at their start values, and saved progress is never read. Questions get an empty answer, and the maker is told before exporting.
+**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** an export has no player, so film variables begin at their start values, and saved progress is never read.
 
 ## 2. The rough cut (11.1)
 

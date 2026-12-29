@@ -262,7 +262,7 @@ The definitions are in `packages/prompter/src/tools.ts`, and the tables below de
 
 Tool schemas are fixed for a release, so they use plain strings where StoryStage 1 used enums built from catalogs. The catalogs are in the system prompt; the client checks each value and answers `unknown_object` or `unknown_method`. The two enums that are fixed for a release come from their sources: control blocks from the AST's `STATEMENT_KINDS`, and events from the Story API's `EVENTS`.
 
-**A block nothing runs yet** (`isBuilt` false in spec 02) is left out of the catalog, as the editors leave it out, and refused if Claude names it anyway: a plan's step is refused before the plan is shown, and an edit tool answers `unknown_method`. Only the four questions to the viewer (get…FromUser, decision 0100) are unbuilt now, and their reason is "StoryStage can’t ask the viewer a question during a film yet, so that block isn’t offered. Ask the learner now, or, in an interactive film, use a click or a key." (`unbuilt` in `plans.ts`). Once they're built (WP27.6), `isBuilt` turns true for them, so a linear film must then refuse them as it does a click, with `isViewerQuestion` (`@storystage/story-api`) and `LINEAR_FILM`.
+**A block nothing runs yet** (`isBuilt` false in spec 02) is left out of the catalog, as the editors leave it out, and refused if Claude names it anyway: a plan's step is refused before the plan is shown, and an edit tool answers `unknown_method`. Nothing is unbuilt now. **The questions to the viewer** (get…FromUser, decision 0100) run and are in the editors' menus (WP27.6), but the Prompter can't plan one until section 6.13's part of it is built, so they're left out of the catalog and refused in the same way, with "You can’t build a question to the viewer yet, so that block isn’t offered to you. In an interactive film the learner can add one themselves, from “ask the audience” under Questions, or you can use a click or a key." (`unbuilt` in `plans.ts`). When that part is built, a linear film must refuse them as it does a click, with `isViewerQuestion` (`@storystage/story-api`) and `LINEAR_FILM`.
 
 **Which tools are strict** (`STRICT_TOOLS`): the read and plan tools. The API compiles every strict tool's schema into one grammar, and refused all fifteen (there are fourteen since section 6.9 took `declare_procedure` away), and the change tools on their own, then eight, as too large; each change tool compiles alone, and so do the read and plan tools together (the owner's probe of 21 Nov 2026, `tools/fake-claude/src/eval/probe-grammar.ts`). The change tools are sent without `strict`, with the same schemas; nothing changes for them but where a malformed call is caught, which is the client's check before anything runs, as for every tool (section 1.6). Making them strict again needs fewer optional fields (each roughly doubles part of the grammar), so it waits for what the pilot shows of malformed calls.
 
@@ -654,7 +654,7 @@ Show me how and Build it never change anything until the learner agrees a plan (
    - A step the learner changes or adds gets its words written again from what it now does (`stepWords`), in the Story API's own phrases, the ones the tile editor's rows read ("Penguin move forward 3."). The panel does this itself unless the change gives words of its own. The plan on show, and the comment the build writes above the step's blocks, then never describe a different step.
 6. The learner can also ask for changes in words. That's an ordinary turn, and the Prompter answers with `revise_plan`.
 7. The learner presses **Build these steps**. The next turn carries the plan in `<agreed_plan>`.
-8. The Prompter builds it, in order, step by step, with one `plan_step` on each call. Each step's words become a comment above its blocks, and each step is highlighted as it lands.
+8. The Prompter builds it, in order, step by step, with one `plan_step` on each call. Each step's words become a comment above its blocks, and each step is highlighted as it lands. Everything it builds is saved as "made with AI", but not a comment whose words are the learner's, or StoryStage's for a step the learner changed (spec 01, section 4.7).
 9. The panel confirms, and **Undo this build** is offered. It's one undo step.
 
 The plan isn't a pending tool call: `propose_plan` returns at once, so nothing waits on a stream while a learner thinks, and a question about the plan is a normal turn.
@@ -1208,7 +1208,7 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 
 #### Questions to the viewer (27.6)
 
-Nothing is built here until 27.6 is. Then:
+Nothing is built here yet. The questions themselves are (27.6), so now:
 
 - a yes-or-no question is part A's `if`, with `getBooleanFromUser` as its question and the words as `message`;
 - the others are a fourth form of `set`: "Set answer to what the viewer types", or "Set door to the viewer's choice: the left door, or the right door" (`getChoiceFromUser`, spec 22, section 7.1);

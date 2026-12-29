@@ -31,7 +31,7 @@ export const CATEGORIES: readonly Category[] = [
   {
     tab: 'actions',
     key: 'position',
-    blocks: ['move', 'moveToward', 'moveAwayFrom', 'moveTo', 'place'],
+    blocks: ['move', 'moveToward', 'moveAwayFrom', 'moveTo', 'place', 'goAlong'],
   },
   {
     tab: 'actions',

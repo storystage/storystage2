@@ -35,6 +35,8 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
+import { clashOf } from './details.ts';
+import { isViewerQuestion } from './interactive.ts';
 import { canAct, takesMarker } from './markers.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';
 import words from '../strings/en-GB.json' with { type: 'json' };
@@ -193,6 +195,9 @@ function findProblems(
       checkValues(entry.params, entry.details, named(node.args, self), named(node.details, self)),
       name,
     );
+    const given = Object.keys(node.details);
+    if (given.some((d) => clashOf(d, given)))
+      add(node.id, 'speedAndTime', `${name} has two details that don’t go together.`, name, '');
     for (const values of [node.args, node.details])
       markersIn(node.id, name, values, self, (param) => takesMarker(name, param));
     const choices = node.args['choices'];
@@ -260,6 +265,17 @@ function findProblems(
     );
     for (const values of [node.args, node.details])
       markersIn(node.id, node.event, values, self, () => false);
+    // An event's own values are read once, as the scene is set up. A question there would be asked
+    // before the film's first moment, and in a linear film a timer's "every 0 seconds" stops it.
+    for (const value of [...Object.values(node.args), ...Object.values(node.details)])
+      walk(value, (inside) => {
+        if (
+          inside.kind === 'functionCall' &&
+          inside.callee.kind === 'story' &&
+          isViewerQuestion(inside.callee.name)
+        )
+          add(inside.id, 'questionInEvent', `${node.event} can’t ask ${inside.callee.name}.`);
+      });
     // Each key event takes only its own keys: an arrow listener can't be for A (spec 02, 6a).
     const keys = Object.hasOwn(node.details, 'keys') ? node.details['keys'] : undefined;
     if (event.keys && keys?.kind === 'arrayOf')

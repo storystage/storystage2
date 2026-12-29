@@ -610,6 +610,34 @@ describe('events', () => {
     expect(refuse(withListener({ details }))).toHaveLength(1);
   });
 
+  it('refuses a question to the viewer in an event’s own values, and takes one inside it', () => {
+    const asks = (): Expression => ({
+      id: id(),
+      kind: 'functionCall',
+      target: cat(),
+      callee: { kind: 'story', name: 'getDoubleFromUser' },
+      args: { message: text('How often?') },
+      details: {},
+    });
+    const sum: Expression = {
+      id: id(),
+      kind: 'arithmetic',
+      op: 'add',
+      left: num(1),
+      right: asks(),
+    };
+    for (const seconds of [asks(), sum]) {
+      const found = checkProgram(withListener({ event: 'timer', args: { seconds } }));
+      expect(found).toMatchObject([
+        { key: 'questionInEvent', reason: expect.stringMatching(/Ask it inside the event/) },
+      ]);
+    }
+    const body = [
+      call(cat(), 'move', { direction: choice('MoveDirection', 'up'), amount: asks() }),
+    ];
+    expect(refuse(withListener({ event: 'timer', args: { seconds: num(1) }, body }))).toEqual([]);
+  });
+
   it('gives a handler only what the event gives, and allows a narrower type', () => {
     const param = (name: string, type: TypeRef) =>
       ({ id: id(), kind: 'parameter', name, type, default: null }) as const;
