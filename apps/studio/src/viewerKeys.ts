@@ -33,8 +33,9 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
     on.current = listens;
   }, [listens]);
   useEffect(() => {
-    // The keys the picture has heard pressed and not let go, here or on the picture itself.
-    const down = new Set<string>();
+    // The keys the picture has heard pressed and not let go, here or on the picture itself, each with
+    // its own name, as `ArrowUp`.
+    const down = new Map<string, string>();
     const pass = (e: KeyboardEvent) => {
       const canvas = host.current?.querySelector('canvas');
       if (!canvas || !PASSED.test(e.key)) return;
@@ -50,7 +51,7 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
         return;
       }
       if (heard) {
-        down.add(key);
+        down.set(key, e.key);
         return;
       }
       if (!on.current || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -61,15 +62,27 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
       if (!idle) return;
       send();
       // Afterwards, as a button for the same key that was kept on lets go of it first (spec 22, 5.1).
-      down.add(key);
+      down.set(key, e.key);
       // The arrows would scroll the page as well.
       if (e.key.startsWith('Arrow')) e.preventDefault();
     };
+    // A key let go in another window is never heard here, so it's let go as this one loses the focus,
+    // or the picture does. Said to the picture before it hears that itself, each is let go once.
+    const left = (e: FocusEvent) => {
+      const canvas = host.current?.querySelector('canvas');
+      // Another thing on the page losing it changes nothing: its keys are still heard.
+      if (!canvas || (e.target instanceof Node && e.target !== canvas)) return;
+      const keys = [...down.values()];
+      down.clear();
+      for (const key of keys) canvas.dispatchEvent(new KeyboardEvent('keyup', { key }));
+    };
     window.addEventListener('keydown', pass, true);
     window.addEventListener('keyup', pass, true);
+    window.addEventListener('blur', left, true);
     return () => {
       window.removeEventListener('keydown', pass, true);
       window.removeEventListener('keyup', pass, true);
+      window.removeEventListener('blur', left, true);
     };
   }, [host]);
 }

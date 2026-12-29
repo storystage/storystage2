@@ -111,6 +111,32 @@ describe('useViewerKeys', () => {
     expect(heard).toEqual(['keydown ArrowUp', 'keyup ArrowUp']);
   });
 
+  it('lets go of every key when the window loses the focus, as nothing says so later (S1)', () => {
+    const { heard } = show(film('keyPress'));
+    const pause = screen.getByText('Pause');
+    fireEvent.keyDown(pause, { key: 'g' });
+    fireEvent.keyDown(pause, { key: 'ArrowUp' });
+    // Another button losing it is no reason to: the key is still heard.
+    fireEvent.blur(pause);
+    expect(heard).toEqual(['keydown g', 'keydown ArrowUp']);
+    fireEvent.blur(window);
+    expect(heard.slice(2)).toEqual(['keyup g', 'keyup ArrowUp']);
+    // Let go in the other window or back in this one, it's been said.
+    fireEvent.keyUp(pause, { key: 'g' });
+    fireEvent.blur(window);
+    expect(heard).toHaveLength(4);
+  });
+
+  it('lets go once of a key on the picture when the picture loses the focus', () => {
+    const { heard } = show(film('keyPress'));
+    const picture = screen.getByLabelText('picture');
+    fireEvent.keyDown(picture, { key: 'g' });
+    fireEvent.blur(picture);
+    fireEvent.blur(window);
+    fireEvent.keyUp(document.body, { key: 'g' });
+    expect(heard).toEqual(['keydown g', 'keyup g']);
+  });
+
   it('lets go only a key the picture heard pressed, wherever it’s let go (S5)', () => {
     const { heard } = show(film('keyPress'));
     const picture = screen.getByLabelText('picture');
