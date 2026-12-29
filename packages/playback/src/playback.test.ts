@@ -548,6 +548,18 @@ describe('the runtime’s messages', () => {
       ).toEqual(['1: 0.5 1', '1: 0 0']);
     });
 
+    it('starts the next scene with nothing, let go as that scene loads', async () => {
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0.5, forwards: 1 });
+          // Said once the next scene is asked for, and before the runtime has it.
+          p.on((e) => {
+            if (e.kind === 'scene') p.control({ kind: 'steer', across: 0, forwards: 0 });
+          });
+        }),
+      ).toEqual(['1: 0.5 1']);
+    });
+
     it('steers in the next scene with a push made in this one', async () => {
       // A scene with a joystick goes on only when its code says so.
       const base = withSceneOne([say('waiting'), goTo('s3')]);
