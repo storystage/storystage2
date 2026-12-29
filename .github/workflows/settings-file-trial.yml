@@ -1,0 +1,43 @@
+name: settings file trial
+# A throwaway trial for D's Getting started words: what the public 0.1.2's own report says for each
+# kind of settings file. Holds no key. Never merged.
+on:
+  push:
+    branches: [s8/settings-file-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The public installer
+        shell: bash
+        run: |
+          mkdir -p got && gh release download v0.1.2 -p '*-setup.exe' -D got
+          echo "e1a79e67eeb27c2b61a5863408eb7a7bd7554cbd01efaed1801bd70d788b5ee1 *$(ls got/*.exe)" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/drive" && cp trial/settings.mjs "$RUNNER_TEMP/drive/"
+          cd "$RUNNER_TEMP/drive" && npm init -y > /dev/null && npm install --no-audit --no-fund --ignore-scripts playwright-core@1.64.1
+      - name: Installed for this user, with a port to drive it by
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process (Get-Item got/*.exe).FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode) { throw "The installer said $($p.ExitCode)" }
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Force $key | Out-Null
+          Set-ItemProperty $key 'storystage-desktop.exe' '--remote-debugging-port=9223'
+          $at = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'StoryStage*').InstallLocation.Trim('"')
+          "APP=$at\storystage-desktop.exe" | Tee-Object -Append $env:GITHUB_ENV
+      - name: Each settings file
+        shell: bash
+        run: cd "$RUNNER_TEMP/drive" && OUT="$GITHUB_WORKSPACE/out" node settings.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: settings-file-trial
+          path: out/
+          retention-days: 7
