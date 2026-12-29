@@ -69,6 +69,8 @@ import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { GamepadCard } from './settings/GamepadCard.tsx';
+import { SettingsFromContext, settingsFrom } from './settings/settingsFrom.ts';
+import { SettingsInForceCard } from './settings/SettingsInForceCard.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
 import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
@@ -234,18 +236,8 @@ function unavailableAsBroken(result: Awaited<ReturnType<typeof openFromFolder>>)
     : result;
 }
 
-/**
- * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
- * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
- * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
- */
-export function App({
-  start,
-  host = browserHost,
-  startAlice = startAliceWorker,
-  makeDictation,
-  makeVoices,
-}: {
+/** What the studio can be given; only the host outside tests. */
+interface AppProps {
   start?: Production;
   host?: HostInterface;
   /** A fresh worker for opening an Alice world; tests pass their own. */
@@ -254,7 +246,29 @@ export function App({
   makeDictation?: DictationMaker;
   /** Speak lines' engine and sound; tests pass fakes. */
   makeVoices?: VoicesOptions;
-}) {
+}
+
+/** The studio, whose lines know whose settings are in force (spec 05 section 3.9). */
+export function App(props: AppProps) {
+  return (
+    <SettingsFromContext value={settingsFrom((props.host ?? browserHost).policy)}>
+      <StudioApp {...props} />
+    </SettingsFromContext>
+  );
+}
+
+/**
+ * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
+ * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
+ * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
+ */
+function StudioApp({
+  start,
+  host = browserHost,
+  startAlice = startAliceWorker,
+  makeDictation,
+  makeVoices,
+}: AppProps) {
   const studio = useStudio(start ?? newProduction());
   // Settings › Accessibility on this device: the theme and the text size, for every screen.
   const appearance = useAppearance();
@@ -834,6 +848,7 @@ export function App({
                 version={host.version}
                 updates={host.updates}
                 onCloseToUpdate={closeToUpdate}
+                top={<SettingsInForceCard policy={host.policy} />}
               >
                 {setup.card}
                 <ClassSetup host={host} />
@@ -1104,6 +1119,7 @@ export function App({
                 version={host.version}
                 updates={host.updates}
                 onCloseToUpdate={closeToUpdate}
+                top={<SettingsInForceCard policy={host.policy} />}
                 last={
                   <AboutCard
                     version={host.version}

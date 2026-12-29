@@ -62,7 +62,9 @@ const section = (title: string) => ['', `== ${title} ==`];
 function policyLines(p: PolicyInForce): string[] {
   return [
     t('report.policySource', { source: p.source + (p.trusted ? '' : ' (narrowing only)') }),
-    t('report.policySet', { keys: p.set.length ? p.set.join(', ') : t('report.policyNone') }),
+    t(p.trusted ? 'report.policySet' : 'report.policyInUse', {
+      keys: p.set.length ? p.set.join(', ') : t('report.policyNone'),
+    }),
     `prompter.level: ${p.prompter.level}`,
     `prompter.voiceInput: ${p.prompter.voiceInput}`,
     `prompter.dailyCap: ${p.prompter.dailyCap ?? 'none'} (${p.prompter.capAction})`,

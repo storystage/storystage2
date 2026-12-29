@@ -51,6 +51,7 @@ export async function startHost(
       globalThis.window &&
       ('__storystagePrompter' in globalThis.window ||
         '__storystageStudy' in globalThis.window ||
+        '__storystagePolicy' in globalThis.window ||
         '__storystageUpdates' in globalThis.window ||
         '__storystageClosing' in globalThis.window)
     ) {
