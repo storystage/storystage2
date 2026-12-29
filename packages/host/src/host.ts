@@ -194,7 +194,10 @@ export async function tauriHost(
     speech,
     // Requests count against whoever's folder is open (24.5).
     classes: countingFor(folders, invoke),
-    picker: pickerKind === 'native' ? tauriPicker(files) : browserPicker(),
+    picker:
+      pickerKind === 'browser'
+        ? browserPicker()
+        : tauriPicker(files, pickerKind === 'native-films'),
     prompterUsage: tauriUsage(invoke),
     // The native store, in the app's own data: never cleared by a browser.
     storagePersistent: async () => true,
