@@ -260,6 +260,12 @@ describe('a scene that uses the film’s variables (spec 22, section 2)', () => 
     expect(changed(exampleProduction(), moved(exampleProduction()))).toEqual(['s1']);
   });
 
+  it('doesn’t go stale when a variable is shown to the viewer (section 2.1)', () => {
+    const p = film();
+    const variables = p.program.variables!.map((v) => ({ ...v, shown: 'Coins' }));
+    expect(changed(p, { ...p, program: { ...p.program, variables } })).toEqual([]);
+  });
+
   it('goes stale with the running order, and with the planned lengths where a scene can wait', () => {
     const p = film();
     const order = [...p.manifest.runningOrder].reverse();

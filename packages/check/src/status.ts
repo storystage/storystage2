@@ -3,7 +3,7 @@
  * stale, Checked or Look at, and keeping a flag. Cheap enough to call for every frame on every
  * render: the program's and each set-up's share of `basis` are hashed once and cached.
  */
-import { walk, withoutMarks, type NodeId, type Program } from '@storystage/ast';
+import { walk, withoutMarks, withoutShown, type NodeId, type Program } from '@storystage/ast';
 import {
   isInteractive,
   playedProgram,
@@ -55,12 +55,12 @@ const hashOnce = <T extends object>(
 };
 
 /**
- * A program as both rules hash it: with no "made with AI" marks, which change nothing that plays,
- * and with the version it had before there were any. Without that, updating StoryStage, or a mark,
+ * A program as both rules hash it: with no "made with AI" marks and no variables shown to the viewer,
+ * as neither changes the story's picture, and with the version it had before there were any. Without that, updating StoryStage, or a mark,
  * would take Checked off every frame (spec 01 section 4.7).
  */
 const asPlayed = (program: Program): Program => ({
-  ...withoutMarks(program),
+  ...withoutShown(withoutMarks(program)),
   schemaVersion: '1.0.0',
 });
 

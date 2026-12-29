@@ -6,6 +6,7 @@
  */
 import type { NodeId } from '@storystage/ast';
 import {
+  sceneAsks,
   waitsForViewer,
   type Production,
   type SceneId,
@@ -101,11 +102,12 @@ export function lengthsOf(p: Production, timings: RunTimings) {
       timingOf(timings, p, scene)?.timing.length ?? sceneSeconds(p, scene),
     /**
      * A run of the code as it is now: a cue fades out by then. `null` for none, and for a scene
-     * that waits for the viewer, whose last run says nothing about how long this one will take.
+     * that waits for the viewer or asks something, as its last run says nothing about this one's.
      */
     runLength: (scene: SceneId): number | null => {
       const kept = timingOf(timings, p, scene);
-      if (!kept || kept.changed || waitsForViewer(p.program, p, scene)) return null;
+      if (!kept || kept.changed) return null;
+      if (waitsForViewer(p.program, p, scene) || sceneAsks(p, scene)) return null;
       return kept.timing.length;
     },
   };
