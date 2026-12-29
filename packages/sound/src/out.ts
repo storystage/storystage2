@@ -25,6 +25,9 @@ export interface GainLike {
 
 export interface BufferLike {
   readonly duration: number;
+  /** Its samples in each channel, and its channels: what it takes up, at four bytes a sample. */
+  readonly length?: number;
+  readonly numberOfChannels?: number;
 }
 
 export interface SourceLike {

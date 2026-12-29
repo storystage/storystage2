@@ -284,11 +284,17 @@ export class ScreeningPlayer {
       const sounds = this.soundsFor(timeline);
       this.set({ starting: { voices: this.voicesMade } });
       const atEnd = this.state.time >= timeline.length;
+      let at = from ?? (atEnd ? 0 : this.state.time);
+      const read = this.readSounds(at);
       if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
         await this.seek(from ?? (atEnd ? 0 : this.state.time));
-      await sounds.ready;
+      await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
       while (this.busy) await this.busy;
+      while (this.press === press && this.state.time !== at) {
+        await this.readSounds((at = this.state.time));
+        while (this.busy) await this.busy;
+      }
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
       this.press = null;
       this.clock.play();
@@ -329,6 +335,8 @@ export class ScreeningPlayer {
     if (this.state.playing) {
       this.sounds?.made?.end();
       this.sounds?.speech?.stop();
+      // While the picture catches up. One that's late starts part-way in.
+      void this.readSounds(t);
     }
     await this.busy;
     const all = segments(this.options.production, timeline);
@@ -529,20 +537,25 @@ export class ScreeningPlayer {
     }
   }
 
+  /** Reads the music and sounds heard soon after film time `t`, and more if there's room. */
+  private async readSounds(t: Micros): Promise<void> {
+    const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
+    // A file that won't read is silent, and the film plays on.
+    await this.sounds?.made?.prepare(order, t / MICROS).catch(() => undefined);
+  }
+
   /**
-   * The film's music and sounds, and its speak lines, made the first time: reading every file
-   * they need, and making every line not made yet, as the export does before it starts.
+   * The film's music and sounds, and its speak lines, made the first time: every line not made yet
+   * is, as the export does before it starts.
    */
   private soundsFor(timeline: Timeline): { ready: Promise<void> } {
     if (!this.sounds) {
       const made = this.options.sounds?.(timeline) ?? null;
       const speech = this.options.speech?.(timeline) ?? null;
-      const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
-      // A file that won't read, or a line that can't be made, is silent, and the film plays on.
-      const ready = Promise.all([
-        made?.prepare(order).catch(() => undefined),
+      // A line that can't be made is silent, and the film plays on.
+      const ready = Promise.resolve(
         speech?.prepare((made) => this.linesMade(made)).catch(() => undefined),
-      ]).then(() => void (this.voicesMade = null));
+      ).then(() => void (this.voicesMade = null));
       this.sounds = { made, speech, ready };
     }
     return this.sounds;
