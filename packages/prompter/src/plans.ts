@@ -18,6 +18,7 @@ import {
   findEvent,
   isBuilt,
   isViewerEvent,
+  isViewerQuestion,
   isEnumName,
   takesMarker,
   type ApiClass,
@@ -414,16 +415,16 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 }
 
 /**
- * Why a block nothing runs yet isn't offered, or null (section 3.1): the editors leave it out
- * (spec 02, `isBuilt`), so the Prompter doesn't build it either. The five questions to the viewer
- * (get…FromUser, decision 0100) and `goAlong` (spec 24) are unbuilt now. Once the questions are
- * built (WP27.6), a linear film refuses them with `isViewerQuestion` and `LINEAR_FILM`, as it does
+ * Why a block isn't offered, or null (section 3.1): one nothing runs yet, such as `goAlong` (spec
+ * 02, `isBuilt`), or a question to the viewer, which films can ask but the Prompter can't plan until
+ * section 6.13's part of it is built. Then a linear film refuses them with `LINEAR_FILM`, as it does
  * a click.
  */
 export function unbuilt(entry: ApiEntry): string | null {
-  if (isBuilt(entry)) return null;
-  return entry.runs === 'needs:ask'
-    ? 'StoryStage can’t ask the viewer a question during a film yet, so that block isn’t offered. Ask the learner now, or, in an interactive film, use a click or a key.'
+  if (isViewerQuestion(entry.name))
+    return 'You can’t build a question to the viewer yet, so that block isn’t offered to you. In an interactive film the learner can add one themselves, from “ask the audience” under Questions, or you can use a click or a key.';
+  return isBuilt(entry)
+    ? null
     : `StoryStage can’t run ${entry.name} yet, so that block isn’t offered.`;
 }
 

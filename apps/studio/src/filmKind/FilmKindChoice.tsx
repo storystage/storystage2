@@ -1,6 +1,6 @@
 /**
  * Linear or interactive, before the Arc (10.12; decision 0097). Switching to linear first names any
- * scene that may then never play, as a linear film doesn't wait for a click or a key. Switching to
+ * scene that may then never play, as a linear film doesn't wait for the viewer. Switching to
  * interactive sets the Arc to Free, for the learner to change if they like (the owner, 25 Dec).
  */
 import {

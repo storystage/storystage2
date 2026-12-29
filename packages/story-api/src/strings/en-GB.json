@@ -264,6 +264,7 @@
   "check.unknownEvent": "StoryStage doesn’t have that event. Choose another one.",
   "check.wrongHandler": "This event doesn’t give that value. Choose one it does give.",
   "check.notThisEventsKey": "That key isn’t one this event is for. Choose another one.",
+  "check.questionInEvent": "A question can’t go here, because StoryStage works this out before the scene starts. Ask it inside the event instead.",
   "check.noKeysChosen": "No keys chosen, so this never runs. Choose one, or take the setting out.",
   "check.noObjectsChosen": "No objects chosen, so this never runs. Choose one, or take the setting out.",
   "check.noSuchJoint": "This model doesn’t have that joint. Choose another one.",
