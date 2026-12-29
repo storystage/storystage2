@@ -18,6 +18,8 @@ export interface Stage {
   readonly variables: Map<string, VariableType>;
   /** What the event the next step is in gives, by name; none before the first when step. */
   readonly given: Map<string, TypeName>;
+  /** That event, or null before the first when step. */
+  event: string | null;
 }
 
 /** The scene as it is, before any step. */
@@ -31,7 +33,7 @@ export function stageNow(world: PlanWorld): Stage {
   const variables = new Map(
     world.code ? variablesIn(world.code.scene).map((f) => [f.name, variableType(f)] as const) : [],
   );
-  return { objects: new Map(world.objects), types, variables, given: new Map() };
+  return { objects: new Map(world.objects), types, variables, given: new Map(), event: null };
 }
 
 /** Puts an `add` step's model on the stage. */
@@ -50,6 +52,7 @@ export function stageStep(stage: Stage, step: PlanStep, world: PlanWorld): void 
     stageAdd(stage, step, world);
   if (step.kind === 'when') {
     stage.given.clear();
+    stage.event = step.action;
     for (const g of findEvent(step.action)?.gives ?? []) stage.given.set(g.name, g.type);
   }
   if (step.kind !== 'variable' || stage.variables.has(step.action)) return;

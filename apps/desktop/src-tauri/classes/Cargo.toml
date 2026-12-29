@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The native store for pupil folders: safe paths, atomic writes, and no symbolic links followed"
 license = "Apache-2.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.89"
 publish = false
 
 # No Tauri here, so every rule is tested on any runner.
@@ -16,5 +16,11 @@ base64 = "0.22"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # zip leaves the deflate backend to us: the pure-Rust one, as nothing else is needed.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# A film's part-file has a name nobody can guess (film_file.rs). Tauri already brings it in.
+getrandom = { version = "0.4", default-features = false }
 # Reads the shipped backstage.json for the credits' links (credit_links.rs).
 serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+# Renames and deletes a film's part-file through the handle that holds it (film_file.rs).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

@@ -154,6 +154,13 @@ describe('programText', () => {
     ).toBe(`None ${word} None`);
   });
 
+  it('writes “=, ignoring capitals” as a function, as Python has no such comparison', () => {
+    const same = { kind: 'compare', op: 'sameWord', left: none('leftaa'), right: none('rightt') };
+    expect(asText(expr('opopop', same))).toBe('same_word(None, None)');
+    const not = { kind: 'not', value: expr('innerr', same) };
+    expect(asText(expr('opopop', not))).toBe('not same_word(None, None)');
+  });
+
   it('writes a user type and a list of them', () => {
     const scene = sampleProgram().types[0]!;
     const cat: TypeDecl = {

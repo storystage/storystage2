@@ -487,6 +487,20 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
     ]);
   });
 
+  it('gives a sound its block’s own part and loudness, and one without them neither', () => {
+    const own = { playFrom: micros(0.5), level: [[0, 0.4]] as const };
+    const told: unknown[] = [];
+    const h = heard();
+    const spy = {
+      ...h.sounds,
+      commands: ((_, given) => void told.push(...given)) as ScreeningSounds['commands'],
+    };
+    const [bell, ...others] = timeline.sounds!;
+    soundFrom(spy, all, { ...timeline, sounds: [{ ...bell!, ...own }, ...others] }, 0);
+    expect(told[0]).toMatchObject({ sound: 'bell', ...own });
+    for (const key of ['playFrom', 'level']) expect(told[1]).not.toHaveProperty(key);
+  });
+
   it('gives each sound not over yet, from its scene’s start, so one playing is heard part-way', () => {
     const h = heard();
     soundFrom(h.sounds, all, timeline, micros(5.5));

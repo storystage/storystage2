@@ -42,6 +42,16 @@ export function soundsOf(
   return [...byFile.values()];
 }
 
+/** Tells one file from another by what's in it, whatever it's called. `null` if it can't be read. */
+export async function fileMark(file: Blob): Promise<string | null> {
+  try {
+    const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return new Uint8Array(hash).join(' ');
+  } catch {
+    return null;
+  }
+}
+
 /** What to ask about in a film an Alice file made: the learner's own models, then its sounds. */
 export function asksOf(
   p: Production,
