@@ -1,4 +1,10 @@
-import { nodeId, type Expression, type ListenerDecl, type Statement } from '@storystage/ast';
+import {
+  nodeId,
+  type Expression,
+  type ListenerDecl,
+  type Statement,
+  type TypeDecl,
+} from '@storystage/ast';
 import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
@@ -313,6 +319,29 @@ describe('a jump while the joystick is pushed (spec 22, section 5.2)', () => {
     const types = [{ ...first!, listeners: [steering] }, ...rest];
     return { ...p, program: { ...p.program, types } };
   };
+  /** Steered in scenes 1 and 2; a click in scene 1 goes on to scene 2. */
+  const both = () => {
+    const p = waiting([goTo('s2')]);
+    const [first, second, ...rest] = p.program.types;
+    const steering = (type: TypeDecl): ListenerDecl => ({
+      ...clicked(),
+      event: 'steerWithJoystick',
+      args: {
+        object: {
+          id: id(),
+          kind: 'fieldRef',
+          target: { id: id(), kind: 'this' },
+          field: type.fields[1]!.id,
+        },
+      },
+    });
+    const types = [
+      { ...first!, listeners: [...first!.listeners, steering(first!)] },
+      { ...second!, listeners: [steering(second!)] },
+      ...rest,
+    ];
+    return { ...p, program: { ...p.program, types } };
+  };
 
   it('goes on steering from there, though nothing more comes from the joystick', async () => {
     const { player, stage, pass } = await room(film());
@@ -324,6 +353,32 @@ describe('a jump while the joystick is pushed (spec 22, section 5.2)', () => {
     await player.seek(micros(0.5));
     await pass(0.2);
     expect(steers(stage)).toEqual(['0.5: 1']);
+  });
+
+  it('is the film as measured again, once the joystick has been let go', async () => {
+    const { player, pass } = await room(film());
+    await player.play();
+    await pass(0.2);
+    player.control({ kind: 'steer', across: 0, forwards: 1 });
+    player.control({ kind: 'steer', across: 0, forwards: 0 });
+    await pass(0.2);
+    expect(player.state.changed).toBe(true);
+    await player.seek(micros(0.5));
+    await pass(0.1);
+    expect(player.state.changed).toBe(false);
+  });
+
+  it('counts a scene that starts with the joystick pushed as changed', async () => {
+    const { player, stage, pass, picture, click } = await room(both());
+    await player.play();
+    await pass(0.2);
+    player.control({ kind: 'steer', across: 0, forwards: 1 });
+    stage.calls.length = 0;
+    click();
+    await pass(0.3);
+    expect(picture()).toBe('s2');
+    expect(steers(stage).at(-1)).toBe('0: 1');
+    expect(player.state.changed).toBe(true);
   });
 
   it('stays still if the joystick has been let go, or the film is paused', async () => {

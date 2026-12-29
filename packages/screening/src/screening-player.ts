@@ -318,7 +318,7 @@ export class ScreeningPlayer {
 
   /** What the viewer does with the joystick and its two buttons (spec 22, section 5.2). */
   control(act: ViewerControl): void {
-    if (act.kind === 'steer') this.push = act;
+    if (act.kind === 'steer') this.push = act.across !== 0 || act.forwards !== 0 ? act : null;
     this.playback?.control(act);
   }
 

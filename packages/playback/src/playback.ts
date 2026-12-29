@@ -510,8 +510,8 @@ export class Playback {
       if (message.type === 'loaded') {
         this.awaitingLoaded = false;
         // The scene starts with the joystick as it is, as it does with a key that's held.
-        if (isPress({ ...this.push, at: 0 }))
-          this.options.port.post({ type: 'event', event: { ...this.push, at: 0 } });
+        // That's the viewer taking part, so this scene isn't as it was measured either.
+        if (isPress({ ...this.push, at: 0 })) this.event({ ...this.push, at: 0 });
       }
       // A load the runtime refused never sends `loaded`.
       else if (message.type === 'error' && message.error.code === 'protocol') this.fail(message);
