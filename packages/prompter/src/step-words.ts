@@ -145,9 +145,13 @@ function doWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[]):
   return [`${who(step.actor, classOf, stage)} ${phrase}`, ...extra].join(', ');
 }
 
+/** What follows an “ignoring capitals” comparison, once it says what with. */
+export const IGNORING_CAPITALS = ', ignoring capitals';
 /** Each comparison's words. S6 is to add them to the editors' words, for every reader (6.13). */
 export const COMPARED: Readonly<Record<CompareOp, string>> = {
   equal: 'is equal to',
+  // A step says IGNORING_CAPITALS after what it's compared with.
+  sameWord: 'is equal to',
   notEqual: 'isn’t equal to',
   less: 'is less than',
   lessOrEqual: 'is less than or equal to',
@@ -230,7 +234,7 @@ function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanSt
       : variables.get(variable) === 'Text';
   const someone = variable !== null && step.action === '' && classOn(stage, step.actor);
   const compared = isCompareOp(is)
-    ? `${(someone ? SAME_ONE[is] : undefined) ?? COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}`
+    ? `${(someone ? SAME_ONE[is] : undefined) ?? COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}${is === 'sameWord' ? IGNORING_CAPITALS : ''}`
     : null;
   let says: string;
   if (compared !== null) says = `${asked} ${compared}`.trim();

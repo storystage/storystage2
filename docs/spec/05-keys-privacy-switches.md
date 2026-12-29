@@ -194,6 +194,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `study.enabled` | `true`, `false` | `false` | `false` | Yes, for `true` |
 | `backstage.import` | `off`, `teacher`, `learners` | `teacher` | `off` | Yes, for `learners` |
 | `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
+| `progress.save` | `true`, `false`: whether the app remembers where somebody has got to in a film they play (6.8). `false` from the school also deletes what's saved (decision 0099) | `true` | `false`, and nothing is deleted | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
 | `update.automatic` | `true`, `false`: whether updates install without being asked for (4.1) | the person chooses; `true` with `update.channel` set to `stable` or `pilot` | none | Yes |
@@ -228,6 +229,8 @@ The file is plain text so a school can deploy it with its usual tools:
 - a file that is too large, or can't be decoded;
 - a file that exists but can't be read. Only "no such file" counts as no policy.
 
+**An unknown key starting with `progress.`, in any case, turns `progress.save` off,** in case that's what was meant. The rest of the policy still applies, the diagnostic gives the line, and nothing is deleted on a guess (6.8).
+
 Other unknown keys are ignored, as in StoryStage 1, so that a policy written for a newer version works on an older one. The diagnostic gives their line numbers.
 
 Unreadable means every key takes the "When unreadable" column in 3.3: the Prompter is off, nothing is imported, nothing goes out, and updates stop, because a pin the app couldn't read must not be overridden by an update. The app itself keeps working, and learners keep their work.
@@ -240,8 +243,8 @@ Managed configuration on iPad and Android goes through the same checks. Its valu
 
 TR1 found that a standard Windows user can create the file if it doesn't exist yet: `C:\ProgramData` lets anyone create a folder there. A file a learner creates can't be allowed to widen anything, so:
 
-- On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until it is fixed with `takeown /a`, and the diagnostic says so.
-- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Two keys are on with no policy, `speech.dictation` and `backstage.search` (decision 0058): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands.
+- On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until the `StoryStage` folder is deleted and an administrator makes it again, and the diagnostic says so. It used to say `takeown /a`, which changes the owner but not the permissions: whoever made the folder could still change the file, which would then be trusted (S8, 29 Dec 2026). **For later (S1):** the app could also refuse to trust a file or folder that ordinary users can change, whoever owns it. That covers a device where somebody has already run `takeown /a`.
+- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Three keys are on with no policy, `speech.dictation`, `backstage.search` (decision 0058) and `progress.save` (decision 0099): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands. Its `progress.save=false` stops saving and deletes nothing, so nobody can wipe a class's places by making a file.
 - On macOS, `/Library/Application Support` is writable only by administrators, so the file is trusted. Managed configuration is always trusted.
 - A broken file that isn't trusted is still unreadable (3.5). A learner can turn the Prompter off on a device by making a bad file, which they could do anyway by not using it.
 
@@ -270,6 +273,7 @@ The policy in force reaches the studio through the host interface as one object,
   "study": { "enabled": false },
   "speech": { "dictation": true },
   "backstage": { "import": "teacher", "search": true },
+  "progress": { "save": true, "clear": false },
   "update": { "channel": "stable", "pin": null, "automatic": null }
 }
 ```
@@ -278,6 +282,41 @@ The policy in force reaches the studio through the host interface as one object,
 - `set` lists the keys the school set, so the studio shows those controls disabled with "Turned off by your school" (wording from StoryStage 1 spec 02 §4; S5 owns the screens). Anything not in `set` is the teacher's to change.
 - `diagnostic` is the line from 3.5, or `null`. It holds no file contents, because the webview shows it.
 - `dailyCap` is `null` when there is no limit.
+- `progress.clear` is `true` only when the school's own policy was read and plainly says `progress.save=false`. The host then deletes every saved place as the app starts (6.8).
+
+### 3.9 What people are told (S1 agreed to the card, 29 Dec 2026; the details are S8’s; built by S5, 29 Dec)
+
+The studio reads what it needs from `PolicyInForce` as it is (`settingsFrom.ts`).
+
+**A card in Settings** shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
+
+| `source` | `trusted` | What the card says (D's words) |
+|---|---|---|
+| `unreadable` | always `false` | **"This device’s settings for StoryStage can’t be read"** "None of them are in use. To be safe, the Prompter, Talk to type, importing models and some other things are off." |
+| `file` | `false` | **"An administrator didn’t make the settings file on this device"** "StoryStage uses it only to turn things off or limit them, and ignores the rest." |
+| `file` or `managed` | `true` | **"Some of your school’s settings aren’t in use"** "StoryStage doesn’t know their names. Check how they’re spelt. The school’s other settings are in use." |
+
+After all three: "Your films are fine. A teacher or the IT team can put this right. Afterwards, close StoryStage and open it again."
+
+- **It says "the school" only in the last row.** A learner may have made the file in the second. An unreadable one is never trusted, whoever made it, so nobody can tell.
+- **Pupils see Settings too,** so the card says that their films are fine, and who can put it right.
+- **For the IT team:** under "What’s wrong", the `diagnostic` line, if there is one, with its line number. Under "Settings in use", the names in `set`, or "None". Managed configuration has no lines, so there the list is how a misspelt name is found.
+
+**Everywhere else, a line names the school only when `trusted` is `true`.** Otherwise it points to Settings, as a teacher meets "The Prompter is switched off" long before they open Settings (D's words):
+
+- "The Prompter is off on this device. Settings says why."
+- "You can’t import models on this device. Settings says why. Models already in the class stay."
+- "Updates are off on this device. Settings says why."
+- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more."
+- The code editor's menu, when it's locked by a file that isn't the school's: "Set to Blocks on this device. Settings says why." (S5's words, and D agreed; or Tiles, or Text.)
+
+**The report in Report a problem** calls the list "Settings in use", not "The school set", for a file that isn't the school's.
+
+**Known, and left for this release (S1 and S8, 29 Dec):** the Prompter reads the settings again before each request. If a file that no administrator made turns it off while StoryStage is open, the Prompter's panel, and the message when somebody adds a key, name the school until StoryStage is opened again. Only the wording is wrong.
+
+Talk to type has no line today where it's off: its card in Settings and the mics just aren't there. The card above names it.
+
+A slip in a name outside `prompter.` stays ignored (3.5). This card is what makes that safe enough.
 
 ## 4. Updates and channels
 
@@ -377,7 +416,7 @@ The manifest itself isn't signed, only the builds it points to. Someone who took
 
 - **Android.** The release app bundle is signed with Play's upload key; Play App Signing keeps the key that signs what devices install. `android-signing.mjs` has the generated Gradle script read the keystore's path, alias and passwords from the environment, so no password is written to disk, and the keystore is decoded from a secret only for the build. `android-upload-check.sh` then needs every entry verified and the bundle's one signer to be the certificate whose SHA-256 the environment names. The bundle is kept as an artifact for Play, whose first upload is by hand. Pull requests sign with a throwaway key and run the same check.
 - **Google Play's Automatic protection stays on** (the owner, 26 Dec 2026). Google adds its own code, the installer check, to the copy it delivers: if the app didn't come from Google Play, the person is asked to get it there. Our own build doesn't hold that code, so CI never sees it. Google's pages don't say what the check sends, or how it treats managed Google Play, so Google is being asked. Until it answers, nobody but the owner tests the app, and nothing we publish says what the check does or doesn't send. The setting is in Play Console, under Protected with Play.
-- **No emoji font from Google Play services.** AndroidX's `emoji2`, which appcompat brings in, asks Play services for a font as the app opens. Android then ties the app to them, and closes it without a word whenever they restart, as they do to update themselves: a learner would lose any change made since the last save. `android-manifest.mjs` takes out that one start-up entry. The webview draws its own emoji, so the studio's text doesn't change.
+- **No emoji font from Google Play services.** AndroidX's `emoji2`, which appcompat brings in, asks Play services for a font as the app opens. Android then ties the app to them, and closes it without a word whenever they restart, as they do to update themselves: a learner would lose any change made since the last save. `android-manifest.mjs` takes out that one start-up entry. The webview draws its own emoji, so the studio's text doesn't change. Google Play services are still asked for a few fonts each time the app opens, most likely by Android's web view, which does so for any app; we know of no setting that stops it (seen with WebView 113, 28 Dec 2026). So a restart in the app's first seconds can still close it.
 - **iPad.** Built with `--export-method app-store-connect`, signed with an Apple Distribution certificate and an App Store Connect profile, with Xcode 26 and the iPadOS 26 SDK, then uploaded with an App Store Connect API key that has the Developer role only. The key's file exists only during the upload.
 - **Build numbers.** Both stores need a new build number for every upload, and Tauri takes both from the version, so the version is raised before each store release.
 - **Missing settings stop the job.** Each platform's job checks its settings first and names any that are missing.
@@ -514,6 +553,8 @@ A store does five things, on paths made of **safe parts**: `read`, an atomic `wr
 
 **In the browser version, the store asks the browser to keep its files** (`navigator.storage.persist()`), once, the first time it's used: otherwise Chromium and Firefox may clear them under storage pressure, and Safari after a time unused. A refusal or a missing API is fine and shows nothing then; `HostInterface.storagePersistent()` gives the answer, so Settings can say "This browser may clear your films if space runs low", and Save a copy is the way to keep them (07-ux §9.2). Firefox may ask the person; Chromium decides by itself. The Tauri apps' answer is always `true`.
 
+**Android copies none of it off the device.** By default, Android backs an app's data up to the person's Google account, and carries it to a new device. That would take the class list, the films and the webview's own storage, though the privacy notice says that they stay on the device. So `android-manifest.mjs` turns backup off, and adds rules that leave everything out, as backup being off doesn't stop a move to a new device from Android 12. Android's guide says that some makers' devices may still copy an app when moving to a new one. **The cost:** a lost tablet's films can't come back from Google, so Save a copy is the way to keep them. The iPad's own backup is still to settle.
+
 The Tauri apps use the native store, not the browser's. WebKit deletes script-written storage in Safari after a period without use (the board review's OPS4), and whether that ever reaches an app's own webview on iPad isn't something pupils' work should depend on. The rule for safe parts is the same on both sides: `apps/desktop/src-tauri/classes/fixtures/parts.json` is tested from each.
 
 ### 6.2 What's on disk
@@ -523,6 +564,7 @@ class.json                                    the class list: { "version": 1, "p
 pupils/<pupil id>/<key>/meta.json             { "layout": 2, "name", "current", "backups": [...], "original" }
 pupils/<pupil id>/<key>/v-<time>-<random>.storystage  the current version, and each backup
 pupils/<pupil id>/<key>/sound-<32 hex>.<type>  each sound kept once, which versions use (spec 03 1.4.1)
+pupils/<pupil id>/<key>/progress.json          where somebody had got to in playing it (6.8)
 pupils/<pupil id>/<key>/original.storystage    the untouched original of a migrated production
 bin/<pupil id>/<key>/...                       the same, with "binnedAt" in meta.json
 binned-pupils.json                             removed pupils: [{ "pupil", "binnedAt" }], newest first
@@ -546,6 +588,16 @@ study/...                                      the study's own files (spec 14 se
 - **Never "none" by mistake.** One film that can't be looked at is `held`. If the pupil's folder or the bin can't be listed, the call fails, and the box says it couldn't check. Emptying the bin stops there; removing a pupil may go on, as their films only go to the bin.
 - **Checked again as the bin is emptied.** The box gives `emptyBin` the films it showed. `emptyBin` looks again once the changes in progress are done, so a film on its way to the bin is there by then. If it finds one the teacher wasn't shown, it deletes nothing and fails with `BinChangedError`, and the box is shown again. If it can't look, it fails and deletes nothing.
 - **It doesn't hold up a save.** The calls don't wait for changes in progress. Only a film they'd call unreadable is looked at again after those, so one that was being moved isn't counted. Records are read ten at a time.
+
+**A damaged film can be opened again, as a new film** (issue 1496, step 2; S1 and S4, 28 Dec 2026). StoryStage never mends one: a guess at a lost record could lose more. Instead, a version that opens is saved as a new film, and the damaged one goes to the bin as it is. A pupil can do it from My films.
+
+1. **Look.** `unread()` gives a film's versions, newest first, and says if it has an `original`, which is offered last, with no date.
+2. **Open one.** `PupilFolder.readUnread(key, version)` and `readUnreadKept(key, name)` give a damaged film's files, and change nothing. `openUnreadVersion` in `@storystage/production` puts them through every check that an ordinary version has. If it's `broken`, the next older version is tried. If it's `unavailable`, as when another program holds it, StoryStage stops and says so: an older version isn't the answer then. The calls refuse a film that isn't damaged: `locked` for a held one, `invalid` for a newer one or one that can be read.
+3. **Show it.** The learner sees the version, with its date and time, and is told that the old film goes to the bin, before anything is saved (S1).
+4. **Save it as a new film,** through `ProductionSaver` with no key, so its sounds are kept beside it again. Then its original, if there is one. The film's own `original` comes before one made by migrating this version.
+5. **Bin the damaged one last,** with `remove(key)`, which moves it as it is. If a step before this fails, the damaged film is still where it was. A full device is likelier here, as the film's sounds are there twice until the bin is emptied, so the message says that the old film is still there.
+
+`remove` refuses a held film (`locked`) and a newer one (`unreadable`), and both stay. `restore` brings any of them back as they are. `ClassFolders.unreadDeviceFilms()` gives those in the device's own folder, and `moveDeviceFilms` counts them among the films it moved. **A game's saved progress** (6.8) stays with the damaged film: the new film starts from the beginning.
 
 **The study's own store** is `ClassFolders.study()`, a `FileStore` over the `study/` folder (spec 14 section 6.7, S6's ask): the same store and the same safe parts, with every path put inside `study/` (`storeWithin`), so nothing through it reaches a pupil's folder, and `list([])` lists `study/` itself. It's beside the pupil folders, never in one, so Collect, Hand back and a production never carry it, and removing a pupil or emptying the bin leaves it. What it keeps of a pupil is pseudonymous and limited: no names anywhere, and a pupil id only in the teacher's ticks, which drop a removed pupil's id (spec 14 section 6.2). The session logs hold no pupil id at all, so a pupil who withdraws has their sessions deleted by code, from the school's private list, in Settings' Study card (spec 14 section 6.8). `packages/study` alone writes there: `sessions/<code>.json`, the teacher's ticks and the study's settings. In the Tauri apps it is `<local app data>/classes/study/`, through the same five commands: nothing new for the native layer.
 
@@ -573,7 +625,14 @@ On Windows, removing the app leaves this folder alone. The remover has a tick bo
 
 `classes_read`, `classes_write`, `classes_remove`, `classes_list` and `classes_move` each take paths of safe parts, under `<local app data>/classes/` only, and each has its own permission. The rules are in the `storystage-classes` crate, which has no Tauri in it. Local app data is used rather than roaming, so a roaming profile doesn't carry every film at each sign-in.
 
-Writes carry raw bytes, not JSON, with the path in an `x-storystage-path` header as its parts joined by `/`, which no safe part contains. They're refused over `FILE_LIMIT` before anything is written. A write goes to a temporary file in the same folder, whose name starts with a dot so it's never listed, is flushed to disk, then renamed over the old file. Reads come back as raw bytes too, and nothing there is `not_found`, which the studio reads as no file. Symbolic links, and junctions on Windows, are never followed: one on the way is `unreadable`, one in a folder isn't listed, and removing a folder removes the links in it, never what they point at. Errors are `FileError` codes: `full` when the disk is full, `locked` when another program holds the file, and `unreadable` otherwise.
+Writes carry raw bytes, not JSON (but see Android below), with the path in an `x-storystage-path` header as its parts joined by `/`, which no safe part contains. They're refused over `FILE_LIMIT` before anything is written. A write goes to a temporary file in the same folder, whose name starts with a dot so it's never listed, is flushed to disk, then renamed over the old file. Reads come back as raw bytes too, and nothing there is `not_found`, which the studio reads as no file. Symbolic links, and junctions on Windows, are never followed: one on the way is `unreadable`, one in a folder isn't listed, and removing a folder removes the links in it, never what they point at. Errors are `FileError` codes: `full` when the disk is full, `locked` when another program holds the file, and `unreadable` otherwise.
+
+**On Android, bytes can't cross raw** (found on 28 December 2026: until then the Android app saved nothing). Android's web view doesn't show an app the body of a request, so Tauri sends the bytes as a list of numbers, many times their size. So the apps ask once at start, with a body of one byte, how bytes arrive (`body_kind`: `raw` or `text`; `packages/host/src/bodies.ts` and `storystage_classes::bodies`). Where they arrive as `text`, every command here and in 6.5 that takes a raw body takes Base64 text instead, with the same headers and the same checks:
+
+- **3 MB or less:** `{ "text": … }`, in one message.
+- **More:** parts of 3 MB with `body_part` (`id`, `at`, `total`, `text`), in order, then the command itself with `{ "parts": id }`. A part out of order, a body with a part missing, or one over `FILE_LIMIT` and 16 MB (an exported film with its captions) is refused. `body_drop` forgets a body whose sending failed, and at most four are held.
+
+Reads come back raw everywhere.
 
 The webview can reach every pupil's folder through these commands, as it can in the browser. Pupils are kept apart by the app (threat PS1), and the operating system adds to it where a school has per-pupil sign-in (PS2).
 
@@ -608,6 +667,34 @@ In the Tauri desktop apps (`tauriPicker`), the system's dialog is opened by the 
 | `picker_end` | A session | Forgets the picked folder |
 
 `saveFilm` (S2's ask, for spec 08 section 4) saves an exported film: the video and its `.vtt` and `.srt` captions. One dialog opens, for the video, with the film's name suggested. The captions are written beside it, under the name the person chose with their own extensions, each whole or not at all; captions of that name are replaced, as the video is once the person agrees. Only `mp4`, `vtt` and `srt` are accepted, each once, each at most `FILE_LIMIT`, and the lengths must add up to the body. On Android the dialog saves one zip instead, with the three side by side; on iPad the three are exported together into the place the person picks. `saveFilm` is optional on `FilePicker`: the browser version doesn't have it, and the studio saves the files its own way there (a folder the learner picks, or one zip).
+
+**A film written as it's made** (11.11; [0103](../decisions/0103-4k-films-and-stories-to-play.md), point 7). A film of 15 minutes can't be held in memory, so `startFilm(name)` asks where it goes before the export starts, and gives a `FilmWriter`: `free` (the room there), `write(at, bytes)`, `finish(captions)` and `discard()`. It's optional on `FilePicker`: missing in Firefox and Safari, on Android (its browsers too, even one with a folder picker) and on iPad, which keep `saveFilm` or the studio's own way, and the shorter length. Everywhere:
+
+- Until `finish` works there's only a part-file, and neither side discards it by itself. `finish` throws only if the film isn't in its place. `locked`, because the old film is open in a player, can be asked again. After any other failure, of a `write` too, only `discard` is left; `invalid` and `too_big` write nothing, so after those the film can go on.
+- `finish` gives the name used, and whether all the captions are beside the film. If they aren't, the film is whole and `discard` leaves it alone; asking `finish` again tries the missing captions only.
+- **The calls are taken in turn,** on both sides: each waits for the one before. So `discard` can't cut in while the film goes into its place, and take away a film that `finish` then says is saved (S4's review of #1604, seen in Edge). A Cancel can come too late: the caller goes by what `finish` says, not by Cancel having been pressed.
+- **A second `discard` of the same film does nothing,** on both sides: a newer film may have the same name by then, and it isn't this one's to take away (S1's reading of #1631).
+- A piece is at most 8 MB (`FILM_WRITE_LIMIT`). It may go back over what's written, but one that starts past the end is `invalid`, so a film never has a hole in it. Past `FILM_DISK_LIMIT`, one byte under 4 GB, is `too_big`: a USB stick's FAT32 takes no more.
+- The captions are only `.vtt` and `.srt`, each once.
+
+*In Chrome and Edge* (`browser-film.ts`) the person picks a folder, straight from their press, and nothing is awaited before it. Nothing of theirs is replaced: where the folder has a film or captions of that name, this one is "Our film (2)". The browser writes to a file of its own beside it (`Our film.mp4.crswap`) and puts that in place at the end. Until then the folder also has an empty file with the film's name, which `discard` takes away. If the browser is closed part-way, it clears its own file but **the empty one stays** (seen in Edge, 28 Dec 2026). Captions are never written over a file that turned up during the export: they count as not saved. A stream that has failed can't be used again, so nothing here is `locked`, and permission taken away part-way is `unreadable`, not `cancelled`. `free` is `null`, as nothing says. `discard` takes away only what this film made.
+
+*In the Windows and Mac apps* (`storystage_classes::film_file` and `src/films.rs`) the Save window comes first, as for `picker_save_film`. `picker_kind` answers `native-films` there, and `native` on Android and iPad, which have no such window; the studio asks as its page starts, and any film an earlier page was making is taken away:
+
+| Command | Takes | Gives |
+|---|---|---|
+| `picker_film_start` | The name to suggest, in `x-storystage-name` | `{ session, free }`, the session a random number; or `cancelled` |
+| `picker_film_write` | A piece as a raw body; the session in `x-storystage-session`; `at` in `x-storystage-at` | Nothing |
+| `picker_film_finish` | The captions as a raw body, `vtt:56,srt:78` in `x-storystage-files`; the session | `{ name, captions }`: the name used, without its extension or its folder, and whether the captions are there |
+| `picker_film_discard` | A session | Nothing |
+
+- **The part-file** is beside the film, so putting it in place is a rename on the same disk. It's named by the native side, `.<random>.storystage-part`, and is made new: if a file or a link of that name is there, another name is tried. The webview never names it, or learns where it is.
+- **It's held while it's written:** other programs may read it but not write to it, move it or delete it. The same handle is used throughout, so nothing put in its place is ever written to. A Mac can't refuse other programs this way.
+- **One film is made at a time.** Starting another meanwhile is `invalid`. One that's made and waits for its place, as the old film is open in a player, may wait while the next is made: the studio keeps it until there's a place for the new one (#1631).
+- **The native side checks each piece itself:** `at`, the 8 MB and the 4 GB, as in the browser.
+- **Finishing** flushes it to the disk, then renames it over the film the person agreed to replace, never over a folder or a link. On Windows it's renamed through the handle that holds it (`SetFileInformationByHandle`), as a rename by path is refused while it's held, so it's never let go. A disk that refuses that, as some school's file server may, gets it by its path instead, once it's let go: better than losing the film at its very end. The problem report then has a line saying so, with no name or place in it. If it can't go there after all, because something else has turned up under that name or the old film is read-only, it's "Our film (2)" rather than lost; an old film that's only open in a player is `locked`, and can be asked again. A film the Save window didn't ask about (the person typed "Our film.txt", and there's an "Our film.txt.mp4") is `invalid` at the start. On a Mac, the path is first checked to be still the file the handle has. The captions follow, each whole or not there, as `saveFilm` writes them: captions of the film's name that are there already are replaced, and the person isn't asked about those, whether or not there was a film.
+- **Left behind** when the app is ended part-way, it's taken away as the app next starts. The app keeps a note of each of its part-files in its own folder (`film-parts`), and writes the note before it makes the file. There's one small file for each, so two StoryStages never write to the same one. A note stays while its disk, such as a USB stick, isn't there. The app deletes only a path in a note whose name is that note's own part-file's, which is a plain file and no link, and which nobody holds: a second StoryStage may be exporting. It never looks through folders for them.
+- **The room there** is asked of the system for the chosen folder, for this person (a quota counts), and is `null` if it won't say. The studio decides what to do with it.
 
 Names in headers are encoded with `encodeURIComponent`. The native side checks every name again (`storystage_classes::picked`): Collect writes only a plain name and a `.storystage` file inside the picked folder, a save or a write is whole or not at all, nothing over `FILE_LIMIT` is written or read, and no link is followed. **On Android** the same commands use the system's dialog too. A picked file comes back as a content URI, which the fs plugin opens from Rust, so the webview still never holds it. Open reads at most `FILE_LIMIT` and is counted as it reads, since a content URI may not say its size. Save a copy writes straight to the picked file, which can't be renamed over. Collect saves a zip and Hand back opens one (below). The zip is built in, or copied to, a file of the app's own in its cache, and removed when the session ends. **On iPad** (the owner's choice, 17 Nov) the commands use iPad's own Files dialogs, through `tauri-plugin-files-export`, a Swift plugin with no commands of its own, called from Rust only. iPadOS has no "save as", so Save a copy, a Collect's zip and an exported film's files are written first, to a new folder of the app's own in its cache, then exported (`UIDocumentPickerViewController(forExporting:asCopy:)`) to the device, iCloud Drive, OneDrive or Google Drive, and the folder is removed whatever happened. So on iPad Collect asks where the zip goes at the end, and closing that dialog is `cancelled`. Open and Hand back pick a file (`forOpeningContentTypes:asCopy:`, a `.storystage` file or a zip), which iPadOS copies into the app; the copy is read under the same rules (links refused, `FILE_LIMIT`, the zip's rules below) and removed.
 
@@ -668,11 +755,40 @@ Desktop only. The studio saves a moment after each change, so someone can close 
 
 A studio that hasn't started listening has nothing to lose, and the window closes at once. Pressing close again while it waits does nothing more. An update that installs on closing (section 4) comes after all this, and after `close_now` too. **Close and update now** doesn't ask the studio, which has saved before it calls that.
 
-**Windows shutting down or signing out** doesn't come this way: Windows ends the app at once, without asking the window to close. A change made in the last moment before that, and not yet saved, is lost, as it is in the browser version. No update installs then, because Windows could end the installer half-way.
+**Windows shutting down, restarting or signing out** doesn't ask the window to close (issue 1489; `session_end.rs`). Windows first asks every app whether the session may end, and ends it once they have answered. An installer that needs the app closed can ask in the same way, through Windows' Restart Manager.
+
+1. **At the question,** the app asks the studio as for a close, and waits up to 4 seconds, as Windows allows 5. It doesn't leave the save until the session is ending, because the page's own process may have ended by then.
+2. **Saved, or nothing to save:** it says yes. If the shutdown is called off, the app stays open.
+3. **Not saved, an exported film not finished, or no answer:** it says no, with a reason that Windows shows on its own screen, where the person can still choose **Shut down anyway**. If they go back instead, the studio's question is there (4 above). So StoryStage can't keep a computer from shutting down, and doesn't lose work without a word. A forced shutdown doesn't wait for any app.
+4. **When the session ends,** it saves once more if anything has changed since, then ends. No update installs then, because Windows could end the installer half-way.
 
 **On a Mac,** Cmd+Q may end the app without asking the window. That must be checked before a Mac version is public.
 
 The rules are `storystage_classes::closing`, with no window in it. `HostInterface.closing` is `null` in the browser version and on iPad and Android.
+
+### 6.8 Where somebody had got to
+
+Built in the folders and the policy; the studio doesn't use it yet (27.2, decision 0099, spec 22 section 3).
+
+`progress.json` sits in the film's own folder, beside its versions: `{ "version": 1, "film", "scene", "values", "places" }`. It's the `Progress` type in `packages/host`.
+
+| Part | What it holds |
+|---|---|
+| `film` | The film's fingerprint, 32 hex digits. If the film's is different now, start again |
+| `scene` | The scene reached, as its place in the running order |
+| `values` | Film variables that are numbers, or yes or no, by their ids |
+| `places` | Film variables that hold the maker's own words, each as its place among those words |
+
+- **It has no place for words.** A variable is named by its id, never its name, and a value is a number, or yes or no. Anything else is `invalid`, and so is any part not listed here. This is checked when it's written and again when it's read, whatever the rest of the app hands over. Which variables may be saved at all is decided from the film's program (`@storystage/story-api/may-save`).
+- **A file that can't be used is as if there were none:** damaged, over 64 KB, of another version, or with anything more in it. The film still opens, and starts from the beginning.
+- **It isn't in `meta.json`,** so playing a film never writes the film's own record. A save's tidy keeps it.
+- **It goes where the film goes in the same folder:** to the bin, back from it, and away for good when the bin is emptied. It's **deleted when a film moves to somebody else's folder** (`moveDeviceFilms`), as nobody can tell whose place it was. `deviceFilmsHaveProgress` says whether there's one to lose, so the studio can say so first: the device's folder can't be opened once there's a class list.
+- **"Start again" is `clearProgress`,** which deletes it at once, and works when saving is off.
+- **`saveProgress` is for a real play only,** at a change of scene, with the film variables as they are as the new scene begins, never for Rehearse. If it fails, the film plays on.
+- **Saving off** (`progress.save`, 3.3): nothing is read or written, and `saveProgress` gives `false`.
+- **Turned off by the school** (`progress.clear`, 3.8): the host calls `clearAllProgress` as the app starts, for every folder and the bin, a few films at a time so a film being opened needn't wait for all of them. It does every film it can, and one folder that can't be listed doesn't stop the others. One held by another program isn't read, and goes at a later start.
+- **It never leaves the device:** it isn't in the `.storystage` file, an export, Collect, Hand back, a report, a study log or a request to the Prompter.
+- **The browser version** keeps it in the browser's own storage with the film. It has no school policy, so saving is always on there, and the browser may clear it.
 
 ## 7. The shipped Backstage
 
@@ -727,7 +843,8 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | The four levels, and the more restrictive winning (3.4) | All eight combinations of the three keys | Rust unit |
 | A policy can only narrow (3.1, 3.6) | Each widening key, with an untrusted file | Rust unit |
 | UTF-16 and byte order marks (3.5) | The same policy in each encoding | Rust unit |
-| File ownership on Windows (3.6) | A file owned by TrustedInstaller is untrusted, and one given to Administrators with `takeown /a` is trusted | Rust unit, Windows job |
+| File ownership on Windows (3.6) | A file owned by TrustedInstaller is untrusted, and one given to Administrators is trusted | Rust unit, Windows job |
+| People are told when the settings aren't in force (3.9) | Each row of the table, and none with no policy; no line names the school unless `trusted` is `true` | Vitest |
 | The Windows folder comes from the system, not the variable (3.2) | The path doesn't move when `PROGRAMDATA` is changed | Rust unit, Windows job |
 | `PolicyInForce` agrees on both sides (3.8) | One fixture, read by Rust and by TypeScript | Rust unit and Vitest |
 | Managed configuration reaches the same checks (3.5) | Pairs of strings go through the file's rules | Rust unit |
@@ -735,6 +852,7 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | Bundled files are read in place on Android (5.2, 7, 7a) | Installed on an emulator from the debug bundle as Play would install it, with the `backstage` pack among its parts, the app's webview fetches `backstage.json` and a speech file, each arriving whole with its size on disk; nothing of either is in `cache/_assets/`; and the copies an older build left there are gone | Android job, emulator |
 | The Backstage is in its pack, and each part is within Play's limits (7) | The release bundle has the base module and the `backstage` pack alone, none of the Backstage in the base module, and each part's download size, and both together, within Play's limits | Android release job; Vitest for the scripts |
 | Android's app asks Google Play services for no emoji font (4.5) | `emoji2`'s start-up entry isn't in the built app's manifest, and AndroidX's lifecycle library's still is | Android job; Vitest for the script |
+| Android copies none of the app's data off the device (6.1) | Backup is off in the built app's manifest, and its rules leave out each of Android's nine places, for a backup and for a move | Android job; Vitest for the script |
 | The iPad code compiles (3.2) | `cargo check` for iPad, with no Apple account, which builds the plugins' Swift too | `ios (rust)` job |
 | The iPad's key dialog (1.2) | By hand on an iPad: Add with a real key, with a wrong one, and Cancel | Device (owner, once the Apple team is set) |
 | A real push reaches the app (3.2) | A setting pushed through managed Google Play, and through the iPad's device management | Device (owner). Android's push needs a device policy controller, which CI doesn't have |
@@ -767,4 +885,5 @@ How each rule in this spec is tested, and at which level (`09-testing.md`).
 | The browser's own pickers and inputs (6.5) | By hand in Chrome on a Chromebook, and in Safari on an iPad | Device (owner) |
 | The file inputs in the apps (6.5) | By hand in the Android and iPad apps: opening an Alice world, a model pack, a script and a sound, and closing each | Device (owner) |
 | The native store stays in its folder (6.4) | Paths, symbolic links, the size limit, no temporary file left behind, and moves never onto something; then on the real Windows app, a 3 MB film in and out whole as raw bytes and a path out of the folder refused | Rust unit on Windows and macOS; the leak scan's run of the real app |
+| Work is saved where bytes can't cross raw (6.4) | The two sides' parts, in order, missing, too long and forgotten; then in the Android app, a film made in the studio is there after the app is ended and started again, and a 6 MB file goes in and out whole | Vitest, Rust unit; `android-saves-check.mjs` on the emulator |
 | The model reaches the worker whole (5.4) | Load the bundled model in the leak scan's app and compare its SHA-256 | Leak scan job |

@@ -18,6 +18,18 @@ interface NodeBase {
   readonly copiedFrom?: NodeId;
 }
 
+/**
+ * Whether AI made a node, and whether anyone has changed it since (spec section 4.7). It says
+ * nothing else: not who, when or which model.
+ */
+export const AI_MARKS = ['made', 'changed'] as const;
+export type AiMark = (typeof AI_MARKS)[number];
+
+interface CanBeMarked {
+  /** Left out when AI didn't make it. */
+  readonly ai?: AiMark;
+}
+
 /** A Story API or basic type by name, a type in this program by id, or a list of either. */
 export type TypeRef =
   | { readonly kind: 'story'; readonly name: string }
@@ -43,7 +55,8 @@ export interface TypeDecl extends NodeBase {
   readonly listeners: readonly ListenerDecl[];
 }
 
-export interface FieldDecl extends NodeBase {
+/** Can be marked as made with AI only when it's a variable: when `initial` isn't `null`. */
+export interface FieldDecl extends NodeBase, CanBeMarked {
   readonly kind: 'field';
   readonly name: string;
   readonly type: TypeRef;
@@ -51,7 +64,7 @@ export interface FieldDecl extends NodeBase {
   readonly initial: Expression | null;
 }
 
-export interface MethodDecl extends NodeBase {
+export interface MethodDecl extends NodeBase, CanBeMarked {
   readonly kind: 'method';
   readonly name: string;
   /** `null` for a procedure. */
@@ -68,7 +81,7 @@ export interface ParameterDecl extends NodeBase {
   readonly default: Expression | null;
 }
 
-export interface ListenerDecl extends NodeBase {
+export interface ListenerDecl extends NodeBase, CanBeMarked {
   readonly kind: 'listener';
   /** An event kind from the Story API (`clickOnObject`, `timer`). */
   readonly event: string;
@@ -92,7 +105,7 @@ export interface LoopItem extends NodeBase {
 
 // ---- Statements ------------------------------------------------------------------------------
 
-interface StatementBase extends NodeBase {
+interface StatementBase extends NodeBase, CanBeMarked {
   /** `false` when the learner has switched it off. Left out when it's on. */
   readonly enabled?: false;
 }
@@ -178,8 +191,10 @@ export type Statement =
 // ---- Expressions -----------------------------------------------------------------------------
 
 export const ARITHMETIC_OPS = ['add', 'subtract', 'multiply', 'divide', 'remainder'] as const;
+/** `sameWord` is "=, ignoring capitals": it compares words (spec 22, section 7.2). */
 export const COMPARE_OPS = [
   'equal',
+  'sameWord',
   'notEqual',
   'less',
   'lessOrEqual',

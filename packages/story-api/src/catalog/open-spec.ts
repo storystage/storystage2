@@ -125,6 +125,7 @@ export function buildCatalog() {
         fromAlice: [...(g.alice ?? [])],
       })),
       details: [...e.details],
+      ...(e.defaults ? { defaults: { ...e.defaults } } : {}),
       ...(e.keys ? { keys: [...e.keys] } : {}),
       words: word(`event.${e.name}`),
       fromAlice: [...e.alice],
@@ -277,6 +278,8 @@ export const CATALOG_SCHEMA = {
             }),
           },
           details: NAMES,
+          // What a detail left out means here, where it isn't the detail's own default.
+          defaults: { type: 'object', propertyNames: NAME, additionalProperties: NAME },
           // The keys its `keys` detail takes, when not every Key (section 6a).
           keys: NAMES,
           words: WORDS,

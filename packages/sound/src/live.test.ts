@@ -1,7 +1,8 @@
-import type { Production } from '@storystage/production';
+import { withSceneCues, withSceneStop, type Production } from '@storystage/production';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, type FakeGain, type FakeSource } from './fake-audio.ts';
-import { LiveSounds, levelAt, soundsNamed, type LiveSoundsOptions } from './live.ts';
+import { levelAt } from './effects.ts';
+import { LiveSounds, soundsNamed, type LiveSoundsOptions } from './live.ts';
 import { createSoundOut } from './out.ts';
 import { cue, p0, s1, s2, withCues } from './testing.ts';
 
@@ -172,6 +173,34 @@ describe('LiveSounds', () => {
     expect(level(fx!, 3.5)).toBe(0);
   });
 
+  it('plays a block’s own part of a sound, at its own loudness', async () => {
+    const { ctx, sounds, level } = await rig(p0);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [
+      {
+        kind: 'sound',
+        seq: 1,
+        start: 1_000_000,
+        duration: 2_000_000,
+        sound: 'sn1',
+        playFrom: 500_000,
+        level: [
+          [0, 0],
+          [1_000_000, 0.6],
+        ],
+      },
+    ]);
+    await flush();
+    const [knock] = ctx.sources;
+    // Its clip's trim starts 2 seconds in, and the block's part half a second after that.
+    expect(knock!.started).toEqual({ when: 1, offset: 2.5 });
+    expect(knock!.stopsAt).toBe(3);
+    expect(level(knock!, 1.5)).toBeCloseTo(0.3, 5);
+    expect(level(knock!, 2.5)).toBeCloseTo(0.6, 5);
+    expect(level(knock!, 3)).toBe(0);
+  });
+
   it('plays a sound in the place it names, for a scene the running order plays twice', async () => {
     const { ctx, sounds } = await rig(p0);
     sounds.scene(s1, 0, 3);
@@ -243,6 +272,101 @@ describe('LiveSounds', () => {
     sounds.end();
     sounds.play(0, 1);
     expect(ctx.sources).toHaveLength(1);
+  });
+});
+
+describe('LiveSounds: background sounds and "Stop here" (workplan 11.13)', () => {
+  const rain = cue(0, { loop: true, carriesOn: true });
+
+  it('plays a background sound beside the music, on the Sound FX track', async () => {
+    const p = withSceneCues(withCues(s1, [cue(1)]), s1, 'background', [rain]);
+    const { ctx, out, sounds } = await rig(p);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    expect(ctx.sources).toHaveLength(2);
+    const reaches = ctx.sources.map(
+      (s) => ((s.destination as FakeGain).destination as FakeGain).destination,
+    );
+    expect(reaches).toEqual([out.track('music'), out.track('effects')]);
+    expect(ctx.sources[1]!.loop).toBe(true);
+  });
+
+  it('lowers it under speech as it lowers the music, but not a block’s sound', async () => {
+    const p = withSceneCues(withCues(s1, [cue(0, { loop: true })]), s1, 'background', [rain]);
+    const { ctx, out, sounds } = await rig(p, { spoken: () => [{ start: 2, end: 4 }] });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [
+      { kind: 'sound', seq: 1, start: 1_000_000, duration: 3_000_000, sound: 'sn1' },
+    ]);
+    const [music, background, knock] = ctx.sources.map(
+      (s) => (s.destination as FakeGain).destination as FakeGain,
+    );
+    expect(music!.gain.at(3)).toBeCloseTo(0.4, 5);
+    expect(background!.gain.at(3)).toBeCloseTo(0.4, 5);
+    expect(background).not.toBe(music);
+    expect(knock).toBe(out.track('effects'));
+  });
+
+  it('stops what’s carried on where the next scene says, and leaves the other line', async () => {
+    const both = withSceneCues(withCues(s1, [rain]), s1, 'background', [rain]);
+    const p = withSceneStop(both, s2, 'background', { at: 3, fadeOut: 2 });
+    const { ctx, sounds, level } = await rig(p);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 4.9;
+    sounds.scene(s2, 5);
+    const [music, background] = ctx.sources;
+    // The same voices play on over the cut.
+    expect(ctx.sources).toHaveLength(2);
+    expect(music!.stopsAt).toBe(Infinity);
+    expect(background!.stopsAt).toBe(8);
+    expect(level(background!, 6)).toBeCloseTo(1, 5);
+    expect(level(background!, 7)).toBeCloseTo(0.5, 5);
+    expect(level(background!, 8)).toBe(0);
+  });
+
+  it('stops at the cut, over 10 ms, when the viewer moves on before the fade', async () => {
+    const p = withSceneStop(withCues(s1, [rain]), s2, 'music', { at: 0, fadeOut: 1 });
+    const { ctx, sounds, level } = await rig(p, { runLength: () => 9 });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    const [music] = ctx.sources;
+    // By the last whole run it would fade from 8 to 9.
+    expect(level(music!, 8.5)).toBeCloseTo(0.5, 5);
+    ctx.currentTime = 4;
+    sounds.scene(s2, 4);
+    expect(ctx.sources).toHaveLength(1);
+    expect(music!.stopsAt).toBeCloseTo(4.01, 5);
+    expect(level(music!, 4)).toBeCloseTo(1, 5);
+    expect(level(music!, 4.01)).toBe(0);
+  });
+
+  it('keeps a sound that faded by the last run silent, up to a cut known ahead', async () => {
+    const p = withSceneStop(withCues(s1, [rain]), s2, 'music', { at: 0, fadeOut: 1 });
+    const { ctx, sounds, level } = await rig(p, { runLength: () => 5 });
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    ctx.currentTime = 6.9;
+    sounds.scene(s2, 7);
+    const [music] = ctx.sources;
+    for (const t of [6.91, 6.95, 6.99]) expect(level(music!, t)).toBe(0);
+  });
+
+  it('reads a background sound, and one carried into the first scene, before it plays', async () => {
+    const asked: string[] = [];
+    const shelf = (id: string) => cue(0, { sound: id, loop: true, carriesOn: true });
+    const p = withSceneCues(
+      withSceneCues(p0, s1, 'background', [shelf('kenney/fx/rain')]),
+      s2,
+      'background',
+      [{ ...shelf('kenney/fx/crowd'), start: 4 }],
+    );
+    const { sounds } = await rig(p, { bytes: (s) => (asked.push(s), null) });
+    asked.length = 0;
+    sounds.dispose();
+    await sounds.prepare([s2]);
+    expect(asked.sort()).toEqual(['kenney/fx/crowd', 'kenney/fx/rain']);
   });
 });
 

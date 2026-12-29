@@ -82,6 +82,7 @@ import { coverTextures } from './cover.ts';
 import { dragonOf, lightFlame } from './flames.ts';
 import { glowProblem, isGlowing } from './glow.ts';
 import { coverHiddenSkin } from './hidden-skin.ts';
+import { solidOutside } from './solid.ts';
 import { makeGlobe } from './globe.ts';
 import { packVrmTextures, type PicturePacker } from './vrm-textures.ts';
 import {
@@ -267,7 +268,7 @@ export async function buildSources(
       if (item.wings) {
         const shift = placeOnBack(doc, item.bones);
         wrapScene(doc, () => doc.createNode('storystage-back').setTranslation(shift));
-      } else if (item.section !== 'backdrops') standOnGround(doc);
+      } else if (item.section !== 'backdrops') standOnGround(doc, !item.hinged);
       fetchedSize = reduced.before;
       bytes = await io.writeBinary(doc);
     } else {
@@ -290,6 +291,8 @@ export async function buildSources(
     const dark = glowing ? glowProblem(doc) : null;
     if (dark) throw new Error(`${item.id}: ${dark}`);
     const mesh = await meshFromModel(bytes);
+    const outside = item.solid ? solidOutside(item.solid, mesh.positions) : null;
+    if (outside) throw new Error(`${item.id}: ${outside}`);
     const skeleton = skeletonOf(item.class);
     const skinned = (mesh.joints ?? []).map((i) => mesh.nodes![i]!.name);
     // The joints its source list names, too, wherever they are: a model whose parts hang on its
@@ -341,6 +344,7 @@ export async function buildSources(
       ...(item.gait ? { gait: item.gait } : {}),
       ...(glowing ? { glows: true as const } : {}),
       ...(item.light ? { light: item.light } : {}),
+      ...(item.solid ? { solid: item.solid } : {}),
       files: { model, thumbnail },
       ...(vrm ? { vrm } : {}),
       joints:
@@ -500,9 +504,10 @@ export function scaleToHeight(doc: Document, metres: number): void {
  * (outside the middle 80% of its width or length), so a turn doesn't swing it round a point
  * outside it (the same penguin's body was all behind its beak; the Scottish Maritime Museum's snow
  * goggles were 11.7 m from theirs; Poly Pizza's furniture has its origin at a corner). A model
- * whose origin is within, if off-centre because of a long tail or trunk, keeps it.
+ * whose origin is within, if off-centre because of a long tail or trunk, keeps it. So does one that
+ * is `hinged` in its source list (`centre` false): a door turns about its hinge.
  */
-export function standOnGround(doc: Document): void {
+export function standOnGround(doc: Document, centre = true): void {
   const positions = meshFromDocument(doc).positions;
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
@@ -513,7 +518,7 @@ export function standOnGround(doc: Document): void {
     }
   if (!Number.isFinite(lo[1]!)) return;
   const shift = [0, -lo[1]!, 0];
-  for (const a of [0, 2]) {
+  for (const a of centre ? [0, 2] : []) {
     const margin = 0.1 * (hi[a]! - lo[a]!);
     if (lo[a]! + margin > 0 || hi[a]! - margin < 0) shift[a] = -(lo[a]! + hi[a]!) / 2;
   }
