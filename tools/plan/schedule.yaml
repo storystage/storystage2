@@ -838,6 +838,13 @@ items:
     after: [WP14a, WP4b]
     started: 2026-11-08
     finished: 2026-12-02
+  - id: WP10g
+    label: 'Choose another model for an object (10.14)'
+    lane: Interface
+    who: C
+    weeks: 0.3
+    basis: release plan of 27 Dec
+    after: [WP27d]
   - id: WP24a
     label: Teacher journey, Prompter access model, relay spike (24.1–24.3)
     lane: Apps
@@ -847,7 +854,7 @@ items:
     after: [WP1g, WP15a, WP8f]
     started: 2026-11-08
   - id: WP24b
-    label: 'Class set-up: pupil folders, class caps, log export (24.4–24.7)'
+    label: 'Class set-up: pupil folders, class caps, log export, settings card (24.4–24.8)'
     lane: Apps
     who: C
     weeks: 3
