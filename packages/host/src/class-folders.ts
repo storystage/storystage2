@@ -26,6 +26,7 @@ import {
   type WriteOptions,
 } from './files.ts';
 import { storedClassBackstage } from './class-backstage.ts';
+import { PROGRESS_FILE, progressBytes, progressIn } from './progress.ts';
 import { checkPath, isSafePart, type FileStore, type StorePath, storeWithin } from './store.ts';
 
 const NAME_LIMIT = 80;
@@ -90,6 +91,8 @@ export interface StoredClassFoldersOptions {
   readonly random?: () => string;
   /** Stands in for `CLASS_BACKSTAGE_LIMIT`, so a test can reach it. */
   readonly classLimit?: number;
+  /** `PolicyInForce.progress.save`: with `false`, no place in a film is read or written. */
+  readonly saveProgress?: boolean;
 }
 
 const encoder = new TextEncoder();
@@ -222,6 +225,7 @@ export function storedClassFolders(
   const clock = options.clock ?? (() => new Date());
   const limit = options.limit ?? FILE_LIMIT;
   const random = options.random ?? randomPart;
+  const savesProgress = options.saveProgress ?? true;
   const now = () => clock().toISOString();
   let current: PupilFolder | null = null;
   let writing: Promise<unknown> = Promise.resolve();
@@ -318,9 +322,17 @@ export function storedClassFolders(
     return bytes;
   };
 
-  /** The files a meta lists: itself, each version, the kept files they use, the original. */
+  /**
+   * The files a meta lists: itself, each version, the kept files they use, the original. The place
+   * somebody had got to stays too: it isn't in the meta, so that playing never writes one.
+   */
   const listed = (meta: Meta) => {
-    const names = new Set([META, meta.current.file, ...meta.backups.map((v) => v.file)]);
+    const names = new Set([
+      META,
+      PROGRESS_FILE,
+      meta.current.file,
+      ...meta.backups.map((v) => v.file),
+    ]);
     for (const name of keptIn(meta).keys()) names.add(name);
     if (meta.original !== null) names.add(meta.original);
     return names;
@@ -425,6 +437,9 @@ export function storedClassFolders(
   const productions = async (area: 'pupils' | 'bin', pupil?: PupilId) =>
     (await look(area, pupil)).found;
 
+  /** Deletes the place saved in a film. Nothing there is fine. */
+  const forget = (folder: StorePath) => store.remove(checkPath([...folder, PROGRESS_FILE]));
+
   /**
    * Moves films that can't be read, as they are, to a pupil's folder in an area. Nothing is ever
    * deleted for one: if a move that was cut off left something in its place, it gets a new key.
@@ -444,6 +459,8 @@ export function storedClassFolders(
     try {
       for (const film of films) {
         const was = home(from, film.pupil, film.key);
+        // Somebody else's folder: nobody can tell whose place it was (spec 05 section 6.8).
+        if (film.pupil !== pupil) await forget(was);
         let is = home(to, pupil, film.key);
         if ((await store.list(is)).length > 0) is = home(to, pupil, `production-${random()}`);
         else await store.remove(is);
@@ -478,11 +495,11 @@ export function storedClassFolders(
       if (names.includes(META)) continue;
       // An empty folder goes too, as it always has. A folder of kept files alone, which no save
       // leaves, has nothing to date it by, so it stays.
-      const versions = names.filter((name) => !KEPT_FILE.test(name));
+      const versions = names.filter((name) => !KEPT_FILE.test(name) && name !== PROGRESS_FILE);
       // A first save leaves one version at most: with more, it's a film that lost its meta.json.
       if (versions.length > 1) continue;
       const old =
-        (names.length === 0 || versions.length > 0) &&
+        (names.every((name) => name === PROGRESS_FILE) || versions.length > 0) &&
         versions.every((name) => {
           const time = VERSION_FILE.exec(name)?.[1];
           return time !== undefined && Number.parseInt(time, 36) < cutoff;
@@ -694,6 +711,33 @@ export function storedClassFolders(
           await store.move(folder, binned);
         });
       },
+      progress(key) {
+        return queue(async () => {
+          const folder = home('pupils', pupil.id, key);
+          await readUsable(folder);
+          if (!savesProgress) return null;
+          const bytes = await store.read(checkPath([...folder, PROGRESS_FILE]));
+          return bytes && progressIn(bytes);
+        });
+      },
+      saveProgress(key, progress) {
+        // Read now, so what's saved is what was handed over, whatever is changed while it waits.
+        let bytes: Uint8Array;
+        try {
+          bytes = progressBytes(progress);
+        } catch (error) {
+          return Promise.reject(error);
+        }
+        return queue(async () => {
+          const folder = home('pupils', pupil.id, key);
+          // Never beside a film that isn't there: that would leave a folder nobody can see.
+          await readUsable(folder);
+          if (!savesProgress) return false;
+          await store.write(checkPath([...folder, PROGRESS_FILE]), bytes);
+          return true;
+        });
+      },
+      clearProgress: (key) => queue(() => forget(home('pupils', pupil.id, key))),
     };
   };
 
@@ -788,6 +832,15 @@ export function storedClassFolders(
 
     unreadDeviceFilms: () => unreadIn('pupils', DEVICE_PUPIL.id),
 
+    async deviceFilmsHaveProgress() {
+      const keys = (await store.list(checkPath(['pupils', DEVICE_PUPIL.id]))).filter(isSafePart);
+      for (const key of keys) {
+        const names = await store.list(checkPath(['pupils', DEVICE_PUPIL.id, key]));
+        if (names.includes(PROGRESS_FILE)) return true;
+      }
+      return false;
+    },
+
     moveDeviceFilms(to) {
       return queue(async () => {
         if (to === DEVICE_PUPIL.id) throw new FileError('not_found');
@@ -795,8 +848,10 @@ export function storedClassFolders(
         const { found, unread } = await look('pupils', DEVICE_PUPIL.id);
         await moveUnread(unread, 'pupils', 'pupils', to);
         for (const { key } of found) {
+          const film = home('pupils', DEVICE_PUPIL.id, key);
+          await forget(film);
           // Keys are random, so a pupil's folder never already has one.
-          await store.move(home('pupils', DEVICE_PUPIL.id, key), home('pupils', to, key));
+          await store.move(film, home('pupils', to, key));
         }
         return found.length + unread.length;
       });
@@ -835,6 +890,12 @@ export function storedClassFolders(
         if (pupil !== DEVICE_PUPIL.id) await pupilById(pupil);
         const binned = home('bin', pupil, key);
         const film = await lookIn(binned);
+        // Another window may have saved a place just as this film went to the bin, which leaves a
+        // folder with nothing else in it where the film is going (S4's review of #1611).
+        const to = home('pupils', pupil, key);
+        const there = await store.list(to);
+        if (film !== null && there.length > 0 && there.every((name) => name === PROGRESS_FILE))
+          await store.remove(to);
         if (film !== null && !('meta' in film)) {
           await moveUnread([{ pupil, key }], 'bin', 'pupils', pupil);
           return;
@@ -843,7 +904,7 @@ export function storedClassFolders(
         const restored: Record<string, unknown> = { ...(await readMeta(binned)) };
         delete restored.binnedAt;
         await store.write(checkPath([...binned, META]), toJson(restored));
-        await store.move(binned, home('pupils', pupil, key));
+        await store.move(binned, to);
       });
     },
 
@@ -886,6 +947,33 @@ export function storedClassFolders(
         await store.remove(['bin']);
         await store.remove(BINNED_PUPILS);
       });
+    },
+
+    async clearAllProgress() {
+      const failed: unknown[] = [];
+      /** What's in a folder: none, and noted, if it can't be listed, so the others still go. */
+      const within = (path: StorePath) =>
+        store.list(path).then(
+          (names) => names.filter(isSafePart),
+          (error: unknown) => {
+            failed.push(error);
+            return [];
+          },
+        );
+      for (const area of ['pupils', 'bin'] as const) {
+        for (const pupil of await within([area])) {
+          const keys = await within(checkPath([area, pupil]));
+          for (let from = 0; from < keys.length; from += LOOK_AT_ONCE) {
+            const some = keys.slice(from, from + LOOK_AT_ONCE);
+            // A few at a time, so a film being opened as the app starts waits for no more than that.
+            await queue(async () => {
+              const done = await Promise.allSettled(some.map((key) => forget([area, pupil, key])));
+              for (const each of done) if (each.status === 'rejected') failed.push(each.reason);
+            });
+          }
+        }
+      }
+      if (failed.length > 0) throw failed[0];
     },
 
     backstage: () => backstage,

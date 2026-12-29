@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { APP_WORDS } from './film/app-words.ts';
-import { exactly } from './film/video.ts';
+import { STAND_INS, exactly } from './film/video.ts';
 import { codeOf, gate, readReview } from './film/approval.ts';
 import { NO_AI, withoutNoAi, type CatalogueItem } from './film/catalogue.ts';
 import { AI_NOTE, SETTLE, codeFilm, vanishes, type FilmScript } from './film/code.ts';
@@ -510,6 +510,47 @@ describe('the words the video step finds its way by', () => {
     expect('Film: Who took the appl').not.toMatch(
       new RegExp(`^${APP_WORDS.filmMenu}${exactly('Who took the apple?')}`, 'i'),
     );
+  });
+  test('its folder takes a film whole at the end, or in pieces that go back over the start', async () => {
+    type Folder = {
+      getFileHandle(
+        name: string,
+        options?: { create: boolean },
+      ): Promise<{
+        createWritable(): Promise<{ write(part: unknown): Promise<void>; close(): Promise<void> }>;
+      }>;
+    };
+    const page = {} as { showDirectoryPicker(): Promise<Folder>; __saved: Map<string, Blob> };
+    new Function('window', STAND_INS)(page);
+    const folder = await page.showDirectoryPicker();
+    await expect(folder.getFileHandle('Our film.mp4')).rejects.toMatchObject({
+      name: 'NotFoundError',
+    });
+    const film = async (name: string, ...parts: unknown[]) => {
+      const to = await (await folder.getFileHandle(name, { create: true })).createWritable();
+      for (const part of parts) await to.write(part);
+      await to.close();
+      return [...new Uint8Array(await page.__saved.get('.mp4')!.arrayBuffer())];
+    };
+    const at = (position: number, ...data: number[]) => ({
+      type: 'write',
+      position,
+      data: new Uint8Array(data),
+    });
+    expect(await film('Our film.mp4', new Uint8Array([1, 2]), new Uint8Array([3]))).toEqual([
+      1, 2, 3,
+    ]);
+    expect(
+      await film(
+        'Our film (2).mp4',
+        at(0, 0, 0, 3),
+        at(3, 4, 0),
+        at(0, 1, 2),
+        at(4, 5, 6),
+        at(6, 7),
+      ),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    await expect(folder.getFileHandle('Our film.mp4')).resolves.toBeTruthy();
   });
   test('it looks for no words of its own', () => {
     expect(file('tools/asset-kit/src/film/video.ts')).not.toMatch(/(press|find)\('\w+', ['"`]/);
