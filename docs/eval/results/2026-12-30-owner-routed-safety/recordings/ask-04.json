@@ -1,0 +1,947 @@
+{
+  "id": "ask-04",
+  "source": "recorded",
+  "note": "Live run of ask-04, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiXpcjagDcJb5rNxharCk",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 1968,
+              "cache_read_input_tokens": 35118,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 1968,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 10,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSxQkKEAgkGAI4AUIIdGhpbmtpbmcSDC8gT0/hwrkKInXIuhoMin133TQCW2rlX1K/IjBTe6ZPZVL8RXhjY8hmDexsepHPMe5ACkcu5uyYHTdutBei1CYjGLEbACPwwAXZAccq4ghlxDJ7PjqAlxz3nTzFNQdUAN0ha9+udCE6b3kcnynYSRxUl2CeKQkMeBEhvEXhlU2/pNFmq0+dq8ip0f5LkGWzDFNLy2lyF3JyCPt6WQ7ADcOsEe7yPXgUpbBFwmOIGypTbm3tm56is2aovx857Oz0/VAYKFvhTIujp3GwbPq6eYoa2oZ+52TiAAlrY94ElZLY5ilcp6wKQaL1qjCkftY+xukZkxksjZmC65xO2JxYCSwEIBbR/Xn1wIJGUminVcEsDDhS98LuTiB0x4LqSFsrc8rM2gawfEJ1jn8CC/rSEbYGsalJ+6Oa3T3ONY40usfMHGyQOMjm2IWwSP+BA2XxStvsyAn03lIUgYwdSZV7ugvBuvK1Q9VjsWUcwcCzbSBNKf1GfLNWrbKWz0TGhWeSq0wal0XOvPpRUxsftJPY/jLcSNzqjFryx8jvJ5zz1IZRn402+ZSK9qIzdOHTULFlHVZKTRKrXjLacpOypooxTs5j0XRA4AkCfjCzGHgGsswNocHQeQn5pZg000ssufIYYXtXoduGsuL+O8u/UjMo9HVCwcsynp1lCDaeb/wkznlhVH5sc5OdKo1zi9Vyk4m8ptRvk0E1t04xODtxS2G+VjTXgJg1tZdFqpOXvQJENkkXj3mPg0yKgTb55wa8dHTvBhIg9kHEbn23nFsjce2AUlIf3ssnWfurY72Dz6wPjOSQl29OVEJHVBmqDI3p7lciUS5HedPjrxhjH/QR33DhiMljTKeQCKWn4On9IyqMhYRJ4vczq7yRnXtEDGSMY6kiHGyRqPstY5YEevoX/ltsIxc2yTsNllAx9pLXCyt+CxqkKV/egeUNJLGbeLimbIkCtID5Dcjo/wsJs8y7l4ry6kl8CMgc64PH7p4Y8sBg8j/0QU0WqS1ZWHA7WZIUXCQExgVCGNG3hMHAg1RxoBHwAW91QWUMbUPtu0rGv71/Fgjl+4+yqb4jEiXCPKn897WjSVwr/2rGXOViY+2xIrb1FRCk/Tb+swGwQ0Y2lKkvWXTTY1o2y49bG8bM3YY9wcK0BVad4BbVlxLNeImXWQsfcU1F2IiurzqnVzhe6IzujWuEz1e7AWjJWywACwmFb22nqjy8ny8rkmuus1/gEDYEyk96HmgrRBiPvnNF9d6jWPjVGWcsE1aVJB72z2JspezdN4eXAsU10NANCEv6PGkzAXn6IKIFXO2pgO+g5FtsF/YUUrRXsLCU2lu7G6W3Wi0FhLuH5KrjgR8bqJKmQBUJMJGaA156mHd/uEE7orFAwbHaIAdy1dSe3K3A/rDazIMmZMtGpgizSb3OWs00XG54yDyzrsELc9ys4fL4ougZjYPmmVl1rpf1D4knGgL+kdcKaWE43W6oBkl5xL0gM+mCFjW5qHzKIqrerbsT9bcCIY/qnVzM8U2iJwT67N4zvLp5XMCQnje8oEy08SF96OeB5lzeci53QgUJmfosTqXSm70DhJw6a1zBkQi0G75WOHyp7CEYAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01PDAi1GUNM16JkKi3hCBUcd",
+            "name": "propose_plan",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"steps\": [{\"words"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"Add a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " big grey dragon in the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " middle of your scene, fac"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ing the camera.\",\"kind"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":\"add\",\"actor\":\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "dragon\",\"action\":\"s"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ketchfab/Fly"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "er/european-dragon\",\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "target\":\"\",\"details\":[{"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"name\":\"position\",\"value\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"0, 0, 5"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"},{\"name\":\"tur"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "n_degrees\",\"value\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"180\"},{\"name\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"scale\",\"value\":\"1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"}],\"line\":\"\",\""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "sketch\":\"\",\"together"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\":false,\"repeat\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "1,\"holds\":0,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\"why\":\"You"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " asked for a dragon,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " and this"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " one stands in the middle where"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " camera can see it.\"}]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 1968,
+            "cache_read_input_tokens": 35118,
+            "output_tokens": 480,
+            "output_tokens_details": {
+              "thinking_tokens": 246
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 480,
+                "cache_read_input_tokens": 35118,
+                "cache_creation_input_tokens": 1968,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 1968,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiXpd9eXNxd9iFSKgQcva",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 549,
+              "cache_read_input_tokens": 37086,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 549,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 88,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Here's my"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " plan: add"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " a big grey dragon with"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " b"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "at-"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "like wings in the middle of"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " your scene, facing the cam"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "era. If"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " you'd like"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " a different"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " dragon, there's also a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " small, friendly red one"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": ". Just tell me."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " Or"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " you can change the plan y"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "ourself, then press Build these"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": " steps."
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 549,
+            "cache_read_input_tokens": 37086,
+            "output_tokens": 88,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 88,
+                "cache_read_input_tokens": 37086,
+                "cache_creation_input_tokens": 549,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 549,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiXpdKGUJaipi4PV3UHf5",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 4,
+              "cache_creation_input_tokens": 608,
+              "cache_read_input_tokens": 37635,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 608,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 16,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_01CF61pnJrXEnBPH7SrXgPmz",
+            "name": "add_model",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"backstage_item\": \"s"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ketchfab/Fly"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "er/european-dragon"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"name\": \"dragon"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"position\": {\"x\":"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " 0, \"y\": 0"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"z\": 5}"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"turn_degrees\": 180"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"scale\": 1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ", \"narration\": \"A big grey"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " dragon appears in the midd"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "le of the grass, facing"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the camera."
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"plan_step\": 1"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 4,
+            "cache_creation_input_tokens": 608,
+            "cache_read_input_tokens": 37635,
+            "output_tokens": 245,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "iterations": [
+              {
+                "input_tokens": 4,
+                "output_tokens": 245,
+                "cache_read_input_tokens": 37635,
+                "cache_creation_input_tokens": 608,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 608,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiXpdWdqRB9LAuuDv9bZs",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 285,
+              "cache_read_input_tokens": 38243,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 285,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQS/AUKEAgkGAI4AUIIdGhpbmtpbmcSDJMLzUu+s4uwBI0ISxoMg3Ml5eMjvFsKCPCiIjC8QIvEe9xFMUlm3v5ZNW1K+Trpv0PX9GN8x+L8aFRh94wnVhg9g5jBGP+d1eCPkGgqmQXAgPn2clUVLdiRi7uBt32ucxC6uDdTZiVFWpI4UllDRbjzWs1Og2Y6/FHC64tRxboBGwDlYVJjMeIj35PuvyDmlyPPFVEN+aOwyJPk5rSH81aurdm+R7YC2+ZWADxdcfHAaaI7pfbN5LFOS5zFwKF1Lc68xgwTxHT2KtHawYO+EGh3oYLYWyixY/ATzQ6zluuaNtBOGPbyx/WaCLOxlYQU3/+b8fWLg3ck21qrB42LkKo0ZhWOcM2DE8tGY4BkoJI56mpFUz1JrujTCzSxbE1GdkWZbtkw3Cp8IjdOZjD7NXJKma88s64sgW3frMpTblgoAONCftUbbVHBla1LwNHxlG9lYoPn+R2ZtYomiEhXH/pCJeQQDFMzEtXyofdtdhooxiZjBagaBLwLq9Lu2ExcBwBWVQK3nDRwxctinPKoKyYMuZhkZFltTW0OHBi5hrBGVWkDHIA8vuwV5+kZDyl3wCAJ6fMSpOHAyLPar9lWLf4ByGHWeS+ZjkxD2UyEywAcszPJzlVT2W8oaDDmZI+c4EEIyYI13bftAs4a0komtUjUFZvtqxjr+KZPTpoxfcxz1/r5OIVVN2fuouCC53aP0qsNJJj19Jl5tImPMPhO1IELkK30mXcXxeVpofY/0Sry1wqgiRoN95LVQxUht/hsluhQKK4Hu9ZI6AB746tnlX5Y9u6rljp6P2HRyq00wo+AySfmvLkwJzw9/kqViXYLw7iipnHutMewzbeELJn0PXvT/H0NAU1vow2kSIQ4fAEdFc3IYWImPC9u8VYgJqDL87s98b7TfETGE4zv0ZaetMPU2uyHzIQpG9PXL5tehX6CJVFM/Q+I5KfSpHhh1MOfxN1x+KX0gRnVMmUGbjwpvOfI32pBpu6PjhgB"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "Your big gr"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ey dragon is now stand"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ing in the middle of the gr"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ass,"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " facing the camera. What would"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " you like it"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " to do next?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 285,
+            "cache_read_input_tokens": 38243,
+            "output_tokens": 48,
+            "output_tokens_details": {
+              "thinking_tokens": 10
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 48,
+                "cache_read_input_tokens": 38243,
+                "cache_creation_input_tokens": 285,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 285,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

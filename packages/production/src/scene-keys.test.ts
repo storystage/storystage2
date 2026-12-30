@@ -158,6 +158,23 @@ describe('the keys a scene uses (spec 22, 5.1)', () => {
     expect([...found.repeats].sort()).toEqual(['down', 'e', 'left', 'right', 'up']);
   });
 
+  // With "Press again to stop" on, one tap on a number in The Gate guessed it every 2 seconds
+  // (S4, 30 Dec): a number is an answer, and goes on only where its event says so.
+  it('has a number go on only if its event says so', () => {
+    const goOn = { heldKeyPolicy: named('HeldKeyPolicy', 'fireMultiple') };
+    const once = on('numberKeyPress', { keys: list('digit1', 'digit2') });
+    expect([...keys(once).repeats]).toEqual([]);
+    expect([...keys(on('numberKeyPress')).repeats]).toEqual([]);
+    // The arrows beside them go on as before, so the choice is still offered for those.
+    expect([...keys(once, on('arrowKeyPress', { keys: list('left') })).repeats]).toEqual(['left']);
+    const chosen = on('numberKeyPress', { keys: list('digit1'), ...goOn });
+    expect([...keys(chosen).repeats]).toEqual(['digit1']);
+    // Two events for one number: it goes on if either says so.
+    expect([...keys(once, chosen).repeats]).toEqual(['digit1']);
+    // "When a key is pressed" that names a number is as it was.
+    expect([...keys(on('keyPress', { keys: list('digit3') })).repeats]).toEqual(['digit3']);
+  });
+
   it('is only for an interactive film, and only for the scene with the events', () => {
     const listeners = [on('arrowKeyPress')];
     expect(sceneKeys(film(listeners, 'linear'), scene).arrows).toEqual([]);

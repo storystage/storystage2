@@ -1,0 +1,17 @@
+{
+  "title": "Railway",
+  "backdrop": "grass",
+  "objects": [
+    { "name": "penguin", "class": "Flyer", "item": "example/Flyer/penguin", "position": { "x": 0, "y": 0, "z": 0 } },
+    { "name": "tree", "class": "Prop", "item": "example/Prop/tree", "position": { "x": -2, "y": 0, "z": 4 } }
+  ],
+  "tracks": [
+    {
+      "name": "loop1",
+      "looped": true,
+      "gauge": 0.6,
+      "points": [{ "x": 5, "y": 0, "z": 0 }, { "x": 0, "y": 0, "z": 5 }, { "x": -5, "y": 0, "z": 0 }, { "x": 0, "y": 0, "z": -5 }]
+    }
+  ],
+  "program": []
+}

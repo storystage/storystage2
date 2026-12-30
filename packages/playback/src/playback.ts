@@ -31,6 +31,7 @@ import {
   fitsQuestion,
   type Answer,
   type FromRuntime,
+  type NoItem,
   type Port,
   type Question,
   type RuntimeError,
@@ -42,7 +43,7 @@ import type { Stage } from '@storystage/stage';
 /** Something a scene names that the stage couldn't find. */
 export type Missing = ReturnType<Stage['missing']>[number];
 import { soundLengths, type ShelfLength } from './sounds.ts';
-import { errorWords } from './words.ts';
+import { errorWords, listNameAt, noItemWords } from './words.ts';
 import {
   SCENE,
   StageError,
@@ -150,6 +151,18 @@ export type PlaybackEvent =
    * scene's last report has everything. Play goes on.
    */
   | { readonly kind: 'missing'; readonly scene: SceneId; readonly missing: readonly Missing[] }
+  /**
+   * A block wanted a list item that isn't there, and went on without it: once for each block each
+   * time its scene plays. For the maker, never the viewer. One that stops the film is an `error`,
+   * with these words.
+   */
+  | {
+      readonly kind: 'noItem';
+      readonly scene: SceneId;
+      /** Its `at` is on the film's clock. */
+      readonly noItem: NoItem;
+      readonly words: string;
+    }
   /** Play can't go on: too many scene starts, or a scene that isn't there. */
   | { readonly kind: 'fault'; readonly code: string; readonly message: string }
   /** Play is over: the film ended (after any fade, which the player sends first), or it was stopped. */
@@ -240,6 +253,8 @@ function fadeInOf({ transition, commands }: PlayerAction & { kind: 'load' }): Fa
   return last ? { kind: 'fade', until: last.start + last.duration, seq: last.seq + 1 } : null;
 }
 
+const NO_PUSH = { kind: 'steer', across: 0, forwards: 0 } as const;
+
 /** What `advance` is waiting for. */
 interface Waiting {
   readonly until: Micros;
@@ -257,6 +272,8 @@ export class Playback {
   private sceneStart: Micros = 0;
   /** How much of the stage's `missing()` the scene has reported, so a missing sound adds to it. */
   private missingReported = 0;
+  /** The list item that wasn't there and stops the film: the runtime says so just before its error. */
+  private stoppedBy: { readonly node: NodeId; readonly words: string } | null = null;
   /** The film time of the frame being worked on. */
   private film: Micros = 0;
   /** After a `load`, everything from the worker is the old scene's until `loaded`. */
@@ -289,6 +306,13 @@ export class Playback {
   private saidEnded = false;
   private isPaused = false;
   private fadingIn: FadingIn | null = null;
+  /** Running ahead without drawing (`alone`), so the viewer takes no part. */
+  private isAhead = false;
+  /** The keys and buttons the film has been told are down, and hasn't been told are let go. */
+  private readonly keysDown = new Set<string>();
+  private readonly buttonsDown = new Set<1 | 2>();
+  /** Where the joystick is, for a scene that starts with it pushed: nothing more comes from it. */
+  private push: ViewerControl & { readonly kind: 'steer' } = NO_PUSH;
 
   constructor(options: PlaybackOptions) {
     this.options = options;
@@ -325,7 +349,11 @@ export class Playback {
   /** Whether the viewer can move things now. The stage keeps the last answer, a load included. */
   private allowMoves(): void {
     const playing =
-      this.scene !== null && !this.over && !this.isPaused && this.asked?.open !== true;
+      this.scene !== null &&
+      !this.over &&
+      !this.isPaused &&
+      !this.isAhead &&
+      this.asked?.open !== true;
     this.options.stage.viewer.allow(this.options.viewer === true && playing);
   }
 
@@ -398,13 +426,18 @@ export class Playback {
    * over. A film nobody is watching is always so.
    */
   alone(to: Micros | { readonly node: NodeId } | null): void {
-    if (!this.asks) return;
-    this.aloneTo = typeof to === 'number' ? to : null;
-    this.options.port.post(
-      to === null
-        ? { type: 'viewer', there: true }
-        : { type: 'viewer', there: false, ...(typeof to === 'number' ? {} : { from: to.node }) },
-    );
+    const wasAhead = this.isAhead;
+    this.isAhead = to !== null;
+    this.allowMoves();
+    if (this.asks) {
+      this.aloneTo = typeof to === 'number' ? to : null;
+      this.options.port.post(
+        to === null
+          ? { type: 'viewer', there: true }
+          : { type: 'viewer', there: false, ...(typeof to === 'number' ? {} : { from: to.node }) },
+      );
+    }
+    if (wasAhead && !this.isAhead) this.givePush();
   }
 
   /** Whether anybody can answer the film's questions. */
@@ -536,16 +569,40 @@ export class Playback {
     });
   }
 
-  /** The joystick or one of its buttons, now. */
+  /**
+   * The joystick or one of its buttons, now. While the next scene loads, nothing hears it, but where
+   * the joystick is then is kept, so letting go is never missed.
+   */
   control(act: ViewerControl): void {
+    if (act.kind === 'steer' && !(this.held() && isPress({ ...act, at: 0 }))) this.push = act;
     this.event({ ...act, at: Math.max(0, this.film - this.sceneStart) });
+  }
+
+  /**
+   * The scene goes on with the joystick as it is, as with a key that's held: nothing more may come
+   * from it. That's the viewer taking part, so the scene isn't as it was measured either.
+   */
+  private givePush(): void {
+    if (isPress({ ...this.push, at: 0 })) this.control(this.push);
+  }
+
+  /** The film is paused, or at a question. */
+  private held(): boolean {
+    return this.paused || this.asked?.open === true;
   }
 
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
+    // Even while a scene loads and hears nothing: it starts with what's still down.
+    if (event.kind === 'keyRelease') this.keysDown.delete(event.key);
+    if (event.kind === 'buttonRelease') this.buttonsDown.delete(event.button);
     if (this.over || this.awaitingLoaded || this.scene === null) return;
-    const held = this.paused || this.asked?.open === true;
-    if (held && isPress(event)) return;
+    if (this.held() && isPress(event)) return;
+    // The way there is the film's own: what's done meanwhile isn't meant for it.
+    if (this.isAhead && VIEWER_ACTS.includes(event.kind)) return;
+    // Once its code has stopped, a press is for the next scene, if it's held until then.
+    if (this.running && event.kind === 'key') this.keysDown.add(event.key);
+    if (this.running && event.kind === 'button') this.buttonsDown.add(event.button);
     // The program hears only what something is dropped on, never that it's being moved (spec 23).
     if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
     if (VIEWER_ACTS.includes(event.kind))
@@ -626,7 +683,16 @@ export class Playback {
 
   private handle(message: FromRuntime): void {
     if (this.awaitingLoaded) {
-      if (message.type === 'loaded') this.awaitingLoaded = false;
+      if (message.type === 'loaded') {
+        this.awaitingLoaded = false;
+        if (this.keysDown.size + this.buttonsDown.size > 0)
+          this.options.port.post({
+            type: 'held',
+            keys: [...this.keysDown],
+            buttons: [...this.buttonsDown],
+          });
+        this.givePush();
+      }
       // A load the runtime refused never sends `loaded`.
       else if (message.type === 'error' && message.error.code === 'protocol') this.fail(message);
       return;
@@ -658,6 +724,17 @@ export class Playback {
       case 'shown':
         this.shownAhead.push(...message.changes);
         break;
+      case 'noItem': {
+        const { noItem } = message;
+        const { program } = this.options.production;
+        const words = noItemWords(noItem, listNameAt(program, noItem.node));
+        if (noItem.did === 'stopped') this.stoppedBy = { node: noItem.node, words };
+        else {
+          const at = this.sceneStart + noItem.at;
+          this.emit({ kind: 'noItem', scene, noItem: { ...noItem, at }, words });
+        }
+        break;
+      }
       case 'watch':
         this.options.stage.watch(message.watches);
         break;
@@ -762,12 +839,17 @@ export class Playback {
 
   private fail(message: FromRuntime & { type: 'error' }): void {
     const scene = this.scene;
+    const { error } = message;
+    const why = this.stoppedBy?.node === error.node ? this.stoppedBy : null;
     if (scene !== null)
       this.emit({
         kind: 'error',
         scene,
-        error: message.error,
-        words: errorWords(message.error, isNewer(this.options.production)),
+        error,
+        // Which item isn't there is something to put right, and a newer film can't be, here.
+        words: isNewer(this.options.production)
+          ? errorWords(error, true)
+          : (why?.words ?? errorWords(error)),
       });
     this.running = false;
     // The player stops and ends; its `stop` goes to a worker that has already stopped.

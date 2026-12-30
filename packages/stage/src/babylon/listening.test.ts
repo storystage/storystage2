@@ -67,6 +67,32 @@ describe('the page, as a film plays', () => {
   beforeEach(() => vi.stubGlobal('window', new EventTarget()));
   afterEach(() => vi.unstubAllGlobals());
 
+  it('lets go of its keys when the viewer leaves the window, and not before', async () => {
+    const { send, heard } = await onPage([]);
+    const keys = () =>
+      heard.flatMap((e) =>
+        e.kind === 'key' || e.kind === 'keyRelease' ? [`${e.kind} ${e.key}`] : [],
+      );
+    send('keydown', { key: 'a' });
+    send('keydown', { key: 'b' });
+    send('keyup', { key: 'b' });
+    send('blur');
+    expect(keys()).toEqual(['key a', 'key b', 'keyRelease b']);
+    window.dispatchEvent(new Event('blur'));
+    expect(keys()).toEqual(['key a', 'key b', 'keyRelease b', 'keyRelease a']);
+    window.dispatchEvent(new Event('blur'));
+    expect(keys()).toHaveLength(4);
+  });
+
+  it('lets a key go once, and only one that is down', async () => {
+    const { send, heard } = await onPage([]);
+    send('keyup', { key: 'a' });
+    expect(heard).toEqual([]);
+    // The page may say it twice: an on-screen key that a keyboard works does (S1).
+    for (const type of ['keydown', 'keyup', 'keyup']) send(type, { key: 'a' });
+    expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
+  });
+
   const none: readonly (readonly [string, readonly Watch[]])[] = [
     ['with nothing watched', []],
     ['with other things watched', [{ kind: 'proximity', a: [cat], b: [dog], distance: 1 }]],

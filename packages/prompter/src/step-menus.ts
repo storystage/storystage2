@@ -18,6 +18,7 @@ import type { Stage } from './plan-stage.ts';
 import { notOffered } from './plans.ts';
 import { inputsOf, type StepInput } from './step-blocks.ts';
 import { COMPARED, IGNORING_CAPITALS, SAME_ONE } from './step-words.ts';
+import { asksYesOrNo, isViewerQuestion } from './viewer.ts';
 import {
   answerType,
   classOn,
@@ -52,7 +53,7 @@ const stepBlocksOf = (actor: string, stage: Stage): number => {
   return cls && canAct(cls) ? entriesOf(cls).filter((e) => e.kind === 'procedure').length : 0;
 };
 
-/** The names in scope: what the step's event gives, then the scene's variables. */
+/** The names in scope: what the step's event gives, then the film's and the scene's variables. */
 export const stepNames = (stage: Stage): StepName[] => {
   const all = (from: StepName['from'], names: ReadonlyMap<string, TypeName>) =>
     [...names].map(([name, type]) => ({
@@ -101,8 +102,10 @@ export function stepQuestions(actor: string, stage: Stage, interactive: boolean)
   const cls = splitJoint(actor) ? 'Joint' : classOn(stage, actor);
   if (!cls || !canAct(cls)) return own;
   const asked = entriesOf(cls).flatMap((entry) => {
-    // Only what the plan check takes: no question to the viewer yet.
+    // Only what the plan check takes: no question to the viewer in a linear film.
     if (entry.kind !== 'function' || notOffered(entry, interactive) !== null) return [];
+    // Any other answer of the viewer's is kept in a variable first, by a set step.
+    if (isViewerQuestion(entry.name) && !asksYesOrNo(entry.name)) return [];
     const answer = answerType((entry as FunctionEntry).returns);
     return answer === null
       ? []

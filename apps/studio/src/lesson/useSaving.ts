@@ -52,6 +52,8 @@ export interface Saving {
   readonly status: SaveStatus;
   /** Saves now, unless nothing changed since the last save (an asked save always runs). */
   save(kind: 'auto' | 'asked'): Promise<boolean>;
+  /** An asked save that stays the same function as the film changes, for what lasts longer. */
+  saveAsked(): Promise<boolean>;
   /**
    * Saves until nothing has changed since, before the app closes: a save writes the film as it was
    * when it started, and someone can still change it meanwhile. False if a save fails.
@@ -189,6 +191,7 @@ export function useSaving(
   useEffect(() => {
     saveNow.current = save;
   });
+  const saveAsked = useCallback(() => saveNow.current('asked'), []);
   const saveAll = useCallback(async () => {
     let asked: Production;
     do {
@@ -248,5 +251,5 @@ export function useSaving(
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [film, readOnly, failed]);
 
-  return { status, save, saveAll, packed };
+  return { status, save, saveAsked, saveAll, packed };
 }

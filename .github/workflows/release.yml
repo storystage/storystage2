@@ -72,6 +72,11 @@ jobs:
         run: pnpm -w run speech:fetch
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: No file that a public Windows version has is missing (spec 05, 4.9)
+        if: matrix.name == 'windows'
+        run: >-
+          node apps/desktop/scripts/dropped-files.mjs --release --backstage .backstage
+          --speech .speech --speech apps/desktop/src-tauri/resources/speech
       - name: Sign in to Azure for Artifact Signing, with no stored secret (0085)
         if: matrix.name == 'windows' && !inputs.unsigned
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1

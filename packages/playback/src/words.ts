@@ -3,7 +3,8 @@
  * with no apologies. English only in the first release (decision 0036). The words are all here,
  * keyed by code, so a translation replaces this one table.
  */
-import type { RuntimeError, RuntimeErrorCode } from '@storystage/runtime';
+import { indexProgram, type NodeId, type Program } from '@storystage/ast';
+import type { NoItem, RuntimeError, RuntimeErrorCode } from '@storystage/runtime';
 import type { StageErrorCode } from '@storystage/story-api';
 
 export const ERROR_WORDS: Readonly<Record<Exclude<RuntimeErrorCode, 'stage'>, string>> = {
@@ -49,4 +50,34 @@ export function errorWords(error: RuntimeError, newer = false): string {
   if (error.code === 'stage')
     return error.stageCode === undefined ? STAGE_WORDS.bad_argument : STAGE_WORDS[error.stageCode];
   return ERROR_WORDS[error.code];
+}
+
+const NO_ITEM = {
+  gave0: 'this block gave 0',
+  gaveNoWords: 'this block gave no words',
+  gaveFalse: 'this block gave false',
+  nothing: 'nothing changed',
+  stopped: 'the film stopped',
+} as const satisfies Record<NoItem['did'], string>;
+
+/** Why a block couldn't use a list item, and what it did instead (spec 22, section 2.2). */
+export function noItemWords({ place, length, did }: NoItem, list: string | null): string {
+  const then = NO_ITEM[did];
+  if (length === 0)
+    return `${list ?? 'This list'} is empty, so it has no item ${place}. ${then[0]!.toUpperCase()}${then.slice(1)}.`;
+  const items = length === 1 ? 'Its only item is item 0.' : `Its items go from 0 to ${length - 1}.`;
+  return `There’s no item ${place} in ${list ?? 'this list'}, so ${then}. ${items}`;
+}
+
+/** The variable that holds the list whose item `node` reads or sets, or `null` if none does. */
+export function listNameAt(program: Program, node: NodeId): string | null {
+  const index = indexProgram(program);
+  const found = index.get(node)?.node;
+  const item = found?.kind === 'assign' ? found.target : found;
+  if (item?.kind !== 'arrayItem') return null;
+  const { array } = item;
+  const held =
+    array.kind === 'variableRef' ? array.variable : array.kind === 'fieldRef' ? array.field : null;
+  const variable = held && index.get(held)?.node;
+  return variable && 'name' in variable && typeof variable.name === 'string' ? variable.name : null;
 }

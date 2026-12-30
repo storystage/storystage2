@@ -78,6 +78,8 @@ export type PanelEntry =
       readonly step?: number;
       readonly nodes: readonly NodeId[];
     }
+  /** The app's own line: this mode stopped a plan or a change (section 1.6). */
+  | { readonly kind: 'notHere'; readonly mode: PrompterMode; readonly canBuild: boolean }
   | { readonly kind: 'fresh' };
 
 /** The plan on show: as the Prompter made it, and as the learner has edited it. */
@@ -275,11 +277,18 @@ export class PrompterPanel<S extends string = string> {
    * Takes away the reply being written, before it is marked done, so a screen reader never reads
    * it: its explain is the answer (spec 04, section 1.6). True if there was one.
    */
-  #dropReply(): boolean {
+  #dropReply(text: string): boolean {
     const entries = this.#state.entries;
     const last = entries.at(-1);
     if (last?.kind !== 'reply' || last.done) return false;
-    this.#set({ entries: entries.slice(0, -1) });
+    // The same reply can start with an earlier message's text ("I will look."), which stays.
+    const before = last.text.endsWith(text) ? last.text.slice(0, -text.length).trimEnd() : '';
+    this.#set({
+      entries: [
+        ...entries.slice(0, -1),
+        ...(before ? [{ ...last, text: before, done: true }] : []),
+      ],
+    });
     return true;
   }
 
@@ -413,6 +422,11 @@ export class PrompterPanel<S extends string = string> {
   stepNames(step = Infinity): readonly StepName[] {
     const plan = this.#state.plan;
     return plan ? this.#setup.runner.stepNames(plan.steps.slice(0, step), plan.frame) : [];
+  }
+
+  /** Whether the film is interactive, so a plan can ask the viewer and show them a score. */
+  hasViewer(): boolean {
+    return this.#setup.runner.hasViewer();
   }
 
   stop(): void {
@@ -751,8 +765,18 @@ export class PrompterPanel<S extends string = string> {
         this.#reply(event.text);
         return;
       }
-      if (event.type === 'explain' && event.replacesText && this.#dropReply()) {
+      if (event.type === 'explain' && event.replacesText && this.#dropReply(event.replacesText)) {
         this.#add({ kind: 'explain', text: event.text });
+        return;
+      }
+      if (event.type === 'notHere') {
+        if (event.replacesText) this.#dropReply(event.replacesText);
+        this.#endReply();
+        // Once in a request, however many tries it stopped.
+        const { mode, canBuild } = event;
+        const since = this.#state.entries.slice(this.#state.entries.lastIndexOf(asked) + 1);
+        if (!since.some((e) => e.kind === 'notHere'))
+          this.#add({ kind: 'notHere', mode, canBuild });
         return;
       }
       this.#endReply();

@@ -944,6 +944,128 @@ describe('events', () => {
     expect(translate).toMatchObject({ kind: 'translate', object: 'cat' });
   });
 
+  describe('the joystick and its buttons (spec 22, section 5.2)', () => {
+    const steer = (across: number, forwards: number): ToRuntime => ({
+      type: 'event',
+      event: { kind: 'steer', across, forwards, at: 0 },
+    });
+    const press = (button: 1 | 2, kind: 'button' | 'buttonRelease' = 'button'): ToRuntime => ({
+      type: 'event',
+      event: { kind, button, at: 0 },
+    });
+    const enumOf = (type: string, value: string): Expression => ({
+      ...{ id: id(), kind: 'enum' },
+      type,
+      value,
+    });
+    const steering = (object: Expression, details: Args = {}) =>
+      listener('steerWithJoystick', [], { args: { object }, details });
+    const when = (button: 1 | 2, words: string, details: Args = {}) =>
+      listener('buttonPress', [say(of(CAT), text(words), 0.1)], {
+        args: { button: enumOf('JoystickButton', `button${button}`) },
+        details: { multipleEventPolicy: enumOf('MultipleEventPolicy', 'enqueue'), ...details },
+      });
+    /** What the stage is sent as each of `pushes` comes, half a second apart. */
+    const steered = async (
+      listeners: readonly ListenerDecl[],
+      pushes: readonly (readonly [number, number])[],
+    ) => {
+      const w = await started(program([], listeners));
+      await w.send({ type: 'advance', until: 0 });
+      for (const [i, [across, forwards]] of pushes.entries()) {
+        await w.send(steer(across, forwards));
+        await w.send({ type: 'advance', until: micros((i + 1) / 2) });
+      }
+      return {
+        commands: of_(w.heard, 'commands').flatMap((m) => m.commands),
+        error: of_(w.heard, 'error')[0]?.error.code,
+      };
+    };
+
+    it('sends one command for each change, and holds until the next', async () => {
+      const { commands } = await steered(
+        [steering(of(CAT))],
+        [
+          [0, 0],
+          [0.5, 1],
+          [0.5, 1],
+          [0, 0],
+          [0, 0],
+        ],
+      );
+      const steers = { kind: 'steer', object: 'cat', duration: 0 };
+      expect(commands).toMatchObject([
+        { ...steers, start: micros(0.5), across: 0.5, forwards: 1 },
+        { ...steers, start: micros(1.5), across: 0, forwards: 0 },
+      ]);
+      // With no speed set, the stage uses its own.
+      expect(commands.some((c) => 'speed' in c)).toBe(false);
+    });
+
+    it('steers two things at once, and one thing by the later of two events', async () => {
+      const { commands } = await steered(
+        [
+          steering(of(CAT), { speed: num(1) }),
+          steering(of(DOG)),
+          steering(of(CAT), { speed: num(3) }),
+        ],
+        [[0, 1]],
+      );
+      expect(commands).toHaveLength(2);
+      expect(commands).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ object: 'cat', speed: 3 }),
+          expect.objectContaining({ object: 'dog', forwards: 1 }),
+        ]),
+      );
+    });
+
+    it('starts a scene with a push that came before its first moment', async () => {
+      const w = await started(program([], [steering(of(CAT))]));
+      await w.send(steer(0, 1));
+      await w.send({ type: 'advance', until: micros(1) });
+      expect(of_(w.heard, 'commands').flatMap((m) => m.commands)).toMatchObject([
+        { kind: 'steer', object: 'cat', across: 0, forwards: 1, start: 0 },
+      ]);
+    });
+
+    it('refuses a speed of nothing as the scene starts, pushed or not', async () => {
+      for (const speed of [0, -1])
+        expect((await steered([steering(of(CAT), { speed: num(speed) })], [[0, 0]])).error).toBe(
+          'bad_value',
+        );
+    });
+
+    it('does nothing in a scene that no joystick steers', async () => {
+      expect(await steered([when(1, 'jump')], [[1, 1]])).toEqual({
+        commands: [],
+        error: undefined,
+      });
+    });
+
+    it('runs once for a press, however long it’s held, and only for its own button', async () => {
+      const held = [press(1), press(1), press(1), press(1, 'buttonRelease'), press(1)];
+      expect(await run([when(1, 'jump'), when(2, 'duck')], held)).toEqual([
+        '0:cat jump',
+        '0.1:cat jump',
+      ]);
+    });
+
+    it('runs again while it’s held, or as it’s let go, if the maker says so', async () => {
+      const policy = (value: string): Args => ({ heldKeyPolicy: enumOf('HeldKeyPolicy', value) });
+      const events = [press(2), press(2), press(2, 'buttonRelease')];
+      expect(await run([when(2, 'go', policy('fireMultiple'))], events)).toHaveLength(2);
+      expect(await run([when(2, 'go', policy('fireOnceOnRelease'))], events)).toHaveLength(1);
+    });
+
+    it('runs every event for the same button on one press', async () => {
+      expect(await run([when(1, 'jump'), when(1, 'cheer')], [press(1)])).toEqual([
+        '0:cat jump',
+        '0:cat cheer',
+      ]);
+    });
+  });
+
   it('fires a timer every so many seconds, with what it needs', async () => {
     const l = listener('timer', [say(of(CAT), text('tick'), 0.5)], { args: { seconds: num(1) } });
     expect(await run([l], [], 3)).toEqual(['1:cat tick', '2:cat tick', '3:cat tick']);
