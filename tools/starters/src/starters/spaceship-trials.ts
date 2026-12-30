@@ -409,8 +409,9 @@ export const spaceshipTrials: StarterSpec = {
       heading: 'Trial 3: the fuel',
       arcPart: 'climax',
       objects: [
-        crystal('purple', 1.2, 4.6, 1.8),
-        crystal('green', -1.5, 4.6, 1.1),
+        // 3 is left of 4, as their keys and the buttons under the picture are.
+        crystal('green', 1.2, 4.6, 1.1),
+        crystal('purple', -1.5, 4.6, 1.8),
         kofi(3.3, 5, 180),
         rocket(-19, 60),
       ],
@@ -442,8 +443,8 @@ export const spaceshipTrials: StarterSpec = {
           seconds: 4,
           sketches: [
             { object: 'kofi', x: 0.15, y: 0.58, scale: 1.1 },
-            { object: 'purple', x: 0.45, y: 0.6, scale: 1.2 },
-            { object: 'green', x: 0.75, y: 0.68, scale: 0.8 },
+            { object: 'green', x: 0.45, y: 0.68, scale: 0.8 },
+            { object: 'purple', x: 0.75, y: 0.6, scale: 1.2 },
           ],
         },
         {
@@ -453,8 +454,8 @@ export const spaceshipTrials: StarterSpec = {
           seconds: 10,
           sketches: [
             { object: 'kofi', x: 0.15, y: 0.58, scale: 1.1 },
-            { object: 'purple', x: 0.45, y: 0.6, scale: 1.2 },
-            { object: 'green', x: 0.75, y: 0.68, scale: 0.8 },
+            { object: 'green', x: 0.45, y: 0.68, scale: 0.8 },
+            { object: 'purple', x: 0.75, y: 0.6, scale: 1.2 },
           ],
         },
       ],
