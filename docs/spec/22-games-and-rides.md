@@ -121,6 +121,8 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 | Changing one that isn't there | "There’s no item 10 in squares, so nothing changed. Its items go from 1 to 9." |
 | The same, in a list of one | It ends with "Its only item is item 1." |
 | If the film has to stop | "There’s no item 10 in squares. Its items go from 1 to 9." |
+| An Alice world's list of objects, where the film stops | "There’s no item 10 in squares, so the film stopped. Its items go from 1 to 9." |
+| An Alice world's empty list | "squares is empty, so it has no item 10." Then what happened: "This block gave 0.", "Nothing changed." or "The film stopped." |
 
 **In the program (spec 01): one new kind of value, `listItem`,** with `list` and `place`. It counts from 1. Today's `arrayItem` counts from 0, and it stays for films that have it, and still counts from 0. Rules 4 to 6 cover both kinds. It's in no menu, and its words become "item 0 of squares, counting from 0" (D). The Alice import writes `listItem` from now on, adding 1 to the place. Alice shares lists, so if a world changes an item of a list that it has also copied or handed on, the import's report says that it will play differently (S4).
 
