@@ -11,7 +11,7 @@ concurrency:
 jobs:
   trial:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -26,24 +26,26 @@ jobs:
           path: .speech-cache
           key: speech-kokoro-${{ hashFiles('packages/speech/scripts/fetch-kokoro-assets.mjs') }}
       - run: pnpm -w run speech:fetch
-      - name: Build the app once, and bundle it four times
+      - run: node apps/desktop/scripts/fetch-models.mjs
+      - run: pnpm -w run backstage:fetch
+      - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - run: node apps/desktop/small-trial/kept.mjs
+      - name: Build the app, and bundle it as a full one and two small ones
         shell: bash
         working-directory: apps/desktop
         run: |
-          node small-trial/make.mjs
-          pnpm tauri build --debug --no-bundle --config msi-check/small.json -- --locked
-          for one in "1.0.1 a full" "1.0.2 a small" "1.0.3 b full" "1.0.4 b small"; do
-            set -- $one
-            template=''
-            if [ "$3" = small ]; then template='"template":"../small-trial/small.nsi",'; fi
-            echo '{"version":"'$1'","build":{"beforeBuildCommand":"","beforeBundleCommand":"","frontendDist":"../msi-check/page"},"bundle":{"resources":{"../small-trial/sets/'$2'/backstage/":"backstage/","../small-trial/sets/'$2'/speech/":"speech/","../small-trial/sets/'$2'/kept-files.txt":"kept-files.txt","resources/speech/ggml-tiny.en-q5_1.bin":null,"../../../.backstage/":null,"../../../.speech/":null},"windows":{"nsis":{'$template'"languages":["English"]}}}}' > small-trial/$1.json
-            start=$SECONDS
-            pnpm tauri bundle --debug --bundles nsis --config small-trial/$1.json
-            echo "RESULT $1 $3 took $((SECONDS - start)) s"
-            mkdir -p small-trial/made/$1 && mv src-tauri/target/debug/bundle/nsis/*-setup.exe small-trial/made/$1/
-            grep -n "thing 7\|kept-files\|gone.mp3" src-tauri/target/debug/nsis/x64/installer.nsi | head -20
-          done
+          kept='"resources":{"../small-trial/kept-files.txt":"kept-files.txt"}'
+          one() {
+            start=$SECONDS; echo "$2" > small-trial/$1.json; shift_=$1
+            if [ "$3" = build ]; then pnpm tauri build --bundles nsis --config small-trial/$1.json -- --locked; else pnpm tauri bundle --bundles nsis --config small-trial/$1.json; fi
+            echo "RESULT $1 took $((SECONDS - start)) s; the program after it: $(sha256sum src-tauri/target/release/storystage-desktop.exe | cut -c1-16)"
+            mkdir -p small-trial/made/$1; mv src-tauri/target/release/bundle/nsis/*-setup.exe small-trial/made/$1/
+          }
+          small='"windows":{"allowDowngrades":false,"nsis":{"template":"../small-trial/small.nsi"}}'
+          one full-1 '{"version":"1.0.1","bundle":{'"$kept"'}}' build
+          one small-1 '{"version":"1.0.1","bundle":{'"$kept,$small"'}}'
+          one small-2 '{"version":"1.0.2","bundle":{'"$kept,$small"'}}'
       - name: Install, update and remove
         shell: pwsh
         working-directory: apps/desktop/small-trial
-        run: ./check.ps1
+        run: ./real.ps1
