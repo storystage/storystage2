@@ -95,8 +95,15 @@ const host = { program: () => exampleProduction().program } as unknown as Editor
 function harness(
   production: Production,
   options: FakeStageOptions = {},
-  /** Whether the device can make its nth stage, and whether the App can save the film. */
-  { can = () => true, saves = true }: { can?: (nth: number) => boolean; saves?: boolean } = {},
+  /**
+   * Whether the device can make its nth stage, whether the set-up shows on it, and whether the App
+   * can save the film.
+   */
+  {
+    can = () => true,
+    shows = () => true,
+    saves = true,
+  }: { can?: (nth: number) => boolean; shows?: (nth: number) => boolean; saves?: boolean } = {},
 ) {
   const stages: LosingStage[] = [];
   let asked = 0;
@@ -105,6 +112,7 @@ function harness(
   const makeStage: StageMaker = async () => {
     if (!can(++asked)) throw new Error('no graphics');
     const stage = new LosingStage(options);
+    if (!shows(asked)) stage.load = () => Promise.reject(new Error('no set-up'));
     stages.push(stage);
     return stage.shown;
   };
@@ -206,6 +214,19 @@ describe('when the device’s graphics go', () => {
     expect(said(h.onAnnounce).filter((s) => /changed|stopped/.test(s))).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Rehearse' }));
     expect(await screen.findByRole('button', { name: 'Stop' })).toBeTruthy();
+  });
+
+  it('says once that the set-up can’t be shown, and no longer once it is', async () => {
+    const h = harness(exampleProduction(), {}, { shows: (nth) => nth !== 2 });
+    await ready(h);
+    act(() => h.stages[0]!.lose());
+    await userEvent.click(again());
+    await screen.findByText(/^The picture still can’t be shown\./);
+    const under = () => screen.queryByText(/^The scene’s set-up couldn’t be shown\./);
+    expect(under()).toBeNull();
+    await userEvent.click(again());
+    await screen.findByText('The picture is back.');
+    expect(under()).toBeNull();
   });
 
   it('leaves the focus where the learner was typing', async () => {

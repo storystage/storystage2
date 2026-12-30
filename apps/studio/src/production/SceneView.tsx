@@ -304,6 +304,7 @@ export default function SceneView(props: SceneViewProps) {
         setShown((n) => n + 1);
         setShownScene(scene);
         setLost(stage.missing());
+        setProblem(null);
         picture.shown();
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
@@ -763,7 +764,8 @@ export default function SceneView(props: SceneViewProps) {
       {trouble?.kind === 'never' && (
         <NeutralNote>{words.t('production.sceneView.noStage')}</NeutralNote>
       )}
-      {problem && <NeutralNote>{problem}</NeutralNote>}
+      {/* While the picture is lost, the note over it says so. */}
+      {problem && !trouble && <NeutralNote>{problem}</NeutralNote>}
       {props.silentLines && <NeutralNote>{props.silentLines}</NeutralNote>}
       {hint && <NeutralNote>{hint}</NeutralNote>}
       {state.error && (
