@@ -30,7 +30,7 @@ import {
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
-import type { Catalogue, Section } from '@storystage/backstage';
+import { shelfSoundKind, type Catalogue, type Section } from '@storystage/backstage';
 import {
   LIGHT_UP,
   SPOT_TILT,
@@ -95,6 +95,7 @@ import {
   stepKeys,
   targetOf,
   LINEAR_FILM,
+  notOffered,
   unbuilt,
   unplanned,
   WORDED,
@@ -115,7 +116,7 @@ import {
   variablesIn,
   type VariableType,
 } from './names.ts';
-import { addSceneVariable } from '@storystage/story-api/editing';
+import { addSceneVariable, soundUses } from '@storystage/story-api/editing';
 import { answerType, given, isCompareOp, noCapitals, setForm } from './variables.ts';
 import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
@@ -508,12 +509,14 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
 
   /** Who and what a question after `before` can be about (section 6.13). */
   questionActors(before: readonly PlanStep[], frame: string | null): string[] {
-    return questionActors(stageAfter(before, this.#world(frame)));
+    const world = this.#world(frame);
+    return questionActors(stageAfter(before, world), world.interactive);
   }
 
   /** What a question after `before` can ask of `actor` (section 6.13). */
   stepQuestions(actor: string, before: readonly PlanStep[], frame: string | null): StepQuestion[] {
-    return stepQuestions(actor, stageAfter(before, this.#world(frame)));
+    const world = this.#world(frame);
+    return stepQuestions(actor, stageAfter(before, world), world.interactive);
   }
 
   /** The names in braces a step after `before` can use (section 6.13). */
@@ -742,6 +745,9 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         learners: this.#learners(theirs),
       },
       interactive: isInteractive(production),
+      hasSound: (sound) =>
+        (production.manifest.sounds ?? []).some((s) => s.id === sound) ||
+        (shelfSoundKind(sound) !== null && soundUses(program, sound).length > 0),
     };
   }
 
@@ -1493,11 +1499,10 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'random':
         next = {
           id: mint(),
-          kind: 'functionCall',
-          target: { id: mint(), kind: 'this' },
-          callee: { kind: 'story', name: 'getRandomWholeNumber' },
-          args: { a: value('lowest', 'WholeNumber'), b: value('highest', 'WholeNumber') },
-          details: {},
+          kind: 'randomNumber',
+          gives: 'WholeNumber',
+          from: value('lowest', 'WholeNumber'),
+          to: value('highest', 'WholeNumber'),
         };
         break;
       default:
@@ -1620,8 +1625,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const answer = entry?.kind === 'function' ? answerType(entry.returns) : null;
     if (!entry || answer === null)
       return fail('unknown_method', `A ${target.class} has no ${fn} question a condition can ask.`);
-    const notYet = unbuilt(entry);
-    if (notYet) return fail('unknown_method', notYet);
+    const cant = notOffered(entry, isInteractive(this.#setup.session.production()));
+    if (cant) return fail(cant === LINEAR_FILM ? 'not_allowed_here' : 'unknown_method', cant);
     const args = this.#values(
       pairs(c.arguments),
       new Map(entry.params.map((p) => [p.name, p.type] as const)),

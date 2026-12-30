@@ -33,7 +33,8 @@ const MOST = 200;
 
 const isEditable = (el: Element | null) =>
   el !== null &&
-  (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable === true);
+  (el.matches('input:not([type="checkbox"], [type="radio"]), textarea, select') ||
+    (el as HTMLElement).isContentEditable === true);
 
 /**
  * A number as people type one: digits, one sign and one decimal mark, or `null`. A comma is the

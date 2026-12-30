@@ -9,5 +9,6 @@ export * from './interactive.ts';
 export * from './markers.ts';
 export { BODY_MOVES, moveClip, type BodyMove } from './moves.ts';
 export * from './open-spec.ts';
+export * from './shown.ts';
 export * from './types.ts';
 export { default as STORY_WORDS } from '../strings/en-GB.json' with { type: 'json' };

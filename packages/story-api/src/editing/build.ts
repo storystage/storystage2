@@ -14,6 +14,7 @@ import type {
 import { findEntry } from '../catalog/catalog.ts';
 import { storyType, type ProgramTypes } from '../catalog/program-types.ts';
 import { typesOf } from './cache.ts';
+import { variableValue } from './cascade.ts';
 
 const none = (mint: () => NodeId): Expression => ({ id: mint(), kind: 'none' });
 
@@ -98,16 +99,18 @@ export function newLocal(name: string, type: TypeRef, mint: () => NodeId): State
 
 /**
  * The control bar's **assign** tile, once the learner has chosen which variable it sets: the
- * cascade then asks for its new value, of that variable's type. `field`: a scene variable
- * (`NameInScope.field`; 7.18), set as `this`'s field.
+ * cascade then asks for its new value, of that variable's type. `held` says whose it is, as
+ * `NameInScope` does: a scene's (7.18) or the film's (27.1), and otherwise the method's.
  */
-export function newAssign(variable: NodeId, mint: () => NodeId, field = false): Statement {
+export function newAssign(
+  variable: NodeId,
+  mint: () => NodeId,
+  held: { readonly field?: true; readonly film?: true } = {},
+): Statement {
   return {
     id: mint(),
     kind: 'assign',
-    target: field
-      ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: variable }
-      : { id: mint(), kind: 'variableRef', variable },
+    target: variableValue({ ...held, id: variable }, mint),
     value: none(mint),
   };
 }
