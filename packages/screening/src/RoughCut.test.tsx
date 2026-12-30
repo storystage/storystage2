@@ -1,4 +1,4 @@
-import { nodeId } from '@storystage/ast';
+import { nodeId, type ListenerDecl } from '@storystage/ast';
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction, sceneId, withFilmKind, type SceneStep } from '@storystage/production';
 import { micros, type Micros } from '@storystage/story-api';
@@ -165,6 +165,36 @@ describe('RoughCut', () => {
     for (const [events, key, note] of [
       [['clickOnObject'], null, `${both}.`],
       [['numberKeyPress'], null, 'Press a key.'],
+      [['steerWithJoystick'], null, 'Use the controls under the picture.'],
+      [
+        ['steerWithJoystick', 'keyPress'],
+        'g',
+        'Use the controls under the picture, or press a key.',
+      ],
+      [['buttonPress', 'clickOnObject'], null, `${both}, or use the controls under it.`],
+      [
+        ['buttonPress', 'clickOnObject', 'numberKeyPress'],
+        null,
+        `${both}, use the controls under it, or press a key.`,
+      ],
+      // Move things and the keys' buttons are controls too, so they aren't named beside a joystick.
+      [['steerWithJoystick', 'letViewerMove'], null, `${drag}, or use the controls under it.`],
+      [
+        ['buttonPress', 'letViewerMove', 'clickOnObject', 'keyPress'],
+        'g',
+        `${all}, or use the controls under it.`,
+      ],
+      // Any key at all has no button, so the keyboard is named (D).
+      [
+        ['steerWithJoystick', 'letViewerMove', 'keyPress'],
+        null,
+        `${drag}, use the controls under it, or press a key.`,
+      ],
+      [
+        ['steerWithJoystick', 'letViewerMove', 'clickOnScreen', 'keyPress'],
+        null,
+        `${all}, use the controls under it, or press a key.`,
+      ],
       [['keyPress'], 'g', 'Press a key.'],
       [['clickOnScreen', 'keyPress'], null, `${both}, or press a key.`],
       [['keyPress'], 'space', 'Click the picture first, then press a key.'],
@@ -192,35 +222,26 @@ describe('RoughCut', () => {
       cleanup();
       const p = exampleProduction();
       const second = p.scenes.find((s) => s.id === 's2')!.method;
-      const listeners = events.map((event, i) => ({
+      const listeners = events.map((event, i): ListenerDecl => ({
         id: nodeId(`waiting${i}`),
         kind: 'listener' as const,
         event,
         args: {},
-        details: {},
-        params: [],
-        // "if key is Space, …", as a key block's code asks which key it was.
-        body:
+        details:
           key !== null && event === 'keyPress'
-            ? [
-                {
-                  id: nodeId(`waitif${i}`),
-                  kind: 'if' as const,
-                  branches: [
-                    {
-                      condition: {
-                        id: nodeId(`waitkey${i}`),
-                        kind: 'enum' as const,
-                        type: 'Key',
-                        value: key,
-                      },
-                      body: [],
-                    },
+            ? {
+                keys: {
+                  id: nodeId(`waitkeys${i}`),
+                  kind: 'arrayOf' as const,
+                  of: { kind: 'story' as const, name: 'Key' },
+                  items: [
+                    { id: nodeId(`waitkey${i}`), kind: 'enum' as const, type: 'Key', value: key },
                   ],
-                  otherwise: null,
-                } as never,
-              ]
-            : [],
+                },
+              }
+            : {},
+        params: [],
+        body: [],
       }));
       const types = p.program.types.map((t) =>
         t.methods.some((m) => m.id === second) ? { ...t, listeners } : t,

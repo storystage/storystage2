@@ -503,6 +503,18 @@ export type StageEvent =
   | { readonly kind: 'key'; readonly key: string; readonly at: Micros }
   /** A key let go, for `heldKeyPolicy`. */
   | { readonly kind: 'keyRelease'; readonly key: string; readonly at: Micros }
+  /**
+   * Where the scene's joystick is now, sent as it changes (spec 22, section 5.2): `across` from -1,
+   * left, to 1, right, and `forwards` from -1, backwards, to 1. It stays there until the next one.
+   */
+  | {
+      readonly kind: 'steer';
+      readonly across: number;
+      readonly forwards: number;
+      readonly at: Micros;
+    }
+  /** One of the joystick's two buttons, pressed and again while it's held, or let go. */
+  | { readonly kind: 'button' | 'buttonRelease'; readonly button: 1 | 2; readonly at: Micros }
   | {
       readonly kind: 'collisionStart' | 'collisionEnd';
       readonly a: ObjectId;

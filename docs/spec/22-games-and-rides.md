@@ -76,6 +76,91 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **One line each,** up to 40% of the picture's width. Long words before the value are cut short, but a number or a yes or no never is. A value in words shows its first 20 characters, then "…".
 - **Two decimal places at most,** and none for a whole number.
 
+### 2.2 A list that a scene remembers (27.9, S6)
+
+**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 leads. S1 has agreed it, S2, S4, S5 and S7 have agreed their parts, and D has written the words. **The owner chose on 30 Dec that items count from 0** (rule 2).
+
+A learner makes a scene variable that holds a list, such as the nine squares of noughts and crosses. They change one item, read one, count them, and go through them in a loop, in Blocks and in Tiles.
+
+**What works today.** The program holds a list, and the runtime plays one. But no menu offers "item … of" a list or "how many in" one, and no screen makes a variable that holds one. None of the seven starters or the class films has a list. Of the 54 Alice worlds S6 has, one still reads an item of a list once it's imported, in six places, and none changes one.
+
+**The rules:**
+
+1. **It holds numbers, whole numbers, text, or true or false,** all of one kind, from 1 to 100 of them. Draughts needs 32 or 64. The limit is for making one: a longer list in an imported world stays as it is.
+2. **Items count from 0, everywhere:** "item 0 of squares" is the first. It's the same number on the blocks, in the text view, in Python and in the saved film. Wherever a learner chooses an item's number, and where a list is made, the screen always says "A list counts from 0, so its first item is item 0." **Counting from 1 was the other way:** boards and Scratch do, but it needed a new kind of value, and the text view would have shown a different number from the block.
+3. **Its length stays the same as the film plays.** No block adds an item or takes one away. Setting the whole list to another list can change its length.
+4. **Each variable has its own list.** "Set A to B" copies B, so changing A afterwards leaves B alone, as it does with numbers. The same goes for a method's input: the method gets a copy, and a change to it goes no further. A loop goes through the list as it was when the loop began. Today they all share one list, so **an older film that changes an item through one variable will no longer change it in the other.** No migration can keep that, and nothing in StoryStage has ever offered to change an item. S4 agrees, and the notes on the format say it.
+5. **Two lists are equal** if they have the same items in the same order.
+6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or false, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Go to the block**, in the words below. The automatic check reports it too. This also covers a number below 0, and one that isn't whole. **An older film with this mistake stops there now, and will play on.** That's meant (S1).
+7. **It starts again with its scene,** each time the scene plays, as every scene variable does.
+8. **It isn't a scene variable to the rest of the code** (S7): `isSceneVariable` stays false for a list, and lists have functions of their own, such as `isSceneList`. So nothing that expects one value is handed a list, the Prompter's plans included.
+9. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
+
+**Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. **Reading an item that isn't there still stops the film** in a list of objects, or of anything else that rule 1 doesn't name, and in an empty list, as there's nothing to give instead. Setting one changes nothing, as in any list (S2).
+
+**Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many items?** and **Each item starts as**, so nine empty squares take two answers. Below, folded away until it's opened, under **Change single items**, is a row for each item, "Item 0", "Item 1" and so on, each of which can be changed. "Change what it starts as" opens the same dialog. The menu of scene variables says "squares: a list of 9 whole numbers". Under **How many items?** it always says "The list keeps this many items while the scene plays.", as children who know Scratch will look for a way to add one.
+
+- **A list of 100 doesn't put 100 stops** between "Each item starts as" and **Add**, because of the fold. If a row won't do, **Add** opens the fold, and the focus goes to the first wrong row, which says why. Add and Cancel stay in sight. S5 tries this first, with 100 rows in the largest text, by keyboard.
+- **Rows keep what was typed until Add,** so going from 9 to 12 by way of 1 loses nothing.
+- **"Each item starts as" changes only the rows that weren't changed by hand.** When a list is opened again, it shows the commonest value, or the first of those if there's a tie. The rows that differ count as changed by hand.
+- **"Change what it starts as" can change how many,** as one undo step. It can't change the kind, or make a list of one thing.
+- **An imported list of more than 100** can keep its length there, or have a smaller one.
+- **A list of objects, or one whose start is worked out,** is in the menu of variables too, with Rename and Remove but no "Change what it starts as".
+
+**Using one, the same in Blocks and Tiles (S6 for the shared menus and Tiles, S5 for Blocks):**
+
+| To | What the learner does | The block says |
+| --- | --- | --- |
+| Change one item | A block of its own, "set item … of … to …" (S5), in the palette when a list is in reach. It asks which list if there's more than one, then which item and what to. The set block's menu offers "an item of squares" beside "squares" as well, and both make the same thing | set item 4 of squares to 1 |
+| Read one | Any menu of values offers "an item of squares" where that kind of value goes, then asks which | item 4 of squares |
+| Count them | A menu of numbers offers "how many in squares" | how many in squares |
+| Go through them | The loop's menu offers every list in reach, and the loop's item becomes what the list holds | for each item in squares |
+| Pick one by chance | As now (7.3) | random item from squares |
+
+**The words (D, 30 Dec 2026):**
+
+| Where | Words |
+| --- | --- |
+| The other kinds, in the menu of variables | "a list of 9 numbers", "a list of 9 pieces of text", "a list of 9 true-or-false values"; for one item, "a list of 1 whole number" |
+| More than 100 items | "A list can have 100 items at most." |
+| Any other length that won't do | "Use a whole number from 1 to 100." |
+| Reading an item that isn't there | "There’s no item 9 in squares, so this block gave 0. Its items go from 0 to 8." In place of "gave 0", text has "gave no words", and true or false has "gave false" |
+| Changing one that isn't there | "There’s no item 9 in squares, so nothing changed. Its items go from 0 to 8." |
+| The same, in a list of one | It ends with "Its only item is item 0." |
+| A list with no name, such as one written in the block | "in this list", in place of "in squares" (S5) |
+| An Alice world's list of objects, where the film stops | "There’s no item 9 in squares, so the film stopped. Its items go from 0 to 8." |
+| An Alice world's empty list | "squares is empty, so it has no item 9." Then what happened: "Nothing changed." or "The film stopped." |
+
+**In the program (spec 01): nothing new is saved.** The blocks use today's `arrayItem` and `arrayLength`, and a scene variable can hold a list already.
+
+- **An item's place is a whole number,** in the menus and in the program's check.
+- **No version rises.** The notes on film format 1.21.0 and program 1.1.0, neither of which is out, say what changed in how films play: rules 4 to 6 (S4).
+- **The Alice import** stays as it is, as Alice counts from 0 too. Alice shares lists, though, so if a world changes an item of a list that it has also copied or handed on, the import's report says that it will play differently (S4).
+
+**What says "item 1" today, and must say "item 0":** the first space of a new list, on the screen and in what a screen reader hears. S6 looked for others on 30 Dec and found none, the Prompter's lines included.
+
+- `slotWords` in `packages/blocks/src/drops.ts` and the menus' names in `packages/tiles/src/editor.tsx`, with their tests, and spec 14, section 2.3.
+- The "add ▾" question in S5's #1577 (done there, with `slotWords`).
+- S7's sentences in the games part, which were written for counting from 1.
+
+**In the runtime (S2, who has agreed it):**
+
+- **A list is never altered.** Setting an item makes a new list with that item changed, and puts it in the variable. That gives rule 4 everywhere, what a function gives back and "each together" included, and nothing else is copied. S2 tried it on `arrayItem`: the interpreter's tests pass, and 100,000 changes to a list of 64 took about 0.1 seconds, much as now.
+- **Two blocks at once** can each set an item of one list, and neither is lost.
+- **Only an item of a variable or a field can be set.** No menu offers to set one in what a function gives. In an older film that has it, nothing changes.
+- **Equal lists** have the same length and the same items in order.
+- **A message to the page for an item that isn't there,** the first time for each block in a run, which stops nothing. It has the block's id, the place asked for, the list's length and what the block did. The page finds the list's name in the program. **Only Rehearse and the automatic check show it,** never the Screening room, the Player or an export (S5). It raises the runtime's protocol by one.
+- **The check leaves these notes out once a question has had its empty answer.** Nobody answers a question in the check, and a number answer is then 0. So "item (the answer − 1) of squares", for a viewer who counts from 1, would ask for item −1 in a film that has nothing wrong. Rehearse still shows them, as a real person answers there.
+- **A loop that looks for something can run past the end:** "while item n of squares is 0, add 1 to n" never ends once every item is 0. The film stops with "This loop never ends", and Rehearse shows the note as well, as that's the real reason.
+- **When a read does stop the film,** the note goes first and then the error, with "stopped" as what the block did, so Rehearse can say why.
+- **A place that isn't a number at all** still stops the film.
+
+**In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
+
+**The Prompter (S7)** reads a list in the film's text, as it does already, and plans none. A plan that needs one is refused in plain words: a plan can't use a list yet, and the learner can do that part with blocks. Its instructions say that a list counts from 0, for the learner too, and that a plan can't use a list yet. They come in S7's games part.
+
+**Tests:** every rule above; item 9 of a list of nine, which will be the commonest slip, as "how many in squares" is 9 (D); no "item 1" for a first item, in what's shown or heard; an older film with a list opens and saves the same, and plays the same but for rules 4 to 6; noughts and crosses built by keyboard alone in Blocks and in Tiles, making the same program; a scene played twice starts with the same list; two exports of it are the same.
+
 ## 3. Progress saved on the device (27.2, S8)
 
 | Saved | Not saved |
@@ -264,7 +349,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 | Event | Its buttons |
 | --- | --- |
 | "When a key is pressed", with keys named | Those keys |
-| "When a key is pressed", for any key | None: it names no key |
+| "When a key is pressed", for any key | The keys that its own code asks about, as in "if key = W". None, if it asks about none |
 | "When an arrow key is pressed" | The arrows it names, or all four |
 | "Move … with the arrow keys" | All four arrows |
 | "When a number key is pressed" | The numbers it names, or all ten |
@@ -275,25 +360,96 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
 
+**An event for any key** (S6, 28 Dec, from trying S5's buttons on real worlds): six of the 54 Alice worlds checked, starters included, use keys. Five of those have "when a key is pressed" with no keys listed, and ask "if key = W" inside. So the first version of the table gave three of them no buttons at all, and two of them no W, A, S and D. A key that the event hands on to a procedure of the learner's own isn't followed there, nor is one kept in a variable first.
+
 **What the worlds need:** four of the six keyboard worlds need no more than one set of directions and one other key. The other two, which are nearly the same world, use two sets of directions and one other key.
 
-**On the screen (S5, planned for the same smallest picture; nothing drawn or tried yet):**
+**On the screen (S5; drawings approved by the owner on 28 Dec 2026, and built in the studio):**
 - **Under the picture, not on it,** as spec 23's strip is. On it, fingers would hide the thing being steered.
 - **The arrows as a cross, and up to ten other keys** in two rows of five, 48 px each. Ten numbers go 1 to 5, then 6 to 0. If a scene has more than ten keys besides the arrows, the first ten that its events name get buttons, and the maker sees the line above.
-- **When they show:** at once where touch is the main way to point. Elsewhere, a "Show buttons" button beside Play shows them, and they stay on for that film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
+- **When they show:** at once where touch is the main way to point. Elsewhere, "Show buttons", in the row under the picture, shows them. That row is in full screen too, where Play isn't. What the viewer chooses lasts until StoryStage closes, so nobody who needs it chooses it again for each scene or film. The viewer can always turn them on or off, as a screen reader keeps some keys for itself.
 - **One strip at a time.** Opening "Move things" (spec 23) takes the keys' place, and "Done" brings them back.
+- **"Press again to stop"** keeps a key down after one press, until another press, or that key on a keyboard. It's only for a key that goes on doing something while it's held (`fireMultiple`, or "Move … with the arrow keys"). The others stay ordinary presses, so a jump never needs two.
+- **Held, a button repeats** after half a second and then about 30 times a second, as Windows has a keyboard do to begin with.
 - **A key is let go whenever the press can't go on:** a finger slides off, the film pauses, a question opens, or the window loses focus. Otherwise a character would walk for ever.
 - **A key's button can't be named** by the maker, such as "Jump" for the space key, in the first version. It would be a setting on the event. The joystick's two buttons can be:
 
 **Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
 - **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
 - **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
-- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." Neither editor shows a hint for a detail today, so S5 and S6 settle where it goes.
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "Say what it does in one or two short words, such as Jump or Pick up." (D) The hint is a note under the code while the button's event is open, where the notes about keys and questions are, so it's the same in both editors (S5).
 - **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
 - **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
 - **A screen reader hears the maker's words alone,** without "Button 1" before them.
 - **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
 - **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
+
+### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1, S2, S3 and S6 agree)
+
+**Two new events.** A scene has a joystick, or a button, because an event in it uses one. Nothing else turns them on.
+
+| Event | Takes | Details | Gives | Reads |
+| --- | --- | --- | --- | --- |
+| `steerWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | steer Fox with the joystick |
+| `buttonPress` | `button: JoystickButton`, which is `button1` or `button2`: a fixed choice, so it's known before the scene starts | `buttonWords` ("words on the button"), `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
+
+- **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. Left out, `speed` is a person's or animal's own walk, and 2 metres a second for anything else. It's worked out as the scene starts, as a timer's seconds are, so changing a variable later doesn't change it (S6).
+- **It goes on the level, and turns about the scene's own upright.** So a camera that looks down a little doesn't sink as it goes forwards or lean as it turns (S3).
+- **People and animals walk with their own steps,** and run when they're faster than their walk. They have no steps while they turn on the spot. A vehicle takes its riders with it, so the maker chooses the vehicle and not the rider. A note under the code says so to one who chooses the rider: "Ava rides on car. If you steer Ava, car stays where it is. To move both, steer car." It isn't a problem to put right, as somebody may be walking about on a ship's deck. "Move … with the arrow keys" has the same note, with "move" (D).
+- **Nothing stops it at a wall,** as nothing stops the arrow keys.
+- **`moveWithArrowKeys` stays as it is, a fixed step for each press.** People still slide with it.
+- **Both are the viewer's own events** (`VIEWER_EVENTS`): a linear film refuses them, and what may be saved (section 3) counts them as the viewer's doing.
+- **`heldKeyPolicy` starts as `fireOnceOnPress`** for a button, not `fireMultiple`, so holding Jump jumps once. A maker can change it.
+- **One joystick in a scene.** Two events may steer two things with it, and then both move. If both steer the same thing, the later one in the scene's order counts, with its speed (S2).
+- **No event for "the joystick moved".** It would run many times a second, which decision 0051 kept out for the same reason. A game that needs a direction has "when an arrow key is pressed".
+
+**One program, three ways to play it:**
+
+| | On the screen | On a keyboard | On a gamepad |
+| --- | --- | --- | --- |
+| Joystick | The joystick, or arrow buttons instead | The arrows, or W, A, S and D | The left stick, or the direction pad |
+| Button 1 | Its button | Space, or 1 | The lowest of the four buttons on the right (A, or a cross) |
+| Button 2 | Its button | Enter, or 2 | The one to its right (B, or a circle) |
+
+- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. The scene can still be played with a keyboard: Tab goes to "Use arrow buttons instead" and to the arrows, and Enter or Space holds one. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none. So "press any key to start" still leaves the joystick its keys, and both happen (S6).
+- **Space and Enter keep their own work** when the focus is on a control of StoryStage's. 1 and 2 still reach the film then, as numbers do now.
+- **A gamepad works with these events only,** in the first version. It doesn't press a film's keys.
+
+**What the viewer has under the picture** (drawings approved by the owner, 28 Dec 2026; words by D):
+- **The joystick on the left and its buttons on the right,** in the one strip of section 5.1, shown and hidden with it. A scene that also names keys has their buttons too.
+- **"Use arrow buttons instead"** changes the joystick for a cross of four, and "Press again to stop" then works for them: forwards and left can stay on together, to go round a corner. Pressing one again stops that one, and forwards and backwards take each other's place, as left and right do. So nobody has to drag or hold. The choice lasts as long as the others in 5.1.
+- **For a screen reader and a switch, the arrow buttons are the way in:** the joystick itself is a drag, so it's hidden from a screen reader, and "Use arrow buttons instead" is a button beside it.
+- **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
+- **A push goes on into the next scene** if that has a joystick too, from the screen, a keyboard or a gamepad (S2, 29 Dec 2026). So somebody who's walking from one scene to the next needn't push again. In a scene without one, it's let go. A button that's held stays down in the same way, so an event for letting it go runs only when it is.
+
+**A gamepad:**
+- **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
+- **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
+- **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere. If that's the only one there, the line under the picture says so: "This gamepad won't work here. Use the joystick on the screen instead.", or the buttons, or Show buttons if they're hidden (D). Settings says to try its cable or USB receiver. The same gamepad can be known by its cable and not over Bluetooth (S1, 29 Dec 2026).
+- **Where a page may not ask for gamepads,** as in another site's frame, there are none, and the film plays on.
+- **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
+- **Nothing about the gamepad is kept or sent,** its name included.
+
+**How it reaches the film:**
+- Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'button' | 'buttonRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
+- **`steer` is sent only when it changes,** in steps of a tenth, and at most 10 times a second, as each change adds to what the stage works out for every frame after it (S3). The last one, 0 and 0, is always sent, even when the film is paused, as a key's release is.
+- **The runtime sends the stage one command for each change** (S3's design; S2 agrees): `{ kind: 'steer', object, forwards, across, speed }`, with no length. It holds until that object's next one, and 0 and 0 stops it at once. The stage works out the curve exactly, so the same pushes at the same times always give the same film.
+- **An export, a check and a linear film have no viewer,** so nothing is steered and no button is pressed.
+
+**Who does what, once agreed:**
+
+| Who | What |
+| --- | --- |
+| S6 | Both events, the button's name and its limit in the Story API, the words, Tiles, and what the check says |
+| S2 | The two stage events, `Playback.event` and sending the stage each change |
+| S3 | The stage's `steer` command, and walking with it, after `goAlong` |
+| S5 | The joystick, its buttons, the gamepad and the keyboard in the studio, and Blocks |
+| S7 | The Prompter plans both events |
+| D | The words that are new here: how the two events read, and the line when no keys are free |
+
+**To settle:**
+1. S2: whether one command to the stage suits the runtime.
+2. S5: whether a gamepad works in the Windows app and in the iPad app, tried early on real ones. The website's security settings don't block one. In an iPad app, WebKit reports one only while the web view has the focus (its "first responder"; [WebKit bug 269292](https://bugs.webkit.org/show_bug.cgi?id=269292), fixed in 2024), so S8's app must see to that.
 
 ## 6. The tilt trial (27.5, S8)
 

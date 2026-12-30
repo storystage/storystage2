@@ -61,6 +61,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  filmHasKeys,
   playedProgram,
   sceneVaries,
   viewerActs,
@@ -84,6 +85,7 @@ import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
+import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
 import { inWindowsApp } from '../startHost.ts';
@@ -420,6 +422,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     playing: state.playing,
   });
 
+  const hasKeys = useMemo(() => filmHasKeys(production), [production]);
   // Moving things as the film plays (spec 23): a new strip for each run: the first Play, and any
   // from the start or after the end. A jump along the bar is still the same run.
   const moves = useMemo(
@@ -824,7 +827,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
               )}
             </>
           }
-          {...(moves || state.question
+          {...(moves || hasKeys || state.question
             ? {
                 below: (
                   <>
@@ -850,6 +853,20 @@ export function ScreeningTab(props: ScreeningTabProps) {
                         key={state.question.id}
                         {...state.question}
                         onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
+                      />
+                    )}
+                    {hasKeys && (
+                      <SceneKeyButtons
+                        host={canvasRef}
+                        production={production}
+                        // Before Play, the first scene's, so the page doesn't move as it starts.
+                        scene={
+                          state.showing?.scene ?? production.manifest.runningOrder[0]?.scene ?? null
+                        }
+                        playing={state.playing}
+                        away={state.question !== null}
+                        onControl={(act) => slot.get()?.control(act)}
+                        onPause={() => slot.get()?.pause()}
                       />
                     )}
                   </>
