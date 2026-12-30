@@ -97,7 +97,15 @@ describe('what an event gives, inside it', () => {
     expect(says(clicked, say('Ouch', { actor: '{model}' }))).toBeNull();
     expect(says(clicked, step({ actor: '{model}' }, forward))).toBeNull();
     expect(says(clicked, step({ actor: '{model}', action: 'walkTo', target: 'fox' }))).toBe(
+      'The one clicked could be any of the things in this event, so it may not be able to “walk to”. Name who does this step instead.',
+    );
+    // A click on anything, then on one thing (D, 28 Dec 2026).
+    const walks = step({ actor: '{model}', action: 'walkTo', target: 'fox' });
+    expect(says(when('clickOnObject'), walks)).toBe(
       'The one clicked could be anything in the scene, so it may not be able to “walk to”. Name who does this step instead.',
+    );
+    expect(says(when('clickOnObject', { actor: 'penguin' }), walks)).toBe(
+      'To have the one clicked “walk to”, name penguin instead.',
     );
   });
 

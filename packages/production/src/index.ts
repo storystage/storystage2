@@ -16,6 +16,7 @@ export * from './plan.ts';
 export { demoProduction, exampleProduction } from './example.ts';
 export * from './scenes.ts';
 export * from './objects.ts';
+export * from './another-model.ts';
 export * from './markers.ts';
 export { jointBlocksTheOtherWay } from './older-joints.ts';
 export * from './turned-round.ts';
