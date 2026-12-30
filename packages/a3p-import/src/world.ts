@@ -332,6 +332,39 @@ function isResourceSetter(member: AliceNode): boolean {
   });
 }
 
+/**
+ * Alice's shapes: how big each is before its world says, in metres, and whether Alice has it round
+ * its own middle, not standing on it (from the constructors in Alice's own `story-api-9.1.0.jar`).
+ */
+const SHAPES: Readonly<Record<string, { size: Vec3; round?: true }>> = {
+  Box: { size: { x: 1, y: 1, z: 1 } },
+  Sphere: { size: { x: 1, y: 1, z: 1 }, round: true },
+  Cylinder: { size: { x: 1, y: 1, z: 1 } },
+  Cone: { size: { x: 1, y: 1, z: 1 } },
+  Disc: { size: { x: 1, y: 0, z: 1 } },
+  Torus: { size: { x: 1, y: 0.25, z: 1 }, round: true },
+  Billboard: { size: { x: 1, y: 1, z: 0 } },
+};
+
+/** What sizes a shape in Alice: `setRadius`, `setLength` and the rest. */
+const SHAPE_SETTER = /^set(BaseRadius|InnerRadius|Length|OuterRadius|Radius)$/;
+
+/** How big Alice's shape is, from what its world set. */
+function shapeSize(shape: string, set: ReadonlyMap<string, number>): Vec3 {
+  const { x, y, z } = SHAPES[shape]!.size;
+  const radius = set.get('Radius') ?? set.get('BaseRadius') ?? set.get('OuterRadius');
+  const across = radius === undefined ? x : 2 * radius;
+  if (shape === 'Sphere') return { x: across, y: across, z: across };
+  // As thick as the gap between its two radii.
+  if (shape === 'Torus')
+    return {
+      x: across,
+      y: Math.max(0, across / 2 - (set.get('InnerRadius') ?? 0.25)),
+      z: across,
+    };
+  return { x: across, y: set.get('Length') ?? y, z: radius === undefined ? z : across };
+}
+
 interface ObjectState {
   vehicle: string | null;
   position: Vec3 | null;
@@ -339,6 +372,8 @@ interface ObjectState {
   size: Vec3 | null;
   /** How many times its model's own size it is, each way: Alice 3.4 and 3.5 write this for a size. */
   scale: Vec3 | null;
+  /** What a shape's radius, length and so on are set to, by name. */
+  radii: Map<string, number>;
   paint: string | null;
   opacity: number | null;
 }
@@ -360,7 +395,12 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const fields: WorldField[] = [];
   const objects = new Map<
     string,
-    { field: WorldField; model: SceneObjectSetup['model']; flat: number | null }
+    {
+      field: WorldField;
+      model: SceneObjectSetup['model'];
+      flat: number | null;
+      shape: string | null;
+    }
   >();
   const swaps: AliceSwap[] = [];
   /** How many of each line's people there are so far, as they take turns. */
@@ -446,6 +486,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       field,
       model: found ?? { standIn: label.charAt(0).toUpperCase() + label.slice(1) },
       flat: flatWidth(key, variant),
+      shape: !resource && aliceClass && aliceClass.slice(1) in SHAPES ? aliceClass.slice(1) : null,
     });
   }
 
@@ -461,6 +502,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         rotation: null,
         size: null,
         scale: null,
+        radii: new Map(),
         paint: null,
         opacity: null,
       };
@@ -574,10 +616,12 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         continue;
       }
     }
-    if (s && name === 'setRadius' && method.java.declaringClass === `${STORY}SSphere`) {
+    const radius = SHAPE_SETTER.exec(name)?.[1];
+    if (s && radius) {
       const r = numberOf(argument(0));
-      if (r !== null && r > 0) {
-        s.size = { x: 2 * r, y: 2 * r, z: 2 * r };
+      if (r !== null && r >= 0) {
+        s.radii.set(radius, r);
+        s.size = null;
         continue;
       }
     }
@@ -705,7 +749,14 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const at = inScene(state.get(name), scale);
     const turn = turned.get(name);
     const rotation = turn ? times(at.rotation, aboutY(-turn)) : at.rotation;
-    const shift = typeof model === 'string' ? options.modelShift?.(model) : null;
+    const shape = objects.get(name)?.shape;
+    // A ball's middle is where Alice has it, and a stand-in stands there.
+    const shift =
+      typeof model === 'string'
+        ? options.modelShift?.(model)
+        : shape && SHAPES[shape]!.round && model.size
+          ? { x: 0, y: model.size.y / 2, z: 0 }
+          : null;
     if (!shift) return { ...at, rotation };
     const back = { x: -shift.x * scale.x, y: -shift.y * scale.y, z: -shift.z * scale.z };
     return { ...at, rotation, position: plus(turnedBy(rotation, back), at.position) };
@@ -724,22 +775,22 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const joints = new Map<string, readonly string[]>();
   const objectSetups: SceneObjectSetup[] = [];
   const unsized = new Map<string, Vec3>();
-  for (const [name, { field, model: found, flat }] of objects) {
+  for (const [name, { field, model: found, flat, shape }] of objects) {
     const s = state.get(name);
+    const size =
+      s?.size ??
+      (shape && typeof found !== 'string' ? shapeSize(shape, s?.radii ?? new Map()) : null);
     let scale: Vec3 = IDENTITY.scale;
     let model = found;
     const has = typeof found === 'string' ? options.modelJoints?.(found) : null;
     if (has) joints.set(name, has);
     if (s?.scale) {
-      // A ball's radius is its size before Alice scales it. Anything else goes by its own model's
+      // A shape has its size before Alice scales it. Anything else goes by its own model's
       // size: Alice's, for Alice's models; ours, for one that takes a Sims 2 model's place; or the
       // usual stand-in's.
       const { x, y, z } = s.scale;
-      if (s.size && typeof model !== 'string')
-        model = {
-          ...model,
-          size: clampSize({ x: s.size.x * x, y: s.size.y * y, z: s.size.z * z }),
-        };
+      if (size && typeof model !== 'string')
+        model = { ...model, size: clampSize({ x: size.x * x, y: size.y * y, z: size.z * z }) };
       else if (typeof model !== 'string') scale = { x, y, z };
       else {
         // One scale, from the height, as for `setSize`.
@@ -752,25 +803,25 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
             why: 'It was scaled differently each way. Here it keeps its shape, and goes by its height.',
           });
       }
-    } else if (s?.size) {
+    } else if (size) {
       const height = typeof model === 'string' ? (options.modelHeight?.(model) ?? null) : null;
       const k =
         typeof model !== 'string'
           ? 0
           : flat
-            ? s.size.x / flat
+            ? size.x / flat
             : // One scale, from the height (S4: `defaultSize` is the height only).
               height && height > 0
-              ? s.size.y / height
+              ? size.y / height
               : 0;
       if (k > 0) {
         scale = { x: k, y: k, z: k };
       } else if (typeof model !== 'string') {
         // A stand-in carries Alice's size itself (`StandIn.size`, format 1.2.0), each side
         // clamped to what the format allows: Alice gives flat terrain a height of 0.
-        model = { ...model, size: clampSize(s.size) };
+        model = { ...model, size: clampSize(size) };
       } else {
-        unsized.set(name, s.size);
+        unsized.set(name, size);
       }
     }
     let vehicle =

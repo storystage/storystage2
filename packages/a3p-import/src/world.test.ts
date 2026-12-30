@@ -665,6 +665,31 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     });
   });
 
+  it('gives each of Alice’s shapes its true size, from its radius and length', () => {
+    const made = (cls: string, ...set: [string, number][]) => {
+      const shape = field('shape', javaType(cls), create(javaType(cls)));
+      const place = call(on(shape), cls, 'setPositionRelativeToVehicle', make('Position', 0, 2, 0));
+      const calls = set.map(([name, r]) =>
+        call(on(shape), cls, name, n('DoubleLiteral', { value: r })),
+      );
+      const { setup, asCode } = importSetUp(world([shape], [place, ...calls]));
+      expect(asCode).toEqual([]);
+      const { model, transform } = setup.objects[0]!;
+      const { size } = model as { size?: { x: number; y: number; z: number } };
+      return [size?.x, size?.y, size?.z, transform.position.y];
+    };
+    // As Alice makes them, where the world says nothing.
+    expect(made('SBox')).toEqual([1, 1, 1, 2]);
+    expect(made('SCylinder')).toEqual([1, 1, 1, 2]);
+    expect(made('SBillboard')).toEqual([1, 1, 0.01, 2]);
+    expect(made('SCylinder', ['setRadius', 3], ['setLength', 5])).toEqual([6, 5, 6, 2]);
+    expect(made('SCone', ['setBaseRadius', 2])).toEqual([4, 1, 4, 2]);
+    expect(made('SDisc', ['setOuterRadius', 4], ['setInnerRadius', 1])).toEqual([8, 0.01, 8, 2]);
+    // Alice has these two round their own middle, and a stand-in stands on the ground.
+    expect(made('SSphere', ['setRadius', 0.5])).toEqual([1, 1, 1, 1.5]);
+    expect(made('STorus', ['setInnerRadius', 1], ['setOuterRadius', 3])).toEqual([6, 2, 6, 1]);
+  });
+
   it('gives the backdrop a sky, lighting and fog Backstage has, and keeps others as code', () => {
     const scene = (name: string, value: AliceNode) =>
       call(n('ThisExpression'), 'SScene', name, value);
