@@ -1868,3 +1868,66 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     });
   });
 });
+
+describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
+  const broken = () => new TypeError('Cannot read the shot.');
+  /** A stage that breaks at a scene's own block, where a refusal would be a `StageError`. */
+  const stage = () => {
+    const s = new FakeStage();
+    const schedule = s.schedule.bind(s);
+    s.schedule = (commands) => {
+      if (commands.some((c) => c.kind === 'say')) throw broken();
+      schedule(commands);
+    };
+    return s;
+  };
+  /** The port, and what its listener threw: a page's own handler would log it. */
+  const heard = () => {
+    const port = runtime();
+    const thrown: unknown[] = [];
+    const listen: typeof port.listen = (l) =>
+      port.listen((m) => {
+        try {
+          l(m);
+        } catch (e) {
+          thrown.push(e);
+        }
+      });
+    return { port: { ...port, listen }, thrown };
+  };
+  const film = withSceneOne([say('hello')]);
+
+  it('stops play in plain words, and ends, instead of waiting for ever', async () => {
+    await settle();
+    const { port, thrown } = heard();
+    const playback = new Playback({
+      production: film,
+      stage: stage(),
+      port,
+      mode: 'rehearse',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    await playback.start();
+    for (let frame = 1; frame <= 30 && !playback.ended(); frame++)
+      await playback.frame(micros(frame / 30));
+    expect(events.filter((e) => e.kind === 'error')).toMatchObject([
+      {
+        scene: 's1',
+        error: { code: 'internal' },
+        words: expect.stringContaining('went wrong inside StoryStage'),
+      },
+    ]);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    // Passed on once, so the problem log has what really happened.
+    expect(thrown).toEqual([broken()]);
+  });
+
+  it('lets measuring finish, so the Screening room and Export film say why', async () => {
+    await settle();
+    const { port } = heard();
+    const timeline = await measure({ production: film, stage: stage(), port, seed: 1 });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+  });
+});

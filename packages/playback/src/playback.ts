@@ -300,7 +300,7 @@ export class Playback {
     });
     this.filmAtStart = filmValues(options.production.program, options.variables);
     this.stopListening.push(
-      options.port.listen((message) => this.handle(message)),
+      options.port.listen((message) => this.hear(message)),
       options.stage.onEvent((event) => this.event(event)),
     );
   }
@@ -652,6 +652,24 @@ export class Playback {
     const waiting = this.waiting;
     this.waiting = null;
     waiting?.done();
+  }
+
+  /**
+   * Handles `message`. What it throws reaches nobody who waits for this, as a port only delivers, so a
+   * fault in the stage that isn't a `StageError` ends play here, or the Screening room would get the
+   * film ready for ever (S4, 30 Dec). It's thrown on, for the page's problem log.
+   */
+  private hear(message: FromRuntime): void {
+    try {
+      this.handle(message);
+    } catch (e) {
+      if (!this.over)
+        this.fail({
+          type: 'error',
+          error: { code: 'internal', node: null, at: 0, detail: String(e) },
+        });
+      throw e;
+    }
   }
 
   private handle(message: FromRuntime): void {
