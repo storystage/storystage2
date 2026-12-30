@@ -11,6 +11,7 @@ import type {
   Expression,
   ListenerDecl,
   MethodDecl,
+  FieldDecl,
   ParameterDecl,
   Program,
   Statement,
@@ -138,7 +139,9 @@ class Writer {
   }
 
   private operand(e: Expression): void {
-    if (!OPERATORS.has(e.kind)) {
+    // Written as a function, it needs no brackets of its own.
+    const asFunction = e.kind === 'compare' && e.op === 'sameWord';
+    if (asFunction || !OPERATORS.has(e.kind)) {
       this.expression(e);
       return;
     }
@@ -182,6 +185,9 @@ class Writer {
           this.expression(e.target);
           this.write(`.${this.nameOf(e.field)}`);
           break;
+        case 'filmRef':
+          this.write(`Film.${this.nameOf(e.field)}`);
+          break;
         case 'variableRef':
           this.write(this.nameOf(e.variable));
           break;
@@ -191,6 +197,15 @@ class Writer {
         case 'arithmetic':
         case 'compare':
         case 'logic':
+          // Python has no such comparison, so it's a function there.
+          if (e.op === 'sameWord') {
+            this.write('same_word(');
+            this.expression(e.left);
+            this.write(', ');
+            this.expression(e.right);
+            this.write(')');
+            break;
+          }
           this.operand(e.left);
           this.write(` ${SYMBOLS[e.op]!} `);
           this.operand(e.right);
@@ -216,6 +231,19 @@ class Writer {
         case 'arrayLength':
           this.write('len(');
           this.expression(e.array);
+          this.write(')');
+          break;
+        case 'randomNumber':
+          // Python's own names. "randint" counts both ends, as this does.
+          this.write(e.gives === 'WholeNumber' ? 'random.randint(' : 'random.uniform(');
+          this.expression(e.from);
+          this.write(', ');
+          this.expression(e.to);
+          this.write(')');
+          break;
+        case 'randomItem':
+          this.write('random.choice(');
+          this.expression(e.list);
           this.write(')');
           break;
         default:
@@ -388,6 +416,27 @@ class Writer {
     });
   }
 
+  private field(field: FieldDecl): void {
+    this.lineSpan(field, () => {
+      this.startLine();
+      this.write(`${field.name}: ${this.type(field.type)}`);
+      if (field.initial) {
+        this.write(' = ');
+        this.expression(field.initial);
+      } else this.write('  # set in the scene');
+      this.endLine();
+    });
+  }
+
+  /** The film's own variables, as a class of their own: in Python, `Film.score` reads and sets one. */
+  film(variables: readonly FieldDecl[]): void {
+    this.write('class Film:');
+    this.endLine();
+    this.inMargin(INDENT, () => {
+      for (const variable of variables) this.field(variable);
+    });
+  }
+
   type_(t: TypeDecl): void {
     this.lineSpan(t, () => {
       this.startLine();
@@ -399,16 +448,7 @@ class Writer {
           this.write('pass');
           this.endLine();
         }
-        for (const field of t.fields)
-          this.lineSpan(field, () => {
-            this.startLine();
-            this.write(`${field.name}: ${this.type(field.type)}`);
-            if (field.initial) {
-              this.write(' = ');
-              this.expression(field.initial);
-            } else this.write('  # set in the scene');
-            this.endLine();
-          });
+        for (const field of t.fields) this.field(field);
         for (const method of t.methods) {
           this.gap();
           this.method(method);
@@ -430,8 +470,9 @@ class Writer {
 /** The program as text, with where each node is in it. */
 export function programText(program: Program): ProgramText {
   const out = new Writer(program);
+  if (program.variables) out.film(program.variables);
   program.types.forEach((type, i) => {
-    if (i > 0) out.write('\n');
+    if (i > 0 || program.variables) out.write('\n');
     out.type_(type);
   });
   return { text: out.text, spans: out.spans };

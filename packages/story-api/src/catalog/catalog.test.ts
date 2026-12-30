@@ -20,6 +20,7 @@ import { DETAILS, IGNORED_DETAILS } from './details.ts';
 import { CLASS_MAP, DROPPED, DROPPED_VALUES, JOINT_GETTERS } from './dropped.ts';
 import { ENTRIES, STAGE_NEEDS } from './entries.ts';
 import { EVENTS } from './events.ts';
+import { isViewerQuestion } from './interactive.ts';
 import { ADDED_ENUMS, BASIC_TYPES, ENUMS, REFERENCE_TYPES } from './types.ts';
 import type { EnumName, TypeName } from './types.ts';
 import words from '../strings/en-GB.json';
@@ -127,7 +128,8 @@ describe('entries match Alice', () => {
           if (!e.details.includes(d) && !IGNORED_DETAILS.includes(`${a}.${d}`))
             wrong.push(`${a}.${d}`);
         }
-        for (const d of e.details) if (!(d in details)) wrong.push(`extra ${a}.${d}`);
+        for (const d of e.details)
+          if (!(d in details) && !DETAILS[d]?.storystage) wrong.push(`extra ${a}.${d}`);
       }
     }
     expect(wrong).toEqual([]);
@@ -500,10 +502,11 @@ describe('catalogText', () => {
     expect(text).toContain('MoveDirection: left, right, up, down, forward, backward');
   });
 
-  it('leaves out the questions to the audience, which nothing runs yet (25 Dec 2026)', () => {
+  it('leaves out the questions to the viewer, which the Prompter can’t plan yet', () => {
     expect(text).not.toMatch(/FromUser/);
     // Everything else is there.
-    for (const e of ENTRIES.filter(isBuilt)) expect(text, e.name).toContain(` ${e.name}(`);
+    for (const e of ENTRIES.filter((e) => isBuilt(e) && !isViewerQuestion(e.name)))
+      expect(text, e.name).toContain(` ${e.name}(`);
   });
 
   it('lists each event’s settings, typed, with its own keys (27 Nov 2026)', () => {

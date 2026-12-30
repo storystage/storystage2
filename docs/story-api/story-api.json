@@ -263,6 +263,13 @@
       "fromAlice": [
         "SSlitherer"
       ]
+    },
+    {
+      "name": "Track",
+      "extends": null,
+      "abstract": false,
+      "words": "track",
+      "fromAlice": []
     }
   ],
   "types": {
@@ -1128,6 +1135,34 @@
       ]
     },
     {
+      "name": "TrackDirection",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "forwards",
+          "words": "forwards"
+        },
+        {
+          "name": "backwards",
+          "words": "backwards"
+        }
+      ]
+    },
+    {
+      "name": "JoystickButton",
+      "origin": "storystage",
+      "values": [
+        {
+          "name": "button1",
+          "words": "button 1"
+        },
+        {
+          "name": "button2",
+          "words": "button 2"
+        }
+      ]
+    },
+    {
       "name": "ParticleEffect",
       "origin": "storystage",
       "values": [
@@ -1385,6 +1420,77 @@
       "words": "how blurry the rest is"
     },
     {
+      "name": "volume",
+      "type": "Number",
+      "default": 1,
+      "range": "portion",
+      "words": "how loud"
+    },
+    {
+      "name": "fadeIn",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "fade in for"
+    },
+    {
+      "name": "fadeOut",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "fade out for"
+    },
+    {
+      "name": "playFrom",
+      "type": "Number",
+      "default": 0,
+      "range": "positiveOrZero",
+      "words": "play from"
+    },
+    {
+      "name": "playTo",
+      "type": "Number",
+      "default": null,
+      "defaultMeans": "the sound’s end",
+      "range": "positive",
+      "words": "play to"
+    },
+    {
+      "name": "speed",
+      "type": "Number",
+      "default": null,
+      "defaultMeans": "its own walk, or 2 metres a second for anything that has none",
+      "range": "positive",
+      "notWith": "duration",
+      "words": "how fast"
+    },
+    {
+      "name": "trackDirection",
+      "type": "TrackDirection",
+      "default": "forwards",
+      "words": "which way"
+    },
+    {
+      "name": "laps",
+      "type": "Number",
+      "default": 1,
+      "range": "positive",
+      "words": "how many times round"
+    },
+    {
+      "name": "faceAlong",
+      "type": "Boolean",
+      "default": true,
+      "words": "face along the track"
+    },
+    {
+      "name": "buttonWords",
+      "type": "Text",
+      "default": null,
+      "defaultMeans": "its number",
+      "words": "words on the button"
+    },
+    {
       "name": "setOfVisuals",
       "type": "Thing[]",
       "default": null,
@@ -1434,7 +1540,13 @@
           "words": "sound"
         }
       ],
-      "details": [],
+      "details": [
+        "volume",
+        "fadeIn",
+        "fadeOut",
+        "playFrom",
+        "playTo"
+      ],
       "words": "play {audioSource}",
       "origin": "alice",
       "fromAlice": [
@@ -1566,6 +1678,31 @@
       "fromAlice": [
         "SThing.getIntegerFromUser"
       ],
+      "crosswalk": {
+        "unreal": "A UI widget that waits for input"
+      }
+    },
+    {
+      "class": "Thing",
+      "name": "getChoiceFromUser",
+      "kind": "function",
+      "params": [
+        {
+          "name": "message",
+          "type": "Text",
+          "words": "question"
+        },
+        {
+          "name": "choices",
+          "type": "Text[]",
+          "words": "choices"
+        }
+      ],
+      "returns": "Text",
+      "details": [],
+      "words": "ask to choose: {message} from {choices}",
+      "origin": "storystage",
+      "fromAlice": [],
       "crosswalk": {
         "unreal": "A UI widget that waits for input"
       }
@@ -2248,6 +2385,36 @@
       ],
       "crosswalk": {
         "unreal": "Attach Actor To Actor"
+      }
+    },
+    {
+      "class": "MovableTurnable",
+      "name": "goAlong",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "track",
+          "type": "Track",
+          "words": "track"
+        }
+      ],
+      "details": [
+        "speed",
+        "duration",
+        "trackDirection",
+        "laps",
+        "faceAlong",
+        "animationStyle"
+      ],
+      "leftOut": {
+        "duration": "worked out from the speed",
+        "animationStyle": "the same speed from start to finish"
+      },
+      "words": "go along {track}",
+      "origin": "storystage",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Spline component, and Set Actor Transform at a distance along it"
       }
     },
     {
@@ -4401,6 +4568,49 @@
       ],
       "crosswalk": {
         "unreal": "Input actions with Add Movement Input"
+      }
+    },
+    {
+      "name": "steerWithJoystick",
+      "needs": [
+        {
+          "name": "object",
+          "type": "MovableTurnable",
+          "words": "what moves"
+        }
+      ],
+      "gives": [],
+      "details": [
+        "speed"
+      ],
+      "words": "steer {object} with the joystick",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Input actions with Add Movement Input"
+      }
+    },
+    {
+      "name": "buttonPress",
+      "needs": [
+        {
+          "name": "button",
+          "type": "JoystickButton",
+          "words": "which button"
+        }
+      ],
+      "gives": [],
+      "details": [
+        "buttonWords",
+        "heldKeyPolicy",
+        "multipleEventPolicy"
+      ],
+      "defaults": {
+        "heldKeyPolicy": "fireOnceOnPress"
+      },
+      "words": "when {button} is pressed",
+      "fromAlice": [],
+      "crosswalk": {
+        "unreal": "Input actions"
       }
     },
     {

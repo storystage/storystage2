@@ -26,6 +26,7 @@ A program is a tree of **nodes**. Every node has an `id` (section 3), a `kind`, 
 |---|---|---|
 | `schemaVersion` | string | Semantic version of this format (section 7) |
 | `types` | list of `type` | The whole program |
+| `variables` | list of `field` | The film's own variables (section 1.1). Left out when there are none, never empty |
 
 A production has one program. Each scene is one `type` extending `Scene`, whose script method `Scene.method` points at (`03-production-format.md`). A learner's own class, such as a `Cat` with a `hop` procedure, is a `type` extending a Story API class, and every scene can use it.
 
@@ -34,7 +35,7 @@ A production has one program. Each scene is one `type` extending `Scene`, whose 
 | Kind | Fields | Notes |
 |---|---|---|
 | `type` | `name`, `extends`, `fields`, `methods`, `listeners` | `extends` is a type reference |
-| `field` | `name`, `type`, `initial` | `initial` is an expression, or `null` for a scene object, whose start is in the scene's set-up (`SceneObjectSetup`) |
+| `field` | `name`, `type`, `initial` | `initial` is an expression, or `null` for a scene object, whose start is in the scene's set-up (`SceneObjectSetup`). A variable may have `shown`: the words the viewer sees beside its value as an interactive film plays (spec 22, section 2.1). Left out when it isn't shown |
 | `method` | `name`, `returns`, `params`, `body` | `returns` is a type reference (a function) or `null` (a procedure) |
 | `parameter` | `name`, `type`, `default` | Belongs to a method or a listener. `default` is an expression or `null` |
 | `listener` | `event`, `args`, `details`, `params`, `body` | `event` is an event kind from the Story API. `args` holds what the event needs (`seconds`, `setA`), `details` its optional settings (`multipleEventPolicy`, `setOfVisuals`). `params` are the values the event gives its handler (`02-story-api.md` section 6) |
@@ -53,7 +54,7 @@ A scene object is a `field` with `initial: null`. Its name is the `ObjectId` the
 | `eachTogether` | `item`, `items`, `body` | As `forEach`, all at once |
 | `if` | `condition`, `then`, `else` | Alice's `else if` chains import as nested `if`s |
 | `local` | `name`, `type`, `value`, `constant` | `value` is required (no empty slots). `constant: true` may be left out |
-| `assign` | `target`, `value` | `target` is a `variableRef` to a non-constant, a `fieldRef` or an `arrayItem` |
+| `assign` | `target`, `value` | `target` is a `variableRef` to a non-constant, a `fieldRef`, a `filmRef` or an `arrayItem` |
 | `comment` | `text` | |
 | `call` | `target`, `callee`, `args`, `details` | A procedure call |
 | `return` | `value` | An expression or `null`. Added to the workplan's list: functions need it (WP6.1) |
@@ -72,22 +73,37 @@ A scene object is a `field` with `initial: null`. Its name is the `ObjectId` the
 | `none` | | |
 | `this` | | The object the method belongs to |
 | `fieldRef` | `target`, `field` | `target` is an expression; `field` the field's id |
+| `filmRef` | `field` | One of the film's own variables, by its id. It has no target |
 | `variableRef` | `variable` | The id of a `local`, `parameter` or `loopItem` in scope |
 | `functionCall` | `target`, `callee`, `args`, `details` | |
 | `arithmetic` | `op`, `left`, `right` | `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `compare` | `op`, `left`, `right` | `equal`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual` |
+| `compare` | `op`, `left`, `right` | `equal`, `sameWord`, `notEqual`, `less`, `lessOrEqual`, `greater`, `greaterOrEqual`. `sameWord` is "=, ignoring capitals", and both its sides are words (`22-games-and-rides.md` section 7.2) |
 | `logic` | `op`, `left`, `right` | `and`, `or` |
 | `not` | `value` | |
 | `join` | `left`, `right` | Joins text |
 | `arrayOf` | `of`, `items` | `of` is a type reference, `items` a list of expressions |
 | `arrayItem` | `array`, `index` | |
 | `arrayLength` | `array` | |
+| `randomNumber` | `gives`, `from`, `to` | `gives` is `WholeNumber` (both ends counted) or `Number` (any number between them). Chance is on no object (`22-games-and-rides.md` section 7.3) |
+| `randomItem` | `list` | One thing from a list, of the list's type. The program check refuses a list written there with nothing in it |
 
 **Parts that aren't nodes** (no id; they can't be selected or edited on their own):
 
 - **Type reference:** `{kind: 'story', name}` for a Story API or basic type (`Number`, `WholeNumber`, `Text`, `Boolean`, `Biped`, `MoveDirection`; a variable holding 3D text is a `TextModel`); `{kind: 'user', type}` for a `type` in this program, by id; `{kind: 'array', of}` for a list.
 - **Callee:** `{kind: 'story', name}` (`move`) or `{kind: 'user', method}`, by id.
 - **Arguments:** `args` and `details` are objects from parameter name to expression. For a Story API callee the key is the parameter's name; for a user callee it's the parameter's id. `details` holds Alice's optional keyword arguments (`duration`, `animationStyle`, `asSeenBy`).
+
+### 1.1 The film's own variables
+
+From program 1.1.0 (workplan 27.1, [spec 22](22-games-and-rides.md) section 2). A scene variable is a `field` of its scene, and starts again with it. A film variable is a `field` the program itself holds, in `variables`. Any scene, and any class of the learner's, reads and sets it, and it lasts from one scene to the next (`18-runtime.md` section 3.1).
+
+- **What it holds:** a `Number`, `WholeNumber`, `Text` or `Boolean`. Not an object, which belongs to a scene, nor a list.
+- **What it begins with** is always there, and is one written value of its type: `number` or `wholeNumber` for a `Number`, and otherwise the literal of the same kind. A sum or a random value can't be one, so the start is known without running anything (`filmValues`).
+- **Using one** is a `filmRef`, not a `fieldRef`, so no code can take one for a scene's object. A `filmRef` to a scene's field, or a `fieldRef` to a film variable, is a `missing_reference`.
+- **Names** are unique among the film's variables. Whether one may match a scene's object or variable is the editors' to say.
+- **Edits** are a scene variable's: `declare` with no `parent`, `rename`, `setArgument` on `initial`, and `remove`. A `retype` whose start no longer fits is refused, so an editor changes both by removing one and declaring another.
+- **The mark** (section 4.7) goes on it as on a scene variable.
+- **In the text view** they're a class of their own, first: `class Film:`, and `Film.score` reads or sets one.
 
 ## 2. JSON schema
 
@@ -107,7 +123,7 @@ The schema is `PROGRAM_SCHEMA` in `packages/ast/src/schema.ts` (JSON Schema 2020
    - a call to a user method has an argument for every parameter with no default, none for a parameter the method doesn't have, and no details, which only the Story API has;
    - a `functionCall` to a user method calls a function, not a procedure;
    - a method's `parameter` may have a `default`; a listener's may not, since the event supplies it;
-   - a `field` with no starting value, which is a scene object, has no `ai` (section 4.7).
+   - a `field` with no starting value, which is a scene object, has no `ai` (section 4.7) and no `shown`.
 
 **Why not Ajv in the app.** Ajv compiles a schema by generating code, which a strict content security policy forbids, and `ast` has no dependencies. `validateSchema` is a small interpreter of the keywords `PROGRAM_SCHEMA` uses. The tests run Ajv over the same schema and generated programs, so the schema stays a real one and the two agree.
 
@@ -140,7 +156,8 @@ Edit operations are the only way to change a program. They are plain JSON, so th
 | `setEnabled` | `node`, `enabled` | Switches a statement off or on. Added to the workplan's six: it changes the saved program (`toggleEnabled`, WP7.6) | `setEnabled` |
 | `setComment` | `node`, `text` | Changes a comment's text. Added for the same reason | `setComment` |
 | `setAi` | `node`, `ai` | Marks a statement, `method`, `listener` or scene variable as made with AI (`made`), or changed since (`changed`), or takes the mark off (`null`). The sessions add these themselves after a change (section 4.7) | `setAi` |
-| `retype` | `node`, `type` | Gives a `field` another type: a character's objects becoming the learner's class for its model, so it can be taught moves (decision 0074, 21 Nov; S6, reviewed by S1 for S2). The type must be one the program has; whether every use still fits is the Story API's check, which every session runs after each edit | `retype` |
+| `setShown` | `node`, `words` | Shows a scene or film variable to the viewer with these words, or stops showing it (`null`). A rename leaves the words alone. Which types can be shown, and that the words aren't blank, are the Story API's check | `setShown` |
+| `retype` | `node`, `type` | Gives a `field` another type: a character's objects becoming the learner's class for its model, so it can be taught moves (decision 0074, 21 Nov; S6, reviewed by S1 for S2). Or a loop's `loopItem`, when the loop is given a list of another kind (27.9, 30 Dec 2026; S6). The type must be one the program has; whether every use still fits is the Story API's check, which every session runs after each edit | `retype` |
 
 `index` may equal the list's length, to add at the end. Moving declarations isn't offered: nothing depends on their order.
 
@@ -204,7 +221,7 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 
 ### 4.7 The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec): the field, `setAi`, `aiChanges`, `applyStep`, `markAll`, `withoutMarks`, version 1.1.0 and the check's hash.** So is S4's: `ProductionSession.apply`, and the test that scene and object steps never need a mark (`packages/production/src/session.test.ts`). The rest follows in the order `14-editors.md` section 3j gives, so until then no film has a mark. The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
+**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec): the field, `setAi`, `aiChanges`, `applyStep`, `markAll`, `withoutMarks`, version 1.1.0 and the check's hash.** So is S4's: `ProductionSession.apply`, and the test that scene and object steps never need a mark (`packages/production/src/session.test.ts`). The Prompter marks what it builds (S7, 29 Dec; `packages/prompter/src/ai-mark.test.ts`), and `14-editors.md` section 3j has the rest. The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
 
 **The field.** `ai`, optional, `'made'` or `'changed'`, beside `copiedFrom`. It says nothing else: not who, when, or which model.
 
@@ -213,7 +230,7 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 | A statement | Yes, each one | Its target, values, details and operators, at any depth; a note's words; the name and type of a variable or loop item it makes |
 | A `method` (procedures, functions and class moves alike) | Yes | Its name, its inputs, what it returns |
 | A `listener` | Yes | Its event's values and details, such as the key |
-| A `field` that is a scene variable (`initial` isn't `null`) | Yes | Its name, type and starting value |
+| A `field` that is a scene variable (`initial` isn't `null`) | Yes | Its name, type, starting value and the words shown |
 | A `field` that is a scene object, a `type`, a `parameter`, a loop item, a value | No: refused (below) | An input counts as its method's content, and a value as its statement's |
 | A scene's script method (`myFirstMethod`) | Never set | Every scene has one, whoever makes the film. What's in it is marked |
 
@@ -231,7 +248,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **How it's set.**
 
-1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. Today that's statements and listeners only. A step the learner changed or added is still built by the AI, so its blocks are marked. The note above a step's blocks is marked if the Prompter wrote its words. It isn't if all its words are in the learner's own request, or if StoryStage wrote them from a step the learner changed or added. The runner tells which by comparing the step's words with the plan as it was shown, and with the requests (S7).
+1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. Today that's statements, listeners and scene variables. A step the learner changed or added is still built by the AI, so its blocks are marked. The note above a step's blocks is marked if the Prompter wrote its words. It isn't if all its words are in the learner's own request, or if StoryStage wrote them from a step the learner changed or added. The runner tells which by comparing the step's words with the plan as it was shown, and with the requests (S7).
 2. **By a change.** A new operation, `setAi` (`node`, `ai`: `'made'`, `'changed'` or `null`; its inverse is `setAi`), and a pure function, `aiChanges(before, after, edits)`, which gives the `setAi` edits a step needs. It looks only at the marked nodes that own what the edits touched: a value's statement, an input's method (one just removed included), a loop item's loop. Both sessions (`EditSession`, `ProductionSession`) call it at the end of each `apply`, and add what it gives to that same step. `applyStep(program, edits, options)` does both, and gives the step's whole list of edits and inverses, marks included. **The marks come last** in the step, after the edits that were asked for, and are undone first. Subscribers hear of them all at once, with the finished program. A refused edit gets no marks. So undo puts the mark back byte for byte, redo sets it again without working it out afresh, and no editor has to remember to.
 
    Scene steps (`ProductionSession.step`) don't call it: they only add, copy and remove whole scenes and objects (S4 read each one). A test runs each of them over a fully marked film and expects `aiChanges` to give nothing, so a later one that changes a block fails it.
@@ -302,7 +319,7 @@ class Scene1(Scene):
 
 ## 7. Versions
 
-`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7). **The promise (WP2.6):**
+`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7), and the other things `packages/ast/CHANGELOG.md` lists for it. **The promise (WP2.6):**
 
 - **Semantic versions.** A patch changes no meaning; a minor adds something an older reader can skip; a major changes something it can't.
 - **Migrating keeps the original.** `openProgram` never changes what it's given. It returns the migrated program and the original, and WP8 keeps the original file beside the new one.

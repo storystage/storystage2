@@ -14,6 +14,7 @@ import {
   type Frame,
   type PlacedSketch,
   type Production,
+  sketchesInRows,
 } from '@storystage/production';
 import type { BackstageId, SceneObjectSetup, Transform } from '@storystage/story-api';
 import { classFor } from '@storystage/story-api/editing';
@@ -549,5 +550,31 @@ describe('the M4 gate: setting the stage from a five-sketch frame', () => {
     // The check passes everything it judges: who's on screen, sides, facing, order and shot.
     expect(flags(step.production)).toEqual([]);
     expect(step.edits.length).toBe(step.inverses.length);
+  });
+});
+
+describe('an imported Alice world (spec 19, section 8)', () => {
+  const rows = sketchesInRows(
+    ['kaykit/Biped/knight', 'kaykit/Biped/rogue', 'kaykit/Prop/chest'].map((id) => ({
+      id: id as BackstageId,
+      aspect: 0.5,
+    })),
+  );
+  const world = (sketches: PlacedSketch[], shot?: string): Production => {
+    const p = storyboarded(sketches, [], shot);
+    return { ...p, manifest: { ...p.manifest, origin: 'alice' } };
+  };
+
+  it('plans nothing from the sketches the import drew, and doesn’t move the camera', () => {
+    expect(storyboardPlan(storyboarded(rows), scene, backstage).length).toBeGreaterThan(0);
+    for (const shot of ['medium', 'wide', 'closeUp'])
+      expect(storyboardPlan(world(rows, shot), scene, backstage)).toEqual([]);
+  });
+
+  it('places only the one the learner has moved', () => {
+    const moved = rows.map((s, i) => (i === 1 ? { ...s, x: 0.2 } : s));
+    expect(storyboardPlan(world(moved), scene, backstage)).toMatchObject([
+      { kind: 'object', model: 'kaykit/Biped/rogue' },
+    ]);
   });
 });

@@ -48,18 +48,27 @@ export const addedObjectType = (
 /** A model in the film: its name and Story API class, and its class if made. */
 export interface Character {
   readonly model: CharacterModel;
-  /** Every object of the model, in every scene: the fields `classFor` makes of its class. */
+  /**
+   * Every object of the model, in every scene: the fields `classFor` makes of its class. It goes
+   * by the first that has one, so the object this is about comes first: with Choose another model,
+   * two of one model can be of two classes.
+   */
   readonly fields: readonly NodeId[];
   /** The learner's class for it, once the first move has made it. */
   readonly type: NodeId | null;
 }
 
-function character(p: Production, object: SceneObjectSetup, modelName: ModelName): Character {
+function character(
+  p: Production,
+  object: SceneObjectSetup,
+  modelName: ModelName,
+  first: NodeId,
+): Character {
   const model: CharacterModel = {
     name: nameOf(p, modelName, object.model),
     storyClass: object.class,
   };
-  const fields = modelFields(p, object.model);
+  const fields = [...new Set([first, ...modelFields(p, object.model)])];
   // The class its objects are already of, whatever the model is called now (S6's #624).
   return { model, fields, type: classOf(p.program, model, fields)?.id ?? null };
 }
@@ -75,7 +84,7 @@ export function characterOf(
   const object = p.scenes
     .find((s) => s.id === scene)
     ?.setup.objects.find((o) => o.id === decl?.name);
-  return object ? character(p, object, modelName) : null;
+  return object ? character(p, object, modelName, field) : null;
 }
 
 /**
@@ -88,7 +97,7 @@ export function characterOfClass(p: Production, type: TypeDecl, modelName: Model
     for (const o of s.setup.objects) {
       const f = fields.find((x) => x.name === o.id);
       if (f?.type.kind === 'user' && f.type.type === type.id)
-        return { ...character(p, o, modelName), type: type.id };
+        return { ...character(p, o, modelName, f.id), type: type.id };
     }
   }
   const storyClass = storyClassOf(p.program, type);

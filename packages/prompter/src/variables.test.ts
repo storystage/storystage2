@@ -226,13 +226,29 @@ describe('making a variable', () => {
   it.each([
     [make('penguin', 'WholeNumber', '0'), /^There’s already something called penguin/],
     [make('Penguin', 'WholeNumber', '0'), /^There’s already something called Penguin/],
-    [make('my score', 'WholeNumber', '0'), /^A variable can’t be called my score\./],
+    [
+      make('my score', 'WholeNumber', '0'),
+      'A variable can’t be called “my score”. Its name is one word that starts with a letter, with only letters, numbers and _.',
+    ],
     [make('score', 'Colour', 'red'), /^Say what the variable holds/],
-    [step({ kind: 'variable', actor: 'this', action: 'n' }, { type: 'Text' }), /starts at\.$/],
+    [
+      step({ kind: 'variable', actor: 'this', action: 'n' }, { type: 'Text' }),
+      'Say what the variable starts as.',
+    ],
     [make('score', 'WholeNumber', '1.5'), '1.5 isn’t a whole number.'],
     [make('score', 'Number', 'lots'), 'lots isn’t a number.'],
     [make('found', 'Boolean', 'maybe'), 'maybe isn’t true or false.'],
-    [make('score', 'WholeNumber', '{secret}'), /^A variable starts at a plain value/],
+    [
+      make('score', 'WholeNumber', '{secret}'),
+      'A variable has to start as a fixed value, such as 0 or “Yes”. To use another variable or a random number, set it in a later step.',
+    ],
+    [
+      step(
+        { kind: 'variable', actor: 'this', action: 'n' },
+        { type: 'WholeNumber', lowest: '1', highest: '9' },
+      ),
+      'A variable has to start as a fixed value, such as 0 or “Yes”. To use another variable or a random number, set it in a later step.',
+    ],
     [make('score', 'WholeNumber', '0', { actor: 'penguin' }), /belongs to the scene/],
     [make('score', 'WholeNumber', '0', { together: true }), /made once/],
     [make('score', 'WholeNumber', '0', { target: 'fox' }), /only a name and a value/],
@@ -276,17 +292,32 @@ describe('setting a variable', () => {
   });
 
   it.each([
-    [set('secret', {}), /^Say one thing to do/],
-    [set('secret', { to: '1', by: '1' }), /^Say one thing to do/],
-    [set('secret', { lowest: '1' }), /^Say one thing to do/],
+    [
+      set('secret', {}),
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+    ],
+    [
+      set('secret', { to: '1', by: '1' }),
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+    ],
+    [
+      set('secret', { lowest: '1' }),
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+    ],
     [set('secret', { times: '2' }), 'A set step has no times setting.'],
     [set('secret', { to: 'high' }), 'high isn’t a whole number.'],
     [set('secret', { to: '{gap}' }), 'gap holds a number, and this needs a whole number.'],
     [set('secret', { to: '{nobody}' }), /^There’s no variable called nobody yet/],
     [set('secret', { by: '0.5' }), '0.5 isn’t a whole number.'],
-    [set('reply', { by: '1' }), 'reply holds words, so it can’t be added to.'],
-    [set('found', { lowest: '1', highest: '2' }), /^found holds true or false, so it can’t be a/],
-    [set('secret', { lowest: '9', highest: '1' }), 'The highest has to be more than 9.'],
+    [set('reply', { by: '1' }), 'reply holds text, so you can’t add a number to it.'],
+    [
+      set('found', { lowest: '1', highest: '2' }),
+      'found holds true or false, so it can’t be set to a random number.',
+    ],
+    [
+      set('secret', { lowest: '9', highest: '1' }),
+      'The highest number has to be more than the lowest, which is 9.',
+    ],
   ] as [PlanStep, string | RegExp][])('refuses %j', (s, message) => {
     expect(says(secret, gap, reply, found, s)).toMatch(message);
   });
@@ -321,21 +352,43 @@ describe('a question that compares', () => {
 
   it.each([
     [iff('{nobody}', { is: 'true' }), /^There’s no variable called nobody yet/],
-    [iff('{secret}', {}), /^secret doesn’t answer yes or no\. Say how to compare it/],
-    [iff('{secret}', { is: 'true' }), /^secret doesn’t answer yes or no/],
+    [
+      iff('{secret}', {}),
+      'secret isn’t true or false, so say what to compare it with, such as “is equal to 5”.',
+    ],
+    [
+      iff('{secret}', { is: 'true' }),
+      'secret isn’t true or false, so say what to compare it with, such as “is equal to 5”.',
+    ],
     [iff('{secret}', { is: 'equal' }), 'Say what to compare secret with.'],
     [iff('{secret}', { is: 'equal', value: 'red' }), 'red isn’t a number.'],
-    [iff('{secret}', { is: 'equal', value: '{reply}' }), /^reply holds words, and this needs a nu/],
+    [iff('{secret}', { is: 'equal', value: '{reply}' }), /^reply holds text, and this needs a nu/],
     [
       iff('{secret}', { is: 'equal', value: '1', other: 'fox' }),
       'A question has no other setting.',
     ],
-    [iff('{secret}', { is: 'equal', value: '1' }, { target: 'fox' }), /needs no block/],
+    [
+      iff('{secret}', { is: 'equal', value: '1' }, { target: 'fox' }),
+      'This question is only about secret, so it doesn’t need a block or an object.',
+    ],
     [iff('{reply}', { is: 'less', value: 'Yes' }), /can’t be less or more/],
-    [iff('{reply}', { is: 'equal', value: '{secret}' }), /so they’re never equal\.$/],
-    [iff('{found}', { is: 'equal', value: 'true' }), /^found is true or false, so there’s nothing/],
-    [iff('{found}', { is: 'true', value: '1' }), /needs no value\.$/],
-    [near({ is: 'less' }), 'Say what to compare getDistanceTo with.'],
+    [
+      iff('{reply}', { is: 'equal', value: '{secret}' }),
+      'reply holds text and secret holds a whole number, so they can never be equal.',
+    ],
+    [
+      iff('{found}', { is: 'equal', value: 'true' }),
+      'found is already true or false, so there’s nothing to compare it with. Ask only if it’s true, or if it’s false.',
+    ],
+    [
+      iff('{found}', { is: 'true', value: '1' }),
+      'found is already true or false, so there’s nothing to compare it with. Ask only if it’s true, or if it’s false.',
+    ],
+    [near({ is: 'less' }), 'Say what to compare “distance to” with.'],
+    [
+      iff('{secret}', { is: 'sameWord', value: '3' }),
+      'secret is a number, so it has no capitals to ignore. Use “is equal to” instead.',
+    ],
   ] as [PlanStep, string | RegExp][])('refuses %j', (s, message) => {
     expect(asks(s)).toMatchObject({ step: 5 });
     expect(asks(s)!.message).toMatch(message);
@@ -367,7 +420,7 @@ describe('words with a variable in them (section 6.5)', () => {
   });
 
   it('holds a variable’s words to the same, wherever they come in', () => {
-    const theirs = /step 2: These words come from the script/;
+    const theirs = /step 2: These words must come from the script/;
     expect(proposed(gap, make('cheer', 'Text', 'Yes please'))).toBeNull();
     expect(proposed(gap, make('cheer', 'Text', 'Hooray'))).toMatch(theirs);
     expect(proposed(reply, set('reply', { to: 'Yes please' }))).toBeNull();
@@ -385,11 +438,11 @@ describe('words with a variable in them (section 6.5)', () => {
 
 describe('the words of the new steps', () => {
   it.each([
-    [[secret], 'Make a variable, secret, a whole number that starts at 0.'],
-    [[gap], 'Make a variable, gap, a number that starts at 1.5.'],
-    [[reply], 'Make a variable, reply, words, with none to start with.'],
-    [[make('cheer', 'Text', 'Yes')], 'Make a variable, cheer, words that start as “Yes”.'],
-    [[found], 'Make a variable, found, true or false, starting as false.'],
+    [[secret], 'Make a scene variable, secret: a whole number that starts as 0.'],
+    [[gap], 'Make a scene variable, gap: a number that starts as 1.5.'],
+    [[reply], 'Make a scene variable, reply: text that starts with no words.'],
+    [[make('cheer', 'Text', 'Yes')], 'Make a scene variable, cheer: text that starts as “Yes”.'],
+    [[found], 'Make a scene variable, found: true or false, starting as false.'],
     [
       [set('secret', { lowest: '1', highest: '9' })],
       'Set secret to a random whole number from 1 to 9.',
@@ -402,6 +455,10 @@ describe('the words of the new steps', () => {
     [[iff('{guess}', { is: 'equal', value: '{secret}' })], 'If guess is equal to secret:'],
     [[otherwise('{guess}', { is: 'less', value: '3' })], 'Otherwise, if guess is less than 3:'],
     [[reply, iff('{reply}', { is: 'equal', value: 'Yes' })], 'If reply is equal to “Yes”:'],
+    [
+      [reply, iff('{reply}', { is: 'sameWord', value: 'Yes' })],
+      'If reply is equal to “Yes”, ignoring capitals:',
+    ],
     [[iff('{found}', { is: 'false' })], 'If found is false:'],
     [
       [iff('penguin', { is: 'less', value: '2' }, { action: 'getDistanceTo', target: 'fox' })],
@@ -538,6 +595,53 @@ describe('ticking the learner’s own', () => {
     });
     expect(with_((c) => not(c, 'lessOrEqual'))).toEqual(all);
     expect(with_((c) => not(c, 'greater'))).toEqual([true, false, false]);
+  });
+
+  it('builds a random number on no object, as the editors do, and reads an older film’s too', () => {
+    const plan = [secret, set('secret', { lowest: '1', highest: '9' })];
+    const t = built(plan);
+    const made = lastOf(t.scene().methods[0]!.body) as { value: Expression };
+    expect(made.value).toMatchObject({ kind: 'randomNumber', gives: 'WholeNumber' });
+    const with_ = (change: (r: RandomNumber) => Expression) => {
+      const scene = structuredClone(t.scene()) as ReturnType<typeof t.scene>;
+      const block = lastOf(scene.methods[0]!.body) as { value: Expression };
+      block.value = change(block.value as RandomNumber);
+      return ticks(scene, plan);
+    };
+    type RandomNumber = Extract<Expression, { kind: 'randomNumber' }>;
+    expect(with_((r) => r)).toEqual([true, true]);
+    // The learner's block takes its ends either way round.
+    expect(with_((r) => ({ ...r, from: r.to, to: r.from }))).toEqual([true, true]);
+    expect(with_((r) => ({ ...r, gives: 'Number' }))).toEqual([true, false]);
+    expect(with_((r) => ({ ...r, to: r.from }))).toEqual([true, false]);
+    const older = (r: RandomNumber): Expression => ({
+      id: r.id,
+      kind: 'functionCall',
+      target: { id: 'thisnode' as NodeId, kind: 'this' },
+      callee: { kind: 'story', name: 'getRandomWholeNumber' },
+      args: { a: r.from, b: r.to },
+      details: {},
+    });
+    expect(with_(older)).toEqual([true, true]);
+  });
+
+  it('builds and reads "ignoring capitals", which has no opposite', () => {
+    const plan = [reply, iff('{reply}', { is: 'sameWord', value: '{reply}' }), say('Higher!')];
+    const t = built(plan);
+    const with_ = (change: (c: Expression) => Expression) => {
+      const scene = structuredClone(t.scene()) as ReturnType<typeof t.scene>;
+      const made = lastOf(scene.methods[0]!.body) as { condition: Expression };
+      made.condition = change(made.condition);
+      return ticks(scene, plan);
+    };
+    expect(with_((c) => c)).toEqual([true, true, true]);
+    expect(lastOf(t.scene().methods[0]!.body)).toMatchObject({ condition: { op: 'sameWord' } });
+    const not = (value: Expression): Expression => ({
+      id: 'notnode' as NodeId,
+      kind: 'not',
+      value,
+    });
+    expect(with_(not)).toEqual([true, false, false]);
   });
 
   it('wants the variable to be the same kind, starting the same', () => {

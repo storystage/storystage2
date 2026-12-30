@@ -46,7 +46,7 @@ function added(edit: EditOperation, index: Index): { part: unknown; depth: numbe
       return { part: edit.value, depth: depthOf(index, edit.node) + (inMap ? 2 : 1) };
     }
     case 'retype':
-      // A field's type is a single slot, and a list type can hold lists to any depth.
+      // A field's or a loop item's type is a single slot, and a list type can hold lists to any depth.
       return { part: edit.type, depth: depthOf(index, edit.node) + 1 };
     default:
       // A name, a comment's words or switching off add no depth; taking out takes it away.
@@ -62,6 +62,10 @@ export function addsTooDeep(edit: EditOperation, index: Index): boolean {
 
 const declared = (index: Index, id: NodeId, kind: AstNode['kind']) =>
   index.get(id)?.node.kind === kind;
+
+/** A field of a scene or a class, or with `ofFilm`, one of the film's own variables. */
+const isField = (index: Index, id: NodeId, ofFilm: boolean) =>
+  declared(index, id, 'field') && (index.get(id)!.parent === null) === ofFilm;
 
 function typeKnown(ref: TypeRef, index: Index): boolean {
   if (ref.kind === 'array') return typeKnown(ref.of, index);
@@ -90,6 +94,8 @@ function selfContained(node: AstNode, index: Index): boolean {
     case 'join':
     case 'arrayItem':
     case 'arrayLength':
+    case 'randomNumber':
+    case 'randomItem':
     case 'doInOrder':
     case 'doTogether':
     case 'count':
@@ -98,7 +104,10 @@ function selfContained(node: AstNode, index: Index): boolean {
     case 'comment':
       break;
     case 'fieldRef':
-      if (!declared(index, node.field, 'field')) return false;
+      if (!isField(index, node.field, false)) return false;
+      break;
+    case 'filmRef':
+      if (!isField(index, node.field, true)) return false;
       break;
     case 'arrayOf':
       if (!typeKnown(node.of, index)) return false;
@@ -108,8 +117,8 @@ function selfContained(node: AstNode, index: Index): boolean {
       if (node.callee.kind !== 'story') return false;
       break;
     case 'assign':
-      // Whether the target can be set is a rule: a field or a list's item always can.
-      if (node.target.kind !== 'fieldRef' && node.target.kind !== 'arrayItem') return false;
+      // Whether the target can be set is a rule: a field, a film variable or a list's item can.
+      if (!['fieldRef', 'filmRef', 'arrayItem'].includes(node.target.kind)) return false;
       break;
     default:
       return false;
@@ -154,6 +163,8 @@ export function rulesStillHold(edit: EditOperation, index: Index): boolean {
     case 'setArgument': {
       const { node } = index.get(edit.node)!;
       if (edit.value === null || (node.kind === 'assign' && edit.slot === 'target')) return false;
+      // What a film variable can start with is a rule.
+      if (node.kind === 'field' && isField(index, node.id, true)) return false;
       const slot = (node as unknown as Record<string, unknown>)[edit.slot];
       const inMap = shapeOf(node.kind).maps?.includes(edit.slot) ?? false;
       const old = (inMap ? (slot as Record<string, AstNode | undefined>)[edit.param!] : slot) as
@@ -174,8 +185,9 @@ export function rulesStillHold(edit: EditOperation, index: Index): boolean {
     case 'setEnabled':
     case 'setComment':
     case 'setAi':
-      // No rule reads whether a statement is switched off, or a comment's words. The one about
-      // marks is about which nodes can have one, which `setAi` has already looked at.
+    case 'setShown':
+      // No rule reads whether a statement is switched off, or a comment's words. The ones about
+      // marks and what's shown are about which nodes can have one, which the edit has looked at.
       return true;
     default:
       return false;

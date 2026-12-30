@@ -16,6 +16,8 @@ export interface NameInScope {
   readonly assignable: boolean;
   /** A scene variable (7.18): read and set as `this`'s field, not a variable of the method's. */
   readonly field?: true;
+  /** One of the film's own variables (27.1), which any scene reads and sets. */
+  readonly film?: true;
 }
 
 /** An id no program has, for a statement that's put in only to look around it. */
@@ -23,7 +25,7 @@ const PROBE = nodeId('zprobe');
 
 /**
  * The variables a statement at `at` would see: earlier locals in its lists, the items of the
- * loops around it, and its method's parameters, innermost first. Empty if `at` isn't a place.
+ * loops around it, its method's parameters, and the scene's and film's variables, innermost first. Empty if `at` isn't a place.
  */
 export function namesAt(program: Program, at: StatementPlace): readonly NameInScope[] {
   const probe: Statement = { id: PROBE, kind: 'comment', text: '' };
@@ -39,11 +41,16 @@ export function namesAt(program: Program, at: StatementPlace): readonly NameInSc
   return scopeAt(looked, PROBE);
 }
 
-/** `base` if nothing in `taken` has it, else `base2`, `base3` and so on. */
+/** The lists a block at `at` could change an item of: "set item … of … to …" (27.9). */
+export const listsToSetAt = (program: Program, at: StatementPlace): readonly NameInScope[] =>
+  namesAt(program, at).filter((v) => v.assignable && v.type.kind === 'array');
+
+/** `base` if nothing in `taken` has it, whatever its capitals, else `base2`, `base3` and so on. */
 export function freshName(base: string, taken: Iterable<string>): string {
-  const names = new Set(taken);
-  if (!names.has(base)) return base;
-  for (let n = 2; ; n++) if (!names.has(`${base}${n}`)) return `${base}${n}`;
+  const names = new Set([...taken].map((name) => name.toLowerCase()));
+  const free = (name: string) => !names.has(name.toLowerCase());
+  if (free(base)) return base;
+  for (let n = 2; ; n++) if (free(`${base}${n}`)) return `${base}${n}`;
 }
 
 /**

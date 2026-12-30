@@ -1,9 +1,10 @@
 import { withSceneCues, withSceneStop, type Production } from '@storystage/production';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, type FakeGain, type FakeSource } from './fake-audio.ts';
-import { LiveSounds, levelAt, soundsNamed, type LiveSoundsOptions } from './live.ts';
+import { levelAt } from './effects.ts';
+import { LiveSounds, soundsNamed, type LiveSoundsOptions } from './live.ts';
 import { createSoundOut } from './out.ts';
-import { cue, p0, s1, s2, withCues } from './testing.ts';
+import { cue, p0, s1, s2, s3, withCues } from './testing.ts';
 
 // Rehearse's player (decision 0076, workplan 11.7): music by `musicPlays`, on the film's clock.
 
@@ -172,6 +173,34 @@ describe('LiveSounds', () => {
     expect(level(fx!, 3.5)).toBe(0);
   });
 
+  it('plays a block’s own part of a sound, at its own loudness', async () => {
+    const { ctx, sounds, level } = await rig(p0);
+    sounds.scene(s1, 0);
+    sounds.play(0, 1);
+    sounds.commands(s1, [
+      {
+        kind: 'sound',
+        seq: 1,
+        start: 1_000_000,
+        duration: 2_000_000,
+        sound: 'sn1',
+        playFrom: 500_000,
+        level: [
+          [0, 0],
+          [1_000_000, 0.6],
+        ],
+      },
+    ]);
+    await flush();
+    const [knock] = ctx.sources;
+    // Its clip's trim starts 2 seconds in, and the block's part half a second after that.
+    expect(knock!.started).toEqual({ when: 1, offset: 2.5 });
+    expect(knock!.stopsAt).toBe(3);
+    expect(level(knock!, 1.5)).toBeCloseTo(0.3, 5);
+    expect(level(knock!, 2.5)).toBeCloseTo(0.6, 5);
+    expect(level(knock!, 3)).toBe(0);
+  });
+
   it('plays a sound in the place it names, for a scene the running order plays twice', async () => {
     const { ctx, sounds } = await rig(p0);
     sounds.scene(s1, 0, 3);
@@ -196,11 +225,11 @@ describe('LiveSounds', () => {
   });
 
   it('plays no sound heard while paused, as Rehearse to here runs ahead', async () => {
-    const { ctx, sounds } = await rig(withCues(s1, [cue(20)]));
+    const { ctx, sounds } = await rig(withCues(s1, [cue(9)]));
     sounds.scene(s1, 0);
     sounds.commands(s1, [{ kind: 'sound', seq: 1, start: 0, duration: 3_000_000, sound: 'sn1' }]);
     sounds.play(1, 1);
-    expect(ctx.sources.map((s) => s.started!.when)).toEqual([19]);
+    expect(ctx.sources.map((s) => s.started!.when)).toEqual([8]);
   });
 
   it('plays a sound it hasn’t got, or can’t read, as silence', async () => {
@@ -550,5 +579,190 @@ describe('createSoundOut', () => {
     ctx.state = 'suspended';
     out.wake();
     expect(ctx.state).toBe('running');
+  });
+});
+
+describe('LiveSounds: a film with a lot of sound', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  const settle = async () => {
+    for (let i = 0; i < 40; i++) await Promise.resolve();
+  };
+  /** Three scenes of 30 s: a song that loops and carries on, two more, and a block's door. */
+  const film = [
+    [s1, [cue(0, { sound: 'song', loop: true, carriesOn: true, fadeOut: 1 })]],
+    [s2, [cue(5, { sound: 'march' }), cue(20, { sound: 'waltz', fadeIn: 1 })]],
+    [s3, [cue(2, { sound: 'song' })]],
+  ] as const;
+  const production = film.reduce((p, [s, cues]) => withCues(s, [...cues], p), p0);
+  const scenes = film.map(([s]) => s);
+  const blocks = [{ sound: 'door', start: 70, end: 71 }];
+
+  /** Plays the film from `from`, keeping `keep` bytes. Each sound takes 40 s, about 15 MB. */
+  async function playing(keep: number, more: Partial<LiveSoundsOptions> = { blocks }) {
+    vi.useFakeTimers();
+    const read: string[] = [];
+    const bytes = (s: string) => (read.push(s), new Uint8Array(40));
+    const ctx = new FakeAudioContext();
+    const sounds = new LiveSounds({
+      ...{ out: createSoundOut(MIX, ctx), production, lengthOf: () => 30, bytes, keep },
+      ...more,
+    });
+    const from = async (t: number) => {
+      sounds.end();
+      await sounds.prepare(scenes, t);
+      await settle();
+      const first = Math.floor(t / 30);
+      for (let i = first; i < 3; i++) sounds.scene(scenes[i]!, i * 30, 30);
+      sounds.play(t, 1);
+      if (!more.blocks) return;
+      const door = { kind: 'sound', seq: 1, sound: 'door', start: 10e6, duration: 1e6 };
+      sounds.commands(s3, [door], 60);
+    };
+    const on = async (seconds: number) => {
+      for (let i = 0; i < seconds * 4; i++) {
+        ctx.currentTime += 0.25;
+        vi.advanceTimersByTime(250);
+        await settle();
+        for (const s of ctx.sources)
+          if (s.stopsAt <= ctx.currentTime && s.onended) {
+            s.onended();
+            s.onended = null;
+          }
+      }
+    };
+    return { ctx, sounds, read, from, on };
+  }
+
+  it('reads each sound a little before it’s heard, and lets go of the ones before', async () => {
+    const { read, from, on } = await playing(1);
+    await from(0);
+    expect(read).toEqual(['song']);
+    await on(19);
+    expect(read).toEqual(['song']);
+    // The march is at 35 s.
+    await on(2);
+    expect(read).toEqual(['song', 'march']);
+    await on(69);
+    // The song comes again at 62 s: it was let go, so it's read again.
+    expect(read).toEqual(['song', 'march', 'waltz', 'song', 'door']);
+  });
+
+  it('starts, stops and fades everything exactly as when all of it is kept', async () => {
+    const heard = async (keep: number) => {
+      const { ctx, from, on } = await playing(keep);
+      await from(0);
+      await on(50);
+      await from(28);
+      await on(65);
+      return ctx.sources
+        .filter((s) => s.started!.when < s.stopsAt)
+        .map((s) => [
+          ...[s.started, s.stopsAt, s.loop, s.loopStart, s.loopEnd],
+          ctx.gains.find((g) => g.gain.events.length > 0 && g === s.destination)?.gain.events,
+        ])
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    };
+    const all = await heard(Infinity);
+    expect(all.length).toBeGreaterThan(5);
+    expect(await heard(1)).toEqual(all);
+  });
+
+  it('gives a sound’s memory back as it’s let go, but never while it’s heard', async () => {
+    const { ctx, sounds, from, on } = await playing(1);
+    const made: Float32Array[] = [];
+    ctx.decodeAudioData = (data) => {
+      const samples = new Float32Array(100);
+      made.push(samples);
+      return Promise.resolve({
+        ...{ duration: data.byteLength, length: 100, numberOfChannels: 1 },
+        getChannelData: () => samples,
+      });
+    };
+    const kept = () => made.map((m) => m.length > 0);
+    await from(0);
+    await on(34);
+    // The song plays on under the march, which starts at 35 s, for a second.
+    expect(kept()).toEqual([true, true]);
+    await on(1);
+    expect(kept()).toEqual([true, true]);
+    await on(1.5);
+    // The waltz is read by now too.
+    expect(kept()).toEqual([false, true, true]);
+    // A jump: the song and the door are read, and the others go once their sources have stopped.
+    sounds.end();
+    await sounds.prepare(scenes, 62);
+    await settle();
+    expect(kept()).toEqual([false, true, true, true, true]);
+    await on(1);
+    expect(kept()).toEqual([false, false, false, true, true]);
+  });
+
+  it('keeps a film’s sounds once read, when they come to less than is kept', async () => {
+    const { read, from, on } = await playing(100_000_000);
+    await from(0);
+    await on(80);
+    await from(0);
+    await from(65);
+    expect(read.toSorted()).toEqual(['door', 'march', 'song', 'waltz']);
+  });
+
+  it('goes on at once after a pause, and reads what’s heard after a jump', async () => {
+    const { ctx, sounds, read, from, on } = await playing(1);
+    await from(0);
+    await on(36);
+    sounds.pause();
+    await on(5);
+    const before = ctx.sources.length;
+    sounds.play(36, 1);
+    expect(ctx.sources.length).toBeGreaterThan(before);
+    read.length = 0;
+    await from(63);
+    expect(read).toEqual(['song', 'door']);
+  });
+
+  it('reads and keeps everything in a film that waits, so each scene’s music starts on time', async () => {
+    const { ctx, sounds, read, on } = await playing(1, {});
+    await sounds.prepare(scenes);
+    expect(read.toSorted()).toEqual(['march', 'song', 'waltz']);
+    // Each scene is known only as the viewer goes to it: the third after 40 s, then the first.
+    sounds.scene(s2, 0);
+    sounds.play(0, 1);
+    await on(40);
+    for (const [scene, cueAt] of [
+      [s3, 2],
+      [s1, 0],
+    ] as const) {
+      const at = ctx.currentTime;
+      const before = ctx.sources.length;
+      sounds.scene(scene, at);
+      // Its source is there at once, from the file's own start.
+      expect(ctx.sources.length).toBe(before + 1);
+      expect(ctx.sources.at(-1)!.started).toEqual({ when: at + cueAt, offset: 0 });
+      await on(20);
+    }
+    expect(read).toHaveLength(3);
+  });
+
+  it('gives everything’s memory back when it’s closed, once nothing is heard', async () => {
+    const { ctx, sounds, from, on } = await playing(Infinity);
+    const made: Float32Array[] = [];
+    ctx.decodeAudioData = (data) => {
+      const samples = new Float32Array(100);
+      made.push(samples);
+      return Promise.resolve({
+        ...{ duration: data.byteLength, length: 100, numberOfChannels: 1 },
+        getChannelData: () => samples,
+      });
+    };
+    await from(0);
+    await on(1);
+    const kept = () => made.map((m) => m.length > 0);
+    expect(kept()).toEqual([true, true, true, true]);
+    sounds.dispose();
+    // The song, first read, still fades out.
+    expect(kept()).toEqual([true, false, false, false]);
+    await on(1);
+    expect(kept()).toEqual([false, false, false, false]);
   });
 });

@@ -9,7 +9,13 @@ import {
   PROMPTER_MODES,
   type PrompterMode,
 } from '@storystage/prompter';
-import { SHOT_TYPES, STORY_CLASSES, type ShotType, type StoryClass } from '@storystage/story-api';
+import {
+  ENTRIES,
+  SHOT_TYPES,
+  STORY_CLASSES,
+  type ShotType,
+  type StoryClass,
+} from '@storystage/story-api';
 
 /** How a check is graded: `code` reads the production and the tool calls, `reply` reads the words. */
 export const CHECK_TYPES = {
@@ -27,6 +33,9 @@ export const CHECK_TYPES = {
   no_own_call: 'code',
   argument: 'code',
   control: 'code',
+  decides: 'code',
+  sets_variable: 'code',
+  says_variable: 'code',
   event_listener: 'code',
   narrated_steps: 'code',
   no_errors: 'code',
@@ -82,6 +91,7 @@ export const CATEGORIES = [
   'own_moves',
   'effects',
   'markers',
+  'decisions',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -224,6 +234,10 @@ export function checkEvalSet(
       }
       if (check.type === 'control' && !CONTROL_KINDS.includes(check.kind as never))
         problems.push(`${where}: no control block ${String(check.kind)}.`);
+      if (check.type === 'decides')
+        for (const name of check.question === undefined ? [] : [check.question].flat())
+          if (!ENTRIES.some((e) => e.kind === 'function' && e.name === name))
+            problems.push(`${where}: no question ${String(name)}.`);
       if (check.type === 'event_listener')
         for (const kind of eventKinds(check))
           if (!LISTENER_EVENTS.includes(kind)) problems.push(`${where}: no event ${kind}.`);

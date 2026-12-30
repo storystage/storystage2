@@ -390,7 +390,7 @@ export class TileEditor implements CodeEditor {
       return false;
     }
     const was = this.focusKey;
-    if (change.focus) this.focusKey = change.focus;
+    if (change.focus) this.focusKey = change.focusAt ?? change.focus;
     this.refocus = true;
     const before = host.program();
     const result = host.apply(change.edits, change.label, this.id);
@@ -734,7 +734,9 @@ export class TileEditor implements CodeEditor {
     anchor.scrollIntoView({ block: 'nearest' });
     const label =
       slot.param !== undefined
-        ? word(`param.${slot.param}`)
+        ? slot.slot === 'items'
+          ? t('slot.itemAt', { n: String(Number(slot.param) + 1) })
+          : word(`param.${slot.param}`)
         : pending.node.kind === 'local'
           ? pending.node.name
           : t(`slot.${slot.slot}`);
@@ -987,9 +989,9 @@ export class TileEditor implements CodeEditor {
           names={menu.names}
           onClose={nothing}
           onChoose={(variable) => {
-            // A scene variable is set as the scene's field (7.18), any other as the method's.
-            const field = menu.names.some((v) => v.id === variable && v.field);
-            this.answered(newAssign(variable, idMinter(program), field), menu.at);
+            // It says whose it is: the method's, the scene's (7.18) or the film's (27.1).
+            const held = menu.names.find((v) => v.id === variable);
+            this.answered(newAssign(variable, idMinter(program), held), menu.at);
           }}
         />
       );

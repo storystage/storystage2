@@ -2,6 +2,7 @@
  * Running ahead without drawing (`docs/spec/08-export.md`, section 1): to a time, for the rough
  * cut's jumps, or to a block, for Rehearse's "Rehearse to here" (WP6.4). To a block, give the
  * driver `trace: true`: then a block is found at the moment it starts, however short it is.
+ * Nobody is there to answer a question on the way, so it gets its empty answer (spec 22, section 7).
  */
 import type { NodeId } from '@storystage/ast';
 import { micros, type Micros } from '@storystage/story-api';
@@ -48,6 +49,7 @@ export async function fastForward(
           } else if (event.kind === 'running' && event.nodes.includes(to.node)) seen = event.at;
         });
   let t = from;
+  playback.alone(to);
   try {
     while ((seen === null || t < seen) && !playback.ended() && t < limit) {
       t = Math.min(t + step, limit);
@@ -55,9 +57,11 @@ export async function fastForward(
     }
   } finally {
     stop();
+    playback.alone(null);
   }
   return {
-    at: t,
+    // The block it went to may itself ask something, and hold the picture there.
+    at: playback.heldAt() ?? t,
     reached: typeof to === 'number' ? t >= limit && !playback.ended() : seen !== null && t >= seen,
   };
 }

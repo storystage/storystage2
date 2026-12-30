@@ -25,15 +25,19 @@ import {
 } from '@storystage/ast';
 import { STORY_WORDS } from '@storystage/story-api';
 import {
+  aiWords,
   canDrop,
   copyProblem,
   describer,
   fill,
+  inEventAlone,
   itemChange,
+  listenerListOf,
   namesAt,
   newAssign,
   newLocal,
   refusedWords,
+  word,
   type MenuChange,
   type NameInScope,
   type PaletteLine,
@@ -68,13 +72,14 @@ import {
 import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
-import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
-import { limitsFor, numberProblem } from './numberField.ts';
+import { addItemAsk, addItemWords, chooseNeeded, takeOutItem } from './listItems.ts';
+import { limitsFor, valueProblem } from './numberField.ts';
 import { picturedChoice, picturesFor } from './pictures.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
 import { RENDERER, registerRenderer, storyTheme } from './renderer.ts';
 import {
   BlocksMismatch,
+  expressionOf,
   fromBlocks,
   toBlocks,
   type BlockState,
@@ -86,6 +91,8 @@ import { nodeType } from './shapes.ts';
 import { toolboxFor, withNewIds } from './toolbox.ts';
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
+/** What finds a list's "add ▾" for focus. It isn't saved. */
+const ADD_ITEM_FIELD = 'SS_ADD_ITEM';
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
 /**
@@ -379,6 +386,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let sized: ResizeObserver | null = null;
   let stopKeeping: (() => void) | null = null;
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
+  /** The statements the Prompter has just built, which wear its solid badge. */
+  let fresh: ReadonlySet<string> = new Set();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
   let lines: readonly PaletteLine[] = [];
@@ -394,9 +403,11 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let hintTurn = 0;
   /**
    * A question being dragged from the palette, and how many values in the method it fits (null
-   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4).
+   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4). Its
+   * `block` is as it left the palette: dropped on an empty value, Blockly puts that value inside it,
+   * in the place of its "this penguin".
    */
-  let question: { id: string; fits: number | null } | null = null;
+  let question: { id: string; block: BlockState; fits: number | null } | null = null;
   /** Whether a drag is under way: marks worked out after it ended aren't drawn (S6's review). */
   let dragging = false;
   /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
@@ -412,11 +423,13 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (!ws || !host || owner === null || tab !== 'questions') return;
     const block = ws.getBlockById(id);
     if (!block?.outputConnection || indexProgram(host.program()).has(id as NodeId)) return;
-    question = { id, fits: null };
+    const saved = Blockly.serialization.blocks.save(block) as BlockState | null;
+    if (!saved) return;
+    question = { id, block: saved, fits: null };
     setTimeout(() => {
       if (question?.id !== id || !dragging) return;
       const places = fitsFor(block);
-      question = { id, fits: places.length };
+      question = { ...question, fits: places.length };
       for (const at of places) {
         const value = ws?.getBlockById(at.node)?.getInput(inputOfPlace(at))?.connection;
         const held = value?.targetBlock();
@@ -687,6 +700,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           block.customContextMenu = menuOn(block);
           addDetailOn(block);
           addItemOn(block);
+          chooseOn(block);
           dragsAlone(block);
         }
       }
@@ -694,6 +708,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       Blockly.Events.enable();
       loading = false;
     }
+    drawBadges();
     for (const [kind, marks] of highlights) paint(kind, marks);
     updatePalette();
     drawHint();
@@ -750,7 +765,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     // A block from the palette, landed in the method. (A value it took the place of is left
     // loose on the workspace by Blockly; the drop's edits take it out.)
     const program = host.program();
-    const fresh = freshIn(program, read);
+    const asked = question;
+    const fresh = freshIn(program, read).map((f) =>
+      f.node.id === asked?.id ? { ...f, node: expressionOf(asked.block) } : f,
+    );
     // A palette block holding blocks the program has (a drag begun before the drop was a step,
     // landed in it; S6's find): never made a step, which would copy them. They go back.
     if (fresh.some((f) => holdsKnown(program, f))) return putBack();
@@ -761,6 +779,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // A question dropped anywhere but a value goes back and says why, on screen and aloud.
       const missed = question && loose.find((b) => b.id === question!.id);
       if (missed) showNote(missedQuestion(question!.fits ?? fitsFor(missed).length));
+      // An event that holds no blocks has no place for one: nothing else says why it went back.
+      else if (inEventAlone(program, owner)) showNote(word('drop.eventAlone'));
       else host.announce(WORDS['editor.looseBlock']!);
       putBack();
       return;
@@ -813,9 +833,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     const variable = await options.chooseVariable?.({ names: settable, anchor });
     if (!variable) return null;
-    // A scene variable is set as the scene's field (7.18; spec 14, 2.7), any other as the method's.
-    const field = settable.some((v) => v.id === variable && v.field);
-    return { ...fresh, node: newAssign(variable, mint, field) };
+    // It says whose it is: the method's, the scene's (7.18; spec 14, 2.7) or the film's (27.1).
+    const held = settable.find((v) => v.id === variable);
+    return { ...fresh, node: newAssign(variable, mint, held) };
   }
 
   async function dropped(dropping: Fresh) {
@@ -867,22 +887,61 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   /**
    * "or ▾" after a listener's last key or object, or "choose ▾" in an empty list (24 Nov 2026):
-   * it asks for another through the cascade, which offers only those not chosen yet.
+   * it asks for another through the cascade, which offers only those not chosen yet. After any
+   * other list's last item, or in an empty one, it's "add ▾".
    */
   function addItemOn(block: Blockly.BlockSvg) {
     if (!host || !options.ask || block.type !== nodeType('arrayOf')) return;
-    const name = addItemName(host.program(), block.id as NodeId);
-    if (!name) return;
-    const empty = block.inputList.every((i) => !i.connection);
+    const add = addItemWords(host.program(), block.id as NodeId);
+    if (!add) return;
+    const empty =
+      block.inputList.every((i) => !i.connection) &&
+      listenerListOf(host.program(), block.id as NodeId) !== null;
     block
       .appendDummyInput(ADD_DETAIL_INPUT)
       .appendField(
         new AddDetailField(
           (b) => void addItem(b.id as NodeId),
-          WORDS[empty ? 'block.chooseItem' : 'block.addItem']!,
-          name,
+          empty ? WORDS['block.chooseItem']! : add.shows,
+          add.name,
+        ),
+        ADD_ITEM_FIELD,
+      );
+  }
+
+  /** "choose ▾" on something an event needs that hasn't been chosen yet (spec 23). */
+  function chooseOn(block: Blockly.BlockSvg) {
+    if (!host || !options.ask || block.type !== nodeType('none')) return;
+    const needs = chooseNeeded(host.program(), block.id as NodeId);
+    if (!needs) return;
+    block
+      .appendDummyInput(ADD_DETAIL_INPUT)
+      .appendField(
+        new AddDetailField(
+          (b) => void chooseNeed(b.id as NodeId),
+          WORDS['block.chooseItem'],
+          needs.name,
         ),
       );
+  }
+
+  /** What an event needs, asked for and put in its place, as one step. */
+  async function chooseNeed(empty: NodeId) {
+    const anchor = ws?.getBlockById(empty)?.getSvgRoot() ?? null;
+    if (!host || !options.ask || asking) return;
+    const needs = chooseNeeded(host.program(), empty);
+    if (!needs) return;
+    const { place, label } = needs;
+    const put = (v: Expression, program: Program) => canDrop(program, place, v, options);
+    asking = true;
+    let value: Expression | null = null;
+    try {
+      const answer = await options.ask({ program: host.program(), place, label, anchor });
+      if (answer) value = await whole(answer, put, anchor);
+    } finally {
+      asking = false;
+    }
+    if (value && host) applyChange(put(value, host.program()), value.id);
   }
 
   /** Another key or object, asked for, as one step ("Add up arrow to when W is pressed"). */
@@ -909,7 +968,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const program = host.program();
     const at = indexProgram(program).get(list)?.node;
     if (at?.kind !== 'arrayOf') return;
-    applyChange(itemChange(program, list, at.items.length, value, options), list);
+    // After "add ▾" focus stays on it, ready for the next, as in Tiles.
+    const next = listenerListOf(program, list) ? undefined : ADD_ITEM_FIELD;
+    applyChange(itemChange(program, list, at.items.length, value, options), list, next);
   }
 
   /**
@@ -1028,7 +1089,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           enabled: true,
           callback: () => void act(block.id as NodeId, item.action),
         });
-      // One of a listener's keys or objects: "Take up arrow out" (24 Nov 2026).
+      // An item of a list: "Take up arrow out" (24 Nov 2026).
       const out = takeOutItem(host.program(), block.id as NodeId, options);
       if (out)
         offered.push({
@@ -1178,6 +1239,19 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       for (const field of block.getFields()) if (field instanceof NoteField) field.refit();
   }
 
+  /**
+   * The AI badges as the program has them (spec 14, 3j). After one of the blocks' own steps they
+   * change where they are, with nothing rebuilt, so focus stays.
+   */
+  function drawBadges() {
+    if (!ws || !host) return;
+    const nodes = indexProgram(host.program());
+    for (const block of ws.getAllBlocks(false)) {
+      const node = block.outputConnection ? undefined : nodes.get(block.id as NodeId)?.node;
+      if (node) markAi(block, { fresh: fresh.has(block.id), saved: aiWords(node) });
+    }
+  }
+
   function paint(kind: HighlightKind, marks: readonly HighlightMark[]) {
     if (!ws) return;
     const asked = new Set<string>(marks.map((m) => m.node));
@@ -1190,7 +1264,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     for (const block of ws.getAllBlocks(false)) {
       block.removeClass(`ss-highlight-${kind}`);
       if (kind === 'error') block.setWarningText(null, ERROR_WARNING);
-      if (kind === 'prompter') markAi(block, marked.has(block) && !block.outputConnection);
+    }
+    if (kind === 'prompter') {
+      fresh = new Set([...marked].filter((b) => !b.outputConnection).map((b) => b.id));
+      drawBadges();
     }
     for (const mark of marks) {
       const block = ws.getBlockById(mark.node);
@@ -1262,7 +1339,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       soundsFor(ws, options);
       picturesFor(ws, choosePictured);
       limitsFor(ws, {
-        problem: (block, typed) => host && numberProblem(host.program(), block.id as NodeId, typed),
+        problem: (block, typed) => host && valueProblem(host.program(), block.id as NodeId, typed),
         refuse,
       });
       for (const id of BLOCKLY_MENU)
@@ -1289,8 +1366,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         sized.observe(element);
       }
       stopListening = host.subscribe((change) => {
-        // The editor's own steps are drawn already (a palette drop redraws itself when done).
+        // The editor's own steps are drawn already (a palette drop redraws itself when done), but
+        // for the mark that a change puts on a block AI made.
         if (change.source !== 'blocks') rebuild();
+        else drawBadges();
       });
       rebuild();
       if (view.focus) this.focus(view.focus);

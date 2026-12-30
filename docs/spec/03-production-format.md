@@ -213,12 +213,12 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made next to the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
 
-- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the eight events for a click, a key or something the viewer moves (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
-- **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events, and with each question as its empty answer (no, no words, or 0). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
+- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the ten events for a click, a key, the joystick or something the viewer moves (`VIEWER_EVENTS`), and the five questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
+- **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events. Its questions stay, and the runtime gives each its empty answer: no, no words, or 0 (spec 18 section 3.2). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
 - **No scene waits** in a linear film: `waitsForViewer` says no (section 3.1, rule 2).
 - **Switching** is one pure change, `withFilmKind`, given to `ProductionSession.change` as the tracks' volumes are. A saved check goes stale, and so does a scene's length now, only if the change alters what plays.
 - **When nobody has chosen,** `filmKindFor(program)` goes by the blocks, wherever they are, in a learner's own classes too: a film from before 1.19.0, and an Alice world (spec 19). One with an interactive block is interactive, so it goes on working as it did.
-- **In an interactive film** the questions still stop the film, as nothing runs them yet (spec 02 section 4; WP27.6).
+- **In an interactive film** a question holds the film until it's answered, and in an export gets its empty answer (spec 08 section 1). A scene that only asks isn't one that waits: it still ends by itself. `asksViewer(production)` says whether a film asks anything, and `sceneAsks(production, scene)` whether a scene does, or a method it calls.
 
 ## 2. Scenes
 
@@ -260,6 +260,7 @@ So the production has its own session, `ProductionSession` (`session.ts`, WP8.2)
 - **`addObject`** adds a field of the object's Story API class to the scene's type (`owl: Flyer`, with no initial value, since how it starts is in the set-up) and an entry in its set-up with its model (a Backstage item or a stand-in) and transform, as one step ("Add owl"). The field can be of a learner's class instead (`Owl extends Flyer`, decision 0074), when one that comes down from the object's class is given, so an owl added after the class exists is of it; the set-up keeps the Story API class. A class as a type is `typeOfClass`'s (`@storystage/story-api`): 3D text's field is `TextModel` (`title: TextModel`), as `Text` is words (format 1.10.0). The field and the set-up must agree: the field's type, or the story type its class's `extends` reach (`storyAncestor`), must be the object's class, and a 3D text whose field is words is refused in its own words.
 - **Its name** comes from the model's display name, made a field name the code can use and unique in that scene's type only (`objectName`: "Woolly mammoth skeleton" is `woollyMammothSkeleton`, a second owl `owl2`). So the same character in another scene can have the same name, and with it the same voice (section 1.6) and the same place in the automatic check.
 - **`removeObject`** takes out the field and the entry; whatever rode on it rides on the scene. It is refused while code uses the object, and the refusal carries the blocks that do (`objectInUse`, with `uses`), so the studio can say where, as deleting a scene is refused.
+- **`changeModel`** (`another-model.ts`; S5, 29 Dec 2026) gives an object another model, with its class: the set-up's `model` and `class`, and the field's type when the class is another, as one step, with the scene's card and frames drawn again. The field keeps a learner's class while the Story API class is the same, and one without takes the class made for the new model, if there is one. It is refused, with the blocks, if the program's own check finds anything new (`blocksDontFit`). Otherwise it says what goes before the step is taken: `07-ux.md` section 7.2 has what's kept. The file's format doesn't change.
 - **`setObject`** changes how an object starts (its transform, opacity, paint or pose, section 2.2): the set-up only, so the program doesn't change ("Move owl"). `paint: null` takes the paint off, back to the model's own colours, and leaves nothing in the file. `withObject` gives the production alone, for `session.change`.
 - A scene holds at most 100 objects (`OBJECT_LIMIT`), a guard well above what the device budget lets a scene draw.
 
@@ -313,7 +314,7 @@ Each entry has a `Transition`, which says how that scene ends: `cut`, `fadeToBla
 
 Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playback.ts` holds the rules below (`firstScene`, `nextScene`, `waitsForViewer`). The player (Storyboard play, the Screening room, the export) asks it what comes next.
 
-1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before.
+1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before but the film's own variables (`01-ast.md` section 1.1), which are kept even when the story goes back.
 2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress`, `moveWithArrowKeys`, `letViewerMove` or `droppedOn` (`VIEWER_EVENTS`; the last two with format 1.21.0, spec 23). Only a scene of an interactive film does (section 1.8).
     - A scene that waits ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped.
     - Other listeners (timers, collisions, proximity, view) don't keep a scene going, and they stop when it ends.
@@ -383,7 +384,7 @@ Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playba
 
 The Prompter never writes the logline, synopsis or script (`CLAUDE.md` rule 4). The format doesn't record who wrote what; that rule is kept by the tools the Prompter is given (WP13).
 
-**Imported worlds.** `manifest.origin` is `alice` for an imported Alice world (WP9.3), which lets a teacher relax the storyboard rule for it (WP10.8). Otherwise it is `storystage`.
+**Imported worlds.** `manifest.origin` is `alice` for an imported Alice world (WP9.3), which lets a teacher relax the storyboard rule for it (WP10.8). One imported since 28 December 2026 starts with a logline, a synopsis and a frame, so it needs no relaxing (spec 19, section 8). Otherwise it is `storystage`.
 
 ## 5. Script
 

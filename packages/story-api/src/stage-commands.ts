@@ -351,12 +351,33 @@ export type StageCommand =
    * the stage's `missing()`. `object` is the thing whose `playAudio` it was, and `node` the block
    * itself (its `NodeId`), so the studio's Sound view can go to it, even when two start at once.
    */
-  | (Timed & {
-      readonly kind: 'sound';
-      readonly sound: string;
-      readonly missing?: true;
-      readonly node?: NodeId;
-    });
+  | (Timed &
+      SoundPart & {
+        readonly kind: 'sound';
+        readonly sound: string;
+        readonly missing?: true;
+        readonly node?: NodeId;
+      });
+
+/**
+ * How a block plays its sound, where that isn't the whole of the part the film uses at full
+ * loudness (workplan 11.13): what every player of a `sound` command needs beside its `duration`.
+ */
+export interface SoundPart {
+  /** Where it plays from, inside the part the film uses. */
+  readonly playFrom?: Micros;
+  /**
+   * Its loudness as `[time, level]` points, from the sound's start, to ramp between in straight
+   * lines: the block's volume and fades, from 0 to 1. Full loudness without it.
+   */
+  readonly level?: readonly (readonly [Micros, number])[];
+}
+
+/** The `SoundPart` of a command or of a sound measured from one, each only if it's there. */
+export const soundPart = ({ playFrom, level }: SoundPart): SoundPart => ({
+  ...(playFrom === undefined ? {} : { playFrom }),
+  ...(level === undefined ? {} : { level }),
+});
 
 export type StageCommandKind = StageCommand['kind'];
 
@@ -482,6 +503,18 @@ export type StageEvent =
   | { readonly kind: 'key'; readonly key: string; readonly at: Micros }
   /** A key let go, for `heldKeyPolicy`. */
   | { readonly kind: 'keyRelease'; readonly key: string; readonly at: Micros }
+  /**
+   * Where the scene's joystick is now, sent as it changes (spec 22, section 5.2): `across` from -1,
+   * left, to 1, right, and `forwards` from -1, backwards, to 1. It stays there until the next one.
+   */
+  | {
+      readonly kind: 'steer';
+      readonly across: number;
+      readonly forwards: number;
+      readonly at: Micros;
+    }
+  /** One of the joystick's two buttons, pressed and again while it's held, or let go. */
+  | { readonly kind: 'button' | 'buttonRelease'; readonly button: 1 | 2; readonly at: Micros }
   | {
       readonly kind: 'collisionStart' | 'collisionEnd';
       readonly a: ObjectId;

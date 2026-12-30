@@ -4,7 +4,7 @@
  * tool's schema or to which tools are strict, before a live evaluation run. The API compiles every
  * strict tool's schema into one grammar and refuses a request whose grammar is too large, before
  * the model runs, so a refusal costs nothing. A grammar that compiles costs one short request:
- * this release's tools, no system prompt and a one-line message (about 7,000 input tokens).
+ * this release's tools, no system prompt and a one-line message (about 9,400 input tokens).
  * It prints each variant's outcome, never the key.
  *
  *   node tools/fake-claude/src/eval/probe-grammar.ts            this release's tools, as pinned

@@ -11,12 +11,16 @@ import {
   LiveClock,
   Playback,
   fastForward,
+  type AskedQuestion,
+  type ShownVariable,
   type Missing,
   type PlaybackEvent,
   type RuntimeWorker,
   type ShelfLength,
+  type ViewerControl,
 } from '@storystage/playback';
 import { waitsForViewer, type Production, type SceneId } from '@storystage/production';
+import type { Answer } from '@storystage/runtime';
 import type { LiveSounds } from '@storystage/sound';
 import type { Stage } from '@storystage/stage';
 import type { PlayedScene } from '../lengths/sceneLengths.ts';
@@ -40,6 +44,13 @@ export interface RehearsalState {
   readonly error: { readonly node: NodeId | null; readonly words: string } | null;
   /** The run reached a block that goes to another scene: that scene's heading. */
   readonly next: string | null;
+  /**
+   * What the scene asks the viewer now (spec 22, section 7). The run is held there, still
+   * `playing`, until `answer`.
+   */
+  readonly question: AskedQuestion | null;
+  /** The variables on the screen now (spec 22, 2.1). None once the scene is stopped. */
+  readonly shown: readonly ShownVariable[];
   /** What the scene names that this device couldn't find: shown as stand-ins. */
   readonly missing: readonly Missing[];
   /** "Rehearse to here" went to a block that never ran. */
@@ -82,6 +93,8 @@ export const IDLE: RehearsalState = {
   running: [],
   error: null,
   next: null,
+  question: null,
+  shown: [],
   missing: [],
   notReached: false,
   ran: new Set(),
@@ -118,6 +131,11 @@ export interface RehearsalOptions {
    * after the view is made: a shelf sound a block plays lasts its length and isn't missing.
    */
   readonly shelf?: () => readonly ShelfLength[];
+  /**
+   * What the film's own variables hold as the scene begins, by id, read as each run starts: the
+   * values the learner tries it with (spec 22 section 2). Never saved as their start values.
+   */
+  readonly variables?: () => Readonly<Record<string, unknown>>;
 }
 
 /** What Rehearse tells the film's music and sounds: each scene, its commands, play and pause. */
@@ -202,9 +220,28 @@ export class Rehearsal {
     this.options.wake?.();
     const run = await this.begin();
     if (run === null) return;
+    this.go();
+    this.set({ status: 'playing' });
+  }
+
+  /** The clock and what's heard go on from the picture, unless a question holds them. */
+  private go(): void {
+    if (this.current.question) return;
     this.clock.play();
     this.playSounds();
-    this.set({ status: 'playing' });
+  }
+
+  /**
+   * The learner's answer to the question with this `id`, and the run goes on, or will on Play.
+   * `false`, and it goes on asking, if the answer doesn't fit or that isn't what's asked now.
+   */
+  answer(id: number, value: Answer): boolean {
+    return this.playback?.answer(id, value) ?? false;
+  }
+
+  /** What the viewer does with the joystick and its two buttons (spec 22, section 5.2). */
+  control(act: ViewerControl): void {
+    this.playback?.control(act);
   }
 
   /**
@@ -249,22 +286,22 @@ export class Rehearsal {
     if (this.current.status !== 'paused') return;
     // Safari may have suspended the audio since (a call, Siri): Play is the next press.
     this.options.wake?.();
-    this.clock.play();
     if (this.playback) this.playback.paused = false;
-    this.playSounds();
+    this.go();
     this.set({ status: 'playing', notReached: false });
   }
 
   setSpeed(speed: number): void {
     this.clock.setSpeed(speed);
     // Music and sounds keep pace with the picture (the owner's choice, 27 Nov); paused, from Play.
-    if (this.current.status === 'playing') this.playSounds();
+    if (this.current.status === 'playing' && !this.current.question) this.playSounds();
     this.set({ speed });
   }
 
   /** Moves the picture on: call it every frame. Does nothing unless a run is playing. */
   async tick(): Promise<void> {
     if (this.current.status !== 'playing' || this.busy || !this.playback) return;
+    if (this.current.question) return;
     this.busy = true;
     const run = this.run;
     try {
@@ -337,10 +374,11 @@ export class Rehearsal {
     // Its failure is the scene view's to report; the run loads the set-up again anyway.
     await this.setupLoad?.catch(() => undefined);
     if (run !== this.run) return null;
-    const { production, scene, stage, startWorker, shelf } = this.options;
+    const { production, scene, stage, startWorker, shelf, variables } = this.options;
     const worker = startWorker();
     const playback = new Playback({
       ...(shelf ? { shelf: shelf() } : {}),
+      ...(variables ? { variables: variables() } : {}),
       production,
       stage,
       port: worker.port,
@@ -447,6 +485,7 @@ export class Rehearsal {
     this.run++;
     this.busy = false;
     this.clock.pause();
+    if (this.current.question) this.set({ question: null });
   }
 
   private event(event: PlaybackEvent): void {
@@ -497,6 +536,18 @@ export class Rehearsal {
         break;
       case 'next':
         this.set({ next: event.heading, reachedEnd: true });
+        break;
+      case 'question':
+        this.set({ question: event.question });
+        if (event.question) {
+          this.clock.pause();
+          this.clock.setTime(event.at);
+          this.options.speaker?.stop();
+          this.sounds?.pause();
+        } else if (this.current.status === 'playing') this.go();
+        break;
+      case 'shown':
+        this.set({ shown: event.shown });
         break;
       case 'missing':
         this.set({ missing: event.missing });

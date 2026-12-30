@@ -107,6 +107,14 @@ describe('importDecodedWorld', () => {
       heading: 'Scene',
       cast: [{ standIn: 'Abyssinian cat' }, 'Prop/Trees/MangoTree'],
     });
+    // Something to write over, and a blank frame, so the Code editor is open from the start.
+    expect(production.storyboard).toMatchObject({
+      logline: 'Who wants what and what stands in their way?',
+      synopsis: 'What happens, from the beginning to the end?',
+    });
+    expect(production.frames).toMatchObject([
+      { scene: production.scenes[0]!.id, order: 0, caption: '', sketches: [], links: [] },
+    ]);
   });
 
   it('takes Backstage’s models as data, for a worker, the variant first', () => {

@@ -29,6 +29,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1', 's2']),
   isBackstageItem: (id) => id === 'Quadruped/Fox/RedFox',
   interactive: true,
+  hasSound: () => true,
 };
 
 describe('checkPlan (spec 04, section 6.3)', () => {

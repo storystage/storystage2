@@ -7,7 +7,7 @@ import {
   type Statement,
 } from '@storystage/ast';
 import { demoProduction } from '@storystage/production';
-import { EVENTS } from '@storystage/story-api';
+import { DETAILS, EVENTS } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { fitProgram } from './fit.ts';
@@ -205,7 +205,7 @@ describe('values that aren’t in a statement', () => {
         event.args.map((a, i) => [a.name, misfit(`arg${i}xxxx`, a.type)]),
       );
       const details = Object.fromEntries(
-        event.details.map((d, i) => [d, misfit(`det${i}xxxx`, 'other')]),
+        event.details.map((d, i) => [d, misfit(`det${i}xxxx`, DETAILS[d]!.type)]),
       );
       const program = withListener({ event: name, args, details });
       const wrong = event.args.length + event.details.length;

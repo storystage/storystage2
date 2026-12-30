@@ -6,6 +6,7 @@
  * label; Escape at any question cancels the whole drop, and nothing changes.
  */
 import {
+  childrenOf,
   idsOf,
   indexProgram,
   isStatement,
@@ -17,10 +18,12 @@ import {
   type Statement,
   type StatementSlot,
   walk,
+  withChild,
 } from '@storystage/ast';
 import {
   canDrop,
   emptySlots,
+  fill,
   readyFor,
   type Place,
   type ValuePlace,
@@ -38,31 +41,34 @@ export interface Fresh {
   readonly node: Statement | Expression;
 }
 
-/** The new nodes in the blocks, outermost only: a palette drop gives exactly one. */
+/**
+ * The new nodes in the blocks, outermost only: a palette drop gives exactly one. It may be in a
+ * value inside a value, or in one of an event's own values ("every 2 seconds").
+ */
 export function freshIn(program: Program, read: FromBlocks): Fresh[] {
   const known = indexProgram(program);
   const found: Fresh[] = [];
+  const value = (node: NodeId, slot: string, param: string | undefined, held: Expression) => {
+    if (known.has(held.id)) {
+      for (const c of childrenOf(held))
+        value(held.id, c.slot, c.key === null ? undefined : String(c.key), c.node as Expression);
+      return;
+    }
+    const place = { kind: 'value', node, slot, ...(param ? { param } : {}) } as const;
+    found.push({ place, node: held });
+  };
   const list = (parent: NodeId, slot: StatementSlot, items: readonly Statement[]) => {
     items.forEach((s, index) => {
       if (!known.has(s.id)) {
         found.push({ place: { kind: 'statement', parent, slot, index }, node: s });
         return;
       }
-      for (const v of valuesOf(s)) {
-        if (v.value && !known.has(v.value.id))
-          found.push({
-            place: {
-              kind: 'value',
-              node: s.id,
-              slot: v.slot,
-              ...(v.param ? { param: v.param } : {}),
-            },
-            node: v.value,
-          });
-      }
+      for (const v of valuesOf(s)) if (v.value) value(s.id, v.slot, v.param, v.value);
       for (const [inner, l] of listsOf(s)) list(s.id, inner, l);
     });
   };
+  for (const slot of ['args', 'details'] as const)
+    for (const [param, held] of Object.entries(read[slot])) value(read.owner, slot, param, held);
   list(read.owner, 'body', read.body);
   return found;
 }
@@ -107,6 +113,9 @@ const BLOCK_WORDS = blockWords as Readonly<Record<string, string>>;
 export function slotWords(place: ValuePlace, node: Statement | Expression): string {
   // As Tiles names its question (spec 14, 2.3): a parameter's or detail's words, a variable's
   // own name for what it starts as, or else the slot's words ("how many times").
+  // A list counts from 0, as Python and Java do (the owner's choice of 30 Dec 2026; spec 22, 2.2).
+  if (place.slot === 'items' && place.param !== undefined)
+    return fill(BLOCK_WORDS['slot.itemAt']!, { n: place.param });
   if (place.param !== undefined)
     return STORY[`param.${place.param}`] ?? STORY[`detail.${place.param}`] ?? place.param;
   if (node.kind === 'local') return node.name;
@@ -142,6 +151,7 @@ function replaced<T>(root: T, id: NodeId, by: Statement | Expression): T {
 function filled(node: Statement | Expression, slot: ValuePlace, value: Expression) {
   const holder = node as unknown as Record<string, unknown>;
   if (slot.param === undefined) return { ...node, [slot.slot]: value } as typeof node;
+  if (slot.slot === 'items') return withChild(node, 'items', Number(slot.param), value);
   const values = holder[slot.slot] as Record<string, Expression>;
   return { ...node, [slot.slot]: { ...values, [slot.param]: value } } as typeof node;
 }

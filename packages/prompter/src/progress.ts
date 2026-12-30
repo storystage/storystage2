@@ -250,26 +250,42 @@ function setValues(
     // Taking 1 away is adding -1; taking a variable away has no step yet.
     return Number.isFinite(Number(right)) ? new Map([['by', String(-Number(right))]]) : null;
   }
+  const ends = randomEnds(value)?.map((end) => plainText(end, fields));
+  if (!ends || ends.includes(null)) return null;
+  // The block takes its ends either way round; a step's lowest comes first.
+  const [lowest, highest] =
+    Number(ends[0]) > Number(ends[1]) ? [ends[1]!, ends[0]!] : [ends[0]!, ends[1]!];
+  return new Map([
+    ['lowest', lowest],
+    ['highest', highest],
+  ]);
+}
+
+/**
+ * The two ends of a random whole number, or null for anything else. It's on no object now (spec 22,
+ * section 7.3), but a film made before that has the scene's own, which still plays.
+ */
+export function randomEnds(value: Expression): readonly [Expression, Expression] | null {
+  if (value.kind === 'randomNumber')
+    return value.gives === 'WholeNumber' ? [value.from, value.to] : null;
   if (
-    value.kind === 'functionCall' &&
-    value.callee.kind === 'story' &&
-    value.callee.name === 'getRandomWholeNumber'
-  ) {
-    const lowest = value.args.a ? plainText(value.args.a, fields) : null;
-    const highest = value.args.b ? plainText(value.args.b, fields) : null;
-    if (lowest !== null && highest !== null)
-      return new Map([
-        ['lowest', lowest],
-        ['highest', highest],
-      ]);
-  }
-  return null;
+    value.kind !== 'functionCall' ||
+    value.callee.kind !== 'story' ||
+    value.callee.name !== 'getRandomWholeNumber'
+  )
+    return null;
+  const { a, b } = value.args;
+  return a && b ? [a, b] : null;
 }
 
 type Question = Pick<Asked, 'target' | 'question' | 'values' | 'is' | 'value'>;
-/** Each comparison's opposite, and the same one read from the other side. */
-const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
+/**
+ * Each comparison's opposite, and the same one read from the other side. "Ignoring capitals" has no
+ * opposite, so no step asks for one.
+ */
+const OPPOSITE: Readonly<Record<CompareOp, CompareOp | null>> = {
   equal: 'notEqual',
+  sameWord: null,
   notEqual: 'equal',
   less: 'greaterOrEqual',
   greaterOrEqual: 'less',
@@ -278,6 +294,7 @@ const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
 };
 const FLIPPED: Readonly<Record<CompareOp, CompareOp>> = {
   equal: 'equal',
+  sameWord: 'sameWord',
   notEqual: 'notEqual',
   less: 'greater',
   greater: 'less',
@@ -295,6 +312,7 @@ function question(condition: Expression, fields: ReadonlyMap<NodeId, string>): Q
   for (; e.kind === 'not'; e = e.value) is = !is;
   if (e.kind === 'compare') {
     const op = is ? e.op : OPPOSITE[e.op];
+    if (op === null) return [];
     const side = (asked: Expression, other: Expression, read: CompareOp): Question[] => {
       const value = plainText(other, fields);
       return value === null ? [] : askedOf(asked, fields).map((q) => ({ ...q, is: read, value }));

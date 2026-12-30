@@ -85,6 +85,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1']),
   isBackstageItem: () => true,
   interactive: true,
+  hasSound: () => true,
 };
 const problems = (...steps: PlanStep[]) => checkPlan(steps, world);
 const first = (...steps: PlanStep[]) => problems(...steps)[0];
@@ -210,7 +211,7 @@ describe('the plan check on decisions', () => {
     [{ action: 'walkTo' }, 'walkTo isn’t a question you can ask about the penguin.'],
     [
       { action: 'getDistanceTo' },
-      'getDistanceTo doesn’t answer yes or no. Say how to compare it, such as equal or less, and what with.',
+      '“distance to” isn’t true or false, so say what to compare it with, such as “is equal to 5”.',
     ],
     [
       { details: [{ name: 'is', value: 'maybe' }] },
@@ -240,7 +241,7 @@ describe('the plan check on decisions', () => {
   it('leaves a question to the viewer unoffered, as it isn’t built (3.1)', () => {
     expect(
       first(iff(1, { action: 'getBooleanFromUser', target: '' }), block('a'))?.message,
-    ).toMatch(/ask the viewer a question/);
+    ).toMatch(/can’t build a question to the viewer yet/);
   });
 });
 
