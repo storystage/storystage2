@@ -1805,57 +1805,63 @@ describe('ScreeningTab', () => {
     });
 
     // With saved places (27.2): the loss is nobody's choice, so it neither saves nor clears one.
-    it('keeps the place saved, and offers Carry on once the picture is back', async () => {
-      const production = withFilmKind(exampleProduction(), 'interactive');
-      const { place } = await filmPlaces(production);
-      const second = production.manifest.runningOrder[1]!.scene;
-      const third = production.manifest.runningOrder[2]!.scene;
-      let kept: Progress | null = place(second, {})!;
-      const clearProgress = vi.fn(async () => void (kept = null));
-      const savedPlace = placeKeeper(
-        {
-          progress: async () => kept,
-          saveProgress: async (_film, now) => {
-            kept = now;
-            return true;
+    it.each([
+      ['one its viewer changes', true],
+      ['one that goes the same way each time', false],
+    ])(
+      'keeps the place saved, and offers Carry on once the picture is back: %s',
+      async (_, live) => {
+        const production = withFilmKind(exampleProduction(), 'interactive');
+        const { place } = await filmPlaces(production);
+        const second = production.manifest.runningOrder[1]!.scene;
+        const third = production.manifest.runningOrder[2]!.scene;
+        let kept: Progress | null = place(second, {})!;
+        const clearProgress = vi.fn(async () => void (kept = null));
+        const savedPlace = placeKeeper(
+          {
+            progress: async () => kept,
+            saveProgress: async (_film, now) => {
+              kept = now;
+              return true;
+            },
+            clearProgress,
           },
-          clearProgress,
-        },
-        () => 'film',
-        { keptIn: 'browser', off: null, keepFilm: null },
-      );
-      vi.spyOn(ScreeningPlayer.prototype, 'isLive').mockReturnValue(true);
-      const { shown } = await opened({ production, savedPlace });
-      const carryOn = async () => {
-        await userEvent.click(screen.getByRole('button', { name: 'Play' }));
-        return screen.findByRole('group', { name: /^Somebody has played this/ });
-      };
-      const press = (within_: HTMLElement) =>
-        userEvent.click(within(within_).getByRole('button', { name: 'Carry on' }));
-      await press(await carryOn());
-      await screen.findByRole('button', { name: 'Pause' });
-      // The next scene begins, and is the place saved.
-      await waitFor(
-        () => {
-          act(() => shown[0]!.seek(micros(1)));
-          expect(kept).toEqual(place(third, {}));
-        },
-        { timeout: 4000 },
-      );
-      const was = kept;
-      act(() => shown[0]!.lose());
-      // Start again asks for the picture back first, as Play does.
-      await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
-      // It doesn't say that the film starts from the beginning: Play asks.
-      await screen.findByText('The picture is back. Press Play to watch.');
-      expect(shown).toHaveLength(2);
-      expect(kept).toEqual(was);
-      expect(clearProgress).not.toHaveBeenCalled();
-      await press(await carryOn());
-      expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
-      expect(clearProgress).not.toHaveBeenCalled();
-      vi.restoreAllMocks();
-    });
+          () => 'film',
+          { keptIn: 'browser', off: null, keepFilm: null },
+        );
+        vi.spyOn(ScreeningPlayer.prototype, 'isLive').mockReturnValue(live);
+        const { shown } = await opened({ production, savedPlace });
+        const carryOn = async () => {
+          await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+          return screen.findByRole('group', { name: /^Somebody has played this/ });
+        };
+        const press = (within_: HTMLElement) =>
+          userEvent.click(within(within_).getByRole('button', { name: 'Carry on' }));
+        await press(await carryOn());
+        await screen.findByRole('button', { name: 'Pause' });
+        // The next scene begins, and is the place saved.
+        await waitFor(
+          () => {
+            act(() => shown[0]!.seek(micros(1)));
+            expect(kept).toEqual(place(third, {}));
+          },
+          { timeout: 4000 },
+        );
+        const was = kept;
+        act(() => shown[0]!.lose());
+        // Start again asks for the picture back first, as Play does.
+        await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
+        // It doesn't say that the film starts from the beginning: Play asks.
+        await screen.findByText('The picture is back. Press Play to watch.');
+        expect(shown).toHaveLength(2);
+        expect(kept).toEqual(was);
+        expect(clearProgress).not.toHaveBeenCalled();
+        await press(await carryOn());
+        expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+        expect(clearProgress).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+      },
+    );
 
     it('measures a film that changed while the picture was away', async () => {
       const { shown, hidden, studio } = await opened();

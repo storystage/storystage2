@@ -313,6 +313,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
       ?.querySelector<HTMLElement>('.sr-controls button');
     (full ? picture?.querySelector('canvas') : play)?.focus();
   }, []);
+  const savedPlace = useSavedPlace({
+    production,
+    keeper: props.savedPlace,
+    active: props.active ?? true,
+    player: slot.get,
+    wake: () => props.soundOut?.get()?.wake(),
+  });
+  const { told } = savedPlace;
+
   // The tab's own stage: made when it opens, disposed when the learner leaves.
   const picture = useShownStage({
     host: canvasRef,
@@ -326,6 +335,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
       // Compare's still would take the film back to a frame it has moved on from.
       if (movedSince.current) setChosen(null);
       // A film the viewer changes begins again: a jump along it doesn't know this viewer's answers.
+      // So does a play that saves its places, as one that goes on from a jump saves no more: Play
+      // asks whether to carry on.
+      const begins =
+        timeline !== null &&
+        (player.isLive(timeline) || (player.playIsOwn && told.current.savesPlaces()));
       if (timeline)
         setKept((k) =>
           // Lost again before it showed: the place it was going to.
@@ -335,8 +349,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
                 film: playable,
                 shelf: models.shelf,
                 timeline,
-                time: player.isLive(timeline) ? 0 : time,
-                restarts: player.isLive(timeline) && time > 0,
+                time: begins ? 0 : time,
+                restarts: begins && time > 0,
               },
         );
       return playing || starting !== null;
@@ -359,15 +373,6 @@ export function ScreeningTab(props: ScreeningTabProps) {
   useEffect(() => {
     onPlayed.current = props.onPlayed;
   });
-
-  const savedPlace = useSavedPlace({
-    production,
-    keeper: props.savedPlace,
-    active: props.active ?? true,
-    player: slot.get,
-    wake: () => props.soundOut?.get()?.wake(),
-  });
-  const { told } = savedPlace;
 
   const stillFailed = (e: unknown) => {
     // The note over the picture says it.

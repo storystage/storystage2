@@ -245,6 +245,7 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
       if (on && !leave.current) clear();
     },
     placeIsSaved: () => on && placeSaved.current,
+    savesPlaces: () => on && !leave.current,
   };
   const told = useRef(own);
   useEffect(() => {

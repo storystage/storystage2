@@ -344,6 +344,11 @@ export class ScreeningPlayer {
     await this.begin(place, () => this.move(place, true));
   }
 
+  /** Whether this play is the viewer's own, from the beginning or a saved place, and not ended. */
+  get playIsOwn(): boolean {
+    return this.isOwn;
+  }
+
   /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
   playsFromStart(from?: Micros): boolean {
     // Play waits for a move under way, so it's from where that goes: the first scene may still be
