@@ -57,6 +57,7 @@ The Prompter is an AI helper in the apps (not the browser version). It explains,
 
 - the learner's request, as text, typed or turned into text on the device;
 - what the Prompter needs to answer it, as text: the storyboard, the script and the code of the production that's open, and what's in its scenes, such as what things are called and where they stand;
+- the names and descriptions of any models imported into that production, as text;
 - the conversation so far, while that production is open.
 
 **What is never sent:** pictures of the scene, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, the script, the name of something in a scene or a question to the Prompter, is sent with the rest of that text.
