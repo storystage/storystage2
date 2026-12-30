@@ -247,7 +247,7 @@ describe('scene state on every renderer (WP18.2)', () => {
     const refused = () => new StageError('unknown_model', 'There is no model called fox.');
     const state = await stateOf(stopping(refused));
     expect(state.detail).toBe(
-      'On WebGPU, the sample film stopped, but not on WebGL2. A model in this scene can’t be found. Choose it again in Backstage.',
+      'On WebGPU, the sample film stopped, but not on WebGL2. The message was: “A model in this scene can’t be found. Choose it again in Backstage.”',
     );
   });
 
