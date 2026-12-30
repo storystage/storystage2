@@ -25,6 +25,7 @@ import {
 } from '@storystage/ast';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { words, type ImportGap } from './gaps.ts';
+import { variablesInReach } from './reach.ts';
 
 /** `validateProgram`'s problems that one statement can cause, such as naming what isn't there. */
 const IN_A_STATEMENT: ReadonlySet<string> = new Set([
@@ -176,7 +177,7 @@ export function fitProgram(
       variables.add(node.name);
   });
 
-  let fitted = program;
+  let fitted = variablesInReach(program, mint, gap);
   // A variable that goes takes the statements that use it with it, so it looks again until none do.
   for (;;) {
     const bad = new Set<NodeId>();
