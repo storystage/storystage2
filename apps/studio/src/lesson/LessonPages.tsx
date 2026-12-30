@@ -241,7 +241,8 @@ export function OpenProblem({
   onBack,
 }: {
   message: string;
-  backups: readonly BackupInfo[];
+  /** `null` for a film whose earlier versions can't be opened either. */
+  backups: readonly BackupInfo[] | null;
   onOpenBackup: (index: number) => void;
   onBack: () => void;
 }) {
@@ -253,8 +254,8 @@ export function OpenProblem({
       <p role="alert" className="ls-problem">
         {message}
       </p>
-      <h2 className="ls-subtitle">{words.t('lesson.earlier')}</h2>
-      {backups.length > 0 ? (
+      {backups && <h2 className="ls-subtitle">{words.t('lesson.earlier')}</h2>}
+      {backups && backups.length > 0 ? (
         <ul className="ls-backups">
           {backups.map((b) => (
             <li key={b.index}>
@@ -265,7 +266,7 @@ export function OpenProblem({
           ))}
         </ul>
       ) : (
-        <p className="ls-note">{words.t('lesson.noEarlier')}</p>
+        backups && <p className="ls-note">{words.t('lesson.noEarlier')}</p>
       )}
       <Button variant="quiet" icon="arrow_back" onPress={onBack}>
         {words.t('lesson.backToFilms')}

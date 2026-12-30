@@ -97,9 +97,28 @@ export function licenceFor(
 /** "Not sure" and CC BY-NC keep a film in school (`mayDistribute`). */
 const STAYS_IN_SCHOOL: readonly LicenceChoice[] = ['not-sure', 'CC BY-NC'];
 
+/** The words that name what's asked about. */
+const LICENCE_WORDS = {
+  sound: {
+    source: 'sound.licence.sourceHelp',
+    maker: 'sound.licence.makerHelp',
+    inSchool: 'sound.licence.inSchool',
+  },
+  model: {
+    source: 'models.sourceHelp',
+    maker: 'models.makerHelp',
+    inSchool: 'models.licence.inSchool',
+  },
+  picture: {
+    source: 'billboard.licence.sourceHelp',
+    maker: 'billboard.licence.makerHelp',
+    inSchool: 'billboard.licence.inSchool',
+  },
+} as const satisfies Record<string, Record<string, WordKey>>;
+
 /**
  * The licence, its version for CC BY, the page and, where asked, who made it. `of` words it for a
- * model, as an Alice file can bring in (`AliceLicences`). `suggestedMaker` is a name the file gives:
+ * model, as an Alice file can bring in (`AliceLicences`), or a billboard's picture. `suggestedMaker` is a name the file gives:
  * a button puts it in the box, where it can be edited, and nothing else does: it's often a pupil's
  * full name, which a school's credits shouldn't show (D's rule). `firstNames` says that rule beside
  * the box where the file gives no name.
@@ -111,7 +130,7 @@ export function LicenceStep({
   value,
   onChange,
 }: {
-  readonly of?: 'sound' | 'model';
+  readonly of?: 'sound' | 'model' | 'picture';
   readonly suggestedMaker?: string;
   readonly firstNames?: boolean;
   readonly value: LicenceFields;
@@ -149,9 +168,7 @@ export function LicenceStep({
       <TextField
         label={words.t('models.source')}
         description={
-          pageNeeded
-            ? words.t(of === 'sound' ? 'sound.licence.sourceHelp' : 'models.sourceHelp')
-            : words.t('models.sourceOptional')
+          pageNeeded ? words.t(LICENCE_WORDS[of].source) : words.t('models.sourceOptional')
         }
         value={value.source}
         onChange={(source) => set({ source })}
@@ -162,9 +179,7 @@ export function LicenceStep({
         <TextField
           label={words.t('models.maker')}
           description={
-            byLicence
-              ? words.t(of === 'sound' ? 'sound.licence.makerHelp' : 'models.makerHelp')
-              : words.t('models.makerOptional')
+            byLicence ? words.t(LICENCE_WORDS[of].maker) : words.t('models.makerOptional')
           }
           value={value.maker}
           onChange={(maker) => set({ maker })}
@@ -189,9 +204,7 @@ export function LicenceStep({
         </div>
       )}
       {choice !== '' && STAYS_IN_SCHOOL.includes(choice) && (
-        <NeutralNote>
-          {words.t(of === 'sound' ? 'sound.licence.inSchool' : 'models.licence.inSchool')}
-        </NeutralNote>
+        <NeutralNote>{words.t(LICENCE_WORDS[of].inSchool)}</NeutralNote>
       )}
     </>
   );
