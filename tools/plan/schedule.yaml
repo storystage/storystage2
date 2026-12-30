@@ -20,7 +20,7 @@ week0: 2026-10-19
 
 # The date the actual dates below were last brought up to date. The forecast in workplan 5a
 # starts from it (WP1.12).
-as_of: 2026-12-27
+as_of: 2026-12-30
 
 # Lanes for strands that start only after the release candidate; their slack is measured to the
 # end of the whole plan rather than the end of the pilot.
@@ -854,6 +854,8 @@ items:
     weeks: 0.3
     basis: release plan of 27 Dec
     after: [WP27d]
+    started: 2026-12-29
+    finished: 2026-12-30
   - id: WP24a
     label: Teacher journey, Prompter access model, relay spike (24.1–24.3)
     lane: Apps
@@ -1135,6 +1137,8 @@ items:
     weeks: 3
     basis: games and rides
     after: [UPDATE1]
+    started: 2026-12-28
+    finished: 2026-12-30
   - id: WP4e
     label: 'Joints turn the right way, hands and wings stay put, animals’ feet, skylines (4.12 to 4.14, 5.10, 5.11)'
     lane: Games and rides
@@ -1149,6 +1153,8 @@ items:
     weeks: 1.5
     basis: games and rides
     after: [WP27a]
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: WP27b
     label: 'Variables for the whole film, in the program, the format and playing (27.1)'
     lane: Games and rides
@@ -1184,6 +1190,7 @@ items:
     weeks: 2.5
     basis: games and rides
     after: [UPDATE1, WP10e]
+    started: 2026-12-28
   - id: WP27e
     label: Tilt steering trial (27.5)
     lane: Games and rides
