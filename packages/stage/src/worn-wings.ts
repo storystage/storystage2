@@ -97,14 +97,18 @@ export function heldSpans(
  * Moves one after another are one beat, which only starts again from rest once it has settled.
  */
 export function beatAt(
-  travels: readonly Span[],
+  all: readonly Span[],
   held: readonly Span[],
   t: number,
 ): { weight: number; elapsed: number } | null {
+  const travels = sinceSettled(all, t);
   const inside = (spans: readonly Span[], x: number) =>
     spans.some((s) => s.start <= x && x < s.end);
+  const from = Math.min(...travels.map((s) => s.start));
   const changes = [
-    ...new Set([...travels, ...held].flatMap((s) => [s.start, s.end]).filter((x) => x < t)),
+    ...new Set(
+      [...travels, ...held].flatMap((s) => [s.start, s.end]).filter((x) => x < t && x >= from),
+    ),
   ].sort((a, b) => a - b);
   let weight = 0;
   let began = 0;
@@ -116,4 +120,20 @@ export function beatAt(
     } else weight = Math.max(0, weight - long / BEAT_OUT);
   });
   return weight > 0 ? { weight, elapsed: t - began } : null;
+}
+
+/**
+ * The travels since the wings last had long enough to settle: what came before that no longer
+ * matters, and somebody who's steered may have set off thousands of times.
+ */
+function sinceSettled(travels: readonly Span[], t: number): readonly Span[] {
+  let first = 0;
+  let end = -Infinity;
+  for (const [i, s] of travels.entries()) {
+    // Only if they're in order, as one object's are.
+    if (i > 0 && s.start < travels[i - 1]!.start) return travels;
+    if (s.start <= t && s.start > end + 2 * BEAT_OUT) first = i;
+    end = Math.max(end, s.end);
+  }
+  return travels.slice(first);
 }
