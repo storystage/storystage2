@@ -57,6 +57,7 @@ import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
 import { isChance, loopGaps, NEW_ANSWER } from './loops.ts';
 import { sharedListGaps } from './shared-lists.ts';
+import { askedOfWholes } from './parts.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -1757,12 +1758,13 @@ export function buildProgram(
     methods: sceneMethods,
     listeners,
   };
-  const program = fitProgram(
+  const fitted = fitProgram(
     { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
     mint,
     (g) => gaps.push(g),
   );
-  gaps.push(...loopGaps(program), ...sharedListGaps(program));
+  const { program, gaps: parts } = askedOfWholes(fitted);
+  gaps.push(...parts, ...loopGaps(program), ...sharedListGaps(program));
   // A film to watch ends when its script does: nothing else keeps it going (spec 03, section 3.1).
   if (
     filmKindFor(program) === 'linear' &&
@@ -1773,6 +1775,15 @@ export function buildProgram(
       what: 'a second event for when the scene starts',
       where: `${world.sceneName}.initializeEventListeners`,
       why: 'Its blocks run alongside “When the scene starts”, as in Alice. But the film ends when that has finished, so they may be cut short.',
+    });
+  // A film to watch ends when its script does: no event of these keeps it going (spec 03, 3.1).
+  const watching = listeners.filter((l) => l.event !== 'sceneStart' && l.body.length > 0);
+  if (watching.length > 0 && filmKindFor(program) === 'linear')
+    gaps.push({
+      kind: 'event',
+      what: watching.length === 1 ? 'an event' : `${watching.length} events`,
+      where: `${world.sceneName}.initializeEventListeners`,
+      why: 'Alice goes on waiting for events for as long as the world is open. A film to watch ends when “When the scene starts” has finished, so they may not happen, or may be cut short. A “wait” at the end of it gives them time.',
     });
   return {
     program,
