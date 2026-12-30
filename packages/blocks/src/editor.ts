@@ -265,7 +265,7 @@ export interface BlocksEditorOptions extends FilmSoundWords {
     readonly anchor: Element | null;
     /** For "set item … of … to …": `names` are the lists, and it asks only which of them. */
     readonly items: boolean;
-  }) => Promise<{ readonly id: NodeId; readonly item?: true } | null>;
+  }) => Promise<{ readonly id: NodeId; readonly item?: boolean } | null>;
 }
 
 /** What a variable may hold, as the variable block's question offers it. */
@@ -847,7 +847,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const items = entry === 'control:setItem';
     const settable = items ? listsToSetAt(program, fresh.place) : names.filter((v) => v.assignable);
     if (settable.length === 0) {
-      host.announce(WORDS['editor.nothingToSet']!);
+      host.announce(WORDS[items ? 'editor.noListToChange' : 'editor.nothingToSet']!);
       return null;
     }
     const only = items && settable.length === 1 ? settable[0] : undefined;

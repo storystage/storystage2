@@ -35,11 +35,13 @@ import {
   listenerListOf,
   emptySlots,
   namesAt,
+  listsToSetAt,
   newAssign,
   lineCall,
   newCall,
   newControl,
   newLocal,
+  newSetItem,
   type Ask,
   type CascadeOptions,
   type ControlKind,
@@ -49,6 +51,7 @@ import {
   type PaletteTab,
   type Place,
   type PaletteLine,
+  scopeAt,
   type ReferenceType,
   methodTitleIn,
   type StatementPlace,
@@ -74,7 +77,7 @@ import {
   toggleEnabled,
   type Change,
 } from './actions.ts';
-import { asksFirst, ControlBar, type BarKind } from './controls.tsx';
+import { asksFirst, ControlBar, type AskingKind, type BarKind } from './controls.tsx';
 import {
   addListener,
   answerSlot,
@@ -181,6 +184,13 @@ type Menu =
       readonly at: StatementPlace;
       readonly anchor: Element;
       readonly names: readonly NameInScope[];
+    }
+  /** The set item tile's question, when there's more than one list: which. */
+  | {
+      readonly kind: 'setItem';
+      readonly at: StatementPlace;
+      readonly anchor: Element;
+      readonly names: readonly NameInScope[];
     };
 
 interface MovingState extends Moving {
@@ -234,7 +244,7 @@ export class TileEditor implements CodeEditor {
   /** A new block being dragged from the palette or the control bar: a question is a value. */
   private fresh: Statement | Expression | null = null;
   /** Being dragged from the bar: a variable or set tile, which asks its question once dropped. */
-  private freshAsk: 'variable' | 'assign' | null = null;
+  private freshAsk: AskingKind | null = null;
   /** During a drag: the place the pointer is over, and what each place checked so far said. */
   private over: string | null = null;
   private verdicts = new Map<string, boolean>();
@@ -661,16 +671,27 @@ export class TileEditor implements CodeEditor {
   }
 
   /**
-   * The variable or set tile, for a place: ask its question by the tile, then put it in through
-   * the cascade like any other block (spec 14, 2.3). Set needs a variable there that may change.
+   * The variable, set or set item tile, for a place: ask its question by the tile, then put it in
+   * through the cascade like any other block (spec 14, 2.3). Set needs a variable there that may
+   * change, and set item a list; with only one list there's nothing to ask.
    */
-  private askFirst(kind: 'variable' | 'assign', at: StatementPlace): void {
+  private askFirst(kind: AskingKind, at: StatementPlace): void {
     if (!this.element) return;
     const names = namesAt(this.host!.program(), at);
     const anchor =
       this.element.querySelector(`[data-kind="${kind}"]`) ?? this.element.querySelector('.tl-tree');
     if (!anchor) return;
-    if (kind === 'variable') {
+    if (kind === 'setItem') {
+      const lists = listsToSetAt(this.host!.program(), at);
+      const [only] = lists;
+      if (!only) {
+        this.host!.announce(t('setItem.none'));
+        this.render();
+        return;
+      }
+      if (lists.length === 1) return this.answered(this.setOne(only), at);
+      this.menu = { kind, at, anchor, names: lists };
+    } else if (kind === 'variable') {
       this.menu = { kind, at, anchor, taken: names.map((v) => v.name) };
     } else {
       const settable = names.filter((v) => v.assignable);
@@ -684,7 +705,12 @@ export class TileEditor implements CodeEditor {
     this.render();
   }
 
-  /** The variable or set tile's question was answered: the block, then the cascade. */
+  /** "set item ??? of squares to ???", for a list in reach. */
+  private setOne(list: NameInScope): Statement {
+    return newSetItem(list.id, idMinter(this.host!.program()), list);
+  }
+
+  /** The variable, set or set item tile's question was answered: the block, then the cascade. */
   private answered(node: Statement, at: StatementPlace): void {
     this.menu = null;
     this.begin(node, at);
@@ -735,7 +761,7 @@ export class TileEditor implements CodeEditor {
     const label =
       slot.param !== undefined
         ? slot.slot === 'items'
-          ? t('slot.itemAt', { n: String(Number(slot.param) + 1) })
+          ? t('slot.itemAt', { n: slot.param })
           : word(`param.${slot.param}`)
         : pending.node.kind === 'local'
           ? pending.node.name
@@ -987,11 +1013,28 @@ export class TileEditor implements CodeEditor {
         <ChooseVariable
           anchor={menu.anchor}
           names={menu.names}
+          offerItems
           onClose={nothing}
-          onChoose={(variable) => {
+          onChoose={(variable, item) => {
             // It says whose it is: the method's, the scene's (7.18) or the film's (27.1).
             const held = menu.names.find((v) => v.id === variable);
-            this.answered(newAssign(variable, idMinter(program), held), menu.at);
+            this.answered(
+              item && held ? this.setOne(held) : newAssign(variable, idMinter(program), held),
+              menu.at,
+            );
+          }}
+        />
+      );
+    if (menu.kind === 'setItem')
+      return (
+        <ChooseVariable
+          anchor={menu.anchor}
+          names={menu.names}
+          title={t('setItem.title')}
+          onClose={nothing}
+          onChoose={(list) => {
+            const held = menu.names.find((v) => v.id === list);
+            if (held) this.answered(this.setOne(held), menu.at);
           }}
         />
       );
@@ -1136,7 +1179,7 @@ export class TileEditor implements CodeEditor {
             const mint = idMinter(program());
             if (asksFirst(kind as BarKind)) {
               // Dragged as a note, which goes wherever a statement can; the question comes after.
-              this.freshAsk = kind as 'variable' | 'assign';
+              this.freshAsk = kind as AskingKind;
               this.startFresh({ id: mint(), kind: 'comment', text: '' });
             } else this.startFresh(newControl(kind as ControlKind, mint));
           },
@@ -1144,6 +1187,14 @@ export class TileEditor implements CodeEditor {
       },
     };
   })();
+
+  /** Whether the open method can change a list: a scene's own, which it sees wherever it is. */
+  private hasLists(program: Program): boolean {
+    return (
+      this.method !== null &&
+      scopeAt(program, this.method).some((v) => v.assignable && v.type.kind === 'array')
+    );
+  }
 
   private render(): void {
     const host = this.host;
@@ -1176,7 +1227,7 @@ export class TileEditor implements CodeEditor {
               onOpen={(method) => this.openMethod(method)}
               onAddEvent={(event) => this.addEvent(event)}
             >
-              <ControlBar {...bar} />
+              <ControlBar {...bar} lists={this.hasLists(program)} />
               <TilesView
                 program={shown}
                 words={this.options}

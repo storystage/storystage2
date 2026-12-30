@@ -94,7 +94,9 @@ type VariableQuestion =
       readonly kind: 'assign';
       readonly names: readonly NameInScope[];
       readonly anchor: Element;
-      readonly answer: (chosen: { readonly id: NodeId; readonly item?: true } | null) => void;
+      /** It asks only which list, for "set item". */
+      readonly items: boolean;
+      readonly answer: (chosen: { readonly id: NodeId; readonly item?: boolean } | null) => void;
     };
 
 export default function BlocksPanel({
@@ -178,12 +180,13 @@ export default function BlocksPanel({
             },
           });
         }),
-      chooseVariable: ({ names, anchor }) =>
+      chooseVariable: ({ names, anchor, items }) =>
         new Promise((resolve) => {
           if (!anchor) return resolve(null);
           setVariable({
             kind: 'assign',
             names,
+            items,
             anchor,
             answer: (chosen) => {
               setVariable(null);
@@ -323,7 +326,10 @@ export default function BlocksPanel({
         <ChooseVariable
           anchor={variable.anchor}
           names={variable.names}
-          onChoose={(id) => variable.answer({ id })}
+          {...(variable.items
+            ? { title: words.t('production.setItem.which') }
+            : { offerItems: true })}
+          onChoose={(id, item) => variable.answer({ id, item })}
           onClose={() => variable.answer(null)}
         />
       )}

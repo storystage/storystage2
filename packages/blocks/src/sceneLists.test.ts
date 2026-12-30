@@ -133,7 +133,7 @@ describe('"set item … of … to …"', () => {
       node: newSetItem(squares, idMinter(program), { field: true }),
     } as const;
     const outcome = await dropFromPalette(program, fresh, ask);
-    expect(asked).toEqual(['position', 'value']);
+    expect(asked).toEqual(['which item', 'value']);
     if (outcome.kind !== 'edits') throw new Error(JSON.stringify(outcome));
     expect(outcome.edits.map((e) => e.kind)).toEqual(['insert']);
     const after = applyEdits(program, outcome.edits);
