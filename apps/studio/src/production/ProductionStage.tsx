@@ -75,7 +75,7 @@ import {
   withMarker,
 } from './setup.ts';
 import { addObject, objectName, withObject } from '@storystage/production';
-import type { EditTarget, EditableStage } from '@storystage/stage';
+import type { EditTarget, EditableStage, PlacedTarget } from '@storystage/stage';
 import {
   CAMERA,
   type BackstageId,
@@ -263,7 +263,7 @@ const DRAG_STEP = {
 function moved(
   p: Production,
   scene: SceneId,
-  target: EditTarget,
+  target: PlacedTarget,
   transform: Transform,
 ): { label: string; next: Production } | null {
   const setup = p.scenes.find((s) => s.id === scene)?.setup;
@@ -842,7 +842,9 @@ export function ProductionStage({
                       ? null
                       : 'marker' in chosen
                         ? `${MARKER_KEY}${chosen.marker}`
-                        : chosen.object
+                        : 'object' in chosen
+                          ? chosen.object
+                          : null
                   }
                   onChoose={(key) =>
                     choose(
