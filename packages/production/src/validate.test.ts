@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STAND_IN_SHAPES, TEXT_MODEL_LENGTH, shapeOf } from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
 import {
   checkFrameShape,
@@ -87,5 +88,62 @@ describe('the shape checks', () => {
     expect(withLight({ brightness: 1 }, 'Prop')).toEqual([
       expect.stringMatching(/light: should be only on a light/),
     ]);
+  });
+
+  /** What's wrong with scene 1 when its one object is changed so. */
+  const withObject = (change: object, options = {}) => {
+    const scene = json(p.scenes[0]!);
+    const objects = [{ ...scene.setup.objects[0], ...change }];
+    const changed = { ...scene, setup: { ...scene.setup, objects } };
+    return checkSceneShape(json(changed), 'scenes/s1.json', options);
+  };
+
+  it('the words 3D text starts with are short, and only on 3D text (format 1.21.0)', () => {
+    const long = '🦉'.repeat(TEXT_MODEL_LENGTH);
+    for (const text of [undefined, '', 'The end', 'Two\nlines', long])
+      expect(withObject({ class: 'Text', text })).toEqual([]);
+    expect(withObject({ class: 'Text', text: `${long}!` })).toEqual([
+      expect.stringMatching(/objects\[0\]\.text: should be at most 1000 characters/),
+    ]);
+    // A newer StoryStage's film keeps to it as well, as the stage has to draw them.
+    expect(withObject({ class: 'Text', text: `${long}!` }, { allowExtra: true })).toHaveLength(1);
+    expect(withObject({ class: 'Text', text: 7 })).toEqual([expect.stringMatching(/\.text/)]);
+    expect(withObject({ class: 'Prop', text: 'The end' })).toEqual([
+      expect.stringMatching(/\.text: should be only on 3D text/),
+    ]);
+  });
+
+  it('a stand-in’s shape is a known one, on the class it goes with (format 1.21.0)', () => {
+    const shaped = (shape: unknown, cls: string, options = {}) =>
+      withObject({ class: cls, model: { standIn: 'Box', shape } }, options);
+    for (const shape of STAND_IN_SHAPES) {
+      const [right, wrong] = shape === 'billboard' ? ['Billboard', 'Prop'] : ['Prop', 'Billboard'];
+      expect(shaped(shape, right!), shape).toEqual([]);
+      expect(shaped(shape, wrong!), shape).toEqual([
+        expect.stringMatching(/model\.shape: should be only on a/),
+      ]);
+      expect(shaped(shape, 'Biped'), shape).toHaveLength(1);
+    }
+    expect(shaped(undefined, 'Biped')).toEqual([]);
+    expect(shaped('Box', 'Prop')).toEqual([expect.stringMatching(/should be one of box, ball/)]);
+    expect(shaped(3, 'Prop')).toEqual([expect.stringMatching(/model\.shape: should be text/)]);
+  });
+
+  it('a back colour is only on a billboard (format 1.21.0)', () => {
+    expect(withObject({ class: 'Billboard', backPaint: 'black' })).toEqual([]);
+    expect(withObject({ class: 'Billboard', backPaint: 3 })).toHaveLength(1);
+    expect(withObject({ class: 'Prop', backPaint: 'black' })).toEqual([
+      expect.stringMatching(/\.backPaint: should be only on a billboard/),
+    ]);
+  });
+
+  it('lets in a shape from a newer StoryStage, to draw as a labelled outline', () => {
+    const model = { standIn: 'Pyramid', shape: 'pyramid' };
+    expect(withObject({ class: 'Prop', model })).toHaveLength(1);
+    expect(withObject({ class: 'Prop', model }, { allowExtra: true })).toEqual([]);
+    expect(shapeOf(model)).toBeNull();
+    // The label says nothing of the shape: a learner may call a stand-in "box".
+    expect(shapeOf({ standIn: 'box' })).toBeNull();
+    expect(shapeOf({ standIn: 'Pyramid', shape: 'ball' })).toBe('ball');
   });
 });

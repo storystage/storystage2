@@ -102,13 +102,16 @@ describe('3D text', () => {
     expect(pictures).toHaveLength(3);
   });
 
-  it('is as tall as its box and as wide as it comes, each line above the next', async () => {
+  it('stands on its origin, a line as tall as its box, and as wide as it comes', async () => {
+    // What hangs below a line, as a “g” does: 28 of a line's 128.
+    const below = (28 / 128) * 0.5;
     const one = size(parts(await shown({ text: 'Cat' })).words);
-    expect(one.bottom).toBeCloseTo(0);
-    expect(one.top).toBeCloseTo(0.5);
+    expect(one.bottom).toBeCloseTo(-below);
+    expect(one.top).toBeCloseTo(0.5 - below);
     expect(one.width).toBeCloseTo(((3 * 50 + 16) / 128) * 0.5);
     const two = size(parts(await shown({ text: 'Cat\nowl' })).words);
-    expect(two).toMatchObject({ bottom: 0, top: 1 });
+    expect(two.bottom).toBeCloseTo(-below);
+    expect(two.top).toBeCloseTo(1 - below);
     expect(pictures.at(-1)!.words).toEqual(['Cat', 'owl']);
   });
 
@@ -116,6 +119,12 @@ describe('3D text', () => {
     const { words } = parts(await shown({ text: 'x'.repeat(1000) }));
     expect(pictures.at(-1)!.width).toBe(4096);
     expect(size(words).width).toBeCloseTo((50_016 / 128) * 0.5);
+  });
+
+  it('draws the first 1,000 characters of a text that a block made longer', async () => {
+    const text = `${'🐱'.repeat(999)}ab`;
+    await shown({}, [{ object: score, kind: 'text', text }]).then((s) => s.seek(micros(2)));
+    expect(pictures.at(-1)!.words).toEqual([`${'🐱'.repeat(999)}a`]);
   });
 
   it('is in its paint, white without any, and fades', async () => {

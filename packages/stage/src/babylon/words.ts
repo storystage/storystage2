@@ -14,7 +14,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import type { Transform } from '@storystage/story-api';
+import { TEXT_MODEL_LENGTH, type Transform } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import type { ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
@@ -37,6 +37,10 @@ const FONT = `700 ${LETTERS}px "Atkinson Hyperlegible", "Noto Sans", system-ui, 
 const FROM_THE_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
 const linesOf = (text: string) => text.split(/\r\n|\r|\n/);
+
+/** As much of a text as is drawn. A block's can be far longer. */
+const drawable = (text: string) =>
+  text.length > TEXT_MODEL_LENGTH ? [...text].slice(0, TEXT_MODEL_LENGTH).join('') : text;
 
 type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -162,19 +166,21 @@ class WordsView extends ObjectView {
     if (this.said !== null) this.blockLabel?.setEnabled(false);
   }
 
-  private say(text: string | null): void {
-    this.said = text;
+  private say(given: string | null): void {
+    this.said = given;
+    const text = given === null ? null : drawable(given);
     for (const mesh of this.all) mesh.setEnabled(text === null);
     const drawn = text === null ? null : drawWords(text);
     this.words.setEnabled(drawn !== null);
     if (!drawn) return;
     this.surface.diffuseTexture?.dispose();
     this.surface.diffuseTexture = pictureOf(this.words.name, drawn, this.words.getScene());
-    // The last line stands on the origin, and those before it are above.
+    // The last line's letters stand on the origin, and the lines before it are above.
     const { min, max } = this.box;
     const line = max.y - min.y;
-    const top = min.y + linesOf(text!).length * line;
-    sheet(drawn.across * line, min.y, top).applyToMesh(this.words);
+    const bottom = min.y - (1 - LETTERS / LINE) * line;
+    const top = bottom + linesOf(text!).length * line;
+    sheet(drawn.across * line, bottom, top).applyToMesh(this.words);
   }
 }
 
