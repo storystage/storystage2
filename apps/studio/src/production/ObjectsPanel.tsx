@@ -45,7 +45,7 @@ import { darkLights, isLight } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
-import { ShapeSides, TextWords } from './ShapeFields.tsx';
+import { ShapeSides, TextWords, hasSides } from './ShapeFields.tsx';
 import { TrackPanel, stoppedWords } from './TrackPanel.tsx';
 import { nudgeTrack, otherMetres, removeTrack, writeTrack } from './tracks.ts';
 
@@ -189,7 +189,12 @@ export function ObjectsPanel({
   /** A marker and a light have no size of their own. */
   const sized = (e: Entry) => e.object !== null && !isLight(e.object);
   const fields = (e: Placed) =>
-    sized(e) ? OBJECT_FIELDS : light?.kind === 'spot' ? SPOT_FIELDS : MARKER_FIELDS;
+    // A shape's own sides say how big it is, so it has no Size as well (D).
+    sized(e) && !(e.object && hasSides(e.object))
+      ? OBJECT_FIELDS
+      : light?.kind === 'spot'
+        ? SPOT_FIELDS
+        : MARKER_FIELDS;
   // What the last Remove said: refused while code uses the object, with where.
   const [refusal, setRefusal] = useState<{ name: string; refusal: SceneRefusal } | null>(null);
   // The entry picked up from the keyboard, and which pick-up this is, for its one undo step.

@@ -8,7 +8,12 @@
 import type { MethodDecl, NodeId, Program, TypeDecl } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
 import { modelFields, newObjectType, sceneType } from '@storystage/staging';
-import type { BackstageId, SceneObjectSetup, StoryClass } from '@storystage/story-api';
+import {
+  shapeOf,
+  type BackstageId,
+  type SceneObjectSetup,
+  type StoryClass,
+} from '@storystage/story-api';
 import {
   classOf,
   splitWords,
@@ -24,13 +29,16 @@ export type ModelName = (model: BackstageId) => string | null;
 type Model = SceneObjectSetup['model'];
 
 /**
- * A model's name: a stand-in's label; a Backstage model's from Backstage, else from the film's
+ * A model's name: a stand-in's label, but "text" for 3D text, whose label can be a whole sentence
+ * (its class would be named after it); a Backstage model's from Backstage, else from the film's
  * packed models (one not checked yet, or that failed its check, is only there), else the last part
  * of its id (`class/Biped/big-robot` is "big robot", as the studio names a missing model).
  */
 const nameOf = (p: Production, modelName: ModelName, model: Model): string =>
   typeof model !== 'string'
-    ? model.standIn
+    ? shapeOf(model) === 'text'
+      ? 'text'
+      : model.standIn
     : (modelName(model) ??
       p.manifest.models.find((m) => m.item.id === model)?.item.displayName ??
       (model.split('/').pop() ?? model).replace(/-/g, ' '));

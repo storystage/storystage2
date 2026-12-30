@@ -187,7 +187,7 @@ describe('3D text and 3D shapes, in an interactive film', () => {
     const user = userEvent.setup();
     const studio = storyboard('off', interactive);
     await press(user, '3D text');
-    await press(user, 'Add to scene 1’s cast');
+    await press(user, 'Add 3D text to scene 1’s cast');
     expect(screen.getByRole('alert').textContent).toBe('Type some words first.');
     await user.type(
       screen.getByRole('textbox', { name: 'What should it say?' }),

@@ -1,6 +1,6 @@
 /**
  * What only a simple shape or 3D text has in Objects in this scene (the owner, 30 Dec 2026): a
- * shape's sides in metres, as Size makes the whole thing bigger or smaller, and the words 3D text
+ * shape's sides in metres, in place of Size, and the words 3D text
  * says when the scene starts. Each run of typing is one undo step.
  */
 import { withObject, type SceneId } from '@storystage/production';
@@ -52,6 +52,12 @@ export const SIDE_LIMITS = { min: 0.01, max: 100, step: 0.1 };
 /** An object's shape, or `null` for a model or a labelled outline. */
 export const shapeOfObject = (o: SceneObjectSetup): StandInShape | null =>
   typeof o.model === 'string' ? null : shapeOf(o.model);
+
+/** Whether an object has boxes for its own sides, in place of Size. */
+export function hasSides(o: SceneObjectSetup): boolean {
+  const shape = shapeOfObject(o);
+  return shape !== null && SIDES[shape] !== undefined;
+}
 
 /** What the list calls a shape or 3D text beside its name: "Ball", "3D text". `null` for others. */
 export function shapeName(o: SceneObjectSetup): string | null {

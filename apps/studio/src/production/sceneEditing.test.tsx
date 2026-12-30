@@ -975,7 +975,7 @@ describe('3D text and 3D shapes in an interactive film', () => {
       screen.getByRole('textbox', { name: 'What should it say?' }),
       'Find{Enter}the key',
     );
-    await user.click(screen.getByRole('button', { name: 'Add to the scene' }));
+    await user.click(screen.getByRole('button', { name: 'Add 3D text to the scene' }));
     expect(setupOf(studio()).objects.at(-1)).toMatchObject({
       id: 'text',
       class: 'Text',

@@ -408,6 +408,8 @@ describe('a simple shape and 3D text', () => {
   ] as const)('has a %s’s own sides', (shape, sides) => {
     withMade(made(shape));
     expect(SIDES.filter((s) => box(s))).toEqual(sides);
+    // One way to change how big it is: 3D text has no sides, so it keeps Size.
+    expect(box('Size') !== null).toBe(shape === 'text');
   });
 
   it('makes a wall of a box, each side its own undo step', async () => {

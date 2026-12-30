@@ -17,7 +17,7 @@ export interface TextAndShapesActions {
   onText(text: string): void;
   /** A shape's Add button, for a screen reader: "Add a ball to the scene". */
   shapeLabel(shape: string): string;
-  /** 3D text's button: "Add to the scene". */
+  /** 3D text's button: "Add 3D text to the scene". */
   readonly textLabel: string;
   /** The most characters, and what to say at that many. */
   readonly textLimit: number;
