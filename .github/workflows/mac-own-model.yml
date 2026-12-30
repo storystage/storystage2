@@ -1,0 +1,31 @@
+# A trial only, never merged: the finished Mac test copy opens a film with its own model.
+name: Mac own model (trial)
+on:
+  push:
+    branches: [s8/mac-own-model]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  own:
+    name: its own model, on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, xcode-27, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          gh run download 52717224697 -n mac-test -D dmg
+          echo "eb35b4334a0edbfe30b5b2870038f9d37353e66eff94fdb8bb3b89c1111c0273  dmg/StoryStage-2-mac-test-2.dmg" | shasum -a 256 -c
+      - run: bash .github/mac-trial/own.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: own-${{ matrix.os }}
+          path: seen/
+          retention-days: 7
