@@ -3,6 +3,70 @@
   is a var(--ss-*) from @storystage/ui's ThemeRoot (shell.test.ts checks).
 */
 
+/*
+  Settings' seven tabs (section 9.3a). They go on to another line, never off the side: at the
+  largest text, in a narrow window or zoomed in.
+*/
+.st-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  width: 100%;
+}
+.st-tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--ss-field);
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+}
+.st-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-weight: 700;
+  color: var(--ss-text);
+  cursor: pointer;
+  outline: none;
+}
+.st-tab[data-selected] {
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
+}
+.st-tab[data-focus-visible] {
+  box-shadow:
+    0 0 0 2px var(--ss-field),
+    0 0 0 5px var(--ss-focus);
+}
+.st-tab-mark {
+  display: inline-flex;
+}
+.st-tab-mark .ss-icon {
+  fill: currentcolor;
+}
+.st-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  outline: none;
+}
+/* The other tabs' cards stay as they are, out of sight. */
+.st-tab-panel[inert] {
+  display: none;
+}
+.st-tab-panel[data-focus-visible] {
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--ss-focus);
+}
+
 .st-page {
   --ss-surface: var(--ss-panel-2);
   display: flex;

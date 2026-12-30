@@ -4,6 +4,7 @@ import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from '../devStudio.ts';
 import { cancelled, said, standInVoice } from '../standInVoice.ts';
+import { openSettings } from '../openSettings.ts';
 
 // The M5 gate, "Prompter and speech" (workplan section 5; WP18.2): the Prompter works in the
 // desktop app with the owner's key, and voice in and out work on the device. The manual script
@@ -20,7 +21,7 @@ test('M5: speak lines are British by default, with American as the switch in Set
 }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Voices');
   const accent = page.getByRole('radiogroup', { name: 'Accent for speak lines' });
   await expect(accent.getByRole('radio', { name: 'British English' })).toBeChecked();
   await expect(accent.getByRole('radio', { name: 'American English' })).not.toBeChecked();
