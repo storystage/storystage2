@@ -360,8 +360,6 @@ An event kind is the `event` of a `listener` in the AST.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** a "follow the track" block (in the catalogue, not run yet); and the five "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
-
 **The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** `steerWithJoystick` and `buttonPress` are in the catalogue, but nothing runs them yet, so no menu offers them (`OFFERED_EVENTS`, one list for both editors and the Prompter). What's particular to them:
 - **Which button, and the words on it, are fixed before the scene starts,** as its strip is drawn first. The check refuses a value that would be worked out as the scene plays, and the menus don't offer one.
 - **The words** are 12 characters at most, spaces at the ends not counted (`buttonWordsFit`), and none means the button's number. If two events in a scene put different words on one button, the first event's show (`wordsOnButtons`), and both editors say so beside the other.
@@ -429,7 +427,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `runtime` |
-| `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `needs:goAlong` |
+| `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `command:goAlong` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
@@ -492,7 +490,7 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
    - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
-3. **`goAlong` (`24-tracks.md`, section 3) isn't built yet:** the stage's part is S3's. Until then no editor offers it, and a film that has one stops there (`isBuilt`).
+3. **`goAlong` (`24-tracks.md`, section 3)** goes along one of the scene's tracks.
    - **`speed` or `duration`, never both** (`notWith` in `DETAILS`, `clashOf`). The menus stop offering one once the other is there, and the program check refuses a film that has both.
    - **Two details left out mean something else on this block** (`leftOut`): with no `duration`, the time is worked out from the speed; with no `animationStyle`, the speed is steady.
    - **Laps on an open track** are for the check that can see the scene's set-up, as a program doesn't know whether a track is looped.
@@ -540,7 +538,6 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 <!-- catalog:stage -->
 | Need | What it asks for | Blocks |
 | --- | --- | --- |
-| `goAlong` | Go along one of the scene’s tracks (spec 24, section 3) | `goAlong` |
 | `joystick` | The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2) | `steerWithJoystick`, `buttonPress` |
 <!-- /catalog:stage -->
 

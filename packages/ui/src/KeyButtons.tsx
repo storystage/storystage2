@@ -216,6 +216,8 @@ export function KeyButtons(props: KeyButtonsProps) {
     </OneKey>
   );
   const arrows = keys.filter((k) => isArrow(k.key));
+  // Up alone, or no up: no empty row above or below them.
+  const oneRow = arrows.length === 1 || !arrows.some((k) => arrowOf(k.key) === 'up');
   const others = keys.filter((k) => arrowOf(k.key) === null);
 
   return (
@@ -230,7 +232,11 @@ export function KeyButtons(props: KeyButtonsProps) {
             ) : (
               <Joystick active={active} onPush={onPush} />
             ))}
-          {arrows.length > 0 && <div className="ss-keys-arrows">{arrows.map(button)}</div>}
+          {arrows.length > 0 && (
+            <div className="ss-keys-arrows" data-one-row={oneRow || undefined}>
+              {arrows.map(button)}
+            </div>
+          )}
           {others.length > 0 && <div className="ss-keys-others">{others.map(button)}</div>}
         </div>
       )}

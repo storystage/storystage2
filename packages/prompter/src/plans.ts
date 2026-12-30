@@ -477,9 +477,9 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 }
 
 /**
- * Why a block isn't offered, or null (section 3.1): one nothing runs yet, such as `goAlong` (spec
- * 02, `isBuilt`), or a question to the viewer, which films can ask but the Prompter can't plan until
- * section 6.13's part of it is built.
+ * Why a block isn't offered, or null (section 3.1): a question to the viewer, which films can ask but
+ * the Prompter can't plan until section 6.13's part of it is built, or one nothing runs yet (spec 02,
+ * `isBuilt`).
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isViewerQuestion(entry.name))
