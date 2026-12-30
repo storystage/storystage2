@@ -210,7 +210,7 @@ Each piece goes in its own block, as JSON, inside a named tag:
 
 ### 2.6 The data blocks, exactly
 
-**Nothing new in a film goes to Claude until it's named here** (S1, 30 Dec 2026). `context.ts` lists each part it sends (`only`, `modelSent`), and never passes on an object whole, so a field that a later format adds stays behind until somebody has thought about it. A test in `context.test.ts` puts an unknown field in every part of a film and checks that both blocks stay the same. To send something new, name it in `context.ts` and here, and ask D whether the privacy notice covers it.
+**Nothing new in a film goes to Claude until it's named here** (S1, 30 Dec 2026). `context.ts` lists each part it sends (`only`, `modelSent`), and never passes on an object whole, so a field that a later format adds stays behind until somebody has thought about it. A test in `context.test.ts` puts an unknown field in every part of a film and checks that both blocks stay the same. To send something new, name it in `context.ts` and here, and first ask D whether both the privacy notice (`docs/privacy.md`) and the set-up screen's sentence (`setup.about.sent`) cover it, as that sentence is what the adult agrees to.
 
 `packages/prompter/src/context.ts` makes both blocks from the open production. `read_project` returns the same two blocks. Numbers are rounded to two decimal places. A rotation that is the identity and a scale of 1 are left out.
 
