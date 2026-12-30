@@ -25,6 +25,7 @@
     "@storystage/host": "workspace:*",
     "@storystage/playback": "workspace:*",
     "@storystage/production": "workspace:*",
+    "@storystage/progress": "workspace:*",
     "@storystage/prompter": "workspace:*",
     "@storystage/screening": "workspace:*",
     "@storystage/selftest": "workspace:*",

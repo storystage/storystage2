@@ -196,6 +196,8 @@ function fillWindow(player: HTMLElement, left: () => void): () => void {
 export interface FullScreen {
   /** The player fills the window, as there's no real full screen: it needs a button to leave. */
   readonly filled: boolean;
+  /** The player is all there is to see, either way. */
+  readonly on: boolean;
   open(): void;
   leave(): void;
 }
@@ -206,6 +208,7 @@ export function useFullScreen(
   leaveButton: RefObject<HTMLElement | null>,
 ): FullScreen {
   const [filled, setFilled] = useState(false);
+  const [real, setReal] = useState(false);
   const asking = useRef<(() => void) | null>(null);
   const filling = useRef<(() => void) | null>(null);
   const from = useRef<Element | null>(null);
@@ -219,6 +222,13 @@ export function useFullScreen(
   );
 
   useEffect(() => {
+    const changed = () =>
+      setReal(!!player.current && document.fullscreenElement === player.current);
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, [player]);
+
+  useEffect(() => {
     if (filled) leaveButton.current?.querySelector('button')?.focus();
     else if (from.current instanceof HTMLElement) {
       from.current.focus();
@@ -228,6 +238,7 @@ export function useFullScreen(
 
   return {
     filled,
+    on: filled || real,
     open: () => {
       const el = player.current;
       if (!el || filling.current) return;
