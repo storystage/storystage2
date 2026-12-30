@@ -377,12 +377,79 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 **Names for the joystick's two buttons (the owner's yes, 28 Dec 2026; words by D):**
 - **The maker may name each one,** so the viewer sees "Jump" and not "Button 1". It's an optional detail on the event for that button, called "words on the button".
 - **With no name,** it shows "Button 1" or "Button 2", and nothing is said about it.
-- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "One or two short words that say what it does, such as Jump or Pick up." Neither editor shows a hint for a detail today, so S5 and S6 settle where it goes.
+- **At most 12 characters,** spaces counted, so a name fits a phone with large text (S5). A longer one is refused: "Keep it to 12 characters or fewer." The hint is "Say what it does in one or two short words, such as Jump or Pick up." (D) The hint is a note under the code while the button's event is open, where the notes about keys and questions are, so it's the same in both editors (S5).
 - **Written words only,** not a variable or words joined together, so the button is known before the scene starts and never changes while it plays.
 - **One name for each button in a scene.** Two events for the same button may name it differently: then the first in the scene's order counts, and the check says so.
 - **A screen reader hears the maker's words alone,** without "Button 1" before them.
 - **They're words the viewer reads,** as a question's are (section 7), so the Prompter may use only the script's words or the learner's own, and leaves the name out if there are none (S7 agrees).
 - **One count for everybody:** the limit, and the function that says why a name won't do, are exported from `@storystage/story-api` with the events, for both editors and the Prompter's check of a plan (S7).
+
+### 5.2 The joystick, its two buttons and a gamepad (S5, 28 Dec 2026; S1, S2, S3 and S6 agree)
+
+**Two new events.** A scene has a joystick, or a button, because an event in it uses one. Nothing else turns them on.
+
+| Event | Takes | Details | Gives | Reads |
+| --- | --- | --- | --- | --- |
+| `steerWithJoystick` | `object: MovableTurnable`, but no marker, as that's only a place to go to (S3) | `speed`, metres a second, as on `goAlong` ([spec 24](24-tracks.md)) | nothing: it holds no blocks, like `moveWithArrowKeys` | steer Fox with the joystick |
+| `buttonPress` | `button: JoystickButton`, which is `button1` or `button2`: a fixed choice, so it's known before the scene starts | `buttonWords` ("words on the button"), `heldKeyPolicy`, `multipleEventPolicy` | nothing | when button 1 is pressed |
+
+- **Steering is smooth.** Forwards and backwards move the object, and left and right turn it, for as long as the joystick is pushed. The further it's pushed, the faster: all the way is `speed`, and a quarter turn each second. Left out, `speed` is a person's or animal's own walk, and 2 metres a second for anything else. It's worked out as the scene starts, as a timer's seconds are, so changing a variable later doesn't change it (S6).
+- **It goes on the level, and turns about the scene's own upright.** So a camera that looks down a little doesn't sink as it goes forwards or lean as it turns (S3).
+- **People and animals walk with their own steps,** and run when they're faster than their walk. They have no steps while they turn on the spot. A vehicle takes its riders with it, so the maker chooses the vehicle and not the rider. A note under the code says so to one who chooses the rider: "Ava rides on car. If you steer Ava, car stays where it is. To move both, steer car." It isn't a problem to put right, as somebody may be walking about on a ship's deck. "Move … with the arrow keys" has the same note, with "move" (D).
+- **Nothing stops it at a wall,** as nothing stops the arrow keys.
+- **`moveWithArrowKeys` stays as it is, a fixed step for each press.** People still slide with it.
+- **Both are the viewer's own events** (`VIEWER_EVENTS`): a linear film refuses them, and what may be saved (section 3) counts them as the viewer's doing.
+- **`heldKeyPolicy` starts as `fireOnceOnPress`** for a button, not `fireMultiple`, so holding Jump jumps once. A maker can change it.
+- **One joystick in a scene.** Two events may steer two things with it, and then both move. If both steer the same thing, the later one in the scene's order counts, with its speed (S2).
+- **No event for "the joystick moved".** It would run many times a second, which decision 0051 kept out for the same reason. A game that needs a direction has "when an arrow key is pressed".
+
+**One program, three ways to play it:**
+
+| | On the screen | On a keyboard | On a gamepad |
+| --- | --- | --- | --- |
+| Joystick | The joystick, or arrow buttons instead | The arrows, or W, A, S and D | The left stick, or the direction pad |
+| Button 1 | Its button | Space, or 1 | The lowest of the four buttons on the right (A, or a cross) |
+| Button 2 | Its button | Enter, or 2 | The one to its right (B, or a circle) |
+
+- **A key that an event in the scene names is that event's,** and never the joystick's or a button's too. A set of four directions counts only if all four are free. If neither set is free, the maker is told, beside the event. The scene can still be played with a keyboard: Tab goes to "Use arrow buttons instead" and to the arrows, and Enter or Space holds one. An event for any key takes the keys in 5.1's table: those its code asks about, and none if it asks about none. So "press any key to start" still leaves the joystick its keys, and both happen (S6).
+- **Space and Enter keep their own work** when the focus is on a control of StoryStage's. 1 and 2 still reach the film then, as numbers do now.
+- **A gamepad works with these events only,** in the first version. It doesn't press a film's keys.
+
+**What the viewer has under the picture** (drawings approved by the owner, 28 Dec 2026; words by D):
+- **The joystick on the left and its buttons on the right,** in the one strip of section 5.1, shown and hidden with it. A scene that also names keys has their buttons too.
+- **"Use arrow buttons instead"** changes the joystick for a cross of four, and "Press again to stop" then works for them: forwards and left can stay on together, to go round a corner. Pressing one again stops that one, and forwards and backwards take each other's place, as left and right do. So nobody has to drag or hold. The choice lasts as long as the others in 5.1.
+- **For a screen reader and a switch, the arrow buttons are the way in:** the joystick itself is a drag, so it's hidden from a screen reader, and "Use arrow buttons instead" is a button beside it.
+- **The joystick goes back to the middle** when it's let go, and whenever a key would be let go (5.1).
+- **A push goes on into the next scene** if that has a joystick too, from the screen, a keyboard or a gamepad (S2, 29 Dec 2026). So somebody who's walking from one scene to the next needn't push again. In a scene without one, it's let go. A button that's held stays down in the same way, so an event for letting it go runs only when it is.
+
+**A gamepad:**
+- **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
+- **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
+- **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere. If that's the only one there, the line under the picture says so: "This gamepad won't work here. Use the joystick on the screen instead.", or the buttons, or Show buttons if they're hidden (D). Settings says to try its cable or USB receiver. The same gamepad can be known by its cable and not over Bluetooth (S1, 29 Dec 2026).
+- **Where a page may not ask for gamepads,** as in another site's frame, there are none, and the film plays on.
+- **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
+- **Nothing about the gamepad is kept or sent,** its name included.
+
+**How it reaches the film:**
+- Two new stage events: `{ kind: 'steer', across, forwards }`, each from -1 to 1, and `{ kind: 'button' | 'buttonRelease', button: 1 | 2 }`. The page sends them to `Playback.event`, not through the canvas, as nothing in the scene is pressed.
+- **`steer` is sent only when it changes,** in steps of a tenth, and at most 10 times a second, as each change adds to what the stage works out for every frame after it (S3). The last one, 0 and 0, is always sent, even when the film is paused, as a key's release is.
+- **The runtime sends the stage one command for each change** (S3's design; S2 agrees): `{ kind: 'steer', object, forwards, across, speed }`, with no length. It holds until that object's next one, and 0 and 0 stops it at once. The stage works out the curve exactly, so the same pushes at the same times always give the same film.
+- **An export, a check and a linear film have no viewer,** so nothing is steered and no button is pressed.
+
+**Who does what, once agreed:**
+
+| Who | What |
+| --- | --- |
+| S6 | Both events, the button's name and its limit in the Story API, the words, Tiles, and what the check says |
+| S2 | The two stage events, `Playback.event` and sending the stage each change |
+| S3 | The stage's `steer` command, and walking with it, after `goAlong` |
+| S5 | The joystick, its buttons, the gamepad and the keyboard in the studio, and Blocks |
+| S7 | The Prompter plans both events |
+| D | The words that are new here: how the two events read, and the line when no keys are free |
+
+**To settle:**
+1. S2: whether one command to the stage suits the runtime.
+2. S5: whether a gamepad works in the Windows app and in the iPad app, tried early on real ones. The website's security settings don't block one. In an iPad app, WebKit reports one only while the web view has the focus (its "first responder"; [WebKit bug 269292](https://bugs.webkit.org/show_bug.cgi?id=269292), fixed in 2024), so S8's app must see to that.
 
 ## 6. The tilt trial (27.5, S8)
 

@@ -106,7 +106,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 9. **Chance** (the owner's choice of 27 Dec 2026; spec 22, section 7.3). A number's menu has a group **random** after maths: "random whole number from ??? to ???", "random number with decimals from ??? to ???" (not where a whole number must go) and "random item from ???". Any other value's menu ends with "random item from ???" by itself, as a group of one would only be another step. The palette has the group for every object, after maths.
    - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 0" and "item 1". The program check refuses taking the last one out.
    - **Not in an event's heading,** which is set once, **nor for a sound, a scene or an animation.** Which sounds a film needs, and which scenes it can go to, are read from the blocks themselves.
-   - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Tiles has this; Blocks has it only in an event's heading so far (S5).
+   - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Both editors have this.
 
 ### 2.4 Labels
 

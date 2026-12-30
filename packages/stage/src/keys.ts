@@ -1,4 +1,3 @@
-/** The Story API's name for a key, from the browser's `KeyboardEvent.key`. Null if it has none. */
 const NAMED: Readonly<Record<string, string>> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
@@ -29,6 +28,7 @@ export function browserKey(name: string): string | null {
   return /^digit([0-9])$/.exec(name)?.[1] ?? BROWSER.get(name) ?? null;
 }
 
+/** The Story API's name for a key, from the browser's `KeyboardEvent.key`. Null if it has none. */
 export function keyName(key: string): string | null {
   if (/^[a-z]$/i.test(key)) return key.toLowerCase();
   if (/^[0-9]$/.test(key)) return `digit${key}`;
