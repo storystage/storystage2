@@ -16,6 +16,7 @@ import {
   switchPupil,
   tick,
 } from './study-steps.ts';
+import { openSettings } from './openSettings.ts';
 
 // Study mode in a browser (docs/spec/14-editors.md section 6; WP7.13), on the studio's
 // development server, where a test can switch it on (`src/prompter/devPrompter.ts`: a policy
@@ -27,7 +28,7 @@ test('without a trusted policy there is no study: no ticks, no bar, nothing kept
   page,
 }) => {
   await startWithClass(page, ['Ava'], false);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   await expect(page.getByRole('heading', { name: 'Class set-up' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Taking part in the study/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Study', exact: true })).toHaveCount(0);

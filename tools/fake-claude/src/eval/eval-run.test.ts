@@ -14,7 +14,7 @@ import {
   type PrompterEvent,
 } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
-import { findEntry, isBuilt } from '@storystage/story-api';
+import { OFFERED_EVENTS, findEntry, isBuilt } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { CHECK_TYPES, parseRows, type EvalProduction, type EvalRow } from '../eval.ts';
 import { scoreRow } from './checks.ts';
@@ -646,6 +646,8 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     step({ kind: 'otherwise', actor: '', action: '', holds: 1, details: [] }),
     say('Lovely trees!'),
   ];
+  const button = (details: Record<string, string>) =>
+    step({ kind: 'when', actor: 'scene', action: 'buttonPress', details: d(details) });
   const along = step({
     action: 'goAlong',
     details: d({ track: 'loop1', laps: '2', speed: '3' }),
@@ -670,6 +672,27 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     // Once the stage has it (spec 24).
     ...(isBuilt(findEntry('Flyer', 'goAlong')!)
       ? [['games-06', [along]] as [string, PlanStep[]]]
+      : []),
+    // Once the joystick is there (spec 22, section 5.2).
+    ...(OFFERED_EVENTS.some((e) => e.name === 'buttonPress')
+      ? ([
+          ['games-08', [step({ kind: 'when', action: 'steerWithJoystick', details: [] })]],
+          [
+            'games-09',
+            [
+              button({ button: 'button1', buttonWords: 'Jump' }),
+              step({ details: d({ direction: 'up', amount: '1' }) }),
+              step({ details: d({ direction: 'down', amount: '1' }) }),
+            ],
+          ],
+          [
+            'games-10',
+            [
+              button({ button: 'button1' }),
+              step({ action: 'turn', details: d({ direction: 'left', amount: '1' }) }),
+            ],
+          ],
+        ] as [string, PlanStep[]][])
       : []),
     ['decide-01', [clicked, facing('true'), say('Hooray')]],
     ['decide-02', [clicked, facing('false'), step({ action: 'turnToFace', target: 'tree' })]],

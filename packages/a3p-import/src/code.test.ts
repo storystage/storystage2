@@ -145,6 +145,19 @@ describe('calls (spec 19, 5.1)', () => {
     expect(valid(built)).toEqual([]);
   });
 
+  it('from older Alice, which had say and think on another class, are the same blocks', () => {
+    const { built, body } = build([
+      statement(invoke(on(cat), javaMethod('SJointedModel', 'say'), [text('Hello')])),
+      statement(invoke(on(cat), javaMethod('SJointedModel', 'think'), [text('Hm')])),
+    ]);
+    expect(body).toMatchObject([
+      { kind: 'call', callee: { kind: 'story', name: 'say' } },
+      { kind: 'call', callee: { kind: 'story', name: 'think' } },
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
   it('leave a note for a block StoryStage doesn’t know', () => {
     const { built, body } = build([
       statement(invoke(on(cat), javaMethod('SBiped', 'doTheFandango'))),
@@ -713,6 +726,43 @@ describe('sizes of 0, which Alice hides things with (spec 19, 5.3)', () => {
   });
 });
 
+describe('a block with a value missing', () => {
+  const near = n('NullLiteral');
+
+  it('is switched off, so the film goes on past it', () => {
+    const { body, built } = build([
+      statement(invoke(on(cat), javaMethod('STurnable', 'turnToFace'), [near])),
+      statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Still here')])),
+    ]);
+    expect(body).toMatchObject([
+      { callee: { name: 'turnToFace' }, args: { target: { kind: 'none' } }, enabled: false },
+      { callee: { name: 'say' } },
+    ]);
+    expect(body[1]).not.toHaveProperty('enabled');
+    expect(built.gaps).toMatchObject([
+      {
+        kind: 'value',
+        what: 'cat turn to face, target',
+        why: 'It was empty in Alice, so choose something there. The block is switched off, so switch it on again after that.',
+      },
+    ]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('takes what asked for it with it, when it’s a question', () => {
+    const far = invoke(on(cat), javaMethod('STurnable', 'getDistanceTo'), [near]);
+    const { body, built } = build([
+      statement(invoke(on(cat), javaMethod('SModel', 'setHeight'), [far])),
+    ]);
+    expect(body).toMatchObject([{ args: { height: { kind: 'none' } }, enabled: false }]);
+    expect(built.gaps.map((g) => g.what)).toEqual([
+      'cat get distance to, other',
+      'cat set height, height',
+    ]);
+    expect(valid(built)).toEqual([]);
+  });
+});
+
 describe('joints (spec 19, 5.2)', () => {
   it('become getJoint through the joint map, Alice’s generated getters too', () => {
     const elbow = invoke(on(cat), javaMethod('SJointedModel', 'getJoint'), [
@@ -727,7 +777,7 @@ describe('joints (spec 19, 5.2)', () => {
           num(0.25),
         ]),
       );
-    const { body } = build([turn(elbow), turn(flap)]);
+    const { body } = build([turn(elbow), turn(flap)], { found: true });
     expect(body[0]).toMatchObject({
       callee: { name: 'turn' },
       target: {
@@ -737,6 +787,34 @@ describe('joints (spec 19, 5.2)', () => {
       },
     });
     expect(body[1]).toMatchObject({ target: { args: { joint: { value: 'leftFlap' } } } });
+    // A stand-in has only the joints its class has, and the film would stop at any other.
+    expect(build([turn(elbow), turn(flap)]).body).toMatchObject([
+      { kind: 'call' },
+      {
+        kind: 'comment',
+        text: 'In Alice: cat’s left flap turn. A stand-in hasn’t got this part.',
+      },
+    ]);
+  });
+
+  // A camera riding on a head, for a first-person view, stopped the whole film (saturation test).
+  it('can’t be ridden on, so a thing rides on the whole, and the report says so', () => {
+    const head = invoke(on(cat), javaMethod('SJointedModel', 'getJoint'), [
+      constant('resources.BipedResource', 'HEAD'),
+    ]);
+    const { body, built } = build([
+      statement(invoke(on(camera), javaMethod('SCamera', 'setVehicle'), [head])),
+    ]);
+    expect(body).toMatchObject([{ kind: 'call', args: { vehicle: { kind: 'fieldRef' } } }]);
+    expect(body[0]).not.toHaveProperty('enabled');
+    expect(built.gaps).toMatchObject([
+      {
+        kind: 'value',
+        what: 'camera set vehicle, vehicle',
+        why: expect.stringMatching(/^It rode on cat’s head\. /),
+      },
+    ]);
+    expect(valid(built)).toEqual([]);
   });
 
   it('come from the getters of Alice’s own classes too: getRightShoulder', () => {
@@ -809,7 +887,7 @@ describe('joints (spec 19, 5.2)', () => {
       {
         kind: 'value',
         what: 'camera move to, target',
-        why: 'It was robot’s left elbow. Backstage’s model hasn’t got this part, so choose something else there.',
+        why: 'It was robot’s left elbow. Backstage’s model hasn’t got this part, so choose something else there. The block is switched off, so switch it on again after that.',
       },
       { what: 'its left elbow turn' },
     ]);
@@ -1121,17 +1199,17 @@ describe('markers in blocks (spec 19, 5.1)', () => {
     ]);
   });
 
-  it('empties a value that can’t be one, keeps the block, and says why', () => {
+  it('empties a value that can’t be one, keeps the block switched off, and says why', () => {
     const { body, gaps } = marked([does(cat, 'SModel', 'setVehicle', [on(spot)])]);
     expect(body).toMatchObject([
-      { callee: { name: 'setVehicle' }, args: { vehicle: { kind: 'none' } } },
+      { callee: { name: 'setVehicle' }, args: { vehicle: { kind: 'none' } }, enabled: false },
     ]);
     expect(gaps).toEqual([
       {
         kind: 'value',
         what: 'cat set vehicle, vehicle',
         where: 'Scene.myFirstMethod',
-        why: 'It was the marker spot. In StoryStage a marker is only a place to go to or face, so this block can’t use one. Choose an object there instead.',
+        why: 'It was the marker spot. In StoryStage a marker is only a place to go to or face, so this block can’t use one. Choose an object there instead. The block is switched off, so switch it on again after that.',
       },
     ]);
   });
@@ -1670,7 +1748,9 @@ describe('a procedure’s inputs (found reviewing #642)', () => {
       ),
       requiredArguments: [arg(n('StringLiteral', { value: 'bark' })), arg(num(0.5))],
     });
-    const { built, body } = passing(javaType('AudioSource'), bark, { sound: () => 'sn1' });
+    const { built, body } = passing(javaType('AudioSource'), bark, {
+      sound: (name) => ({ id: 'sn1', name }),
+    });
     expect(Object.values((body[0] as Statement & { kind: 'call' }).args)).toMatchObject([
       { kind: 'text', value: 'sn1' },
     ]);

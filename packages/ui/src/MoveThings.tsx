@@ -251,6 +251,37 @@ function StepButton(p: {
   );
 }
 
+export interface MoveButtonsProps {
+  /** Without the two that turn it, for something with no turn of its own. */
+  turns?: boolean;
+  /** Switched off, but still there for the keyboard. */
+  off?: boolean;
+  /** One step. `again`: still the same hold. False stops the repeating. */
+  onStep: (step: MoveStep, again: boolean) => boolean;
+}
+
+/** The buttons that slide something, raise and lower it, and turn it. Held, each repeats. */
+export function MoveButtons({ turns = true, off = false, onStep }: MoveButtonsProps) {
+  return GROUPS.filter((g) => turns || g.name !== 'move.turn').map((g) => (
+    <div key={g.name} className="ss-move-group" role="group">
+      <span className="ss-move-caption" aria-hidden="true">
+        {messages.t(g.name)}
+      </span>
+      {g.steps.map((s) => (
+        <StepButton
+          key={s.step}
+          label={messages.t(s.words)}
+          icon={s.icon !== undefined}
+          off={off}
+          onStep={(again) => onStep(s.step, again)}
+        >
+          {s.icon ? <Icon name={s.icon} /> : messages.t(s.shows ?? s.words)}
+        </StepButton>
+      ))}
+    </div>
+  ));
+}
+
 /** Names to choose from: a button for each, or a list with a box to find one by typing. */
 function Names(p: {
   label: string;
@@ -561,24 +592,7 @@ export function MoveThings(props: MoveThingsProps) {
                 {chosen.name}
               </span>
               <div className="ss-move-row">
-                {GROUPS.map((g) => (
-                  <div key={g.name} className="ss-move-group" role="group">
-                    <span className="ss-move-caption" aria-hidden="true">
-                      {messages.t(g.name)}
-                    </span>
-                    {g.steps.map((s) => (
-                      <StepButton
-                        key={s.step}
-                        label={messages.t(s.words)}
-                        icon={s.icon !== undefined}
-                        off={!active}
-                        onStep={(again) => step(s.step, big, again)}
-                      >
-                        {s.icon ? <Icon name={s.icon} /> : messages.t(s.shows ?? s.words)}
-                      </StepButton>
-                    ))}
-                  </div>
-                ))}
+                <MoveButtons off={!active} onStep={(which, again) => step(which, big, again)} />
               </div>
               <div className="ss-move-row">
                 <StripButton off={!active} pressed={big} onPress={() => setBig(!big)}>

@@ -409,6 +409,18 @@ describe('a question to the viewer', () => {
   });
 });
 
+it('takes the plan its instructions advise for winning: the if straight after the score changes', () => {
+  expect(
+    says([
+      make('score', 'WholeNumber', '0'),
+      step({ kind: 'when', action: 'clickOnObject' }),
+      set('score', { by: '1' }),
+      iff('{score}', { is: 'equal', value: '5' }),
+      step({ action: 'move' }, { direction: 'up', amount: '1' }),
+    ]),
+  ).toEqual([]);
+});
+
 describe('what the Prompter knows of an older film', () => {
   it('is told nothing new, so its requests are as they were', () => {
     const data = productionData(exampleProduction(), { scene: sceneId('s2') });
@@ -447,6 +459,16 @@ describe('going along a track', () => {
     expect(check(along({ speed: '2', duration: '10' }))).toEqual([
       'Choose how fast or how long, not both. Take one of them out first.',
     ]);
+  });
+
+  it('takes the plans its instructions advise: there and back, with someone riding', () => {
+    expect(
+      check(
+        step({ action: 'setVehicle', target: 'fox' }),
+        { ...along({}), actor: 'fox' },
+        { ...along({ trackDirection: 'backwards' }), actor: 'fox' },
+      ),
+    ).toEqual([]);
   });
 
   it('goes along a track and nothing else, and a track does nothing itself', () => {

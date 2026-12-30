@@ -82,6 +82,8 @@ export interface UpdateOffer {
   readonly notes: string;
   /** Why this version was withdrawn, for a `replacement`. Plain text; may be empty. */
   readonly reason: string;
+  /** A small update to this version failed here, so this is the full one: a bigger download. */
+  readonly afterSmall: boolean;
 }
 
 export interface UpdateState {
@@ -180,7 +182,8 @@ function isOffer(value: unknown): value is UpdateOffer {
     isOneOf(['newer', 'replacement'] as const, value.kind) &&
     (value.bytes === null || isCount(value.bytes)) &&
     typeof value.notes === 'string' &&
-    typeof value.reason === 'string'
+    typeof value.reason === 'string' &&
+    typeof value.afterSmall === 'boolean'
   );
 }
 

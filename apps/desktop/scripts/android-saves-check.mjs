@@ -4,45 +4,47 @@
 // the film back. Then it sends a file too big for one message, and reads it back too.
 //
 //   node apps/desktop/scripts/android-saves-check.mjs <folder for screenshots>
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from '@playwright/test';
+import { adb, closedWithPlayServices, ID, pid, sleep } from './android-app.mjs';
 
-const ID = 'org.storystage.storystage2';
 const OUT = process.argv[2] ?? '.';
 const TITLE = `Saved on Android ${Date.now()}`;
 const LOGLINE = `A line from the emulator ${Date.now()}`;
 
-const adb = (...args) =>
-  execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** This script couldn't join the app, which says nothing about the app: worth another try. */
+class NotJoined extends Error {}
+/**
+ * `work`, or an error that names it once it has taken too long. Joining the app has no limit of its
+ * own, and hung once with the app open and well (30 Dec 2026).
+ */
+const within = (seconds, doing, work, Late = NotJoined) =>
+  Promise.race([
+    work,
+    sleep(seconds * 1000).then(() => {
+      throw new Late(`${doing} took more than ${seconds} seconds`);
+    }),
+  ]);
+
 let failed = false;
 const result = (ok, line) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${line}`);
   failed ||= !ok;
 };
 
-const pid = () => {
-  try {
-    return Number(adb('shell', 'pidof', ID).trim());
-  } catch {
-    return 0; // It isn't running.
-  }
-};
-
 let device;
 
 async function start() {
   // What was joined to the app before goes with it.
-  await device?.close();
+  await within(20, 'letting go of the app', device?.close()).catch(() => {});
   adb('shell', 'am', 'force-stop', ID);
   // A Chromebook's size: the studio is for tablets and up, and the emulator is a phone.
   adb('shell', 'wm', 'size', '1366x768');
   adb('shell', 'wm', 'density', '160');
   await sleep(3000);
   adb('shell', 'monkey', '-p', ID, '-c', 'android.intent.category.LAUNCHER', '1');
-  [device] = await _android.devices();
+  [device] = await within(60, 'finding the emulator', _android.devices());
   // The new app's own page: for a moment the one that was ended is still listed.
   let view;
   for (let i = 0; i < 60 && !view; i++) {
@@ -51,7 +53,7 @@ async function start() {
     view = device.webViews().find((each) => now > 0 && each.pid() === now);
   }
   if (!view) throw new Error('The app never opened its page.');
-  const page = await view.page();
+  const page = await within(60, 'joining the app’s page', view.page());
   page.setDefaultTimeout(60_000);
   await page.waitForURL(/^https?:\/\/tauri\.localhost\//);
   return page;
@@ -105,17 +107,6 @@ const bigFile = (page) =>
     return { kind, length: back.length, same };
   });
 
-/**
- * How often Android has closed the app because Google Play services restarted, as they do to update
- * themselves on a new emulator. Android's web view asks them for a font as it opens (spec 05
- * section 4.5), which ties the app to them for a moment. It says nothing about saving.
- */
-const closedWithPlayServices = () =>
-  adb('logcat', '-d', '-s', 'ActivityManager')
-    .split('\n')
-    .filter((line) => line.includes(`:${ID}/`) && line.includes('com.google.android.gms'))
-    .filter((line) => /Killing \d+:.*depends on provider/.test(line)).length;
-
 let page;
 async function check() {
   page = await start();
@@ -130,7 +121,8 @@ async function check() {
   await film(page).waitFor();
   const read = await logline(page).inputValue();
   result(read === LOGLINE, `a film is there after the app is ended and started again ("${read}")`);
-  const big = await bigFile(page);
+  // The app's own work, so running out of time here is a fault, and never tried again.
+  const big = await within(120, 'the big file', bigFile(page), Error);
   result(
     big.same,
     `${big.length} bytes went in and came out the same (bytes arrive as ${big.kind})`,
@@ -138,13 +130,17 @@ async function check() {
 }
 
 for (let tries = 1; ; tries++) {
-  const before = closedWithPlayServices();
+  const before = closedWithPlayServices().length;
   try {
     await check();
     break;
   } catch (error) {
-    if (tries < 3 && !failed && closedWithPlayServices() > before) {
-      console.log('Google Play services restarted and took the app with them, so: again.');
+    const taken = closedWithPlayServices().length > before;
+    if (tries < 3 && !failed && (taken || error instanceof NotJoined)) {
+      const why = taken
+        ? 'Google Play services restarted and took the app with them'
+        : error.message;
+      console.log(`${why}, so: again.`);
       continue;
     }
     const app = pid() ? 'is still running' : 'has ended';
