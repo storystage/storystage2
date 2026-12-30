@@ -93,6 +93,8 @@ Once the scene's code has stopped (a `stop`, a `sceneChange` or an `error`), the
 
     It's `measure` in `packages/playback`: the driver in fixed steps at 30 a second, with the runtime's `trace`, so a block's time is when it started, even one that starts and ends between frames (spec 18, section 1). A scene that waits on the viewer is measured with `viewerWait` of 0, so it ends after its last stage command and the run goes on; it's marked `waits`. A line a scene change cuts short is cut short in the timeline too. The run stops at the 10-minute cap, or at an error, which the timeline gives in plain words.
 
+    **A game that never ends (S1, 30 Dec 2026):** the Screening room's measuring also stops, as `goesOn`, once a scene that waits for the viewer has gone on for a minute past its planned length (`waitsPast`). Ten minutes of a busy game could take longer than that to measure, before Play could be pressed. Such a film is played live, so only the bar is shorter: a note under it says that the film plays on, and that the scenes after it can't be jumped to. A saved place in one of those scenes still carries on there. An export, the credits' measuring and the automatic check leave `waitsPast` out, so they measure to the cap. Until the credits' measuring is done, the Export dialog takes such a film to be as long as a film can be.
+
 **Rehearse (WP7.4)** is the driver with one scene, live, on the scene view's own stage, from the scene's set-up. A block that ends the scene (`goToScene`, `crossfade`, `fadeToBlack`) ends the rehearsal and says what would play next (spec 03 section 3.1, rule 9).
 
 The worker's own file is `packages/runtime/src/worker.ts`: `serve(self, STORY_LIBRARY)`. The driver starts it with `new Worker(new URL(…), { type: 'module' })`.

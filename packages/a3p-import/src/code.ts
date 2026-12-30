@@ -30,7 +30,7 @@ import type {
   TypeRef,
 } from '@storystage/ast';
 import { jointFromAlice, skeletonOf, type Skeleton } from '@storystage/backstage';
-import { MARKER_TYPE } from '@storystage/production';
+import { filmKindFor, MARKER_TYPE } from '@storystage/production';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -51,11 +51,14 @@ import {
 import { word } from '@storystage/story-api/editing';
 import { colourNamed } from './colour-name.ts';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
+import { sceneStart } from './start.ts';
 import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
-import { isChance, loopGaps, NEW_ANSWER } from './loops.ts';
+import { isChance, NEW_ANSWER } from './loops.ts';
 import { sharedListGaps } from './shared-lists.ts';
+import { askedOfWholes } from './parts.ts';
+import { waitsAdded } from './short-wait.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -116,13 +119,7 @@ const REFERENCE_OF_ALICE: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Methods of Alice's scene that are its plumbing, not the learner's (spec 19, 3.3). */
-const SCENE_PLUMBING = new Set([
-  'performGeneratedSetUp',
-  'performCustomSetup',
-  'initializeEventListeners',
-  'handleActiveChanged',
-  'myFirstMethod',
-]);
+const SCENE_PLUMBING = new Set(['performGeneratedSetUp', 'handleActiveChanged']);
 
 const ARITHMETIC: Readonly<
   Record<string, 'add' | 'subtract' | 'multiply' | 'divide' | 'remainder'>
@@ -204,6 +201,8 @@ export interface BuiltProgram {
   readonly sceneType: NodeId;
   readonly sceneMethod: NodeId;
   readonly gaps: readonly ImportGap[];
+  /** Where each loop is that was given a short wait (`waitsAdded`). */
+  readonly waits: readonly string[];
   /** Which of the set-up's calls (`WorldSetUp.asCode`) no block could hold, so they're notes. */
   readonly noted: ReadonlySet<AliceNode>;
 }
@@ -250,6 +249,12 @@ export function buildProgram(
   let where = world.sceneName;
 
   const gap = (g: Omit<ImportGap, 'where'>) => gaps.push({ ...g, where });
+
+  /** Every variable that something reads: a loop's counter comes across only if it's one. */
+  const readLocals = new Set<AliceNode | null>();
+  for (const n of nodesOf(aliceProgram))
+    if (n.type === 'LocalAccess') readLocals.add(nodeProp(n, 'local'));
+  let counters = 0;
 
   // ---- Types ----
   const scene = world.sceneType;
@@ -387,10 +392,12 @@ export function buildProgram(
     (e?.kind === 'variableRef' && holdsMarker.has(e.variable));
 
   // Methods get their ids first: a call may come before the method it calls.
+  const start = sceneStart(aliceProgram, scene, world.asCode.length > 0);
   const learnerMethods = (t: AliceNode, isScene: boolean) =>
     listProp(t, 'methods').filter((m) =>
       isScene
         ? !SCENE_PLUMBING.has(textProp(m, 'name') ?? '') &&
+          ![start.listeners, start.custom, start.script, start.unused].includes(m) &&
           textProp(m, 'managementLevel') === 'NONE'
         : textProp(m, 'managementLevel') === 'NONE',
     );
@@ -402,9 +409,14 @@ export function buildProgram(
     methodsOf.set(t, ms);
     for (const m of ms) ids.set(m, mint());
   }
-  const sceneMethodNode = listProp(scene, 'methods').find(
-    (m) => textProp(m, 'name') === 'myFirstMethod',
-  );
+  const sceneMethodNode = start.script;
+  const methodNames = new Set((methodsOf.get(scene) ?? []).map((m) => textProp(m, 'name')));
+  let scriptName = sceneMethodNode
+    ? (textProp(sceneMethodNode, 'name') ?? 'script')
+    : 'myFirstMethod';
+  // Alice's `myFirstMethod` is there too, as one of the learner's, when the event does more than run it.
+  for (let i = 1; methodNames.has(scriptName); i++)
+    scriptName = `whenTheSceneStarts${i > 1 ? i : ''}`;
   const sceneMethodId = mint();
   if (sceneMethodNode) ids.set(sceneMethodNode, sceneMethodId);
 
@@ -435,7 +447,7 @@ export function buildProgram(
       where = `${owner}.${textProp(m, 'name') ?? 'method'}`;
       paramsOf.set(m, makeParams(m));
     }
-  where = `${world.sceneName}.myFirstMethod`;
+  where = `${world.sceneName}.${scriptName}`;
   if (sceneMethodNode) paramsOf.set(sceneMethodNode, makeParams(sceneMethodNode));
 
   // ---- Expressions ----
@@ -1144,9 +1156,17 @@ export function buildProgram(
     const what = `${describe(nodeProp(e, 'expression'))} ${words(method?.java?.kind === 'method' ? method.java.name : (textProp(method ?? e, 'name') ?? 'block'))}`;
     if (!target) {
       const part = noPart.get(nodeProp(e, 'expression') ?? e);
-      const why = part ? `${part} this part` : 'What it acted on isn’t in StoryStage';
-      gap({ kind: 'block', what, why: `${why}, so a note takes its place.` });
-      return { note: `In Alice: ${what}. ${why}.` };
+      // A sum of Java's own acts on nothing: `Math.sqrt`, `IntegerUtilities.toRoundedInteger`.
+      const sum =
+        nodeProp(e, 'expression')?.type === 'TypeExpression' && method?.java?.kind === 'method';
+      const called = sum ? `a sum, ${words(method.java.name)}` : what;
+      const why = part
+        ? `${part} this part`
+        : sum
+          ? 'StoryStage doesn’t have this sum'
+          : 'What it acted on isn’t in StoryStage';
+      gap({ kind: 'block', what: called, why: `${why}, so a note takes its place.` });
+      return { note: `In Alice: ${called}. ${why}.` };
     }
     // Alice's markers move, turn and answer questions as objects do. Ours only mark a place.
     if (isMarker(target)) {
@@ -1472,7 +1492,42 @@ export function buildProgram(
       }
       case 'CountLoop': {
         const times = expression(nodeProp(s, 'count'));
+        const index = nodeProp(s, 'variable');
+        const counter = times && index && readLocals.has(index) ? local(index) : null;
         const inside = body(nodeProp(s, 'body'));
+        if (times && counter) {
+          // Alice's loop counts from 0 as it goes round. StoryStage's doesn't say which turn it's
+          // on, so a variable counts beside it.
+          counters++;
+          const now = (): Expression => ({ id: mint(), kind: 'variableRef', variable: counter.id });
+          const whole = (value: number): Expression => ({ id: mint(), kind: 'wholeNumber', value });
+          const value: Expression = {
+            id: mint(),
+            kind: 'arithmetic',
+            op: 'add',
+            left: now(),
+            right: whole(1),
+          };
+          return on({
+            id: mint(),
+            kind: 'doInOrder',
+            body: [
+              {
+                id: counter.id,
+                kind: 'local',
+                name: textProp(index!, 'name') ?? (counters === 1 ? 'index' : `index${counters}`),
+                type: counter.type,
+                value: whole(0),
+              },
+              {
+                id: mint(),
+                kind: 'count',
+                times,
+                body: [...inside, { id: mint(), kind: 'assign', target: now(), value }],
+              },
+            ],
+          });
+        }
         if (times) return on({ id: mint(), kind: 'count', times, body: inside });
         return lost(
           'a count loop',
@@ -1531,12 +1586,17 @@ export function buildProgram(
           enabled,
         );
     }
+    const made = textProp(nodeProp(s, 'local') ?? s, 'name');
+    const what = made ? `the variable ${words(made)}` : `Alice’s ${words(s.type)}`;
     gap({
       kind: 'block',
-      what: `Alice’s ${words(s.type)}`,
+      what,
       why: 'Part of it couldn’t come across, so a note takes its place.',
     });
-    return note(`In Alice: ${words(s.type)}. Part of it couldn’t come across.`, enabled);
+    return note(
+      `In Alice: ${made ? what : words(s.type)}. Part of it couldn’t come across.`,
+      enabled,
+    );
   };
 
   const statements = (list: readonly AliceNode[]): Statement[] =>
@@ -1569,7 +1629,7 @@ export function buildProgram(
     };
   };
 
-  // The script: the set-up kept as code, `performCustomSetup`, then `myFirstMethod` (spec 19, 3.2–3.3, 4.4).
+  // The script: the set-up kept as code, `performCustomSetup`, then what the scene does when it starts (spec 19, 3.2–3.3, 4.4).
   where = `${world.sceneName}, set-up`;
   // `importSetUp` has already reported each of these, so only what's new about a value is kept.
   const reportedBefore = gaps.length;
@@ -1581,24 +1641,24 @@ export function buildProgram(
   });
   for (let i = gaps.length - 1; i >= reportedBefore; i--)
     if (gaps[i]!.kind === 'block' || gaps[i]!.kind === 'unknown') gaps.splice(i, 1);
-  const custom = listProp(scene, 'methods').find(
-    (m) => textProp(m, 'name') === 'performCustomSetup',
-  );
+  const { custom } = start;
   where = `${world.sceneName}.performCustomSetup`;
   const customCode = custom ? body(nodeProp(custom, 'body')) : [];
   // The script's body is mapped once, below, after the set-up's code.
   const script: MethodDecl = {
     id: sceneMethodId,
     kind: 'method',
-    name: 'myFirstMethod',
+    name: scriptName,
     returns: null,
     params: sceneMethodNode ? parameters(sceneMethodNode) : [],
     body: [],
   };
-  where = `${world.sceneName}.myFirstMethod`;
+  where = `${world.sceneName}.${start.event ? 'initializeEventListeners' : scriptName}`;
+  const startBody = statements(start.blocks);
+  where = `${world.sceneName}.${scriptName}`;
   const scriptBody = sceneMethodNode ? body(nodeProp(sceneMethodNode, 'body')) : [];
   const sceneMethods: MethodDecl[] = [
-    { ...script, body: [...startCode, ...customCode, ...scriptBody] },
+    { ...script, body: [...startCode, ...customCode, ...startBody, ...scriptBody] },
   ];
   for (const m of methodsOf.get(scene) ?? [])
     sceneMethods.push(methodDecl(m, ids.get(m)!, world.sceneName));
@@ -1607,10 +1667,10 @@ export function buildProgram(
   where = `${world.sceneName}.initializeEventListeners`;
   const listeners: ListenerDecl[] = [];
   let movesCamera = false;
-  const init = listProp(scene, 'methods').find(
-    (m) => textProp(m, 'name') === 'initializeEventListeners',
-  );
+  const init = start.listeners;
   for (const s of init ? listProp(nodeProp(init, 'body')!, 'statements') : []) {
+    // The script has what this one does.
+    if (s === start.event) continue;
     const call = nodeProp(s, 'expression');
     const method = call ? nodeProp(call, 'method') : null;
     if (method?.java?.kind !== 'method') continue;
@@ -1681,7 +1741,7 @@ export function buildProgram(
       });
     if (event.name === 'moveWithArrowKeys') goesByFrontOf(required[0] ?? null);
     const handler = lambda ? body(nodeProp(lambda, 'body')) : [];
-    // Alice's starter worlds start the script when the scene starts; StoryStage does that anyway.
+    // A second event that starts the script would run it twice at once, as in Alice, to no purpose.
     const onlyStartsScript =
       event.name === 'sceneStart' &&
       handler.length === 1 &&
@@ -1755,17 +1815,38 @@ export function buildProgram(
     methods: sceneMethods,
     listeners,
   };
-  const program = fitProgram(
+  const fitted = fitProgram(
     { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
     mint,
     (g) => gaps.push(g),
   );
-  gaps.push(...loopGaps(program), ...sharedListGaps(program));
+  const { program: wholes, gaps: parts } = askedOfWholes(fitted);
+  const { program, where: waits } = waitsAdded(wholes, mint);
+  gaps.push(...parts, ...sharedListGaps(program));
+  // A film to watch ends when its script does: no event of these keeps it going (spec 03, 3.1).
+  const watching = listeners.filter((l) => l.body.length > 0);
+  if (watching.length > 0 && filmKindFor(program) === 'linear') {
+    const onlyStarts = watching.every((l) => l.event === 'sceneStart');
+    const one = watching.length === 1;
+    gaps.push({
+      kind: 'event',
+      what: !one
+        ? `${watching.length} events`
+        : onlyStarts
+          ? 'a second event for when the scene starts'
+          : 'an event',
+      where: `${world.sceneName}.initializeEventListeners`,
+      why: onlyStarts
+        ? `${one ? 'Its' : 'Their'} blocks run alongside “When the scene starts”, as in Alice. But the film ends when that has finished, so they may be cut short.`
+        : 'Alice goes on waiting for events for as long as the world is open. A film to watch ends when “When the scene starts” has finished, so they may not happen, or may be cut short. A “wait” at the end of it gives them time.',
+    });
+  }
   return {
     program,
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
+    waits,
     noted,
   };
 }
