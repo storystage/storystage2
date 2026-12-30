@@ -1,5 +1,14 @@
 import { addObject, exampleProduction, withObject, type Production } from '@storystage/production';
-import type { BackstageId, LightKind, LightLook } from '@storystage/story-api';
+import {
+  STARTING_SIZE,
+  classOfShape,
+  originHeight,
+  shapeOf,
+  type BackstageId,
+  type LightKind,
+  type LightLook,
+  type StandIn,
+} from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -352,5 +361,98 @@ describe('a placed light (spec 21 section 5)', () => {
       .getAllByRole('option')
       .filter((o) => within(o).queryByText('Doesn’t shine: only the first three lights do.'));
     expect(dark.map((o) => o.querySelector('.pr-object-name')!.textContent)).toEqual(['lamp4']);
+  });
+});
+
+describe('a simple shape and 3D text', () => {
+  // The example is a linear film: what's in one already can still be changed.
+  const withMade = (model: StandIn, more: { text?: string; scale?: number } = {}) => {
+    const p = exampleProduction();
+    const cls = classOfShape(shapeOf(model)!);
+    const s = more.scale ?? 1;
+    const added = addObject(
+      p,
+      p.scenes[0]!.id,
+      {
+        model,
+        class: cls,
+        name: 'thing',
+        transform: {
+          position: { x: 0, y: originHeight(model) * s, z: 0 },
+          rotation: rotationOf(0),
+          scale: { x: s, y: s, z: s },
+        },
+        ...(more.text === undefined ? {} : { text: more.text }),
+      },
+      'Add',
+    );
+    if (!added.ok) throw new Error(added.refusal.code);
+    return show(added.step.production, 'thing');
+  };
+  const box = (name: string) => screen.queryByRole('textbox', { name }) as HTMLInputElement | null;
+  const made = (shape: keyof typeof STARTING_SIZE): StandIn => ({
+    standIn: shape,
+    shape,
+    size: STARTING_SIZE[shape],
+  });
+  const SIDES = ['Width (m)', 'Height (m)', 'Depth (m)', 'Across (m)', 'Thickness (m)'];
+
+  it.each([
+    ['box', ['Width (m)', 'Height (m)', 'Depth (m)']],
+    ['ball', ['Across (m)']],
+    ['cylinder', ['Height (m)', 'Across (m)']],
+    ['cone', ['Height (m)', 'Across (m)']],
+    ['disc', ['Across (m)']],
+    ['ring', ['Across (m)', 'Thickness (m)']],
+    ['text', []],
+  ] as const)('has a %s’s own sides', (shape, sides) => {
+    withMade(made(shape));
+    expect(SIDES.filter((s) => box(s))).toEqual(sides);
+  });
+
+  it('makes a wall of a box, each side its own undo step', async () => {
+    const { object, studio } = withMade(made('box'));
+    const user = userEvent.setup();
+    for (const [side, value] of [
+      ['Width (m)', '4'],
+      ['Depth (m)', '0.2'],
+    ] as const) {
+      await user.clear(box(side)!);
+      await user.type(box(side)!, `${value}{Tab}`);
+    }
+    expect(object('thing').model).toMatchObject({ size: { x: 4, y: 1, z: 0.2 } });
+    expect(studio().undoLabel).toBe('Change the size of thing');
+    act(() => studio().undo());
+    expect(object('thing').model).toMatchObject({ size: { x: 4, y: 1, z: 1 } });
+  });
+
+  it('says how big it really is, and keeps a ball on the ground as it grows', async () => {
+    const { object } = withMade(made('ball'), { scale: 2 });
+    const user = userEvent.setup();
+    expect(box('Across (m)')!.value).toBe('2');
+    await user.clear(box('Across (m)')!);
+    await user.type(box('Across (m)')!, '3{Tab}');
+    expect(object('thing').model).toMatchObject({ size: { x: 1.5, y: 1.5, z: 1.5 } });
+    expect(object('thing').transform.position.y).toBeCloseTo(1.5);
+  });
+
+  it('changes 3D text’s words as one undo step, and says them', async () => {
+    const { object, studio, said } = withMade(made('text'), { text: 'Go' });
+    const user = userEvent.setup();
+    const words = () => box('What it says when the scene starts')!;
+    expect(words().value).toBe('Go');
+    await user.clear(words());
+    expect(object('thing').text).toBe('');
+    expect(
+      screen.getByText('With no words, nothing shows until a block changes them.'),
+    ).toBeTruthy();
+    await user.type(words(), 'Find{Enter}the key');
+    expect(object('thing').text).toBe('Find\nthe key');
+    expect(said).toEqual([]);
+    await user.tab();
+    expect(said).toEqual(['thing now says: Find\nthe key']);
+    expect(studio().undoLabel).toBe('Change the words of thing');
+    act(() => studio().undo());
+    expect(object('thing').text).toBe('Go');
   });
 });

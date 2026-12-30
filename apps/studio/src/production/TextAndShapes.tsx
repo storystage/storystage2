@@ -1,133 +1,168 @@
 /**
  * 3D text and simple shapes in Backstage, for interactive films only (the owner, 30 Dec 2026):
- * titles, scores and signs to stand on the stage, and six shapes to build with. Their two buttons
- * come after Backdrops. A shape goes in with one press; 3D text asks for its words first.
+ * signs, clues and scores to stand in the scene, and six shapes to build with. Their two buttons
+ * come after Backdrops. A shape goes in with one press; 3D text asks for its words first. A linear
+ * film has no buttons, and a search there says what they're for.
  */
-import { Button, TextField } from '@storystage/ui';
-import { useState, type ReactNode } from 'react';
+import { Button } from '@storystage/ui';
+import { useState } from 'react';
+import { SpokenField } from '../speech/SpokenField.tsx';
+import { SHAPES, ShapePicture, type Shape } from '../storyboard/ShapePicture.tsx';
 import { words } from '../strings.ts';
-
-/** The shapes Backstage offers. Not `billboard`: a thin box does the same (S1, 30 Dec). */
-export const SHAPES = ['box', 'ball', 'cylinder', 'cone', 'disc', 'ring'] as const;
-export type Shape = (typeof SHAPES)[number];
-
-/** Each shape in line art, on a 64 by 64 square, as the frames' sketches are drawn. */
-const PICTURES: Record<Shape, ReactNode> = {
-  box: <path d="M12 22 32 12l20 10v22L32 54 12 44zM12 22l20 10 20-10M32 32v22" />,
-  ball: (
-    <>
-      <circle cx="32" cy="32" r="21" />
-      <path d="M11 32c0 4 9 7 21 7s21-3 21-7" />
-    </>
-  ),
-  cylinder: (
-    <>
-      <ellipse cx="32" cy="17" rx="17" ry="6" />
-      <path d="M15 17v30c0 3 8 6 17 6s17-3 17-6V17" />
-    </>
-  ),
-  cone: <path d="M32 9 13 47c0 4 9 7 19 7s19-3 19-7zM13 47c0-3 9-6 19-6s19 3 19 6" />,
-  disc: <ellipse cx="32" cy="34" rx="23" ry="10" />,
-  ring: (
-    <>
-      <ellipse cx="32" cy="32" rx="23" ry="13" />
-      <ellipse cx="32" cy="30" rx="12" ry="5" />
-    </>
-  ),
-};
-
-export function ShapePicture({ shape }: { shape: Shape }) {
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinejoin="round"
-    >
-      {PICTURES[shape]}
-    </svg>
-  );
-}
 
 /** What the two buttons add, where they're offered. */
 export interface TextAndShapesActions {
   onShape(shape: Shape): void;
+  /** Adds 3D text that says this. */
   onText(text: string): void;
-  /** The Add button's words, for a shape's or a text's name: "Add Ball to the scene". */
-  addLabel(name: string): string;
+  /** A shape's Add button, for a screen reader: "Add a ball to the scene". */
+  shapeLabel(shape: string): string;
+  /** 3D text's button: "Add to the scene". */
+  readonly textLabel: string;
+  /** The most characters, and what to say at that many. */
+  readonly textLimit: number;
+  readonly textAtLimit: string;
+  /** On several lines, where there's room for them. */
+  readonly multiline: boolean;
+}
+
+export type TextOrShapes = 'text' | 'shapes';
+
+/** Which of the two a search is after: "3D text" by its name, and a shape by its own. */
+export function textOrShapesFound(search: string): readonly TextOrShapes[] {
+  const q = search.trim().toLowerCase();
+  if (q.length < 3) return [];
+  const named = (names: readonly string[]) =>
+    names.some((n) =>
+      n
+        .toLowerCase()
+        .split(' ')
+        .concat(n.toLowerCase())
+        .some((w) => w.startsWith(q)),
+    );
+  return [
+    ...(named([words.t('production.backstage.text')]) ? (['text'] as const) : []),
+    ...(named([
+      words.t('production.backstage.shapes'),
+      ...SHAPES.map((s) => words.t(`production.backstage.shape.${s}`)),
+    ])
+      ? (['shapes'] as const)
+      : []),
+  ];
+}
+
+/** Above what a search found: a way to 3D text or 3D shapes, or, in a linear film, why not. */
+export function TextOrShapesFound({
+  found,
+  onOpen,
+}: {
+  found: readonly TextOrShapes[];
+  /** Left out in a linear film. */
+  onOpen: ((which: TextOrShapes) => void) | null;
+}) {
+  return found.map((which) =>
+    onOpen ? (
+      <div key={which}>
+        <Button
+          variant="secondary"
+          icon={which === 'text' ? 'title' : 'deployed_code'}
+          onPress={() => onOpen(which)}
+        >
+          {words.t(`production.backstage.goTo.${which}`)}
+        </Button>
+      </div>
+    ) : (
+      <p key={which} className="pr-backstage-note">
+        {words.t(`production.backstage.notLinear.${which}`)}
+      </p>
+    ),
+  );
 }
 
 export function ShapesPanel({
   canAdd,
-  onShape,
-  addLabel,
-}: Pick<TextAndShapesActions, 'onShape' | 'addLabel'> & { canAdd: boolean }) {
+  actions,
+}: {
+  canAdd: boolean;
+  actions: TextAndShapesActions;
+}) {
   return (
     <>
       <p className="pr-backstage-note">{words.t('production.backstage.shapesHelp')}</p>
       <ul className="pr-shapes" aria-label={words.t('production.backstage.shapes')}>
-        {SHAPES.map((shape) => {
-          const name = words.t(`production.backstage.shape.${shape}`);
-          return (
-            <li key={shape} className="pr-backstage-item">
-              <span className="pr-backstage-thumb">
-                <ShapePicture shape={shape} />
-              </span>
-              <span className="pr-backstage-name">{name}</span>
-              <Button
-                variant="quiet"
-                icon="add"
-                isDisabled={!canAdd}
-                aria-label={addLabel(name)}
-                onPress={() => onShape(shape)}
-              >
-                {words.t('production.backstage.add')}
-              </Button>
-            </li>
-          );
-        })}
+        {SHAPES.map((shape) => (
+          <li key={shape} className="pr-backstage-item">
+            <span className="pr-backstage-thumb">
+              <ShapePicture shape={shape} />
+            </span>
+            <span className="pr-backstage-name">
+              {words.t(`production.backstage.shape.${shape}`)}
+            </span>
+            <Button
+              variant="quiet"
+              icon="add"
+              isDisabled={!canAdd}
+              aria-label={actions.shapeLabel(words.t(`production.backstage.a.${shape}`))}
+              onPress={() => actions.onShape(shape)}
+            >
+              {words.t('production.backstage.add')}
+            </Button>
+          </li>
+        ))}
       </ul>
     </>
   );
 }
 
-/** The most letters 3D text can have (S4's `TEXT_MODEL_LENGTH`). */
-const TEXT_LIMIT = 1000;
+/** How near the limit the count of what's left shows. */
+const NEARLY = 50;
 
-export function TextPanel({
-  canAdd,
-  onText,
-  addLabel,
-}: Pick<TextAndShapesActions, 'onText' | 'addLabel'> & { canAdd: boolean }) {
+export function TextPanel({ canAdd, actions }: { canAdd: boolean; actions: TextAndShapesActions }) {
   const [typed, setTyped] = useState('');
+  const [problem, setProblem] = useState(false);
+  const left = actions.textLimit - typed.length;
   const add = () => {
-    onText(typed);
+    if (typed.trim() === '') return setProblem(true);
+    actions.onText(typed.trim());
     setTyped('');
   };
   return (
-    <div className="pr-add-text">
+    <form
+      className="pr-add-text"
+      onSubmit={(e) => {
+        e.preventDefault();
+        add();
+      }}
+    >
       <p className="pr-backstage-note">{words.t('production.backstage.textHelp')}</p>
-      <TextField
-        multiline
+      <SpokenField
+        field="backstage-text"
+        multiline={actions.multiline}
         label={words.t('production.backstage.textLabel')}
         placeholder={words.t('production.backstage.textPlaceholder')}
         value={typed}
-        onChange={setTyped}
-        maxLength={TEXT_LIMIT}
+        onChange={(v) => {
+          setTyped(v);
+          setProblem(false);
+        }}
+        maxLength={actions.textLimit}
         isDisabled={!canAdd}
       />
+      {left <= NEARLY && (
+        <p className="pr-backstage-note">
+          {left > 0 ? words.t('production.backstage.textLeft', { left }) : actions.textAtLimit}
+        </p>
+      )}
+      {problem && (
+        <p className="pr-backstage-note" role="alert">
+          {words.t('production.backstage.textEmpty')}
+        </p>
+      )}
       <div>
-        <Button
-          variant="secondary"
-          icon="add"
-          isDisabled={!canAdd || typed.trim() === ''}
-          onPress={add}
-        >
-          {addLabel(words.t('production.backstage.text'))}
+        <Button type="submit" variant="secondary" icon="add" isDisabled={!canAdd}>
+          {actions.textLabel}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

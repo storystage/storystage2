@@ -45,6 +45,7 @@ import { darkLights, isLight } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
+import { ShapeSides, TextWords } from './ShapeFields.tsx';
 import { TrackPanel, stoppedWords } from './TrackPanel.tsx';
 import { nudgeTrack, otherMetres, removeTrack, writeTrack } from './tracks.ts';
 
@@ -422,6 +423,23 @@ export function ObjectsPanel({
               onDone={() => studio.seal()}
             />
           ))}
+          {entry.object && (
+            <ShapeSides
+              key={`${entry.key}-sides`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+            />
+          )}
+          {entry.object?.class === 'Text' && (
+            <TextWords
+              key={`${entry.key}-words`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+              onAnnounce={onAnnounce}
+            />
+          )}
           {entry.object && paintable(entry.object) && (
             <ColourSelect
               key={`${entry.key}-colour`}

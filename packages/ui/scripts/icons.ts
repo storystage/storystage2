@@ -35,6 +35,7 @@ export const ICON_NAMES = [
   'content_cut', // the Sound view's trim dialog (07-ux 7.7)
   'deck',
   'delete',
+  'deployed_code', // Backstage's 3D shapes
   'description',
   'download',
   'drag_indicator',
@@ -63,7 +64,6 @@ export const ICON_NAMES = [
   'history',
   'hourglass_empty',
   'info',
-  'interests', // Backstage's 3D shapes
   'inventory_2',
   'ios_share',
   'keep', // the pin on a script line (was push_pin)

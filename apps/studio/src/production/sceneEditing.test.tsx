@@ -1,7 +1,13 @@
 import type { EditorHost } from '@storystage/editor-contract';
 import { applyAll } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
-import { exampleProduction, isMarkerField, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  isMarkerField,
+  openProduction,
+  saveProduction,
+  type Production,
+} from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { newTrack, type Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
@@ -930,5 +936,64 @@ describe('tracks (spec 24, section 6)', () => {
     expect(wide(now) / wide(before)).toBeCloseTo(1.1, 6);
     act(() => studio().undo());
     expect(tracks(studio())[0]).toEqual(before);
+  });
+});
+
+describe('3D text and 3D shapes in an interactive film', () => {
+  const interactive: Production = {
+    ...example,
+    manifest: { ...example.manifest, filmKind: 'interactive' },
+  };
+
+  it('puts a ball in the scene, on the ground and chosen, in a film that opens again', async () => {
+    const { studio, onAnnounce } = await stage(interactive);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '3D shapes' }));
+    await user.click(screen.getByRole('button', { name: 'Add a ball to the scene' }));
+    const ball = setupOf(studio()).objects.at(-1)!;
+    expect(ball).toMatchObject({
+      id: 'ball',
+      class: 'Prop',
+      model: { standIn: 'Ball', shape: 'ball', size: { x: 1, y: 1, z: 1 } },
+    });
+    expect(ball.transform.position.y).toBe(0.5);
+    expect(studio().undoLabel).toBe('Add ball');
+    expect(onAnnounce).toHaveBeenCalledWith('ball is in the scene, in front of the camera.');
+    expect(within(list()).getByRole('option', { selected: true }).textContent).toBe('ballBall');
+    await user.click(screen.getByRole('button', { name: 'Add a ball to the scene' }));
+    expect(setupOf(studio()).objects.at(-1)!.id).toBe('ball2');
+    const opened = openProduction(saveProduction(studio().production));
+    if (opened.status !== 'ok') throw new Error(opened.message ?? opened.status);
+    expect(opened.production.scenes[0]!.setup.objects.at(-1)!.model).toEqual(ball.model);
+  });
+
+  it('puts 3D text in the scene with its words, on more than one line', async () => {
+    const { studio, onAnnounce } = await stage(interactive);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '3D text' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'What should it say?' }),
+      'Find{Enter}the key',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add to the scene' }));
+    expect(setupOf(studio()).objects.at(-1)).toMatchObject({
+      id: 'text',
+      class: 'Text',
+      text: 'Find\nthe key',
+      model: { standIn: '3D text', shape: 'text' },
+    });
+    expect(onAnnounce).toHaveBeenCalledWith(
+      'text is in the scene, in front of the camera. It says: Find\nthe key',
+    );
+    expect(openProduction(saveProduction(studio().production)).status).toBe('ok');
+  });
+
+  it('goes to 3D shapes from a search for one', async () => {
+    await stage(interactive);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Props' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search Backstage' }), 'cone');
+    await user.click(await screen.findByRole('button', { name: 'Go to 3D shapes' }));
+    expect(screen.getByRole('button', { name: 'Add a cone to the scene' })).toBeTruthy();
   });
 });

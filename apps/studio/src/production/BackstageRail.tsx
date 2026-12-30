@@ -35,7 +35,14 @@ import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
-import { ShapesPanel, TextPanel, type TextAndShapesActions } from './TextAndShapes.tsx';
+import {
+  ShapesPanel,
+  TextOrShapesFound,
+  TextPanel,
+  textOrShapesFound,
+  type TextAndShapesActions,
+  type TextOrShapes,
+} from './TextAndShapes.tsx';
 
 /** A Backstage item dragged from the rail: its id. */
 export const MODEL_DRAG_TYPE = 'application/x-storystage-model';
@@ -47,9 +54,9 @@ const SECTIONS: readonly { id: Section; icon: IconName }[] = [
   { id: 'backdrops', icon: 'flip_to_back' },
 ];
 /** For an interactive film, after the four. */
-const TEXT_AND_SHAPES: readonly { id: 'text' | 'shapes'; icon: IconName }[] = [
+const TEXT_AND_SHAPES: readonly { id: TextOrShapes; icon: IconName }[] = [
   { id: 'text', icon: 'title' },
-  { id: 'shapes', icon: 'interests' },
+  { id: 'shapes', icon: 'deployed_code' },
 ];
 
 /** Whether an item matches a search: its name, description or themes. */
@@ -105,7 +112,7 @@ export function BackstageRail({
   draggable = true,
   textAndShapes,
 }: BackstageRailProps) {
-  const [open, setOpen] = useState<Section | 'text' | 'shapes' | null>(choosing ?? null);
+  const [open, setOpen] = useState<Section | TextOrShapes | null>(choosing ?? null);
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
   // The box shows each letter at once; the list follows when it's ready.
@@ -145,6 +152,8 @@ export function BackstageRail({
   );
   const countId = useId();
   const count = shown.length;
+  // They're nowhere in a dialog that chooses a model.
+  const alsoFound = choosing ? [] : textOrShapesFound(looked);
   const line = looked.trim()
     ? count > DRAWN_AT_ONCE
       ? 'foundMany'
@@ -192,16 +201,29 @@ export function BackstageRail({
               />
             )}
           </div>
+          <TextOrShapesFound
+            found={alsoFound}
+            onOpen={
+              textAndShapes
+                ? (which) => {
+                    setOpen(which);
+                    setSearch('');
+                  }
+                : null
+            }
+          />
           {textAndShapes && open === 'text' && !looked.trim() ? (
-            <TextPanel canAdd={canAdd} {...textAndShapes} />
+            <TextPanel canAdd={canAdd} actions={textAndShapes} />
           ) : textAndShapes && open === 'shapes' && !looked.trim() ? (
-            <ShapesPanel canAdd={canAdd} {...textAndShapes} />
+            <ShapesPanel canAdd={canAdd} actions={textAndShapes} />
           ) : shown.length === 0 ? (
-            <p className="pr-backstage-note">
-              {catalogue.length === 0
-                ? words.t('production.backstage.empty')
-                : words.t('production.backstage.none')}
-            </p>
+            alsoFound.length === 0 && (
+              <p className="pr-backstage-note">
+                {catalogue.length === 0
+                  ? words.t('production.backstage.empty')
+                  : words.t('production.backstage.none')}
+              </p>
+            )
           ) : (
             <>
               {/* Only some cards are on the page at a time, so someone reading or swiping through

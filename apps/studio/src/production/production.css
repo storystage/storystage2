@@ -1318,6 +1318,10 @@
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
 }
+/* 3D text's words take the whole row. */
+.pr-object-words {
+  grid-column: 1 / -1;
+}
 /* A track (spec 24): what it's like, then all of it or one of its points. */
 .pr-track {
   display: flex;
