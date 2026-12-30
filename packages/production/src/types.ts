@@ -39,6 +39,7 @@ import {
   type StandIn,
 } from '@storystage/story-api';
 import { isMarkerField } from './markers.ts';
+import { pictureProblems } from './picture.ts';
 import { SOUND_LIMITS, SOUND_TYPES } from './sound.ts';
 import { isTrackField } from './tracks.ts';
 
@@ -73,6 +74,7 @@ export const ZIP_LAYOUT = {
   frame: (id: FrameId) => `frames/${id}.json`,
   audio: 'audio/',
   sounds: 'sounds/',
+  pictures: 'pictures/',
   model: (folder: string, file: string) => `models/${folder}/${file}`,
 } as const;
 
@@ -102,6 +104,28 @@ export interface SoundClip {
   /** Its credit line, made from the licence by `licensedSound`, never typed freely. */
   readonly credit: string;
   /** Its own page: required for the CC licences, optional for "I made it" and "not sure". */
+  readonly source?: { readonly url: string };
+}
+
+/**
+ * A picture the learner put on a billboard (format 1.21.0, spec 03 section 1.9): our own PNG or JPEG
+ * of the one they picked, kept once in `pictures/` however many billboards show it (`picture.ts`).
+ */
+export interface FilmPicture {
+  /** Made from its bytes (`pictureId`), and safe as a file name. */
+  readonly id: string;
+  /** `<id>.png` or `<id>.jpg` in `pictures/`. */
+  readonly file: string;
+  /** The learner's name for it, which a screen reader says. It never starts as the file's name. */
+  readonly label: string;
+  /** Its size in pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** The file's size in bytes. */
+  readonly bytes: number;
+  /** Where it came from, its credit line and its own page, as an imported sound has them. */
+  readonly licence: Licence;
+  readonly credit: string;
   readonly source?: { readonly url: string };
 }
 
@@ -233,6 +257,8 @@ export interface ProductionManifest {
   readonly voices?: Readonly<Record<string, CastVoice>>;
   /** Sound files the learner imported, in `sounds/`. Optional. Format 1.9.0. */
   readonly sounds?: readonly SoundClip[];
+  /** The pictures on its billboards, in `pictures/`. Optional. Format 1.21.0. */
+  readonly pictures?: readonly FilmPicture[];
   /** The tracks' volumes; `SOUND_MIX_DEFAULT` when there's none. Optional. Format 1.9.0. */
   readonly mix?: SoundMix;
 }
@@ -640,11 +666,22 @@ export function checkReferences(p: Production): string[] {
       problems.push(`Audio file name ${a.file} must be a plain name inside audio/.`);
   checkModels(p.manifest.models, problems);
   checkSounds(p, problems);
+  problems.push(...pictureProblems(p, importProblem));
   return problems;
 }
 
 /** The longest credit line a sound can have: its name, a maker and the licence. */
 export const SOUND_CREDIT_MAX = 400;
+
+/** What's wrong with where a sound or a picture came from: an import's licence, credit and page. */
+function importProblem(c: Pick<SoundClip, 'licence' | 'credit' | 'source'>): string | null {
+  if (!IMPORT_LICENCES.includes(c.licence)) return "'s licence should be one an import may have.";
+  if (c.credit.trim() === '' || c.credit.length > SOUND_CREDIT_MAX)
+    return ` should have a credit line of up to ${SOUND_CREDIT_MAX} characters.`;
+  if (c.source !== undefined)
+    return webPage(c.source.url) === null ? "'s page should be a web address." : null;
+  return needsSourcePage(c.licence) ? "'s licence needs the page it came from." : null;
+}
 
 /**
  * Imported sounds and scene music (format 1.9.0): safe ids, one of each, a file named by its id
@@ -670,17 +707,9 @@ function checkSounds(p: Production, problems: string[]): void {
       problems.push(`Sound ${clip.id}'s trim should be a part of the file.`);
     if (!(Number.isInteger(clip.bytes) && clip.bytes > 0 && clip.bytes <= SOUND_LIMITS.fileBytes))
       problems.push(`Sound ${clip.id} should be up to ${SOUND_LIMITS.fileBytes} bytes.`);
-    // Where it came from (format 1.11.0): an import's licence, and a page for the CC ones.
-    if (!IMPORT_LICENCES.includes(clip.licence))
-      problems.push(`Sound ${clip.id}'s licence should be one an import may have.`);
-    if (clip.credit.trim() === '' || clip.credit.length > SOUND_CREDIT_MAX)
-      problems.push(
-        `Sound ${clip.id} should have a credit line of up to ${SOUND_CREDIT_MAX} characters.`,
-      );
-    if (clip.source !== undefined && webPage(clip.source.url) === null)
-      problems.push(`Sound ${clip.id}'s page should be a web address.`);
-    else if (clip.source === undefined && needsSourcePage(clip.licence))
-      problems.push(`Sound ${clip.id}'s licence needs the page it came from.`);
+    // Where it came from (format 1.11.0).
+    const licence = importProblem(clip);
+    if (licence) problems.push(`Sound ${clip.id}${licence}`);
     total += clip.bytes;
   }
   if (total > SOUND_LIMITS.totalBytes)
