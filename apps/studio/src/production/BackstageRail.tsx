@@ -35,6 +35,14 @@ import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
+import {
+  ShapesPanel,
+  TextOrShapesFound,
+  TextPanel,
+  textOrShapesFound,
+  type TextAndShapesActions,
+  type TextOrShapes,
+} from './TextAndShapes.tsx';
 
 /** A Backstage item dragged from the rail: its id. */
 export const MODEL_DRAG_TYPE = 'application/x-storystage-model';
@@ -44,6 +52,11 @@ const SECTIONS: readonly { id: Section; icon: IconName }[] = [
   { id: 'props', icon: 'category' },
   { id: 'set', icon: 'landscape' },
   { id: 'backdrops', icon: 'flip_to_back' },
+];
+/** For an interactive film, after the four. */
+const TEXT_AND_SHAPES: readonly { id: TextOrShapes; icon: IconName }[] = [
+  { id: 'text', icon: 'title' },
+  { id: 'shapes', icon: 'deployed_code' },
 ];
 
 /** Whether an item matches a search: its name, description or themes. */
@@ -82,6 +95,8 @@ export interface BackstageRailProps extends Thumbnails {
   readonly choosing?: Exclude<Section, 'backdrops'>;
   /** Items drag onto the scene view. Off where there's nowhere to drop them. Default true. */
   readonly draggable?: boolean;
+  /** 3D text and 3D shapes: given in an interactive film only. */
+  readonly textAndShapes?: TextAndShapesActions | undefined;
 }
 
 export function BackstageRail({
@@ -95,8 +110,9 @@ export function BackstageRail({
   footer,
   choosing,
   draggable = true,
+  textAndShapes,
 }: BackstageRailProps) {
-  const [open, setOpen] = useState<Section | null>(choosing ?? null);
+  const [open, setOpen] = useState<Section | TextOrShapes | null>(choosing ?? null);
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
   // The box shows each letter at once; the list follows when it's ready.
@@ -136,6 +152,8 @@ export function BackstageRail({
   );
   const countId = useId();
   const count = shown.length;
+  // They're nowhere in a dialog that chooses a model.
+  const alsoFound = choosing ? [] : textOrShapesFound(looked);
   const line = looked.trim()
     ? count > DRAWN_AT_ONCE
       ? 'foundMany'
@@ -146,7 +164,10 @@ export function BackstageRail({
   return (
     <div className={choosing ? 'pr-rail-area pr-rail-choosing' : 'pr-rail-area'}>
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
-        {SECTIONS.filter((s) => !choosing || s.id !== 'backdrops').map((s) => (
+        {[
+          ...SECTIONS.filter((s) => !choosing || s.id !== 'backdrops'),
+          ...(textAndShapes ? TEXT_AND_SHAPES : []),
+        ].map((s) => (
           <ToggleButton
             key={s.id}
             className="pr-rail-button"
@@ -180,12 +201,29 @@ export function BackstageRail({
               />
             )}
           </div>
-          {shown.length === 0 ? (
-            <p className="pr-backstage-note">
-              {catalogue.length === 0
-                ? words.t('production.backstage.empty')
-                : words.t('production.backstage.none')}
-            </p>
+          <TextOrShapesFound
+            found={alsoFound}
+            onOpen={
+              textAndShapes
+                ? (which) => {
+                    setOpen(which);
+                    setSearch('');
+                  }
+                : null
+            }
+          />
+          {textAndShapes && open === 'text' && !looked.trim() ? (
+            <TextPanel canAdd={canAdd} actions={textAndShapes} />
+          ) : textAndShapes && open === 'shapes' && !looked.trim() ? (
+            <ShapesPanel canAdd={canAdd} actions={textAndShapes} />
+          ) : shown.length === 0 ? (
+            alsoFound.length === 0 && (
+              <p className="pr-backstage-note">
+                {catalogue.length === 0
+                  ? words.t('production.backstage.empty')
+                  : words.t('production.backstage.none')}
+              </p>
+            )
           ) : (
             <>
               {/* Only some cards are on the page at a time, so someone reading or swiping through
@@ -210,7 +248,7 @@ export function BackstageRail({
               />
             </>
           )}
-          {footer}
+          {open !== 'text' && open !== 'shapes' && footer}
         </section>
       )}
       {looksOf && (
