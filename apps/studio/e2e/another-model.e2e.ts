@@ -195,8 +195,10 @@ test('a model brought in from a file takes a stand-in’s place, then another do
   // Opened from the file on a device without the model, it's still that model.
   await openFilm(page, await savedBytes(page), 'Blocks');
   await openSettings(page, 'Class set-up');
-  await expect(page.getByRole('region', { name: 'Class models' })).toBeVisible();
-  await expect(page.getByText('Big crate', { exact: true })).toHaveCount(0);
+  // Only here: the Production stage behind Settings names it, once the film's models are read.
+  await expect(page.getByRole('region', { name: 'Class models' })).toContainText(
+    'No class models yet.',
+  );
   await page.getByRole('button', { name: 'Back to Production stage' }).click();
   await expect(fox).toContainText('Big crate');
   await expect(page.getByText(/can’t find/)).toHaveCount(0);
