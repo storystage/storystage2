@@ -46,7 +46,7 @@ function added(edit: EditOperation, index: Index): { part: unknown; depth: numbe
       return { part: edit.value, depth: depthOf(index, edit.node) + (inMap ? 2 : 1) };
     }
     case 'retype':
-      // A field's type is a single slot, and a list type can hold lists to any depth.
+      // A field's or a loop item's type is a single slot, and a list type can hold lists to any depth.
       return { part: edit.type, depth: depthOf(index, edit.node) + 1 };
     default:
       // A name, a comment's words or switching off add no depth; taking out takes it away.
