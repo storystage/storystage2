@@ -293,10 +293,18 @@ describe('withPicture', () => {
     expect(signOf(p).frontPicture).toBeUndefined();
   });
 
-  it('leaves the board’s size when its other side has a picture', async () => {
-    const { p } = await signed(png(300, 100), png(100, 100));
-    expect(signOf(p).model).toMatchObject({ size: { x: 3, y: 1 } });
-    expect(usedPictures(p)).toHaveLength(2);
+  it('takes the board’s sides from the front picture, and from the back one only without it', async () => {
+    const { p: film, scene } = await signed(png(300, 100), png(100, 100));
+    expect(signOf(film).model).toMatchObject({ size: { x: 3, y: 1 } });
+    expect(usedPictures(film)).toHaveLength(2);
+
+    const p = withSign();
+    const { picture: back } = await picked(p, png(400, 100));
+    const { picture: front } = await picked(p, png(200, 100));
+    const one = withPicture(p, scene, 'sign', 'back', back) as Production;
+    expect(signOf(one).model).toMatchObject({ size: { x: 4, y: 1 } });
+    const both = withPicture(one, scene, 'sign', 'front', front) as Production;
+    expect(signOf(both).model).toMatchObject({ size: { x: 2, y: 1 } });
   });
 
   it('takes a picture out of the film with its last billboard side', async () => {

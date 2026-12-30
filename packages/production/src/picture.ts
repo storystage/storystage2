@@ -287,8 +287,8 @@ const FIELD = { front: 'frontPicture', back: 'backPicture' } as const;
 
 /**
  * The production with `picture` on one side of scene `scene`'s billboard `name`, or with none there
- * for `null`. The board takes the picture's proportions at the height it has, unless its other side has
- * a picture. One that doesn't match its board is drawn whole, in the middle, with the board's colour
+ * for `null`. A front picture gives the board its proportions, at the height it has, and so does a back one
+ * when there's no front one. One that doesn't match its board is drawn whole, in the middle, with the board's colour
  * round it. Pictures no billboard uses any more leave the film. The caller keeps the bytes, for Undo.
  */
 export function withPicture(
@@ -308,8 +308,8 @@ export function withPicture(
   delete next[FIELD[side]];
   if (picture) {
     next[FIELD[side]] = picture.id;
-    const alone = next[FIELD[side === 'front' ? 'back' : 'front']] === undefined;
-    next.model = boardFor(object.model, object.transform.scale, alone ? picture : null);
+    const sets = side === 'front' || next.frontPicture === undefined;
+    next.model = boardFor(object.model, object.transform.scale, sets ? picture : null);
   }
   const listed = p.manifest.pictures ?? [];
   const pictures = !picture
