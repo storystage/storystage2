@@ -19,11 +19,12 @@ import {
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { changeModel, type AnotherModel, type ModelChange } from './another-model.ts';
+import { withPicture } from './picture.ts';
 import { exampleProduction } from './example.ts';
 import { openProduction, saveProduction } from './file.ts';
 import { addObject } from './objects.ts';
 import { ProductionSession } from './session.ts';
-import { checkReferences, sceneId, type Production } from './types.ts';
+import { checkReferences, sceneId, type Production, type FilmPicture } from './types.ts';
 
 // "Choose another model": what an object keeps, what goes, and what's said first.
 
@@ -317,6 +318,50 @@ describe('changeModel', () => {
     expect(side.z).toBeCloseTo(1.5);
   });
 
+  it('leaves a ball alone when the learner’s own stand-in called Ball gets a model, and back', () => {
+    const { transform } = objectOf(exampleProduction());
+    const own: StandIn = { standIn: 'Ball' };
+    const ball: StandIn = { standIn: 'Ball', shape: 'ball' };
+    const one = withThing('Prop', own, transform);
+    const both = addObject(
+      one,
+      s1,
+      { name: 'Ball', class: 'Prop', model: ball, transform },
+      'Add ball',
+    );
+    if (!both.ok) throw new Error(both.refusal.code);
+    const base = both.step.production;
+    const frame = base.frames.find((f) => f.scene === s1)!;
+    const p: Production = {
+      ...base,
+      storyboard: {
+        ...base.storyboard,
+        cards: base.storyboard.cards.map((c) => (c.id === s1 ? { ...c, cast: [own, ball] } : c)),
+      },
+      frames: base.frames.map((f) =>
+        f === frame
+          ? {
+              ...f,
+              sketches: [own, ball].map((o, i) => ({ ...f.sketches[0]!, id: `ball${i}`, item: o })),
+            }
+          : f,
+      ),
+    };
+    const seen = (q: Production) => [
+      q.storyboard.cards.find((c) => c.id === s1)!.cast,
+      q.frames.find((f) => f.id === frame.id)!.sketches.map((k) => k.item),
+    ];
+    const next = aProp.item.id;
+    expect(seen(done(p, s1, 'thing', aProp).step.production)).toEqual([
+      [next, ball],
+      [next, ball],
+    ]);
+    expect(seen(done(p, s1, 'ball', aProp).step.production)).toEqual([
+      [own, next],
+      [own, next],
+    ]);
+  });
+
   it('leaves a billboard’s back colour behind, and the film still opens (format 1.21.0)', () => {
     const { transform } = objectOf(exampleProduction());
     const plain = withThing('Billboard', { standIn: 'Sign', shape: 'billboard' }, transform);
@@ -326,6 +371,22 @@ describe('changeModel', () => {
     expect(objectOf(next, s1, 'thing')).toMatchObject({ class: 'Prop', paint: 'red' });
     expect(objectOf(next, s1, 'thing')).not.toHaveProperty('backPaint');
     expect(openProduction(saveProduction(next)).status).toBe('ok');
+    // Its pictures too, which were drawn on its board. They're left in no file.
+    const picture: FilmPicture = {
+      id: 'p1',
+      file: 'p1.png',
+      label: 'Picture',
+      width: 4,
+      height: 2,
+      bytes: 9,
+      licence: 'own-work',
+      credit: 'Picture, made by our class',
+    };
+    const shown = withPicture(p, s1, 'thing', 'back', picture);
+    if ('code' in shown) throw new Error(shown.code);
+    const without = done(shown, s1, 'thing', aProp).step.production;
+    expect(objectOf(without, s1, 'thing')).not.toHaveProperty('backPicture');
+    expect(openProduction(saveProduction(without)).status).toBe('ok');
   });
 
   it('keeps the joints of its pose that the model has, and none of it in another class', () => {

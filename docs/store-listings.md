@@ -128,7 +128,7 @@ The expected rating is **9+**, not the 4+ this page gave before 0102. Apple's ta
 
 From the DPIA's section 6.3, checked against Apple's definitions:
 
-- **Data collected:** **User Content › Other User Content.** That's what a learner types to the Prompter, sent with the film's code, storyboard and script as text. Anthropic keeps it for a time under its own terms, so Apple counts it as collected, even though StoryStage never sees it.
+- **Data collected:** **User Content › Other User Content.** That's what a learner types to the Prompter, sent with the film's code, storyboard, script and what's in its scenes, as text. Anthropic keeps it for a time under its own terms, so Apple counts it as collected, even though StoryStage never sees it.
   - **Used for:** App Functionality.
   - **Linked to the user's identity:** No. StoryStage holds no identifier; the key belongs to the adult's own Anthropic account.
   - **Used for tracking:** No.
@@ -209,7 +209,7 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 
 ### Data safety
 
-- **Data collected and shared:** **App activity › Other user-generated content.** That's what a learner types to the Prompter, with the film's code, storyboard and script as text.
+- **Data collected and shared:** **App activity › Other user-generated content.** That's what a learner types to the Prompter, with the film's code, storyboard, script and what's in its scenes, as text.
   - **Optional:** Yes. The Prompter is off unless an adult switches it on.
   - **Shared with a third party:** Yes, with Anthropic. Anthropic works under the adult's own account, not as StoryStage's processor, so declare it as shared. That's the safer reading.
   - **Purpose:** App functionality.
@@ -250,7 +250,7 @@ On Android it runs on **10-inch tablets or larger, and Chromebooks** that can ru
 ## 5. Both stores: answers that must agree
 
 The privacy notice, Apple's label, Google's Data safety form and the app's own words must say the same thing:
-- **What's sent:** what the learner types, with the film's code, storyboard and script, as text.
+- **What's sent:** what the learner types, with the film's code, storyboard, script and what's in its scenes, as text.
 - **Who to:** Anthropic.
 - **When:** only once an adult has switched the Prompter on.
 - **Nothing else leaves the device:**

@@ -59,6 +59,16 @@ export interface SavedProduction extends ProductionInfo {
  */
 export const KEPT_FILE = /^sound-[0-9a-f]{32}\.(mp3|wav|m4a)$/;
 
+/**
+ * A kept picture's name (spec 03 1.9), made as a sound's is. `PICTURE_TYPES` in
+ * `@storystage/production` lists the same types, and a test there is to keep them equal.
+ */
+export const KEPT_PICTURE = /^picture-[0-9a-f]{32}\.(png|jpg)$/;
+
+/** Whether a name is a kept sound's or a kept picture's. */
+export const isKeptName = (name: string): boolean =>
+  KEPT_FILE.test(name) || KEPT_PICTURE.test(name);
+
 /** One kept file a save adds: bytes the folder doesn't have yet, under the name of their hash. */
 export interface KeptFile {
   readonly name: string;
@@ -173,7 +183,7 @@ export interface WriteOptions {
   /**
    * The kept files this version uses (spec 03 1.4.1); none if left out. `uses` names every one,
    * and `add` gives the bytes of those the folder lacks. Nothing is written if:
-   * - a name isn't a `KEPT_FILE`, an add isn't among `uses`, or an add's SHA-256 doesn't match
+   * - a name isn't a kept file's (`isKeptName`), an add isn't among `uses`, or an add's SHA-256 doesn't match
    *   its name (`invalid`);
    * - an add is larger than `FILE_LIMIT` (`too_big`);
    * - a use is neither kept already nor added (`not_found`): the saver's list is out of date, so
@@ -239,7 +249,7 @@ export interface PupilFolder {
    */
   kept(key: ProductionKey): Promise<readonly string[]>;
   /**
-   * One kept file's bytes: `invalid` for a name that isn't a `KEPT_FILE`, `not_found` for one no
+   * One kept file's bytes: `invalid` for a name that isn't a kept file's, `not_found` for one no
    * version uses or the folder doesn't have, as `kept` counts them. So a missing sound makes its
    * version damaged, not the folder unreadable.
    */

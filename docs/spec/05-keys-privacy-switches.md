@@ -194,6 +194,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `study.enabled` | `true`, `false` | `false` | `false` | Yes, for `true` |
 | `backstage.import` | `off`, `teacher`, `learners` | `teacher` | `off` | Yes, for `learners` |
 | `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
+| `pictures.add` | `true`, `false`: whether anybody can add or change a picture on a billboard. With `false`, an Alice world comes in without its pictures, and those already in a film stay and can be removed | `true` | `false` | Yes, for `true` |
 | `progress.save` | `true`, `false`: whether the app remembers where somebody has got to in a film they play (6.8). `false` from the school also deletes what's saved (decision 0099) | `true` | `false`, and nothing is deleted | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
@@ -229,11 +230,11 @@ The file is plain text so a school can deploy it with its usual tools:
 - a file that is too large, or can't be decoded;
 - a file that exists but can't be read. Only "no such file" counts as no policy.
 
-**An unknown key starting with `progress.`, in any case, turns `progress.save` off,** in case that's what was meant. The rest of the policy still applies, the diagnostic gives the line, and nothing is deleted on a guess (6.8).
+**An unknown key starting with `progress.`, in any case, turns `progress.save` off,** in case that's what was meant. The rest of the policy still applies, the diagnostic gives the line, and nothing is deleted on a guess (6.8). **One starting with `pictures.` turns `pictures.add` off** in the same way, so a typing slip doesn’t let in the photos a school meant to keep out.
 
 Other unknown keys are ignored, as in StoryStage 1, so that a policy written for a newer version works on an older one. The diagnostic gives their line numbers.
 
-Unreadable means every key takes the "When unreadable" column in 3.3: the Prompter is off, nothing is imported, nothing goes out, and updates stop, because a pin the app couldn't read must not be overridden by an update. The app itself keeps working, and learners keep their work.
+Unreadable means every key takes the "When unreadable" column in 3.3: the Prompter is off, nothing is imported, no picture is added, nothing goes out, and updates stop, because a pin the app couldn't read must not be overridden by an update. The app itself keeps working, and learners keep their work.
 
 The native layer keeps a one-line diagnostic with the line number and the reason, never the line's contents, for the IT manager.
 
@@ -244,7 +245,7 @@ Managed configuration on iPad and Android goes through the same checks. Its valu
 TR1 found that a standard Windows user can create the file if it doesn't exist yet: `C:\ProgramData` lets anyone create a folder there. A file a learner creates can't be allowed to widen anything, so:
 
 - On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until the `StoryStage` folder is deleted and an administrator makes it again, and the diagnostic says so. It used to say `takeown /a`, which changes the owner but not the permissions: whoever made the folder could still change the file, which would then be trusted (S8, 29 Dec 2026). **For later (S1):** the app could also refuse to trust a file or folder that ordinary users can change, whoever owns it. That covers a device where somebody has already run `takeown /a`.
-- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Three keys are on with no policy, `speech.dictation`, `backstage.search` (decision 0058) and `progress.save` (decision 0099): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands. Its `progress.save=false` stops saving and deletes nothing, so nobody can wipe a class's places by making a file.
+- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Four keys are on with no policy, `speech.dictation`, `backstage.search` (decision 0058), `pictures.add` and `progress.save` (decision 0099): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands. Its `progress.save=false` stops saving and deletes nothing, so nobody can wipe a class's places by making a file.
 - On macOS, `/Library/Application Support` is writable only by administrators, so the file is trusted. Managed configuration is always trusted.
 - A broken file that isn't trusted is still unreadable (3.5). A learner can turn the Prompter off on a device by making a bad file, which they could do anyway by not using it.
 
@@ -273,6 +274,7 @@ The policy in force reaches the studio through the host interface as one object,
   "study": { "enabled": false },
   "speech": { "dictation": true },
   "backstage": { "import": "teacher", "search": true },
+  "pictures": { "add": true },
   "progress": { "save": true, "clear": false },
   "update": { "channel": "stable", "pin": null, "automatic": null }
 }
@@ -683,7 +685,7 @@ study/...                                      the study's own files (spec 14 se
 
 **Kept sounds** (spec 03 section 1.4.1): each sound a production imports is kept once in its own folder, named `sound-<the first 32 hex digits of its SHA-256>.<mp3, wav or m4a>` (`KEPT_FILE`), and every version that uses it lists it. `PupilFolder.kept(key)` gives every kept file a listed version uses that the folder has. One that another window's tidy or something outside StoryStage deleted is left out, so a save naming it is `not_found`, and the saver adds it again, which heals the current version (S4's review of #701). A save counts kept files the same way. `readKept(key, name)` gives one of them, and is `invalid` for a name that isn't a `KEPT_FILE`, `not_found` for one no version uses or the folder doesn't have, so a missing sound makes its version damaged (spec 03 1.4.1, point 4), not the folder unreadable (S8's review of #711). A save gives `WriteOptions.kept`, `{ uses, add }`: the names this version uses, and the bytes of those the folder lacks. The folder checks every one before writing anything. A name that isn't a `KEPT_FILE`, an add that isn't among `uses`, or an add whose SHA-256 isn't its name is `invalid`; an add over `FILE_LIMIT` is `too_big`; a use that's neither kept nor added is `not_found`, and the saver asks `kept` again and retries once. An add it keeps already is skipped. The write returns `kept`, the kept files left after step 3. Films never share kept files, so removing, binning, restoring and moving a production (`moveDeviceFilms`) take its whole `<key>` folder, as they always have.
 
-**The layout** is 2 since kept sounds, and 1 when `meta.json` has none. A production in a layout this build doesn't know is listed, but reading or writing it is `newer`, so a build that has been rolled back never tidies away files it doesn't know. The learner reads that it was made with a newer StoryStage, on opening it or on saving over it, and none of its earlier versions is offered. Collect counts it as newer, not damaged. (0.1.4 and before say `unreadable`, which the learner reads as a film that couldn't be saved.) Binning and restoring it keep every field. Layout 2 doesn't protect against a build older than itself: the rollback drill (15.7) covers that (spec 03 1.4.1, point 8).
+**The layout** is 2 since kept sounds, 3 while any version the record lists has pictures (spec 03 section 1.9), and 1 when `meta.json` has none. Each version's pictures are in a list of their own, `pictures`, beside `kept`: StoryStage 0.1.4 would drop the film from its list if one were in `kept`, and tidy the picture away if the layout stayed 2. A production in a layout this build doesn't know is listed, but reading or writing it is `newer`, so a build that has been rolled back never tidies away files it doesn't know. The learner reads that it was made with a newer StoryStage, on opening it or on saving over it, and none of its earlier versions is offered. Collect counts it as newer, not damaged. (0.1.4 and before say `unreadable`, which the learner reads as a film that couldn't be saved.) Binning and restoring it keep every field. Layout 2 doesn't protect against a build older than itself: the rollback drill (15.7) covers that (spec 03 1.4.1, point 8).
 
 Pupil ids and keys are random (`pupil-` or `production-`, then 12 letters and digits), so two windows never pick the same one. Names are only ever in `class.json` and `meta.json`, never in a path. A name can't be unsafe on disk, and the class list stays on the device (threat PS3).
 

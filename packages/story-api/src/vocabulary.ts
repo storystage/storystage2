@@ -143,6 +143,7 @@ export const STAND_IN_SHAPES = [
   'disc',
   'ring',
   'billboard',
+  'text',
 ] as const;
 export type StandInShape = (typeof STAND_IN_SHAPES)[number];
 
@@ -170,6 +171,52 @@ export interface StandIn {
 /** The shape a stand-in is drawn as, or `null` for the labelled outline: no shape, or an unknown one. */
 export const shapeOf = ({ shape }: StandIn): StandInShape | null =>
   STAND_IN_SHAPES.find((s) => s === shape) ?? null;
+
+/** The class an object of a shape is, which a scene's cast and its frames don't say themselves. */
+export const classOfShape = (shape: StandInShape): 'Text' | 'Billboard' | 'Prop' =>
+  shape === 'text' ? 'Text' : shape === 'billboard' ? 'Billboard' : 'Prop';
+
+/** The size a new one of each shape starts at, as `StandIn.size`: 1 metre across, as in Alice. */
+export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
+  box: { x: 1, y: 1, z: 1 },
+  ball: { x: 1, y: 1, z: 1 },
+  cylinder: { x: 1, y: 1, z: 1 },
+  cone: { x: 1, y: 1, z: 1 },
+  disc: { x: 1, y: 0.01, z: 1 },
+  ring: { x: 1, y: 0.25, z: 1 },
+  billboard: { x: 1, y: 1, z: 0.01 },
+  // Only how tall its lines are means anything.
+  text: { x: 0.01, y: 1, z: 0.01 },
+};
+
+/**
+ * How far a stand-in's origin is above its underside, in metres at scale 1. A ball and a ring have
+ * theirs at the centre, as in Alice, so one placed at 0 is half in the ground. A disc is measured as
+ * 1 cm thick.
+ */
+export function originHeight(model: BackstageId | StandIn): number {
+  const shape = typeof model === 'string' ? null : shapeOf(model);
+  if (shape === 'disc') return 0.005;
+  if (shape !== 'ball' && shape !== 'ring') return 0;
+  return ((model as StandIn).size?.y ?? 1) / 2;
+}
+
+/**
+ * Whether two are the same thing: the same Backstage id, or stand-ins with the same label and shape.
+ * So a learner's own stand-in called "Ball" isn't the simple shape. Their sizes may differ.
+ */
+export const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn): boolean =>
+  typeof a === 'string' || typeof b === 'string'
+    ? a === b
+    : a.standIn === b.standIn && a.shape === b.shape;
+
+/** One name for each thing `sameModel` tells apart, to use as a key. */
+export const modelKeyOf = (model: BackstageId | StandIn): string =>
+  typeof model === 'string'
+    ? model
+    : model.shape === undefined
+      ? `standIn:${model.standIn}`
+      : `shape:${model.shape}:${model.standIn}`;
 
 /**
  * The most characters of 3D text that are kept in a set-up, and drawn. A block's words can be far
@@ -211,6 +258,12 @@ export interface SceneObjectSetup {
    * its back is as its front.
    */
   readonly backPaint?: string;
+  /**
+   * The pictures on a billboard's front and back (format 1.21.0): each the id of one the film holds
+   * (`manifest.pictures`). Only on a `Billboard`. A side with none shows its colour.
+   */
+  readonly frontPicture?: string;
+  readonly backPicture?: string;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**

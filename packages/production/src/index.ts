@@ -11,12 +11,15 @@
 export * from './types.ts';
 export * from './voices.ts';
 export * from './sound.ts';
+export * from './picture.ts';
+export * from './redraw-picture.ts';
 export * from './pose.ts';
 export * from './plan.ts';
 export { demoProduction, exampleProduction } from './example.ts';
 export * from './scenes.ts';
 export * from './objects.ts';
 export * from './another-model.ts';
+export { underside } from './underside.ts';
 export * from './markers.ts';
 export { jointBlocksTheOtherWay } from './older-joints.ts';
 export * from './turned-round.ts';

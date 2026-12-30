@@ -28,7 +28,7 @@ describe('the interactive blocks (decision 0097)', () => {
     ]);
     for (const e of EVENTS)
       expect(isViewerEvent(e.name), e.name).toBe(
-        ['click', 'key', 'drag', 'dropped', 'needs:joystick'].includes(e.from),
+        ['click', 'key', 'drag', 'dropped', 'steer', 'button'].includes(e.from),
       );
   });
 
