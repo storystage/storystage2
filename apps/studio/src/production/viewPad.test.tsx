@@ -45,7 +45,7 @@ describe('ViewPad', () => {
     vi.unstubAllGlobals();
   });
 
-  it('names every button in plain words, in four groups', () => {
+  it('names every button in plain words, in three groups', () => {
     open();
     const names = within(pad())
       .getAllByRole('button')
@@ -56,13 +56,13 @@ describe('ViewPad', () => {
       'Slide down',
       'Slide right',
       'Circle round to the left',
-      'Circle round to the right',
       'Rise and look down',
       'Drop and look up',
+      'Circle round to the right',
       'Zoom in',
       'Zoom out',
     ]);
-    for (const group of ['Slide', 'Circle round', 'Tilt', 'Zoom'])
+    for (const group of ['Slide', 'Circle round and tilt', 'Zoom'])
       expect(within(pad()).getByRole('group', { name: group })).toBeTruthy();
     expect(VIEW_STEPS).toHaveLength(10);
   });
@@ -115,14 +115,14 @@ describe('ViewPad', () => {
     expect(tip.closest<HTMLElement>('.ss-root')!.style.getPropertyValue('--ss-text')).not.toBe('');
   });
 
-  it('draws each group as one bar of quiet buttons, not ten boxes', () => {
+  it('shows the name of what a finger holds, as a tooltip never comes for touch', async () => {
+    const user = userEvent.setup();
     open();
-    for (const group of within(pad()).getAllByRole('group')) {
-      const bar = group.querySelector('.pr-view-pad-buttons');
-      expect(bar).not.toBeNull();
-      for (const b of within(group).getAllByRole('button'))
-        expect(b.getAttribute('data-variant')).toBe('quiet');
-    }
+    const left = screen.getByRole('button', { name: 'Slide left' });
+    await user.pointer({ keys: '[TouchA>]', target: left });
+    expect(within(pad()).getByText('Slide left')).toBeTruthy();
+    await user.pointer({ keys: '[/TouchA]', target: left });
+    expect(within(pad()).queryByText('Slide left')).toBeNull();
   });
 
   it('ends a hold when the buttons turn off in the middle of it, as a run starts', async () => {
