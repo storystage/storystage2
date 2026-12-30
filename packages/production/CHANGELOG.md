@@ -28,6 +28,7 @@ What it adds:
 
 - **Two events for moving things** (workplan 7.19, spec 23; Story API 0.20.0): `letViewerMove`, "let the viewer move …", and `droppedOn`, "when … is dropped on …". Both wait for the viewer, so only an interactive film runs them.
 - **"=, ignoring capitals" and chance in a film's code** (spec 22, sections 7.2 and 7.3): `sameWord`, `randomNumber` and `randomItem`, as `packages/ast/CHANGELOG.md` has them.
+- **A list that a scene remembers** (workplan 27.9, spec 22 section 2.2; S6): a scene variable that holds one. Nothing new is saved, as the format allowed it already. But **an older film with a list in it can play differently:** each variable now has a list of its own, equal lists are equal, and an item that isn't there no longer stops the film. `packages/ast/CHANGELOG.md` has it in full. No migration can keep the old way, and no editor offered to change an item before (S4 agrees).
 - **A score on the screen** (spec 22, section 2.1): a scene or film variable may have `shown`, the words the viewer sees beside its value.
 - **A question with choices** (spec 22, section 7.1; Story API 0.20.0): `getChoiceFromUser`. A linear film, and an export, answer it with no words.
 - **"Made with AI"** (S2; `01-ast.md` section 4.7): a block, a procedure, an event or a scene variable can say that AI made it, and that it's been changed since. The program inside goes to 1.1.0. Nothing sets the mark yet.

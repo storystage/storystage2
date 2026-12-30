@@ -5,7 +5,12 @@
  * made before there was a choice, and for an Alice world.
  */
 import { walk, walkProgram, type AstNode, type NodeId, type Program } from '@storystage/ast';
-import { isViewerEvent, isViewerQuestion, type ViewerQuestion } from '@storystage/story-api';
+import {
+  findEvent,
+  isViewerEvent,
+  isViewerQuestion,
+  type ViewerQuestion,
+} from '@storystage/story-api';
 import type { FilmKind, Production, SceneId } from './types.ts';
 
 /**
@@ -144,15 +149,22 @@ export const withFilmKind = (p: Production, filmKind: FilmKind): Production => (
 /** Each program as a linear film plays it, made once, as a program never changes and frames ask often. */
 const linear = new WeakMap<Program, Program>();
 
+/**
+ * What a linear film leaves out: the viewer's events, and any this StoryStage doesn't know, from a
+ * newer one's film. New events are nearly always the viewer's, and the runtime stops at one it doesn't
+ * know, so a film that plays without it would stop for nothing.
+ */
+const leftOut = (event: string): boolean => isViewerEvent(event) || !findEvent(event);
+
 function asLinear(program: Program): Program {
   const kept = linear.get(program);
   if (kept) return kept;
-  const made: Program = hasInteractiveBlocks(program)
+  const made: Program = program.types.some((t) => t.listeners.some((l) => leftOut(l.event)))
     ? {
         ...program,
         types: program.types.map((type) => ({
           ...type,
-          listeners: type.listeners.filter((l) => !isInteractiveBlock(l)),
+          listeners: type.listeners.filter((l) => !leftOut(l.event)),
         })),
       }
     : program;

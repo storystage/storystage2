@@ -27,8 +27,20 @@ fn speech_pins() {
     std::fs::write(out, code).expect("write speech_pins.rs");
 }
 
+/// The kept files' list for `src/updates/desktop.rs` (spec 05, 4.10), from
+/// `scripts/kept-files.mjs`. Empty in a build made without it, which takes full updates only.
+fn kept_files() {
+    let list = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/kept/list.txt");
+    println!("cargo:rerun-if-changed={}", list.display());
+    let windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
+    let text = if windows { std::fs::read_to_string(&list).unwrap_or_default() } else { String::new() };
+    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("kept_files.txt");
+    std::fs::write(out, text).expect("write kept_files.txt");
+}
+
 fn main() {
     speech_pins();
+    kept_files();
     // Listing the commands makes each one need a permission in `capabilities/`, so a window
     // gets only what it is given.
     let manifest = tauri_build::AppManifest::new().commands(&[
