@@ -91,7 +91,11 @@ const models: ModelSourceHandle = {
 };
 const host = { program: () => exampleProduction().program } as unknown as EditorHost;
 
-function harness(production: Production, options: FakeStageOptions = {}) {
+function harness(
+  production: Production,
+  options: FakeStageOptions = {},
+  onReveal?: (node: NodeId) => void,
+) {
   const stages: FakeStage[] = [];
   let workers = 0;
   let ended = 0;
@@ -120,6 +124,7 @@ function harness(production: Production, options: FakeStageOptions = {}) {
         onAnnounce={onAnnounce}
         makeStage={makeStage}
         startWorker={startWorker}
+        {...(onReveal ? { onReveal } : {})}
       />
     </ThemeRoot>
   );
@@ -397,6 +402,61 @@ describe('Rehearse (07-ux 7.4)', () => {
     expect(error.marks[0]?.node).toBe(bad.id);
     expect(error.marks[0]?.message).toMatch(/\w/);
     expect(said(onAnnounce).some((s) => s.startsWith('Rehearse stopped: '))).toBe(true);
+  });
+
+  it('says when a block asked for an item that isn’t there, once it isn’t playing (27.9)', async () => {
+    const user = userEvent.setup();
+    const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
+    const SQUARES = nodeId('squares');
+    const of = { kind: 'story', name: 'WholeNumber' } as const;
+    const item: Expression = {
+      id: id(),
+      kind: 'arrayItem',
+      array: { id: id(), kind: 'fieldRef', target: self(), field: SQUARES },
+      index: whole(9),
+    };
+    const wait: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'delay' },
+      args: { duration: item },
+      details: {},
+    };
+    const p = withSceneOne([wait, say(words('Hello'))]);
+    const [first, ...rest] = p.program.types;
+    const squares = {
+      id: SQUARES,
+      kind: 'field',
+      name: 'squares',
+      type: { kind: 'array', of },
+      initial: { id: id(), kind: 'arrayOf', of, items: [whole(1), whole(2)] },
+    } as const;
+    const program = {
+      ...p.program,
+      types: [{ ...first!, fields: [...first!.fields, squares] }, ...rest],
+    };
+    const revealed = vi.fn<(node: NodeId) => void>();
+    const { onAnnounce } = harness({ ...p, program }, {}, revealed);
+    const NOTE = 'There’s no item 9 in squares, so this block gave 0. Its items go from 0 to 1.';
+    const rehearse = await screen.findByRole('button', { name: 'Rehearse' });
+    await waitFor(() => expect(rehearse.hasAttribute('disabled')).toBe(false));
+    await user.click(rehearse);
+    // The film plays on, and the note waits: coming as it plays, it would push the code down.
+    await screen.findByText(/Hello/, { selector: '.pr-caption' });
+    expect(screen.queryByText(NOTE)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    expect(said(onAnnounce)).toContain(NOTE);
+    await user.click(screen.getByRole('button', { name: `Go to the block: ${NOTE}` }));
+    expect(revealed).toHaveBeenCalledWith(item.id);
+    // Still there after Stop, for whoever mends it, and gone as the scene is played again.
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    await screen.findByRole('button', { name: 'Rehearse' });
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(said(onAnnounce).filter((s) => s === NOTE)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Rehearse' }));
+    await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
   });
 
   it('is unavailable while the stage is empty, and says why', async () => {

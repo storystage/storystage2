@@ -64,6 +64,8 @@ export interface SceneViewProps {
   selectedBlock(): NodeId | null;
   /** What the Code editor highlights: the blocks running, and the error a run stopped at. */
   onRehearsal(state: RehearsalState): void;
+  /** Shows a block in the code: the one that asked a list for an item that isn't there. */
+  onGoToBlock?(node: NodeId): void;
   /** Says something in the Production stage's polite live region. */
   onAnnounce(text: string): void;
   /** False while Learn or Settings covers the tab: the run pauses and the stage stops drawing. */
@@ -433,23 +435,33 @@ export default function SceneView(props: SceneViewProps) {
 
   // The Code editor's highlights, and what the live region says as a run goes.
   const said = useRef<RehearsalState>(IDLE);
+  // How many of this run's notes on missing items have been said: once each.
+  const noted = useRef(0);
   useEffect(() => {
     onRehearsal.current(state);
     const before = said.current;
     said.current = state;
+    if (state.noItems.length < noted.current) noted.current = 0;
     if (state.status === before.status && state.error === before.error) return;
+    const say: string[] = [];
     if (state.error && state.error !== before.error)
-      announce.current(words.t('production.rehearse.stoppedAt', { words: state.error.words }));
+      say.push(words.t('production.rehearse.stoppedAt', { words: state.error.words }));
     else if (state.status === 'ended' && before.status !== 'ended')
-      announce.current(
+      say.push(
         state.next
           ? words.t('production.rehearse.next', { heading: state.next })
           : words.t('production.rehearse.finished'),
       );
     else if (state.status === 'idle' && before.status !== 'idle')
-      announce.current(words.t('production.rehearse.stopped'));
+      say.push(words.t('production.rehearse.stopped'));
     else if (state.status === 'paused' && before.status === 'starting')
-      announce.current(words.t('production.rehearse.pausedHere'));
+      say.push(words.t('production.rehearse.pausedHere'));
+    // As they're shown, and in one go: the live region keeps only the last thing said.
+    if (!going(state)) {
+      say.push(...state.noItems.slice(noted.current).map((n) => n.words));
+      noted.current = state.noItems.length;
+    }
+    if (say.length > 0) announce.current(say.join(' '));
   }, [state]);
 
   // Looked up when pressed: the scene's Rehearsal is made after the first render.
@@ -756,6 +768,23 @@ export default function SceneView(props: SceneViewProps) {
           {words.t('production.rehearse.stoppedAt', { words: state.error.words })}
         </NeutralNote>
       )}
+      {/* Not as it plays: coming then, they'd push the code down. */}
+      {!going(state) &&
+        state.noItems.map((n) => (
+          <NeutralNote key={n.node}>
+            {n.words}
+            {props.onGoToBlock && (
+              <Button
+                variant="quiet"
+                icon="extension"
+                aria-label={words.t('production.check.blockFor', { words: n.words })}
+                onPress={() => props.onGoToBlock?.(n.node)}
+              >
+                {words.t('production.check.block')}
+              </Button>
+            )}
+          </NeutralNote>
+        ))}
       {state.next && (
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
@@ -781,6 +810,10 @@ function Room({ children }: { readonly children: ReactNode }) {
     </div>
   );
 }
+
+/** A run is on its way, so nothing below the picture may move. */
+const going = (state: RehearsalState): boolean =>
+  state.status === 'starting' || state.status === 'playing';
 
 /** Whether two places for the camera are the same, to a hair (the stage may round them). */
 function sameTransform(a: Transform, b: Transform): boolean {
