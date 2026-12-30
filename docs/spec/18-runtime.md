@@ -29,7 +29,8 @@ A value is a number, text, true or false, nothing (`none`), an object, an enum v
 - **A field with a value** is worked out the first time it's read, on each object separately. One of the scene's that the viewer sees (`shown`) is worked out as the scene starts, in every kind of run (section 3.4).
 - **`and` and `or` stop early,** as in Alice.
 - **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
-- **A block nothing runs yet** is a `not_built` fault at that block. None is left today.
+- **A block nothing runs yet** is a `not_built` fault at that block. None is left today, but a film from a newer StoryStage may have one.
+- **A program in a newer format** (`schemaVersion` above this build's) is checked at `load` as `openProgram` checks it (`01-ast.md` section 7): unknown properties and kinds are let in, and a damaged one is still a `protocol` fault. An unknown property is passed over, so a block plays as this version knows it. An unknown kind of block or value, or an unknown event, is a `not_built` fault there, never skipped without a word, unless the block is turned off. A linear film leaves unknown events out with the viewer's (`playedProgram`). When the film's format or its program is newer, the words say to update StoryStage, not to take the block out.
 
 ## 3. Calls
 

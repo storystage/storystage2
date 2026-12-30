@@ -144,6 +144,14 @@ class ReturnSignal {
   }
 }
 
+/** A kind from a newer StoryStage's film: skipped without a word, the film would play wrongly. */
+const unknownKind = (node: { readonly id?: unknown; readonly kind?: unknown }) =>
+  new RuntimeFault(
+    'not_built',
+    typeof node.id === 'string' ? (node.id as NodeId) : null,
+    `Nothing runs a ${String(node.kind)}.`,
+  );
+
 const bad = (node: NodeId, detail: string) => new RuntimeFault('bad_value', node, detail);
 
 function numberOf(value: Value, node: NodeId): number {
@@ -413,6 +421,8 @@ export class Interpreter {
         return;
       case 'return':
         throw new ReturnSignal(frame.call, s.value ? yield* this.value(s.value, frame) : null);
+      default:
+        throw unknownKind(s satisfies never);
     }
   }
 
@@ -656,6 +666,8 @@ export class Interpreter {
         if (list.length === 0) throw bad(e.id, 'The list has nothing in it to choose from.');
         return list[Math.floor(this.byChance(e.id) * list.length)]!;
       }
+      default:
+        throw unknownKind(e satisfies never);
     }
   }
 }

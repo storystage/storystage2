@@ -8,6 +8,7 @@
 import type { ListenerDecl, NodeId, TypeDecl } from '@storystage/ast';
 import {
   eventDefault,
+  findEvent,
   micros,
   objectId,
   type ObjectId,
@@ -102,6 +103,9 @@ export class EventRouter {
    */
   *arm(): Task<void> {
     for (const listener of this.type.listeners) {
+      // From a newer StoryStage's film: it would never fire, and the film might wait for it for good.
+      if (!findEvent(listener.event))
+        throw new RuntimeFault('not_built', listener.id, `Nothing fires ${listener.event}.`);
       const args = yield* this.interpreter.argumentValues(listener.args, this.type.id);
       const details = yield* this.interpreter.argumentValues(listener.details, this.type.id);
       this.armed.push({

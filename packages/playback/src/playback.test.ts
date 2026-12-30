@@ -40,7 +40,7 @@ import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
 import { Playback, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
-import { errorWords } from './words.ts';
+import { ERROR_WORDS, NEWER_WORDS, errorWords } from './words.ts';
 
 // ---- A production to play --------------------------------------------------------------------
 
@@ -1094,6 +1094,46 @@ describe('dispose', () => {
   });
 });
 
+describe('a film from a newer StoryStage', () => {
+  const later = (p: Production, what: 'format' | 'program'): Production =>
+    what === 'format'
+      ? { ...p, manifest: { ...p.manifest, formatVersion: '99.0.0' } }
+      : { ...p, program: { ...p.program, schemaVersion: '99.0.0' } };
+  const juggle = (): Statement => ({
+    id: id(),
+    kind: 'call',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'juggle' },
+    args: {},
+    details: {},
+  });
+  const words = (events: readonly PlaybackEvent[]) =>
+    events.flatMap((e) => (e.kind === 'error' ? [e.words] : []));
+
+  it('plays to its end with a field this version does not know', async () => {
+    const p = later(exampleProduction(), 'program');
+    const types = p.program.types.map((t) => ({ ...t, fromLater: true }));
+    const { events } = await play({ ...p, program: { ...p.program, types } });
+    expect(words(events)).toEqual([]);
+    expect(scenes(events)).toHaveLength(3);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it.each(['format', 'program'] as const)(
+    'says to update StoryStage at a block it can’t play, as nobody can take it out: a newer %s',
+    async (what) => {
+      const { events, stage } = await play(later(withSceneOne([say('One'), juggle()]), what));
+      expect(said(stage)).toEqual(['One']);
+      expect(words(events)).toEqual([NEWER_WORDS]);
+    },
+  );
+
+  it('says to take it out in a film of this version', async () => {
+    const { events } = await play(withSceneOne([juggle()]));
+    expect(words(events)).toEqual([ERROR_WORDS.not_built]);
+  });
+});
+
 describe('errorWords', () => {
   it('has plain words for every code, with no technical words', () => {
     const codes = [
@@ -1114,6 +1154,7 @@ describe('errorWords', () => {
       ...codes.map((code) => errorWords({ code, node: null, at: 0 })),
       ...stageCodes.map((stageCode) => errorWords({ code: 'stage', node: null, at: 0, stageCode })),
       errorWords({ code: 'stage', node: null, at: 0 }),
+      NEWER_WORDS,
     ];
     for (const words of all) {
       expect(words).toMatch(/\.$/);

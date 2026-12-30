@@ -8,8 +8,16 @@
  * and live play, exporting and tests all take the same path. Pause and speed are the clock's
  * (`LiveClock`), not the worker's.
  */
-import { filmValues, type FilmValue, type FilmValues, type NodeId } from '@storystage/ast';
 import {
+  SCHEMA_VERSION,
+  compareVersions,
+  filmValues,
+  type FilmValue,
+  type FilmValues,
+  type NodeId,
+} from '@storystage/ast';
+import {
+  FORMAT_VERSION,
   ProductionPlayer,
   isInteractive,
   playedProgram,
@@ -43,6 +51,11 @@ import {
   type StageCommand,
   type StageEvent,
 } from '@storystage/story-api';
+
+/** Whether a newer StoryStage made the film, so it's only to watch here (spec 03, section 1.2). */
+const isNewer = ({ manifest, program }: Production): boolean =>
+  compareVersions(manifest.formatVersion, FORMAT_VERSION) > 0 ||
+  compareVersions(program.schemaVersion, SCHEMA_VERSION) > 0;
 
 /** A question the film is asking now. `id` is new each time, even for the same block asked again. */
 export interface AskedQuestion extends Question {
@@ -751,7 +764,12 @@ export class Playback {
   private fail(message: FromRuntime & { type: 'error' }): void {
     const scene = this.scene;
     if (scene !== null)
-      this.emit({ kind: 'error', scene, error: message.error, words: errorWords(message.error) });
+      this.emit({
+        kind: 'error',
+        scene,
+        error: message.error,
+        words: errorWords(message.error, isNewer(this.options.production)),
+      });
     this.running = false;
     // The player stops and ends; its `stop` goes to a worker that has already stopped.
     void this.perform(this.player.runtime(message));
