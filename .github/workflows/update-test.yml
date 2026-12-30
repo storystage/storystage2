@@ -116,6 +116,10 @@ jobs:
               "releases/v$version" "$version.json"
             mv "$version.json" "releases/v$version/latest.json"
           done
+          # In a small installer's place (spec 05, 4.10): it's downloaded and checked, and never run.
+          small=releases/v0.0.2/small-stand-in.exe
+          { printf MZ; head -c 3000000 /dev/urandom; } > "$small"
+          sign ours 0.0.2 "$small"
           ls -l . releases/*
 
       # From here until the hosts file goes back, this computer can't reach GitHub.

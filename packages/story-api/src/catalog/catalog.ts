@@ -5,7 +5,6 @@
 import { DETAILS } from './details.ts';
 import { ENTRIES } from './entries.ts';
 import { EVENTS } from './events.ts';
-import { isViewerQuestion } from './interactive.ts';
 import { BASIC_TYPES, CLASS_PARENTS, ENUMS, REFERENCE_TYPES, TEXT_REFERENCES } from './types.ts';
 import type {
   ApiClass,
@@ -232,8 +231,9 @@ function eventSettings(event: EventDef): string {
 
 /**
  * Every block that something runs, as compact text for the system prompt. It must stay under
- * 40,000 tokens. The questions to the viewer stay out until the Prompter can plan one (spec 04,
- * section 6.13): their words are the learner's, and a linear film has nobody to ask.
+ * 40,000 tokens. The questions to the viewer are in, whatever the film's kind, as this text is the
+ * same for every film: the Prompter's `notOffered` refuses them in a linear one (spec 04, section
+ * 6.13).
  */
 export function catalogText(): string {
   const lines: string[] = [
@@ -241,7 +241,7 @@ export function catalogText(): string {
     'A class has its own blocks and those of the classes it extends.',
   ];
   for (const cls of API_CLASSES) {
-    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e) && !isViewerQuestion(e.name));
+    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e));
     const parent = CLASS_PARENTS[cls];
     lines.push('', parent ? `class ${cls} extends ${parent}` : `class ${cls}`);
     lines.push(...own.map(entryLine));

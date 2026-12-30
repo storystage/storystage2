@@ -364,6 +364,23 @@ describe('the tool loop (spec 04, section 1.6)', () => {
     }
   });
 
+  it('says a mode makes no plans before what is wrong with one, so it is not tried again', async () => {
+    const { session, transport, calls } = setUp([
+      testReply([
+        use('t1', 'propose_plan', { steps: [{ repeat: 0 }] }),
+        { type: 'tool_use', id: 't2', name: 'propose_plan', input: null, raw: '{"steps": [' },
+      ]),
+      testReply([{ type: 'text', text: 'You can add one yourself.' }]),
+    ]);
+    await session.ask('You are in Build it mode now.', { mode: 'explain', level: 'full' });
+    expect(calls).toEqual([]);
+    for (const r of messagesOf(transport.sent[1]!).at(-1)!.content as JsonObject[])
+      expect(JSON.parse(String(r.content))).toMatchObject({
+        error: 'not_allowed_here',
+        message: 'This mode changes nothing and makes no plans.',
+      });
+  });
+
   it(`stops at ${MAX_TOOL_CALLS} tool calls, answering every call it was given`, async () => {
     const round = (n: number) =>
       testReply(Array.from({ length: 10 }, (_, i) => use(`t${n}-${i}`, 'read_project', {})));
@@ -446,8 +463,55 @@ describe('the tool loop (spec 04, section 1.6)', () => {
       onEvent: (e: SessionEvent) => events.push(e),
     });
     expect(events.filter((e) => e.type === 'explain')).toEqual([
-      { type: 'explain', text: 'Which animal?', replacesText: true },
+      { type: 'explain', text: 'Which animal?', replacesText: 'Which animal?' },
       { type: 'explain', text: 'And where?' },
+    ]);
+  });
+
+  it('says when the mode stopped a plan, once, and again only to take back more text (1.6)', async () => {
+    const plan = (id: string) => use(id, 'propose_plan', {});
+    const ask = async (level: AskOptions['level'], mode: AskOptions['mode']) => {
+      const { session, events } = setUp([
+        testReply([{ type: 'text', text: 'Press Build these steps.' }, plan('t1'), plan('t2')]),
+        testReply([{ type: 'text', text: 'Here it is.' }, plan('t3')]),
+      ]);
+      await session.ask('add a dog', { mode, level, onEvent: (e) => events.push(e) });
+      return events.filter((e) => e.type === 'notHere');
+    };
+    const told = { type: 'notHere', mode: 'explain', canBuild: true };
+    expect(await ask('full', 'explain')).toEqual([
+      { ...told, replacesText: 'Press Build these steps.' },
+      { ...told, replacesText: 'Here it is.' },
+    ]);
+    expect((await ask('explainOnly', 'storyCoach'))[0]).toMatchObject({ canBuild: false });
+    expect(await ask('full', 'buildIt')).toEqual([]);
+  });
+
+  it('tells Claude when the learner never saw the text beside a plan the mode stopped', async () => {
+    const plan = (id: string) => use(id, 'propose_plan', {});
+    const { session, transport, events } = setUp([
+      testReply([{ type: 'text', text: 'An if runs one branch.' }, plan('t1'), plan('t2')]),
+      testReply([{ type: 'text', text: 'An if runs one branch.' }]),
+    ]);
+    const onEvent = (e: SessionEvent) => events.push(e);
+    await session.ask('what is an if?', { mode: 'explain', level: 'full', onEvent });
+    const [first, second] = (messagesOf(transport.sent[1]!).at(-1)!.content as JsonObject[]).map(
+      (r) => JSON.parse(String(r.content)).message as string,
+    );
+    expect(first).toMatch(/makes no plans\. The learner hasn't seen the text beside this call\./);
+    expect(second).toBe('This mode changes nothing and makes no plans.');
+  });
+
+  it('says the mode stopped a plan even with no text to take back', async () => {
+    const { session, events } = setUp([
+      testReply([use('t1', 'explain', { text: 'Pip.' }), use('t2', 'propose_plan', {})]),
+      testReply([{ type: 'text', text: 'Ask me anything.' }]),
+    ]);
+    const onEvent = (e: SessionEvent) => events.push(e);
+    await session.ask('who?', { mode: 'explain', level: 'full', onEvent });
+    expect(events.slice(0, 2)).toEqual([
+      { type: 'explain', text: 'Pip.' },
+      { type: 'notHere', mode: 'explain', canBuild: true },
     ]);
   });
 

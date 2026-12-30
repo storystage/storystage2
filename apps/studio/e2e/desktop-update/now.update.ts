@@ -1,10 +1,18 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { asLeft, changeOlderFilm, OLDER_FILMS, readFiles } from '../olderFilm.ts';
-import { release, type Manifest } from './pretendGitHub.ts';
+import { manifestOf, release, type Manifest } from './pretendGitHub.ts';
 import {
   DOWNLOADED,
   download,
@@ -18,6 +26,7 @@ import {
   READY,
   says,
   prepare,
+  UNSAFE,
   write,
 } from './steps.ts';
 import {
@@ -143,6 +152,73 @@ test('Opened again as soon as it closes to update, that copy stands aside', asyn
   // It ended itself, before the installer would have ended it.
   expect(how).toBe(0);
   await filmIsWhole(await openedAgain('0.0.2'));
+});
+
+/** The kept number of the files these builds were made with (spec 05 section 4.10). */
+const KEPT_FILES = resolve(
+  import.meta.dirname,
+  '../../../desktop/src-tauri/resources/kept/kept-files.txt',
+);
+const SMALL = 'small-stand-in.exe';
+
+/** Offers 0.0.2 with a small installer too, for the kept files numbered `kept`. */
+function offerSmall(kept: string, change: { signature?: string } = {}) {
+  const manifest = manifestOf('0.0.2');
+  const full = manifest.platforms['windows-x86_64-nsis']!;
+  const file = join(release('0.0.2'), SMALL);
+  full.small = {
+    url: `${full.url.slice(0, full.url.lastIndexOf('/'))}/${SMALL}`,
+    signature: readFileSync(`${file}.sig`, 'utf8').trim(),
+    bytes: statSync(file).size,
+    kept,
+    ...change,
+  };
+  github.list('channel-stable', manifest);
+  const megabytes = (bytes: number) => Math.round(bytes / 1e6);
+  return { full, sizes: { small: megabytes(full.small.bytes), full: megabytes(full.bytes) } };
+}
+
+/** The installers downloaded, by name. */
+const fetched = () =>
+  github.files().flatMap((name) => (name.endsWith('.exe') ? [name.split('/').at(-1)!] : []));
+const FULL = expect.stringMatching(/-setup\.exe$/) as unknown;
+
+test('With the same kept files, the small update is the one that comes', async () => {
+  await begin('0.0.1');
+  const { sizes } = offerSmall(readFileSync(KEPT_FILES, 'utf8'));
+  const app = await start();
+  await expect(says(app.page, `It’s a ${sizes.small} MB download.`)).toBeVisible({
+    timeout: 60_000,
+  });
+  await download(app.page);
+  expect(fetched()).toEqual([SMALL]);
+});
+
+test('With other kept files, the full update is the one that comes', async () => {
+  await begin('0.0.1');
+  const { sizes } = offerSmall('0'.repeat(64));
+  const app = await start();
+  await expect(says(app.page, `It’s a ${sizes.full} MB download.`)).toBeVisible({
+    timeout: 60_000,
+  });
+  await download(app.page);
+  expect(fetched()).toEqual([FULL]);
+});
+
+test('A small update that fails its check gives way to the full one', async () => {
+  await begin('0.0.1');
+  // Ours, and for the right version, but another file's.
+  const { signature } = manifestOf('0.0.2').platforms['windows-x86_64-nsis']!;
+  const { sizes } = offerSmall(readFileSync(KEPT_FILES, 'utf8'), { signature });
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await press(app.page, 'Download');
+  await expect(says(app.page, UNSAFE)).toBeVisible(DOWNLOADED);
+  await expect(says(app.page, `so it’s bigger. It’s a ${sizes.full} MB download.`)).toBeVisible();
+  expect(fetched()).toEqual([SMALL]);
+  await press(app.page, 'Try again');
+  await expect(says(app.page, READY)).toBeVisible(DOWNLOADED);
+  expect(fetched()).toEqual([SMALL, FULL]);
 });
 
 /** What a small installer that stops opens the app with (spec 05 section 4.10). */

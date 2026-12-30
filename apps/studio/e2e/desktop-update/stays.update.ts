@@ -13,6 +13,7 @@ import {
   READY,
   says,
   prepare,
+  UNSAFE,
 } from './steps.ts';
 import {
   arrived,
@@ -31,8 +32,6 @@ import {
 // update it must refuse.
 
 prepare();
-
-const UNSAFE = /^The download didn’t pass StoryStage’s safety check/;
 
 /** Still on the old version, which works, with the last words anyone wrote. */
 async function stillWorks(page: Page) {

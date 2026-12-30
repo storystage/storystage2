@@ -1,12 +1,13 @@
 /**
  * Changing a decision or a variable's step (spec 04 section 6.13): an “If” or an “Otherwise” and its
- * question, a scene variable, and setting one. Plain lists, as the rest of Change step, from what
+ * question, a variable, and setting one. Plain lists, as the rest of Change step, from what
  * the panel says fits there (`questionActors`, `stepQuestions`, `stepNames`), so a step made here is
  * one the plan check passes. Nobody types braces: a name is picked, and its words are shown.
  */
 import {
   VARIABLE_TYPES,
   bracedName,
+  choicesOf,
   comparisonsFor,
   inBraces,
   setForm,
@@ -18,6 +19,8 @@ import {
   type StepQuestion,
   type VariableType,
 } from '@storystage/prompter';
+import { CHOICES, isViewerQuestion } from '@storystage/story-api';
+import { Checkbox } from '@storystage/ui';
 import { useId, type ReactNode } from 'react';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
@@ -283,7 +286,15 @@ export function QuestionFields({
       {settings.map((i) => (
         <Setting
           key={i.name}
-          shown={{ name: i.name, words: i.words, type: i.type, objects: i.objects }}
+          shown={{
+            name: i.name,
+            words: isViewerQuestion(draft.action) ? words.t('prompter.step.ask') : i.words,
+            type: i.type,
+            objects: i.objects,
+            ...(isViewerQuestion(draft.action)
+              ? { help: words.t('production.question.about') }
+              : {}),
+          }}
           names={names}
           value={valueOf(draft, i.name)}
           onChange={changeDetail(i.name)}
@@ -338,9 +349,15 @@ const isVariable = (type: string): type is VariableType =>
   (VARIABLE_TYPES as readonly string[]).includes(type);
 const startOf = (type: string) => (type === 'Text' ? '' : type === 'Boolean' ? 'true' : '0');
 
-/** A `variable` step: its name, what it holds and what it starts as, as its own dialog asks. */
-export function VariableFields({ draft, set }: Omit<FieldsProps, 'choices'>) {
+/**
+ * A `variable` step: its name, which scenes it's for, what it holds and what it starts as, and what
+ * the viewer sees of it, as its own dialog asks.
+ */
+export function VariableFields({ draft, set, choices }: FieldsProps) {
   const type = valueOf(draft, 'type');
+  const isShown = draft.details.some((d) => d.name === 'shown');
+  const change = (name: string, value: string) =>
+    set({ details: withDetail(draft.details, name, value) });
   return (
     <>
       <div className="pm-field" data-text>
@@ -354,6 +371,14 @@ export function VariableFields({ draft, set }: Omit<FieldsProps, 'choices'>) {
         />
       </div>
       <Choice
+        label={words.t('prompter.step.whichScenes')}
+        value={valueOf(draft, 'for') || 'scene'}
+        onChange={(next) => change('for', next)}
+      >
+        <option value="scene">{words.t('prompter.step.thisScene')}</option>
+        <option value="film">{words.t('prompter.step.wholeFilm')}</option>
+      </Choice>
+      <Choice
         label={words.t('production.inputHoldsOnly')}
         value={type}
         onChange={(next) => {
@@ -364,6 +389,8 @@ export function VariableFields({ draft, set }: Omit<FieldsProps, 'choices'>) {
             details: [
               { name: 'type', value: next },
               { name: 'value', value: keeps ? had : startOf(next) },
+              // Which scenes it's for, and what the viewer sees, are the same whatever it holds.
+              ...draft.details.filter((d) => d.name !== 'type' && d.name !== 'value'),
             ],
           });
         }}
@@ -385,8 +412,33 @@ export function VariableFields({ draft, set }: Omit<FieldsProps, 'choices'>) {
             fixed: true,
           }}
           value={valueOf(draft, 'value')}
-          onChange={(value) => set({ details: withDetail(draft.details, 'value', value) })}
+          onChange={(value) => change('value', value)}
         />
+      )}
+      {/* Nobody sees a score in a linear film, but one a plan has can still be taken off. */}
+      {(choices.hasViewer || isShown) && (
+        <Checkbox
+          isSelected={isShown}
+          onChange={(on) =>
+            on
+              ? change('shown', '')
+              : set({ details: draft.details.filter((d) => d.name !== 'shown') })
+          }
+        >
+          {words.t('prompter.step.shown')}
+        </Checkbox>
+      )}
+      {isShown && (
+        <div className="pm-field" data-text>
+          <SpokenField
+            field="prompter.step.shown"
+            label={words.t('prompter.step.shownWords')}
+            description={words.t('prompter.step.shownHint')}
+            value={valueOf(draft, 'shown')}
+            maxLength={300}
+            onChange={(value) => change('shown', value)}
+          />
+        </div>
       )}
     </>
   );
@@ -396,21 +448,39 @@ const FORM_WORDS: Readonly<Record<SetForm, WordKey>> = {
   to: 'prompter.step.setTo',
   by: 'prompter.step.setBy',
   random: 'prompter.step.setRandom',
+  ask: 'prompter.step.setAsk',
 };
 
 /** What a `set` step starts from in each of its forms. */
 export function formStart(form: SetForm, type: string): Detail[] {
   if (form === 'to') return [{ name: 'to', value: startOf(type) }];
   if (form === 'by') return [{ name: 'by', value: '1' }];
+  // Only the learner can say what the viewer is asked.
+  if (form === 'ask') return [{ name: 'ask', value: '' }];
   return [
     { name: 'lowest', value: '1' },
     { name: 'highest', value: '10' },
   ];
 }
 
-/** Which forms a variable can take: only a number can be added to, or be a random one. */
-const formsFor = (type: string): readonly SetForm[] =>
-  NUMERIC.includes(type as StepAnswer) ? ['to', 'by', 'random'] : ['to'];
+/**
+ * Which forms a variable can take: only a number can be added to, or be a random one, and only an
+ * interactive film has a viewer to ask.
+ */
+const formsFor = (type: string, hasViewer: boolean): readonly SetForm[] => [
+  'to',
+  ...(NUMERIC.includes(type as StepAnswer) ? (['by', 'random'] as const) : []),
+  ...(hasViewer ? (['ask'] as const) : []),
+];
+
+/** A question's words and its first `n` choices: those the step has, then empty ones to fill in. */
+function asked(step: PlanStep, n: number): Detail[] {
+  const had = choicesOf(step);
+  return [
+    { name: 'ask', value: valueOf(step, 'ask') },
+    ...Array.from({ length: n }, (_, i) => ({ name: `choice${i + 1}`, value: had[i] ?? '' })),
+  ];
+}
 
 /** The type of each of a `set` step's settings. */
 export function setTypes(step: PlanStep, choices: StepChoices) {
@@ -418,8 +488,20 @@ export function setTypes(step: PlanStep, choices: StepChoices) {
     (n) => n.from === 'variable' && n.value === inBraces(step.action),
   )?.type;
   return (name: string) =>
-    name === 'lowest' || name === 'highest' ? ('WholeNumber' as const) : (holds ?? null);
+    name === 'lowest' || name === 'highest'
+      ? ('WholeNumber' as const)
+      : isAsked(name)
+        ? ('Text' as const)
+        : (holds ?? null);
 }
+/** Whether a `set` step's setting is words the viewer reads: the question, or one of its choices. */
+const isAsked = (name: string) => name === 'ask' || name.startsWith('choice');
+
+/** A setting's name: "Value", "Lowest" or "Choice 2". */
+const settingName = (name: string): string =>
+  name.startsWith('choice')
+    ? words.t('prompter.step.choice', { n: name.slice('choice'.length) })
+    : words.t(SET_WORDS[name] ?? 'prompter.step.compared');
 
 /** A `set` step: which variable, what it does to it, and its one or two values. */
 export function SetFields({ draft, set, choices }: FieldsProps) {
@@ -427,7 +509,31 @@ export function SetFields({ draft, set, choices }: FieldsProps) {
   const current = variables.find((n) => n.value === inBraces(draft.action));
   const type = current?.type ?? '';
   const form = setForm(draft);
-  const forms = formsFor(type);
+  const forms = formsFor(type, choices.hasViewer);
+  const many = choicesOf(draft).length;
+  const field = (d: Detail) => (
+    <Setting
+      key={d.name}
+      shown={{
+        name: d.name,
+        words: settingName(d.name),
+        type: typeOf(d.name),
+        objects: null,
+        // A choice is words of the learner's: a value goes in the question, if anywhere.
+        fixed: d.name.startsWith('choice'),
+        ...(d.name === 'by' ? { help: words.t('prompter.step.takeAway') } : {}),
+        ...(d.name === 'ask' ? { help: words.t('production.question.about') } : {}),
+      }}
+      // Words can be added to themselves ("{reply}!"); a number set to itself does nothing.
+      names={
+        type === 'Text' || isAsked(d.name)
+          ? choices.names
+          : choices.names.filter((n) => d.name !== 'to' || n.value !== current?.value)
+      }
+      value={d.value}
+      onChange={(value) => set({ details: withDetail(draft.details, d.name, value) })}
+    />
+  );
   const typeOf = setTypes(draft, choices);
   return (
     <>
@@ -439,8 +545,12 @@ export function SetFields({ draft, set, choices }: FieldsProps) {
           const holds = next?.type ?? '';
           const isSame =
             holds === type || (NUMERIC.includes(type as StepAnswer) && holds === 'Number');
-          const keep = form !== null && formsFor(holds).includes(form) ? form : 'to';
-          set({ action, ...(isSame ? {} : { details: formStart(keep, holds) }) });
+          const keep =
+            form !== null && formsFor(holds, choices.hasViewer).includes(form) ? form : 'to';
+          // The question stays the learner's, and its choices where the answer is still words.
+          const details =
+            form === 'ask' ? asked(draft, holds === 'Text' ? many : 0) : formStart(keep, holds);
+          set({ action, ...(isSame ? {} : { details }) });
         }}
       >
         {!current && (
@@ -472,27 +582,29 @@ export function SetFields({ draft, set, choices }: FieldsProps) {
           ))}
         </Choice>
       )}
-      {form !== null &&
-        draft.details.map((d) => (
-          <Setting
-            key={d.name}
-            shown={{
-              name: d.name,
-              words: words.t(SET_WORDS[d.name] ?? 'prompter.step.compared'),
-              type: typeOf(d.name),
-              objects: null,
-              ...(d.name === 'by' ? { help: words.t('prompter.step.takeAway') } : {}),
-            }}
-            // Words can be added to themselves ("{reply}!"); a number set to itself does nothing.
-            names={
-              type === 'Text'
-                ? choices.names
-                : choices.names.filter((n) => d.name !== 'to' || n.value !== current?.value)
-            }
-            value={d.value}
-            onChange={(value) => set({ details: withDetail(draft.details, d.name, value) })}
-          />
-        ))}
+      {form === 'ask' ? (
+        <>
+          {draft.details.filter((d) => d.name === 'ask').map(field)}
+          {(type === 'Text' || many > 0) && (
+            <Choice
+              label={words.t('prompter.step.howTheyAnswer')}
+              value={String(many)}
+              onChange={(n) => set({ details: asked(draft, Number(n)) })}
+            >
+              {[...new Set([0, ...HOW_MANY, many])].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0
+                    ? words.t('prompter.step.theyType')
+                    : words.t('prompter.step.theyChoose', { n: String(n) })}
+                </option>
+              ))}
+            </Choice>
+          )}
+          {draft.details.filter((d) => d.name !== 'ask').map(field)}
+        </>
+      ) : (
+        form !== null && draft.details.map(field)
+      )}
     </>
   );
 }
@@ -501,4 +613,10 @@ const SET_WORDS: Readonly<Record<string, WordKey>> = {
   by: 'prompter.step.byHowMuch',
   lowest: 'prompter.step.lowest',
   highest: 'prompter.step.highest',
+  ask: 'prompter.step.ask',
 };
+/** How many choices a question can have. */
+const HOW_MANY = Array.from(
+  { length: CHOICES.most - CHOICES.least + 1 },
+  (_, i) => CHOICES.least + i,
+);
