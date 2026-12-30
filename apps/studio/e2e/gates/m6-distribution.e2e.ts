@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
+import { openSettings, settingsTab } from '../openSettings.ts';
 
 // The M6 gate, "Distribution" (workplan section 5; WP18.2): signed apps for Windows, macOS, iPad
 // and Android; the browser version live; MP4 export works. The manual script is
@@ -149,7 +150,7 @@ test('M6: the browser version has no Prompter, key or speech input, and loads on
   ).toBeEnabled({ timeout: 60_000 });
   await page.getByRole('tab', { name: /Screening room/ }).click();
   await expect(page.getByRole('region', { name: 'Rough cut' })).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   await expect(page.getByRole('heading', { name: 'Self-test' })).toBeVisible();
 
   // WP15.6: the Prompter, the key and speech input are the apps' alone.
@@ -157,6 +158,11 @@ test('M6: the browser version has no Prompter, key or speech input, and loads on
   expect(headings.join(' | ')).not.toMatch(/Prompter|Talk to type|key/i);
   for (const name of [/Prompter/, /Talk to type/, /Spoken steps/, /Add a key/i])
     await expect(page.getByRole('button', { name })).toHaveCount(0);
+  // Its tab in Settings says that it isn't here.
+  await settingsTab(page, 'The Prompter');
+  await expect(
+    page.getByRole('tabpanel').getByText(/^The Prompter isn’t part of the browser version/),
+  ).toBeVisible();
 
   // No StoryStage server, accounts or analytics: every request is to the page's own site.
   const origin = new URL(baseURL!).origin;

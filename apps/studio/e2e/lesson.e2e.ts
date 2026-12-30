@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from './openSettings.ts';
 
 // The start of a lesson in a real browser (docs/spec/07-ux.md section 9): the name page, a film
 // saved into the browser's own storage, and found again after a reload. The class list is written
@@ -179,12 +180,12 @@ test('without a class list, a film goes to the bin from My films, and comes back
   await films.getByRole('button', { name: 'Move to the bin: Owl Night' }).click();
   await expect(films.getByRole('row', { name: /Owl Night/ })).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText(
-    'Owl Night is in the bin. You can restore it from The bin in Settings.',
+    'Owl Night is in the bin. You can restore it from The bin, in Settings under Class set-up.',
   );
   expect(await seriousIssues(page)).toEqual([]);
   // Back from the bin, in Settings.
   await films.getByRole('row', { name: /Kite/ }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   const bin = page.getByRole('region', { name: 'The bin' });
   await bin.getByRole('button', { name: 'Restore Owl Night' }).click();
   await expect(bin.getByText('The bin is empty.')).toBeVisible();
