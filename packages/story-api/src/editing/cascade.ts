@@ -3,8 +3,8 @@
  * only values that fit. After a drop, `emptySlots` says what to ask, in order; Escape at any
  * point cancels the whole drop, which is the editor's business.
  */
-import { walkProgram } from '@storystage/ast';
-import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
+import { walk, walkProgram } from '@storystage/ast';
+import type { AstNode, Expression, NodeId, Program, Statement, TypeRef } from '@storystage/ast';
 import {
   entriesOf,
   isBuilt,
@@ -20,7 +20,7 @@ import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
 import { indexOf, typesOf } from './cache.ts';
-import { isSceneVariable } from './scene-variables.ts';
+import { isSceneList, isSceneVariable } from './scene-variables.ts';
 import { ENUMS } from '../catalog/types.ts';
 import type { EnumName, NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
@@ -33,7 +33,7 @@ import {
   testGroups,
   type OperatorGroup,
 } from './operators.ts';
-import { arrowOf, describer, word, type ReferenceType, type WordsOptions } from './words.ts';
+import { arrowOf, describer, fill, word, type ReferenceType, type WordsOptions } from './words.ts';
 
 export type Ask = 'number' | 'wholeNumber' | 'text';
 
@@ -99,6 +99,8 @@ const NUMBERS = [0.25, 0.5, 1, 2, 5, 10];
 /** Where only 0 to 1 works, such as opacity: a number past it stops the film. */
 const PORTIONS = [0, 0.25, 0.5, 0.75, 1];
 const WHOLE_NUMBERS = [1, 2, 3, 5, 10];
+/** Which item of a list: they count from 0 (27.9). */
+const ITEM_NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SUGGESTED_VALUES: Readonly<Record<string, string>> = {
   MoveDirection: 'forward',
   TurnDirection: 'left',
@@ -217,8 +219,13 @@ function contextOf(
     case 'logic':
     case 'not':
       return at(BOOLEAN);
-    case 'arrayItem':
-      return at(place.slot === 'index' ? WHOLE : null);
+    case 'arrayItem': {
+      if (place.slot === 'index') return at(WHOLE);
+      // Another list of the same kind: what's wanted where the item goes, or, when the item is
+      // being set, what the list holds now, so the new value still fits.
+      const of = outside() ?? types.typeOf(node, self);
+      return at(of && { kind: 'array', of });
+    }
     case 'arrayOf':
       // One of a list's items: the list's own item type.
       return at(place.slot === 'items' ? node.of : null);
@@ -233,7 +240,7 @@ function contextOf(
 }
 
 /**
- * One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). `film`: one
+ * One variable a value can see. `field`: a scene variable or a scene's list, read as `this`'s field (7.18). `film`: one
  * of the film's own, which any code reads (27.1).
  */
 export interface InScope {
@@ -275,7 +282,7 @@ export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
       for (const p of up.node.params)
         found.push({ id: p.id, name: p.name, type: p.type, assignable: true });
     if (up.node.kind === 'type')
-      for (const f of up.node.fields.filter(isSceneVariable))
+      for (const f of up.node.fields.filter((f) => isSceneVariable(f) || isSceneList(f)))
         found.push({ id: f.id, name: f.name, type: f.type, assignable: true, field: true });
     at = up;
   }
@@ -398,6 +405,36 @@ function comparedChoices(program: Program, node: AstNode, place: ValuePlace): re
   return [...found];
 }
 
+/**
+ * How many items the list in `list` starts with, if it's a scene's own with its start written out.
+ * Setting the whole list can change it, so this only says which numbers to offer first.
+ */
+function startingLength(program: Program, list: Expression): number | null {
+  if (list.kind !== 'fieldRef') return null;
+  const field = indexOf(program).get(list.field)?.node;
+  const start = field?.kind === 'field' ? field.initial : null;
+  return start?.kind === 'arrayOf' && start.items.length > 0 ? start.items.length : null;
+}
+
+/** Whether a loop's blocks use its item, so a list of another kind could break them. */
+function itemUsed(loop: Statement & { kind: 'forEach' | 'eachTogether' }): boolean {
+  let used = false;
+  for (const s of loop.body)
+    walk(s, (n) => {
+      if (n.kind === 'variableRef' && n.variable === loop.item.id) used = true;
+    });
+  return used;
+}
+
+/**
+ * What a menu always says above its choices, or `null`: which item of a list needs telling that they
+ * count from 0 (D's words; the owner's choice of 30 Dec 2026).
+ */
+export function noteAt(program: Program, place: ValuePlace): string | null {
+  const node = indexOf(program).get(place.node)?.node;
+  return node?.kind === 'arrayItem' && place.slot === 'index' ? word('cascade.fromZero') : null;
+}
+
 /** The menu for one value slot. Every value in it fits the slot. */
 export function cascadeFor(
   program: Program,
@@ -447,6 +484,10 @@ export function cascadeFor(
       },
     ];
   }
+  // How many in a list: any list there is.
+  const lists = () => scopeAt(program, place.node).filter((v) => v.type.kind === 'array');
+  const listChoice = (v: InScope): Choice => ({ words: v.name, value: variableValue(v, mint) });
+  if (node.kind === 'arrayLength') return lists().map(listChoice);
   if (!wanted) return [];
 
   // Maths and tests, as Alice's menus offer them (the owner's choice of 2 Dec 2026; 7.18): each
@@ -479,6 +520,29 @@ export function cascadeFor(
       .filter((v) => goesHere(v.type, type))
       .map((v): Choice => ({ words: v.name, value: variableValue(v, mint) }));
 
+  /** "an item of squares" for each list that holds `type` (`null`: any); which is asked for next. */
+  const itemsFor = (type: TypeRef | null): Choice[] =>
+    ofEvent
+      ? []
+      : lists()
+          .filter((v) => v.type.kind === 'array' && (!type || goesHere(v.type.of, type)))
+          .map((v) => ({
+            words: fill(word('cascade.itemOf'), { list: v.name }),
+            value: {
+              id: mint(),
+              kind: 'arrayItem',
+              array: variableValue(v, mint),
+              index: blank(mint),
+            },
+          }));
+  const lengths = (): Choice[] =>
+    ofEvent
+      ? []
+      : lists().map((v) => ({
+          words: fill(word('words.length'), { list: v.name }),
+          value: { id: mint(), kind: 'arrayLength', array: variableValue(v, mint) },
+        }));
+
   const suggestedNumber = () => {
     const turning =
       node.kind === 'call' &&
@@ -489,7 +553,7 @@ export function cascadeFor(
 
   /** The values of `wanted` (not a list), with `keys` in place of every Key when given. */
   const valuesFor = (wanted: TypeRef, keys: readonly string[] | undefined): Choice[] => {
-    const variables = variablesFor(wanted);
+    const variables = [...variablesFor(wanted), ...itemsFor(wanted)];
     const name = wanted.kind === 'story' ? wanted.name : null;
     if (name === 'JointId') {
       const target = (node.kind === 'call' || node.kind === 'functionCall') && node.target;
@@ -526,10 +590,12 @@ export function cascadeFor(
     }
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';
-      const start = whole ? 1 : suggestedNumber();
+      const which = node.kind === 'arrayItem';
+      const start = which ? 0 : whole ? 1 : suggestedNumber();
       const numbers = rangeAt(program, place) === 'portion' ? PORTIONS : NUMBERS;
+      const items = which ? ITEM_NUMBERS.slice(0, startingLength(program, node.array) ?? 6) : [];
       return [
-        ...(whole ? WHOLE_NUMBERS : numbers).map((n): Choice => ({
+        ...(which ? items : whole ? WHOLE_NUMBERS : numbers).map((n): Choice => ({
           words: String(n),
           value: { id: mint(), kind: whole ? 'wholeNumber' : 'number', value: n },
           ...(n === start ? { suggested: true as const } : {}),
@@ -539,6 +605,7 @@ export function cascadeFor(
           ask: whole ? 'wholeNumber' : 'number',
         },
         ...variables,
+        ...lengths(),
         maths(whole),
         ...(whole ? chance('WholeNumber') : chance('WholeNumber', 'Number')),
       ];
@@ -666,10 +733,15 @@ export function cascadeFor(
     // One to choose from at random starts with two things in it: an empty one would stop the film.
     // So does a question's choices: one with fewer than two is no question.
     const ofTwo =
-      node.kind === 'randomItem' || (node.kind === 'functionCall' && place.param === 'choices');
+      node.kind === 'randomItem' ||
+      node.kind === 'assign' ||
+      (node.kind === 'functionCall' && place.param === 'choices');
     const items = ofTwo ? [1, 2].map(() => blank(mint)) : [];
+    // A loop with nothing in it that uses its item can go through any list: the item becomes what
+    // the list holds (`canDrop`).
+    const anyList = (node.kind === 'forEach' || node.kind === 'eachTogether') && !itemUsed(node);
     return [
-      ...variablesFor(wanted),
+      ...(anyList ? lists().map(listChoice) : variablesFor(wanted)),
       {
         words: word(ofTwo ? 'cascade.newListOfTwo' : 'cascade.newList'),
         value: { id: mint(), kind: 'arrayOf', of: wanted.of, items },
@@ -700,6 +772,7 @@ export function cascadeFor(
       words: v.name,
       value: variableValue(v, mint),
     })),
+    ...itemsFor(null),
   ];
   return [...fitting, ...more.filter((c) => !offered.has(c.words))];
 }
@@ -712,9 +785,25 @@ export function emptySlots(node: AstNode): readonly ValuePlace[] {
     );
   if (node.kind !== 'call' && node.kind !== 'functionCall') {
     const holder = node as unknown as Record<string, Expression | undefined>;
-    return ['times', 'condition', 'items', 'value', 'left', 'right', 'from', 'to', 'list']
+    // "set item ??? of squares to ???": which item comes before what to.
+    const first =
+      node.kind === 'assign' && node.target.kind === 'arrayItem' ? emptySlots(node.target) : [];
+    const own = [
+      'array',
+      'index',
+      'times',
+      'condition',
+      'items',
+      'value',
+      'left',
+      'right',
+      'from',
+      'to',
+      'list',
+    ]
       .filter((slot) => holder[slot]?.kind === 'none')
-      .map((slot) => ({ kind: 'value', node: node.id, slot }));
+      .map((slot): ValuePlace => ({ kind: 'value', node: node.id, slot }));
+    return [...first, ...own];
   }
   return Object.entries(node.args)
     .filter(([, v]) => v.kind === 'none')
@@ -779,5 +868,7 @@ export function answerAt(
 /** The limit on the value at `place`, if its parameter or detail has one. */
 export function rangeAt(program: Program, place: ValuePlace): NumberRange | undefined {
   if (place.slot === 'details' && place.param) return DETAILS[place.param]?.range;
+  if (place.slot === 'index' && indexOf(program).get(place.node)?.node.kind === 'arrayItem')
+    return 'positiveOrZero';
   return contextOf(program, place)?.param?.range;
 }
