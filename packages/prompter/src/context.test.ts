@@ -135,6 +135,7 @@ describe('<production_data> (section 2.6)', () => {
         model: { standIn: 'Board', shape: 'billboard' },
         paint: 'red',
         backPaint: '#00ff00',
+        backPicture: 'picture-1',
       },
     ];
     const film = {
@@ -152,7 +153,8 @@ describe('<production_data> (section 2.6)', () => {
       undefined,
     ]);
     expect(sent[4]!.model).toEqual({ standIn: 'Hoop', shape: 'ring' });
-    expect(sent[5]).toMatchObject({ paint: 'red', backPaint: '#00ff00' });
+    expect(sent[5]).toMatchObject({ paint: 'red', backPaint: '#00ff00', pictures: ['back'] });
+    expect(sent[4]).not.toHaveProperty('pictures');
     expect(safeJson(data)).not.toContain('</production_data>');
   });
 

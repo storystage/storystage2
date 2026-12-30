@@ -345,7 +345,7 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     // Any of the three can show or name a child. They're put here wherever a film could keep them:
     // on the board, on its object, on a sketch of it, and in the manifest.
     const picture = {
-      id: 'pc1',
+      id: 'picture-5f3a9c',
       file: 'Wilhelmina-birthday.jpg',
       label: 'Ptolemy on the beach',
       credit: 'Photo by Cornelius Wetherby',
@@ -362,7 +362,17 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
         setup: {
           ...s.setup,
           objects: s.setup.objects.map((o, i) =>
-            i === 0 ? { ...o, class: 'Billboard', model: board, ...pictures } : o,
+            i === 0
+              ? {
+                  ...o,
+                  class: 'Billboard',
+                  model: board,
+                  picture,
+                  // As a film really holds them (spec 03, section 1.9): each side's is an id.
+                  frontPicture: picture.id,
+                  backPicture: picture.id,
+                }
+              : o,
           ),
         },
       })),
@@ -381,9 +391,10 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     }
     expect(transport.sent).toHaveLength(3);
     const sent = JSON.stringify(transport.sent.map((r) => r.body));
-    for (const secret of ['Wilhelmina', 'Ptolemy', 'Wetherby', picture.data])
+    for (const secret of ['Wilhelmina', 'Ptolemy', 'Wetherby', picture.data, picture.id])
       expect(sent).not.toContain(secret);
-    // The board itself went, in the scene and on a frame.
+    // That it has them is all that went, with the board itself, in the scene and on a frame.
+    expect(sent).toContain('pictures\\":[\\"front\\",\\"back\\"]');
     expect(sent.split('Notice board').length).toBeGreaterThan(2);
   });
 
