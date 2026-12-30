@@ -25,6 +25,7 @@ import {
 import { redrawPicture, type PictureCanvasApi } from './redraw-picture.ts';
 import { addObject, removeObject } from './objects.ts';
 import { nameKeptFiles } from './saving.ts';
+import { duplicateScene } from './scenes.ts';
 import { checkReferences, type FilmPicture, type Production } from './types.ts';
 
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -346,6 +347,14 @@ describe('withPicture', () => {
     if (without.status !== 'ok') throw new Error(without.message ?? without.status);
     expect(without.picturesLost).toMatchObject([{ object: 'crate', side: null }]);
     expect(crate(without.production)).not.toHaveProperty('frontPicture');
+    // A copy of its scene shows the same picture, still once in the film.
+    const twice = duplicateScene(film, scene, { heading: 'Copy', label: 'Copy scene' });
+    if (!twice.ok) throw new Error(twice.refusal.code);
+    const two = twice.step.production;
+    const showing = two.scenes.flatMap((s) => s.setup.objects.filter((o) => o.frontPicture));
+    expect(showing.map((o) => o.frontPicture)).toEqual([picture.id, picture.id]);
+    expect(usedPictures(two)).toEqual([picture]);
+    expect(checkReferences(two)).toEqual([]);
     const off = withPicture(film, scene, 'crate', 'front', null) as Production;
     expect(crate(off)).toEqual(crate(added.step.production));
     expect(usedPictures(off)).toEqual([]);
