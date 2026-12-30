@@ -68,6 +68,13 @@ export interface WorldField {
   readonly keptClass: AliceNode | null;
 }
 
+/** Whether a property of the scene's holds a value, a joint or a list, not an object in it. */
+const holdsValue = (type: AliceNode | null): boolean => {
+  if (type?.type === 'UserArrayType') return true;
+  const name = type?.java?.kind === 'type' ? type.java.name : '';
+  return name !== '' && (name.endsWith('.SJoint') || !/^org\.lgna\.story\.S[A-Z]/.test(name));
+};
+
 export interface WorldSetUp {
   readonly sceneName: string;
   readonly sceneType: AliceNode;
@@ -75,6 +82,8 @@ export interface WorldSetUp {
   readonly fields: readonly WorldField[];
   /** Alice's field for each of the set-up's markers, by its name. */
   readonly markerFields: ReadonlyMap<string, AliceNode>;
+  /** The scene's own variables, a score or a list, which `buildProgram` brings in or reports. */
+  readonly variableFields: readonly AliceNode[];
   /** Calls from Alice's set-up that the set-up can't hold, to keep as code (spec 19, 4.4). */
   readonly asCode: readonly AliceNode[];
   /**
@@ -375,6 +384,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     return id as BackstageId;
   };
   const markerNames = new Map<string, AliceNode>();
+  const variableFields: AliceNode[] = [];
   /** Models already reported: the report names each once (spec 19, 4.2). */
   const reported = new Set<string>();
   let cameraName: string | null = null;
@@ -392,6 +402,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       continue;
     }
     if (!apiClass || !(STORY_CLASSES as readonly string[]).includes(apiClass)) {
+      if (holdsValue(type)) {
+        variableFields.push(f);
+        continue;
+      }
       gap({
         kind: 'class',
         what: `${words(name)}, Alice’s ${aliceClass ?? 'unknown thing'}`,
@@ -837,6 +851,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     setup,
     fields,
     markerFields: markerNames,
+    variableFields,
     asCode: asCode.filter((s) => !held.has(s)),
     asCodeGaps,
     turned: new Set(turned.keys()),

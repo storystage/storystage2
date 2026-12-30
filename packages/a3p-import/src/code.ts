@@ -322,6 +322,17 @@ export function buildProgram(
     holdsMarker.add(id);
     sceneFields.push({ id, kind: 'field', name, type: MARKER_TYPE, initial: null });
   }
+  // The scene's own variables have their ids now, as one can start from another, and get what they
+  // start with below, once there's a way to read it.
+  for (const f of world.variableFields) {
+    const id = mint();
+    ids.set(f, id);
+    if (isJointType(typeOf(nodeProp(f, 'valueType')))) holdsJoint.add(id);
+  }
+  // So have the variables of the learner's classes, as the scene can use them.
+  const variablesOf = (t: AliceNode) =>
+    listProp(t, 'fields').filter((f) => textProp(f, 'managementLevel') === 'NONE');
+  for (const t of kept) for (const f of variablesOf(t)) ids.set(f, mint());
   const isMarker = (e: Expression | null): boolean =>
     (e?.kind === 'fieldRef' && holdsMarker.has(e.field)) ||
     (e?.kind === 'variableRef' && holdsMarker.has(e.variable));
@@ -685,6 +696,8 @@ export function buildProgram(
         // An event's value: `event.getModelAtMouseLocation()` is the handler's `model`.
         const target = nodeProp(e, 'expression');
         const method = nodeProp(e, 'method');
+        const own = ownVariable(e);
+        if (own) return own;
         const param = target?.type === 'ParameterAccess' ? nodeProp(target, 'parameter') : null;
         if (param && method?.java?.kind === 'method' && eventParams.has(param)) {
           if (method.java.name === 'isKey')
@@ -816,6 +829,43 @@ export function buildProgram(
         return null;
     }
   };
+
+  /**
+   * Alice makes hidden methods for each variable of the world's own: `getScore()`, `setScore(3)`,
+   * and for a list `getScores(0)`. This is the variable, or the list's item, one of them is for.
+   */
+  const ownVariable = (e: AliceNode): Expression | null => {
+    const method = nodeProp(e, 'method');
+    if (!method?.owner || !/^(ArrayItem)?[GS]etter$/.test(method.type)) return null;
+    const field = ids.get(method.owner);
+    const target = expression(nodeProp(e, 'expression'));
+    if (!field || !target) return null;
+    const variable: Expression = { id: mint(), kind: 'fieldRef', target, field };
+    if (!method.type.startsWith('ArrayItem')) return variable;
+    const index = expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
+    return index && { id: mint(), kind: 'arrayItem', array: variable, index };
+  };
+
+  // A score, a flag or a list of the scene's own is a scene variable (spec 22, section 2). What
+  // uses one that couldn't come across is reported where it's used, as it has no id by then.
+  where = world.sceneName;
+  const sceneVariables = world.variableFields.flatMap((f): FieldDecl[] => {
+    const name = textProp(f, 'name') ?? 'variable';
+    const type = knownType(nodeProp(f, 'valueType'));
+    const initial = type && expression(nodeProp(f, 'initializer'));
+    if (initial && initial.kind !== 'none')
+      return [{ id: ids.get(f)!, kind: 'field', name, type, initial }];
+    ids.delete(f);
+    gap({
+      kind: 'value',
+      what: `the variable ${words(name)}`,
+      why: type
+        ? 'StoryStage can’t read what it starts as, so it was left out.'
+        : 'StoryStage has nothing that can hold what it holds, so it was left out.',
+    });
+    return [];
+  });
+  sceneFields.push(...sceneVariables);
 
   /** The name of the scene's field an expression is, or null. */
   const sceneFieldNamed = (e: AliceNode | null): string | null => {
@@ -1264,6 +1314,13 @@ export function buildProgram(
             return on({ id: mint(), kind: 'assign', target, value });
           break;
         }
+        if (e?.type === 'MethodInvocation' && nodeProp(e, 'method')?.type.endsWith('Setter')) {
+          const target = ownVariable(e);
+          const given = listProp(e, 'requiredArguments').at(-1);
+          const value = given ? expression(nodeProp(given, 'expression')) : null;
+          if (target && value) return on({ id: mint(), kind: 'assign', target, value });
+          break;
+        }
         if (e?.type === 'MethodInvocation') {
           const call = invocation(e);
           if (call && 'note' in call) return note(call.note, enabled);
@@ -1566,19 +1623,13 @@ export function buildProgram(
   const keptTypes: TypeDecl[] = [...kept].map((t) => {
     where = textProp(t, 'name') ?? 'a class';
     inClass = t;
-    const fields: FieldDecl[] = listProp(t, 'fields')
-      .filter((f) => textProp(f, 'managementLevel') === 'NONE')
-      .map((f) => {
-        const id = mint();
-        ids.set(f, id);
-        return {
-          id,
-          kind: 'field',
-          name: textProp(f, 'name') ?? 'field',
-          type: typeOf(nodeProp(f, 'valueType')),
-          initial: expression(nodeProp(f, 'initializer')),
-        };
-      });
+    const fields: FieldDecl[] = variablesOf(t).map((f) => ({
+      id: ids.get(f)!,
+      kind: 'field',
+      name: textProp(f, 'name') ?? 'field',
+      type: typeOf(nodeProp(f, 'valueType')),
+      initial: expression(nodeProp(f, 'initializer')),
+    }));
     return {
       id: ids.get(t)!,
       kind: 'type',
