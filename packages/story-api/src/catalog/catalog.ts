@@ -5,7 +5,6 @@
 import { DETAILS } from './details.ts';
 import { ENTRIES } from './entries.ts';
 import { EVENTS } from './events.ts';
-import { isViewerQuestion } from './interactive.ts';
 import { BASIC_TYPES, CLASS_PARENTS, ENUMS, REFERENCE_TYPES, TEXT_REFERENCES } from './types.ts';
 import type {
   ApiClass,
@@ -241,7 +240,7 @@ export function catalogText(): string {
     'A class has its own blocks and those of the classes it extends.',
   ];
   for (const cls of API_CLASSES) {
-    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e) && !isViewerQuestion(e.name));
+    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e));
     const parent = CLASS_PARENTS[cls];
     lines.push('', parent ? `class ${cls} extends ${parent}` : `class ${cls}`);
     lines.push(...own.map(entryLine));

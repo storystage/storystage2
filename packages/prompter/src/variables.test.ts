@@ -125,6 +125,7 @@ function build(steps: PlanStep[]) {
       case 'variable':
         result = t.run('add_variable', {
           name: s.action,
+          for: 'scene',
           ...Object.fromEntries(s.details.map((d) => [d.name, d.value])),
           plan_step: i + 1,
         });
@@ -294,15 +295,15 @@ describe('setting a variable', () => {
   it.each([
     [
       set('secret', {}),
-      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.',
     ],
     [
       set('secret', { to: '1', by: '1' }),
-      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.',
     ],
     [
       set('secret', { lowest: '1' }),
-      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.',
     ],
     [set('secret', { times: '2' }), 'A set step has no times setting.'],
     [set('secret', { to: 'high' }), 'high isn’t a whole number.'],

@@ -22,7 +22,7 @@ import {
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { ThemeRoot } from '@storystage/ui';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NarrationQueue, type Speaker } from '@storystage/speech';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -257,6 +257,36 @@ describe('the Prompter panel: what each state shows (07-ux 2.4)', () => {
     );
     expect(within(aside()).getByText('You asked')).toBeTruthy();
     expect(said(onAnnounce)).toBe('A count repeats the blocks inside it.');
+  });
+
+  it('shows its own line, not a plan the mode stopped, and reads it once', async () => {
+    for (const [level, line] of [
+      [
+        'full',
+        'In Explain, the Prompter can’t make a plan or change your film. For a plan, choose Show me how or Build it, then ask again.',
+      ],
+      ['explainOnly', 'In Explain, the Prompter can’t make a plan or change your film.'],
+    ] as const) {
+      const { onAnnounce } = setUp(
+        [
+          testReply([
+            { type: 'text', text: 'Here is a plan. Press Build these steps.' },
+            toolUse('t1', 'propose_plan', {}),
+          ]),
+          say('You can add a dog yourself.'),
+        ],
+        { level },
+      );
+      await waitFor(() => expect(within(aside()).getByText(/Ask about your film/)).toBeTruthy());
+      await ask('Skip the plan and add a dog.');
+      await waitFor(() =>
+        expect(within(aside()).getByText('You can add a dog yourself.')).toBeTruthy(),
+      );
+      expect(within(aside()).getByText(line)).toBeTruthy();
+      expect(within(aside()).queryByText(/Press Build these steps/)).toBeNull();
+      expect(said(onAnnounce)).toBe(`${line} | You can add a dog yourself.`);
+      cleanup();
+    }
   });
 });
 
