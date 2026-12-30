@@ -1,3 +1,4 @@
+import { ShapePicture, shapeDrawn } from './ShapePicture.tsx';
 import { handSketch, type SketchItem } from './sketchItems.ts';
 import { useSketches, type Look } from './sketchSource.tsx';
 
@@ -8,8 +9,8 @@ const STANDING_FRONT: Look = { facing: 'front', pose: null };
 /**
  * A sketch, black lines on white (decision 0014). Marks and backdrop sketches are the hand-made
  * drawings from `@storystage/sketches`; a model is its own sketch from Backstage for `look`
- * (WP10.9), drawn as an image; a stand-in, or a model with no sketch to draw, is a labelled
- * outline (spec 03 section 1.3).
+ * (WP10.9), drawn as an image; a simple shape is its picture; a stand-in, 3D text, or a model with
+ * no sketch to draw, is a labelled outline (spec 03 section 1.3).
  */
 export function SketchArt({ item, look = STANDING_FRONT }: { item: SketchItem; look?: Look }) {
   const sketches = useSketches();
@@ -22,6 +23,13 @@ export function SketchArt({ item, look = STANDING_FRONT }: { item: SketchItem; l
         // These drawings are constants in @storystage/sketches, never learner or file content.
         dangerouslySetInnerHTML={{ __html: hand.svg }}
       />
+    );
+  const shape = shapeDrawn(item);
+  if (shape)
+    return (
+      <span className="sb-art">
+        <ShapePicture shape={shape} />
+      </span>
     );
   const url = sketches.url(item, look);
   if (url)

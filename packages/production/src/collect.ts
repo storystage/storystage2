@@ -18,7 +18,8 @@
  *   folder (point 6). Anything else is skipped, with the reason in plain words.
  */
 import { openProduction, packVersion } from './file.ts';
-import { fitName, nameSounds, plainName, readWholeFilm, type SaveFolder } from './saving.ts';
+import type { Production } from './types.ts';
+import { fitName, nameKeptFiles, plainName, readWholeFilm, type SaveFolder } from './saving.ts';
 
 /** A pupil's folder, as Collect and Hand back need it. The host's `PupilFolder` fits. */
 export interface CollectFolder extends SaveFolder {
@@ -160,6 +161,10 @@ export interface HandBackReport {
   }[];
 }
 
+/** Whether a pupil's folder keeps any of the film's files once, beside its versions. */
+const hasKeptFiles = ({ manifest }: Production) =>
+  (manifest.sounds ?? []).length > 0 || (manifest.pictures ?? []).length > 0;
+
 /**
  * Hand back: every `.storystage` file in the picked folder's pupil folders, checked, then written
  * into that pupil's folder as a new production.
@@ -196,19 +201,19 @@ export async function handBackClass(
       // Shortened to make room for the ending, so a title of the full 80 characters fits too.
       const name = fitName(opened.production.manifest.title, ' (handed back)');
       const into = await classes.folder(pupil);
-      if (opened.status === 'ok' && (opened.production.manifest.sounds ?? []).length > 0) {
-        // A new production writes all its sounds once into its own folder (spec 03, 1.4.1).
+      if (opened.status === 'ok' && hasKeptFiles(opened.production)) {
+        // A new production writes its sounds and pictures once into its own folder (spec 03, 1.4.1).
         const names = new Map<string, string>();
-        await nameSounds(opened.production, opened.files, names);
+        await nameKeptFiles(opened.production, opened.files, names);
         const packed = packVersion(opened.production, opened.files, names);
         await into.write(null, name, packed.bytes, {
           kept: {
             uses: packed.uses,
-            add: [...packed.sounds].map(([n, b]) => ({ name: n, bytes: b })),
+            add: [...packed.kept].map(([n, b]) => ({ name: n, bytes: b })),
           },
         });
       } else {
-        // As it was: a film without sounds is its own version. One that's older is migrated,
+        // As it was: a film with neither is its own version. One that's older is migrated,
         // and one that's newer kept whole, when it's opened, as any saved in the folder.
         await into.write(null, name, bytes);
       }
