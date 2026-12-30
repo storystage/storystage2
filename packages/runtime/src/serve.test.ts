@@ -301,6 +301,24 @@ describe('the protocol', () => {
       expect(of_(heard, 'error')[0]?.error).toMatchObject({ code: 'not_built', node: null });
     });
 
+    it.each([
+      ['a choice', 'MoveDirection', 'sideways'],
+      ['a list of choices', 'Weather', 'fog'],
+    ])('stops at %s it does not know, before the stage gets it', async (_, type, value) => {
+      const direction = { id: id(), kind: 'enum', type, value } as never;
+      const move = {
+        ...say(of(CAT), text('')),
+        callee: { kind: 'story', name: 'move' },
+        args: { direction, amount: num(1) },
+      } as Statement;
+      const heard = await run(newer(program([move])));
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({
+        code: 'bad_value',
+        node: (direction as Expression).id,
+      });
+      expect(of_(heard, 'commands').flatMap((m) => m.commands)).toEqual([]);
+    });
+
     it('stops at a place it does not know for a value to go', async () => {
       const target = { id: id(), kind: 'cupboard' };
       const set = { id: id(), kind: 'assign', target, value: num(1) } as never;

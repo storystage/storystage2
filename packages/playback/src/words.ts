@@ -32,11 +32,12 @@ export const STAGE_WORDS: Readonly<Record<StageErrorCode, string>> = {
 };
 
 /**
- * For a film from a newer StoryStage, which is only to watch, wherever it stops (D's words, with S1):
- * a block, a value or a model this one hasn't got, or a limit that has gone up since.
+ * For a film from a newer StoryStage, which is only to watch, wherever it stops (with D and S1): a
+ * block, a choice or a model this one hasn't got, or a limit that has gone up since. It can't tell
+ * those from a mistake of the film's own for certain, so the words are true of both.
  */
 export const NEWER_WORDS =
-  'This StoryStage can’t play the rest of this film. To see it, update StoryStage, or ask your teacher to.';
+  'This film was made with a newer StoryStage, and this one can’t play the rest of it. Update StoryStage, or ask your teacher to.';
 
 /**
  * The error in plain words, for the learner. `newer`: the film was made with a newer StoryStage, so
