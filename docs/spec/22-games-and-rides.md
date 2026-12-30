@@ -78,7 +78,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 ### 2.2 A list that a scene remembers (27.9, S6)
 
-**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 proposes what follows, and it's out for review. S2, S4, S5 and S7 have agreed their parts, and D has written the words. **The owner chose on 30 Dec that items count from 0** (rule 2).
+**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 leads. S1 has agreed it, S2, S4, S5 and S7 have agreed their parts, and D has written the words. **The owner chose on 30 Dec that items count from 0** (rule 2).
 
 A learner makes a scene variable that holds a list, such as the nine squares of noughts and crosses. They change one item, read one, count them, and go through them in a loop, in Blocks and in Tiles.
 
@@ -87,7 +87,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 **The rules:**
 
 1. **It holds numbers, whole numbers, text, or true or false,** all of one kind, from 1 to 100 of them. Draughts needs 32 or 64. The limit is for making one: a longer list in an imported world stays as it is.
-2. **Items count from 0, everywhere:** "item 0 of squares" is the first. It's the same number on the blocks, in the text view, in Python and in the saved film. Wherever a learner chooses an item's number, and where a list is made, the screen always says "A list counts from 0, so its first item is item 0."
+2. **Items count from 0, everywhere:** "item 0 of squares" is the first. It's the same number on the blocks, in the text view, in Python and in the saved film. Wherever a learner chooses an item's number, and where a list is made, the screen always says "A list counts from 0, so its first item is item 0." **Counting from 1 was the other way:** boards and Scratch do, but it needed a new kind of value, and the text view would have shown a different number from the block.
 3. **Its length stays the same as the film plays.** No block adds an item or takes one away. Setting the whole list to another list can change its length.
 4. **Each variable has its own list.** "Set A to B" copies B, so changing A afterwards leaves B alone, as it does with numbers. The same goes for a method's input: the method gets a copy, and a change to it goes no further. A loop goes through the list as it was when the loop began. Today they all share one list, so **an older film that changes an item through one variable will no longer change it in the other.** No migration can keep that, and nothing in StoryStage has ever offered to change an item. S4 agrees, and the notes on the format say it.
 5. **Two lists are equal** if they have the same items in the same order.
@@ -140,7 +140,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 **What says "item 1" today, and must say "item 0":** the first space of a new list, on the screen and in what a screen reader hears. S6 looked for others on 30 Dec and found none, the Prompter's lines included.
 
 - `slotWords` in `packages/blocks/src/drops.ts` and the menus' names in `packages/tiles/src/editor.tsx`, with their tests, and spec 14, section 2.3.
-- "Take item 1 out" and its like in S5's #1577, before it's merged.
+- The "add ▾" question in S5's #1577 (done there, with `slotWords`).
 - S7's sentences in the games part, which were written for counting from 1.
 
 **In the runtime (S2, who has agreed it):**
