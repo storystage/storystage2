@@ -17,7 +17,7 @@ import {
   type Production,
   type SceneId,
 } from '@storystage/production';
-import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
+import type { EditTarget, EditableStage, PlacedTarget, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
@@ -87,7 +87,7 @@ export interface SceneViewProps {
   /** The learner clicked something on the stage, or the ground (null). */
   onChoose?(target: EditTarget | null): void;
   /** A handle drag was let go: the target's whole new transform, for one undo step. */
-  onMoved?(target: EditTarget, transform: Transform): void;
+  onMoved?(target: PlacedTarget, transform: Transform): void;
   /**
    * The stage's editing half each time the set-up has been shown, with how many times it has
    * (`shown`), and null when it goes: the Pose panel shows the hands and feet on it and writes

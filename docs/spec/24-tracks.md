@@ -83,8 +83,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 - **A new track is named as a marker is:** `track1`, then `track2`.
 - **The Alice import needs nothing,** as Alice has no such thing.
 - **The detail is called `trackDirection`** in code, not `direction`, as every block's details share one list and `direction` already names an input of "move" and "turn".
-- **Until the stage has it, the block is there but not offered** (`runs: 'needs:goAlong'`, `isBuilt`). A film with one opens and passes the check, and stops there if it's played.
-- **The command, for S3 to add with the stage's part** (`stage-commands.ts`):
+- **The command** (`stage-commands.ts`):
 
   ```ts
   | (Timed & {
@@ -92,15 +91,15 @@ Starting from a finished shape means nobody has to draw a railway point by point
       readonly track: ObjectId;
       /** Metres a second; absent, its own walk, or 2 for anything that has none. */
       readonly speed?: number;
-      readonly backwards?: true;
+      readonly backwards?: boolean;
       /** Absent, 1. */
       readonly laps?: number;
       /** Absent, it does. */
-      readonly faceAlong?: false;
+      readonly faceAlong?: boolean;
     })
   ```
 
-  Then the entry's `runs` becomes `command:goAlong`, and the library gets its block. With a `duration`, it sends that. Without one, it asks `naturalDuration`, as "walk to" does, and the answer includes the way to the track. Its `style` is `beginAndEndAbruptly` unless `animationStyle` is given.
+  With a `duration`, the block sends that. Without one, it asks `naturalDuration`, as "walk to" does, and the answer includes the way to the track. Its `style` is `beginAndEndAbruptly` unless `animationStyle` is given.
 - **Laps on an open track** aren't refused by the program check, as a program doesn't say whether a track is looped. The check that sees the set-up says it (`packages/check`), once `SceneSetup.tracks` is in.
 
 ## 6. Editing it (S5, with the stage's part from S3)
@@ -117,7 +116,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 - **Each change is one step of undo,** and a drag is one step. Each is said to a screen reader.
 - **Remove** says which blocks use the track, as it does for a marker.
 
-**What the stage offers S5:** `EditTarget` gains a track, with a point if one is chosen; `pick`, `onTap` and `onEdit` report them; `setTrack(id, track)` changes one without reloading; and the four starting shapes come from one shared function, so both the studio and the kit can use it.
+**What the stage offers S5:** `EditTarget` gains a track, with a point if one is chosen; `pick` and `onTap` report them, and `onTrack` reports a drag or a pressed plus, with the whole track and the limit that stopped it; `setTrack(id, track)` changes one without reloading; and the four starting shapes come from one shared function, so both the studio and the kit can use it.
 
 **Beside the curve, as plain functions** (S5), so that a number typed and a point dragged obey the same rules:
 - **Move a point as far as it can go.** Given a track, a point and the place wanted, it gives back the track, and which limit stopped it, if one did: the slope, the 10 cm or the 2,000 m. The panel says that aloud.
@@ -129,7 +128,7 @@ Starting from a finished shape means nobody has to draw a railway point by point
 ## 7. On the stage (S3)
 
 - **The curve is our own code,** without Babylon.js, so the test stage and the real one can't differ. It measures its length once, and finds the place for a distance along it. The same distance always gives the same place, so exports match.
-- **The rails are one mesh,** built again only when the track changes. They cast and take shadows. A person walks over them, and never round them.
+- **The rails are one mesh,** built again only when the track changes. They cast and take shadows: those on the ground as far as 25 m from the camera, so that a long railway doesn't make a person's shadow soft, and a raised part as far as anything else (60 m). A person walks over them, and never round them.
 - **Sleepers have clear gaps between them** (the owner's rule, 28 Dec). They're half a gauge apart, and a quarter of that is wood: for Alice's trains, 25 cm of wood, then a gap of 75 cm.
 - **The gaps still show on a bend.** Sleepers come closer together at their inner ends there. Where that would leave a gap of less than twice a sleeper's width, they're set further apart. They're also further apart if a scene would have more than 4,000.
 - **The owner sees a picture of a straight and a bend** before the rails are merged.

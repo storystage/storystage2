@@ -536,6 +536,34 @@ export const STORY_LIBRARY: StoryLibrary = {
     ...path(call),
     ...timing(call),
   })),
+  // Spec 24, section 3: over its `duration` if it has one, or at its speed, the way to the track
+  // included. It keeps one speed, unless the block says how it starts and stops.
+  goAlong: function* (call, context) {
+    const { speed, laps, duration, animationStyle } = call.details;
+    const untimed = {
+      object: self(call),
+      kind: 'goAlong' as const,
+      track: object(call.args.track, 'track'),
+      ...(speed === undefined ? {} : { speed: positive(speed, 'speed') }),
+      ...(enumDetail(call, 'trackDirection', 'TrackDirection') === 'backwards'
+        ? { backwards: true }
+        : {}),
+      ...(laps === undefined ? {} : { laps: positive(laps, 'laps') }),
+      ...(detail(call, 'faceAlong') === false ? { faceAlong: false } : {}),
+    };
+    const given = duration === undefined ? null : timing(call).duration;
+    return yield* perform(context, {
+      ...untimed,
+      duration:
+        given ??
+        ((yield* ask({ kind: 'naturalDuration', action: untimed, at: context.now }))
+          .value as number),
+      style:
+        animationStyle === undefined
+          ? 'beginAndEndAbruptly'
+          : enumDetail(call, 'animationStyle', 'AnimationStyle'),
+    });
+  },
   setVehicle: procedure((call) => {
     const vehicle = object(call.args.vehicle, 'vehicle');
     const onto = vehicle === SCENE ? null : vehicle;

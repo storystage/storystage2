@@ -337,6 +337,9 @@ export function serve(
       case 'event':
         run?.router.fire(message.event);
         break;
+      case 'held':
+        run?.router.hold(message.keys, message.buttons);
+        break;
       case 'viewer':
         there = message.there;
         thereFrom = message.from ?? null;

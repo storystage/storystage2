@@ -71,9 +71,9 @@ describe('chance in a value’s menu (spec 22, section 7.3)', () => {
     await inGroup(user, 'random', 'random item from ???');
     await screen.findByRole('menu', { name: 'list' });
     await user.click(await choice('A new list'));
-    await screen.findByRole('menu', { name: 'item 1' });
+    await screen.findByRole('menu', { name: 'item 0' });
     await user.click(await choice('2'));
-    await screen.findByRole('menu', { name: 'item 2' });
+    await screen.findByRole('menu', { name: 'item 1' });
     await user.click(await choice('5'));
     expect(host.changes).toHaveLength(1);
     expect(last(host)).toBe('Add count up to random item from a list of 2, 5');

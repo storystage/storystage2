@@ -127,10 +127,10 @@ describe('how fast, or how long', () => {
   });
 });
 
-it('waits for the stage, so no menu offers it yet', () => {
+it('is offered with the other moves, now the stage has it', () => {
   const entry = ENTRIES.find((e) => e.name === 'goAlong')!;
-  expect(isBuilt(entry)).toBe(false);
-  expect(JSON.stringify(palette(withTrack(), field(ID.cat), ID.scene, 'actions'))).not.toMatch(
+  expect(isBuilt(entry)).toBe(true);
+  expect(JSON.stringify(palette(withTrack(), field(ID.cat), ID.scene, 'actions'))).toMatch(
     /goAlong/,
   );
 });

@@ -52,7 +52,7 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 
 - A shadow only darkens. The light it falls from lights nothing, so people and things are lit as they always were, and it doesn't count towards the eight lights WebGPU can draw a surface with. Each surface reads the shadow map itself (`ShadowOnSurface`, written for WebGL2 and for WebGPU).
 - The direction and the darkness are `SHADOW`. The direction is fixed in the scene, so shadows stay put when the camera moves.
-- One map of 2,048 pixels covers what casts, as far as 60 m from the camera. It moves by whole pixels and has a few fixed sizes, so edges don't crawl. In a wide scene shadows are softer, and how soft follows the scene's true width, not the map's steps, so an edge doesn't visibly jump as somebody walks away.
+- One map of 2,048 pixels covers what casts, as far as 60 m from the camera. It moves by whole pixels and has a few fixed sizes, so edges don't crawl. In a wide scene shadows are softer, and how soft follows the scene's true width, not the map's steps, so an edge doesn't visibly jump as somebody walks away. A track's rails lying on the ground count only as far as 25 m (`LOW_REACH`), or a long railway would make every shadow more than twice as soft; the parts of a track on posts count to 60 m.
 - A part-faded object's shadow is as faint as the object.
 - `low` has no map: it draws a soft dark patch on the ground under each object, smaller and fainter as it rises, gone at 6 m.
 - **What it costs:** everything that casts is drawn a second time, into the map. It hasn't been timed on a reference device.
@@ -289,10 +289,10 @@ On the Babylon.js stage:
 
 ## Tracks (27.3)
 
-`track.ts` has a track's curve, and `track-run.ts` has going along one. No block, format or picture uses them yet. They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
+`track.ts` has a track's curve, and `track-run.ts` has going along one. The `goAlong` command goes along one of the scene's `tracks`. The "go along" block sends it. The real stage draws the rails of tracks that have them (`rails.ts`, `babylon/tracks.ts`): two meshes for the scene, built again only when a track changes. A line with no rails is never drawn in a film. The scene view draws it, with a handle on each point of the chosen track (`track-view.ts`, `onTrack`, `setTrack`). They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
 
 - **`trackCurve(track)`** gives its length, the place any distance along it, and the nearest place to something. The bends are worked out as seen from above, and the height apart from them, so a climbing hairpin never goes nearly straight up.
-- **`moveTrackPoint` and `resizeTrack`** go as far as `TRACK_LIMITS` lets them; **`addTrackPoint`, `removeTrackPoint`, `turnTrackPoint` and `loopTrack`** do all of a change or none. Each says which limit stopped it. A track that's past a limit already can be mended, but not made worse.
+- **`moveTrackPoint` and `resizeTrack`** go as far as `TRACK_EDIT_LIMITS` lets them; **`addTrackPoint`, `removeTrackPoint`, `turnTrackPoint` and `loopTrack`** do all of a change or none. Each says which limit stopped it. A track that's past a limit already can be mended, but not made worse.
 - **`trackDirection` and `placeAfter`** give the direction worked out at a point, and where a point added after it goes.
 - **`newTrack`** makes the four starting shapes.
 - **`trackRun`** says where something is, and which way it faces, for any distance it has gone, the way to the track included. A thing follows the line at two points and tips with the slope. A person stays upright and faces the way they walk. The camera keeps its height above the track. A train that's on the track already backs up, but a person turns round. `along` says how far along the track it got. The next run takes that as `was`, so it stays on its own line where a track crosses itself, even if it doesn't face along.

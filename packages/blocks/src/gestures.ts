@@ -23,7 +23,7 @@ import {
   type Statement,
   type StatementSlot,
 } from '@storystage/ast';
-import { labelFor, type WordsOptions } from '@storystage/story-api/editing';
+import { canDrop, labelFor, type WordsOptions } from '@storystage/story-api/editing';
 import type { FromBlocks } from './mapping.ts';
 
 export type GestureEdits =
@@ -280,14 +280,27 @@ export function editsFor(
       const was = new Map(valuesOf(now).map((v) => [`${v.slot}/${v.param ?? ''}`, v.value]));
       const is = valuesOf(s);
       for (const v of is) {
-        if (!same(was.get(`${v.slot}/${v.param ?? ''}`), v.value))
-          emit({
-            kind: 'setArgument',
-            node: s.id,
-            slot: v.slot,
-            ...(v.param ? { param: v.param } : {}),
-            value: v.value,
-          });
+        if (same(was.get(`${v.slot}/${v.param ?? ''}`), v.value)) continue;
+        if ((s.kind === 'forEach' || s.kind === 'eachTogether') && v.value) {
+          // A loop given a list of another kind: its item becomes what the list holds, by the same
+          // rule as a drop from the palette or in Tiles (27.9). Refused there, it's left to the check.
+          const drop = canDrop(sim, { kind: 'value', node: s.id, slot: v.slot }, v.value, words);
+          const item = drop.ok && drop.edits.find((e) => e.kind === 'retype');
+          if (item) {
+            // With its own label, which names the list: the step's is its first edit's.
+            sim = applyEdit(sim, item).program;
+            edits.push(item);
+            // `after` is a copy of our own, and has to say what the program now does.
+            (s as { item: typeof s.item }).item = { ...s.item, type: item.type };
+          }
+        }
+        emit({
+          kind: 'setArgument',
+          node: s.id,
+          slot: v.slot,
+          ...(v.param ? { param: v.param } : {}),
+          value: v.value,
+        });
       }
       // A detail the blocks no longer have is taken out.
       for (const v of valuesOf(now)) {

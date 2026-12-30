@@ -252,7 +252,8 @@
   font-size: calc(14px * var(--ss-text-size, 1));
 }
 .pm-explain,
-.pm-change {
+.pm-change,
+.pm-not-here {
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -265,6 +266,13 @@
 .pm-change .ss-icon {
   flex: none;
   fill: var(--ss-ok);
+}
+.pm-not-here {
+  color: var(--ss-text-2);
+}
+.pm-not-here .ss-icon {
+  flex: none;
+  fill: currentcolor;
 }
 .pm-status {
   display: flex;

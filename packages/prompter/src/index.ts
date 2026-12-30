@@ -41,4 +41,5 @@ export * from './tool-names.ts';
 export * from './tools.ts';
 export * from './transport.ts';
 export { setForm, type CompareOp, type SetForm } from './variables.ts';
+export { choicesOf } from './viewer.ts';
 export * from './values.ts';
