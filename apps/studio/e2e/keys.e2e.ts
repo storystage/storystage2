@@ -442,7 +442,11 @@ test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec
   await button('Play').click();
   await expect(button('Pause')).toBeVisible();
 
-  // Straight after Play, with the row hidden: the letters steer, and 1 is button 1.
+  // Pause is there while the film gets ready too, when a key does nothing: wait for its clock.
+  const bar = room.getByRole('slider', { name: /film/i });
+  await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+
+  // With the row hidden, the letters steer, and 1 is button 1.
   await page.keyboard.down('w');
   await page.keyboard.up('w');
   await page.keyboard.press('1');
