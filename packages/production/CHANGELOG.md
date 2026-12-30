@@ -22,7 +22,7 @@ Not released yet. One version for everything the next release adds to a film. An
 - **A change to what older films already hold** gets a version of its own, with its migration. A film saved as 1.21.0 before that change was merged would otherwise never be changed.
 - **Migrating** changes nothing but the version.
 - **A build before 1.21.0** opens the film to look at, not to edit. **It can't play one with anything new in its code,** and the mark "made with AI" is enough: Play stops with "Something went wrong inside StoryStage" (tried in 0.1.4 on 30 December, with three starters). Its player checks the code strictly, though opening doesn't, and builds already out can't be changed. If the build can't read something new in the code, the film may not open, and the message says to update.
-- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at, and can't play them.
+- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at, and can't play any with something new in its code.
 
 What it adds:
 
