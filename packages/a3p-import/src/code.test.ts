@@ -40,6 +40,7 @@ const camera = field('camera', javaType('SCamera'));
 function build(
   script: AliceNode[],
   more: { methods?: AliceNode[]; fields?: AliceNode[]; found?: boolean } = {},
+  options: Parameters<typeof buildProgram>[2] = {},
 ) {
   const alice = world(
     [camera, cat, ...(more.fields ?? [])],
@@ -47,7 +48,7 @@ function build(
     [method('myFirstMethod', script), ...(more.methods ?? [])],
   );
   const findModel = () => (more.found ? backstageId('alice/Biped/alice') : null);
-  const built = buildProgram(alice, importSetUp(alice, { findModel }));
+  const built = buildProgram(alice, importSetUp(alice, { findModel }), options);
   const scene = built.program.types[0]!;
   return { built, scene, body: scene.methods.find((m) => m.id === built.sceneMethod)!.body };
 }
@@ -1612,7 +1613,11 @@ describe('a class that extends one the learner wrote in', () => {
 
 describe('a procedure’s inputs (found reviewing #642)', () => {
   /** `show(given)`, taking a `type`, and the script passing it `value`. */
-  const passing = (type: AliceNode, value: AliceNode) => {
+  const passing = (
+    type: AliceNode,
+    value: AliceNode,
+    options?: Parameters<typeof buildProgram>[2],
+  ) => {
     const given = param('given', type);
     const show = method('show', [], { params: [given] });
     const call = n('MethodInvocation', {
@@ -1621,7 +1626,7 @@ describe('a procedure’s inputs (found reviewing #642)', () => {
       requiredArguments: [n('SimpleArgument', { expression: value, parameter: given })],
       keyedArguments: [],
     });
-    const made = build([statement(call)], { methods: [show] });
+    const made = build([statement(call)], { methods: [show] }, options);
     const input = made.scene.methods.find((m) => m.name === 'show')!.params[0]!;
     return { ...made, input };
   };
@@ -1648,6 +1653,33 @@ describe('a procedure’s inputs (found reviewing #642)', () => {
       },
     ]);
     expect(valid(built)).toEqual([]);
+  });
+
+  it('keeps a sound given to an input, and says that its volume belongs to the block (11.13)', () => {
+    const bark = n('InstanceCreation', {
+      constructor: n(
+        'JavaConstructor',
+        {},
+        {
+          java: {
+            kind: 'constructor',
+            declaringClass: 'org.lgna.story.AudioSource',
+            parameters: [],
+          },
+        },
+      ),
+      requiredArguments: [arg(n('StringLiteral', { value: 'bark' })), arg(num(0.5))],
+    });
+    const { built, body } = passing(javaType('AudioSource'), bark, { sound: () => 'sn1' });
+    expect(Object.values((body[0] as Statement & { kind: 'call' }).args)).toMatchObject([
+      { kind: 'text', value: 'sn1' },
+    ]);
+    expect(built.gaps).toMatchObject([
+      {
+        what: 'the volume of the sound bark',
+        why: expect.stringContaining('the block that plays'),
+      },
+    ]);
   });
 
   it('keeps a list of sounds as one', () => {

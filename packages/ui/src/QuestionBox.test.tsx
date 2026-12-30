@@ -159,4 +159,12 @@ describe('QuestionBox', () => {
     close();
     expect(document.activeElement).toBe(code);
   });
+
+  it('starts on the question from a tick box, as nobody types in one', () => {
+    render(<input type="checkbox" aria-label="Big steps" />);
+    screen.getByRole('checkbox').focus();
+    const { show } = ask({});
+    show();
+    expect(document.activeElement).toBe(heading());
+  });
 });
