@@ -1978,6 +1978,60 @@ describe('measure', () => {
     });
   });
 
+  describe('a scene that waits for the viewer and never ends (S1, 30 Dec)', () => {
+    const forever = (listeners: readonly ListenerDecl[]) =>
+      withSceneOne(
+        [
+          {
+            id: id(),
+            kind: 'while',
+            condition: { id: id(), kind: 'boolean', value: true },
+            body: [say('Again.')],
+          } as Statement,
+        ],
+        listeners,
+      );
+    const click = () => listener('clickOnScreen', [say('Hello.')]);
+    const until = async (production: Production, waitsPast?: number) => {
+      await settle();
+      return measure({
+        production,
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+        limit: micros(20),
+        ...(waitsPast === undefined ? {} : { waitsPast: micros(waitsPast) }),
+      });
+    };
+    /** Its frames' planned lengths. */
+    const PLANNED = 3;
+
+    it('is measured only so long past its planned length', async () => {
+      const timeline = await until(forever([click()]), 4);
+      expect(timeline.end).toEqual({ kind: 'goesOn' });
+      expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1']);
+      expect(timeline.scenes[0]!.waits).toBe(true);
+      expect(timeline.length).toBe(micros(PLANNED + 4));
+    });
+
+    it('is measured to the limit unless it’s asked for, as an export and the check do', async () => {
+      const timeline = await until(forever([click()]));
+      expect(timeline.end).toEqual({ kind: 'cap' });
+      expect(timeline.length).toBe(micros(20));
+    });
+
+    it('leaves one that nobody can take part in as it was', async () => {
+      expect((await until(forever([]), 4)).end).toEqual({ kind: 'cap' });
+    });
+
+    it('leaves a film whose scenes end in time as it was', async () => {
+      const film = withSceneOne([say('Hello.')], [click()]);
+      const whole = await until(film);
+      expect(whole.end).toEqual({ kind: 'ended' });
+      expect(await until(film, 4)).toEqual(whole);
+    });
+  });
+
   it('stops at the length cap', async () => {
     const timeline = await measured(exampleProduction(), 1.5);
     expect(timeline.end).toEqual({ kind: 'cap' });

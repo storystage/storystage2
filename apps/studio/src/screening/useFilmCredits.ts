@@ -143,6 +143,7 @@ export function useFilmCredits(options: FilmCreditsOptions): MandatoryCredits {
       kind: 'ready',
       blocks: mandatoryCredits(production, models.item, facts),
       roll: filmCredits(production, models.item, facts),
+      film,
     };
   }, [failed, film, known, production, models]);
 }

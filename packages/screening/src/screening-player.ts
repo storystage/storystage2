@@ -37,7 +37,7 @@ import { asksViewer, hasChances, type Production, type SceneId } from '@storysta
 import type { Answer } from '@storystage/runtime';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
-import { soundPart, type Micros } from '@storystage/story-api';
+import { micros, soundPart, type Micros } from '@storystage/story-api';
 import { LiveFilm, type LiveSound, type Showing, type Start } from './live-film.ts';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
@@ -219,6 +219,12 @@ export interface ScreeningState {
   readonly captions: readonly CaptionText[];
 }
 
+/**
+ * How long a scene that waits for the viewer is measured past its planned length (S1, 30 Dec 2026):
+ * a game may never end by itself, and ten minutes of one can take as long to measure as to play.
+ */
+const WAITS_PAST = micros(60);
+
 export class ScreeningPlayer {
   private readonly options: ScreeningPlayerOptions;
   private readonly clock: LiveClock;
@@ -301,6 +307,7 @@ export class ScreeningPlayer {
         port: worker.port,
         terminate: worker.terminate,
         seed: this.options.seed,
+        waitsPast: WAITS_PAST,
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
         ...(signal ? { signal } : {}),
       });
