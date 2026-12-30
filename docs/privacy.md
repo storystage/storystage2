@@ -42,7 +42,7 @@ StoryStage is a free app for making 3D animated films, for learners aged 6 to 13
 | **The Claude key** | The device's secure store (Windows Credential Manager, the Mac and iPad Keychain, or Android's Keystore). Never in a file, a production or a log, and never shown again after it's added | The adult who added it |
 | **Study logs,** only in pilot schools taking part in the editor study | The device, until the teacher exports them | The school, then the study team |
 
-**If you remove a photo from a film,** it goes the next time the film is saved. The device keeps up to five earlier versions of each film, and those can still have it.
+**If you remove a photo from a film,** it goes the next time the film is saved. The device keeps up to five earlier versions of each film, and those can still have it until newer ones replace them, which can take several lessons. Deleting the film and emptying the bin removes them all.
 
 **On a shared computer login,** folders keep pupils' work apart in StoryStage, but a determined pupil could still find another's files on the computer itself. Where the school gives each pupil their own sign-in on the device, that can't happen.
 
