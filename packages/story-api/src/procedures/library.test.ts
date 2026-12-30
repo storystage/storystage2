@@ -74,13 +74,17 @@ describe('procedures', () => {
   it('point a hand from where it rests, by its own axes, as they always have', () => {
     const asked: string[] = [];
     const target = { kind: 'joint', object: 'cat', joint: 'leftHand' } as const;
-    const { sent } = run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
-      asked.push(q.kind);
-      const value = at(q.kind === 'transform' && q.object === 'dog' ? 2 : 0, 0, 0);
-      return { kind: 'transform', value };
-    });
+    const point = (x: number, z: number) =>
+      run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
+        asked.push(q.kind);
+        const dog = q.kind === 'transform' && q.object === 'dog';
+        return { kind: 'transform', value: dog ? at(x, 0, z) : IDENTITY };
+      }).sent;
+    const turned = { joint: 'leftHand', axis: { x: 0, y: 1, z: 0 }, turns: 0.25 };
+    expect(point(2, 0)).toMatchObject([turned]);
     expect(asked).toEqual(['transform', 'transform']);
-    expect(sent).toMatchObject([{ joint: 'leftHand', axis: { x: 0, y: 1, z: 0 }, turns: 0.25 }]);
+    // Straight behind, it stays as it is.
+    expect(point(0, -2)).toMatchObject([{ joint: 'leftHand', turns: 0 }]);
   });
 
   it('send one command, with Alice’s default second and style, and wait for it', () => {
