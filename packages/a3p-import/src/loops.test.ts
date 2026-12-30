@@ -1,5 +1,6 @@
 import {
   SCHEMA_VERSION,
+  applyEdits,
   nodeId,
   validateProgram,
   type Expression,
@@ -12,8 +13,10 @@ import {
 } from '@storystage/ast';
 import { Interpreter, Scheduler, type RuntimeFault, type StoryLibrary } from '@storystage/runtime';
 import { ENTRIES, micros } from '@storystage/story-api';
+import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { AT_ONCE, endlessLoops, loopGaps } from './loops.ts';
+import { loopsToMend, SHORT_WAIT, shortWait } from './short-wait.ts';
 
 // Spec 19, 5.5: the report's loops are the ones the runtime itself stops the film at.
 
@@ -131,6 +134,10 @@ function plays(made: Program, answers: Readonly<Record<string, boolean>>) {
       if (seconds > 0) yield { kind: 'sleep', duration: micros(seconds) };
       return null;
     },
+    *delay(call): ReturnType<StoryLibrary[string]> {
+      yield { kind: 'sleep', duration: micros(call.args['duration'] as number) };
+      return null;
+    },
     isAbove: answer('isAbove'),
     isBelow: answer('isBelow'),
   };
@@ -150,11 +157,21 @@ function plays(made: Program, answers: Readonly<Record<string, boolean>>) {
 function look(body: Statement[], methods: MethodDecl[] = []) {
   const made = program(body, methods);
   expect(validateProgram(made)).toEqual([]);
-  const stops = [false, true].some((isAbove) =>
+  const named = endlessLoops(made);
+  // Whatever the loop is, a short wait in it is enough (9.8).
+  const waiting = named.reduce(
+    (p, { loop: l }) => applyEdits(p, [shortWait(p, l.id, 'Add a short wait')!]),
+    made,
+  );
+  expect(validateProgram(waiting)).toEqual([]);
+  expect(endlessLoops(waiting)).toEqual([]);
+  if (named.length > 0) expect(stopsFor(waiting)).toBe(false);
+  return { named: named.length, stops: stopsFor(made) };
+}
+const stopsFor = (made: Program) =>
+  [false, true].some((isAbove) =>
     [false, true].some((isBelow) => plays(made, { isAbove, isBelow }) === 'infinite_loop'),
   );
-  return { named: endlessLoops(made).length, stops };
-}
 
 describe('a loop that would stop the film', () => {
   const NAMED = { named: 1, stops: true };
@@ -189,18 +206,21 @@ describe('a loop that would stop the film', () => {
   });
 
   it('is said in plain words, with where it is and what to do', () => {
-    expect(loopGaps(program([loop(bool(true)), loop(above())]))).toEqual([
+    const [always, whileAbove] = [loop(bool(true)), loop(above())];
+    expect(loopGaps(program([always, whileAbove]))).toEqual([
       {
         kind: 'block',
         what: 'a while loop',
         where: 'Scene1.script',
         why: 'It can go round without taking any time. Alice allows that, but StoryStage stops the film there. Put a short wait inside it.',
+        loop: always.id,
       },
       {
         kind: 'block',
         what: 'a while loop',
         where: 'Scene1.script',
         why: 'Once it starts, it can go round without taking any time. Alice allows that, but StoryStage stops the film there. Put a short wait inside it.',
+        loop: whileAbove.id,
       },
     ]);
   });
@@ -243,6 +263,48 @@ describe('a loop that would stop the film', () => {
       ...{ from: num(1), to: num(6) },
     };
     expect(endlessLoops(program([loop(less(dice, num(3)))]))).toEqual([]);
+  });
+});
+
+describe('a short wait (9.8)', () => {
+  const LABEL = 'Add a short wait';
+
+  it('goes last in the loop, for the scene to do, and nothing else changes', () => {
+    const greet = when(above(), [say()]);
+    const watch = loop(bool(true), greet);
+    const made = program([say(), watch]);
+    const edit = shortWait(made, watch.id, LABEL)!;
+    expect(edit).toMatchObject({ kind: 'insert', label: LABEL, parent: watch.id, index: 1 });
+    const after = applyEdits(made, [edit]);
+    expect(checkProgram(after)).toEqual(checkProgram(made));
+    const [first, second] = after.types[0]!.methods[0]!.body;
+    expect(first).toEqual(made.types[0]!.methods[0]!.body[0]);
+    expect(second).toMatchObject({
+      id: watch.id,
+      body: [
+        greet,
+        {
+          kind: 'call',
+          target: { kind: 'this' },
+          callee: { kind: 'story', name: 'delay' },
+          args: { duration: { kind: 'number', value: SHORT_WAIT } },
+        },
+      ],
+    });
+  });
+
+  it('is for that loop only, and only while it would stop the film', () => {
+    const [one, two] = [loop(bool(true)), loop(bool(true))];
+    const made = program([one, two]);
+    expect([...loopsToMend(made)]).toEqual([one.id, two.id]);
+    const after = applyEdits(made, [shortWait(made, one.id, LABEL)!]);
+    expect([...loopsToMend(after)]).toEqual([two.id]);
+    expect(endlessLoops(after).map((f) => f.loop.id)).toEqual([two.id]);
+    // Pressed again, or the learner has put something in it or taken it out.
+    expect(shortWait(after, one.id, LABEL)).toBeNull();
+    const fine = loop(bool(true), say());
+    expect(shortWait(program([fine]), fine.id, LABEL)).toBeNull();
+    expect(shortWait(program([]), one.id, LABEL)).toBeNull();
   });
 });
 

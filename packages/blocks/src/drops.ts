@@ -6,6 +6,7 @@
  * label; Escape at any question cancels the whole drop, and nothing changes.
  */
 import {
+  childrenOf,
   idsOf,
   indexProgram,
   isStatement,
@@ -40,31 +41,34 @@ export interface Fresh {
   readonly node: Statement | Expression;
 }
 
-/** The new nodes in the blocks, outermost only: a palette drop gives exactly one. */
+/**
+ * The new nodes in the blocks, outermost only: a palette drop gives exactly one. It may be in a
+ * value inside a value, or in one of an event's own values ("every 2 seconds").
+ */
 export function freshIn(program: Program, read: FromBlocks): Fresh[] {
   const known = indexProgram(program);
   const found: Fresh[] = [];
+  const value = (node: NodeId, slot: string, param: string | undefined, held: Expression) => {
+    if (known.has(held.id)) {
+      for (const c of childrenOf(held))
+        value(held.id, c.slot, c.key === null ? undefined : String(c.key), c.node as Expression);
+      return;
+    }
+    const place = { kind: 'value', node, slot, ...(param ? { param } : {}) } as const;
+    found.push({ place, node: held });
+  };
   const list = (parent: NodeId, slot: StatementSlot, items: readonly Statement[]) => {
     items.forEach((s, index) => {
       if (!known.has(s.id)) {
         found.push({ place: { kind: 'statement', parent, slot, index }, node: s });
         return;
       }
-      for (const v of valuesOf(s)) {
-        if (v.value && !known.has(v.value.id))
-          found.push({
-            place: {
-              kind: 'value',
-              node: s.id,
-              slot: v.slot,
-              ...(v.param ? { param: v.param } : {}),
-            },
-            node: v.value,
-          });
-      }
+      for (const v of valuesOf(s)) if (v.value) value(s.id, v.slot, v.param, v.value);
       for (const [inner, l] of listsOf(s)) list(s.id, inner, l);
     });
   };
+  for (const slot of ['args', 'details'] as const)
+    for (const [param, held] of Object.entries(read[slot])) value(read.owner, slot, param, held);
   list(read.owner, 'body', read.body);
   return found;
 }

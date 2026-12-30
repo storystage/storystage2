@@ -3,6 +3,7 @@
  * only values that fit. After a drop, `emptySlots` says what to ask, in order; Escape at any
  * point cancels the whole drop, which is the editor's business.
  */
+import { walkProgram } from '@storystage/ast';
 import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
 import {
   entriesOf,
@@ -13,7 +14,8 @@ import {
   isEnumName,
   isKindOf,
 } from '../catalog/catalog.ts';
-import { DETAILS } from '../catalog/details.ts';
+import { buttonWordsFit } from '../button-words.ts';
+import { clashOf, DETAILS } from '../catalog/details.ts';
 import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
@@ -94,6 +96,8 @@ const withPicture = (picture: ChoicePicture | null | undefined) => (picture ? { 
 
 /** Alice's common numbers, and the one each starts on. */
 const NUMBERS = [0.25, 0.5, 1, 2, 5, 10];
+/** Where only 0 to 1 works, such as opacity: a number past it stops the film. */
+const PORTIONS = [0, 0.25, 0.5, 0.75, 1];
 const WHOLE_NUMBERS = [1, 2, 3, 5, 10];
 const SUGGESTED_VALUES: Readonly<Record<string, string>> = {
   MoveDirection: 'forward',
@@ -228,18 +232,22 @@ function contextOf(
   }
 }
 
-/** One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). */
+/**
+ * One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). `film`: one
+ * of the film's own, which any code reads (27.1).
+ */
 export interface InScope {
   readonly id: NodeId;
   readonly name: string;
   readonly type: TypeRef;
   readonly assignable: boolean;
   readonly field?: true;
+  readonly film?: true;
 }
 
 /**
  * The variables a value at `node` can see: earlier locals, loop items and parameters, innermost
- * first, then the scene variables of the type its method is in.
+ * first, then the scene variables of the type its method is in, then the film's.
  */
 export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
   const index = indexOf(program);
@@ -271,11 +279,22 @@ export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
         found.push({ id: f.id, name: f.name, type: f.type, assignable: true, field: true });
     at = up;
   }
+  if (index.has(node))
+    for (const f of program.variables ?? [])
+      if (f.id !== node)
+        found.push({ id: f.id, name: f.name, type: f.type, assignable: true, film: true });
   return found;
 }
 
-/** A variable's value where it's read: a local's or an input's, or a scene variable, `this`'s. */
-export function variableValue(v: InScope, mint: () => NodeId): Expression {
+/**
+ * A variable's value where it's read, or set: a local's or an input's, a scene variable, which is
+ * `this`'s, or one of the film's.
+ */
+export function variableValue(
+  v: Pick<InScope, 'id' | 'field' | 'film'>,
+  mint: () => NodeId,
+): Expression {
+  if (v.film) return { id: mint(), kind: 'filmRef', field: v.id };
   return v.field
     ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: v.id }
     : { id: mint(), kind: 'variableRef', variable: v.id };
@@ -308,6 +327,7 @@ function takenIn(program: Program, node: AstNode, place: ValuePlace): readonly E
 function sameValue(a: Expression, b: Expression): boolean {
   if (a.kind === 'enum' && b.kind === 'enum') return a.type === b.type && a.value === b.value;
   if (a.kind === 'fieldRef' && b.kind === 'fieldRef') return a.field === b.field;
+  if (a.kind === 'filmRef' && b.kind === 'filmRef') return a.field === b.field;
   return a.kind === 'this' && b.kind === 'this';
 }
 
@@ -334,6 +354,49 @@ export function jointedSubject(
 /** Whether a value is an object's joint ("penguin’s head"). */
 export const isJoint = (e: Expression): e is Extract<Expression, { kind: 'functionCall' }> =>
   e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
+
+/** The choices written in a question that has them, in order, or none. A blank one isn't offered. */
+const choicesIn = (e: Expression | null): readonly string[] =>
+  e?.kind === 'functionCall' &&
+  e.callee.kind === 'story' &&
+  e.callee.name === 'getChoiceFromUser' &&
+  e.args['choices']?.kind === 'arrayOf'
+    ? e.args['choices'].items.flatMap((c) =>
+        c.kind === 'text' && c.value.trim() !== '' ? [c.value] : [],
+      )
+    : [];
+
+/**
+ * For one side of a comparison of words, what the other side can be when it's the answer to a
+ * question with choices: the question itself, or a variable that starts as one's answer or is set
+ * to it anywhere.
+ */
+function comparedChoices(program: Program, node: AstNode, place: ValuePlace): readonly string[] {
+  if (node.kind !== 'compare') return [];
+  const other = place.slot === 'left' ? node.right : node.left;
+  const variable =
+    other.kind === 'variableRef'
+      ? other.variable
+      : other.kind === 'fieldRef' && other.target.kind === 'this'
+        ? other.field
+        : other.kind === 'filmRef'
+          ? other.field
+          : null;
+  if (variable === null) return choicesIn(other);
+  const found = new Set<string>();
+  const take = (e: Expression | null) => choicesIn(e).forEach((c) => found.add(c));
+  walkProgram(program, (n) => {
+    if (n.kind === 'local' && n.id === variable) take(n.value);
+    if (n.kind !== 'assign') return;
+    const to = n.target;
+    if (
+      (to.kind === 'variableRef' && to.variable === variable) ||
+      ((to.kind === 'fieldRef' || to.kind === 'filmRef') && to.field === variable)
+    )
+      take(n.value);
+  });
+  return [...found];
+}
 
 /** The menu for one value slot. Every value in it fits the slot. */
 export function cascadeFor(
@@ -464,8 +527,9 @@ export function cascadeFor(
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';
       const start = whole ? 1 : suggestedNumber();
+      const numbers = rangeAt(program, place) === 'portion' ? PORTIONS : NUMBERS;
       return [
-        ...(whole ? WHOLE_NUMBERS : NUMBERS).map((n): Choice => ({
+        ...(whole ? WHOLE_NUMBERS : numbers).map((n): Choice => ({
           words: String(n),
           value: { id: mint(), kind: whole ? 'wholeNumber' : 'number', value: n },
           ...(n === start ? { suggested: true as const } : {}),
@@ -481,6 +545,12 @@ export function cascadeFor(
     }
     if (name === 'Text')
       return [
+        // Compared with the answer to a question that has choices: the choices, so nobody mistypes
+        // one and makes an "if" that's never true (spec 22, section 7.1).
+        ...comparedChoices(program, node, place).map((c): Choice => ({
+          words: c,
+          value: { id: mint(), kind: 'text', value: c },
+        })),
         { words: word('cascade.otherWords'), ask: 'text' },
         ...variables,
         joined(),
@@ -594,16 +664,25 @@ export function cascadeFor(
       ];
     }
     // One to choose from at random starts with two things in it: an empty one would stop the film.
-    const ofChance = node.kind === 'randomItem';
-    const items = ofChance ? [1, 2].map(() => blank(mint)) : [];
+    // So does a question's choices: one with fewer than two is no question.
+    const ofTwo =
+      node.kind === 'randomItem' || (node.kind === 'functionCall' && place.param === 'choices');
+    const items = ofTwo ? [1, 2].map(() => blank(mint)) : [];
     return [
       ...variablesFor(wanted),
       {
-        words: word(ofChance ? 'cascade.newListOfTwo' : 'cascade.newList'),
+        words: word(ofTwo ? 'cascade.newListOfTwo' : 'cascade.newList'),
         value: { id: mint(), kind: 'arrayOf', of: wanted.of, items },
       },
     ];
   }
+
+  // Which of the joystick's buttons, and the words on it, are known before the scene runs (spec 22,
+  // section 5.2), so nothing worked out as it plays is offered.
+  const button = node.kind === 'listener' && node.event === 'buttonPress' ? place.param : null;
+  if (button === 'buttonWords') return valuesFor(wanted, undefined).filter((c) => c.ask === 'text');
+  if (button === 'button')
+    return valuesFor(wanted, undefined).filter((c) => c.value?.kind === 'enum');
 
   // In a listener's keys or objects, those it has already aren't offered again ("W or W").
   const taken = takenIn(program, node, place);
@@ -661,7 +740,7 @@ export function detailsToAdd(
   }
   const given = 'details' in found ? Object.keys(found.details) : [];
   return offered
-    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript)
+    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript && !clashOf(d, given))
     .map((name) => ({ name, words: word(`detail.${name}`) }));
 }
 
@@ -682,6 +761,19 @@ export function answer(ask: Ask, text: string, mint: () => NodeId, range?: Numbe
     ok: true,
     value: { id: mint(), kind: ask === 'wholeNumber' ? 'wholeNumber' : 'number', value: n },
   };
+}
+
+/** `answer`, checked against whatever limit the place itself has. */
+export function answerAt(
+  program: Program,
+  place: ValuePlace,
+  ask: Ask,
+  text: string,
+  mint: () => NodeId,
+): Answer {
+  if (place.slot === 'details' && place.param === 'buttonWords' && !buttonWordsFit(text))
+    return { ok: false, reason: word('check.longButton') };
+  return answer(ask, text, mint, rangeAt(program, place));
 }
 
 /** The limit on the value at `place`, if its parameter or detail has one. */

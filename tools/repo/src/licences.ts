@@ -163,3 +163,34 @@ export function fromPnpmLicences(json: Record<string, { name: string; versions: 
   }
   return out;
 }
+
+/**
+ * The crates a `Cargo.toml` asks for by name to ship or build with: not our own crates, given by
+ * `path`, nor those only its tests use. It reads the forms our files have: a section's heading or a
+ * crate's name starts its line.
+ */
+export function directCrates(cargoToml: string): string[] {
+  const crates: string[] = [];
+  let inside = false;
+  for (const line of cargoToml.split(/\r?\n/)) {
+    const section = /^\[(.+)\]\s*(#.*)?$/.exec(line)?.[1];
+    if (section !== undefined) {
+      const [, , alone] = /(^|\.)(?:build-)?dependencies(?:\.([\w-]+))?$/.exec(section) ?? [];
+      inside = /(^|\.)(build-)?dependencies$/.test(section);
+      // `[dependencies.name]`: a section to itself.
+      if (alone) crates.push(alone);
+      continue;
+    }
+    const name = /^([\w-]+)(\.\w+)?\s*=/.exec(line)?.[1];
+    if (inside && name && !/\bpath\s*=/.test(line)) crates.push(name);
+  }
+  return crates;
+}
+
+/** The crates these files ask for that NOTICE's "Native layer" section leaves out. */
+export function cratesLeftOut(header: string, cargoTomls: readonly string[]): string[] {
+  const section = header.split(/^== /m).find((part) => part.startsWith('Native layer')) ?? '';
+  const listed = new Set(section.split(/\r?\n/).map((line) => line.split('  ')[0]));
+  const wanted = new Set(cargoTomls.flatMap(directCrates));
+  return [...wanted].filter((name) => !listed.has(name)).sort();
+}

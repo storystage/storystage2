@@ -133,21 +133,24 @@ describe('waitsForViewer', () => {
     }
   });
 
-  it('says whether it waits for clicks, keys or moves, for the note on screen', () => {
+  it('says whether it waits for clicks, keys, moves or the joystick, for the note on screen', () => {
     for (const event of VIEWER_EVENTS) {
       const q = withListener(event);
       const clicks = ['clickOnScreen', 'clickOnObject'].includes(event);
       const moves = ['letViewerMove', 'droppedOn'].includes(event);
+      const joystick = ['steerWithJoystick', 'buttonPress'].includes(event);
       expect(viewerActs(q.program, q, s1), event).toEqual({
         clicks,
-        keys: !clicks && !moves,
+        keys: !clicks && !moves && !joystick,
         moves,
+        joystick,
         clickFirst: false,
       });
       expect(viewerActs(q.program, q, s2)).toEqual({
         clicks: false,
         keys: false,
         moves: false,
+        joystick: false,
         clickFirst: false,
       });
       const linear = withFilmKind(q, 'linear');
@@ -155,6 +158,7 @@ describe('waitsForViewer', () => {
         clicks: false,
         keys: false,
         moves: false,
+        joystick: false,
         clickFirst: false,
       });
     }
@@ -166,6 +170,7 @@ describe('waitsForViewer', () => {
       clicks: true,
       keys: false,
       moves: true,
+      joystick: false,
       clickFirst: false,
     });
   });

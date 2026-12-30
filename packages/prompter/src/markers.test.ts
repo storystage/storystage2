@@ -12,6 +12,7 @@ import {
 import { checkProgram } from '@storystage/story-api/program-check';
 import { productionData } from './context.ts';
 import type { PlanStep } from './plans.ts';
+import { quotedEvent } from './variables.ts';
 import { PrompterRunner } from './runner.ts';
 import type { Json, JsonObject } from './transport.ts';
 
@@ -196,7 +197,7 @@ describe('a marker does nothing itself (spec 04, section 6.12)', () => {
 
   it("isn't what an event is about", () => {
     const about = (event: string) =>
-      `A ${event} event can’t be about marker1, as a marker is only a place to go to or face.`;
+      `${quotedEvent(event)} can’t use marker1, as a marker is only a place to go to or face.`;
     expect(check({ kind: 'when', actor: 'marker1', action: 'moveWithArrowKeys' })).toEqual([
       about('moveWithArrowKeys'),
     ]);

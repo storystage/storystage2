@@ -211,30 +211,30 @@ export function listenerShape(
   phrase?: string,
   alone = false,
 ): Shape {
-  const args = new Map((findEvent(event)?.args ?? []).map((a) => [a.name, a]));
   // A scene's own `sceneStart` listener reads "also when the scene starts" (spec 14, 2).
   const template = STORY[`listener.${event}`] ?? STORY[`event.${event}`] ?? event;
   // A detail with a phrase of its own goes in it: "when {keys} is pressed" (24 Nov 2026).
   const named = details.filter((d) => phrase?.includes(`{${d}}`));
-  const says = phrase && named.length > 0 ? phrase : template;
-  const slot = (a: { name: string; type: TypeName }): Part => ({
-    kind: 'value',
-    input: argInput(a.name),
-    check: inputCheck(a.type),
+  // So does what the event needs: "every {seconds} seconds".
+  const args = new Map(
+    (findEvent(event)?.args ?? []).map((a): [string, Part] => [
+      a.name,
+      { kind: 'value', input: argInput(a.name), check: inputCheck(a.type) },
+    ]),
+  );
+  const opening = partsFrom(phrase && named.length > 0 ? phrase : template, (name) => {
+    const arg = args.get(name);
+    if (!arg) return { kind: 'value', input: detailInput(name), check: detailCheck(name) };
+    args.delete(name);
+    return arg;
   });
   return {
     type: LISTENER,
     role: 'header',
     parts: [
-      // What the event needs goes in its words: "let the viewer move {objects}".
-      ...partsFrom(says, (name) => {
-        const arg = args.get(name);
-        if (arg) return slot(arg);
-        return named.includes(name)
-          ? { kind: 'value', input: detailInput(name), check: detailCheck(name) }
-          : { kind: 'words', text: `{${name}}` };
-      }),
-      ...[...args.values()].filter((a) => !says.includes(`{${a.name}}`)).map(slot),
+      ...opening,
+      // Any its words leave out.
+      ...args.values(),
       ...details.filter((d) => !named.includes(d)).flatMap(detailParts),
       ...(alone ? [] : [{ kind: 'statements', input: 'BODY' } as const]),
     ],
@@ -376,6 +376,8 @@ export function expressionShape(
       return v(null, [{ kind: 'words', text: word('block.this') }]);
     case 'fieldRef':
       return v(null, row('block.fieldRef', { target: value('TARGET') }));
+    case 'filmRef':
+      return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'variableRef':
       return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'arithmetic':
@@ -521,6 +523,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'arithmetic',
   'compare',

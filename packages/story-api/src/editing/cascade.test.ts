@@ -1,5 +1,7 @@
-import type { Expression, Program, Statement } from '@storystage/ast';
+import { nodeId, type Expression, type Program, type Statement } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
+import { inRange } from '../catalog/catalog.ts';
+import { DETAILS } from '../catalog/details.ts';
 import { newCall, newControl } from './build.ts';
 import {
   answer,
@@ -53,6 +55,40 @@ describe('what a slot wants', () => {
 });
 
 describe('cascadeFor', () => {
+  const numbersAt = (program: Program, place: ValuePlace) =>
+    cascadeFor(program, place, mint).flatMap(({ value }) =>
+      value?.kind === 'number' ? [value.value] : [],
+    );
+
+  it('offers only numbers that work, where only 0 to 1 does', () => {
+    const portions = [0, 0.25, 0.5, 0.75, 1];
+    const { program: p, place } = withBlock(
+      call(field(ID.cat), 'setOpacity', { opacity: none() }),
+      'args',
+      'opacity',
+    );
+    expect(numbersAt(p, place)).toEqual(portions);
+    // A sum may have any number in it.
+    const sum: Expression = {
+      id: nodeId('sumsum'),
+      kind: 'arithmetic',
+      op: 'divide',
+      left: num(1),
+      right: num(2),
+    };
+    const { program: maths } = withBlock(call(field(ID.cat), 'setOpacity', { opacity: sum }));
+    const inSum = { kind: 'value', node: sum.id, slot: 'left' } as const;
+    expect(numbersAt(maths, inSum)).toContain(10);
+  });
+
+  it('offers no number outside its limit, for every detail that has one', () => {
+    for (const [param, { range }] of Object.entries(DETAILS)) {
+      const at = { kind: 'value', node: ID.move, slot: 'details', param } as const;
+      if (range)
+        for (const n of numbersAt(scene(), at)) expect(inRange(n, range), param).toBe(true);
+    }
+  });
+
   it('offers a value type’s values in its words, with a suggestion', () => {
     const choices = cascadeFor(
       scene(),
@@ -174,8 +210,10 @@ describe('cascadeFor', () => {
     expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
       'cat is touching ???',
     );
-    // Nothing runs a question to the audience yet, so none is offered.
-    expect(JSON.stringify(choices)).not.toMatch(/FromUser/);
+    // "If ready? is yes" is asked where it's needed: anything can ask it (spec 22, section 7).
+    expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
+      'cat ask yes or no: ???',
+    );
   });
 
   it('offers variables in scope, and not those declared later', () => {
@@ -354,6 +392,72 @@ describe('the turning arrows in the cascade', () => {
       mint,
     );
     expect(move.some((c) => c.arrow)).toBe(false);
+  });
+});
+
+describe('a question with choices (spec 22, section 7.1)', () => {
+  const TEXT = { kind: 'story', name: 'Text' } as const;
+  const words_ = (value: string): Expression => ({ id: mint(), kind: 'text', value });
+  const ask = (...choices: string[]): Expression => ({
+    ...{ id: mint(), kind: 'functionCall', target: field(ID.cat), details: {} },
+    callee: { kind: 'story', name: 'getChoiceFromUser' },
+    args: {
+      message: words_('Which door?'),
+      choices: { ...{ id: mint(), kind: 'arrayOf', of: TEXT }, items: choices.map(words_) },
+    },
+  });
+
+  it('starts with two choices to write', () => {
+    const asked: Expression = {
+      ...(ask() as Extract<Expression, { kind: 'functionCall' }>),
+      args: { message: none(), choices: none() },
+    };
+    expect(emptySlots(asked).map((s) => s.param)).toEqual(['message', 'choices']);
+    const { program, place } = withBlock(call(field(ID.cat), 'say', { text: asked }));
+    const slot = { ...place, node: asked.id, slot: 'args', param: 'choices' };
+    expect(wantedAt(program, slot)).toEqual({ kind: 'array', of: TEXT });
+    const made = cascadeFor(program, slot, mint).at(-1)!;
+    expect(made.words).toBe('A new list');
+    expect(emptySlots(made.value!)).toHaveLength(2);
+  });
+
+  it('offers its choices where its answer is compared with words', () => {
+    const compared = (left: Expression, ...before: Statement[]) => {
+      const test: Expression = {
+        ...{ id: mint(), kind: 'compare', op: 'equal' },
+        ...{ left, right: none() },
+      };
+      const branch = { ...(newControl('if', mint) as Statement & { kind: 'if' }), condition: test };
+      return words(
+        cascadeFor(
+          scene([...before, branch]),
+          { kind: 'value', node: test.id, slot: 'right' },
+          mint,
+        ),
+      );
+    };
+    // The question itself, then a variable that starts as its answer, or is set to another's.
+    expect(compared(ask('Left', 'Right')).slice(0, 3)).toEqual(['Left', 'Right', 'Other words…']);
+    // One nobody has written yet isn't offered.
+    expect(compared(ask('Left', '')).slice(0, 2)).toEqual(['Left', 'Other words…']);
+    const local: Statement = {
+      ...{ id: mint(), kind: 'local', name: 'door', type: TEXT },
+      value: ask('Left', 'Right'),
+    };
+    const read = (): Expression => ({ id: mint(), kind: 'variableRef', variable: local.id });
+    expect(compared(read(), local).slice(0, 2)).toEqual(['Left', 'Right']);
+    const again: Statement = {
+      ...{ id: mint(), kind: 'assign' },
+      ...{ target: read(), value: ask('Right', 'Neither') },
+    };
+    expect(compared(read(), local, again).slice(0, 4)).toEqual([
+      'Left',
+      'Right',
+      'Neither',
+      'Other words…',
+    ]);
+    // Any other words have none.
+    expect(compared(words_('Left'))[0]).toBe('Other words…');
   });
 });
 

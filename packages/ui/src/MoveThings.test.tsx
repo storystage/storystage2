@@ -318,6 +318,21 @@ describe('Done', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it('waits for Play, by Esc or by closing the strip, as nothing can be dropped on a pause', () => {
+    const { again, onDone, onShow } = strip();
+    open('Old brass key');
+    again({ active: false });
+    fireEvent.keyDown(moving(), { key: 'Escape' });
+    press('Move things');
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onShow).toHaveBeenLastCalledWith({ open: false, chosen: null });
+    // It's still chosen when the strip is opened again.
+    press('Move things');
+    again({ active: true });
+    fireEvent.keyDown(moving(), { key: 'Escape' });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('lets go when the strip is closed', () => {
     const { onDone, onShow } = strip();
     open('Old brass key');
@@ -409,4 +424,41 @@ it('gives each group of directions its own label, so a hidden caption loses noth
     'Put it back',
     'Done',
   ]);
+});
+
+describe('while something else has its place', () => {
+  // The browser takes the focus from what's hidden; here nothing does, so the test does.
+  const covered = (again: (p: Partial<MoveThingsProps>) => void, p: Partial<MoveThingsProps>) => {
+    again({ ...p, hidden: true });
+    expect(screen.queryByRole('button')).toBeNull();
+    act(() => (document.activeElement as HTMLElement).blur());
+  };
+  const drop = () => {
+    const shown = strip();
+    open('Old brass key');
+    button('Done').focus();
+    return shown;
+  };
+
+  it('comes back as it was, with the focus it had', () => {
+    const { again } = drop();
+    covered(again, {});
+    again({ hidden: false });
+    expect(document.activeElement).toBe(moving());
+  });
+
+  it('gives the focus home if nothing can be moved by then', () => {
+    const { again, onFocusHome } = drop();
+    covered(again, {});
+    again({ hidden: false, things: [] });
+    expect(onFocusHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the focus where it is, if it didn’t have it or something else has it now', () => {
+    const { again, onFocusHome } = strip();
+    covered(again, {});
+    again({ hidden: false });
+    expect(document.activeElement).toBe(document.body);
+    expect(onFocusHome).not.toHaveBeenCalled();
+  });
 });

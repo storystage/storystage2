@@ -64,6 +64,15 @@ export interface SaveFolder {
   keepOriginal(key: string, bytes: Uint8Array): Promise<void>;
 }
 
+/** What opening a version needs of a folder: reading, and never changing. */
+export type ReadFolder = Pick<SaveFolder, 'read' | 'readBackup' | 'readKept'>;
+
+/** What the host's `PupilFolder` gives of a film whose record can't be read (spec 05, 6.2). */
+export interface UnreadFolder {
+  readUnread(key: string, version: string): Promise<Uint8Array>;
+  readUnreadKept(key: string, name: string): Promise<Uint8Array>;
+}
+
 /** What Save a copy and Open need from the system's file picker. The host's `FilePicker` fits it. */
 export interface CopyPicker {
   saveCopy(suggestedName: string, bytes: Uint8Array): Promise<void>;
@@ -287,7 +296,7 @@ type BrokenFromFolder = Extract<OpenedFromFolder, { status: 'broken' }>;
  * the folder threw it.
  */
 async function readVersion(
-  folder: SaveFolder,
+  folder: ReadFolder,
   key: string,
   backup: number | undefined,
 ): Promise<
@@ -334,7 +343,7 @@ async function readVersion(
  * way, with the same result (S5's request on #695).
  */
 export async function openFromFolder(
-  folder: SaveFolder,
+  folder: ReadFolder,
   key: string,
   options: { readonly backup?: number } = {},
 ): Promise<OpenedFromFolder> {
@@ -349,6 +358,25 @@ export async function openFromFolder(
   return opened.status === 'broken'
     ? { ...opened, key }
     : { ...opened, key, soundNames: version.names };
+}
+
+/**
+ * Opens one version of a film whose record can't be read (issue 1496), by its id in the host's
+ * `unread()`, with every check an ordinary version has. Only `broken` means that an older version is
+ * worth trying: `unavailable` means that this one can't be read just now, so say so and stop.
+ *
+ * It changes nothing. To keep what it opens, save it as a **new** film, with the names in
+ * `soundNames` and no key, then its original (`keepOriginal`), and only then move the damaged film to
+ * the bin: if a step fails, the damaged film is still where it was.
+ */
+export function openUnreadVersion(
+  folder: UnreadFolder,
+  key: string,
+  version: string,
+): Promise<OpenedFromFolder> {
+  const read = () => folder.readUnread(key, version);
+  const readKept = (_key: string, name: string) => folder.readUnreadKept(key, name);
+  return openFromFolder({ read, readBackup: read, readKept }, key);
 }
 
 /**

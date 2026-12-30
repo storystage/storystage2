@@ -8,12 +8,16 @@
 #[cfg(target_os = "android")]
 mod android_assets;
 mod backstage;
+mod bodies;
 mod classes;
 mod closing;
+mod films;
 mod key_dialog;
 mod links;
 mod picker;
 mod prompter;
+#[cfg(windows)]
+mod session_end;
 mod speech;
 mod speech_files;
 mod updates;
@@ -86,7 +90,9 @@ pub fn run() {
             app.manage(prompter::Prompter::default());
             app.manage(speech::Speech::default());
             app.manage(classes::Classes::new(app.handle()));
+            app.manage(storystage_classes::bodies::Parts::default());
             app.manage(picker::Picker::default());
+            app.manage(films::Films::default());
             app.manage(writing::Writing::default());
             // The cache copies of bundled files that builds before WP15c's reader left behind.
             #[cfg(target_os = "android")]
@@ -95,9 +101,12 @@ pub fn run() {
             {
                 app.manage(closing::Closing::default());
                 updates::start(app.handle());
+                films::clear_left_behind(app.handle());
             }
             // Last, once every command's state is managed (links.rs).
             links::main_window(app)?;
+            #[cfg(windows)]
+            session_end::watch(app.handle());
             Ok(())
         })
         .on_window_event(|_window, _event| {
@@ -130,6 +139,9 @@ pub fn run() {
             speech::speech_model_download,
             speech::speech_model_cancel,
             speech::speech_model_remove,
+            bodies::body_kind,
+            bodies::body_part,
+            bodies::body_drop,
             classes::classes_read,
             classes::classes_write,
             classes::classes_remove,
@@ -145,6 +157,10 @@ pub fn run() {
             picker::picker_hand_back_start,
             picker::picker_hand_back_read,
             picker::picker_end,
+            films::picker_film_start,
+            films::picker_film_write,
+            films::picker_film_finish,
+            films::picker_film_discard,
             updates::update_watch,
             updates::update_check,
             updates::update_download,

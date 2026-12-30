@@ -9,6 +9,7 @@ import {
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import {
+  asksIn,
   isInteractive,
   isMarkerField,
   type Production,
@@ -355,6 +356,7 @@ export function CodeEditor({
   if (open === null) return null;
   const m = methods.find((x) => x.id === open)!;
   const linear = !isInteractive(p);
+  const asks = asksIn(m);
   const drawn = () => {
     cantShow.current = null;
   };
@@ -605,6 +607,22 @@ export function CodeEditor({
             </div>
           )}
         </div>
+        {/* Under the code, so a question put in doesn't move the blocks as it lands. */}
+        {asks && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('production.question.about')}</NeutralNote>
+            {linear && (
+              <>
+                <NeutralNote>{words.t('filmKind.questionOff')}</NeutralNote>
+                {onInteractive && (
+                  <Button variant="secondary" onPress={onInteractive}>
+                    {words.t('filmKind.makeInteractive')}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
       {picking && shelf && (
         <Suspense fallback={null}>

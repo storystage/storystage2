@@ -50,18 +50,22 @@ function sceneAndType(p: Production, id: SceneId): { scene: Scene; type: TypeDec
 /**
  * A name for a new object, from `wanted` (a model's display name: "Woolly mammoth skeleton"):
  * a valid field name in the code ("woollyMammothSkeleton", starting with a letter, letters,
- * numbers and _ only), made unique in the scene's type by a number ("owl2"). Only the scene's own
- * type need be free of it, so the same character in another scene can have the same name, and
- * with it the same voice (`manifest.voices`) and the same place in the automatic check.
+ * numbers and _ only), made unique in the scene's type by a number ("owl2"). Another scene's type
+ * needn't be free of it, so the same character there can have the same name, and with it the same
+ * voice (`manifest.voices`) and the same place in the automatic check. The film's own variables
+ * must be, as every scene's menus offer them (spec 14, section 2.8).
  */
 export function objectName(p: Production, scene: SceneId, wanted: string): string | null {
   const found = sceneAndType(p, scene);
   if (!found) return null;
   const base = oneWord(wanted);
   const taken = new Set(
-    [...found.type.fields, ...found.type.methods, ...found.type.listeners].map((m) =>
-      'name' in m ? (m.name as string).toLowerCase() : '',
-    ),
+    [
+      ...found.type.fields,
+      ...found.type.methods,
+      ...found.type.listeners,
+      ...(p.program.variables ?? []),
+    ].map((m) => ('name' in m ? (m.name as string).toLowerCase() : '')),
   );
   if (!taken.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base}${n}`.toLowerCase())) return `${base}${n}`;

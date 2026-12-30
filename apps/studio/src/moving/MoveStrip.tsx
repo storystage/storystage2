@@ -17,6 +17,8 @@ export interface MoveStripProps {
   readonly playing: boolean;
   /** The run is over: there's nothing to move, whatever the last picture has on it. */
   readonly ended: boolean;
+  /** Something else has the row for now, such as a question to the viewer. */
+  readonly hidden?: boolean;
   readonly onShow: (shown: MoveShown) => void;
   readonly onFocusHome: () => void;
 }
@@ -27,7 +29,7 @@ const NONE: readonly MoveThing[] = [];
 
 /** Move things (spec 23, section 4) on a stage. Give it a new `key` for each run. */
 export function MoveStrip(props: MoveStripProps) {
-  const { viewer, scene, playing, ended, onShow, onFocusHome } = props;
+  const { viewer, scene, playing, ended, hidden = false, onShow, onFocusHome } = props;
   const store = useMemo(() => movableThings(viewer, nameOf), [viewer]);
   const moves = useMemo(() => stageMoves(viewer, nameOf), [viewer]);
   const things = useSyncExternalStore(store.subscribe, store.get);
@@ -36,6 +38,7 @@ export function MoveStrip(props: MoveStripProps) {
       things={ended ? NONE : things}
       scene={scene}
       active={playing}
+      hidden={hidden}
       onShow={onShow}
       onFocusHome={onFocusHome}
       {...moves}

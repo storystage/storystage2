@@ -1,0 +1,9 @@
+{
+  "title": "Knight and mage",
+  "backdrop": "grass",
+  "objects": [
+    { "name": "knight", "class": "Biped", "item": "kaykit/Biped/knight", "position": { "x": -1.5, "y": 0, "z": 0 } },
+    { "name": "mage", "class": "Biped", "item": "kaykit/Biped/mage", "position": { "x": 1.5, "y": 0, "z": 0 } }
+  ],
+  "program": []
+}

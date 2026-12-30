@@ -6,7 +6,7 @@ import { MoveThings } from '@storystage/ui';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { MoveBadges } from './MoveBadges.tsx';
-import { badged, movableThings, stageMoves } from './stageMoves.ts';
+import { badged, isDrag, movableThings, stageMoves } from './stageMoves.ts';
 
 const box = (id: string, x: number, z = 0) => ({
   id: objectId(id),
@@ -22,22 +22,24 @@ const NAMES: Record<string, string> = {
 const nameOf = (id: string) => NAMES[id] ?? id;
 
 /** The key and the chest in the picture, 6 m in front of the camera, and a barn far to its side. */
+const setup = (...objects: SceneSetup['objects']): SceneSetup => ({
+  backdrop: { fog: 0 },
+  camera: { transform: { ...IDENTITY, position: { x: 0, y: 2, z: -6 } } },
+  markers: [],
+  objects,
+});
+
 async function playing(objects = ['key', 'chest']) {
   const stage = new FakeStage();
-  const setup: SceneSetup = {
-    backdrop: { fog: 0 },
-    camera: { transform: { ...IDENTITY, position: { x: 0, y: 2, z: -6 } } },
-    markers: [],
-    objects: [box('key', -1), box('chest', 1), box('barn', 60)],
-  };
-  await stage.load(setup);
+  await stage.load(setup(box('key', -1), box('chest', 1), box('barn', 60)));
   stage.watch([{ kind: 'viewerMove', objects: objects.map((o) => objectId(o)) }]);
   stage.seek(micros(1));
   return stage;
 }
 
 /** The two parts as a screen puts them together. */
-function Both({ stage, active = true }: { stage: FakeStage; active?: boolean }) {
+function Both(p: { stage: FakeStage; active?: boolean; scene?: string }) {
+  const { stage, active = true, scene = 's1' } = p;
   const { viewer } = stage;
   const things = useMemo(() => movableThings(viewer, nameOf), [viewer]);
   const moves = useMemo(() => stageMoves(viewer, nameOf), [viewer]);
@@ -47,7 +49,7 @@ function Both({ stage, active = true }: { stage: FakeStage; active?: boolean }) 
       <MoveBadges viewer={viewer} playing={active} {...shown} />
       <MoveThings
         things={useSyncExternalStore(things.subscribe, things.get)}
-        scene="s1"
+        scene={scene}
         active={active}
         onShow={setShown}
         {...moves}
@@ -118,6 +120,36 @@ describe('the strip on a stage', () => {
     expect(stage.transform(objectId('key')).position.y).toBeCloseTo(0, 4);
   });
 
+  it('is safe when the next scene hasn’t got what was chosen, before the page is told', async () => {
+    vi.useFakeTimers();
+    try {
+      const stage = await playing();
+      const view = render(<Both stage={stage} />);
+      press('Move things');
+      press('Move Old brass key');
+      press('Move up');
+      await stage.load(setup(box('chest', 1)));
+      stage.watch([{ kind: 'viewerMove', objects: [objectId('chest')] }]);
+      // Drawn again, a step, and the line that comes a second after one, all before the change.
+      view.rerender(<Both stage={stage} />);
+      press('Move up');
+      press('Put it back');
+      act(() => vi.advanceTimersByTime(2000));
+      act(() => stage.seek(micros(1)));
+      view.rerender(<Both stage={stage} scene="s2" />);
+      expect(screen.getByRole('button', { name: 'Move Treasure chest' })).toBeTruthy();
+
+      const { onStep, others, onMoveTo, onPutBack, where } = stageMoves(stage.viewer, nameOf);
+      expect(onStep('key', 'up', false)).toBe('lost');
+      expect(others('key')).toEqual([]);
+      expect([onMoveTo('key', 'chest'), onMoveTo('chest', 'key')]).toEqual([false, false]);
+      expect(onPutBack('key')).toBe(false);
+      expect(where('key')).toEqual({ inPicture: true, nearest: null, touching: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('gives the page a new list only when something in it changes', async () => {
     const stage = await playing();
     const things = movableThings(stage.viewer, nameOf);
@@ -163,6 +195,26 @@ describe('the badges', () => {
     expect(parseFloat(x())).toBeGreaterThan(parseFloat(before));
   });
 
+  it('stay on what the mouse rests on, among many, as the strip opens and closes', async () => {
+    const many = Array.from({ length: 9 }, (_, i) => `o${i}`);
+    const stage = new FakeStage();
+    await stage.load(setup(...many.map((id, i) => box(id, (i - 4) * 0.5))));
+    stage.watch([{ kind: 'viewerMove', objects: many.map((o) => objectId(o)) }]);
+    stage.seek(micros(1));
+    let hover: (object: ReturnType<typeof objectId> | null) => void = () => {};
+    vi.spyOn(stage.viewer, 'onHover').mockImplementation((listener) => {
+      hover = listener;
+      return () => {};
+    });
+    render(<Both stage={stage} />);
+    act(() => hover(objectId('o3')));
+    expect(badges()).toEqual(['o3']);
+    press('Move things');
+    expect(badges()).toHaveLength(9);
+    press('Move things');
+    expect(badges()).toEqual(['o3']);
+  });
+
   const some = (n: number, over: Partial<Movable> = {}): Movable[] =>
     Array.from({ length: n }, (_, i) => ({
       object: objectId(`o${i}`),
@@ -187,5 +239,33 @@ describe('the badges', () => {
   it('hide on what’s being dragged, unless it has gone behind something', () => {
     expect(badged(some(2, { dragged: true }), shut).map((m) => m.object)).toEqual(['o1']);
     expect(badged(some(2, { dragged: true, outOfSight: true }), shut)).toHaveLength(2);
+  });
+});
+
+describe('a click on the picture that is only the end of a drag', () => {
+  it('is known by what was held and how far the press moved', () => {
+    const host = document.createElement('div');
+    let held = false;
+    const drag = isDrag(host, () => held);
+    const press = (by: number, holding: boolean, pointerType = 'mouse') => {
+      const at = (type: string, clientX: number) =>
+        host.dispatchEvent(
+          Object.assign(new MouseEvent(type, { clientX, clientY: 0 }), { pointerType }),
+        );
+      at('pointerdown', 100);
+      held = holding;
+      at('pointerup', 100 + by);
+      return drag.was();
+    };
+    expect(press(40, true)).toBe(true);
+    // The strip holds something while the viewer clicks.
+    expect(press(2, true)).toBe(false);
+    // Nothing to move there: the stage still takes it as a click.
+    expect(press(40, false)).toBe(false);
+    // A finger is less steady.
+    expect([press(10, true, 'touch'), press(10, true)]).toEqual([false, true]);
+    expect(press(0, false)).toBe(false);
+    drag.stop();
+    expect(press(40, true)).toBe(false);
   });
 });

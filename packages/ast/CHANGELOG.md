@@ -4,10 +4,13 @@ The versions of `program.json`, newest first. The promise behind them is in `doc
 
 ## 1.1.0
 
-Not released yet, and `SCHEMA_VERSION` is still 1.0.0: it's raised once, for everything here, before the release. Until then the production format's own version (1.21.0) keeps an older StoryStage from changing a film that has any of it.
+Not released yet: one version for everything the next release adds. No migration, as an older program simply has none of it. An older StoryStage opens a program of this version to watch and read, not to change. It may not open one that has a comparison or a value it doesn't know.
 
+- **The mark "made with AI":** `ai`, `made` or `changed`, optional on a statement, a `method`, a `listener` and a `field` that has a starting value (`docs/spec/01-ast.md`, section 4.7).
+- **The film's own variables:** `variables`, a list of `field` that the program holds, left out when there are none, and `filmRef`, the value that reads one and the target that sets one (`docs/spec/01-ast.md`, section 1.1).
 - **A comparison, `sameWord`:** "=, ignoring capitals", for words on both sides (spec 22, section 7.2).
 - **Chance, on no object:** `randomNumber`, whole or with decimals, and `randomItem`, one thing from a list (spec 22, section 7.3).
+- **A variable the viewer sees:** `shown`, optional on a `field` that has a starting value: the words beside its value (spec 22, section 2.1).
 
 ## 1.0.0
 

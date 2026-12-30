@@ -8,13 +8,13 @@
  */
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
-import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
+import { SPEEDS, startRuntimeWorker, type Missing, type RuntimeWorker } from '@storystage/playback';
 import { viewerActs, type Production, type SceneId } from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Segmented } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
 import {
   useCallback,
   useEffect,
@@ -38,6 +38,7 @@ import {
   rehearseSounds,
   type SceneSounds,
 } from '../sound/rehearseSounds.ts';
+import { MissingNote } from './MissingNote.tsx';
 import { ViewPad } from './ViewPad.tsx';
 import { IDLE, Rehearsal, type RehearsalState, type Speaker } from './rehearsal.ts';
 import { weatherOutside } from './weather.ts';
@@ -194,6 +195,11 @@ export default function SceneView(props: SceneViewProps) {
   const [shown, setShown] = useState(0);
   // The scene it was last shown for: while another loads, the stage still has this one.
   const [shownScene, setShownScene] = useState<SceneId | null>(null);
+  /**
+   * What that set-up couldn't find. Kept while it loads again after a change, and through a run,
+   * so the note doesn't come and go, moving the code below.
+   */
+  const [lost, setLost] = useState<readonly Missing[]>([]);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -281,6 +287,7 @@ export default function SceneView(props: SceneViewProps) {
         if (gone) return;
         setShown((n) => n + 1);
         setShownScene(scene);
+        setLost(stage.missing());
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
@@ -562,7 +569,11 @@ export default function SceneView(props: SceneViewProps) {
           onWheel={() => sayLooked()}
         />
         {moves && stage && !idle && (
-          <MoveBadges viewer={stage.viewer} playing={state.status === 'playing'} {...moveShown} />
+          <MoveBadges
+            viewer={stage.viewer}
+            playing={state.status === 'playing' && !state.question}
+            {...moveShown}
+          />
         )}
         {state.speech.length > 0 && (
           <div className="pr-captions">
@@ -585,21 +596,32 @@ export default function SceneView(props: SceneViewProps) {
           </div>
         )}
       </DropZone>
-      {/* Its button's space is there before a run, so the page doesn't move as one starts. */}
-      {moves &&
-        (stage && !idle ? (
-          <MoveStrip
-            key={run.n}
-            viewer={stage.viewer}
-            scene={scene}
-            playing={state.status === 'playing'}
-            ended={state.status === 'ended'}
-            onShow={setMoveShown}
-            onFocusHome={toControls}
+      {/* Move things' space is there before a run, so the page doesn't move as one starts. */}
+      <>
+        {/* A question takes the row while it's asked: the film waits for nothing else. */}
+        {moves &&
+          (stage && !idle ? (
+            <MoveStrip
+              hidden={!!state.question}
+              key={run.n}
+              viewer={stage.viewer}
+              scene={scene}
+              playing={state.status === 'playing'}
+              ended={state.status === 'ended'}
+              onShow={setMoveShown}
+              onFocusHome={toControls}
+            />
+          ) : (
+            <div className="pr-move-room" hidden={!!state.question} />
+          ))}
+        {state.question && (
+          <QuestionBox
+            key={state.question.id}
+            {...state.question}
+            onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
           />
-        ) : (
-          <div className="pr-move-room" />
-        ))}
+        )}
+      </>
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.
@@ -711,10 +733,11 @@ export default function SceneView(props: SceneViewProps) {
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
       {state.notReached && <NeutralNote>{words.t('production.rehearse.notReached')}</NeutralNote>}
-      {/* A sound the film hasn't got is its bar's "Missing sound", in the Sound view. */}
-      {state.missing.some((m) => m.kind !== 'sound') && (
-        <NeutralNote>{words.t('production.rehearse.missing')}</NeutralNote>
-      )}
+      <MissingNote
+        production={production}
+        scene={scene}
+        missing={shownScene === scene ? [...lost, ...state.missing] : state.missing}
+      />
     </section>
   );
 }

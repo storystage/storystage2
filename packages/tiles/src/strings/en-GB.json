@@ -63,7 +63,7 @@
   "tiles.variable.type": "What it holds",
   "tiles.variable.type.Number": "a number",
   "tiles.variable.type.WholeNumber": "a whole number",
-  "tiles.variable.type.Text": "words",
+  "tiles.variable.type.Text": "text",
   "tiles.variable.type.Boolean": "true or false",
   "tiles.variable.type.Thing": "an object",
   "tiles.variable.noName": "Give it a name.",

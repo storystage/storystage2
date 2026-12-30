@@ -13,6 +13,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1']),
   isBackstageItem: () => true,
   interactive: true,
+  hasSound: () => true,
 };
 
 const step = (s: Partial<PlanStep>): PlanStep => ({

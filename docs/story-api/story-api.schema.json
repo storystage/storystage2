@@ -233,6 +233,10 @@
           "range": {
             "$ref": "#/$defs/range"
           },
+          "notWith": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+          },
           "words": {
             "type": "string",
             "minLength": 1
@@ -288,6 +292,13 @@
               "pattern": "^[A-Za-z][A-Za-z0-9]*$"
             },
             "uniqueItems": true
+          },
+          "leftOut": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "words": {
             "type": "string",
@@ -378,6 +389,17 @@
               "pattern": "^[A-Za-z][A-Za-z0-9]*$"
             },
             "uniqueItems": true
+          },
+          "defaults": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            }
           },
           "keys": {
             "type": "array",

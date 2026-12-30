@@ -3,13 +3,26 @@
  * the stage, for Rehearse and the Screening room alike. The strip knows nothing of the stage.
  */
 import type { Movable, ViewerMoves } from '@storystage/stage';
-import { objectId } from '@storystage/story-api';
-import type { MoveThing, MoveThingsProps } from '@storystage/ui';
+import { objectId, StageError } from '@storystage/story-api';
+import type { MovePlace, MoveThing, MoveThingsProps } from '@storystage/ui';
 
 export type StageMoves = Pick<
   MoveThingsProps,
   'onStep' | 'others' | 'onMoveTo' | 'onPutBack' | 'onDone' | 'where'
 >;
+
+/**
+ * What `ask` gives, or `gone` if the scene hasn't got the thing asked about. The next scene can be
+ * on the stage a moment before the page is told, with the strip still on something from the last.
+ */
+function unlessGone<T>(gone: T, ask: () => T): T {
+  try {
+    return ask();
+  } catch (error) {
+    if (error instanceof StageError && error.code === 'unknown_object') return gone;
+    throw error;
+  }
+}
 
 /**
  * The strip's calls on the stage. A pause lets go of what's held, so each of them picks it up
@@ -19,27 +32,32 @@ export function stageMoves(viewer: ViewerMoves, nameOf: (id: string) => string):
   const take = (id: string) => viewer.held() === id || viewer.pickUp(objectId(id));
   const inPicture = (id: string) => viewer.where(objectId(id)).inPicture;
   return {
-    onStep: (id, step, big) => {
-      if (!take(id)) return 'lost';
-      if (viewer.step(step, big)) return 'moved';
-      // Let go by something else as it was asked for, it wasn't stopped by an edge.
-      return viewer.held() === id ? 'stopped' : 'lost';
-    },
+    onStep: (id, step, big) =>
+      unlessGone('lost', () => {
+        if (!take(id)) return 'lost';
+        if (viewer.step(step, big)) return 'moved';
+        // Let go by something else as it was asked for, it wasn't stopped by an edge.
+        return viewer.held() === id ? 'stopped' : 'lost';
+      }),
     others: (id) =>
-      viewer
-        .neighbours(objectId(id))
-        .map((o) => ({ id: o, name: nameOf(o), inPicture: inPicture(o) })),
-    onMoveTo: (id, other) => take(id) && viewer.putTouching(objectId(other)),
-    onPutBack: (id) => take(id) && viewer.putBack(),
+      unlessGone([], () =>
+        viewer
+          .neighbours(objectId(id))
+          .map((o) => ({ id: o, name: nameOf(o), inPicture: inPicture(o) })),
+      ),
+    onMoveTo: (id, other) =>
+      unlessGone(false, () => take(id) && viewer.putTouching(objectId(other))),
+    onPutBack: (id) => unlessGone(false, () => take(id) && viewer.putBack()),
     onDone: () => viewer.putDown(),
-    where: (id) => {
-      const { nearest, touching, ...at } = viewer.where(objectId(id));
-      return {
-        inPicture: at.inPicture,
-        nearest: nearest && { name: nameOf(nearest.object), way: nearest.way },
-        touching: touching.map(nameOf),
-      };
-    },
+    where: (id) =>
+      unlessGone<MovePlace>({ inPicture: true, nearest: null, touching: [] }, () => {
+        const { nearest, touching, ...at } = viewer.where(objectId(id));
+        return {
+          inPicture: at.inPicture,
+          nearest: nearest && { name: nameOf(nearest.object), way: nearest.way },
+          touching: touching.map(nameOf),
+        };
+      }),
   };
 }
 
@@ -93,4 +111,36 @@ export function badged(
     if (at.open) return at.chosen === null || at.chosen === m.object;
     return few || at.hover === m.object;
   });
+}
+
+/** How far a press moves before it's a drag, in pixels, and for a finger (spec 23, section 3). */
+const SLOP = { mouse: 6, finger: 12 };
+
+/**
+ * Whether the click that comes now on `host` is only the end of a drag: something was held as the
+ * press was let go, and it had moved further than a click does. The strip may be holding a thing
+ * while the viewer clicks the picture, and that is a click.
+ */
+export function isDrag(host: HTMLElement, held: () => boolean) {
+  let from: { x: number; y: number } | null = null;
+  let was = false;
+  const down = (e: PointerEvent) => {
+    from = { x: e.clientX, y: e.clientY };
+    was = false;
+  };
+  const up = (e: PointerEvent) => {
+    const slop = e.pointerType === 'touch' ? SLOP.finger : SLOP.mouse;
+    was = from !== null && held() && Math.hypot(e.clientX - from.x, e.clientY - from.y) > slop;
+    from = null;
+  };
+  // Before the stage hears of it, and lets go.
+  host.addEventListener('pointerdown', down, true);
+  host.addEventListener('pointerup', up, true);
+  return {
+    was: () => was,
+    stop: () => {
+      host.removeEventListener('pointerdown', down, true);
+      host.removeEventListener('pointerup', up, true);
+    },
+  };
 }

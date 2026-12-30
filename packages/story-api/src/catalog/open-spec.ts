@@ -103,6 +103,7 @@ export function buildCatalog() {
       default: d.default,
       ...(d.defaultMeans ? { defaultMeans: d.defaultMeans } : {}),
       ...(d.range ? { range: d.range } : {}),
+      ...(d.notWith ? { notWith: d.notWith } : {}),
       words: word(`detail.${name}`),
     })),
     blocks: ENTRIES.map((e) => ({
@@ -112,6 +113,7 @@ export function buildCatalog() {
       params: e.params.map((p) => param(p, word(`param.${p.name}`))),
       ...(e.kind === 'function' ? { returns: e.returns } : {}),
       details: [...e.details],
+      ...(e.leftOut ? { leftOut: { ...e.leftOut } } : {}),
       words: word(`entry.${e.on}.${e.name}`),
       origin: e.task === '4.3' ? 'alice' : 'storystage',
       fromAlice: [...e.alice],
@@ -125,6 +127,7 @@ export function buildCatalog() {
         fromAlice: [...(g.alice ?? [])],
       })),
       details: [...e.details],
+      ...(e.defaults ? { defaults: { ...e.defaults } } : {}),
       ...(e.keys ? { keys: [...e.keys] } : {}),
       words: word(`event.${e.name}`),
       fromAlice: [...e.alice],
@@ -230,6 +233,8 @@ export const CATALOG_SCHEMA = {
           default: { oneOf: ['number', 'boolean', 'string', 'null'].map((type) => ({ type })) },
           defaultMeans: WORDS,
           range: { $ref: '#/$defs/range' },
+          // The detail a block can't have as well as this one.
+          notWith: NAME,
           words: WORDS,
         }),
       },
@@ -254,6 +259,8 @@ export const CATALOG_SCHEMA = {
             params: { type: 'array', items: { $ref: '#/$defs/param' } },
             returns: TYPE,
             details: NAMES,
+            // What a detail left out means on this block, where it isn't the detail's default.
+            leftOut: { type: 'object', additionalProperties: WORDS },
             words: WORDS,
             origin: { $ref: '#/$defs/origin' },
             fromAlice: ALICE,
@@ -277,6 +284,8 @@ export const CATALOG_SCHEMA = {
             }),
           },
           details: NAMES,
+          // What a detail left out means here, where it isn't the detail's own default.
+          defaults: { type: 'object', propertyNames: NAME, additionalProperties: NAME },
           // The keys its `keys` detail takes, when not every Key (section 6a).
           keys: NAMES,
           words: WORDS,

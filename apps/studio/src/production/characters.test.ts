@@ -1,4 +1,4 @@
-import { applyAll, nodeId, serializeProgram } from '@storystage/ast';
+import { applyAll, nodeId, serializeProgram, type TypeDecl } from '@storystage/ast';
 import { exampleProduction, type Production } from '@storystage/production';
 import { backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
@@ -123,6 +123,63 @@ describe('a character in the Code editor (0074)', () => {
     const hop = newCharacterMethod(q.program, now.model, now.fields, 'hop', null, [], '')!;
     expect(hop.type).toBe(made.type);
     expect(hop.edits.map((e) => e.kind)).toEqual(['declare']);
+  });
+
+  it('keeps each object’s own class when two of one model are of two classes (S6, #1654)', () => {
+    // Choose another model can do this: a taught penguin takes the model of a taught fox.
+    const own = (id: string, name: string): TypeDecl => ({
+      id: nodeId(id),
+      kind: 'type',
+      name,
+      extends: { kind: 'story', name: 'Flyer' },
+      fields: [],
+      methods: [],
+      listeners: [],
+    });
+    const [first, second] = [own('ownfirst', 'First'), own('ownsecond', 'Second')];
+    const scene = sceneType(p, s1)!;
+    const at = (name: string) => fieldNamed(p, s1, name).id;
+    const q: Production = {
+      ...p,
+      scenes: p.scenes.map((s) => ({
+        ...s,
+        setup: {
+          ...s.setup,
+          objects: s.setup.objects.map((o) => ({ ...o, model: PENGUIN, class: 'Flyer' as const })),
+        },
+      })),
+      program: {
+        ...p.program,
+        types: [
+          ...p.program.types.map((t) =>
+            t.id !== scene.id
+              ? t
+              : {
+                  ...t,
+                  fields: t.fields.map((f) => {
+                    const cls = { penguin: first, fox: second }[f.name];
+                    return cls ? { ...f, type: { kind: 'user' as const, type: cls.id } } : f;
+                  }),
+                },
+          ),
+          first,
+          second,
+        ],
+      },
+    };
+    for (const [name, cls] of [
+      ['penguin', first],
+      ['fox', second],
+    ] as const) {
+      const picked = characterOf(q, s1, at(name), named)!;
+      expect(picked.type).toBe(cls.id);
+      // A new move goes in the class of the object it's for, and in the one that's open.
+      for (const c of [picked, characterOfClass(q, cls, named)]) {
+        expect(new Set(c.fields)).toEqual(new Set(modelFields(q, PENGUIN)));
+        const made = newCharacterMethod(q.program, c.model, c.fields, 'hop', null, [], '')!;
+        expect(made.type).toBe(cls.id);
+      }
+    }
   });
 
   it('names a class with no objects left after itself', () => {
