@@ -89,10 +89,16 @@ const rules: ListenerSpec = {
   ],
 };
 
-/** "when number key … is pressed", for every key from 1 to 9. */
+/**
+ * "when number key … is pressed", for every key from 1 to 9: one guess for each press, however long
+ * the key is held.
+ */
 const guess = (body: readonly Code[]): ListenerSpec => ({
   event: 'numberKeyPress',
-  details: { keys: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `digit${n}`).join(', ') },
+  details: {
+    keys: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `digit${n}`).join(', '),
+    heldKeyPolicy: 'fireOnceOnPress',
+  },
   body,
 });
 

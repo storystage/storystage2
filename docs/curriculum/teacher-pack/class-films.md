@@ -222,6 +222,8 @@ The whole film, coded as far as Lesson 2, with the count added wrongly. The secr
 3. the gatekeeper says `guesses`;
 4. **if** `number = 7`: the gatekeeper says "Right!" and **play** the right sound; **else if** `number < 7`: says "Higher!" and **play** the wrong sound; **else** says "Lower!" and **play** the wrong sound.
 
+The event's **when the key is held** is set to **once, when pressed**. It answers once for each press, however long the key is held. So the on-screen keys don't offer **Press again to stop**, as there's nothing to stop.
+
 It always says 1. No **go to** the end scene yet: learners add it in Lesson 3, step 4.
 
 ### `the-gate` (finished)
@@ -232,6 +234,8 @@ Scene variables: `guesses`, a whole number starting as 0; `secret`, a whole numb
 2. **if** `number = secret`: **play** the right sound; the gatekeeper says "Right! You took " **joined to** `guesses` **joined to** " guesses."; **go to** the end scene;
 3. **else if** `number < secret`: says "Higher!", **play** the wrong sound;
 4. **else**: says "Lower!", **play** the wrong sound.
+
+The event's **when the key is held** is set to **once, when pressed**. It answers once for each press, however long the key is held. So the on-screen keys don't offer **Press again to stop**, as there's nothing to stop.
 
 ## Checking each film (D)
 

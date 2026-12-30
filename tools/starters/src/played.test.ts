@@ -9,6 +9,8 @@ import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros, type StageEvent } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { buildStarter, typeset, type StarterSpec } from './build.ts';
+import { theGate, theGateLocalCount } from './class-films/the-gate.ts';
+import { CLASS_FILMS } from './class-films.ts';
 import { STARTERS } from './starters.ts';
 import { balloonOrBoat } from './starters/balloon-or-boat.ts';
 import { missingLens } from './starters/missing-lens.ts';
@@ -321,15 +323,33 @@ describe('The Balloon or the Boat?, played', () => {
   });
 });
 
-/** Otherwise the button for a key offers "Press again to stop", with nothing to stop. */
-it('no starter answers a key again while it’s held', () => {
-  const keys = STARTERS.flatMap((starter) =>
+describe('The Gate, played', () => {
+  /** A key down for five seconds, coming again as often as Windows sends it. */
+  const held = Array.from({ length: 150 }, (_, i): [number, string] => [8 + i / 30, 'down:digit5']);
+
+  it.each([
+    ['finished', theGate, 1],
+    // It says the count before each reply.
+    ['with the bug in its count', theGateLocalCount, 2],
+  ])('answers once for each press, %s', async (_, film, lines) => {
+    expect((await playScene(film, 'game', held)).said).toHaveLength(lines);
+    const twice = await playScene(film, 'game', [
+      [8, 'key:digit5'],
+      [14, 'key:digit5'],
+    ]);
+    expect(twice.said).toHaveLength(2 * lines);
+  });
+});
+
+/** Otherwise the button for a key offers "Press again to stop", and one tap goes on and on. */
+it('no starter or class film answers a key again while it’s held', () => {
+  const keys = [...STARTERS, ...CLASS_FILMS].flatMap((starter) =>
     starter.scenes.flatMap((scene) =>
       (scene.listeners ?? [])
         .filter(({ event }) => event.endsWith('KeyPress'))
         .map(({ details }) => [starter.id, details?.heldKeyPolicy]),
     ),
   );
-  expect(new Set(keys.map(([id]) => id)).size).toBe(3);
+  expect(new Set(keys.map(([id]) => id)).size).toBe(5);
   expect(keys.filter(([, held]) => held !== 'fireOnceOnPress')).toEqual([]);
 });
