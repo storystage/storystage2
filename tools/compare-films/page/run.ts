@@ -4,6 +4,7 @@ export interface FilmRun {
   /** Why it didn't open, or what stopped it. */
   readonly problems: readonly string[];
   readonly length: number;
+  /** How it ended (`endWords`). */
   readonly end: string;
   readonly scenes: readonly {
     readonly scene: string;
@@ -63,6 +64,24 @@ export interface Line {
   readonly text: string;
   readonly start: number;
 }
+
+/**
+ * How a film ended, with why it stopped if it did. `cause` is what StoryStage itself threw: older
+ * versions don't give one.
+ */
+export const endWords = (end: {
+  readonly kind: string;
+  readonly words?: string;
+  readonly message?: string;
+  readonly cause?: unknown;
+}): string => {
+  const why = [
+    end.words,
+    end.message,
+    end.cause === undefined ? undefined : `[${String(end.cause)}]`,
+  ].filter(Boolean);
+  return why.length ? `${end.kind}: ${why.join(' ')}` : end.kind;
+};
 
 export const ACROSS = 64;
 export const DOWN = 36;

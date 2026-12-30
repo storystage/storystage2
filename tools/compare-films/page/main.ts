@@ -17,6 +17,7 @@ import {
   EVERY,
   GRID,
   KEEP_EVERY,
+  endWords,
   type FilmRun,
   type Line,
   type ScenePlaces,
@@ -232,7 +233,7 @@ window.playFilm = async (film, only) => {
       opened: 'open',
       problems,
       length: timeline.length,
-      end: timeline.end.kind,
+      end: endWords(timeline.end),
       scenes: timeline.scenes.map(({ scene, start, length, own }) => ({
         scene,
         start,

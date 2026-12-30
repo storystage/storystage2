@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GRID, type FilmRun } from '../page/run.ts';
+import { GRID, endWords, type FilmRun } from '../page/run.ts';
 import { compare, report } from './compare.ts';
 
 const FRAMES = 60;
@@ -78,6 +78,18 @@ describe('compare', () => {
     expect(words({ opened: 'broken', problems: ['It’s damaged.'] })).toContain(
       'Doesn’t open (It’s damaged.). It was: opens.',
     );
+  });
+
+  test('a film that stops says why, with what StoryStage threw', () => {
+    expect(endWords({ kind: 'ended' })).toBe('ended');
+    expect(endWords({ kind: 'fault', message: 'Too many scenes.' })).toBe(
+      'fault: Too many scenes.',
+    );
+    const stopped = { kind: 'error', words: 'Something went wrong.' };
+    expect(endWords(stopped)).toBe('error: Something went wrong.');
+    expect(words({ end: endWords({ ...stopped, cause: new Error('No fox') }) })).toEqual([
+      'The film’s end is “error: Something went wrong. [Error: No fox]”. It was “ended”.',
+    ]);
   });
 
   test('a scene that lasts longer, and the block that starts late', () => {
