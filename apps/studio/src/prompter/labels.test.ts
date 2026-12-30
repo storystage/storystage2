@@ -8,13 +8,22 @@ import { describe, expect, it } from 'vitest';
 import { INSTRUCTIONS } from '@storystage/prompter';
 import strings from '../strings/en-GB.json';
 
-/** Labels the instructions name for 3D text and 3D shapes, as the studio shows them. */
+/** Labels the instructions name for 3D text, 3D shapes and billboards, as the studio shows them. */
 const LABELS = [
   '3D text',
   '3D shapes',
   'What should it say?',
   'Objects in this scene',
   'What it says when the scene starts',
+  'Set',
+  'Billboard',
+  'Front picture',
+  'Back picture',
+  'Add a picture…',
+  'Thickness (m)',
+  'Opacity',
+  'Front colour',
+  'Back colour',
 ];
 
 /** The Screening room keeps its own words. */
