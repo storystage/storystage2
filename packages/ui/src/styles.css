@@ -294,7 +294,12 @@
   background: var(--ss-field);
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
+/*
+ * Each choice holds its own unseen control (position: relative): placed by the page instead, it
+ * always counted as in sight, so a long window didn't scroll as Tab moved down it (30 Dec 2026).
+ */
 .ss-segment {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -325,6 +330,7 @@
 
 /* Toggle: 52 × 30; on is amber with a dark knob. */
 .ss-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -370,6 +376,7 @@
 
 /* Check box: 26 px, radius 7; checked is amber with a check mark. */
 .ss-checkbox {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -421,6 +428,7 @@
   font-weight: 700;
 }
 .ss-radio-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
