@@ -15,6 +15,7 @@ import { Button, Dialog, Toggle } from '@storystage/ui';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { sinceWords } from '../lesson/LessonPages.tsx';
 import { words, type WordKey } from '../strings.ts';
+import { TabMark } from './SettingsTabs.tsx';
 import { useSettingsFrom } from './settingsFrom.ts';
 
 /** Why Close and update now didn't: an update error, or the studio's own work isn't done. */
@@ -404,30 +405,46 @@ function UpdatesCard({
   );
 }
 
+/** Whether there's something to choose, or this version has a fault. */
+const wantsALook = (state: UpdateState | null) =>
+  !!state && (state.notice || state.withdrawn !== null);
+
 /**
- * Settings' cards with Updates among them: first while there's something to choose, or this
- * version has a fault, and otherwise before `last`. It keeps its place while Settings is open, so
- * it never moves from under a finger.
+ * Whether this version has a fault. Settings opens at Updates then: where there's a class list,
+ * nowhere else says so (spec 05, section 4.3).
+ */
+export const thisVersionHasAFault = (updates: AppUpdates | null): boolean =>
+  !!updates && updates.state().withdrawn !== null;
+
+/** On Settings' tab that has the Updates card, while there's something to choose or a fault. */
+export function UpdateMark({ updates }: { updates: AppUpdates | null }) {
+  const state = useUpdateState(updates);
+  if (state && state.withdrawn !== null)
+    return <TabMark icon="error" said={words.t('settings.tab.fault')} />;
+  return wantsALook(state) ? (
+    <TabMark icon="download" said={words.t('settings.tab.update')} />
+  ) : null;
+}
+
+/**
+ * A tab's cards with Updates among them: first while there's something to choose, or this version
+ * has a fault, and otherwise last. It keeps its place while Settings is open, so it never moves
+ * from under a finger.
  */
 export function WithUpdates({
   version,
   updates,
   onCloseToUpdate,
   children,
-  top,
-  last,
 }: {
   /** The installed version, as About gives it. */
   version: string | null;
   updates: AppUpdates | null;
   onCloseToUpdate: CloseToUpdate;
-  children: ReactNode;
-  /** Before every other card, whatever Updates says. */
-  top?: ReactNode;
-  last?: ReactNode;
+  children?: ReactNode;
 }) {
   const state = useUpdateState(updates);
-  const [first] = useState(() => !!state && (state.notice || state.withdrawn !== null));
+  const [first] = useState(() => wantsALook(state));
   const card = updates && state && (
     <div className="st-page">
       <UpdatesCard
@@ -440,11 +457,9 @@ export function WithUpdates({
   );
   return (
     <>
-      {top}
       {first && card}
       {children}
       {!first && card}
-      {last}
     </>
   );
 }

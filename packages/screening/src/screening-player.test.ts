@@ -10,7 +10,7 @@ import {
 } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros, StageError, type StageCommand } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PlaybackEvent, Timeline } from '@storystage/playback';
 import { sceneId } from '@storystage/production';
 import { segments, stillMoment } from './rough-cut.ts';
@@ -274,6 +274,49 @@ describe('ScreeningPlayer', () => {
       words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
       node: null,
     });
+  });
+
+  it('says so when a scene won’t load for a reason it has no words for, and can be tried again (S1)', async () => {
+    await settle();
+    const { player, shown } = setup();
+    const timeline = (await player.prepare())!;
+    await player.seek(0);
+    const load = shown.load.bind(shown);
+    shown.load = () => Promise.reject(new TypeError('Cannot read the set.'));
+    const there = timeline.scenes[1]!.start;
+    vi.stubGlobal('reportError', vi.fn());
+    await player.seek(there);
+    vi.unstubAllGlobals();
+    expect(player.state.error?.words).toMatch(/went wrong inside StoryStage/);
+    expect(player.state.playing).toBe(false);
+    shown.load = load;
+    await player.seek(there);
+    expect(player.state).toMatchObject({ error: null, time: there });
+  });
+
+  it('opens a film whose picture breaks part-way, and plays it up to there (S4)', async () => {
+    await settle();
+    vi.stubGlobal('reportError', vi.fn());
+    const breaks = <T extends CountedStage>(s: T): T => {
+      const seek = s.seek.bind(s);
+      s.seek = (t) => {
+        if (t > 500_000) throw new TypeError('Cannot read the shot.');
+        seek(t);
+      };
+      return s;
+    };
+    const { player, after } = setup(exampleProduction(), {
+      stage: breaks(new CountedStage()),
+      measureStage: () => breaks(new CountedStage()),
+    });
+    const timeline = await player.prepare();
+    expect(timeline?.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+    await player.play();
+    expect(player.state.playing).toBe(true);
+    for (let i = 0; i < 20 && player.state.playing; i++) await after(100);
+    vi.unstubAllGlobals();
+    expect(player.state.playing).toBe(false);
+    expect(player.state.error?.words).toMatch(/went wrong inside StoryStage/);
   });
 
   it('stops at an error, in plain words, at its block', async () => {
@@ -1369,6 +1412,47 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
     await on(length + 2000);
     // At its end, Play starts again.
     expect(player.playsFromStart()).toBe(true);
+  });
+
+  it.each(['load', 'seek'] as const)(
+    'tries a saved place again after the stage fails there in a %s, and says nothing of it (S1)',
+    async (what) => {
+      const { player, said, on, shown, timeline, whole: length } = await start();
+      vi.stubGlobal('reportError', vi.fn());
+      const broken = vi.spyOn(shown, what).mockImplementation(() => {
+        throw new TypeError('Cannot read the set.');
+      });
+      await player.playFrom({ scene: sceneId('s2'), variables: { [COINS]: 7 } });
+      // A picture that can't be drawn is found out a moment later.
+      await on(200);
+      broken.mockRestore();
+      vi.unstubAllGlobals();
+      expect(player.state).toMatchObject({ playing: false, starting: null });
+      expect(player.state.error?.words).toMatch(/Try it again/);
+      expect(player.playsFromStart()).toBe(false);
+      await on(length);
+      // Neither a place to save nor an end, which would clear the one that's saved.
+      expect(said).toEqual([]);
+      await player.play();
+      expect(player.state).toMatchObject({ playing: true, error: null });
+      expect(player.state.time).toBe(timeline.scenes[1]!.start);
+      await on(length + 2000);
+      expect(said).toEqual(['s3 [7]', 'ended']);
+    },
+  );
+
+  it('forgets a saved place that failed once the film is moved', async () => {
+    const { player, said, on, shown, whole: length } = await start();
+    vi.stubGlobal('reportError', vi.fn());
+    const broken = vi.spyOn(shown, 'load').mockRejectedValue(new TypeError('no'));
+    await player.playFrom({ scene: sceneId('s2'), variables: { [COINS]: 7 } });
+    broken.mockRestore();
+    vi.unstubAllGlobals();
+    await player.seek(0);
+    expect(player.playsFromStart()).toBe(true);
+    await player.play();
+    await on(length + 2000);
+    expect(said).toEqual(['s2 [3]', 's3 [3]', 'ended']);
   });
 
   it('knows it before the film has finished moving there', async () => {

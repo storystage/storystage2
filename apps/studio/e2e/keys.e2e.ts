@@ -636,3 +636,163 @@ test('a keyboard alone can steer where the scene’s own events have its keys (s
   await page.keyboard.up('Enter');
   await expect.poll(told).toEqual(['steer 0 0']);
 });
+
+/** Each move the film's code has asked the stage for since the last look, in metres. */
+async function watchMoves(page: Page) {
+  await page.addInitScript(() => {
+    const moves: number[] = [];
+    Object.assign(window, { moves });
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args);
+        this.addEventListener('message', ({ data }) => {
+          for (const c of data?.type === 'commands' ? data.commands : [])
+            if (c.kind === 'translate') moves.push(Math.hypot(c.by.x, c.by.y, c.by.z));
+        });
+      }
+    };
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { moves: number[] }).moves.splice(0)) as Promise<
+      number[]
+    >;
+}
+
+test('a held arrow moves things steadily until it’s let go, and a tap is one step (spec 22, 5.2)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const moved = await watchMoves(page);
+  const arrows = film((say) => {
+    const { target } = say('') as Extract<Statement, { kind: 'call' }>;
+    const args = { object: target! };
+    const event = 'moveWithArrowKeys';
+    return [{ id: id(), kind: 'listener', event, args, details: {}, params: [], body: [] }];
+  });
+  await openFilm(page, arrows, 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await expect(button('Play')).toBeEnabled({ timeout: 60_000 });
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await page.locator('.sr-canvas canvas').focus();
+  await moved();
+
+  const ways = {
+    keyboard: [() => page.keyboard.down('ArrowUp'), () => page.keyboard.up('ArrowUp')],
+    'on the screen': [
+      async () => {
+        await button('Up arrow').hover();
+        await page.mouse.down();
+      },
+      () => page.mouse.up(),
+    ],
+  } as const;
+  for (const [way, [down, up]] of Object.entries(ways)) {
+    await down();
+    await up();
+    await expect.poll(moved, way).toEqual([0.25]);
+    await down();
+    await page.waitForTimeout(1_500);
+    await up();
+    // What was on its way as it was let go.
+    await page.waitForTimeout(300);
+    const [step, ...on] = await moved();
+    expect(step, way).toBe(0.25);
+    expect(new Set(on), way).toEqual(new Set([0.125]));
+    const metres = on.length * 0.125;
+    // 2.5 metres a second for 1.25 seconds, and longer where the computer is busy: never 19 in 3.
+    expect(metres, way).toBeGreaterThan(2);
+    expect(metres, way).toBeLessThan(6);
+    await page.waitForTimeout(500);
+    expect(await moved(), way).toEqual([]);
+  }
+
+  // Held as the focus moves to a button, it goes on, and is still let go (S3's #1714).
+  await page.locator('.sr-canvas canvas').focus();
+  await page.keyboard.down('ArrowUp');
+  await button('Pause').focus();
+  await page.waitForTimeout(700);
+  expect((await moved()).length).toBeGreaterThan(3);
+  await page.keyboard.up('ArrowUp');
+  await page.waitForTimeout(300);
+  await moved();
+  await page.waitForTimeout(500);
+  expect(await moved()).toEqual([]);
+
+  // Paused with a key still down, and let go before it plays on.
+  await page.locator('.sr-canvas canvas').focus();
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(500);
+  await button('Pause').click();
+  await page.keyboard.up('ArrowUp');
+  await button('Play').click();
+  await page.waitForTimeout(300);
+  await moved();
+  await page.waitForTimeout(500);
+  expect(await moved()).toEqual([]);
+});
+
+for (const editor of ['Blocks', 'Tiles'] as const)
+  test(`a joystick game made from the menus in ${editor} steers in both players (27.4)`, async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const told = await watchControls(page);
+    // Its first scene does nothing yet.
+    await openFilm(
+      page,
+      film(() => []),
+      editor,
+    );
+    const add = async (event: string, open: string, choose: string) => {
+      await page.getByRole('button', { name: 'New in scene 1' }).click();
+      await page.getByRole('menuitem', { name: event, exact: true }).click();
+      await page.locator('.pr-code').getByRole('button', { name: open }).click();
+      await page.getByRole('menuitem', { name: choose, exact: true }).click();
+      await expect(
+        page.getByRole('tab', { name: event.replace('???', choose), exact: true }),
+      ).toBeVisible();
+    };
+    await add('steer ??? with the joystick', 'what moves', 'penguin');
+    await add('when ??? is pressed', 'which button', 'button 1');
+
+    /** Pushes the joystick forwards for a moment, then presses the button. */
+    const steer = async () => {
+      const picture = page.locator('canvas').filter({ visible: true }).first();
+      const stick = page.locator('.ss-joystick').filter({ visible: true });
+      const button = page.getByRole('button', { name: 'Button 1', exact: true });
+      // It takes no push until the film plays.
+      await expect(button).toBeEnabled({ timeout: 30_000 });
+      const before = await picture.screenshot();
+      const { x, y, width, height } = (await stick.boundingBox())!;
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2, y - height);
+      await expect.poll(async () => (await told()).at(-1)).toBe('steer 0 1');
+      await page.waitForTimeout(1_000);
+      await page.mouse.up();
+      await expect.poll(told).toEqual(['steer 0 0']);
+      expect((await picture.screenshot()).equals(before), 'the penguin has moved').toBe(false);
+      await button.click();
+      await expect.poll(told).toEqual(['button 1', 'buttonRelease 1']);
+    };
+
+    const rehearse = page.getByRole('button', { name: 'Rehearse', exact: true });
+    await expect(rehearse).toBeEnabled({ timeout: 60_000 });
+    await rehearse.click();
+    await page.getByRole('button', { name: 'Show buttons' }).click();
+    await steer();
+
+    await page.getByRole('tab', { name: 'Screening room' }).click();
+    const room = page.getByRole('region', { name: 'Rough cut' });
+    const play = room.getByRole('button', { name: 'Play', exact: true });
+    await expect(play).toBeEnabled({ timeout: 60_000 });
+    await play.click();
+    const show = room.getByRole('button', { name: 'Show buttons' });
+    if ((await show.count()) > 0) await show.click();
+    await steer();
+  });

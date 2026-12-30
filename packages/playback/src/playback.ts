@@ -143,6 +143,8 @@ export type PlaybackEvent =
       readonly error: RuntimeError;
       /** What happened and what to do next, for the learner (6.3). */
       readonly words: string;
+      /** What was thrown, for a fault of StoryStage's own (`internal`). */
+      readonly cause?: unknown;
     }
   /**
    * What the scene couldn't find (`stage.missing()`, spec 03 section 1.3): models shown as
@@ -261,6 +263,9 @@ interface Waiting {
   readonly done: () => void;
 }
 
+/** The stage's own error once its graphics have gone: the page has its own words, and a way back (#1669). */
+const graphicsLost = (e: unknown) => e instanceof Error && e.name === 'GraphicsLost';
+
 export class Playback {
   private readonly options: PlaybackOptions;
   private readonly player: ProductionPlayer;
@@ -327,7 +332,7 @@ export class Playback {
     });
     this.filmAtStart = filmValues(options.production.program, options.variables);
     this.stopListening.push(
-      options.port.listen((message) => this.handle(message)),
+      options.port.listen((message) => this.hear(message)),
       options.stage.onEvent((event) => this.event(event)),
     );
   }
@@ -344,6 +349,8 @@ export class Playback {
   set paused(paused: boolean) {
     this.isPaused = paused;
     this.allowMoves();
+    // Nothing the viewer holds goes on by itself afterwards (`EventRouter.rest`).
+    if (paused && !this.over) this.options.port.post({ type: 'pause' });
   }
 
   /** Whether the viewer can move things now. The stage keeps the last answer, a load included. */
@@ -448,7 +455,7 @@ export class Playback {
   /** Loads the first scene, at film time 0. */
   async start(): Promise<void> {
     if (this.asks) this.options.port.post({ type: 'viewer', there: true });
-    await this.perform(this.player.start());
+    await this.orBroke(this.perform(this.player.start()));
   }
 
   /**
@@ -458,6 +465,10 @@ export class Playback {
    * At a question, the picture stops there however late `t` is (`heldAt`).
    */
   async frame(t: Micros): Promise<void> {
+    await this.orBroke(this.moveTo(t));
+  }
+
+  private async moveTo(t: Micros): Promise<void> {
     this.film = t;
     for (let loads = 0; loads < 8 && !this.over && this.scene !== null; loads++) {
       let sceneTime = Math.max(0, t - this.sceneStart);
@@ -681,6 +692,50 @@ export class Playback {
     waiting?.done();
   }
 
+  /**
+   * Handles `message`. What it throws would reach nobody who waits for this, as a port only delivers,
+   * so a fault in the stage that isn't a `StageError` ends play here, or the Screening room would get
+   * the film ready for ever (S4, 30 Dec).
+   */
+  private hear(message: FromRuntime): void {
+    try {
+      this.handle(message);
+    } catch (e) {
+      const at =
+        message.type === 'commands' ? message.commands[0]?.start : 'at' in message && message.at;
+      this.broke(e, typeof at === 'number' ? at : this.reached());
+    }
+  }
+
+  /**
+   * What the page asks for. A fault in it ends play as well, so whoever waits goes on: a film opens
+   * and plays up to there, and an export says why it can't be made.
+   */
+  private async orBroke(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (e) {
+      if (graphicsLost(e)) throw e;
+      this.broke(e, this.reached());
+    }
+  }
+
+  /** How far into its scene play is. */
+  private reached(): Micros {
+    return Math.max(0, this.film - this.sceneStart);
+  }
+
+  /**
+   * Ends play for a fault of StoryStage's own, `at` in the scene, and gives it to the page's problem
+   * log. Once play is over it's nobody's: a load is refused when the learner leaves meanwhile (S1).
+   */
+  private broke(e: unknown, at: Micros): void {
+    if (this.over) return;
+    const error = { code: 'internal', node: null, at, detail: String(e) } as const;
+    this.fail({ type: 'error', error }, e);
+    if (typeof reportError === 'function') reportError(e);
+  }
+
   private handle(message: FromRuntime): void {
     if (this.awaitingLoaded) {
       if (message.type === 'loaded') {
@@ -837,7 +892,7 @@ export class Playback {
     this.options.port.post(reply);
   }
 
-  private fail(message: FromRuntime & { type: 'error' }): void {
+  private fail(message: FromRuntime & { type: 'error' }, cause?: unknown): void {
     const scene = this.scene;
     const { error } = message;
     const why = this.stoppedBy?.node === error.node ? this.stoppedBy : null;
@@ -850,6 +905,7 @@ export class Playback {
         words: isNewer(this.options.production)
           ? errorWords(error, true)
           : (why?.words ?? errorWords(error)),
+        ...(cause === undefined ? {} : { cause }),
       });
     this.running = false;
     // The player stops and ends; its `stop` goes to a worker that has already stopped.
@@ -911,11 +967,12 @@ export class Playback {
     try {
       await stage.load(action.setup, fade === null ? undefined : { crossfade: fade });
     } catch (e) {
-      if (!(e instanceof StageError)) throw e;
+      if (graphicsLost(e)) throw e;
       // A model or backdrop the stage can't find: play stops here, in plain words (6.3).
       this.scene = action.scene;
       this.sceneStart = this.film;
       this.awaitingLoaded = false;
+      if (!(e instanceof StageError)) throw e;
       this.fail({
         type: 'error',
         error: { code: 'stage', node: null, at: 0, stageCode: e.code, detail: e.message },

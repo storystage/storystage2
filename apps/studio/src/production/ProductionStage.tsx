@@ -133,6 +133,8 @@ export interface ProductionStageProps {
   onAnnounce?: (text: string) => void;
   /** False while Learn or Settings covers the tab: Rehearse pauses. Default true. */
   active?: boolean;
+  /** Saves the film now, and says whether it's saved (`SceneView`). */
+  saveFilm?: () => Promise<boolean>;
   /** For tests: how the scene view's stage and runtime worker are made. */
   makeStage?: StageMaker;
   startWorker?: () => RuntimeWorker;
@@ -427,6 +429,7 @@ export function ProductionStage({
   models,
   onAnnounce = () => {},
   active = true,
+  saveFilm,
   makeStage,
   startWorker,
   frame = null,
@@ -842,6 +845,7 @@ export function ProductionStage({
                   onAnnounce={onAnnounce}
                   {...(onReveal ? { onGoToBlock: onReveal } : {})}
                   active={active}
+                  saveFilm={saveFilm}
                   {...(makeStage ? { makeStage } : {})}
                   {...(startWorker ? { startWorker } : {})}
                   speaker={voices ?? undefined}

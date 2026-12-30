@@ -615,12 +615,9 @@ export const ENTRIES: readonly ApiEntry[] = [
 
 /**
  * What each `needs:` asks of the stage contract. A block or an event whose work isn't done says what
- * it waits for here, and nothing offers it until then (`isBuilt`, `OFFERED_EVENTS`).
+ * it waits for here, and nothing offers it until then (`isBuilt`, `OFFERED_EVENTS`). None waits today.
  */
-export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  joystick:
-    'The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2)',
-};
+export const STAGE_NEEDS: Readonly<Record<string, string>> = {};
 
 /** Changes to commands the contract already has, still to make. */
 export const STAGE_CHANGES: readonly string[] = [];
