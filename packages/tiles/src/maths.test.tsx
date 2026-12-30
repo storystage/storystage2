@@ -98,6 +98,8 @@ describe('chance in a value’s menu (spec 22, section 7.3)', () => {
 
     const add = () => screen.getByRole('button', { description: 'add another to list' });
     await user.click(add());
+    // It says which one it will be, as Blocks does. A list counts from 0.
+    await screen.findByRole('menu', { name: 'item 2' });
     await user.click(await choice('10'));
     expect(host.changes).toHaveLength(2);
     expect(body(host).at(-1)).toMatchObject({
