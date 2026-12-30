@@ -11,9 +11,11 @@ The update code never runs in a test build, which has no update key, and no unit
 - **GitHub** is `pretendGitHub.ts`, on that computer alone. The app's update address is fixed, so the hosts file sends `github.com` there, with a certificate only that computer trusts. It sends each request on to a second name, as GitHub does.
 - **Nothing is published.** The installers open a debugging port, so each job builds its own and never uploads them. The report holds pictures, `updates.json` and the list of requests.
 - `theApp.ts` drives the installed app, through its DevTools port and Windows itself, and `steps.ts` holds what the tests share. The tests are in four files, run side by side: `stays.update.ts` (cancelled, lost and refused), `now.update.ts` (Close and update now), `closing.update.ts` (as the window closes, a school's version, and the .msi) and `removed.update.ts` (the app removed, with the films kept or deleted). Each test starts with one film and nothing known of an update. One in `now.update.ts` adds two films made in 0.1.1 (`../made-in-0.1.1/`): one with a model and a sound of the person's own, and one with a scene set up from its storyboard. It opens, changes and saves them after the update.
+- **Small updates** (spec 05, 4.10) are tried as far as the app goes: it chooses one, downloads it and checks it, and opens again if one stops. A small file signed with the thrown-away key stands in for the installer, which doesn't exist yet, and is never run.
 
 ## What it doesn't show
 
+- **A small update installing**, until there's an installer for it.
 - **An ordinary user.** GitHub's computers run everything as an administrator, so this can't say how an update goes for someone who isn't one.
 - **Windows shutting down or restarting** with an update waiting or an installer running.
 - **Antivirus programs and SmartScreen**, and what they say of a new installer.

@@ -1,9 +1,18 @@
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { asLeft, changeOlderFilm, OLDER_FILMS, readFiles } from '../olderFilm.ts';
-import { release, type Manifest } from './pretendGitHub.ts';
+import { manifestOf, release, type Manifest } from './pretendGitHub.ts';
 import {
   DOWNLOADED,
   download,
@@ -11,16 +20,19 @@ import {
   github,
   lastWords,
   NEW,
+  NOT_UPDATED,
   openedAgain,
   press,
   READY,
   says,
   prepare,
+  UNSAFE,
   write,
 } from './steps.ts';
 import {
   begin,
   close,
+  DATA,
   DEVICE,
   ended,
   installed,
@@ -140,6 +152,159 @@ test('Opened again as soon as it closes to update, that copy stands aside', asyn
   // It ended itself, before the installer would have ended it.
   expect(how).toBe(0);
   await filmIsWhole(await openedAgain('0.0.2'));
+});
+
+/** The kept number of the files these builds were made with (spec 05 section 4.10). */
+const KEPT_FILES = resolve(
+  import.meta.dirname,
+  '../../../desktop/src-tauri/resources/kept/kept-files.txt',
+);
+const SMALL = 'small-stand-in.exe';
+
+/** Offers 0.0.2 with a small installer too, for the kept files numbered `kept`. */
+function offerSmall(kept: string, change: { signature?: string } = {}) {
+  const manifest = manifestOf('0.0.2');
+  const full = manifest.platforms['windows-x86_64-nsis']!;
+  const file = join(release('0.0.2'), SMALL);
+  full.small = {
+    url: `${full.url.slice(0, full.url.lastIndexOf('/'))}/${SMALL}`,
+    signature: readFileSync(`${file}.sig`, 'utf8').trim(),
+    bytes: statSync(file).size,
+    kept,
+    ...change,
+  };
+  github.list('channel-stable', manifest);
+  const megabytes = (bytes: number) => Math.round(bytes / 1e6);
+  return { full, sizes: { small: megabytes(full.small.bytes), full: megabytes(full.bytes) } };
+}
+
+/** The installers downloaded, by name. */
+const fetched = () =>
+  github.files().flatMap((name) => (name.endsWith('.exe') ? [name.split('/').at(-1)!] : []));
+const FULL = expect.stringMatching(/-setup\.exe$/) as unknown;
+
+test('With the same kept files, the small update is the one that comes', async () => {
+  await begin('0.0.1');
+  const { sizes } = offerSmall(readFileSync(KEPT_FILES, 'utf8'));
+  const app = await start();
+  await expect(says(app.page, `It’s a ${sizes.small} MB download.`)).toBeVisible({
+    timeout: 60_000,
+  });
+  await download(app.page);
+  expect(fetched()).toEqual([SMALL]);
+});
+
+test('With other kept files, the full update is the one that comes', async () => {
+  await begin('0.0.1');
+  const { sizes } = offerSmall('0'.repeat(64));
+  const app = await start();
+  await expect(says(app.page, `It’s a ${sizes.full} MB download.`)).toBeVisible({
+    timeout: 60_000,
+  });
+  await download(app.page);
+  expect(fetched()).toEqual([FULL]);
+});
+
+test('A small update that fails its check gives way to the full one', async () => {
+  await begin('0.0.1');
+  // Ours, and for the right version, but another file's.
+  const { signature } = manifestOf('0.0.2').platforms['windows-x86_64-nsis']!;
+  const { sizes } = offerSmall(readFileSync(KEPT_FILES, 'utf8'), { signature });
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await press(app.page, 'Download');
+  await expect(says(app.page, UNSAFE)).toBeVisible(DOWNLOADED);
+  await expect(says(app.page, `so it’s bigger. It’s a ${sizes.full} MB download.`)).toBeVisible();
+  expect(fetched()).toEqual([SMALL]);
+  await press(app.page, 'Try again');
+  await expect(says(app.page, READY)).toBeVisible(DOWNLOADED);
+  expect(fetched()).toEqual([SMALL, FULL]);
+});
+
+/** What a small installer that stops opens the app with (spec 05 section 4.10). */
+const STOPPED = ['--update-stopped'];
+const UPDATES = join(DATA, 'updates.json');
+
+/** As Close and update now leaves things when it starts the installer. */
+function updateUnderWay() {
+  const trying = { version: '0.0.2', tries: 1, told: false, small: true };
+  const was = JSON.parse(readFileSync(UPDATES, 'utf8')) as object;
+  writeFileSync(UPDATES, JSON.stringify({ ...was, trying }));
+}
+
+/** In the installer's place, where Tauri's updater puts it: another program, for some seconds. */
+function installerFor(seconds: number) {
+  const folder = join(tmpdir(), 'StoryStage 2-0.0.2-updater-aB3xYz');
+  mkdirSync(folder, { recursive: true });
+  const program = join(folder, 'StoryStage 2-0.0.2-installer.exe');
+  cpSync(process.execPath, program);
+  utimesSync(program, new Date(), new Date());
+  const script = `setTimeout(() => {}, ${seconds * 1000})`;
+  const installer = spawn(program, ['-e', script], { stdio: 'ignore' });
+  let running = true;
+  const ended = new Promise<void>((done) =>
+    installer.once('exit', () => {
+      running = false;
+      done();
+    }),
+  );
+  return { running: () => running, ended };
+}
+
+/** How a copy that's opened, and closes itself, ended. */
+const closesItself = (words?: string[]) =>
+  new Promise((done) => launch(undefined, words).once('exit', done));
+
+test('An installer that stops opens the old version again, which stays open', async () => {
+  await begin('0.0.1');
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await close(app);
+  updateUnderWay();
+
+  // One that hasn't ended ten seconds later is no installer that stopped: the app stands aside.
+  const long = installerFor(20);
+  const since = Date.now();
+  expect(await closesItself(STOPPED)).toBe(0);
+  expect(Date.now() - since).toBeGreaterThan(9_000);
+  expect(long.running()).toBe(true);
+  await long.ended;
+
+  // Opened by a person as it runs, the app stands aside at once. Opened by the installer, it waits
+  // for it to end, then says what happened.
+  const short = installerFor(8);
+  expect(await closesItself()).toBe(0);
+  expect(short.running()).toBe(true);
+  launch(undefined, STOPPED);
+  const page = await thePage();
+  expect(short.running()).toBe(false);
+  await expect(says(page, NOT_UPDATED)).toBeVisible({ timeout: 60_000 });
+  await expect(says(page, /so it’s bigger\. It’s a \d+ MB download\./)).toBeVisible();
+  expect(github.files().filter((name) => name.endsWith('.exe'))).toEqual([]);
+  expect(installed()?.version).toBe('0.0.1');
+  await filmIsWhole(page);
+});
+
+test('With no installer running, the word it opens the app with changes nothing', async () => {
+  await begin('0.0.1');
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await close(app);
+  // No update was under way, so there's nothing to say, and nothing to write down.
+  const before = readFileSync(UPDATES, 'utf8');
+  let pid = launch(undefined, STOPPED).pid!;
+  let page = await thePage();
+  await expect(says(page, NEW)).toBeVisible({ timeout: 60_000 });
+  await expect(says(page, NOT_UPDATED)).toHaveCount(0);
+  await close({ page, pid });
+  expect(readFileSync(UPDATES, 'utf8')).toBe(before);
+
+  // One was, and the installer has gone already: it opens without waiting for it.
+  updateUnderWay();
+  pid = launch(undefined, STOPPED).pid!;
+  page = await thePage();
+  await expect(says(page, NOT_UPDATED)).toBeVisible({ timeout: 60_000 });
+  await close({ page, pid });
 });
 
 test('With a second copy open, neither is closed for the update until the other one is', async () => {

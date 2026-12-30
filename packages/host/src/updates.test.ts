@@ -9,6 +9,7 @@ const OFFER = {
   bytes: 615_000_000,
   notes: 'More animals.',
   reason: '',
+  afterSmall: false,
 } as const;
 
 class FakeChannel {

@@ -13,9 +13,15 @@ export type Version = '0.0.1' | '0.0.2';
 /** A release's folder, laid out as release.yml publishes it. */
 export const release = (version: Version) => join(MADE, 'releases', `v${version}`);
 
+interface Installer {
+  signature: string;
+  url: string;
+  bytes: number;
+}
+
 export interface Manifest {
   version: string;
-  platforms: Record<string, { signature: string; url: string; bytes: number }>;
+  platforms: Record<string, Installer & { small?: Installer & { kept: string } }>;
   [field: string]: unknown;
 }
 
