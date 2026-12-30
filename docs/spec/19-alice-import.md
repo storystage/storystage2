@@ -109,6 +109,10 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 **Blocks aimed at a joint** differ from Alice in three ways (spec 02, section 2b, rule 11). With `place`, Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; StoryStage counts only the head's turn, from the way its object faces, and goes by the way the object faces for the rest. Alice lines the thing up with the joint itself; StoryStage lines it up with the middle of the joint's skin. With `orientTo` and `moveAndOrientTo`, Alice lines the thing up with the joint's own axes, which are tilted at most joints; StoryStage goes by how far the joint has turned from rest. The report has a line for each of the three aimed at a joint, saying to play the scene and check. None of the 54 worlds tried has one.
 
+**Riding on a joint** isn't something the stage does: a thing rides on the whole of another. So `setVehicle` with a joint, as in a first-person view from a character's head, rides on the whole object and is reported (30 December 2026). Before, it stopped the film, and the report didn't say so.
+
+**A stand-in has only the joints its class has,** and a prop has none, so a block for any other part leaves a note too, as does a list with one in it.
+
 ### 5.3 Values
 
 1. **Alice's enum values** become the Story API value of the same meaning, by the table in `src/values.ts` (`MoveDirection.FORWARD` is `forward`, `TurnDirection.LEFT` is `left`). Alice's names never reach the program. Directions keep their meaning, not their axis: Alice's forward is StoryStage's forward.
@@ -137,7 +141,7 @@ Everything above can still miss something, and one statement mustn't lose the le
 
 1. **A statement that names something that isn't there,** or that the Story API says doesn't fit, becomes a note and is reported. Before this, the first kind had the whole world refused as damaged, and the second stopped Blocks from opening.
 2. **A variable that can't come across takes every statement that uses it with it,** each with its own note. The check runs again until nothing is left.
-3. **A value that couldn't come across is empty,** as a new block's is, for the learner to choose. It was left out at first, and then every edit to the film was refused, as the edit session (spec 01, section 4.5) makes an edit only if the whole program has no problems. So the finished program always passes `checkProgram`. An event, a class's variable and an input's default aren't statements, so they can't become notes: a value of theirs that doesn't fit is emptied too, or left out where the event can do without it (a detail, such as which keys), and reported.
+3. **A value that couldn't come across is empty,** as a new block's is, for the learner to choose. It was left out at first, and then every edit to the film was refused, as the edit session (spec 01, section 4.5) makes an edit only if the whole program has no problems. So the finished program always passes `checkProgram`. A block of the Story API's with a value missing is switched off, as the film would stop there; the report says so (30 December 2026). A question with one missing goes, and what asked it is treated in the same way. An event, a class's variable and an input's default aren't statements, so they can't become notes: a value of theirs that doesn't fit is emptied too, or left out where the event can do without it (a detail, such as which keys), and reported.
 4. **An `if` whose test can't be read** becomes a note, and is reported. So does a loop whose number, test or list can't be.
 5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
 6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
