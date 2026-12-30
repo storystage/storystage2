@@ -78,6 +78,8 @@ export type MeasuredEnd =
       readonly scene: SceneId;
       readonly error: RuntimeError;
       readonly words: string;
+      /** What was thrown, for a fault of StoryStage's own (`internal`). */
+      readonly cause?: unknown;
     }
   /** The player gave up, for example after too many scene starts. */
   | { readonly kind: 'fault'; readonly message: string }
@@ -195,7 +197,13 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
         for (const b of e.blocks) blocks.push({ scene: e.scene, node: b.node, at: b.at });
         break;
       case 'error':
-        end = { kind: 'error', scene: e.scene, error: e.error, words: e.words };
+        end = {
+          kind: 'error',
+          scene: e.scene,
+          error: e.error,
+          words: e.words,
+          ...(e.cause === undefined ? {} : { cause: e.cause }),
+        };
         break;
       case 'fault':
         end = { kind: 'fault', message: e.message };

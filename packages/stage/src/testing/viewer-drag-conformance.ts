@@ -552,6 +552,12 @@ export function describeViewerDragContract(
       frame();
       viewer.pointerMove(c.x, c.y, { finger: true });
       frame();
+      // Nor for a tap, however long it's held.
+      const now = middle(cat);
+      viewer.pointerDown(now.x, now.y, { finger: true });
+      frame();
+      viewer.pointerUp();
+      frame();
       expect(over).toEqual([cat, dog, null, cat, null]);
       viewer.pointerMove(middle(dog).x, middle(dog).y);
       frame();

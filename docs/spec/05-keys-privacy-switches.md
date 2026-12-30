@@ -194,6 +194,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `study.enabled` | `true`, `false` | `false` | `false` | Yes, for `true` |
 | `backstage.import` | `off`, `teacher`, `learners` | `teacher` | `off` | Yes, for `learners` |
 | `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
+| `pictures.add` | `true`, `false`: whether anybody can add or change a picture on a billboard. With `false`, an Alice world comes in without its pictures, and those already in a film stay and can be removed | `true` | `false` | Yes, for `true` |
 | `progress.save` | `true`, `false`: whether the app remembers where somebody has got to in a film they play (6.8). `false` from the school also deletes what's saved (decision 0099) | `true` | `false`, and nothing is deleted | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
@@ -229,11 +230,11 @@ The file is plain text so a school can deploy it with its usual tools:
 - a file that is too large, or can't be decoded;
 - a file that exists but can't be read. Only "no such file" counts as no policy.
 
-**An unknown key starting with `progress.`, in any case, turns `progress.save` off,** in case that's what was meant. The rest of the policy still applies, the diagnostic gives the line, and nothing is deleted on a guess (6.8).
+**An unknown key starting with `progress.`, in any case, turns `progress.save` off,** in case that's what was meant. The rest of the policy still applies, the diagnostic gives the line, and nothing is deleted on a guess (6.8). **One starting with `pictures.` turns `pictures.add` off** in the same way, so a typing slip doesn’t let in the photos a school meant to keep out.
 
 Other unknown keys are ignored, as in StoryStage 1, so that a policy written for a newer version works on an older one. The diagnostic gives their line numbers.
 
-Unreadable means every key takes the "When unreadable" column in 3.3: the Prompter is off, nothing is imported, nothing goes out, and updates stop, because a pin the app couldn't read must not be overridden by an update. The app itself keeps working, and learners keep their work.
+Unreadable means every key takes the "When unreadable" column in 3.3: the Prompter is off, nothing is imported, no picture is added, nothing goes out, and updates stop, because a pin the app couldn't read must not be overridden by an update. The app itself keeps working, and learners keep their work.
 
 The native layer keeps a one-line diagnostic with the line number and the reason, never the line's contents, for the IT manager.
 
@@ -244,7 +245,7 @@ Managed configuration on iPad and Android goes through the same checks. Its valu
 TR1 found that a standard Windows user can create the file if it doesn't exist yet: `C:\ProgramData` lets anyone create a folder there. A file a learner creates can't be allowed to widen anything, so:
 
 - On Windows, a policy file is **trusted** only if the owner of the file and of its folder is the Administrators group or SYSTEM. That is what an elevated prompt, Group Policy and Intune give. A file copied by someone signed in as themselves is not trusted until the `StoryStage` folder is deleted and an administrator makes it again, and the diagnostic says so. It used to say `takeown /a`, which changes the owner but not the permissions: whoever made the folder could still change the file, which would then be trusted (S8, 29 Dec 2026). **For later (S1):** the app could also refuse to trust a file or folder that ordinary users can change, whoever owns it. That covers a device where somebody has already run `takeown /a`.
-- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Three keys are on with no policy, `speech.dictation`, `backstage.search` (decision 0058) and `progress.save` (decision 0099): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands. Its `progress.save=false` stops saving and deletes nothing, so nobody can wipe a class's places by making a file.
+- If it isn't trusted, the keys marked "Widens?" in 3.3 go back to their "With no policy" values, and the rest still apply. So a file a learner makes can restrict that device, as in StoryStage 1, and can't switch on study logs, imports by learners or a different update channel. Four keys are on with no policy, `speech.dictation`, `backstage.search` (decision 0058), `pictures.add` and `progress.save` (decision 0099): such a file can switch them off, but its `true` is ignored, so it can't take them out of the teacher's hands. Its `progress.save=false` stops saving and deletes nothing, so nobody can wipe a class's places by making a file.
 - On macOS, `/Library/Application Support` is writable only by administrators, so the file is trusted. Managed configuration is always trusted.
 - A broken file that isn't trusted is still unreadable (3.5). A learner can turn the Prompter off on a device by making a bad file, which they could do anyway by not using it.
 
@@ -273,6 +274,7 @@ The policy in force reaches the studio through the host interface as one object,
   "study": { "enabled": false },
   "speech": { "dictation": true },
   "backstage": { "import": "teacher", "search": true },
+  "pictures": { "add": true },
   "progress": { "save": true, "clear": false },
   "update": { "channel": "stable", "pin": null, "automatic": null }
 }
@@ -288,7 +290,7 @@ The policy in force reaches the studio through the host interface as one object,
 
 The studio reads what it needs from `PolicyInForce` as it is (`settingsFrom.ts`).
 
-**A card in Settings** shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
+**A card in Settings,** first in Class set-up, shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
 
 | `source` | `trusted` | What the card says (D's words) |
 |---|---|---|
@@ -304,11 +306,11 @@ After all three: "Your films are fine. A teacher or the IT team can put this rig
 
 **Everywhere else, a line names the school only when `trusted` is `true`.** Otherwise it points to Settings, as a teacher meets "The Prompter is switched off" long before they open Settings (D's words):
 
-- "The Prompter is off on this device. Settings says why."
-- "You can’t import models on this device. Settings says why. Models already in the class stay."
-- "Updates are off on this device. Settings says why."
-- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more."
-- The code editor's menu, when it's locked by a file that isn't the school's: "Set to Blocks on this device. Settings says why." (S5's words, and D agreed; or Tiles, or Text.)
+- "The Prompter is off on this device. Settings says why, under Class set-up."
+- "You can’t import models on this device. Settings says why, under Class set-up. Models already in the class stay."
+- "Updates are off on this device. Settings says why, under Class set-up."
+- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more, under Class set-up."
+- The code editor's menu, when it's locked by a file that isn't the school's: "Set to Blocks on this device. Settings says why, under Class set-up." (S5's words, and D agreed; or Tiles, or Text.)
 
 **The report in Report a problem** calls the list "Settings in use", not "The school set", for a file that isn't the school's.
 
@@ -444,9 +446,9 @@ Desktop only, and only where nobody else looks after updates (4.1). The studio g
 
 | Where | What it shows |
 |---|---|
-| Settings, About | The version, **Check for updates**, when it last looked, and **Update automatically** |
+| Settings, Checks & updates | The version, **Check for updates**, when it last looked, and **Update automatically** |
 | A small notice on My films, never while someone is working on a film | The new version, its size and what's new, with **Download** and **Not now**; then progress and **Cancel**; then **Close and update now** and **Update when I close** |
-| A device with a class list | No notice where pupils see it: My films there is always a pupil's. Only in Settings, by Class set-up, and a withdrawn version's notice too |
+| A device with a class list | No notice where pupils see it: My films there is always a pupil's. Only in Settings, under Checks & updates, and a withdrawn version's notice too |
 | A withdrawn version | A stronger notice that says why (4.3) |
 | Managed by the school, or installed with the .msi | The version, who looks after updates, and no buttons |
 
@@ -517,7 +519,7 @@ The size people see is the one they will download, so it differs between compute
 >
 > To install StoryStage, go to storystage.org/download
 >
-> If you already have StoryStage, open it and choose Check for updates in Settings.
+> If you already have StoryStage, open it, go to Settings and choose Check for updates. In newer versions, it’s under Checks & updates.
 
 **If the small installer stops, or doesn't finish,** the app has already closed itself. So that StoryStage doesn't vanish in the middle of a lesson:
 

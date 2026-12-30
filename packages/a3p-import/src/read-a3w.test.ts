@@ -50,6 +50,11 @@ describe('readA3w', () => {
     expect(isA3wFile(new TextEncoder().encode('not a zip'))).toBe(false);
   });
 
+  it('reads Alice 3.7’s, which don’t say what kind of file they are', () => {
+    const r = readA3w(playerArchive({ version: '3.7.0.0+build.876', fileType: null }));
+    expect(r.ok).toBe(true);
+  });
+
   it('refuses what isn’t one, in plain words that don’t quote it', () => {
     const problem = (bytes: Uint8Array) => {
       const r = readA3w(bytes);
@@ -58,6 +63,7 @@ describe('readA3w', () => {
     expect(problem(new TextEncoder().encode('not a zip'))?.code).toBe('notAnArchive');
     expect(problem(smallAliceWorld())?.code).toBe('notAlice');
     expect(codeOf({ version: '2.4.3' })).toBe('unknownVersion');
+    expect(codeOf({ fileType: 'a3t' })).toBe('notAlice');
     const damaged = problem(playerArchive({ classes: { Cat: 'class Cat extends SECRET {' } }));
     expect(damaged?.code).toBe('badXml');
     expect(damaged?.message).not.toContain('SECRET');

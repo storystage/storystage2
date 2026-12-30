@@ -110,7 +110,7 @@ export const EVENTS: readonly EventDef[] = [
     args: [arg('object', 'MovableTurnable')],
     gives: [],
     details: ['speed'],
-    from: 'needs:joystick',
+    from: 'steer',
     alone: true,
     alice: [],
     unreal: 'Input actions with Add Movement Input',
@@ -122,7 +122,7 @@ export const EVENTS: readonly EventDef[] = [
     details: ['buttonWords', 'heldKeyPolicy', ...POLICY],
     // Holding Jump jumps once, unless the maker says otherwise.
     defaults: { heldKeyPolicy: 'fireOnceOnPress' },
-    from: 'needs:joystick',
+    from: 'button',
     alice: [],
     unreal: 'Input actions',
   },

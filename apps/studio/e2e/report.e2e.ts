@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { openSettings } from './openSettings.ts';
 
 /** The version that's built, as the page says it. */
 const { version: VERSION } = JSON.parse(
@@ -27,7 +28,7 @@ test('Settings › Report a problem makes the report here, quoting no error, and
     });
     void Promise.reject(new RangeError('Marigold is too big'));
   }, KEY);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   const card = page.getByRole('region', { name: 'Report a problem' });
   await card.getByRole('button', { name: 'Make the report' }).click();
   const report = card.getByLabel('Problem report');

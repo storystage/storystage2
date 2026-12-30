@@ -69,6 +69,8 @@ export interface RadioCardOption<V extends string> {
   value: V;
   label: string;
   description?: string;
+  /** Beside the words, for a choice that's quicker to see. Never read out. */
+  picture?: ReactNode;
 }
 
 export interface RadioCardsProps<V extends string> {
@@ -95,6 +97,11 @@ export function RadioCards<V extends string>({
       {options.map((o) => (
         <Radio key={o.value} value={o.value} className="ss-radio-card">
           <span className="ss-radio-dot" aria-hidden="true" />
+          {o.picture && (
+            <span className="ss-radio-picture" aria-hidden="true">
+              {o.picture}
+            </span>
+          )}
           <span className="ss-radio-text">
             <span className="ss-radio-label">{o.label}</span>
             {o.description && <span className="ss-radio-description">{o.description}</span>}

@@ -28,6 +28,7 @@ What it adds:
 
 - **Two events for moving things** (workplan 7.19, spec 23; Story API 0.20.0): `letViewerMove`, "let the viewer move …", and `droppedOn`, "when … is dropped on …". Both wait for the viewer, so only an interactive film runs them.
 - **"=, ignoring capitals" and chance in a film's code** (spec 22, sections 7.2 and 7.3): `sameWord`, `randomNumber` and `randomItem`, as `packages/ast/CHANGELOG.md` has them.
+- **A list that a scene remembers** (workplan 27.9, spec 22 section 2.2; S6): a scene variable that holds one. Nothing new is saved, as the format allowed it already. But **an older film with a list in it can play differently:** each variable now has a list of its own, equal lists are equal, and an item that isn't there no longer stops the film. `packages/ast/CHANGELOG.md` has it in full. No migration can keep the old way, and no editor offered to change an item before (S4 agrees).
 - **A score on the screen** (spec 22, section 2.1): a scene or film variable may have `shown`, the words the viewer sees beside its value.
 - **A question with choices** (spec 22, section 7.1; Story API 0.20.0): `getChoiceFromUser`. A linear film, and an export, answer it with no words.
 - **"Made with AI"** (S2; `01-ast.md` section 4.7): a block, a procedure, an event or a scene variable can say that AI made it, and that it's been changed since. The program inside goes to 1.1.0. Nothing sets the mark yet.
@@ -36,6 +37,10 @@ What it adds:
 - **A scene's tracks** (workplan 27.3, spec 24 section 4; S4): `SceneSetup.tracks`, left out when there are none. Each is `{ id, points, looped, rails }`, with `rails`, `{ gauge }` in metres, left out for a hidden line. Each is also a field of the scene's type, of type `Track`. A track with no field, or a field with no track, is refused, and so is a track that can't be drawn (`TRACK_LIMITS`).
 - **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
 - **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
+- **The words a 3D text starts with** (the owner's choice of 30 Dec 2026; S4, for S3 and S6): `SceneObjectSetup.text`, optional, only on an object of class `Text`, at most 1,000 characters (`TEXT_MODEL_LENGTH`), line breaks allowed. Without it, 3D text is a labelled outline until a block sets its words, as before.
+- **Simple shapes and billboards** (the same choice): `StandIn.shape`, optional, one of `box`, `ball`, `cylinder`, `cone`, `disc`, `ring`, `billboard` and `text` (`STAND_IN_SHAPES`). `billboard` goes only with the class `Billboard`, `text` only with `Text`, and the others only with `Prop` (`classOfShape`). So a scene's cast and its frames can hold them, and Set up from storyboard makes each what it is. A stand-in without it is drawn as before, and so is one whose shape a build doesn't know.
+- **A billboard's back colour** (the same choice): `SceneObjectSetup.backPaint`, optional, only on an object of class `Billboard`, a colour as `paint` is. Without it, the back is as the front.
+- **`withObject` and `setObject` take `text`, `size` and `backPaint`** (S4, for S5's Backstage), and `addObject` takes `text`. `STARTING_SIZE` is the size a new shape starts at. No film kind refuses any of these.
 - **How a "play" sound block plays** (workplan 11.13; Story API 0.20.0; S2 and S6): `playAudio` takes the details `volume`, `fadeIn`, `fadeOut`, `playFrom` and `playTo`, each optional. A block without them plays as before.
 
 ## 1.20.0
