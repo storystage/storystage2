@@ -33,7 +33,7 @@ A Mac app is planned. For now, a Mac uses the browser version.
 ## Space on the device
 
 The apps carry everything with them: every model, sound and voice in Backstage, and the speech model for talk to type. So nothing has to download in class.
-- **The app:** on Windows, about 1.2 GB (1.19 GB in version 0.1.2), before any films.
+- **The app:** on Windows, about 1.2 GB, before any films.
 - **Pupils' work:** a film is usually small. Films with imported models or sounds are bigger: an imported sound can be up to 25 MB.
 
 ## What StoryStage connects to
@@ -80,7 +80,8 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
   - **Windows:** a policy file, `%PROGRAMDATA%\StoryStage\policy.properties`. Placing it needs an administrator, whichever installer you use;
   - **iPad:** managed app configuration;
   - **Chromebook and Android:** managed configuration through managed Google Play.
-- **If the lock can't be read,** the Prompter stays off. Every setting is listed in [Getting started](set-up.md#the-school-lock). **[Open: a ready-made example for each platform, with the release (15.3).]**
+- **If the lock can't be read,** the Prompter, talk to type, importing models, the model search and updates are all off. The code editor isn't locked, though, and pupils start in Blocks.
+- **Check the lock once you've put it in place:** Getting started [lists every setting](set-up.md#the-school-lock), and says [how to check it on a Windows computer](set-up.md#check-the-lock-on-a-windows-computer). **[Open: a ready-made example for each platform, with the release (15.3).]**
 - **The Windows installers:** each release has two. They hold the same app, and are in the table below. Microsoft is still checking our company's details, so this version isn't signed. Windows shows a warning when someone opens the installer, and some security settings block unsigned apps. To check that a file is ours, compare its SHA-256 with the one in the table. In PowerShell, `Get-FileHash` followed by the file's name shows it.
   - **The MSI** (`StoryStage-2_<version>_x64_en-US.msi`), for deploying through device management such as Intune. It installs into Program Files for every user of the computer, and needs an administrator.
     - **Install it with your management tool,** or from a Windows account that has never had the setup .exe. If you run the MSI by hand on an account that has StoryStage, or once had it, Windows puts the school's copy in that person's own folder, not in Program Files.
@@ -89,21 +90,21 @@ Nothing in StoryStage runs on a StoryStage server, and nothing pupils make is up
       **Then check where it is.** It should be in `C:\Program Files\StoryStage 2`. If it's still in that person's `AppData\Local` folder, use the tool to remove it, then use the tool to install it once more. That can happen if the list showed two copies and the school's was removed there.
   - **The setup .exe** (`StoryStage-2_<version>_x64-setup.exe`), for a single computer. It installs for one user, into that user's own AppData folder, and doesn't need an administrator.
 
-**Version 0.1.2, for Windows:**
+**Version 0.1.4, for Windows:**
 
 | File | Size | SHA-256 |
 |---|---|---|
-| **[The MSI](https://github.com/storystage/storystage2/releases/download/v0.1.2/StoryStage-2_0.1.2_x64_en-US.msi)**, for device management | 759 MB (759,014,387 bytes) | `d65733e5c9ba96fe4019228149eb154bdbec29a3a01c499314cd9066dd46d5a8` |
-| **[The setup .exe](https://github.com/storystage/storystage2/releases/download/v0.1.2/StoryStage-2_0.1.2_x64-setup.exe)**, for a single computer | 616 MB (616,355,133 bytes) | `e1a79e67eeb27c2b61a5863408eb7a7bd7554cbd01efaed1801bd70d788b5ee1` |
+| **[The MSI](https://github.com/storystage/storystage2/releases/download/v0.1.4/StoryStage-2_0.1.4_x64_en-US.msi)**, for device management | 759 MB (758,993,907 bytes) | `3b0e6195ea33d865bd525ca78e4e6e9a907a7df2ba60ffc96117baea3edc9d2c` |
+| **[The setup .exe](https://github.com/storystage/storystage2/releases/download/v0.1.4/StoryStage-2_0.1.4_x64-setup.exe)**, for a single computer | 616 MB (616,386,529 bytes) | `708edafc1f2b370f25ecf57a170eefa6ded423d74e2e6d7e5071119881ca318c` |
 
-[Known problems in this version](download.md#known-problems), and [what's new](https://github.com/storystage/storystage2/releases/tag/v0.1.2)
+[Known problems in this version](download.md#known-problems), and [what's new](https://github.com/storystage/storystage2/releases/tag/v0.1.4)
 
 ## Updates
 
 - **iPad, Chromebook and Android:** updates come through the App Store and Google Play, as your device management allows.
 - **Windows, installed with the MSI:** the app never looks for updates or updates itself, whatever your school lock says, and never asks for an administrator's password. Push each new version with your device management, as you deployed it.
-- **Version 0.1.2 needs pushing to every computer that has the MSI.** Do a whole class together, while StoryStage is closed. It replaces the older MSI version, and pupils' films and the school lock stay as they are.
-- **Update a class's computers together,** whichever installer you used. Version 0.1.2 saves films in a newer format. In version 0.1.1 those films open only to watch, and one with a marker doesn't open.
+- **Version 0.1.4 needs pushing to every computer that has the MSI.** Do a whole class together, while StoryStage is closed. It replaces the older MSI version, and pupils' films and the school lock stay as they are.
+- **Update a class's computers together,** whichever installer you used. Version 0.1.2 can open and change films from version 0.1.4, but it shows imported models as grey shapes. In version 0.1.1 those films open only to watch, and one with a marker doesn't open.
 - **Windows, installed with the setup .exe:** the app looks for a new version when it opens, usually no more than once a day. It also looks at the first start after its version changes, and each time it opens if its own version has a fault or a downloaded update is waiting to be installed. With no school lock, it only looks, and the person using it chooses when to download and install. On a computer with a class list, only the teacher's pages offer an update.
 
 **The school lock can change this.** It always wins over what anyone chooses in the app:

@@ -83,6 +83,8 @@ const GIVEN: Readonly<Record<string, string>> = {
   x: 'the click’s distance from the left',
   y: 'the click’s distance from the bottom',
   seconds: 'the seconds since the last time',
+  object: 'the one dropped',
+  target: 'the one it was dropped on',
 };
 const MODEL: Readonly<Record<string, string>> = {
   clickOnObject: 'the one clicked',
@@ -118,6 +120,9 @@ const eventWords = (event: string): string | null => {
   const words = word(`event.${event}`);
   return words.includes('{') || words.startsWith('event.') ? null : words;
 };
+/** An event in a message to a learner: its own words in quotes, with a gap for each value. */
+export const quotedEvent = (event: string): string =>
+  `“${word(`event.${event}`).replace(/\{\w+\}/g, '…')}”`;
 /** Why a name in braces stands for nothing here. */
 export function notHere(name: string): string {
   if (!GIVES.has(name.toLowerCase())) return NO_VARIABLE(name);
@@ -144,8 +149,20 @@ export function givenActorProblem(actor: string, stage: Stage): string | null {
 }
 
 /** Why who an event gives can't do a block that only some things in a scene have. */
-export const givenCant = (name: string, action: string, stage: Stage): string =>
-  `${opening(name, stage)} could be anything in the scene, so it may not be able to “${blockWords(action)}”. Name who does this step instead.`;
+export function givenCant(name: string, action: string, stage: Stage): string {
+  const only = onlyOne(name, stage);
+  return only === null
+    ? `${opening(name, stage)} could be ${anyOf(name, stage)}, so it may not be able to “${blockWords(action)}”. Name who does this step instead.`
+    : `To have ${nameWords(`{${name}}`, stage)} “${blockWords(action)}”, name ${only} instead.`;
+}
+/** What an event could give: the things its step lists, or anything where it lists none (D). */
+const anyOf = (name: string, stage: Stage): string =>
+  stage.about.get(name)?.length ? 'any of the things in this event' : 'anything in the scene';
+/** The one thing an event could give, or null. */
+const onlyOne = (name: string, stage: Stage): string | null => {
+  const about = stage.about.get(name) ?? [];
+  return about.length === 1 ? about[0]! : null;
+};
 
 /** Why a block can't take who an event gives as its object, or null. */
 export function givenTargetProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
@@ -160,9 +177,11 @@ export function givenTargetProblem(step: PlanStep, entry: ApiEntry, stage: Stage
       (given(step, p.name) ?? target) === target,
   );
   const what = entry.kind === 'function' ? 'question' : 'block';
-  return takes
-    ? null
-    : `${opening(name!, stage)} could be anything in the scene, so a “${shortWords(entry)}” ${what} can’t use it. Name one thing instead.`;
+  if (takes) return null;
+  const only = onlyOne(name!, stage);
+  return only === null
+    ? `${opening(name!, stage)} could be ${anyOf(name!, stage)}, so a “${shortWords(entry)}” ${what} can’t use it. Name one thing instead.`
+    : `To use ${nameWords(target, stage)} in a “${shortWords(entry)}” ${what}, name ${only} instead.`;
 }
 
 /** Why a step can't compare what a name stands for: a key or a direction. */
