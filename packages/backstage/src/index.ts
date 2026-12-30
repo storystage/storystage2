@@ -19,5 +19,6 @@ export * from './loader.ts';
 export * from './alice-grounds.ts';
 export * from './alice-skies.ts';
 export * from './blob-backstage.ts';
+export * from './picture-size.ts';
 export * from './turned-round.ts';
 export * from './vrm-bones.ts';
