@@ -1,5 +1,5 @@
 /** The joystick and its two buttons in a plan (spec 04, section 6.10; spec 22, section 5.2). */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ListenerDecl } from '@storystage/ast';
 import {
   ProductionSession,
@@ -7,17 +7,11 @@ import {
   sceneId,
   withFilmKind,
 } from '@storystage/production';
-import { wordsOnButton, type EVENTS } from '@storystage/story-api';
+import { wordsOnButton } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import type { PlanStep } from './plans.ts';
 import { PrompterRunner } from './runner.ts';
 import type { Json, JsonObject } from './transport.ts';
-
-// Both count as built here, before the stage and the runtime have them (S2, WP27.4).
-vi.mock('@storystage/story-api', async (original) => {
-  const api = await original<{ EVENTS: typeof EVENTS }>();
-  return { ...api, OFFERED_EVENTS: api.EVENTS.filter((e) => e.name !== 'sceneStart') };
-});
 
 type Details = Readonly<Record<string, string>>;
 const step = (s: Partial<PlanStep>, d: Details = {}): PlanStep => ({

@@ -452,6 +452,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
         do await next.seek((at = place()));
         while (!stop.signal.aborted && place() !== at);
         if (stop.signal.aborted) return;
+        // It was measured to its end, so what stops it now is the new stage.
+        if (from?.timeline.end.kind === 'ended' && next.state.error)
+          throw new Error('The film stopped on the new stage.');
         setReady(next);
         // With a place saved, Play asks whether to carry on from there, so nothing's said here.
         const restarts =

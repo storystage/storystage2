@@ -10,7 +10,7 @@ import { EVENTS } from './events.ts';
  * one of these waits for the viewer; one with only a question doesn't (spec 03, section 3.1).
  */
 export const VIEWER_EVENTS: readonly string[] = EVENTS.filter((e) =>
-  ['click', 'key', 'drag', 'dropped', 'needs:joystick'].includes(e.from),
+  ['click', 'key', 'drag', 'dropped', 'steer', 'button'].includes(e.from),
 ).map((e) => e.name);
 
 /** The questions to the viewer. */
