@@ -57,7 +57,7 @@ import { RAILS, railTop } from './rails.ts';
 import { trackCurve, type TrackCurve } from './track.ts';
 import { trackRun, type Run } from './track-run.ts';
 import { levelAhead } from './slide.ts';
-import { gone, pushAfter, STEER_TURN, steered, type Push } from './steering.ts';
+import { gone, pushAfter, STEER_TURN, steered, STEPS_EASE, type Push } from './steering.ts';
 import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
 import {
   grownTurned,
@@ -70,6 +70,7 @@ import {
 import {
   applyAction,
   bodyPose,
+  carries,
   freshBody,
   isAction,
   naturalLength,
@@ -516,6 +517,47 @@ const hex = ({ r, g, b }: Colour) =>
     )
     .join('')}`;
 
+/** What the blocks that have ended came to, so a frame needn't go through them again (`moveOn`). */
+interface Ended {
+  /** Everything as they left it. */
+  readonly state: ReadonlyMap<ObjectId, ObjectState>;
+  /** When the last of them had ended, and the last command that any of them went by. */
+  at: Micros;
+  last: number;
+  /** The commands that had begun and not ended, in order, and where the ones after them start. */
+  going: number[];
+  next: number;
+}
+
+/**
+ * How long ago a block has to have ended, so that a command or a question a little late still comes
+ * after it.
+ */
+const LONG_ENDED = 500_000;
+
+/** States to change, leaving the ones they're from as they are. */
+const copied = (from: SceneState): Map<ObjectId, ObjectState> =>
+  new Map(
+    [...from].map(([id, s]) => [
+      id,
+      {
+        ...s,
+        joints: new Map(s.joints),
+        body: s.body && { ...s.body, layers: [...s.body.layers], holding: [...s.body.holding] },
+        effects: s.effects && [...s.effects],
+      },
+    ]),
+  );
+
+/**
+ * What a command changes: its object, and what it picks up or puts down. Those that change what
+ * something rides on are kept in order too, as one may leave no room for another (`carries`).
+ */
+const changes = (c: StageCommand): readonly (ObjectId | 'rides')[] => {
+  if (c.kind === 'pickUp' || c.kind === 'putDown') return [c.object, c.target, 'rides'];
+  return c.kind === 'vehicle' || c.kind === 'shot' ? [c.object, 'rides'] : [c.object];
+};
+
 /** What somebody's body is doing, but for where it looks, or what it reaches for as well. */
 const without = (body: BodyState | null, but: LeftOut): BodyState | null =>
   body && { ...body, look: null, ...(but === 'lookAndReach' ? { reach: null } : {}) };
@@ -552,6 +594,12 @@ export class Timeline {
   private flashes: FlashLimit | null = null;
   private now: Micros = 0;
   private state: SceneState = new Map();
+  private ended: Ended | null = null;
+  /** Where each object's own commands are, of the first `listed` (`ownCommands`). */
+  private readonly own = new Map<ObjectId, number[]>();
+  private listed = 0;
+  /** The effects, and each one's share; made when first drawn. */
+  private shared: Map<number, number> | null = null;
   /** The shared humanoid clips and walkable areas, once the stage has loaded them (WP4c). */
   private library: HumanLibrary | null = null;
   private makeNavigation: NavigationMaker | null = null;
@@ -1010,12 +1058,12 @@ export class Timeline {
   /** Every command is resolved again from the set-up, and the scene shown at its time. */
   private restate(): void {
     this.resolved.clear();
-    this.forgetPushes(0);
+    this.forgetFrom(0);
     this.sources.clear();
     this.walkable.clear();
     // A light's own values may have changed.
     this.flashes = null;
-    this.state = this.evaluate(this.now);
+    this.seek(this.now);
   }
 
   /** Throws a `StageError` and adds none of them if any one is invalid. */
@@ -1041,11 +1089,11 @@ export class Timeline {
     const last = this.commands.findLastIndex((c) => c.start <= this.now);
     const { seq, object: whose } = this.commands[last] ?? {};
     if (seq !== undefined && whose === object && this.placings.has(seq)) {
-      this.forgetPushes(last);
+      this.forgetFrom(last);
       this.commands.splice(last, 1);
       this.placings.delete(seq);
       this.resolved.delete(seq);
-      this.state = this.evaluate(this.now);
+      this.seek(this.now);
     }
     const own = OWN_SEQ + this.placed++;
     this.placings.set(own, pose);
@@ -1122,11 +1170,11 @@ export class Timeline {
     let again = first;
     while (again > 0 && this.commands[again - 1]!.start === start) again--;
     for (let i = again; i < this.commands.length; i++) this.resolved.delete(this.commands[i]!.seq);
-    this.forgetPushes(again);
+    this.forgetFrom(again);
     const from = this.commands[first]?.start ?? Infinity;
     for (const [key, { time }] of this.sources) if (time >= from) this.sources.delete(key);
     if (added.some((c) => FLASH_KINDS.includes(c.kind))) this.flashes?.use(this.lookChanges());
-    this.state = this.evaluate(this.now);
+    this.seek(this.now);
   }
 
   /**
@@ -1143,15 +1191,15 @@ export class Timeline {
     this.commands = [];
     this.placings.clear();
     this.resolved.clear();
-    this.forgetPushes(0);
+    this.forgetFrom(0);
     this.sources.clear();
     this.flashes = null;
-    this.now = 0;
-    this.state = this.evaluate(0);
+    this.seek(0);
   }
 
   seek(t: Micros): void {
     this.now = t;
+    this.moveOn(t);
     this.state = this.evaluate(t);
   }
 
@@ -1374,7 +1422,7 @@ export class Timeline {
   effects(): readonly EffectOn[] {
     const on = [...this.state.values()].flatMap((s) => s.effects ?? []);
     if (on.length === 0) return [];
-    const shares = this.shares();
+    const shares = (this.shared ??= this.shares());
     return this.commands.flatMap((c): EffectOn[] => {
       if (c.kind !== 'effect' || !on.some((e) => e.seq === c.seq)) return [];
       return [
@@ -1399,11 +1447,12 @@ export class Timeline {
    */
   private shares(): Map<number, number> {
     const out = new Map<number, number>();
-    const given: { readonly until: Micros; readonly count: number }[] = [];
+    let given: { readonly until: Micros; readonly count: number }[] = [];
     for (const c of this.commands) {
       if (c.kind !== 'effect') continue;
       const lingers = EFFECT_LINGERS[c.effect];
-      const taken = given.reduce((sum, g) => (g.until > c.start ? sum + g.count : sum), 0);
+      given = given.filter((g) => g.until > c.start);
+      const taken = given.reduce((sum, g) => sum + g.count, 0);
       const needs = effectNeeds(c.effect, c.repeat === true, lingers / 1_000_000);
       const count = Math.min(needs, Math.max(0, SCENE_MOST - taken));
       given.push({ until: c.start + c.duration + lingers, count });
@@ -1652,10 +1701,106 @@ export class Timeline {
   }
 
   /** A fresh copy of the starting state, for one evaluation to change. */
-  private fresh(): Map<ObjectId, ObjectState> {
-    const out = new Map<ObjectId, ObjectState>();
-    for (const [id, s] of this.start) out.set(id, { ...s, joints: new Map(s.joints) });
-    return out;
+  /** Forgets what was worked out from command `index` and those after it, which have changed. */
+  private forgetFrom(index: number): void {
+    this.forgetPushes(index);
+    this.shared = null;
+    if (index < this.listed) {
+      for (const own of this.own.values()) while (own.at(-1)! >= index) own.pop();
+      this.listed = index;
+    }
+    const { ended } = this;
+    // From the first on, the set-up may have changed as well.
+    if (!ended || index === 0 || index <= ended.last) this.ended = null;
+    else if (index < ended.next) {
+      ended.going = ended.going.filter((i) => i < index);
+      ended.next = index;
+    }
+  }
+
+  /** Where the commands on an object itself are among them all, in order. */
+  private ownCommands(id: ObjectId): readonly number[] {
+    for (; this.listed < this.commands.length; this.listed++) {
+      const { object } = this.commands[this.listed]!;
+      const own = this.own.get(object);
+      if (own) own.push(this.listed);
+      else this.own.set(object, [this.listed]);
+    }
+    return this.own.get(id) ?? [];
+  }
+
+  /**
+   * Gets ready to show `t`: adds what has long ended to `ended`. A game goes on for minutes, with
+   * dozens of blocks a second, and each frame would otherwise go through them all. An ended block
+   * does the same at any later time, and the sums are the same ones in the same order, so nothing
+   * looks different. Going back to before it all starts again from the set-up.
+   */
+  private moveOn(t: Micros): void {
+    if (this.ended && t < this.ended.at) this.ended = null;
+    const ended = (this.ended ??= {
+      ...{ state: copied(this.start), at: 0, last: -1, going: [], next: 0 },
+    });
+    while (ended.next < this.commands.length && this.commands[ended.next]!.start <= t) {
+      const i = ended.next;
+      // First, so working out what a command means needn't go through them either.
+      this.addEnded(ended, this.commands[i]!.start - LONG_ENDED);
+      this.resolve(i);
+      ended.going.push(i);
+      ended.next++;
+    }
+    this.addEnded(ended, t - LONG_ENDED);
+  }
+
+  private addEnded(ended: Ended, by: Micros): void {
+    if (ended.going.length === 0) return;
+    this.pushesTo(by, ended.next);
+    // What's still going keeps the later ones that change the same things, as their order counts.
+    const waiting = new Set<ObjectId | 'rides'>();
+    ended.going = ended.going.filter((i, k, going) => {
+      const c = this.commands[i]!;
+      const { ends, last } = this.endOf(i, going.slice(k + 1));
+      if (ends > by || changes(c).some((id) => waiting.has(id))) {
+        for (const id of changes(c)) waiting.add(id);
+        return true;
+      }
+      const s = ended.state.get(c.object)!;
+      const push = c.kind === 'steer' ? this.pushed[i]! : null;
+      if (!push) apply(s, this.resolve(i), 1, ends, c, ended.state);
+      else if (!push.next?.goesOn) pushed(s, push, this.steer(push), ends);
+      ended.at = Math.max(ended.at, ends);
+      ended.last = Math.max(ended.last, last);
+      return false;
+    });
+  }
+
+  /**
+   * When what a command does stops changing with time, or `Infinity` if that isn't known yet, and
+   * the last command that goes by.
+   */
+  private endOf(i: number, later: readonly number[]): { ends: Micros; last: number } {
+    const c = this.commands[i]!;
+    const end = c.start + c.duration;
+    if (c.kind === 'effect') return { ends: end + EFFECT_LINGERS[c.effect], last: i };
+    if (c.kind !== 'steer') return { ends: end, last: i };
+    const push = this.pushed[i];
+    if (!push) return { ends: Infinity, last: i };
+    if (push.next) return { ends: push.next.start, last: push.next.index };
+    // Let go of, it stays where it is once its steps are done. No later push goes on from it if
+    // something else has been told to it since (`pushAt`).
+    const { speed, turns } = this.steer(push);
+    const since = later.find(
+      (k) => this.commands[k]!.kind !== 'steer' && changes(this.commands[k]!).includes(c.object),
+    );
+    return speed === 0 && turns === 0 && since !== undefined
+      ? { ends: c.start + STEPS_EASE, last: since }
+      : { ends: Infinity, last: i };
+  }
+
+  /** What has ended, for the scene at `t`; null if something in it hadn't yet, or doesn't count. */
+  private endedBy(t: Micros, limit: number): Ended | null {
+    const { ended } = this;
+    const counted = Math.min(limit, this.placing?.at ?? limit);
+    return ended && t >= ended.at && ended.last < counted ? ended : null;
   }
 
   /** A "place" that `facingThen` is looking past, and the turns that start with it. */
@@ -1692,35 +1837,36 @@ export class Timeline {
 
   /** The scene at `t`, counting commands before index `limit` (in start, seq order) only. */
   private evaluate(t: Micros, limit = this.commands.length): SceneState {
-    const state = this.fresh();
     this.pushesTo(t, limit);
+    // Asked for after the pushes, as listing them can work some out.
+    const ended = this.endedBy(t, limit);
+    const state = copied(ended?.state ?? this.start);
     const steering = new Map<
       ObjectId,
       { readonly steps: SteeredWalk | null; readonly push: Push }
     >();
-    for (let i = 0; i < limit; i++) {
+    const does = (i: number) => {
       const c = this.commands[i]!;
-      if (c.start > t) break;
-      if (this.placing && i >= this.placing.at && !this.placing.turns.has(i)) continue;
+      if (this.placing && i >= this.placing.at && !this.placing.turns.has(i)) return;
       if (c.kind === 'steer') {
         const push = this.pushed[i]!;
         // The one that goes on from it has what it came to.
         const { next } = push;
         if (next?.goesOn && next.index < (this.placing?.at ?? limit) && this.counts(next, t, limit))
-          continue;
+          return;
         const r = this.steer(push);
-        const s = state.get(c.object)!;
-        const { by, turned } = afterPush(push, r, Math.min(t, this.pushEnd(push, t, limit)));
-        s.position = add(s.position, by);
-        s.rotation = mul(turned, s.rotation);
+        pushed(state.get(c.object)!, push, r, Math.min(t, this.pushEnd(push, t, limit)));
         steering.set(c.object, { steps: r.steps, push: this.stepsOf(push) });
-        continue;
+        return;
       }
       const r = this.resolve(i);
       const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
       apply(state.get(c.object)!, r, p, t, c, state);
       this.flying(state.get(c.object)!, r, t, c);
-    }
+    };
+    const counts = (i: number) => i < limit && this.commands[i]!.start <= t;
+    for (const i of ended?.going ?? []) if (counts(i)) does(i);
+    for (let i = ended?.next ?? 0; counts(i); i++) does(i);
     // Wings turn nothing round, and they'd ask where the "place" goes.
     if (this.placing) return state;
     for (const [id, { steps, push }] of steering) {
@@ -1829,12 +1975,18 @@ export class Timeline {
     ];
     const moves: { object: ObjectId; start: Micros; end: Micros }[] = [];
     const pushing = new Map<ObjectId, { end: Micros }>();
-    for (let i = 0; i < limit; i++) {
+    const begun = (i: number) => i < limit && this.commands[i]!.start <= t;
+    for (const i of this.ownCommands(id).filter(begun)) {
+      const { start } = this.commands[i]!;
+      const r = this.resolve(i);
+      if (r.kind === 'vehicle') rides.push({ on: r.vehicle, from: start });
+    }
+    const wearers = new Set(rides.flatMap(({ on }) => (on === null || on === id ? [] : [on])));
+    for (const i of [...wearers].flatMap((on) => this.ownCommands(on).filter(begun))) {
       const c = this.commands[i]!;
-      if (c.start > t) break;
       if (c.kind === 'steer') {
         const push = this.pushed[i]!;
-        if (c.object === id || this.steer(push).speed === 0) continue;
+        if (this.steer(push).speed === 0) continue;
         // One after another is one move.
         const end = this.pushEnd(push, t, limit);
         const last = pushing.get(c.object);
@@ -1846,11 +1998,9 @@ export class Timeline {
         }
         continue;
       }
-      const r = this.resolve(i);
       const end = c.start + c.duration;
-      if (c.object !== id) {
-        if (end > c.start && travels(r)) moves.push({ object: c.object, start: c.start, end });
-      } else if (r.kind === 'vehicle') rides.push({ on: r.vehicle, from: c.start });
+      if (end > c.start && travels(this.resolve(i)))
+        moves.push({ object: c.object, start: c.start, end });
     }
     const worn = rides.flatMap(({ on, from }, i) => {
       const until = rides[i + 1]?.from ?? Infinity;
@@ -1878,10 +2028,10 @@ export class Timeline {
   /** When the learner's own spread, fold or turn has an object's wings, up to `t`. */
   private heldWings(id: ObjectId, t: Micros, limit: number): Span[] {
     const turns: WingTurn[] = [];
-    for (let i = 0; i < limit; i++) {
+    for (const i of this.ownCommands(id)) {
       const c = this.commands[i]!;
-      if (c.start > t) break;
-      if (c.object !== id || c.kind === 'steer') continue;
+      if (i >= limit || c.start > t) break;
+      if (c.kind === 'steer') continue;
       const r = this.resolve(i);
       if (r.kind !== 'joints') continue;
       turns.push({
@@ -1903,10 +2053,9 @@ export class Timeline {
   private airborne(s: ObjectState, id: ObjectId, t: Micros, limit: number): void {
     const flights: { start: number; end: number }[] = [];
     let steering: { end: number } | null = null;
-    for (let i = 0; i < limit; i++) {
+    for (const i of this.ownCommands(id)) {
       const c = this.commands[i]!;
-      if (c.start > t) break;
-      if (c.object !== id) continue;
+      if (i >= limit || c.start > t) break;
       if (c.kind === 'steer') {
         const push = this.pushed[i]!;
         const { speed, steps } = this.steer(push);
@@ -2982,11 +3131,10 @@ function boarding(
   vehicle: ObjectId | null,
   from: Pose,
 ): Resolved {
-  for (let ride = vehicle; ride !== null; ride = before.get(ride)!.vehicle)
-    if (ride === object) {
-      const stay = before.get(object)!.vehicle;
-      return { kind: 'vehicle', vehicle: stay, shift: v(0, 0, 0), turn: IDENTITY_Q };
-    }
+  if (carries(before, object, vehicle)) {
+    const stay = before.get(object)!.vehicle;
+    return { kind: 'vehicle', vehicle: stay, shift: v(0, 0, 0), turn: IDENTITY_Q };
+  }
   const onto = vehicle === null ? ORIGIN : scenePose(before, vehicle);
   const { position, rotation } = relativeTo(onto, from);
   return { kind: 'vehicle', vehicle, shift: position, turn: rotation };
@@ -3008,6 +3156,13 @@ const travels = (r: Resolved): boolean =>
     : r.kind === 'goAlong'
       ? r.run.length > 1e-6
       : r.kind === 'action' && r.action.kind === 'walk' && r.action.total > 1e-6;
+
+/** Moves and turns an object as a push has by `t`. */
+function pushed(s: ObjectState, push: Pushed, r: Steer, t: Micros): void {
+  const { by, turned } = afterPush(push, r, t);
+  s.position = add(s.position, by);
+  s.rotation = mul(turned, s.rotation);
+}
 
 /** How far a push and those it goes on from have moved and turned its object by `t`. */
 function afterPush(
@@ -3096,13 +3251,14 @@ function apply(
       if (t < c.start + c.duration) s.speech = r.speech;
       return;
     case 'vehicle':
+      if (carries(state, c.object, r.vehicle)) return;
       s.position = add(r.shift, rotate(r.turn, s.position));
       s.rotation = mul(r.turn, s.rotation);
       s.vehicle = r.vehicle;
       return;
     case 'shot':
       s.shot = r.shot;
-      if (r.follow && p >= 1) {
+      if (r.follow && p >= 1 && !carries(state, c.object, r.follow.vehicle)) {
         s.vehicle = r.follow.vehicle;
         s.position = r.follow.position;
         s.rotation = r.follow.rotation;

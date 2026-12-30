@@ -1216,6 +1216,20 @@ export function steeredSteps(s: Mutable, { walk: a, back }: SteeredWalk, went: G
 }
 
 /**
+ * Whether `vehicle` rides on `object`, itself or on something else, so `object` can't ride on it.
+ * What a ride or a hold means is worked out as it starts, and by its end another may have changed that.
+ */
+export function carries(
+  state: ReadonlyMap<ObjectId, { readonly vehicle: ObjectId | null }>,
+  object: ObjectId,
+  vehicle: ObjectId | null,
+): boolean {
+  for (let ride = vehicle; ride !== null; ride = state.get(ride)!.vehicle)
+    if (ride === object) return true;
+  return false;
+}
+
+/**
  * Applies an action `t` into the scene, the command `p` of the way done (eased). Picking up and
  * putting down also move the thing held, which rides its holder as on a vehicle.
  */
@@ -1294,6 +1308,8 @@ export function applyAction(
         return;
       }
       if (body.reach?.target === a.target) body.reach = null;
+      // Nobody can hold what they're riding on.
+      if (carries(others, a.target, c.object)) return;
       if (!body.holding.some((h) => h.object === a.target))
         body.holding.push({ object: a.target, hand: a.hand });
       if (thing) {
