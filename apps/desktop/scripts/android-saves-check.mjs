@@ -34,6 +34,7 @@ const result = (ok, line) => {
 };
 
 let device;
+let joins = 0; // TRIAL: the first time, no time at all to join the page.
 
 async function start() {
   // What was joined to the app before goes with it.
@@ -53,7 +54,7 @@ async function start() {
     view = device.webViews().find((each) => now > 0 && each.pid() === now);
   }
   if (!view) throw new Error('The app never opened its page.');
-  const page = await within(60, 'joining the app’s page', view.page());
+  const page = await within(joins++ ? 60 : 0, 'joining the app’s page', view.page());
   page.setDefaultTimeout(60_000);
   await page.waitForURL(/^https?:\/\/tauri\.localhost\//);
   return page;

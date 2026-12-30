@@ -18,6 +18,7 @@ const CHECKS = [['android-assets-check.mjs', PORT, root], ['android-font-scale-c
 const TRIES = 3;
 
 let app = 0;
+let opens = 0; // TRIAL: Play services end as each check first runs.
 const taken = () => closedWithPlayServices().includes(app);
 
 /** Opens the app and forwards its page's DevTools to `PORT`. False if the page never came. */
@@ -34,6 +35,11 @@ async function open() {
     const socket = `webview_devtools_remote_${app}`;
     if (app && adb('shell', 'cat', '/proc/net/unix').split(/\s+/).includes(`@${socket}`)) {
       adb('forward', `tcp:${PORT}`, `localabstract:${socket}`);
+      if (!opens++)
+        setTimeout(() => {
+          adb('shell', 'am', 'force-stop', 'com.google.android.gms');
+          console.log(`TRIAL: Play services ended (the app ${pid() === app ? 'is still open' : 'went too'})`);
+        }, 300);
       return true;
     }
     await sleep(3000);
