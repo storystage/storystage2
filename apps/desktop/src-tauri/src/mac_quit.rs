@@ -10,6 +10,7 @@
 //! With work that isn't saved or finished the answer is no: macOS stops there and names the app, and
 //! the question is in the window. macOS has no reason to show, or "anyway" of its own, as Windows has.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -36,6 +37,8 @@ const REASON: u32 = u32::from_be_bytes(*b"why?");
 const QUIT_ALL: u32 = u32::from_be_bytes(*b"quia");
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
+/// macOS has been told "later", and hasn't had its answer yet. It gets one, however often it asks.
+static WAITING: AtomicBool = AtomicBool::new(false);
 
 /// Adds the answer to tao's delegate, once it's there. If a later tao has its own, or another name
 /// for the class, this leaves it alone: the Mac quit test in CI fails then.
@@ -70,7 +73,13 @@ extern "C-unwind" fn should_terminate(_: &AnyObject, _: Sel, _: &AnyObject) -> u
         let _ = window.close();
         return CANCEL;
     }
-    let Some(turn) = closing::session_ending(app) else { return NOW };
+    if WAITING.swap(true, Ordering::SeqCst) {
+        return LATER;
+    }
+    let Some(turn) = closing::session_ending(app) else {
+        WAITING.store(false, Ordering::SeqCst);
+        return NOW;
+    };
     // On a thread of its own: macOS runs the main one in a mode of its own until it's answered.
     std::thread::spawn(move || {
         let answer = wait(app, turn);
@@ -88,14 +97,19 @@ fn wait(app: &AppHandle, turn: u64) -> Option<Answer> {
         }
         if Instant::now() >= until {
             closing::session_gave_up(app, turn);
-            return None;
+            // It may have come just before that. From now on, none counts for this turn.
+            return closing::session_answer(app, turn);
         }
         std::thread::sleep(Duration::from_millis(20));
     }
 }
 
+/// The one answer to macOS's one wait. On the main thread, where AppKit must be told.
 fn reply(app: &AppHandle, answer: Option<Answer>) {
     let Some(main) = MainThreadMarker::new() else { return };
+    if !WAITING.swap(false, Ordering::SeqCst) {
+        return;
+    }
     NSApplication::sharedApplication(main)
         .replyToApplicationShouldTerminate(answer == Some(Answer::Close));
     match answer {
