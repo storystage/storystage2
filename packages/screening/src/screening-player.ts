@@ -257,6 +257,11 @@ export class ScreeningPlayer {
   /** Something went wrong in this play, so its end isn't the film's. */
   private failed = false;
   /**
+   * The saved place this play began at, until its next scene. If the film stops with an error there,
+   * Play tries that place again, with the variables that were saved.
+   */
+  private carried: PlaceToPlay | null = null;
+  /**
    * The film's music and sounds, and its speak lines, once made (`null` without audio), with
    * their files read and lines made.
    */
@@ -335,6 +340,8 @@ export class ScreeningPlayer {
    * more; `pause` stops it from starting.
    */
   async play(from?: Micros): Promise<void> {
+    const again = this.again(from);
+    if (again) return this.playFrom(again);
     const to = this.jumpFor(from);
     await this.begin(to ?? this.state.time, () => (to === null ? undefined : this.seek(to)));
   }
@@ -346,7 +353,8 @@ export class ScreeningPlayer {
 
   /** Whether this play is the viewer's own, from the beginning or a saved place, and not ended. */
   get playIsOwn(): boolean {
-    return this.isOwn;
+    // So is one that's still getting going, or couldn't from its saved place.
+    return this.isOwn || this.carried !== null || this.moving?.fresh === true;
   }
 
   /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
@@ -354,8 +362,14 @@ export class ScreeningPlayer {
     // Play waits for a move under way, so it's from where that goes: the first scene may still be
     // starting when Play is pressed.
     if (from === undefined && this.moving) return this.moving.fresh && !this.state.playing;
+    if (this.again(from)) return false;
     const to = this.jumpFor(from);
     return to === null ? this.atStart : to <= 0;
+  }
+
+  /** The saved place that Play tries again. */
+  private again(from?: Micros): PlaceToPlay | null {
+    return from === undefined && this.state.error ? this.carried : null;
   }
 
   /** Where Play has to move the film to first; `null` if it goes on from where it is. */
@@ -384,6 +398,8 @@ export class ScreeningPlayer {
       const read = this.readSounds(to);
       let at = typeof to === 'number' ? to : this.placeOf(this.segments(timeline), to.scene).start;
       await moved();
+      // It couldn't start, or was paused: nothing waits for the voices.
+      if (this.press !== press) return;
       await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
       await this.settled();
@@ -477,6 +493,7 @@ export class ScreeningPlayer {
     if (!timeline || this.disposed) return;
     this.atStart = false;
     this.isOwn = false;
+    this.carried = null;
     // The picture jumps at once, so the sounds go quiet now, and come back from there after.
     if (this.state.playing) {
       this.sounds?.made?.end();
@@ -535,7 +552,10 @@ export class ScreeningPlayer {
           ? new LiveFilm(production, all, { scene: from.scene, start, segment }, other)
           : null;
       if (this.live) this.captionList = [];
+      // Before it starts, so what stops this jump is said.
+      if (this.state.error) this.set({ error: null });
       await playback.start();
+      this.carried = place;
       if (t > start) await fastForward(playback, 0, t - start);
       // From here on, as the way here was the film's own. Paused, it isn't heard.
       if (this.push) playback.control(this.push);
@@ -544,7 +564,6 @@ export class ScreeningPlayer {
       this.clock.setTime(at);
       this.set({
         time: at,
-        error: null,
         shown: playback.shown(),
         ...this.liveState(at),
         captions: this.captionsAt(at),
@@ -553,8 +572,12 @@ export class ScreeningPlayer {
       this.atStart = fresh && !this.state.playing;
       if (this.state.playing) this.run();
     })().finally(() => this.options.hold?.(false));
-    await this.busy;
-    this.busy = null;
+    try {
+      await this.busy;
+    } finally {
+      // A jump that failed doesn't stop the next.
+      this.busy = null;
+    }
   }
 
   /**
@@ -749,7 +772,10 @@ export class ScreeningPlayer {
       } else if (this.state.playing && !this.busy) this.run();
     }
     if (e.kind === 'error' || e.kind === 'fault') this.failed = true;
-    if (this.isOwn && e.kind === 'scene') this.options.own?.scene(e.scene, e.variables);
+    if (e.kind === 'scene') {
+      this.carried = null;
+      if (this.isOwn) this.options.own?.scene(e.scene, e.variables);
+    }
     if (e.kind === 'error') {
       this.clock.pause();
       this.sounds?.made?.pause();

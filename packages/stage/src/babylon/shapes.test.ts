@@ -3,7 +3,10 @@ import {
   IDENTITY,
   STAND_IN_SHAPES,
   micros,
+  classOfShape,
   objectId,
+  originHeight,
+  shapeOf,
   type SceneSetup,
   type StandIn,
 } from '@storystage/story-api';
@@ -13,22 +16,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cmd } from '../testing/conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
 import { standInBox } from '../timeline.ts';
+import { railTop } from '../rails.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
 
 const it1 = objectId('it');
 const SIZE = { x: 2, y: 0.5, z: 1 };
 
+/** All but 3D text, whose words are drawn (`words.test.ts`). */
+const DRAWN = STAND_IN_SHAPES.filter((s) => s !== 'text');
+
 const setup = (model: StandIn): SceneSetup => ({
   backdrop: {},
-  objects: [
-    {
-      id: it1,
-      model,
-      class: model.shape === 'billboard' ? 'Billboard' : 'Prop',
-      transform: IDENTITY,
-    },
-  ],
+  objects: [{ id: it1, model, class: classOfShape(shapeOf(model) ?? 'box'), transform: IDENTITY }],
   camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -5 } } },
   markers: [],
 });
@@ -49,7 +49,7 @@ describe('a simple shape', () => {
     return { stage, meshes };
   }
 
-  it.each(STAND_IN_SHAPES.filter((s) => s !== 'billboard'))(
+  it.each(DRAWN.filter((s) => s !== 'billboard'))(
     '%s: fills its box, with no nose and no label',
     async (shape) => {
       const { meshes } = await drawn({ standIn: 'A thing', shape, size: SIZE });
@@ -73,9 +73,16 @@ describe('a simple shape', () => {
     expect(up('ball')).toEqual([-0.25, 0.25]);
     expect(up('ring')).toEqual([-0.25, 0.25]);
     expect(up('disc')).toEqual([-0.005, 0.005]);
-    // A board is as thick as a disc, and a tube no thicker than fits.
-    expect(standInBox(SIZE, 'billboard').max.z).toBe(0.005);
-    expect(standInBox({ x: 1, y: 9, z: 1 }, 'ring').max.y).toBe(0.25);
+    // A ring is as high as it's told, though its hole closes.
+    expect(standInBox({ x: 1, y: 9, z: 1 }, 'ring').max.y).toBe(4.5);
+  });
+
+  it('has its origin where a scene is set up by it (`originHeight`), whatever its size', () => {
+    for (const shape of STAND_IN_SHAPES)
+      for (const size of [undefined, SIZE, { x: 1, y: 9, z: 1 }]) {
+        const under = originHeight({ standIn: 'It', shape, ...(size && { size }) });
+        expect([shape, standInBox(size, shape).min.y]).toEqual([shape, under === 0 ? 0 : -under]);
+      }
   });
 
   it('has Alice’s own size when none is given, a metre each way', () => {
@@ -99,12 +106,6 @@ describe('a simple shape', () => {
     expect(meshes.map((m) => m.name)).toEqual(['it front', 'it back']);
     expect(meshes.map((m) => m.visibility)).toEqual([0.5, 0.5]);
     expect(colours()).toEqual(['#FF0000', '#FF0000']);
-    // Together they fill the box, front and back.
-    const depths = meshes.map((m) => {
-      const { minimumWorld: min, maximumWorld: max } = m.getBoundingInfo().boundingBox;
-      return [min.z, max.z];
-    });
-    [0, 0.005, -0.005, 0].forEach((z, i) => expect(depths.flat()[i]).toBeCloseTo(z, 5));
     stage.schedule([cmd(1, 2, { object: it1, kind: 'backPaint', paint: '#0000ff' })]);
     stage.seek(micros(2));
     expect(colours()).toEqual(['#FF0000', '#800080']);
@@ -113,6 +114,22 @@ describe('a simple shape', () => {
     stage.schedule([cmd(5, 0, { object: it1, kind: 'backPaint', paint: null })]);
     stage.seek(micros(6));
     expect(colours()).toEqual(['#FF0000', '#FF0000']);
+  });
+
+  it('is a board as thick as its size says, with the front’s colour round its edges', async () => {
+    const { meshes } = await drawn({ standIn: 'Sign', shape: 'billboard', size: SIZE });
+    const depths = meshes.map((m) => {
+      const places = m.getVerticesData('position')!;
+      const z = [...m.getIndices()!].map((v) => places[3 * v + 2]!);
+      return [Math.min(...z), Math.max(...z)];
+    });
+    expect(depths).toEqual([
+      [-0.5, 0.5],
+      [-0.5, -0.5],
+    ]);
+    // The front and four edges, and then the back: two triangles each.
+    expect(meshes.map((m) => m.getTotalIndices())).toEqual([30, 6]);
+    expect(standInBox(undefined, 'billboard').max.z).toBe(0.005);
   });
 
   it('starts with the back its set-up gives it, and only a billboard does', async () => {
@@ -152,6 +169,70 @@ describe('a simple shape', () => {
     const hidden = await drawn(ball, [{ object: it1, kind: 'opacity', to: 0 }]);
     expect(hidden.meshes[0]!.isEnabled() && hidden.meshes[0]!.visibility > 0).toBe(false);
   });
+
+  // The owner's yes was for shapes in games: each is a prop like any other (S1).
+  it.each(DRAWN)(
+    '%s: is ridden, touched, dragged and put on a track, as a model is',
+    async (shape) => {
+      const cat = objectId('cat');
+      const base = setup({ standIn: 'It', shape });
+      const [thing] = base.objects;
+      const under = originHeight(thing!.model);
+      const at = (x: number, y: number, z: number) => ({ ...IDENTITY, position: { x, y, z } });
+      const stage = new BabylonStage(headlessEngine());
+      stages.push(stage);
+      await stage.load({
+        ...base,
+        objects: [
+          { ...thing!, transform: at(0, under, 0) },
+          { id: cat, model: { standIn: 'Cat' }, class: 'Quadruped', transform: at(3, 0, 0) },
+        ],
+        tracks: [
+          {
+            id: 'line',
+            points: [{ position: { x: 0, y: 0, z: 4 } }, { position: { x: 6, y: 0, z: 4 } }],
+            looped: false,
+            rails: { gauge: 0.6 },
+          },
+        ],
+      });
+      const x = (id = it1) => stage.transform(id).position.x;
+      // Dragged: a press on it takes hold of it, and it goes with the pointer.
+      stage.watch([{ kind: 'viewerMove', objects: [it1] }]);
+      stage.seek(micros(0.1));
+      const middle = stage.viewer.middle(it1)!;
+      const how = { id: 1, shift: false, ctrl: false, finger: false, button: 0 };
+      expect(stage.pointerDown(middle.x, middle.y, how)).toBe(true);
+      stage.pointerMove(middle.x - 60, middle.y, how);
+      stage.seek(micros(0.2));
+      expect(Math.abs(x())).toBeGreaterThan(0.1);
+      stage.pointerUp(middle.x - 60, middle.y);
+      // Ridden: the cat goes where it goes.
+      const cats = x(cat);
+      stage.schedule([
+        cmd(1, 0, { object: cat, kind: 'vehicle', vehicle: it1 }),
+        cmd(1, 1, { object: it1, kind: 'translate', by: { x: 2, y: 0, z: 0 }, space: 'scene' }),
+        cmd(3, 0, { object: cat, kind: 'vehicle', vehicle: null }),
+        cmd(3, 0, { object: cat, kind: 'moveTo', target: it1 }),
+      ]);
+      stage.seek(micros(2.5));
+      expect(x(cat)).toBeCloseTo(cats + 2);
+      // Touched, once the cat is where it is, and not before.
+      const touching = (t: number) =>
+        stage.answer({ kind: 'isColliding', a: cat, b: it1, at: micros(t) }).value;
+      stage.seek(micros(3.5));
+      expect([touching(2.5), touching(3.5)]).toEqual([false, true]);
+      // On a track: its underside is on the rails.
+      const seconds = 10;
+      stage.schedule([
+        cmd(4, seconds, { object: it1, kind: 'goAlong', track: objectId('line') } as never),
+      ]);
+      stage.seek(micros(4 + seconds));
+      const on = stage.transform(it1).position;
+      expect(on.z).toBeCloseTo(4, 1);
+      expect(on.y - under).toBeCloseTo(railTop(0.6), 3);
+    },
+  );
 
   it('measures the same on the stage that tests use', async () => {
     const size = { kind: 'size', object: it1, at: micros(0) } as const;

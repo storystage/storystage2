@@ -89,12 +89,15 @@ function addLabel(text: string, name: string, scene: Scene): AbstractMesh | null
 /** Round things have this many sides: a ball a metre across shows no corners a few steps away. */
 const SIDES = 48;
 
+/** 3D text has its words drawn (`words.ts`). */
+type DrawnShape = Exclude<StandInShape, 'text'>;
+
 /** Alice's shapes are white until they're painted. */
 const WHITE = { r: 1, g: 1, b: 1 };
 
 /** The mesh of a simple shape, centred, filling `size`: the box the timeline measures. */
 function shapeMesh(
-  shape: Exclude<StandInShape, 'billboard'>,
+  shape: Exclude<DrawnShape, 'billboard'>,
   name: string,
   { x, y, z }: Vec3,
   scene: Scene,
@@ -107,29 +110,31 @@ function shapeMesh(
       scene,
     );
   // The rest are made round, and then as wide and as deep as they are.
-  const mesh =
-    shape === 'ring'
-      ? CreateTorus(name, { diameter: x - y, thickness: y, tessellation: SIDES }, scene)
-      : CreateCylinder(
-          name,
-          {
-            height: y,
-            diameter: x,
-            tessellation: SIDES,
-            ...(shape === 'cone' && { diameterTop: 0 }),
-          },
-          scene,
-        );
+  if (shape === 'ring') {
+    // A tube no thicker than fits, stretched to its height, so a fat ring closes its hole.
+    const tube = Math.min(y, x / 2);
+    const ring = CreateTorus(
+      name,
+      { diameter: x - tube, thickness: tube, tessellation: SIDES },
+      scene,
+    );
+    ring.bakeTransformIntoVertices(Matrix.Scaling(1, y / tube, z / x));
+    return ring;
+  }
+  const mesh = CreateCylinder(
+    name,
+    { height: y, diameter: x, tessellation: SIDES, ...(shape === 'cone' && { diameterTop: 0 }) },
+    scene,
+  );
   if (x !== z) mesh.bakeTransformIntoVertices(Matrix.Scaling(1, 1, z / x));
   return mesh;
 }
 
-/** Half of a board, up to the middle of it, and open there so that nothing shows inside it. */
-function halfBoard(name: string, { x, y, z }: Vec3, side: 1 | -1, scene: Scene): Mesh {
-  const mesh = CreateBox(name, { width: x, height: y, depth: z / 2 }, scene);
+/** A board's front with its edges, or its back: two pieces, as each has a paint of its own. */
+function boardPart(name: string, { x, y, z }: Vec3, isBack: boolean, scene: Scene): Mesh {
+  const mesh = CreateBox(name, { width: x, height: y, depth: z }, scene);
   const normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
-  mesh.setIndices(mesh.getIndices()!.filter((v) => normals[3 * v + 2]! * side > -0.5));
-  mesh.position.z = (side * z) / 4;
+  mesh.setIndices(mesh.getIndices()!.filter((v) => normals[3 * v + 2]! < -0.5 === isBack));
   return mesh;
 }
 
@@ -158,24 +163,23 @@ class BoardView extends ObjectView {
 }
 
 /** A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. */
-export function buildShape(name: string, shape: StandInShape, scene: Scene, box: Box): ObjectView {
+export function buildShape(name: string, shape: DrawnShape, scene: Scene, box: Box): ObjectView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
   root.rotationQuaternion = Quaternion.Identity();
   const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
   if (shape === 'billboard') {
-    const sides = ([1, -1] as const).map((side) => {
-      const part = `${name} ${side > 0 ? 'front' : 'back'}`;
-      const mesh = halfBoard(part, size, side, scene);
+    const [front, back] = (['front', 'back'] as const).map((side) => {
+      const part = `${name} ${side}`;
+      const mesh = boardPart(part, size, side === 'back', scene);
       mesh.parent = root;
       mesh.position.y = (min.y + max.y) / 2;
       const surface = plainMaterial(part, WHITE, scene);
       mesh.material = surface;
       return { mesh, surface };
     });
-    const [front, back] = sides as [(typeof sides)[0], (typeof sides)[0]];
-    const meshes = [front.mesh, back.mesh];
-    return new BoardView({ root, meshes, box, paintable: [] }, front.surface, back.surface);
+    const meshes = [front!.mesh, back!.mesh];
+    return new BoardView({ root, meshes, box, paintable: [] }, front!.surface, back!.surface);
   }
   const mesh = shapeMesh(shape, `${name} ${shape}`, size, scene);
   mesh.parent = root;
@@ -192,6 +196,10 @@ export function buildStandIn(
   scene: Scene,
   box: Box = STAND_IN_BOX,
 ): ObjectView {
+  return new ObjectView(standInParts(name, label, scene, box));
+}
+
+export function standInParts(name: string, label: string, scene: Scene, box: Box): ViewParts {
   const BODY = {
     width: box.max.x - box.min.x,
     height: box.max.y - box.min.y,
@@ -213,11 +221,11 @@ export function buildStandIn(
   nose.position.set(0, BODY.height * 0.75, BODY.depth / 2 + NOSE / 2);
   nose.material = plainMaterial(`${name} nose`, DARK, scene);
   const words = addLabel(label, name, scene);
-  return new ObjectView({
+  return {
     root,
     meshes: words ? [body, nose, words] : [body, nose],
     box,
     paintable: [surface],
     label: words ? { mesh: words, above: BODY.height } : undefined,
-  });
+  };
 }

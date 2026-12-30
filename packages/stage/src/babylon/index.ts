@@ -128,8 +128,19 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     for (const name of keys) stage.keyRelease(name);
     keys.clear();
   };
+  // On the window: the focus may have gone to a button or a question's box while the key was down,
+  // and then the picture isn't told (S2).
+  const keyUp = (e: KeyboardEvent) => {
+    const name = keyName(e.key);
+    // The page may say so twice, and only a key that went down here counts.
+    if (name && keys.delete(name)) stage.keyRelease(name);
+  };
   window.addEventListener('blur', letGo);
-  engine.onDisposeObservable.addOnce(() => window.removeEventListener('blur', letGo));
+  window.addEventListener('keyup', keyUp, true);
+  engine.onDisposeObservable.addOnce(() => {
+    window.removeEventListener('blur', letGo);
+    window.removeEventListener('keyup', keyUp, true);
+  });
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -137,11 +148,6 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     },
     { passive: false },
   );
-  canvas.addEventListener('keyup', (e) => {
-    const name = keyName(e.key);
-    // The page may say so twice.
-    if (name && keys.delete(name)) stage.keyRelease(name);
-  });
 }
 
 /** WebGPU, if it starts; null if the device hasn't got it or it fails to start. */
