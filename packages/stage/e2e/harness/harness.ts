@@ -458,6 +458,73 @@ async function twoSidedPanel(seeThrough: boolean) {
   return { front: await seen((5 * Math.PI) / 4), back: await seen(Math.PI / 4) };
 }
 
+/** Where the red of a capital L is, seen from its front and from its back, once it's "set". */
+async function wordsBothWays(renderer: 'webgl2' | 'auto') {
+  const seen = async (turned: boolean) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => null },
+      offscreen: true,
+      renderer,
+    });
+    const sign = objectId('sign');
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: sign,
+          model: { standIn: 'Sign', size: { x: 1, y: 2, z: 0.1 } },
+          class: 'Text',
+          transform: {
+            ...IDENTITY,
+            rotation: turned ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation,
+          },
+          paint: '#ff0000',
+          text: '',
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -4 } } },
+      markers: [],
+    });
+    const red = async (seconds: number) => {
+      stage.seek(micros(seconds));
+      const { data } = await stage.renderFrame();
+      const at: { x: number; y: number }[] = [];
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! < 60)
+          at.push({ x: (i / 4) % W, y: Math.floor(i / 4 / W) });
+      return at;
+    };
+    stage.schedule([
+      {
+        seq: 0,
+        start: micros(1),
+        duration: micros(0),
+        style: 'beginAndEndAbruptly',
+        object: sign,
+        kind: 'text',
+        text: 'L',
+      },
+    ]);
+    const before = (await red(0)).length;
+    const letter = await red(2);
+    stage.dispose();
+    const [xs, ys] = [letter.map((p) => p.x), letter.map((p) => p.y)];
+    const middle = (all: number[]) => (Math.min(...all) + Math.max(...all)) / 2;
+    const share = (all: number[], than: number) => all.filter((n) => n < than).length / all.length;
+    return {
+      before,
+      drawn: letter.length > 100,
+      left: share(xs, middle(xs)) > 0.6,
+      low: share(ys, middle(ys)) < 0.4,
+    };
+  };
+  return { front: await seen(true), back: await seen(false) };
+}
+
 async function firstCutOutFade() {
   // Stripes, every other one cut away.
   const picture = await png(8, 8, (x) => (x % 2 ? 'rgba(0, 0, 0, 0)' : 'rgb(200, 80, 40)'));
@@ -2675,6 +2742,7 @@ Object.assign(window, {
     fadedHair,
     firstCutOutFade,
     twoSidedPanel,
+    wordsBothWays,
     crossfadeSky,
     goLive,
     sceneView,
