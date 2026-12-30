@@ -517,7 +517,7 @@ The size people see is the one they will download, so it differs between compute
 >
 > To install StoryStage, go to storystage.org/download
 >
-> If you already have StoryStage, open it and choose Check for updates in Settings.
+> If you already have StoryStage, open it, go to Settings and choose Check for updates. In newer versions, it’s under Checks & updates.
 
 **If the small installer stops, or doesn't finish,** the app has already closed itself. So that StoryStage doesn't vanish in the middle of a lesson:
 
