@@ -181,7 +181,7 @@ At first the report only offered the wait, with a button for each loop (9.8). Bu
 
 In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
 
-> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film may play differently here.
 
 1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
 2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
@@ -193,7 +193,7 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 
 In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
 
-> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film may play differently here.
 
 1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
 2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.

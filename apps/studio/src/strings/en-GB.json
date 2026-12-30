@@ -1060,7 +1060,7 @@
   "alice.kind.event": "Events",
   "alice.kind.unknown": "Other",
   "alice.waits": "Short waits added to loops ({count})",
-  "alice.waitsWhy": "These “while” loops can go round without taking any time. Alice allows that, but it would stop a film. So StoryStage put a wait of 0.1 seconds at the end of each one. If a round took time already, it now takes 0.1 seconds longer. You can change or delete the waits.",
+  "alice.waitsWhy": "These “while” loops could go round without taking any time. Alice allows that, but StoryStage stops a film when it happens. So StoryStage put a wait of 0.1 seconds at the end of each one. If a round took time already, it now takes 0.1 seconds longer. You can change or delete the waits, but without one the film may stop at that loop.",
   "alice.waitIn": "{where}: one loop",
   "alice.waitsIn": "{where}: {count} loops",
   "alice.close": "Start working",
