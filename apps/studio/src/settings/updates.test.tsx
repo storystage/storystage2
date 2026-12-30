@@ -192,6 +192,18 @@ describe('an update on My films', () => {
     );
     expect(inRow().getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
+
+  it('says the size before trying again, as it may be a bigger download', async () => {
+    const updates = pretendUpdates(HERE);
+    await start(updates);
+    const size = () => inRow().queryByText(/^It’s a .* download\./);
+    for (const error of ['install_failed', 'check_failed'] as const) {
+      await act(async () => updates.set({ phase: 'failed', error }));
+      expect(size()).toBeTruthy();
+    }
+    await act(async () => updates.set({ phase: 'failed', error: 'offline' }));
+    expect(size()).toBeNull();
+  });
 });
 
 describe('Settings › Updates', () => {

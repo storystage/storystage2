@@ -31,6 +31,7 @@ export const INSTALLED = { timeout: 240_000 };
 
 export const NEW = 'There’s a new version: StoryStage 0.0.2.';
 export const READY = 'StoryStage 0.0.2 is ready.';
+export const NOT_UPDATED = /^The update didn’t finish, so this is still the version you had\./;
 
 export const press = (page: Page, name: string) =>
   updates(page).getByRole('button', { name }).click();

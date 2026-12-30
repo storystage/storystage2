@@ -8,6 +8,7 @@ import {
   filmIsWhole,
   github,
   NEW,
+  NOT_UPDATED,
   press,
   READY,
   says,
@@ -32,7 +33,6 @@ import {
 prepare();
 
 const UNSAFE = /^The download didn’t pass StoryStage’s safety check/;
-const NOT_UPDATED = /^The update didn’t finish, so this is still the version you had\./;
 
 /** Still on the old version, which works, with the last words anyone wrote. */
 async function stillWorks(page: Page) {

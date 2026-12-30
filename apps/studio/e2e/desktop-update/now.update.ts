@@ -1,5 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { cpSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { asLeft, changeOlderFilm, OLDER_FILMS, readFiles } from '../olderFilm.ts';
@@ -11,6 +12,7 @@ import {
   github,
   lastWords,
   NEW,
+  NOT_UPDATED,
   openedAgain,
   press,
   READY,
@@ -21,6 +23,7 @@ import {
 import {
   begin,
   close,
+  DATA,
   DEVICE,
   ended,
   installed,
@@ -140,6 +143,43 @@ test('Opened again as soon as it closes to update, that copy stands aside', asyn
   // It ended itself, before the installer would have ended it.
   expect(how).toBe(0);
   await filmIsWhole(await openedAgain('0.0.2'));
+});
+
+test('An installer that stops opens the old version again, which stays open', async () => {
+  await begin('0.0.1');
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await close(app);
+  // As it's left when Close and update now starts the installer.
+  const left = join(DATA, 'updates.json');
+  const trying = { version: '0.0.2', tries: 1, told: false };
+  const was = JSON.parse(readFileSync(left, 'utf8')) as object;
+  writeFileSync(left, JSON.stringify({ ...was, trying }));
+
+  // In the installer's place, where Tauri's updater puts it: another program, for ten seconds.
+  const folder = join(tmpdir(), 'StoryStage 2-0.0.2-updater-aB3xYz');
+  mkdirSync(folder, { recursive: true });
+  const program = join(folder, 'StoryStage 2-0.0.2-installer.exe');
+  cpSync(process.execPath, program);
+  utimesSync(program, new Date(), new Date());
+  const installer = spawn(program, ['-e', 'setTimeout(() => {}, 10_000)'], { stdio: 'ignore' });
+  let running = true;
+  installer.once('exit', () => (running = false));
+
+  // Opened by a person meanwhile, it stands aside.
+  const eager = launch();
+  expect(await new Promise((done) => eager.once('exit', done))).toBe(0);
+  expect(running).toBe(true);
+
+  // Opened by the installer, it waits for it to end. Then it says what happened.
+  launch(undefined, ['--update-stopped']);
+  const page = await thePage();
+  expect(running).toBe(false);
+  await expect(says(page, NOT_UPDATED)).toBeVisible({ timeout: 60_000 });
+  await expect(says(page, /^It’s a \d+ MB download\./)).toBeVisible();
+  expect(github.files().filter((name) => name.endsWith('.exe'))).toEqual([]);
+  expect(installed()?.version).toBe('0.0.1');
+  await filmIsWhole(page);
 });
 
 test('With a second copy open, neither is closed for the update until the other one is', async () => {

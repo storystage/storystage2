@@ -59,6 +59,8 @@ jobs:
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
 
+      - name: List the files a small update leaves alone (spec 05, 4.10)
+        run: node apps/desktop/scripts/kept-files.mjs
       - name: Make two update keys, to be thrown away
         run: |
           mkdir -p "$STORYSTAGE_UPDATE_TEST"
@@ -73,6 +75,7 @@ jobs:
           build() { # the version, and its kinds of installer
             pnpm --filter @storystage/desktop tauri build --bundles "$2" \
               --config ../studio/e2e/desktop/tauri.conf.json \
+              --config src-tauri/resources/kept/tauri.json \
               --config '{"version":"'"$1"'"}' \
               --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}' \
               -- --locked

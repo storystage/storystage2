@@ -487,7 +487,7 @@ The Windows setup .exe writes over the files of the version before. It never rem
 
 For the setup .exe on Windows (15.11; S1 agreed the design, 30 Dec 2026). Nearly all of its 616 MB installer is the Backstage and the speech files, the **kept files**, which most updates don't change. A small update leaves them out, and is about 17 MB. The .msi and the Mac always get the full one.
 
-**The kept files** are everything under `backstage\` and `speech\` in the install folder. Each build has a list of them, with each one's size, and the **kept number**: one SHA-256 over every path, size and SHA-256, in order of path. The list and the number are built into the app. The full installer also leaves the number in `kept-files.txt`, beside the app. The small one only reads it, so it always tells what the last full one left.
+**The kept files** are everything under `backstage\` and `speech\` in the install folder. Each build has a list of them, with each one's size, and the **kept number**: one SHA-256 over every path, size and SHA-256, in order of path. `scripts/kept-files.mjs` writes both just before the build. The list and the number are built into the app; a build made without them takes full updates only. The full installer also leaves the number in `kept-files.txt`, beside the app. The small one only reads it, so it always tells what the last full one left.
 
 **In the manifest,** a build that has a small installer says so inside its `windows-x86_64-nsis` entry. Tauri's updater, and versions before this one, ignore it:
 
@@ -514,8 +514,9 @@ The size people see is the one they will download, so it differs between compute
 **If the small installer stops, or doesn't finish,** the app has already closed itself. So that StoryStage doesn't vanish in the middle of a lesson:
 
 - **It opens again by itself** after Close and update now: still the old version, with the films as they were. The installer opens it, both when a check stops it and when copying a file fails. It shows no message of its own, as Tauri's template would for an older version.
-- **It tells the app that it stopped,** with `--update-stopped`. Otherwise the app would close itself again: one that starts while an installer is running stands aside for it. With that word it waits up to 10 seconds for the installer to end, and stands aside only if it's still running then. The app that opens is the old one, so the version before the first small update must have this already.
+- **It tells the app that it stopped,** with `--update-stopped`. Otherwise the app would close itself again: one that starts while an installer is running stands aside for it. With that word it waits up to 10 seconds for the installer to end, and stands aside only if it's still running then. The app that opens is the old one, so the version before the first small update must have this already. `now.update.ts` tries it, with another program in the installer's place.
 - **The app says that the update didn't finish,** and offers it again on My films and in Settings. It's the full one now, with its size.
+- **Try again gives the size,** as it may be a much bigger download than the first.
 - **It downloads nothing without being asked,** unless Update automatically is on. Then it tries once more by itself, as it does today after any failed update, and that's the full download.
 - **If the installer is ended from outside,** or the computer loses power, nothing opens the app, as today with a full one. After Update when I close it stays closed too. In both, it says so when it's next opened.
 
