@@ -440,8 +440,12 @@ export class ScreeningPlayer {
       });
       if (this.state.playing) this.run();
     })().finally(() => this.options.hold?.(false));
-    await this.busy;
-    this.busy = null;
+    try {
+      await this.busy;
+    } finally {
+      // A jump that failed doesn't stop the next.
+      this.busy = null;
+    }
   }
 
   /**

@@ -236,6 +236,9 @@ interface Waiting {
   readonly done: () => void;
 }
 
+/** The stage's own error once its graphics have gone: the page has its own words, and a way back (#1669). */
+const graphicsLost = (e: unknown) => e instanceof Error && e.name === 'GraphicsLost';
+
 export class Playback {
   private readonly options: PlaybackOptions;
   private readonly player: ProductionPlayer;
@@ -421,7 +424,7 @@ export class Playback {
   /** Loads the first scene, at film time 0. */
   async start(): Promise<void> {
     if (this.asks) this.options.port.post({ type: 'viewer', there: true });
-    await this.perform(this.player.start());
+    await this.orBroke(this.perform(this.player.start()));
   }
 
   /**
@@ -431,6 +434,10 @@ export class Playback {
    * At a question, the picture stops there however late `t` is (`heldAt`).
    */
   async frame(t: Micros): Promise<void> {
+    await this.orBroke(this.moveTo(t));
+  }
+
+  private async moveTo(t: Micros): Promise<void> {
     this.film = t;
     for (let loads = 0; loads < 8 && !this.over && this.scene !== null; loads++) {
       let sceneTime = Math.max(0, t - this.sceneStart);
@@ -663,13 +670,32 @@ export class Playback {
     try {
       this.handle(message);
     } catch (e) {
-      if (!this.over)
-        this.fail({
-          type: 'error',
-          error: { code: 'internal', node: null, at: 0, detail: String(e) },
-        });
+      const at =
+        message.type === 'commands' ? message.commands[0]?.start : 'at' in message && message.at;
+      this.broke(e, typeof at === 'number' ? at : this.reached());
       throw e;
     }
+  }
+
+  /** What the page asks for, which also ends play if it throws, or a live film would stand still. */
+  private async orBroke(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (e) {
+      if (!graphicsLost(e)) this.broke(e, this.reached());
+      throw e;
+    }
+  }
+
+  /** How far into its scene play is. */
+  private reached(): Micros {
+    return Math.max(0, this.film - this.sceneStart);
+  }
+
+  /** Ends play for a fault of StoryStage's own, `at` in the scene. */
+  private broke(e: unknown, at: Micros): void {
+    if (this.over) return;
+    this.fail({ type: 'error', error: { code: 'internal', node: null, at, detail: String(e) } });
   }
 
   private handle(message: FromRuntime): void {
@@ -881,11 +907,12 @@ export class Playback {
     try {
       await stage.load(action.setup, fade === null ? undefined : { crossfade: fade });
     } catch (e) {
-      if (!(e instanceof StageError)) throw e;
+      if (graphicsLost(e)) throw e;
       // A model or backdrop the stage can't find: play stops here, in plain words (6.3).
       this.scene = action.scene;
       this.sceneStart = this.film;
       this.awaitingLoaded = false;
+      if (!(e instanceof StageError)) throw e;
       this.fail({
         type: 'error',
         error: { code: 'stage', node: null, at: 0, stageCode: e.code, detail: e.message },

@@ -1876,7 +1876,7 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
     const s = new FakeStage();
     const schedule = s.schedule.bind(s);
     s.schedule = (commands) => {
-      if (commands.some((c) => c.kind === 'say')) throw broken();
+      if (commands.some((c) => c.kind === 'say' && c.text === 'hello')) throw broken();
       schedule(commands);
     };
     return s;
@@ -1929,5 +1929,80 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
     const { port } = heard();
     const timeline = await measure({ production: film, stage: stage(), port, seed: 1 });
     expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+  });
+
+  it('says when in the scene it was, for the step a check puts it on', async () => {
+    await settle();
+    const { port } = heard();
+    const later = withSceneOne([say('first'), say('hello')]);
+    const timeline = await measure({ production: later, stage: stage(), port, seed: 1 });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { at: micros(1) } });
+  });
+
+  /** Plays the example until `stage` breaks: what was thrown, and what play said. */
+  const until = async (stage: FakeStage) => {
+    await settle();
+    const playback = new Playback({
+      production: exampleProduction(),
+      stage,
+      port: runtime(),
+      mode: 'production',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    let thrown: unknown = null;
+    try {
+      await playback.start();
+      for (let frame = 1; frame <= 20 * 30 && !playback.ended(); frame++)
+        await playback.frame(micros(frame / 30));
+    } catch (e) {
+      thrown = e;
+    }
+    return { events, thrown, playback };
+  };
+  const errors = (events: readonly PlaybackEvent[]) =>
+    events.flatMap((e) => (e.kind === 'error' ? [`${e.scene} ${e.error.code}`] : []));
+  /** A stage whose load of scene `n` fails with `e`. */
+  const unloadable = (n: number, e: Error) => {
+    const s = new FakeStage();
+    const load = s.load.bind(s);
+    let loads = 0;
+    s.load = async (...args) => {
+      if (++loads === n) throw e;
+      await load(...args);
+    };
+    return s;
+  };
+
+  it.each([
+    [1, 's1'],
+    [2, 's2'],
+  ])('ends play, and tells whoever waits, when load %i fails (S1)', async (n, scene) => {
+    const { events, thrown, playback } = await until(unloadable(n, broken()));
+    expect(thrown).toEqual(broken());
+    expect(errors(events)).toEqual([`${scene} internal`]);
+    expect(playback.ended()).toBe(true);
+    expect(ended(events)).toHaveLength(1);
+  });
+
+  it('ends play, and tells whoever waits, when the picture can’t be moved on', async () => {
+    const s = new FakeStage();
+    const seek = s.seek.bind(s);
+    s.seek = (t) => {
+      if (t > micros(0.5)) throw broken();
+      seek(t);
+    };
+    const { events, thrown } = await until(s);
+    expect(thrown).toEqual(broken());
+    expect(errors(events)).toEqual(['s1 internal']);
+    expect(ended(events)).toHaveLength(1);
+  });
+
+  it('leaves lost graphics to the page, which has its own words for them (#1669)', async () => {
+    const lost = Object.assign(new Error('gone'), { name: 'GraphicsLost' });
+    const { events, thrown } = await until(unloadable(2, lost));
+    expect(thrown).toBe(lost);
+    expect(errors(events)).toEqual([]);
   });
 });

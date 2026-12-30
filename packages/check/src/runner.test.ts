@@ -5,7 +5,7 @@
  * length, and a character off camera.
  */
 import { applyEdit, nodeId, type Expression, type Statement } from '@storystage/ast';
-import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
+import type { MeasuredBlock, MeasuredScene, RuntimeWorker } from '@storystage/playback';
 import {
   exampleProduction,
   frameId,
@@ -58,6 +58,22 @@ import { checkState } from './status.ts';
 const settle = async () => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
 };
+
+/** The worker, with what the page's listener throws kept to itself: a page's own handler logs it. */
+const quietly = (worker: RuntimeWorker): RuntimeWorker => ({
+  ...worker,
+  port: {
+    ...worker.port,
+    listen: (l) =>
+      worker.port.listen((m) => {
+        try {
+          l(m);
+        } catch {
+          // Logged, on a page.
+        }
+      }),
+  },
+});
 
 const S1 = sceneId('s1');
 const F1 = frameId('f1');
@@ -883,6 +899,31 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     expect(progress.every(([done, total]) => done <= total)).toBe(true);
     expect(progress.at(-1)).toEqual([results.size, results.size]);
   });
+});
+
+it('ends, and says so on a frame, when the stage breaks in a way it has no words for (S4)', async () => {
+  const stage = new FakeStage();
+  const schedule = stage.schedule.bind(stage);
+  stage.schedule = (commands) => {
+    if (commands.some((c) => c.kind === 'say')) throw new TypeError('Cannot read the shot.');
+    schedule(commands);
+  };
+  const results = await checkScene({
+    production: exampleProduction(),
+    stage,
+    // The page's own handler logs what the port's listener throws.
+    startWorker: () => quietly(workers().start()),
+    scene: S1,
+  });
+  const problems = [...results.values()]
+    .flatMap((r) => r.items)
+    .filter((i) => i.kind === 'problem');
+  expect(problems).toEqual([
+    expect.objectContaining({
+      outcome: 'flag',
+      words: expect.stringContaining('went wrong inside StoryStage') as string,
+    }),
+  ]);
 });
 
 /** `CHECK_KINDS` as version 0.1.1 has it: it drops a frame's result with any other. */

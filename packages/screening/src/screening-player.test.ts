@@ -257,6 +257,23 @@ describe('ScreeningPlayer', () => {
     });
   });
 
+  it('says so when a scene won’t load for a reason it has no words for, and can be tried again (S1)', async () => {
+    await settle();
+    const { player, shown } = setup();
+    const timeline = (await player.prepare())!;
+    await player.seek(0);
+    const load = shown.load.bind(shown);
+    shown.load = () => Promise.reject(new TypeError('Cannot read the set.'));
+    const there = timeline.scenes[1]!.start;
+    // Thrown on, for the page's problem log.
+    await expect(player.seek(there)).rejects.toThrow('Cannot read the set.');
+    expect(player.state.error?.words).toMatch(/went wrong inside StoryStage/);
+    expect(player.state.playing).toBe(false);
+    shown.load = load;
+    await player.seek(there);
+    expect(player.state).toMatchObject({ error: null, time: there });
+  });
+
   it('stops at an error, in plain words, at its block', async () => {
     await settle();
     const p = exampleProduction();
