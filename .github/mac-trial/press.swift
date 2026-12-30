@@ -18,7 +18,9 @@ for seen in request.results ?? [] {
   all.append(text.string)
   guard let range = text.string.range(of: args[2], options: [.regularExpression, .caseInsensitive]) else { continue }
   let box = (try? text.boundingBox(for: range))??.boundingBox ?? seen.boundingBox
-  found.append((text.string, CGPoint(x: box.midX * size.width, y: (1 - box.midY) * size.height)))
+  let at = CGPoint(x: box.midX * size.width, y: (1 - box.midY) * size.height)
+  if at.y < 60 { continue }  // the Mac's own menus, and the window's title
+  found.append((text.string, at))
 }
 if args.count > 3 && args[3] == "read" { print(all.joined(separator: " | ")); exit(0) }
 found.sort { $0.1.y < $1.1.y }
