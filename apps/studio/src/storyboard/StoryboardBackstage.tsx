@@ -33,6 +33,8 @@ export interface StoryboardBackstageProps extends Thumbnails {
   onBackdrop(item: BackstageItem): void;
   /** Adds a stand-in to the cast; says why not when it can't. */
   onStandIn(name: string): string | null;
+  /** A billboard into the cast. */
+  onBillboard(): void;
   /** 3D text and 3D shapes into the cast; left out in a linear film. */
   readonly textAndShapes?: { onShape(shape: Shape): void; onText(text: string): void } | undefined;
 }
@@ -49,6 +51,7 @@ export function StoryboardBackstage({
   onAddToCast,
   onBackdrop,
   onStandIn,
+  onBillboard,
   textAndShapes,
 }: StoryboardBackstageProps) {
   const [typed, setTyped] = useState('');
@@ -126,6 +129,13 @@ export function StoryboardBackstage({
       canAdd={canAdd}
       draggable={false}
       footer={footer}
+      billboard={{
+        label: words.t('storyboard.backstage.castNamed', {
+          name: words.t('production.backstage.a.billboard'),
+          n: scene ?? 0,
+        }),
+        onAdd: onBillboard,
+      }}
       textAndShapes={
         textAndShapes && {
           ...textAndShapes,

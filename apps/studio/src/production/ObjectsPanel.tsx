@@ -45,6 +45,12 @@ import { darkLights, isLight } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
+import {
+  BillboardLook,
+  BillboardPictures,
+  isBillboard,
+  type PictureTools,
+} from './BillboardFields.tsx';
 import { ShapeSides, TextWords, hasSides } from './ShapeFields.tsx';
 import { TrackPanel, stoppedWords } from './TrackPanel.tsx';
 import { nudgeTrack, otherMetres, removeTrack, writeTrack } from './tracks.ts';
@@ -131,6 +137,7 @@ export function ObjectsPanel({
   poseStage = null,
   poseShown = 0,
   trackChoice = NO_TRACK,
+  pictures = null,
 }: {
   studio: Studio;
   /** The scene view's stage, for Pose on the stage (7.16): null until it shows the set-up. */
@@ -138,6 +145,8 @@ export function ObjectsPanel({
   /** How many times that stage has shown the set-up: Pose asks it again after each. */
   poseShown?: number;
   trackChoice?: TrackChoice;
+  /** The film's pictures, for a billboard. */
+  pictures?: PictureTools | null;
   /** The joints an object can be posed by, from its model's joints and its class's joint map. */
   poseJoints?: (object: SceneObjectSetup) => readonly PoseJoint[];
   /** A light's own values in Backstage (spec 21 section 5), or null until it opens. */
@@ -411,6 +420,16 @@ export function ObjectsPanel({
           role="group"
           aria-label={words.t('production.objects.fieldsOf', { name: entry.name })}
         >
+          {entry.object && isBillboard(entry.object) && pictures && (
+            <BillboardPictures
+              key={`${entry.key}-pictures`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+              tools={pictures}
+              onAnnounce={onAnnounce}
+            />
+          )}
           {fields(entry).map((field) => (
             <NumberBox
               key={`${entry.key}-${field}`}
@@ -445,7 +464,15 @@ export function ObjectsPanel({
               onAnnounce={onAnnounce}
             />
           )}
-          {entry.object && paintable(entry.object) && (
+          {entry.object && isBillboard(entry.object) && (
+            <BillboardLook
+              key={`${entry.key}-look`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+            />
+          )}
+          {entry.object && !isBillboard(entry.object) && paintable(entry.object) && (
             <ColourSelect
               key={`${entry.key}-colour`}
               label={words.t('production.light.colour')}
@@ -460,21 +487,25 @@ export function ObjectsPanel({
               onChoose={(id) => entry.object && paint(entry.object, id)}
             />
           )}
-          {!readOnly && onAnother && entry.object && canChangeModel(entry.object) && (
-            <div className="pr-object-another">
-              <Button
-                variant="quiet"
-                icon="category"
-                aria-label={words.t('production.another.buttonNamed', { name: entry.name })}
-                onPress={() => {
-                  setRefusal(null);
-                  onAnother(entry.name);
-                }}
-              >
-                {words.t('production.another.button')}
-              </Button>
-            </div>
-          )}
+          {!readOnly &&
+            onAnother &&
+            entry.object &&
+            !isBillboard(entry.object) &&
+            canChangeModel(entry.object) && (
+              <div className="pr-object-another">
+                <Button
+                  variant="quiet"
+                  icon="category"
+                  aria-label={words.t('production.another.buttonNamed', { name: entry.name })}
+                  onPress={() => {
+                    setRefusal(null);
+                    onAnother(entry.name);
+                  }}
+                >
+                  {words.t('production.another.button')}
+                </Button>
+              </div>
+            )}
           {!readOnly && !entry.object && (
             <MarkerButtons
               studio={studio}

@@ -28,7 +28,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
 import { asksOf, fileMark, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
-import { drawingOf } from './lesson/aliceFrame.ts';
+import { drawingOf, modelFileOf } from './lesson/aliceFrame.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
@@ -49,6 +49,8 @@ import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
 import { useSceneLengths } from './lengths/useSceneLengths.ts';
 import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
 import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
+import { FilmPictures, packingPictures } from './picture/filmPictures.ts';
+import { lostPicturesMessage } from './picture/lostPictures.ts';
 import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
 import { readSound } from './sound/readSound.ts';
 import { StudioSoundOut } from './sound/rehearseSounds.ts';
@@ -429,6 +431,12 @@ function StudioApp({
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
+  // The same for the pictures on its billboards.
+  const filmPictures = useMemo(() => new FilmPictures(), []);
+  const pictures = useMemo(
+    () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
+    [filmPictures, host],
+  );
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
   /** Shows a block in the code, which Sound may be lying over. */
@@ -437,7 +445,10 @@ function StudioApp({
     setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
   };
   // One packer for the host: a new one each render would make every save look new to useSaving.
-  const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
+  const pack = useMemo(
+    () => packingPictures(packingSounds(classPacking(host), filmSounds), filmPictures),
+    [host, filmSounds, filmPictures],
+  );
   // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
   // opened, then kept, and the class's own, read at each.
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
@@ -554,6 +565,7 @@ function StudioApp({
     message: string | null,
   ) => {
     filmSounds.reset(files.sounds, production);
+    filmPictures.reset(files.pictures);
     studio.open(production, readOnly);
     setFilm({ saver, files });
     setPlace(NOWHERE);
@@ -605,6 +617,10 @@ function StudioApp({
       result.status === 'migrated'
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
+    if (result.picturesLost?.length) {
+      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      message = message ? `${message} ${lost}` : lost;
+    }
     // An earlier version opened in place of a broken film becomes the film at once: the broken
     // one is kept as a backup, and the next lesson opens this one. An Alice world, opened as a
     // new film, is saved at once too, so it's in My films straight away.
@@ -753,9 +769,9 @@ function StudioApp({
     show(null);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const [models, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
+      const [found, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
       if (stopped) return;
-      const result = await importAliceInWorker(start, bytes, file.name, models, {
+      const result = await importAliceInWorker(start, bytes, file.name, found, {
         taken: taken ?? [],
         onModel: (n, total) => !stopped && show({ n, total }),
       });
@@ -764,8 +780,17 @@ function StudioApp({
         setAliceStep(null);
         return setNote(result.problem.message);
       }
+      // The class's models are read from the device before anything needs one.
+      await prepare(
+        result.production.storyboard.cards.flatMap((c) =>
+          c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
+        ),
+      ).catch(() => undefined);
+      const { withPoses } = await import('@storystage/a3p-import/poses');
+      const posed = await withPoses(result, (id) => modelFileOf(models.source, id));
+      if (stopped) return;
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
-      const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
+      const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
       if (stopped) return;
       const { addAlicePictures } = await import('@storystage/a3p-import/pictures');
       const pictured = await addAlicePictures(
@@ -774,13 +799,8 @@ function StudioApp({
         host.policy.pictures.add,
       );
       if (stopped) return;
-      // The world's models, drawn on its first frame. The class's are read from the device first.
+      // The world's models, drawn on its first frame.
       const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
-      await prepare(
-        pictured.production.storyboard.cards.flatMap((c) =>
-          c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
-        ),
-      ).catch(() => undefined);
       const production = await drawFirstFrame(pictured.production, result.modelFiles, (id) =>
         drawingOf(sketchSource, id),
       );
@@ -1327,6 +1347,7 @@ function StudioApp({
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}
+                  pictures={pictures}
                   soundOut={soundOut}
                   view={codeView}
                   onViewChange={setCodeView}

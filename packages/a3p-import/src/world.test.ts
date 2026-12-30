@@ -210,6 +210,35 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
+  it('names a model from its maker’s own gallery, which the file only names, once each', () => {
+    const own = (name: string, model: string) => {
+      const made = make('resources.DynamicPropResource');
+      const called = ['A', 'B'].map(() => arg(n('StringLiteral', { value: model })));
+      const superCall = n('SuperConstructorInvocationStatement', {
+        constructor: n('NamedUserConstructor', {}),
+        requiredArguments: [arg({ ...made, props: { ...made.props, requiredArguments: called } })],
+      });
+      const constructor = n('NamedUserConstructor', {
+        body: n('ConstructorBlockStatement', { constructorInvocationStatement: superCall }),
+      });
+      return field(
+        name,
+        userType(model, propType),
+        n('InstanceCreation', { constructor, requiredArguments: [] }),
+      );
+    };
+    const w = importSetUp(
+      world([own('a', 'RoadBend'), own('b', 'RoadBend'), own('c', 'Bridge')], []),
+    );
+    expect(w.setup.objects.map((o) => o.model)).toEqual([
+      { standIn: 'Road bend' },
+      { standIn: 'Road bend' },
+      { standIn: 'Bridge' },
+    ]);
+    expect(w.gaps.map((g) => g.what)).toEqual(['the road bend', 'the bridge']);
+    expect(w.gaps[0]!.why).toMatch(/^It’s from its maker’s own gallery/);
+  });
+
   it('says why a model is a stand-in: one that copies a brand isn’t only missing', () => {
     const why = (cls: string) => {
       const type = userType('Thing', javaType('SProp'));
@@ -783,6 +812,31 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       make('Orientation', 0, 0, 0, 1),
     );
     expect(says(turned, turned, at('getHead', 1))).toEqual(['cat’s pose']);
+    // Read for `withPoses`, which has the model's file, by Alice's own names for its joints.
+    const pose = (model: boolean, ...calls: AliceNode[]) =>
+      importSetUp(
+        world([cat], calls),
+        model ? { findModel: () => backstageId('Quadruped/Cat/AbyssinianCat') } : {},
+      );
+    const tail = call(
+      part('getTail2'),
+      'SJoint',
+      'setOrientationRelativeToVehicle',
+      make('Orientation', 0.5, -0.5, 0.5, 0.5),
+    );
+    const read = pose(true, turned, tail);
+    expect(read.poses).toEqual([
+      {
+        object: 'cat',
+        turns: new Map([
+          ['HEAD', { x: 0, y: 0, z: 0, w: 1 }],
+          ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
+        ]),
+        gap: read.gaps[0],
+      },
+    ]);
+    // Whatever takes the place of the one Alice posed has other bones.
+    expect(pose(false, turned).poses).toEqual([]);
     expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
     // Alice writes them all when the cat is made bigger, and nothing is lost.
     expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);

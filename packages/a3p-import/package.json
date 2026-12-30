@@ -12,6 +12,7 @@
     "./first-frame": "./src/first-frame.ts",
     "./models": "./src/models.ts",
     "./pictures": "./src/pictures.ts",
+    "./poses": "./src/poses.ts",
     "./sounds": "./src/sounds.ts",
     "./testing": "./src/testing.ts",
     "./testing-a3w": "./src/testing-a3w.ts"

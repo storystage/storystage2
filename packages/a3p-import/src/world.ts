@@ -14,6 +14,7 @@ import {
   ENUMS,
   IDENTITY,
   STORY_CLASSES,
+  TEXT_LETTERS,
   TEXT_MODEL_LENGTH,
   type BackstageId,
   type Quat,
@@ -27,7 +28,8 @@ import {
 import { listProp, nodeProp, textProp, type AliceNode, type AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
 import { words, type ImportGap } from './gaps.ts';
-import { upperSnake } from './joints.ts';
+import { jointGetter, upperSnake } from './joints.ts';
+import type { AlicePose } from './poses.ts';
 import { simsPerson, simsThing, type SimsMatch } from './sims.ts';
 
 export interface WorldOptions {
@@ -105,6 +107,8 @@ export interface WorldSetUp {
   readonly swaps: readonly AliceSwap[];
   /** The billboards and simple shapes that start with a picture, for `addAlicePictures`. */
   readonly pictures: readonly WornPicture[];
+  /** Each of Alice's own models that was posed in its scene editor (`withPoses`). */
+  readonly poses: readonly AlicePose[];
 }
 
 /** A picture of the world's own on one side of a billboard, or on a simple shape (`front`). */
@@ -278,6 +282,15 @@ const partOf = (part: AliceNode): string | null => {
   return whole?.type === 'FieldAccess' ? textProp(nodeProp(whole, 'field') ?? whole, 'name') : null;
 };
 
+/** Alice's name for the joint a part is: `LEFT_ELBOW` for `this.alice.getLeftElbow()`. */
+function jointOf(part: AliceNode, cls: StoryClass | undefined): string {
+  const method = nodeProp(part, 'method');
+  const name =
+    method?.java?.kind === 'method' ? method.java.name : textProp(method ?? part, 'name');
+  const joint = cls ? jointGetter(`S${cls}`, name ?? '') : null;
+  return joint?.kind === 'joint' ? joint.alice : upperSnake((name ?? '').replace(/^get/, ''));
+}
+
 /** A colour as `#rrggbb`, whether Alice names it or it's mixed. */
 function hexOf(e: AliceNode | null): string | null {
   const paint = paintOf(e);
@@ -339,11 +352,32 @@ const firstArgument = (initializer: AliceNode | null): AliceNode | null => {
  * (`new Alice(AliceResource.DEFAULT)`), or, from Alice 3.3, in its class's constructor
  * (`ZumaRock() { super(ZumaRockResource.DEFAULT) }`), so the constructors are followed up.
  */
-function resourceOf(
+const resourceOf = (initializer: AliceNode | null) => madeFrom(initializer, resourceIn);
+
+/**
+ * What the maker called a model from a gallery of their own (`new DynamicPropResource("Road", …)`),
+ * which stays on their computer: the world has only its name.
+ */
+const makersModel = (initializer: AliceNode | null) =>
+  madeFrom(initializer, (args) => {
+    for (const argument of args) {
+      const given = nodeProp(argument, 'expression');
+      const made = given && nodeProp(given, 'constructor')?.java;
+      if (made?.kind !== 'constructor' || !/\.Dynamic\w*Resource$/.test(made.declaringClass))
+        continue;
+      const called = nodeProp(listProp(given!, 'requiredArguments')[0] ?? argument, 'expression');
+      return (called?.type === 'StringLiteral' && textProp(called, 'value')?.trim()) || null;
+    }
+    return null;
+  });
+
+/** What `read` finds in the arguments an object is made with, or in its class's constructors. */
+function madeFrom<T>(
   initializer: AliceNode | null,
-): { key: string; name: string; variant: string } | null {
+  read: (args: readonly AliceNode[]) => T | null,
+): T | null {
   if (!initializer || initializer.type !== 'InstanceCreation') return null;
-  const direct = resourceIn(listProp(initializer, 'requiredArguments'));
+  const direct = read(listProp(initializer, 'requiredArguments'));
   if (direct) return direct;
   const seen = new Set<AliceNode>();
   for (
@@ -361,7 +395,7 @@ function resourceOf(
       'constructorInvocationStatement',
     );
     if (!invocation) return null;
-    const found = resourceIn(listProp(invocation, 'requiredArguments'));
+    const found = read(listProp(invocation, 'requiredArguments'));
     if (found) return found;
   }
   return null;
@@ -397,12 +431,6 @@ const SHAPES: Readonly<Record<string, { shape: StandInShape; label: string; size
 };
 
 /**
- * How tall a line of the stage's 3D text is, for letters 1 metre in size: Alice gives the letters'
- * size, and `StandIn.size` the line's.
- */
-const TEXT_LINE = 1.28;
-
-/**
  * How tall Alice measures some words to be, for letters 1 metre in size: from the bottom of the
  * lowest letter to the top of the tallest, so "ace" is less than "Ace", and that than "Age".
  */
@@ -418,7 +446,8 @@ function textSize(text: string, size: Vec3 | null): Vec3 {
   // Only the height counts. The width is about what its words come to.
   return {
     x: size && size.x > 0 ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
-    y: TEXT_LINE * letters,
+    // Alice gives the letters' size, and `StandIn.size` the whole line's.
+    y: letters / TEXT_LETTERS,
     z: 0.02 * letters,
   };
 }
@@ -481,6 +510,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       model: SceneObjectSetup['model'];
       flat: number | null;
       shape: string | null;
+      /** It's Alice's own model, not one in its place. */
+      own: boolean;
     }
   >();
   const swaps: AliceSwap[] = [];
@@ -558,8 +589,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const isText = aliceClass === 'STextModel';
     // Alice's `SBox`, `SBillboard` and the rest, which the stage draws as they are.
     const simple = !resource && aliceClass ? (SHAPES[aliceClass.slice(1)] ?? null) : null;
-    const label = simple?.label ?? sims?.what ?? words(resource?.name ?? shape ?? name);
-    const once = sims?.line ?? key ?? label;
+    const theirs = resource ? null : makersModel(initializer);
+    const label = simple?.label ?? sims?.what ?? words(resource?.name ?? theirs ?? shape ?? name);
+    const once = sims?.line ?? (theirs ? label : (key ?? label));
     if (!found && !simple && !isText && !reported.has(once)) {
       reported.add(once);
       gap({
@@ -572,7 +604,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
             ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
             : sims
               ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-              : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
+              : theirs
+                ? 'It’s from its maker’s own gallery, and the Alice file hasn’t got it, so a labelled stand-in takes its place.'
+                : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
     objects.set(name, {
@@ -583,6 +617,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       },
       flat: flatWidth(key, variant),
       shape: simple ? aliceClass!.slice(1) : null,
+      own: known !== null,
     });
   }
 
@@ -610,7 +645,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     return s;
   };
   /** The joints turned and moved in Alice's scene editor, by the object that has them. */
-  const posed = new Map<string, { turned: number; moved: number }>();
+  const posed = new Map<
+    string,
+    { turned: number; moved: number; unread: number; turns: Map<string, Quat> }
+  >();
   const asCode: AliceNode[] = [];
   const asCodeGaps = new Map<AliceNode, ImportGap>();
   /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
@@ -644,8 +682,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const joint = /^set(Orientation|Position)RelativeToVehicle$/.exec(name)?.[1];
     const poser = joint && target?.type === 'MethodInvocation' ? partOf(target) : null;
     if (poser !== null) {
-      const so = posed.get(poser) ?? { turned: 0, moved: 0 };
+      const so = posed.get(poser) ?? {
+        turned: 0,
+        moved: 0,
+        unread: 0,
+        turns: new Map<string, Quat>(),
+      };
       so[joint === 'Orientation' ? 'turned' : 'moved']++;
+      const q = joint === 'Orientation' ? numbersOf(argument(0), 'Orientation') : null;
+      if (q?.length === 4) {
+        const [x, y, z, w] = q as [number, number, number, number];
+        so.turns.set(jointOf(target!, objects.get(poser)?.field.storyClass), { x, y, z, w });
+      } else if (joint === 'Orientation') so.unread++;
       posed.set(poser, so);
       continue;
     }
@@ -824,15 +872,21 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     gap(kept);
   }
 
-  for (const [name, { turned, moved }] of posed) {
-    if (turned > 0)
-      gap({
+  const poses: AlicePose[] = [];
+  for (const [name, { turned, moved, unread, turns }] of posed) {
+    if (turned > 0) {
+      const own = objects.get(name)?.own ?? false;
+      const pose: ImportGap = {
         kind: 'setUp',
         what: `${words(name)}’s pose`,
         where,
-        why: 'Some of its joints were turned in Alice’s scene editor. StoryStage doesn’t bring that in yet, so it starts in its usual pose. You can pose it again on the Production stage.',
-      });
-    else if (moved < EVERY_JOINT)
+        why: `Some of its joints were turned in Alice’s scene editor. ${own ? 'That couldn’t be brought in' : 'The model here isn’t the one that was posed'}, so it starts in its usual pose. You can pose it again on the Production stage.`,
+      };
+      gap(pose);
+      // Its bones are the ones Alice posed only if it's Alice's own model.
+      if (own && unread === 0)
+        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose });
+    } else if (moved < EVERY_JOINT)
       gap({
         kind: 'setUp',
         what: `${words(name)}’s joints`,
@@ -1084,5 +1138,6 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     pictures: [...worn.values()].filter(({ object }) =>
       objectSetups.some((o) => o.id === object && typeof o.model !== 'string'),
     ),
+    poses,
   };
 }

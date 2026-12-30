@@ -65,7 +65,9 @@ export class SoftPatches implements Shadows {
   fit(timeline: Timeline): void {
     for (const [object, { mesh, caster }] of this.patches) {
       const { opacity } = timeline.current().get(object)!;
-      const patch = opacity > 0 ? patchUnder(caster.box, timeline.drawn(object)) : null;
+      // 3D text shows its words in place of its block, and they cast no shadow (`words.ts`).
+      const casts = opacity > 0 && caster.meshes.some((m) => m.isEnabled());
+      const patch = casts ? patchUnder(caster.box, timeline.drawn(object)) : null;
       mesh.setEnabled(patch !== null);
       if (!patch) continue;
       mesh.position.set(patch.x, 0.005, patch.z);
