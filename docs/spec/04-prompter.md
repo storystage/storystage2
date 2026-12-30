@@ -1061,6 +1061,7 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 
   A when step's setting is built as the listener's detail, its value checked against the setting's own choices (`HeldKeyPolicy`, `MultipleEventPolicy`). One the step doesn't give is left out, so it's the default: `fireMultiple` and `ignore`. Before, they were dropped without a word (S6, 23 Nov).
 - **An event's number is one of its inputs, not a setting:** `distance` on `proximityEnter` and `proximityExit`, and `seconds` on `timer`. A step gives it as a detail of that name (event-04 gives `distance`), and it's built as the listener's argument, as now.
+- **A when step's words say what is clicked and which keys** (30 Dec 2026), once code writes them, such as after **Change step**: "When ball is clicked.", "When the A key or the space bar is pressed." The block shows them in its menus, so its own words don't say, but a learner agrees to a step by its words. About any object, or any key, they stay "When an object is clicked." and "When a key is pressed."
 - **Anything else on a when step is refused at the plan:** a detail that is none of the event's settings, its number or its key. "“when an object is clicked” has no heldKeyPolicy setting." The 11 kept plans with a when step give only a number and a key.
 - **Which keys** (spec 02 section 6a; built on 26 Nov 2026, on S6's Story API 0.12.0):
   - a when step's `keys` (or `key`) detail, a list of Key names such as "space" or "w, up", is built as the listener's `keys`: a list of `Key` in the step's order;
@@ -1117,7 +1118,7 @@ Section 6.4 holds an event's objects and number to its step. Three more things:
 **Checked, in the plan check (6.3) and again in the build:**
 - the object exists, and its model has joints: "The tree has no joints to move.";
 - its model's joint set has that joint: "The penguin has no joint called tail3." The set is the model's Backstage line's, or an imported model's own, which `production_data` now lists with the model;
-- a stand-in has no joints yet: "The penguin is a stand-in, so it has no joints yet. Choose its model first.";
+- a stand-in has no joints yet: "The penguin is a stand-in, so it has no joints yet. Choose its model first.". A simple 3D shape or 3D text is a stand-in with a `shape`, and no model is coming for it, so it "has no joints to move" (30 Dec);
 - the action is a `Joint`'s: "A joint can turn, but it can’t move. Turn it, or have the whole penguin do it.";
 - and at the build only, where every object has its model, a model whose joints can't be told: "I can't tell which joints the penguin has.".
 
