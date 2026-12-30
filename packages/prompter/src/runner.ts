@@ -371,6 +371,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
    * A build's request is only "Build these steps.", so the words come from what came before.
    */
   #learnerWords: string[] = [];
+  /** The learner's requests alone, without the steps they changed: for a note's AI mark. */
+  #requests: string[] = [];
   #agreed: Plan | null = null;
   #open = false;
   #commented = new Set<number>();
@@ -405,6 +407,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   begin(request: string, context: RequestContext = {}): void {
     this.#agreed = asPlan(context.agreedPlan);
     this.#learnerWords.push(request);
+    this.#requests.push(request);
     // A step the Prompter never showed is the learner's own: they added it, or changed it.
     const shown = this.#agreed ? this.#plans.get(this.#agreed.plan)?.steps : undefined;
     const theirs = (this.#agreed?.steps ?? []).filter(
@@ -1204,7 +1207,12 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         parent: where.parent,
         slot: where.slot,
         index: at,
-        node: { id: mint(), kind: 'comment', text: step.words },
+        node: {
+          id: mint(),
+          kind: 'comment',
+          text: step.words,
+          ...(this.#wroteNote(step) ? { ai: 'made' as const } : {}),
+        },
       });
     }
     edits.push({
@@ -1213,7 +1221,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       parent: where.parent,
       slot: where.slot,
       index: at + edits.length,
-      node,
+      node: { ...node, ai: 'made' },
     });
     const label = defaultLabel(this.#setup.session.program(), edits.at(-1)!);
     const refused = this.#apply(edits);
@@ -1228,6 +1236,19 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if (node.kind === 'if')
       Object.assign(ids, { then: `${node.id}:then`, else: `${node.id}:else` });
     return ok(label, ids);
+  }
+
+  /**
+   * Whether a step's words are the Prompter's, so the note above its blocks says so (spec 01,
+   * section 4.7): as it showed them, and not all from the learner's own requests. A step the
+   * learner changed has the words StoryStage wrote for it, unless the change left them alone.
+   */
+  #wroteNote(step: PlanStep): boolean {
+    const shown = this.#agreed && this.#plans.get(this.#agreed.plan)?.steps;
+    if (!shown?.some((s) => s.words === step.words)) return false;
+    // A request often has no full stop where the step does.
+    const words = step.words.trim().replace(/[.!?…]+$/u, '');
+    return !theirOwn(words, () => undefined, this.#requests);
   }
 
   /** Why a held step's blocks can't go at `parent`, or null if they can (section 6.8). */
@@ -1472,11 +1493,10 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'random':
         next = {
           id: mint(),
-          kind: 'functionCall',
-          target: { id: mint(), kind: 'this' },
-          callee: { kind: 'story', name: 'getRandomWholeNumber' },
-          args: { a: value('lowest', 'WholeNumber'), b: value('highest', 'WholeNumber') },
-          details: {},
+          kind: 'randomNumber',
+          gives: 'WholeNumber',
+          from: value('lowest', 'WholeNumber'),
+          to: value('highest', 'WholeNumber'),
         };
         break;
       default:
@@ -1511,7 +1531,12 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     );
     if (!added)
       return fail('would_break_program', `A variable can't be called ${name} in this scene.`);
-    return this.#apply(added.edits) ?? ok(added.edits[0]!.label, { variable: added.id, name });
+    const edits = added.edits.map((e) =>
+      e.kind === 'declare' && e.node.kind === 'field'
+        ? { ...e, node: { ...e.node, ai: 'made' as const } }
+        : e,
+    );
+    return this.#apply(edits) ?? ok(edits[0]!.label, { variable: added.id, name });
   }
 
   #control(input: Input, scene: SceneObjects, mint: () => NodeId): Statement | Result {
@@ -2008,6 +2033,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       details,
       params,
       body: [],
+      ai: 'made',
     };
     const refused = this.#apply([
       { kind: 'declare', label: '', parent: sceneType.id, index: sceneType.listeners.length, node },

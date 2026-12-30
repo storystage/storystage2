@@ -102,13 +102,13 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
  * nothing does.
  */
 export function waitsForViewer(program: Program, p: Production, scene: SceneId): boolean {
-  const { clicks, keys, moves } = viewerActs(program, p, scene);
-  return clicks || keys || moves;
+  const { clicks, keys, moves, joystick } = viewerActs(program, p, scene);
+  return clicks || keys || moves || joystick;
 }
 
 /**
  * What a scene that waits on the viewer listens for: clicks (on the screen or an object), keys,
- * things the viewer moves (spec 23), or more than one of them, so the studio can say which. None in
+ * things the viewer moves (spec 23), the joystick and its buttons (spec 22, 5.2), or more than one of them, so the studio can say which. None in
  * a scene that doesn't wait. `clickFirst`: its code looks for Space, Enter or another key that
  * reaches the picture only once it's been clicked.
  */
@@ -120,20 +120,26 @@ export function viewerActs(
   readonly clicks: boolean;
   readonly keys: boolean;
   readonly moves: boolean;
+  readonly joystick: boolean;
   readonly clickFirst: boolean;
 } {
-  if (!isInteractive(p)) return { clicks: false, keys: false, moves: false, clickFirst: false };
+  if (!isInteractive(p))
+    return { clicks: false, keys: false, moves: false, joystick: false, clickFirst: false };
   const method = p.scenes.find((s) => s.id === scene)?.method;
   const type = program.types.find((t) => t.methods.some((m) => m.id === method));
   const events = (type?.listeners ?? []).map((l) => l.event).filter(isViewerEvent);
-  const from = new Set(events.map((e) => findEvent(e)?.from));
+  const from = new Set(events.map((e): string | undefined => findEvent(e)?.from));
   return {
     clicks: from.has('click'),
     keys: from.has('key'),
     moves: from.has('drag') || from.has('dropped'),
+    joystick: events.some((e) => JOYSTICK_EVENTS.includes(e)),
     clickFirst: events.includes('keyPress') && namesOtherKey(type),
   };
 }
+
+/** By name, as they have one `from` until the stage has its events for them (WP27.4). */
+const JOYSTICK_EVENTS: readonly string[] = ['steerWithJoystick', 'buttonPress'];
 
 /** The keys the studio passes to the picture without a click on it (`useViewerKeys`). */
 const PASSED_KEYS = /^(?:[a-z]|digit[0-9]|left|right|up|down)$/;

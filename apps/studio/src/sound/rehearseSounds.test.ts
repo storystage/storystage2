@@ -7,7 +7,7 @@ import {
 } from '@storystage/production';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { describe, expect, it } from 'vitest';
-import { nodeId, type NodeId } from '@storystage/ast';
+import { nodeId, type NodeId, type Statement } from '@storystage/ast';
 import { NO_TIMINGS, withTiming } from '../production/runTiming.ts';
 import { sceneSeconds } from '../storyboard/edits.ts';
 import { FilmSounds } from './filmSounds.ts';
@@ -101,6 +101,30 @@ describe('lengthsOf', () => {
     expect(lengthsOf(changed, kept).runLength(first!)).toBeNull();
     // The timeline still draws by it, so the cue carried from it is heard as drawn.
     expect(lengthsOf(changed, kept).lengthOf(first!)).toBe(2.5);
+  });
+
+  it('doesn’t expect a scene that asks the viewer something to end as it did (spec 22, 7)', () => {
+    const [scene1, ...rest] = p.program.types;
+    const [main, ...others] = scene1!.methods;
+    const ask: Statement = {
+      id: nodeId('askvar'),
+      kind: 'local',
+      name: 'answer',
+      type: { kind: 'story', name: 'Text' },
+      value: {
+        id: nodeId('askfun'),
+        kind: 'functionCall',
+        target: { id: nodeId('askself'), kind: 'this' },
+        callee: { kind: 'story', name: 'getStringFromUser' },
+        args: { message: { id: nodeId('askmsg'), kind: 'text', value: 'Who?' } },
+        details: {},
+      },
+    };
+    const types = [{ ...scene1!, methods: [{ ...main!, body: [ask] }, ...others] }, ...rest];
+    const film = withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive');
+    const lengths = lengthsOf(film, withTiming(NO_TIMINGS, film, first!, whole));
+    expect(lengths.runLength(first!)).toBeNull();
+    expect(lengths.lengthOf(first!)).toBe(2.5);
   });
 });
 

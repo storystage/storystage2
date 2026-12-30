@@ -50,9 +50,15 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { playedProgram, type FrameId, type Production, type SceneId } from '@storystage/production';
+import {
+  playedProgram,
+  sceneVaries,
+  type FrameId,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
@@ -147,6 +153,8 @@ const NOT_YET: ScreeningState = {
   showing: null,
   waiting: false,
   changed: false,
+  question: null,
+  shown: [],
   error: null,
   captions: [],
 };
@@ -162,13 +170,15 @@ function measuredSounds(
   files: SoundSource,
 ): LiveSounds {
   const lengths = new Map(timeline.scenes.map((s) => [s.scene, s.length / 1_000_000]));
-  const waits = new Set(timeline.scenes.filter((s) => s.waits).map((s) => s.scene));
+  const waits = new Set(
+    timeline.scenes.filter((s) => s.waits || sceneVaries(p, s.scene)).map((s) => s.scene),
+  );
   return new LiveSounds({
     out,
     production: p,
     lengthOf: (scene) => lengths.get(scene) ?? 0,
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
-    // waits has no length to fade by.
+    // waits, asks or goes by chance has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
     // Without a scene that waits, the film plays as it was measured, so its blocks' sounds are known.
     ...(waits.size > 0
@@ -756,6 +766,17 @@ export function ScreeningTab(props: ScreeningTabProps) {
             void slot.get()?.seek(t);
           }}
           player={<div ref={canvasRef} className="sr-canvas" />}
+          {...(state.question
+            ? {
+                below: (
+                  <QuestionBox
+                    key={state.question.id}
+                    {...state.question}
+                    onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
+                  />
+                ),
+              }
+            : {})}
           captions={state.captions}
           error={state.error}
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}

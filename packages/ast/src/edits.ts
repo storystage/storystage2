@@ -108,6 +108,16 @@ export interface SetAi extends Labelled {
   readonly ai: AiMark | null;
 }
 
+/**
+ * Shows a variable to the viewer while an interactive film plays, with these words beside its value,
+ * or stops showing it (`null`). Spec 22, section 2.1.
+ */
+export interface SetShown extends Labelled {
+  readonly kind: 'setShown';
+  readonly node: NodeId;
+  readonly words: string | null;
+}
+
 export type EditOperation =
   | Insert
   | Remove
@@ -118,7 +128,8 @@ export type EditOperation =
   | SetEnabled
   | SetComment
   | Retype
-  | SetAi;
+  | SetAi
+  | SetShown;
 
 // ---- Refusals --------------------------------------------------------------------------------
 
@@ -508,6 +519,17 @@ function setAi(program: Program, index: Index, edit: SetAi) {
   };
 }
 
+function setShown(program: Program, index: Index, edit: SetShown) {
+  const { node } = found(index, edit.node);
+  if (node.kind !== 'field' || node.initial === null) throw new EditRefused('not_here');
+  return {
+    program: update(program, index, edit.node, (n) =>
+      edit.words === null ? without(n, 'shown') : ({ ...n, shown: edit.words } as AstNode),
+    ),
+    inverse: { ...edit, words: node.shown ?? null } as EditOperation,
+  };
+}
+
 function perform(program: Program, index: Index, edit: EditOperation) {
   switch (edit.kind) {
     case 'insert':
@@ -530,6 +552,8 @@ function perform(program: Program, index: Index, edit: EditOperation) {
       return retype(program, index, edit);
     case 'setAi':
       return setAi(program, index, edit);
+    case 'setShown':
+      return setShown(program, index, edit);
     default:
       throw new EditRefused('would_break');
   }
@@ -574,6 +598,8 @@ function newParts(edit: EditOperation, index: Index): [unknown, string, string?]
       return [[edit.type, 'typeRef']];
     case 'setAi':
       return edit.ai === null ? [] : [[edit.ai, 'aiMark']];
+    case 'setShown':
+      return edit.words === null ? [] : [[edit.words, 'textValue']];
     default:
       return [];
   }
@@ -785,5 +811,7 @@ export function defaultLabel(program: Program, edit: EditOperation): string {
     case 'setAi':
       if (edit.ai === null) return `Take the AI mark off ${target(edit.node)}`;
       return `Mark ${target(edit.node)} as ${edit.ai === 'made' ? 'made with AI' : 'changed'}`;
+    case 'setShown':
+      return `${edit.words === null ? 'Stop showing' : 'Show'} ${target(edit.node)} to the viewer`;
   }
 }
