@@ -1015,6 +1015,15 @@ A plan that puts an `add`, `change` or `stage` step after a when step isn't show
 - **Never runs:** a drop is refused if nothing in the plan or the scene lets the viewer move any of what's dropped, in the words the editors show beside such a block.
 - **An event's words name who it's about** once a learner has changed its step: "When penguin touches fox." Before, they showed the names in the phrase, `{setA}` and `{setB}`.
 
+**The joystick and its two buttons** (27.4, spec 22, section 5.2; S7, 30 Dec 2026). `steerWithJoystick` and `buttonPress` are when steps, for interactive films:
+
+- **Which button is a choice, not an object.** The step gives it in `button`, `button1` or `button2`, and the build and Plan only hold the event to it. Before, anything an event took that wasn't a number was read as an object.
+- **`buttonWords` is what the button says**, with the Story API's own limit and count (`buttonWordsFit`). It follows section 6.5: the script's words or the learner's, never Claude's, so with none given it's left out and the button shows its number. A name in braces is refused, as the button is there before the scene starts.
+- **`steerWithJoystick` holds no steps**, as `moveWithArrowKeys` doesn't. It takes a `speed`, a number more than 0, which the plan gives only if the learner did.
+- **The plan says both,** as the learner agrees to them: "When button 1, which says “Jump”, is pressed." and "Steer penguin with the joystick, at 3 metres a second."
+- **Change step** has which button, the words on it and how fast. The last two can be left empty. Where the step has no button yet, it says "Choose…".
+- Until the runtime has them (WP27.4), neither event is offered (`OFFERED_EVENTS`), so no plan can have one.
+
 **No other method.** Blocks go only in the scene's script method and the plan's listeners: never in another of the scene's methods, a learner's procedure or a character's move (7.14). Their bodies are the learner's (6.9).
 
 **A frame's listener.** `code_frame`'s place is always in the script method, so in a frame's plan, the steps after a when step go in that step's listener, not at that place. Each block built there is linked to the frame, as a block the frame built (10.8), though it's inside a listener the build made. The listener itself isn't linked, as links are blocks in a statement list. Until this is built, a block in a new listener isn't linked: the runner counts the new listener as covering it.
@@ -1045,7 +1054,7 @@ When the build's last turn ends, every agreed step must have landed. If one hasn
 Section 6.4 holds an event's objects and number to its step. Three more things:
 
 - **An event's settings are its own, as the catalogue lists them for it** (spec 02, section 6): its `details` without `setOfVisuals`, which is its objects (6.4).
-  - `sceneStart`, `moveWithArrowKeys` and `letViewerMove` take none.
+  - `sceneStart`, `moveWithArrowKeys` and `letViewerMove` take none, `steerWithJoystick` takes `speed`, and `buttonPress` takes `buttonWords` with the two policies.
   - The three key events take `keys`, `heldKeyPolicy` and `multipleEventPolicy` (Story API 0.12.0).
   - Every other event takes only `multipleEventPolicy`.
 
