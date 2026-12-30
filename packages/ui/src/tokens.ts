@@ -60,6 +60,9 @@ export const COLOR_TOKENS = [
   // Sketches: black lines on white in both themes
   'sketch-paper',
   'sketch-ink',
+  // Controls drawn over the scene's picture, the same in both themes, as the picture is
+  'on-picture',
+  'on-picture-edge',
   // The Blocks editor's workspace (screen 02): dotted, with each method in its own box
   'code',
   'code-dots',
@@ -131,6 +134,8 @@ export const colors: Readonly<Record<Theme, Readonly<Record<ColorToken, string>>
     'unavailable-text': '#8F8476',
     'sketch-paper': '#FFFFFF',
     'sketch-ink': '#161412',
+    'on-picture': '#FFFFFF',
+    'on-picture-edge': '#161412',
     code: '#15120F',
     'code-dots': '#3D342C',
     'code-method': '#3A3027',
@@ -197,6 +202,8 @@ export const colors: Readonly<Record<Theme, Readonly<Record<ColorToken, string>>
     'unavailable-text': '#8A7D70',
     'sketch-paper': '#FFFFFF',
     'sketch-ink': '#161412',
+    'on-picture': '#FFFFFF',
+    'on-picture-edge': '#161412',
     code: '#F3EEE6',
     'code-dots': '#D8CCBC',
     'code-method': '#EFE6D9',

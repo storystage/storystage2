@@ -1,8 +1,9 @@
 /**
- * A listener's keys or objects, one at a time (the owner's choice of 24 Nov 2026; `14-editors.md`
- * section 2.3 item 5), as Tiles has them: "or ▾" after the last item asks for another, and each
- * item's menu takes it out, through the shared model's `addItemPlace` and `itemChange`. Taking out
- * the last takes the detail out, so a listener is never left with an empty list.
+ * A list's items, one at a time (the owner's choice of 24 Nov 2026; `14-editors.md` section 2.3
+ * item 5), as Tiles has them: "add ▾" after the last item asks for another, or "or ▾" in a
+ * listener's keys or objects, and each item's menu takes it out, through the shared model's
+ * `addItemPlace` and `itemChange`. Taking out a listener's last takes the detail out, so it's never
+ * left with an empty list.
  */
 import type { NodeId, Program } from '@storystage/ast';
 import {
@@ -23,23 +24,27 @@ import blockWords from './strings/en-GB.json' with { type: 'json' };
 const WORDS = blockWords as Readonly<Record<string, string>>;
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
-/** What "or ▾" on `list` asks for, or null when it isn't a listener's list. */
+/** What "or ▾" or "add ▾" on `list` asks for, or null when it isn't a list. */
 export function addItemAsk(
   program: Program,
   list: NodeId,
 ): { readonly place: ValuePlace; readonly label: string } | null {
-  const of = listenerListOf(program, list);
-  const place = of && addItemPlace(program, list);
-  return place ? { place, label: of.words } : null;
+  const place = addItemPlace(program, list);
+  if (!place) return null;
+  const nth = fill(WORDS['slot.itemAt']!, { n: place.param! });
+  return { place, label: listenerListOf(program, list)?.words ?? nth };
 }
 
-/** "or ▾", and its accessible name: "or, add another to which keys". */
+/** "or ▾", and its accessible name: "or, add another to which keys". Any other list has "add ▾". */
 export function addItemWords(
   program: Program,
   list: NodeId,
 ): { readonly shows: string; readonly name: string } | null {
   const of = listenerListOf(program, list);
-  if (!of) return null;
+  if (!of)
+    return (
+      addItemPlace(program, list) && { shows: WORDS['block.add']!, name: WORDS['block.addName']! }
+    );
   const join = joinWord(of.listener.event);
   return {
     shows: fill(WORDS['block.addItem']!, { join }),
@@ -70,8 +75,8 @@ export function chooseNeeded(
 
 /**
  * The item menu's "Take up arrow out" for `item`, with its change and where focus goes after it,
- * when `item` is one of a listener's keys or objects; else null. Focus stays on the list, or goes
- * to the listener when the last item takes the list with it (S6's review of #675).
+ * when `item` is in a list; else null. Focus stays on the list, or goes to the listener when the
+ * last item takes the list with it (S6's review of #675).
  */
 export function takeOutItem(
   program: Program,
@@ -80,12 +85,11 @@ export function takeOutItem(
 ): { readonly words: string; readonly change: MenuChange; readonly then: NodeId } | null {
   const at = indexProgram(program).get(item);
   if (!at?.parent || at.slot !== 'items' || typeof at.key !== 'number') return null;
-  const of = listenerListOf(program, at.parent);
-  if (!of) return null;
   const list = indexProgram(program).get(at.parent)?.node;
-  const last = list?.kind === 'arrayOf' && list.items.length === 1;
+  if (list?.kind !== 'arrayOf') return null;
+  const of = list.items.length === 1 ? listenerListOf(program, at.parent) : null;
   return {
-    then: last ? of.listener.id : at.parent,
+    then: of ? of.listener.id : at.parent,
     words: fill(WORDS['block.removeItem']!, {
       item: describer(program, options)(at.node as never),
     }),

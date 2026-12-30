@@ -113,8 +113,9 @@ const BLOCK_WORDS = blockWords as Readonly<Record<string, string>>;
 export function slotWords(place: ValuePlace, node: Statement | Expression): string {
   // As Tiles names its question (spec 14, 2.3): a parameter's or detail's words, a variable's
   // own name for what it starts as, or else the slot's words ("how many times").
+  // A list counts from 0, as Python and Java do (the owner's choice of 30 Dec 2026; spec 22, 2.2).
   if (place.slot === 'items' && place.param !== undefined)
-    return fill(BLOCK_WORDS['slot.itemAt']!, { n: String(Number(place.param) + 1) });
+    return fill(BLOCK_WORDS['slot.itemAt']!, { n: place.param });
   if (place.param !== undefined)
     return STORY[`param.${place.param}`] ?? STORY[`detail.${place.param}`] ?? place.param;
   if (node.kind === 'local') return node.name;

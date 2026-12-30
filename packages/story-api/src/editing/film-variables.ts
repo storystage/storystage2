@@ -15,6 +15,7 @@ import {
   type Program,
   type TypeRef,
 } from '@storystage/ast';
+import type { NotSaved } from '../catalog/may-save.ts';
 import { shownProblem, type ShownProblem } from '../catalog/shown.ts';
 import { indexOf, typesOf } from './cache.ts';
 import {
@@ -82,6 +83,16 @@ export function addFilmVariable(
   const said = label ?? fill(word('filmVariable.added'), { name });
   const index = filmVariablesOf(program).length;
   return { edits: [{ kind: 'declare', parent: null, index, node, label: said }], id };
+}
+
+/**
+ * The line that tells the maker why the film's variable `field` isn't saved for a viewer who
+ * carries on later (spec 22, section 3.1; D's words). `whatMayBeSaved` gives the reason, and the
+ * blocks to show them.
+ */
+export function notSavedWords(why: NotSaved, field: FieldDecl): string {
+  const yesOrNo = field.type.kind === 'story' && field.type.name === 'Boolean';
+  return word(`filmVariable.${why}${why === 'usedElsewhere' && yesOrNo ? '.yesOrNo' : ''}`);
 }
 
 // ---- What the viewer sees (spec 22, section 2.1) ----------------------------------------------

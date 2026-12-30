@@ -16,7 +16,10 @@ import {
   eventDefault,
   findEntry,
   findEvent,
+  inRange,
   isBuilt,
+  holdsNoBlocks,
+  isKindOf,
   isViewerEvent,
   isViewerQuestion,
   isEnumName,
@@ -26,7 +29,7 @@ import {
   type ParamDef,
   type TypeName,
 } from '@storystage/story-api';
-import { word } from '@storystage/story-api/editing';
+import { fill, word } from '@storystage/story-api/editing';
 import {
   DECISION_WORDS,
   afterDecision,
@@ -61,6 +64,7 @@ import {
   namesOn,
   notHere,
   opening,
+  quotedEvent,
   saidOn,
   sameNames,
   sameOneProblem,
@@ -120,11 +124,16 @@ export interface PlanWorld {
    * key event. Required, so a caller can't forget it and let clicks through.
    */
   readonly interactive: boolean;
+  /**
+   * Whether a sound is one the film has: its own by id, or a shelf sound its code already plays.
+   * Claude is never told a film's sounds, and a block with one that isn't there is silent.
+   */
+  readonly hasSound: (sound: string) => boolean;
 }
 
 /** Why a click or a key isn't offered in a linear film (decision 0097; spec 04, section 2.6). */
 export const LINEAR_FILM =
-  'This film is linear, so nothing in it waits for a click or a key. The learner can press "Make this film interactive" in the New menu, or choose Interactive, next to the Arc in the Storyboard; don\'t change it yourself.';
+  'This film is linear, so nothing in it waits for a click, a key or an answer, or for the viewer to move something. The learner can press "Make this film interactive" in the New menu, or choose Interactive, next to the Arc in the Storyboard; don\'t change it yourself.';
 
 /**
  * The blocks whose `text` is words in the film, held to the script or the learner's own words
@@ -179,7 +188,8 @@ const propertyWords = (name: string) => (name === 'turn_degrees' ? 'turn' : name
  * How many lists of objects a listener uses: a click's is its setOfVisuals detail, where none
  * means everything; any other event's are its arguments, where an empty one means it never runs.
  */
-function eventObjects(event: NonNullable<ReturnType<typeof findEvent>>) {
+type Event = NonNullable<ReturnType<typeof findEvent>>;
+function eventObjects(event: Event) {
   const args = event.args.filter((a) => a.type !== 'Number');
   return {
     lists: event.details.includes('setOfVisuals') ? 1 : args.length,
@@ -199,6 +209,27 @@ export function eventNames(step: PlanStep, isObject: (name: string) => boolean):
 }
 
 /**
+ * Who a when step names for each list its event takes, in order: its actor, then its target (both,
+ * for an event with one list), and any more in a setting named after the list, such as `onto`.
+ */
+export function eventGroups(step: PlanStep, event: Event): string[][] {
+  const lists = event.args.filter((a) => a.type !== 'Number');
+  const own = [step.actor, targetOf(step)];
+  return lists.map((list, i) => {
+    const more = step.details.find((d) => d.name === list.name)?.value ?? '';
+    const names = [...(lists.length > 1 ? [own[i]!] : own), ...listItems(more)];
+    return [...new Set(names.filter((n) => n !== '' && n !== 'scene' && n !== 'this'))];
+  });
+}
+/** The settings that name more objects for an event's lists. */
+const listSettings = (event: Event) =>
+  event.args.filter((a) => a.type.endsWith('[]')).map((a) => a.name);
+/** A key dropped on a lock isn't a lock dropped on a key (spec 23, section 9); touching is mutual. */
+export const oneWay = (event: Event) => event.from === 'dropped';
+const same = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/**
  * Why a step's event can't be built, or null: who it's about must be in the scene, an event with
  * lists of objects needs one for each, and one that takes a number needs the step to give it.
  */
@@ -213,22 +244,38 @@ function whenProblem(
   if (!interactive && isViewerEvent(event.name)) return LINEAR_FILM;
   const detail = eventDetailProblem(step, event);
   if (detail) return detail;
-  const { lists, needed } = eventObjects(event);
+  const { lists, needed, single } = eventObjects(event);
   if (lists > 0) {
     const { actor } = step;
     if (actor !== 'scene' && actor !== 'this' && !stage.objects.has(actor)) return missing(actor);
     const names = eventNames(step, (name) => stage.objects.has(name));
     const marker = names.find((name) => isMarker(name, stage));
     if (marker !== undefined)
-      return `A ${step.action} event can’t be about ${marker}, as a marker is only a place to go to or face.`;
-    const named = names.length;
-    if (needed === 2 && named < 2)
-      return `A ${step.action} event needs two objects: who, and what it meets.`;
-    if (needed === 1 && named < 1) return `A ${step.action} event needs an object.`;
+      return `${quotedEvent(step.action)} can’t use ${marker}, as a marker is only a place to go to or face.`;
+    const groups = eventGroups(step, event);
+    const gone = groups.flat().find((name) => !stage.objects.has(name));
+    if (gone !== undefined) return missing(gone);
+    if (needed === 2 && groups.some((g) => g.length === 0))
+      return oneWay(event)
+        ? `${quotedEvent(step.action)} needs two things: what’s dropped, and what it’s dropped on.`
+        : `${quotedEvent(step.action)} needs two things: who, and what it meets.`;
+    if (needed === 1 && groups[0]!.length === 0)
+      return `${quotedEvent(step.action)} needs ${single ? 'one thing' : 'at least one thing'}.`;
+    // A list of models takes only what's drawn, so not the camera or a light (spec 23, section 2).
+    const lists = event.args.filter((a) => a.type !== 'Number');
+    const unseen = groups
+      .filter((_, i) => lists[i]!.type === 'Model[]')
+      .flat()
+      .find((name) => {
+        const cls = stage.objects.get(name);
+        return !!cls && !isKindOf(cls, 'Model');
+      });
+    if (unseen !== undefined)
+      return `${quotedEvent(step.action)} can’t use ${unseen}, as it can’t be seen in the film.`;
   }
   const number = event.args.find((a) => a.type === 'Number');
   return number && stepNumber(step) === null
-    ? `A ${step.action} event needs a value for ${number.name}.`
+    ? `${quotedEvent(step.action)} needs a number for ${number.name}.`
     : null;
 }
 
@@ -281,15 +328,15 @@ function keysProblem(
 ): string | null {
   const keys = stepKeys(step) ?? [];
   if (keys.length === 0)
-    return `Say which keys a ${step.action} event is for, or leave keys out for any key.`;
+    return `Say which keys ${quotedEvent(step.action)} is for, or leave keys out for any key.`;
   const own = event.keys ?? enumValues('Key');
   const other = keys.find((k) => !own.includes(k));
   if (other !== undefined)
     return event.keys
-      ? `A ${step.action} event isn’t for ${other}: it’s for ${event.keys.join(', ')}.`
+      ? `${quotedEvent(step.action)} isn’t for ${other}: it’s for ${event.keys.join(', ')}.`
       : `${other} isn’t a key. Use a Key name, such as space or w.`;
   const twice = keys.find((k, i) => keys.indexOf(k) !== i);
-  return twice === undefined ? null : `A ${step.action} event names ${twice} twice.`;
+  return twice === undefined ? null : `${quotedEvent(step.action)} names ${twice} twice.`;
 }
 
 /** Why a when step's detail isn't one its event takes, or null (section 6.10). */
@@ -298,22 +345,23 @@ function eventDetailProblem(
   event: NonNullable<ReturnType<typeof findEvent>>,
 ): string | null {
   const settings = eventSettings(event);
+  const lists = listSettings(event);
   const numbers = event.args.filter((a) => a.type === 'Number').map((a) => a.name);
   for (const { name, value } of step.details) {
-    if (numbers.includes(name)) continue;
+    if (numbers.includes(name) || lists.includes(name)) continue;
     // `key` is `keys` by another name, as Claude has written it (spec 04, section 6.10).
     const keys = name === 'key' && keyed(event) ? 'keys' : name;
-    if (!settings.includes(keys)) return `A ${step.action} event has no ${name} setting.`;
+    if (!settings.includes(keys)) return `${quotedEvent(step.action)} has no ${name} setting.`;
     if (keys === 'keys') {
       if (step.details.filter((d) => d.name === 'key' || d.name === 'keys').length > 1)
-        return `A ${step.action} event says which keys once, as keys.`;
+        return `${quotedEvent(step.action)} says which keys once, as keys.`;
       const keys = keysProblem(step, event);
       if (keys) return keys;
       continue;
     }
     const type = DETAILS[name]?.type;
     if (type && isEnumName(type) && !enumValues(type).includes(value))
-      return `A ${step.action} event’s ${name} can’t be ${value}.`;
+      return `${quotedEvent(step.action)} can’t have ${value} as its ${name}.`;
   }
   return null;
 }
@@ -394,14 +442,28 @@ function markerProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | 
  * Why a Story API block can't be given one of its step's settings, or null (section 6.3): the build
  * would refuse it, such as an amount of "score", after the learner had agreed to it.
  */
-function settingProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
+function settingProblem(
+  step: PlanStep,
+  entry: ApiEntry,
+  stage: Stage,
+  world: PlanWorld,
+): string | null {
   for (const { name, value } of step.details) {
-    const type = entry.params.find((p) => p.name === name)?.type ?? DETAILS[name]?.type;
-    if (type && !valueFits(value, type, (object) => stage.objects.get(object), namesOn(stage)))
-      return `A ${step.action} block’s ${settingWords(name)} can’t be ${value}.`;
+    const def = entry.params.find((p) => p.name === name) ?? DETAILS[name];
+    if (!def) continue;
+    const cant = `A ${step.action} block’s ${settingWords(name)} can’t be ${value}.`;
+    if (!valueFits(value, def.type, (object) => stage.objects.get(object), namesOn(stage)))
+      return cant;
+    if (def.type === 'Audio' && !world.hasSound(value)) return NO_SOUND(value);
+    // A name in braces is a number only the film knows, as it plays.
+    if (def.range && bracedName(value) === null && !inRange(Number(value), def.range))
+      return `${cant} ${word(`answer.${def.range}`)}`;
   }
   return null;
 }
+
+const NO_SOUND = (sound: string) =>
+  `This film has no sound called ${sound}. To use another, choose it in a “play” block in the code.`;
 
 /** Whether a step's value fits an input of a learner's procedure (section 6.9). */
 function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode): boolean {
@@ -417,8 +479,7 @@ function inputFits(input: OwnInput, value: string, stage: Stage, code: PlanCode)
 /**
  * Why a block isn't offered, or null (section 3.1): one nothing runs yet, such as `goAlong` (spec
  * 02, `isBuilt`), or a question to the viewer, which films can ask but the Prompter can't plan until
- * section 6.13's part of it is built. Then a linear film refuses them with `LINEAR_FILM`, as it does
- * a click.
+ * section 6.13's part of it is built.
  */
 export function unbuilt(entry: ApiEntry): string | null {
   if (isViewerQuestion(entry.name))
@@ -427,6 +488,13 @@ export function unbuilt(entry: ApiEntry): string | null {
     ? null
     : `StoryStage can’t run ${entry.name} yet, so that block isn’t offered.`;
 }
+
+/**
+ * Why a block isn't offered in this film, or null: it asks the viewer something and the film is
+ * linear, with nobody to answer (decision 0097), or it isn't offered in any (`unbuilt`).
+ */
+export const notOffered = (entry: ApiEntry, interactive: boolean): string | null =>
+  !interactive && isViewerQuestion(entry.name) ? LINEAR_FILM : unbuilt(entry);
 
 /** The problem with a step that calls one of the learner's procedures (section 6.9). */
 function ownProblem(
@@ -516,7 +584,7 @@ function questionProblem(
   if (cls === null || cls === undefined) return null;
   const who = actor === 'this' ? 'scene' : actor;
   const entry = findEntry(cls, action);
-  const notYet = entry ? unbuilt(entry) : null;
+  const notYet = entry ? notOffered(entry, world.interactive) : null;
   if (notYet) return notYet;
   if (!entry || entry.kind !== 'function')
     return `${action} isn’t a question you can ask about the ${who}.`;
@@ -536,7 +604,7 @@ function questionProblem(
   return (
     markerProblem(step, entry, stage) ??
     givenTargetProblem(step, entry, stage) ??
-    settingProblem(step, entry, stage)
+    settingProblem(step, entry, stage, world)
   );
 }
 
@@ -600,7 +668,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (joint && (!entry || entry.kind !== 'procedure'))
         return `A joint can turn, but it can’t ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
       // A question to the viewer isn't a step's block, but say why it isn't offered (3.1).
-      const notYet = entry ? unbuilt(entry) : null;
+      const notYet = entry ? notOffered(entry, world.interactive) : null;
       if (notYet) return notYet;
       if (!entry || entry.kind !== 'procedure') {
         const given = bracedName(step.actor);
@@ -628,7 +696,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       if (marker) return marker;
       const taken = givenTargetProblem(step, entry, stage);
       if (taken) return taken;
-      const unfit = settingProblem(step, entry, stage);
+      const unfit = settingProblem(step, entry, stage, world);
       if (unfit) return unfit;
       if (!WORDED.has(step.action)) return null;
       const said = given('text') ?? world.lines.get(step.line);
@@ -664,22 +732,51 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
 }
 
 /**
- * The events that hold no blocks: the runtime does what they say, and never runs a block inside
- * one (spec 18). A step built there would never happen, so a plan can't put one there (6.10).
+ * Why each step after a when step that holds none can't go there, by step index (6.10): the event
+ * does what it says by itself, so a step built there would never happen (`holdsNoBlocks`).
  */
-const HOLDS_NO_STEPS: ReadonlySet<string> = new Set(['moveWithArrowKeys']);
-
-/** Why each step after a when step that holds none can't go there, by step index (6.10). */
 function neverRuns(steps: readonly PlanStep[]): Map<number, string> {
   const found = new Map<number, string>();
   let event: string | null = null;
   steps.forEach((s, i) => {
     if (s.kind === 'when') event = s.action;
-    else if (event !== null && HOLDS_NO_STEPS.has(event))
+    else if (event !== null && holdsNoBlocks(event))
       found.set(
         i,
-        `Nothing goes inside a ${event} event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.`,
+        `Nothing goes inside ${quotedEvent(event)}, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.`,
       );
+  });
+  return found;
+}
+
+/**
+ * Why a drop in the plan could never happen, by step index: nothing in the plan or the scene lets
+ * the viewer move what's dropped (spec 23, section 9). The editors say the same beside the block.
+ */
+function neverDropped(steps: readonly PlanStep[], world: PlanWorld): Map<number, string> {
+  const found = new Map<number, string>();
+  const groups = steps.map((s) => {
+    const event = s.kind === 'when' ? findEvent(s.action) : null;
+    return event ? eventGroups(s, event)[0] : undefined;
+  });
+  const movable = new Set(
+    steps.flatMap((s, i) => (s.action === 'letViewerMove' ? (groups[i] ?? []) : [])),
+  );
+  const scene = world.code?.scene;
+  const names = new Map(scene?.fields.map((f) => [f.id, f.name]));
+  for (const l of scene?.listeners ?? []) {
+    const list = l.event === 'letViewerMove' ? l.args['objects'] : undefined;
+    // A list kept in a variable could hold anything.
+    if (list && list.kind !== 'arrayOf' && list.kind !== 'none') return found;
+    if (list?.kind !== 'arrayOf') continue;
+    for (const e of list.items) if (e.kind === 'fieldRef') movable.add(names.get(e.field) ?? '');
+  }
+  steps.forEach((s, i) => {
+    const dropped = s.action === 'droppedOn' ? (groups[i] ?? []) : [];
+    if (dropped.length === 0 || dropped.some((n) => movable.has(n))) return;
+    const said = dropped.reduce((left, right) => fill(word('words.or'), { left, right }));
+    // In the editors' own words.
+    found.set(i, fill(word('never.dropped'), { names: said }));
   });
   return found;
 }
@@ -690,6 +787,7 @@ export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanPro
   const holding = holdProblems(steps);
   const stranded = neverRuns(steps);
   const named = sameNames(steps, stage);
+  const undropped = neverDropped(steps, world);
   const firstWhen = steps.findIndex((s) => s.kind === 'when');
   return steps.flatMap((step, i) => {
     // A set-up step sets how the scene starts, so inside an event it would read as something the
@@ -699,7 +797,13 @@ export function checkPlan(steps: readonly PlanStep[], world: PlanWorld): PlanPro
         ? 'Steps that set up the scene go before any when step.'
         : null;
     const message =
-      holding.get(i) ?? late ?? stranded.get(i) ?? named.get(i) ?? stepProblem(step, stage, world);
+      holding.get(i) ??
+      late ??
+      stranded.get(i) ??
+      named.get(i) ??
+      stepProblem(step, stage, world) ??
+      undropped.get(i) ??
+      null;
     // What it makes is there for the steps after it, so a problem with one isn't said again on each.
     stageStep(stage, step, world);
     return message === null ? [] : [{ step: i + 1, message }];
@@ -1003,7 +1107,12 @@ function eventDiffers(
     if (others.length === 0)
       return differs('has two groups: give one in objects and the other in other_objects');
     if (named.some((name) => !built.includes(name))) return differs(about);
-  }
+    const [first, second] = eventGroups(step, event);
+    if (oneWay(event) && !(same(objects, first!) && same(others, second!)))
+      return differs(
+        `is about ${first!.join(', ')} dropped on ${second!.join(', ')}: give what's dropped in objects, and what it's dropped on in other_objects`,
+      );
+  } else if (event.from === 'drag' && !same(objects, named)) return differs(about);
   return null;
 }
 
@@ -1039,6 +1148,11 @@ export function listenerFits(
     if (built.some((name) => !named.includes(name))) return false;
     if (named.length > 0 && built.length === 0) return false;
     if (needed === 2 && named.some((name) => !built.includes(name))) return false;
+    if (event.from === 'drag' || oneWay(event)) {
+      const lists = event.args.filter((a) => a.type !== 'Number');
+      const groups = eventGroups(step, event);
+      if (!lists.every((a, i) => same(objectsIn(listener.args[a.name]), groups[i]!))) return false;
+    }
   }
   for (const arg of event.args.filter((a) => a.type === 'Number')) {
     const given = listener.args[arg.name];
