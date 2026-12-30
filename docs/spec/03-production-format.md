@@ -252,9 +252,14 @@ A scene is two things, kept in step:
 - **It's never worked out from the label,** as a learner may have called a stand-in "Box".
 - **`billboard` goes only with the class `Billboard`, and the others only with `Prop`,** so a shape never has joints. A film that says otherwise is refused.
 - **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.
-- **Choosing a real model** takes the shape away with the stand-in.
+- **Choosing a real model** takes the shape away with the stand-in, and a back colour with it. A model in a ball's or a ring's place goes to its underside, as a model stands on its origin (`changeModel`).
+- **What the stage makes of odd sizes:** it measures a disc and a billboard as 1 cm thick, whatever the side that means nothing says, and draws a ring's tube no thicker than fits. Neither is refused.
+- **A billboard's back** is `SceneObjectSetup.backPaint`, a colour as `paint` is, on class `Billboard` only. Left out, it's as the front.
 
 **The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
+
+- **Its size:** a line is as tall as the stand-in's `size.y`, and as wide as its words come, centred across and front to back. With no `size`, a line is 1 metre tall. The object's own scale applies in both cases.
+- **Its origin** is the baseline of the last line's letters, with the earlier lines above it, as in Alice.
 
 ### 2.1 Undoing the program and the set-up together
 

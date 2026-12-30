@@ -367,7 +367,7 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   s.array(setup.objects, 'setup.objects', (o, p) => {
     // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
     // opens.
-    const optional = ['opacity', 'paint', 'vehicle', 'joints', 'light', 'text'];
+    const optional = ['opacity', 'paint', 'backPaint', 'vehicle', 'joints', 'light', 'text'];
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
@@ -376,6 +376,10 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     transform(s, o.transform, join(p, 'transform'));
     if (o.opacity !== undefined) s.number(o.opacity, join(p, 'opacity'), 0, 1);
     if (o.paint !== undefined) s.string(o.paint, join(p, 'paint'));
+    if (o.backPaint !== undefined) {
+      s.string(o.backPaint, join(p, 'backPaint'));
+      if (o.class !== 'Billboard') s.fail(join(p, 'backPaint'), 'should be only on a billboard');
+    }
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
     if (o.light !== undefined) {
       lightChange(s, o.light, join(p, 'light'));

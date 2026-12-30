@@ -206,6 +206,11 @@ export interface SceneObjectSetup {
   readonly opacity?: number;
   /** A paint name from the Story API's list, or a `#rrggbb` colour. */
   readonly paint?: string;
+  /**
+   * The colour of a billboard's back, as `paint` is (format 1.21.0). Only on a `Billboard`. Left out,
+   * its back is as its front.
+   */
+  readonly backPaint?: string;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**

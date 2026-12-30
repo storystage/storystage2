@@ -38,6 +38,7 @@ What it adds:
 - **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
 - **The words a 3D text starts with** (the owner's choice of 30 Dec 2026; S4, for S3 and S6): `SceneObjectSetup.text`, optional, only on an object of class `Text`, at most 1,000 characters (`TEXT_MODEL_LENGTH`), line breaks allowed. Without it, 3D text is a labelled outline until a block sets its words, as before.
 - **Simple shapes and billboards** (the same choice): `StandIn.shape`, optional, one of `box`, `ball`, `cylinder`, `cone`, `disc`, `ring` and `billboard` (`STAND_IN_SHAPES`). `billboard` goes only with the class `Billboard`, and the others only with `Prop`. A stand-in without it is drawn as before, and so is one whose shape a build doesn't know.
+- **A billboard's back colour** (the same choice): `SceneObjectSetup.backPaint`, optional, only on an object of class `Billboard`, a colour as `paint` is. Without it, the back is as the front.
 - **How a "play" sound block plays** (workplan 11.13; Story API 0.20.0; S2 and S6): `playAudio` takes the details `volume`, `fadeIn`, `fadeOut`, `playFrom` and `playTo`, each optional. A block without them plays as before.
 
 ## 1.20.0

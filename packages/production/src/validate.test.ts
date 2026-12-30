@@ -129,6 +129,14 @@ describe('the shape checks', () => {
     expect(shaped(3, 'Prop')).toEqual([expect.stringMatching(/model\.shape: should be text/)]);
   });
 
+  it('a back colour is only on a billboard (format 1.21.0)', () => {
+    expect(withObject({ class: 'Billboard', backPaint: 'black' })).toEqual([]);
+    expect(withObject({ class: 'Billboard', backPaint: 3 })).toHaveLength(1);
+    expect(withObject({ class: 'Prop', backPaint: 'black' })).toEqual([
+      expect.stringMatching(/\.backPaint: should be only on a billboard/),
+    ]);
+  });
+
   it('lets in a shape from a newer StoryStage, to draw as a labelled outline', () => {
     const model = { standIn: 'Pyramid', shape: 'pyramid' };
     expect(withObject({ class: 'Prop', model })).toHaveLength(1);

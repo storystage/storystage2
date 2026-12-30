@@ -447,7 +447,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     expect(lights.map((o) => o.light)).toEqual([light, undefined, undefined, undefined]);
   });
 
-  it('keeps the words of 3D text and a stand-in’s shape (format 1.21.0)', () => {
+  it('keeps 3D text’s words, a stand-in’s shape and a back colour (format 1.21.0)', () => {
     const scene = p.scenes[0]!.id;
     const { transform } = p.scenes[0]!.setup.objects[0]!;
     let film: Production = p;
@@ -458,6 +458,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
         class: 'Prop',
         model: { standIn: 'Hoop', shape: 'ring', size: { x: 1, y: 0.1, z: 1 } },
       },
+      { name: 'Sign', class: 'Billboard', model: { standIn: 'Sign', shape: 'billboard' } },
     ] as const) {
       const added = addObject(film, scene, { ...what, transform }, `Add ${what.name}`);
       if (!added.ok) throw new Error(added.refusal.code);
@@ -470,7 +471,11 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
         setup: {
           ...s.setup,
           objects: s.setup.objects.map((o) =>
-            o.class === 'Text' ? { ...o, text: 'Once upon\na time' } : o,
+            o.class === 'Text'
+              ? { ...o, text: 'Once upon\na time' }
+              : o.class === 'Billboard'
+                ? { ...o, backPaint: '#000000' }
+                : o,
           ),
         },
       })),
