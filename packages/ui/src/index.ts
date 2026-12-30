@@ -78,9 +78,11 @@ export {
   type SceneFrames,
 } from './FrameStrip.tsx';
 export {
+  MoveButtons,
   MoveThings,
   movableWords,
   placeWords,
+  type MoveButtonsProps,
   type MovePlace,
   type MoveResult,
   type MoveStep,

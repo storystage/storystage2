@@ -675,3 +675,169 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(screen.queryByRole('button', { name: 'Move the camera here' })).toBeNull();
   });
 });
+
+describe('tracks (spec 24, section 6)', () => {
+  const tracks = (s: Studio) => setupOf(s).tracks ?? [];
+  const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(screen.getByRole('button', { name }));
+  /** Add a track, chosen by its shape. */
+  async function add(user: ReturnType<typeof userEvent.setup>, shape: string, rails = true) {
+    await press(user, 'Add a track');
+    await user.click(screen.getByRole('radio', { name: shape }));
+    if (!rails) await user.click(screen.getByRole('switch', { name: 'With rails' }));
+    await press(user, 'Add track');
+  }
+  /** Chooses the whole track, or a point of it. */
+  async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: /What to change/ }));
+    await user.click(await screen.findByRole('option', { name }));
+  }
+
+  it('adds a shape where they look, chosen and listed, as one undo step', async () => {
+    const { fake, studio, onAnnounce } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Oval');
+    expect(tracks(studio())).toMatchObject([
+      { id: 'track1', looped: true, rails: { gauge: 2.02 }, points: { length: 6 } },
+    ]);
+    expect(studio().undoLabel).toBe('Add track1');
+    expect(onAnnounce).toHaveBeenCalledWith(expect.stringMatching(/^track1 is on the ground/));
+    expect(within(list()).getByRole('option', { name: /^track1/ }).textContent).toBe('track1Track');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1' }));
+    act(() => studio().undo());
+    expect(tracks(studio())).toEqual([]);
+  });
+
+  it('by keyboard and buttons alone: a point added, raised and taken out, and the rails off', async () => {
+    const { fake, studio, onAnnounce } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Circle', false);
+    expect(tracks(studio())[0]).not.toHaveProperty('rails');
+    await choose(user, 'Point 2 of 4');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1', point: 1 }));
+    await press(user, 'Add a point after this');
+    expect(tracks(studio())[0]!.points).toHaveLength(5);
+    expect(onAnnounce).toHaveBeenCalledWith('Added point 3 of 5.');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1', point: 2 }));
+    // The arrow keys and Page Up, from any of the buttons that move it.
+    act(() => screen.getByRole('button', { name: 'Move up' }).focus());
+    await user.keyboard('{PageUp}{PageUp}');
+    expect(tracks(studio())[0]!.points[2]!.position.y).toBeCloseTo(0.2, 6);
+    expect(studio().undoLabel).toBe('Move Point 3 of track1');
+    await press(user, 'Put on the ground');
+    expect(tracks(studio())[0]!.points[2]!.position.y).toBe(0);
+    await press(user, 'Remove this point');
+    expect(tracks(studio())[0]!.points).toHaveLength(4);
+    expect(onAnnounce).toHaveBeenCalledWith('Removed point 3. 4 are left.');
+    await user.click(screen.getByRole('switch', { name: 'Show the rails' }));
+    expect(tracks(studio())[0]!.rails).toEqual({ gauge: 2.02 });
+    // Undone to where it began, one press at a time.
+    for (let n = 0; n < 7; n++) act(() => studio().undo());
+    expect(tracks(studio())).toEqual([]);
+  });
+
+  it('chooses the whole track when the chosen point is undone', async () => {
+    const { fake, studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    await choose(user, 'Point 2 of 2');
+    await press(user, 'Add a point after this');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1', point: 2 }));
+    act(() => studio().undo());
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1' }));
+    expect(screen.getByRole('button', { name: /What to change/ }).textContent).toMatch(
+      /The whole track/,
+    );
+  });
+
+  it('says what stopped a change, and leaves the track as it was', async () => {
+    const { studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    const before = tracks(studio());
+    await user.click(screen.getByRole('switch', { name: 'Loop' }));
+    expect(screen.getByText('A loop needs at least 3 points.').getAttribute('role')).toBe('status');
+    await choose(user, 'Point 1 of 2');
+    await press(user, 'Remove this point');
+    expect(screen.getByText('A track needs at least 2 points.')).toBeTruthy();
+    expect(tracks(studio())).toEqual(before);
+    const y = screen.getByRole('textbox', { name: 'y (m)' });
+    await user.clear(y);
+    await user.type(y, '45{Enter}');
+    expect(screen.getByText('That’s as steep as a track can be.')).toBeTruthy();
+    expect(tracks(studio())[0]!.points[0]!.position.y).toBeGreaterThan(10);
+  });
+
+  it('writes a drag on the picture once it’s let go, and says what stopped it', async () => {
+    const { fake, studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    const was = tracks(studio())[0]!;
+    const track = {
+      ...was,
+      points: was.points.map((p, n) => (n === 1 ? { position: { ...p.position, z: 9 } } : p)),
+    };
+    const target = { track: 'track1', point: 1 };
+    const drag = { did: 'movedPoint', target, track, stopped: null } as const;
+    act(() => fake().dragTrack({ ...drag, final: false }));
+    expect(tracks(studio())[0]).toEqual(was);
+    act(() => fake().dragTrack({ ...drag, stopped: 'slope', final: true }));
+    expect(tracks(studio())[0]).toEqual(track);
+    expect(studio().undoLabel).toBe('Move a point of track1');
+    expect(screen.getByText('That’s as steep as a track can be.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /What to change/ }).textContent).toMatch(/Point 2/);
+    // A plus where there's no room for a point changes nothing, and is no step to undo.
+    act(() =>
+      fake().dragTrack({
+        did: 'addedPoint',
+        target: { track: 'track1' },
+        track,
+        stopped: 'close',
+        final: true,
+      }),
+    );
+    expect(studio().undoLabel).toBe('Move a point of track1');
+    expect(
+      screen.getByText(/^That would put two points less than 10 centimetres apart/),
+    ).toBeTruthy();
+  });
+
+  it('starts a direction of its own from the one worked out', async () => {
+    const { studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    await choose(user, 'Point 1 of 2');
+    expect(screen.queryByRole('textbox', { name: 'Turn (turns)' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'My own' }));
+    const heading = tracks(studio())[0]!.points[0]!.heading!;
+    expect([0, 0.25, 0.5, 0.75]).toContain(heading);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Turn (turns)' }).value).toBe(
+      String(heading),
+    );
+    await user.click(screen.getByRole('radio', { name: 'Worked out' }));
+    expect(tracks(studio())[0]!.points[0]).not.toHaveProperty('heading');
+  });
+
+  it('picks all of it up from the list: moved, made bigger and put down as one step', async () => {
+    const { studio, onAnnounce } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Circle');
+    const before = tracks(studio())[0]!;
+    act(() =>
+      within(list())
+        .getByRole('option', { name: /^track1/ })
+        .focus(),
+    );
+    await user.keyboard('{Enter}{PageUp}{+}{Enter}');
+    expect(onAnnounce).toHaveBeenCalledWith(expect.stringMatching(/^Picked up track1\./));
+    expect(onAnnounce).toHaveBeenLastCalledWith('Put down track1.');
+    const now = tracks(studio())[0]!;
+    expect(now.points.every((p) => Math.abs(p.position.y - 0.1) < 1e-9)).toBe(true);
+    const wide = (t: typeof now) =>
+      Math.max(...t.points.map((p) => p.position.x)) -
+      Math.min(...t.points.map((p) => p.position.x));
+    expect(wide(now) / wide(before)).toBeCloseTo(1.1, 6);
+    act(() => studio().undo());
+    expect(tracks(studio())[0]).toEqual(before);
+  });
+});

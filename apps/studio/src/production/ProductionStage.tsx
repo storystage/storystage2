@@ -60,7 +60,7 @@ import {
 import { StoryboardSetup } from './StoryboardSetup.tsx';
 import { liveLinks, withLink } from './links.ts';
 import { addMarker } from './markers.ts';
-import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
+import { MARKER_KEY, TRACK_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
 import { AnotherModelDialog } from './AnotherModelDialog.tsx';
@@ -75,7 +75,10 @@ import {
   withMarker,
 } from './setup.ts';
 import { addObject, objectName, withObject } from '@storystage/production';
-import type { EditTarget, EditableStage, PlacedTarget } from '@storystage/stage';
+import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
+import { AddTrackDialog } from './AddTrackDialog.tsx';
+import { stoppedWords } from './TrackPanel.tsx';
+import { addTrack, tracksOf, withTrack, type LookingAt } from './tracks.ts';
 import {
   CAMERA,
   type BackstageId,
@@ -255,6 +258,19 @@ const DRAG_STEP = {
   turn: 'production.objects.turnStep',
   size: 'production.objects.sizeStep',
 } as const;
+
+/** What's chosen as Objects in this scene knows it, and back. */
+function keyOf(target: EditTarget | null): string | null {
+  if (target === null) return null;
+  if ('marker' in target) return `${MARKER_KEY}${target.marker}`;
+  return 'track' in target ? `${TRACK_KEY}${target.track}` : target.object;
+}
+function targetOf(key: string | null): EditTarget | null {
+  if (key === null) return null;
+  if (key.startsWith(MARKER_KEY)) return { marker: key.slice(MARKER_KEY.length) };
+  if (key.startsWith(TRACK_KEY)) return { track: key.slice(TRACK_KEY.length) };
+  return { object: key as ObjectId };
+}
 
 /**
  * A handle drag let go, as one undo step: an object named for what the drag did ("Turn
@@ -519,7 +535,22 @@ export function ProductionStage({
   const [stageNote, setStageNote] = useState<string | null>(null);
   // What's chosen on the stage and in Objects in this scene, for the scene it was chosen in.
   const [choice, setChoice] = useState<{ scene: SceneId; target: EditTarget } | null>(null);
-  const chosen = choice && choice.scene === scene ? choice.target : null;
+  const target = choice && choice.scene === scene ? choice.target : null;
+  // A track's point can go, as when adding it is undone: then all of the track is chosen.
+  const points =
+    target && 'track' in target && scene !== null
+      ? (tracksOf(p, scene).find((t) => t.id === target.track)?.points.length ?? 0)
+      : 0;
+  const chosen = useMemo<EditTarget | null>(
+    () =>
+      target && 'track' in target && target.point !== undefined && target.point >= points
+        ? { track: target.track }
+        : target,
+    [target, points],
+  );
+  // Add a track, while its window is open, and what the last change to a track said.
+  const [adding, setAdding] = useState<{ scene: SceneId; looking: LookingAt } | null>(null);
+  const [trackNote, setTrackNote] = useState<string | null>(null);
   // The scene view's stage, for the Pose panel's hands and feet (7.16), and how many times it has
   // shown the set-up, so the panel asks it again after each load.
   const [poseStage, setPoseStage] = useState<{ stage: EditableStage; shown: number } | null>(null);
@@ -583,6 +614,7 @@ export function ProductionStage({
   const [another, setAnother] = useState<{ scene: SceneId; name: string } | null>(null);
   const hasFrames = scene !== null && sceneFrames(p, scene).length > 0;
   const choose = (target: EditTarget | null) => {
+    setTrackNote(null);
     setChoice(target && scene !== null ? { scene, target } : null);
     // Its place, size and colour are in Objects in this scene.
     if (target) stageFolds.open('objects', true);
@@ -678,6 +710,23 @@ export function ProductionStage({
     );
   };
 
+  /** Set up from storyboard, under the view, once the offer above it has gone. */
+  const offersSetUp = !!studio && studio.readOnly === null && hasFrames && offer.length === 0;
+
+  const addTheTrack = (line: TrackLine, rails: boolean) => {
+    setAdding(null);
+    if (!studio || scene === null) return;
+    const added = addTrack(studio.production, scene, line, rails, (name) =>
+      words.t('production.track.addStep', { name }),
+    );
+    if (!added.ok) return setStageNote(refusalWords(added.refusal));
+    const done = studio.step(added.step);
+    if (!done.ok) return setStageNote(done.reason);
+    setStageNote(null);
+    choose({ track: added.name });
+    onAnnounce(words.t('production.track.added', { name: added.name }));
+  };
+
   return (
     <div className="pr">
       {/* The frame strip, with Undo and Redo at its end, so they take no row of their own. */}
@@ -741,6 +790,19 @@ export function ProductionStage({
                         value="camera"
                         onChange={() => {}}
                       />
+                      <div className="pr-scene-controls">
+                        <Button variant="secondary" icon="keep" isDisabled>
+                          {words.t('production.view.addMarker')}
+                        </Button>
+                        <Button variant="secondary" icon="gesture" isDisabled>
+                          {words.t('production.track.add')}
+                        </Button>
+                      </div>
+                      {offersSetUp && (
+                        <Button variant="secondary" icon="groups" isDisabled>
+                          {words.t('production.fromStoryboard.button')}
+                        </Button>
+                      )}
                       <p className="pr-in-shot" />
                     </div>
                   </div>
@@ -786,7 +848,7 @@ export function ProductionStage({
                   sounds={sceneSounds}
                   chosen={chosen}
                   onChoose={choose}
-                  {...(studio && studio.readOnly === null && hasFrames && offer.length === 0
+                  {...(offersSetUp
                     ? {
                         onSetUp: () => {
                           if (plan.length > 0) return setAsking(scene);
@@ -814,6 +876,30 @@ export function ProductionStage({
                     choose({ marker: added.name });
                     onAnnounce(words.t('production.view.markerAdded', { name: added.name }));
                   }}
+                  onAddTrack={(looking) => setAdding({ scene, looking })}
+                  onTrack={({ did, target, track, stopped }) => {
+                    if (!studio) return;
+                    const name = target.track;
+                    const step = {
+                      movedPoint: 'production.track.movePointStep',
+                      movedTrack: 'production.track.moveAllStep',
+                      addedPoint: 'production.track.addPointStep',
+                    } as const;
+                    // A plus with no room for a point gives the track back as it was.
+                    const refused = did === 'addedPoint' && stopped !== null;
+                    if (!refused)
+                      studio.commit(
+                        words.t(step[did], { name }),
+                        withTrack(studio.production, scene, name, track, track.rails),
+                      );
+                    choose(target);
+                    if (stopped)
+                      setTrackNote(
+                        refused && stopped !== 'points'
+                          ? words.t(`production.track.refused.${stopped}`)
+                          : stoppedWords(stopped, name),
+                      );
+                  }}
                   onCameraStepped={(transform, step) => {
                     if (!studio) return;
                     studio.commit(
@@ -837,24 +923,15 @@ export function ProductionStage({
                 <ObjectsPanel
                   studio={studio}
                   scene={scene}
-                  chosen={
-                    chosen === null
-                      ? null
-                      : 'marker' in chosen
-                        ? `${MARKER_KEY}${chosen.marker}`
-                        : 'object' in chosen
-                          ? chosen.object
-                          : null
-                  }
-                  onChoose={(key) =>
-                    choose(
-                      key === null
-                        ? null
-                        : key.startsWith(MARKER_KEY)
-                          ? { marker: key.slice(MARKER_KEY.length) }
-                          : { object: key as ObjectId },
-                    )
-                  }
+                  chosen={keyOf(chosen)}
+                  onChoose={(key) => choose(targetOf(key))}
+                  trackChoice={{
+                    point: chosen && 'track' in chosen ? (chosen.point ?? null) : null,
+                    onPoint: (track, point) =>
+                      choose(point === null ? { track } : { track, point }),
+                    note: trackNote,
+                    onNote: setTrackNote,
+                  }}
                   onAnnounce={onAnnounce}
                   poseStage={poseStage?.stage ?? null}
                   poseShown={poseStage?.shown ?? 0}
@@ -879,6 +956,14 @@ export function ProductionStage({
                       : words.t('production.objects.standIn', { kind: o.model.standIn })
                   }
                 />
+                {adding?.scene === scene && (
+                  <AddTrackDialog
+                    tracks={tracksOf(p, scene)}
+                    looking={adding.looking}
+                    onAdd={addTheTrack}
+                    onClose={() => setAdding(null)}
+                  />
+                )}
                 {another?.scene === scene && (
                   <AnotherModelDialog
                     studio={studio}

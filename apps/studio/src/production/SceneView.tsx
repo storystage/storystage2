@@ -17,7 +17,15 @@ import {
   type Production,
   type SceneId,
 } from '@storystage/production';
-import type { EditTarget, EditableStage, PlacedTarget, Stage, ViewStep } from '@storystage/stage';
+import type {
+  EditTarget,
+  EditableStage,
+  PlacedTarget,
+  Stage,
+  TrackEvent,
+  ViewStep,
+} from '@storystage/stage';
+import { lookingAt, type LookingAt } from './tracks.ts';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
@@ -103,6 +111,10 @@ export interface SceneViewProps {
   onCameraStepped?(transform: Transform, step: ViewStep): void;
   /** Add a marker: where the view is, Look around's or the scene camera's. */
   onAddMarker?(transform: Transform): void;
+  /** Add a track: where the view looks, for a new one's nearest side (spec 24). */
+  onAddTrack?(looking: LookingAt): void;
+  /** A drag on a track was let go, or a plus on it pressed: what became of it. */
+  onTrack?(event: TrackEvent): void;
   /** False on a film that can't be changed: no handles and no Move the camera here. */
   readonly canEdit?: boolean;
   /**
@@ -188,6 +200,7 @@ export default function SceneView(props: SceneViewProps) {
   const shelf = useRef(models.shelf);
   const onChoose = useRef(props.onChoose);
   const onMoved = useRef(props.onMoved);
+  const onTrack = useRef(props.onTrack);
   const onEditable = useRef(props.onEditable);
   useEffect(() => {
     announce.current = props.onAnnounce;
@@ -197,6 +210,7 @@ export default function SceneView(props: SceneViewProps) {
     shelf.current = models.shelf;
     onChoose.current = props.onChoose;
     onMoved.current = props.onMoved;
+    onTrack.current = props.onTrack;
     onEditable.current = props.onEditable;
   });
   // Counts each time the set-up has been shown, so what asks the stage about it asks again.
@@ -393,6 +407,9 @@ export default function SceneView(props: SceneViewProps) {
     const offEdit = editable.onEdit((e) => {
       if (e.final) onMoved.current?.(e.target, e.transform);
     });
+    const offTrack = editable.onTrack((e) => {
+      if (e.final) onTrack.current?.(e);
+    });
     // Esc during a drag, a handle's or a hand's (0073), puts it back with no step; otherwise
     // the key is left for whatever else uses it.
     const onKey = (k: KeyboardEvent) => {
@@ -404,6 +421,7 @@ export default function SceneView(props: SceneViewProps) {
     return () => {
       offTap();
       offEdit();
+      offTrack();
       window.removeEventListener('keydown', onKey, true);
     };
   }, [editable]);
@@ -705,27 +723,50 @@ export default function SceneView(props: SceneViewProps) {
           </Button>
         )}
         {/*
-         * Speed while a scene plays, and while none does, Add a marker here: there from the start,
-         * and off until the set-up is shown. Coming then, it moved the page.
+         * Speed while a scene plays, and while none does, Add a marker here and Add a track: there
+         * from the start, and off until the set-up is shown. Coming then, they moved the page.
          */}
         <div className="pr-scene-swap">
           <Room>
             <Button variant="secondary" icon="keep">
               {words.t('production.view.addMarker')}
             </Button>
+            <Button variant="secondary" icon="gesture">
+              {words.t('production.track.add')}
+            </Button>
           </Room>
           <Room>
             <Segmented {...speed} onChange={() => {}} />
           </Room>
-          {idle && canEdit && props.onAddMarker && (
-            <Button
-              variant="secondary"
-              icon="keep"
-              isDisabled={!ready}
-              onPress={() => editable && props.onAddMarker?.(editable.viewTransform())}
-            >
-              {words.t('production.view.addMarker')}
-            </Button>
+          {idle && canEdit && (
+            <div className="pr-scene-controls">
+              {props.onAddMarker && (
+                <Button
+                  variant="secondary"
+                  icon="keep"
+                  isDisabled={!ready}
+                  onPress={() => editable && props.onAddMarker?.(editable.viewTransform())}
+                >
+                  {words.t('production.view.addMarker')}
+                </Button>
+              )}
+              {props.onAddTrack && (
+                <Button
+                  variant="secondary"
+                  icon="gesture"
+                  isDisabled={!ready}
+                  onPress={() => {
+                    const size = canvasRef.current?.getBoundingClientRect();
+                    if (!editable || !size) return;
+                    const groundAt = (down: number) =>
+                      editable.pick(size.width / 2, size.height * down).ground;
+                    props.onAddTrack?.(lookingAt(editable.viewTransform(), groundAt));
+                  }}
+                >
+                  {words.t('production.track.add')}
+                </Button>
+              )}
+            </div>
           )}
           {!idle && <Segmented {...speed} onChange={(s) => rehearsal()?.setSpeed(Number(s))} />}
         </div>

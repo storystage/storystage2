@@ -1,6 +1,7 @@
 /**
  * Objects in this scene (`07-ux.md` section 7.2): the scene's set-up as a list beside the view,
- * its keyboard path, as the sketches are on a frame: its objects, then its markers. Choosing one
+ * its keyboard path, as the sketches are on a frame: its objects, its markers, then its tracks,
+ * which have a panel of their own (`TrackPanel`). Choosing one
  * shows its fields: x, y and z in metres, its turn in turns (Alice's unit) and, for an object, its
  * size and its colour, its model's own until one is chosen. A light has no size: it has its own values (`LightPanel`) and, for a spotlight, a tilt. Typing in a field moves it on the stage, as one undo step for each run of typing ("Move
  * penguin"). The choice is the scene view's too: clicking an object or a marker on the stage
@@ -11,7 +12,7 @@
  */
 import type { SceneId } from '@storystage/production';
 import type { EditableStage } from '@storystage/stage';
-import type { LightLook, SceneObjectSetup, Transform } from '@storystage/story-api';
+import type { LightLook, SceneObjectSetup, TrackSetup, Transform } from '@storystage/story-api';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ListBox, ListBoxItem, type Key } from 'react-aria-components';
 import { FoldButton } from '../folds.tsx';
@@ -44,6 +45,8 @@ import { darkLights, isLight } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
+import { TrackPanel, stoppedWords } from './TrackPanel.tsx';
+import { nudgeTrack, otherMetres, removeTrack, withTrack } from './tracks.ts';
 
 const OBJECT_FIELDS: readonly SetupField[] = ['x', 'y', 'z', 'turn', 'size'];
 /** A marker has a place and a turn, and no size. */
@@ -80,15 +83,36 @@ const paintsFor = (now: string | undefined): readonly ColourChoice[] => [
 
 /** A marker's key in the list and in `chosen`: object names can't hold a colon. */
 export const MARKER_KEY = 'marker:';
+/** And a track's. */
+export const TRACK_KEY = 'track:';
 
-/** One row of the list: an object or a marker. */
-interface Entry {
+/** A track's part of the panel, shared with the scene view: a drag there changes it too. */
+export interface TrackChoice {
+  /** The chosen point, from 0, or `null` for the whole track. */
+  readonly point: number | null;
+  readonly onPoint: (track: string, point: number | null) => void;
+  /** What the last change said. */
+  readonly note: string | null;
+  readonly onNote: (words: string | null) => void;
+}
+const NO_TRACK: TrackChoice = { point: null, onPoint: () => {}, note: null, onNote: () => {} };
+
+/** One row of the list: an object, a marker or a track. */
+interface Placed {
   readonly key: string;
   readonly name: string;
   readonly transform: Transform;
   /** The object, or null for a marker. */
   readonly object: SceneObjectSetup | null;
+  readonly track?: undefined;
 }
+interface Tracked {
+  readonly key: string;
+  readonly name: string;
+  readonly track: TrackSetup;
+  readonly object: null;
+}
+type Entry = Placed | Tracked;
 
 export function ObjectsPanel({
   studio,
@@ -105,12 +129,14 @@ export function ObjectsPanel({
   onAnother,
   poseStage = null,
   poseShown = 0,
+  trackChoice = NO_TRACK,
 }: {
   studio: Studio;
   /** The scene view's stage, for Pose on the stage (7.16): null until it shows the set-up. */
   poseStage?: EditableStage | null;
   /** How many times that stage has shown the set-up: Pose asks it again after each. */
   poseShown?: number;
+  trackChoice?: TrackChoice;
   /** The joints an object can be posed by, from its model's joints and its class's joint map. */
   poseJoints?: (object: SceneObjectSetup) => readonly PoseJoint[];
   /** A light's own values in Backstage (spec 21 section 5), or null until it opens. */
@@ -123,7 +149,7 @@ export function ObjectsPanel({
   onAnother?: ((name: string) => void) | undefined;
   /** Says a pick-up and a put-down to a screen reader. */
   onAnnounce?: (words: string) => void;
-  /** What's chosen, here or on the stage: an object's name, or `marker:` and a marker's id. */
+  /** What's chosen, here or on the stage: an object's name, or `marker:` or `track:` and an id. */
   chosen: string | null;
   onChoose: (key: string | null) => void;
   /** Opens the Code editor at a block: Remove says where the code uses an object. */
@@ -148,14 +174,20 @@ export function ObjectsPanel({
       transform: m.transform,
       object: null,
     })),
+    ...(setup?.tracks ?? []).map((track) => ({
+      key: `${TRACK_KEY}${track.id}`,
+      name: track.id,
+      track,
+      object: null,
+    })),
   ];
   const entry = entries.find((e) => e.key === chosen) ?? null;
   const readOnly = studio.readOnly !== null;
   const dark = darkLights(setup?.objects ?? []);
   const light = entry?.object && isLight(entry.object) ? lightOf(entry.object) : null;
-  /** A marker and a light have no size. */
+  /** A marker and a light have no size of their own. */
   const sized = (e: Entry) => e.object !== null && !isLight(e.object);
-  const fields = (e: Entry) =>
+  const fields = (e: Placed) =>
     sized(e) ? OBJECT_FIELDS : light?.kind === 'spot' ? SPOT_FIELDS : MARKER_FIELDS;
   // What the last Remove said: refused while code uses the object, with where.
   const [refusal, setRefusal] = useState<{ name: string; refusal: SceneRefusal } | null>(null);
@@ -174,7 +206,7 @@ export function ObjectsPanel({
   };
 
   /** The production with an entry given a new transform. */
-  const placed = (e: Entry, transform: Transform) =>
+  const placed = (e: Placed, transform: Transform) =>
     e.object
       ? withObjectTransform(studio.production, scene, e.name, transform)
       : withMarker(studio.production, scene, e.name, transform);
@@ -185,6 +217,7 @@ export function ObjectsPanel({
     setLifted(null);
     studio.seal();
     if (!e) return;
+    if (e.track) return onAnnounce(words.t('production.track.putDown', { name: e.name }));
     const where = {
       name: e.name,
       x: fieldOf(e.transform, 'x'),
@@ -215,11 +248,12 @@ export function ObjectsPanel({
         onChoose(e.key);
         setLifted(e.key);
         lifts.current += 1;
-        onAnnounce(
-          words.t(sized(e) ? 'production.objects.pickedUp' : 'production.objects.pickedUpNoSize', {
-            name: e.name,
-          }),
-        );
+        const how = e.track
+          ? 'production.track.pickedUp'
+          : sized(e)
+            ? 'production.objects.pickedUp'
+            : 'production.objects.pickedUpNoSize';
+        onAnnounce(words.t(how, { name: e.name }));
       }
       return;
     }
@@ -227,13 +261,25 @@ export function ObjectsPanel({
       stop();
       return putDown();
     }
-    const nudge = camera && nudgeObject(e.transform, k.key, k.shiftKey, camera);
-    if (!nudge || (nudge.kind === 'size' && !sized(e))) {
-      // Nothing else happens to the list while something is up.
+    // Nothing else happens to the list while something is up.
+    const nothing = () => {
       if (k.key.startsWith('Arrow') || k.key === 'Home' || k.key === 'End' || k.key.length === 1)
         stop();
-      return;
+    };
+    if (e.track) {
+      const others = otherMetres(setup?.tracks ?? [], e.name);
+      const at = camera && nudgeTrack(e.track, null, k.key, k.shiftKey, camera, others);
+      if (!at) return nothing();
+      stop();
+      trackChoice.onNote(at.stopped && stoppedWords(at.stopped, e.name));
+      return studio.commit(
+        words.t(STEP_WORD[at.kind === 'move' ? 'x' : 'size'], { name: e.name }),
+        withTrack(studio.production, scene, e.name, at.track, e.track.rails),
+        `lift:${scene}:${e.key}:${lifts.current}`,
+      );
     }
+    const nudge = camera && nudgeObject(e.transform, k.key, k.shiftKey, camera);
+    if (!nudge || (nudge.kind === 'size' && !sized(e))) return nothing();
     stop();
     studio.commit(
       words.t(STEP_WORD[nudge.kind === 'move' ? 'x' : nudge.kind], { name: e.name }),
@@ -245,13 +291,25 @@ export function ObjectsPanel({
   const remove = (e: Entry) => {
     const name = e.name;
     const label = words.t('production.objects.removeStep', { name });
-    const result = (e.object ? removeObject : removeMarker)(p, scene, name, label);
+    const removes = e.object ? removeObject : e.track ? removeTrack : removeMarker;
+    const result = removes(p, scene, name, label);
     if (!result.ok) return setRefusal({ name, refusal: result.refusal });
     const done = studio.step(result.step);
     if (!done.ok) return setRefusal({ name, refusal: { code: 'refused', reason: done.reason } });
     setRefusal(null);
     onChoose(null);
   };
+
+  const removeButton = (e: Entry) => (
+    <Button
+      variant="quiet"
+      icon="delete"
+      aria-label={words.t('production.objects.removeNamed', { name: e.name })}
+      onPress={() => remove(e)}
+    >
+      {words.t('production.objects.remove')}
+    </Button>
+  );
 
   const head = (
     <div className="pr-card-head">
@@ -300,7 +358,9 @@ export function ObjectsPanel({
             dependencies={[lifted, [...dark].join()]}
           >
             {({ id, e }) => {
-              const model = e.object ? modelName(e.object) : words.t('production.objects.marker');
+              const model = e.object
+                ? modelName(e.object)
+                : words.t(e.track ? 'production.track.kind' : 'production.objects.marker');
               return (
                 <ListBoxItem
                   id={id}
@@ -319,7 +379,28 @@ export function ObjectsPanel({
           </ListBox>
         </div>
       )}
-      {entry && (
+      {entry?.track && (
+        <>
+          <TrackPanel
+            key={entry.key}
+            studio={studio}
+            scene={scene}
+            track={entry.track}
+            point={trackChoice.point}
+            note={trackChoice.note}
+            view={() => poseStage?.viewTransform() ?? camera!}
+            onPoint={(point) => trackChoice.onPoint(entry.name, point)}
+            onNote={trackChoice.onNote}
+            onRenamed={(name) => {
+              setRefusal(null);
+              onChoose(`${TRACK_KEY}${name}`);
+            }}
+            onAnnounce={onAnnounce}
+          />
+          {!readOnly && removeButton(entry)}
+        </>
+      )}
+      {entry && !entry.track && (
         <div
           className="pr-object-fields"
           role="group"
@@ -385,16 +466,7 @@ export function ObjectsPanel({
               onAnnounce={onAnnounce}
             />
           )}
-          {!readOnly && (
-            <Button
-              variant="quiet"
-              icon="delete"
-              aria-label={words.t('production.objects.removeNamed', { name: entry.name })}
-              onPress={() => remove(entry)}
-            >
-              {words.t('production.objects.remove')}
-            </Button>
-          )}
+          {!readOnly && removeButton(entry)}
         </div>
       )}
       {entry?.object && light && (
