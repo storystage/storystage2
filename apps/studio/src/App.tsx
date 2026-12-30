@@ -430,6 +430,8 @@ function StudioApp({
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
+  /** Saves the film now, and says whether it's saved: a study task's film never is. */
+  const saveNow = async () => film !== null && !studio.inTask && (await saving.saveAll());
   const { closeToUpdate, cover: updateCover } = useCloseToUpdate({
     updates: host.updates,
     exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
@@ -1210,6 +1212,7 @@ function StudioApp({
                   models={models}
                   onAnnounce={setSaid}
                   active={!overlayOpen}
+                  saveFilm={saveNow}
                   prompter={prompter}
                   {...(setup.openSetUp ? { onSetUp: setup.openSetUp } : {})}
                   learner={folder?.pupil.id ?? null}
@@ -1245,6 +1248,7 @@ function StudioApp({
                     exportOpen={exportOpen}
                     onExportOpenChange={setExportOpen}
                     active={!overlayOpen}
+                    saveNow={saveNow}
                     onPlaceChange={setPlace}
                     onPlayed={sceneLengths.onPlayed}
                     onOpenProductionStage={(node, at) => {

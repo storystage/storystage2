@@ -76,6 +76,8 @@ export interface RoughCutProps {
   readonly showing?: Showing | null;
   /** The scene is waiting for a click or a key, so a note says so. */
   readonly waiting?: boolean;
+  /** The host has no picture to show, and says so over the player. */
+  readonly noPicture?: boolean;
   onPlayPause(): void;
   /** Play from a moment: a scene's start, or a point inside it (fast-forward). */
   onSeek(t: Micros): void;
@@ -153,7 +155,7 @@ export function RoughCut(props: RoughCutProps) {
         <div className="sr-frame">
           <div className="sr-picture">
             {props.player}
-            {label && (
+            {label && !props.noPicture && (
               <span className="sr-player-label">
                 {label.frame === null
                   ? words.t('roughCut.label.scene', { scene: label.scene })
@@ -189,7 +191,7 @@ export function RoughCut(props: RoughCutProps) {
         {props.below && <div className="sr-below">{props.below}</div>}
       </div>
 
-      {!ready && (
+      {!ready && !props.noPicture && (
         <NeutralNote>
           <span role="status">{words.t('roughCut.measuring')}</span>
         </NeutralNote>

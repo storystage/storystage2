@@ -35,6 +35,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
+import { LosingStage } from '../stage/losing-stage.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ExportJob } from '@storystage/screening';
 import { useModelSource } from '../stage/useModelSource.ts';
@@ -133,6 +134,7 @@ function harness(
     importWorker?: () => ImportWorker;
     saveFilm?: (film: FilmExport) => Promise<void>;
     voices?: FilmVoices;
+    saveNow?: () => Promise<boolean>;
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
@@ -198,6 +200,7 @@ function harness(
         startWorker={startWorker}
         {...(over.saveFilm ? { saveFilm: over.saveFilm } : {})}
         {...(over.voices ? { voices: over.voices } : {})}
+        {...(over.saveNow ? { saveNow: over.saveNow } : {})}
         {...(over.sounds ? { sounds: over.sounds } : {})}
         {...(over.soundOut ? { soundOut: over.soundOut } : {})}
         {...(over.canMake4K ? { canMake4K: over.canMake4K } : {})}
@@ -1626,6 +1629,125 @@ describe('ScreeningTab', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
       expect(button()).toBeNull();
       expect(document.querySelector('.sr-below')).toBeNull();
+    });
+  });
+
+  describe('when the device’s graphics go', () => {
+    const LOST =
+      'The picture stopped working, but your film is still open. This can happen on a busy or older device, and it’s nothing you did.';
+    const again = () => screen.getByRole('button', { name: 'Show the film again' });
+    const bar = () => screen.getByRole('slider', { name: 'Where the film is' });
+    const at = () => Number(bar().getAttribute('aria-valuenow'));
+
+    /** The tab on stages that can be lost, with its first picture on. */
+    async function opened(
+      over: Parameters<typeof harness>[0] = {},
+      can: (nth: number) => boolean = () => true,
+    ) {
+      const shown: LosingStage[] = [];
+      let hidden = 0;
+      let asked = 0;
+      const h = harness({
+        ...over,
+        stage: async (_canvas, options) => {
+          if (!options.hidden && !can(++asked)) throw new Error('no graphics');
+          const stage = new LosingStage();
+          if (options.hidden) hidden++;
+          else shown.push(stage);
+          return stage.shown;
+        },
+      });
+      await screen.findByRole('button', { name: 'Play' });
+      await waitFor(() => expect(shown[0]!.calls.some((c) => c.method === 'load')).toBe(true));
+      return { ...h, shown, hidden: () => hidden };
+    }
+
+    it('goes back to where the film was, paused, without measuring it again', async () => {
+      const { shown, hidden, onPlayed } = await opened();
+      bar().focus();
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+      await waitFor(() => expect(at()).toBeGreaterThan(0));
+      const was = at();
+      const measured = hidden();
+      const told = onPlayed.mock.calls.length;
+      act(() => shown[0]!.lose());
+      expect(screen.getByText(LOST).getAttribute('role')).toBe('status');
+      // The bar and the running order stay as they were.
+      expect(at()).toBe(was);
+      expect(screen.queryByText('Getting the film ready…')).toBeNull();
+      await userEvent.click(again());
+      await screen.findByText('The picture is back.');
+      expect(shown).toHaveLength(2);
+      expect(at()).toBe(was);
+      expect(screen.getByRole('button', { name: 'Play' })).toBe(document.activeElement);
+      expect(hidden()).toBe(measured);
+      expect(onPlayed.mock.calls.length).toBe(told);
+    });
+
+    it('stops what plays, and says so; Play asks for the picture back, then plays', async () => {
+      const { shown } = await opened();
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      act(() => shown[0]!.lose());
+      expect(screen.getByText(`${LOST} What was playing has stopped.`)).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByText('The picture is back. Press Play to watch.');
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+    });
+
+    it('comes back where the learner chooses on the bar', async () => {
+      const { shown } = await opened();
+      act(() => shown[0]!.lose());
+      bar().focus();
+      await userEvent.keyboard('{ArrowRight}');
+      await screen.findByText('The picture is back.');
+      expect(at()).toBeGreaterThan(0);
+    });
+
+    it('measures a film that changed while the picture was away', async () => {
+      const { shown, hidden, studio } = await opened();
+      const measured = hidden();
+      act(() => shown[0]!.lose());
+      const p = studio().production;
+      act(() =>
+        studio().commit(
+          'Take a scene out',
+          {
+            ...p,
+            manifest: { ...p.manifest, runningOrder: p.manifest.runningOrder.slice(0, 2) },
+          },
+          'cut',
+        ),
+      );
+      await userEvent.click(again());
+      await screen.findByText('The picture is back.');
+      expect(hidden()).toBeGreaterThan(measured);
+    });
+
+    it('says what to do when it can’t come back, and that the film is saved', async () => {
+      const { shown } = await opened({ saveNow: async () => true }, (nth) => nth === 1);
+      act(() => shown[0]!.lose());
+      await userEvent.click(again());
+      const note = await screen.findByText(/^The picture still can’t be shown\./);
+      expect(note.textContent).toContain('Your film is saved. Close this tab');
+      expect(again()).toBeTruthy();
+    });
+
+    it('says the same when it’s lost again before it shows, and doesn’t try by itself', async () => {
+      const { shown } = await opened();
+      act(() => shown[0]!.lose());
+      const load = vi.spyOn(LosingStage.prototype, 'load').mockReturnValue(new Promise(() => {}));
+      try {
+        await userEvent.click(again());
+        await waitFor(() => expect(load).toHaveBeenCalled());
+        act(() => shown[1]!.lose());
+        const note = await screen.findByText(/^The picture still can’t be shown\./);
+        expect(note.textContent).toContain('Your film isn’t saved yet');
+        expect(shown).toHaveLength(2);
+      } finally {
+        load.mockRestore();
+      }
     });
   });
 

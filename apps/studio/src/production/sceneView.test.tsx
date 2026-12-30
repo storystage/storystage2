@@ -18,6 +18,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LosingStage } from '../stage/losing-stage.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import type { Place } from '../storyboard/place.ts';
@@ -91,14 +92,21 @@ const models: ModelSourceHandle = {
 };
 const host = { program: () => exampleProduction().program } as unknown as EditorHost;
 
-function harness(production: Production, options: FakeStageOptions = {}) {
-  const stages: FakeStage[] = [];
+function harness(
+  production: Production,
+  options: FakeStageOptions = {},
+  /** Whether the device can make its nth stage, and whether the App can save the film. */
+  { can = () => true, saves = true }: { can?: (nth: number) => boolean; saves?: boolean } = {},
+) {
+  const stages: LosingStage[] = [];
+  let asked = 0;
   let workers = 0;
   let ended = 0;
   const makeStage: StageMaker = async () => {
-    const stage = new FakeStage(options);
+    if (!can(++asked)) throw new Error('no graphics');
+    const stage = new LosingStage(options);
     stages.push(stage);
-    return stage as Stage;
+    return stage.shown;
   };
   const startWorker = () => {
     workers++;
@@ -118,6 +126,7 @@ function harness(production: Production, options: FakeStageOptions = {}) {
         announcement=""
         models={models}
         onAnnounce={onAnnounce}
+        saveFilm={async () => saves}
         makeStage={makeStage}
         startWorker={startWorker}
       />
@@ -147,6 +156,98 @@ describe('the scene view (07-ux 7.2)', () => {
       ),
     );
   });
+});
+
+describe('when the device’s graphics go', () => {
+  const LOST =
+    'The picture stopped working, but your film is still open. This can happen on a busy or older device, and it’s nothing you did.';
+  const again = () => screen.getByRole('button', { name: 'Show the stage again' });
+  const gone = () => screen.queryByRole('button', { name: 'Show the stage again' });
+  const loads = (stage: LosingStage | undefined) =>
+    stage?.calls.filter((c) => c.method === 'load').length ?? 0;
+  const ready = (h: ReturnType<typeof harness>, nth = 0) =>
+    waitFor(() => expect(h.stages[nth]?.calls.some((c) => c.method === 'seek')).toBe(true));
+
+  it('says so and waits to be asked, then shows the set-up on a new stage and canvas', async () => {
+    const p = exampleProduction();
+    const h = harness(p);
+    await ready(h);
+    const canvas = document.querySelector('.pr-canvas canvas');
+    act(() => h.stages[0]!.lose());
+    expect(screen.getByText(LOST).getAttribute('role')).toBe('status');
+    expect(h.stages).toHaveLength(1);
+    await userEvent.click(again());
+    await waitFor(() => expect(screen.getByText('The picture is back.')).toBeTruthy());
+    expect(gone()).toBeNull();
+    expect(h.stages).toHaveLength(2);
+    expect(h.stages[0]!.calls.some((c) => c.method === 'dispose')).toBe(true);
+    expect(h.stages[1]!.calls.find((c) => c.method === 'load')?.args[0]).toEqual(
+      p.scenes[0]!.setup,
+    );
+    const canvases = [...document.querySelectorAll('.pr-canvas canvas')];
+    expect(canvases).toHaveLength(1);
+    expect(canvases[0]).not.toBe(canvas);
+    // The button has gone, so the focus is on Rehearse.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rehearse' }));
+  });
+
+  it('stops a rehearsal, says it stopped, and rehearses again once it’s back', async () => {
+    const h = harness(withSceneOne([say(words('Hello')), say(words('Bye'))]));
+    await ready(h);
+    await userEvent.click(screen.getByRole('button', { name: 'Rehearse' }));
+    await screen.findByRole('button', { name: 'Stop' });
+    act(() => h.stages[0]!.lose());
+    expect(screen.getByText(`${LOST} What was playing has stopped.`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    await waitFor(() => expect(h.ended()).toBe(h.workers()));
+    await userEvent.click(again());
+    await screen.findByText('The picture is back. Press Rehearse to try it again.');
+    // The code didn't change, and nothing says that it did.
+    expect(said(h.onAnnounce).filter((s) => /changed|stopped/.test(s))).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Rehearse' }));
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeTruthy();
+  });
+
+  it('leaves the focus where the learner was typing', async () => {
+    const h = harness(exampleProduction());
+    await ready(h);
+    const typing = document.body.appendChild(document.createElement('input'));
+    typing.focus();
+    act(() => h.stages[0]!.lose());
+    expect(document.activeElement).toBe(typing);
+    typing.remove();
+  });
+
+  it('shows the note again after a later loss, and never tries by itself', async () => {
+    const h = harness(exampleProduction());
+    await ready(h);
+    act(() => h.stages[0]!.lose());
+    await userEvent.click(again());
+    await screen.findByText('The picture is back.');
+    act(() => h.stages[1]!.lose());
+    expect(screen.getByText(LOST)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(h.stages).toHaveLength(2);
+    expect(loads(h.stages[1])).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [true, 'Your film is saved. Close this tab, then open StoryStage again.'],
+    [false, 'Your film isn’t saved yet, so first choose Save a copy… in the Film menu. Close'],
+  ])(
+    'says what to do when it can’t come back, and whether the film is saved: %s',
+    async (saves, words) => {
+      // The first and the third are made, not the second.
+      const h = harness(exampleProduction(), {}, { can: (nth) => nth !== 2, saves });
+      await ready(h);
+      act(() => h.stages[0]!.lose());
+      await userEvent.click(again());
+      const note = await screen.findByText(/^The picture still can’t be shown\./);
+      expect(note.textContent).toContain(words);
+      await userEvent.click(again());
+      await screen.findByText('The picture is back.');
+    },
+  );
 });
 
 describe('what the scene names and this device can’t find', () => {
