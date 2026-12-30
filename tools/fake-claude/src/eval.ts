@@ -36,6 +36,8 @@ export const CHECK_TYPES = {
   decides: 'code',
   sets_variable: 'code',
   says_variable: 'code',
+  film_variable: 'code',
+  asks_viewer: 'code',
   event_listener: 'code',
   narrated_steps: 'code',
   no_errors: 'code',
@@ -91,6 +93,7 @@ export const CATEGORIES = [
   'own_moves',
   'effects',
   'markers',
+  'games',
   'decisions',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -153,6 +156,13 @@ export interface EvalProduction {
     readonly name: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly turn_degrees?: number;
+  }[];
+  /** Tracks in every scene (spec 24). */
+  readonly tracks?: readonly {
+    readonly name: string;
+    readonly looped: boolean;
+    readonly points: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+    readonly gauge?: number;
   }[];
   /** The learner's own procedures and characters' moves (spec 04, section 6.9). */
   readonly procedures?: readonly EvalProcedure[];
@@ -222,7 +232,9 @@ export function checkEvalSet(
         problems.push(`${where}: ${row.start} has no procedure ${String(check.procedure)}.`);
       if (
         typeof check.with === 'string' &&
-        ![...production.objects, ...(production.markers ?? [])].some((o) => o.name === check.with)
+        ![...production.objects, ...(production.markers ?? []), ...(production.tracks ?? [])].some(
+          (o) => o.name === check.with,
+        )
       )
         problems.push(`${where}: ${row.start} has nothing called ${check.with}.`);
       if (check.type === 'has_model') {

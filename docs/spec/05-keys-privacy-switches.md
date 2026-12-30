@@ -472,6 +472,17 @@ Desktop only, and only where nobody else looks after updates (4.1). The studio g
 
 **Done when** a signed copy has updated itself to a newer signed build for real, once from the notice and once on closing.
 
+### 4.9 Files a newer version no longer has
+
+The Windows setup .exe writes over the files of the version before. It never removes one that the new version dropped or renamed, and its remover knows only its own version's files. So a dropped file would stay on the computer for good, even once StoryStage is removed. That matters most for a model taken out because we may no longer share it. The .msi removes the old version's files first.
+
+**No public version has dropped one:** 0.1.1, 0.1.2 and 0.1.4 only added files (30 Dec 2026). **So for now there's only a check** (`scripts/dropped-files.mjs`; S1, 30 Dec). It compares the Backstage with that of every public version, which are the repository's `v…` tags, and the speech files with the list in `apps/desktop/public-files.json`.
+
+- **A file is missing:** CI and the release stop, and say what to do. Put it back, or add its name to `dropped` in that list.
+- **A name is on `dropped`:** the release stops, until the installer can delete it.
+
+**The deleting comes soon after the bigger release,** and before anything is dropped, so that nobody has to write it on the day a model must go. The full installer, and the remover, delete exactly the files on `dropped`, all under `backstage\` and `speech\`, and then the folders that are left empty. Never a whole folder, a name with `..` or a full path, or anything through a link out of the install folder. A person's own file put there stays.
+
 ## 5. Speech models
 
 Speech input (spec 06 section 1) runs whisper in a worker in the webview. The worker gets its model from the native layer, already checked. The webview never fetches it and the content security policy gains no remote host (threat W4). Tauri apps only: the browser version has no speech input.

@@ -70,11 +70,13 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 **In the program (spec 01):** a variable (`FieldDecl`) gains `shown`, which holds the words the viewer sees, and is left out when it's off. The program check refuses it on anything that isn't a variable. An older film has none, so nothing in it changes.
 
-**On the screen (S5, planned for the smallest picture, 464 × 261 px, in Rehearse; nothing drawn or tried yet):**
-- **Top right.** The Screening room's scene label is top left, and captions are at the bottom.
-- **Four at most.** A fifth would reach the captions. The maker is told where they tick the setting, not while playing.
-- **One line each,** up to 40% of the picture's width. Long words before the value are cut short, but a number or a yes or no never is. A value in words shows its first 20 characters, then "…".
+**On the screen (S5, built: `Score` in `@storystage/ui`, in Rehearse and the Screening room; the drawings were approved on 28 Dec 2026):**
+- **Top right.** The Screening room's scene label is top left, and captions are at the bottom. Where the player fills the window and has a Leave full screen button, the score is under the button. Nothing in the score can be pressed, so a click there is still a click on the picture.
+- **Four at most,** the film's variables and the scene's together. A fifth would reach the captions. The maker is told where they switch the setting on, not while playing: a film variable counts in every scene, so the scene that's full is named. An imported film with more shows its first four.
+- **One line each,** up to 64% of the picture's width, and short ones sit side by side. Long words before the value are cut short with "…", but the value never is. A value in words shows its first 20 characters, then "…".
 - **Two decimal places at most,** and none for a whole number.
+- **Read out** a second after a change, so changes close together are read once, and then not for four seconds.
+- **With text at 150% in the smallest window,** four long values and a caption of two lines only just fit.
 
 ### 2.2 A list that a scene remembers (27.9, S6)
 
@@ -178,6 +180,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 - **It's never** in a shared copy, an export, a diagnostic bundle or a request to the Prompter.
 - **A school can switch it off** (a new key in spec 05). A game then starts from the beginning each time, and says so.
 - **The browser version** says that the browser may clear saved progress. No words on screen promise that it's safe.
+- **A film opened from a file isn't in My films until it's changed or saved,** so a place has nowhere to be kept (S5). When one would have been, the line under the film says so and offers "Save to My films" or "Not now" (D). Saving keeps the place already reached, and the film plays on. A film that can't be changed isn't offered it, and nor is anyone while the school's switch is off.
 - **Teachers can't see it.** The teacher notes say so, so nobody uses a quiz as an assessment.
 - **A choice from a list can still be personal,** if a maker asks about the player ("Do you have a disability?"). A line beside the blocks and one in the teacher notes say not to ask about the player themselves (D).
 
@@ -191,9 +194,9 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 - **Making a place and reading one** is `@storystage/progress` (S8, built). `await filmPlaces(production)` looks at the film once, as a play is set up. `place(scene, variables)` gives what may be saved, and `read(progress)` gives the scene and values to carry on from, or `'changed'`. It says `'changed'` too if anything in the file isn't what this film would save, as the file could have been changed by hand. A value that can't be kept, such as a number with no end, is left out alone.
 - **Which plays save (S8, S5; S1 agrees, 28 Dec 2026):** Play in the Screening room, for an interactive film. After a jump along the bar, that play saves nothing more **and clears nothing**, until somebody plays from the beginning or carries on, as the values are then the measured film's, not that person's. So somebody who is half-way through, jumps to the last scene and watches it end still has their place.
 - **When the film ends, its place is cleared,** so opening it again doesn't offer the last scene (S8, S5; S1 agrees). Only a play that's saving does this, and only when the film gets to its end. That's as its last scene ends, while its last picture may still be showing, so a score on that picture isn't there the next time. **A last scene that waits for the viewer** (spec 03, rule 11) ends only when a block ends it, so until then its place stays. Stopping, closing the app, a scene that fails, or a film that can't go on (a scene that isn't there, or too many scene starts) isn't an end. **This is for films:** what happens at the end of a trail is decided with the trails, as its quiz answers and scores are the owner's own point in 0099.
-- **When the film has changed, its old place is cleared** as that's said, so it's said once (S8, S5; S1 agrees). That's only when `read` gives `'changed'`. A file that can't be opened, or has another version number, is left alone, and nothing is said about the film.
+- **When the film has changed, its old place is cleared** as that's said, so it's said once (S8, S5; S1 agrees). That's only when `read` gives `'changed'`. A file that can't be opened, or has another version number, is left alone, and nothing is said about the film. **If reading it fails,** or the film can't be looked at, that play saves nothing and clears nothing, as nobody was asked about a place that may be there. It says that their saved place can't be opened, and that none is saved this time (D). The next play from the beginning tries again (S8, S5).
 - **The school's switch is `progress.save`:** on with no policy, off if the policy can't be read. A file that a learner made can turn it off but not on. A misspelt `progress.` key also means off. A school sets it for the Player separately, as that's another app.
-- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. Only a policy from the school that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8).
+- **While it's off,** nothing is read or written, and what's already saved is deleted (the owner, 28 Dec 2026). The studio says so. "Start again" still clears, as somebody chose it, so an old place doesn't come back once saving does. Only a policy from the school that was read and says "off" deletes anything. One that can't be read, or has a misspelt `progress.` key, turns saving off but deletes nothing (S8), and the line then doesn't name the school (D): `progress.clear` tells the two apart.
 
 **The threats it must meet,** as rows for spec 15 (S8):
 
@@ -357,7 +360,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 
 - **A button is its key.** It goes in by the same way as a key press, so holding, letting go and pressing twice do just what they do on a keyboard (`heldKeyPolicy`, `multipleEventPolicy`).
 - **One layout** serves these, the joystick and the two buttons above. Each button is an ordinary button, named after its key or by its maker (the end of this section), and reachable by keyboard and screen reader.
-- **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that.
+- **Holding needs another way** (section 1, rule 4). Where an event repeats while a key is held, one press starts it and another stops it, if the viewer chooses that. A number's button does so only if its event itself says to keep going while held. With nothing chosen there, it's an ordinary press, because a number is nearly always an answer, and one tap gave the same answer every 2 seconds (S4, 30 Dec). A real number key held down is as it was.
 - **The maker is told** when a scene uses more keys than fit, beside its events: "This scene uses 16 keys, too many to show as buttons. Viewers need a keyboard for some of them." It doesn't say that the film can't be played, as two keys may do the same job: the arrows and W, A, S and D often do. If no key gets a button, it ends "Viewers need a keyboard." (D)
 - **In interactive films only,** wherever a film is played: Rehearse, the Screening room and the Player. Never in an export.
 

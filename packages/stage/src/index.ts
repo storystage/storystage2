@@ -11,9 +11,12 @@ export type {
   EditEvent,
   EditTarget,
   EditableStage,
+  TrackEvent,
+  TrackTarget,
   FrameImage,
   Movable,
   ObjectChange,
+  PlacedTarget,
   Picked,
   PoseEvent,
   PoseHandle,
@@ -32,7 +35,7 @@ export type { Overlap } from './rods.ts';
 export { WAYS, type Way } from './actions.ts';
 /** A track's curve, and changes to a track that keep to its limits (spec 24). */
 export {
-  TRACK_LIMITS,
+  TRACK_EDIT_LIMITS,
   TRACK_SHAPES,
   addTrackPoint,
   loopTrack,
@@ -41,18 +44,20 @@ export {
   placeAfter,
   removeTrackPoint,
   resizeTrack,
-  straightLength,
+  slideTrack,
   trackCurve,
   trackDirection,
+  trackMetres,
   turnTrackPoint,
   type OnTrack,
   type TrackChange,
   type TrackCurve,
   type TrackLine,
-  type TrackPoint,
   type TrackShape,
   type TrackStop,
 } from './track.ts';
+/** How far a press moves before it's a drag, in pixels: a mouse's, and a finger's. */
+export { DRAG_SLOP, FINGER_SLOP } from './viewer-moves.ts';
 /** The most placed lights a scene draws: the first ones in its set-up (WP26.5). */
 export { LAMPS_MOST } from './lamps.ts';
 export {

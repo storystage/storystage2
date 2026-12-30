@@ -798,6 +798,18 @@
 }
 
 /* A value menu with nothing in it says why (7.17). */
+.tl-menu-says {
+  margin: 0;
+  padding: 8px 12px;
+  max-width: 380px;
+  color: var(--tl-ink-2);
+  border-bottom: 1px solid var(--tl-program-line);
+}
+
+.tl-ask-note {
+  color: var(--tl-ink-2);
+}
+
 .tl-menu-note {
   color: var(--tl-ink-2);
   white-space: normal;

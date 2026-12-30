@@ -84,6 +84,13 @@ export interface SilentSound {
   readonly start: Micros;
 }
 
+/** A list item a block wanted that isn't there (spec 22, section 2.2). It went on without it. */
+export interface NoItemNote {
+  readonly node: NodeId;
+  readonly words: string;
+  readonly at: Micros;
+}
+
 export interface FrameRun {
   /** With only the sketches that say where something goes (`plannedSketches`). */
   readonly frame: Frame;
@@ -130,6 +137,8 @@ export interface FrameRun {
   readonly silent?: readonly SilentSound[];
   /** The scene's sounds with no part to play: they stop before they start. */
   readonly empty?: readonly SilentSound[];
+  /** The list items that weren't there, in this frame. */
+  readonly noItems?: readonly NoItemNote[];
   /** Who's in whom at the frame's end (`overlapsAt`), deepest first. */
   readonly overlapping?: readonly Overlapping[];
   /** The scene card's cast: a sketch of one of them is a character, even with no object for it. */
@@ -596,6 +605,8 @@ export function compareFrame(run: FrameRun): CheckItem[] {
   };
   soundNotes(run.silent ?? [], 'silentSound');
   soundNotes(run.empty ?? [], 'emptySound');
+  for (const { node, words } of run.noItems ?? [])
+    add({ id: `noItem:${node}`, kind: 'missing', outcome: 'note', words, node });
 
   return items.sort((a, b) => ITEM_ORDER.indexOf(a.outcome) - ITEM_ORDER.indexOf(b.outcome));
 }

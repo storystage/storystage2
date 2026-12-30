@@ -49,6 +49,7 @@ import {
 import { WALKER, type Navigation } from './navigation.ts';
 import { armRound, type Hug } from './hug.ts';
 import { stopAt, type HandSize, type Rod } from './rods.ts';
+import type { Gone } from './steering.ts';
 import { forwardOnSeat, guessedSeat, NO_THIGHS, type Seat, type Thighs } from './sitting.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
@@ -320,6 +321,12 @@ export type Action =
     }
   | { kind: 'lookAt'; target: Target | null; previous: Target | null; length: number };
 
+/** What a walk is, once it's worked out. */
+export type Walking = Extract<Action, { kind: 'walk' }>;
+
+/** Those who go somewhere with steps, wingbeats or strokes of their own. */
+const WALKERS: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
+
 type ActionCommand = Extract<
   StageCommand,
   {
@@ -590,7 +597,7 @@ function walkAction(
   gait: 'walk' | 'run',
   enter: boolean,
   way: Way = 'usual',
-): Action {
+): Walking {
   const body = world.body(object);
   // Only a person has the shared library's ways of going; anything else goes as it usually does.
   const own = body && way === 'usual' ? world.ownWalk(object) : null;
@@ -655,6 +662,54 @@ function walkAction(
     flies: flight?.own === null,
     ...(flight ? flying(flight, pace) : pace),
   };
+}
+
+/**
+ * How somebody walks `total` metres along a track: at their own pace, and running if they're taken
+ * faster than that. Null for what doesn't walk: a thing, a light or the camera.
+ */
+export function trackWalk(
+  world: World,
+  state: ReadonlyMap<ObjectId, { scale: Vec3 }>,
+  object: ObjectId,
+  here: Pose,
+  total: number,
+): Walking | null {
+  const cls = world.classOf(object);
+  if (cls === null || !(WALKERS as readonly string[]).includes(cls)) return null;
+  const end = add(here.position, v(0, 0, total));
+  return walkAction(world, state, object, here, [here.position, end], null, 'run', false);
+}
+
+/** Somebody's steps while they're steered: a walk's, and for a person a walk backwards. */
+export interface SteeredWalk {
+  readonly walk: Walking;
+  readonly back: { readonly clip: string; readonly speed: number; readonly length: number } | null;
+}
+
+/** How somebody steps when they're steered (spec 22, section 5.2). Null for what doesn't walk. */
+export function steeredWalk(
+  world: World,
+  state: ReadonlyMap<ObjectId, { scale: Vec3 }>,
+  object: ObjectId,
+  here: Pose,
+): SteeredWalk | null {
+  const walk = trackWalk(world, state, object, here, 1);
+  if (!walk) return null;
+  const body = world.body(object);
+  if (!body) {
+    // A fish, or a bird higher up than its legs are long, swims or flies with its own clip of it.
+    const move = world.gait(object, 'move');
+    const box = world.ownBox(object);
+    const legs = world.flight(object)?.legLength ?? (box ? (box.max.y - box.min.y) * LEG_SHARE : 0);
+    const high = here.position.y - world.ground() > legs * walk.height;
+    if (!move || !(world.classOf(object) === 'Swimmer' || high)) return { walk, back: null };
+    const lengths = { ...walk.lengths, walk: world.ownClip(object, move.clip) ?? 0 };
+    return { walk: { ...walk, own: { walk: move, run: null }, hop: null, lengths }, back: null };
+  }
+  const clip = WAYS.backwards.walk;
+  const speed = speeds(world, object, body, walk.height, WAYS.backwards).walkSpeed;
+  return { walk, back: { clip, speed, length: humanClip(world, object, clip)?.duration ?? 0 } };
 }
 
 /** Works an action out from the scene as it starts. `here` is the object's pose in the scene. */
@@ -983,13 +1038,14 @@ function hopSize(
  * each hop, its nose tipping up as it leaves and down as it lands, then down for the rest.
  * `moving` eases the hops in and out with the walk. Walking and running hops each count from the
  * distance gone, and blend, as the walk in code's steps do, so easing into a run doesn't jump
- * (S4's review of #572). A whole number of each fits the walk's `total`, so it lands as it ends.
+ * (S4's review of #572). A whole number of each fits the walk's `total`, so it lands as it ends;
+ * steered, nobody knows how far it will go (`total` is null), and `moving` brings it down.
  */
 function hopAt(
   s: Mutable,
   hopper: Hopper,
   d: number,
-  total: number,
+  total: number | null,
   run: number,
   moving: number,
 ): void {
@@ -1001,7 +1057,8 @@ function hopAt(
     [HOP.run, run],
   ] as const) {
     if (weight <= 0) continue;
-    const length = total / Math.max(1, Math.round(total / (hop.length * size)));
+    const own = hop.length * size;
+    const length = total === null ? own : total / Math.max(1, Math.round(total / own));
     const c = d / length;
     const u = (c - Math.floor(c)) / HOP_AIR;
     if (u >= 1) continue;
@@ -1047,6 +1104,118 @@ interface Mutable {
 }
 
 /**
+ * Somebody's steps at a moment of going somewhere, the command `p` of the way done (eased): a walk's,
+ * or along a track. They keep pace with the ground covered.
+ */
+export function steps(s: Mutable, a: Walking, p: number, t: Micros, c: StageCommand): void {
+  const duration = c.duration / SECOND;
+  if (!(a.body || a.own || a.coded || a.hop) || duration <= 0) return;
+  const elapsed = (t - c.start) / SECOND;
+  const x = Math.min(1, (t - c.start) / c.duration);
+  const d = a.total * p;
+  const body = (s.body ??= freshBody());
+  // How fast it's going now, from how the command eases.
+  const e = 1e-3;
+  const slope =
+    (ease(c.style, Math.min(1, x + e)) - ease(c.style, Math.max(0, x - e))) /
+    (Math.min(1, x + e) - Math.max(0, x - e));
+  const speed = (a.total * slope) / duration;
+  const run =
+    a.gait === 'run'
+      ? Math.min(1, Math.max(0, (speed - a.walkSpeed) / (a.runSpeed - a.walkSpeed)))
+      : 0;
+  const moving = Math.min(1, speed / (0.3 * a.walkSpeed));
+  if (a.flies) return;
+  if (a.hop) {
+    hopAt(s, a.hop, d, a.total, run, moving);
+    return;
+  }
+  if (a.own) {
+    ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a);
+    return;
+  }
+  if (a.coded) {
+    codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a);
+    return;
+  }
+  body.layers.push({
+    clip: a.clips.walk,
+    time: a.ownStep * a.lengths.walk + d / a.walkSpeed,
+    weight: moving * (1 - run),
+    whole: true,
+    own: false,
+  });
+  if (run > 0)
+    body.layers.push({
+      clip: a.clips.run,
+      time: a.ownStep * a.lengths.run + d / a.runSpeed,
+      weight: moving * run,
+      whole: true,
+      own: false,
+    });
+}
+
+/**
+ * Somebody's steps while they're steered, or as they come to a stop. They go under anything else
+ * their body is doing, so a jump still shows. Sitting or lying down, they have none.
+ */
+export function steeredSteps(s: Mutable, { walk: a, back }: SteeredWalk, went: Gone): void {
+  if (!(a.body || a.own || a.coded || a.hop) || a.flies) return;
+  // They may go on for long at a speed between the two, where a walk mixed with a run would be out
+  // of step. So it's a walk up to halfway, and a run past it.
+  const halfway = (a.walkSpeed + a.runSpeed) / 2;
+  const steps = (speed: number) => Math.min(1, Math.abs(speed) / (0.3 * a.walkSpeed));
+  const moving = Math.min(1, went.lately(steps));
+  if (moving < 1e-9) return;
+  const body = (s.body ??= freshBody());
+  if (body.rest !== 'stand') return;
+  // An animal goes backwards with its steps the other way round.
+  const d = went.ahead - went.back;
+  const run = went.lately((v) => (Math.abs(v) > halfway ? steps(v) : 0)) / moving;
+  if (a.hop) {
+    hopAt(s, a.hop, d, null, run, moving);
+    return;
+  }
+  if (!a.body) {
+    const busy = body.layers.reduce((sum, l) => sum + (l.whole ? l.weight : 0), 0);
+    const at = { d, elapsed: went.moving, run, moving: moving * Math.max(0, 1 - busy) };
+    if (a.own) ownGaitLayers(body.layers, a.own, at, a);
+    else if (a.coded) codedLayers(body.layers, a.coded, at, a);
+    return;
+  }
+  const running = went.lately((v) => (v > halfway ? steps(v) : 0));
+  const backing = went.lately((v) => (v < 0 ? steps(v) : 0));
+  const time = (length: number, metres: number, speed: number) =>
+    a.ownStep * length + metres / speed;
+  const shares = [
+    {
+      clip: a.clips.walk,
+      time: time(a.lengths.walk, went.ahead, a.walkSpeed),
+      share: moving - running - backing,
+    },
+    {
+      clip: a.clips.run,
+      time: time(a.lengths.run, went.ahead, a.runSpeed),
+      share: running,
+    },
+    {
+      clip: back?.clip ?? a.clips.walk,
+      time: back ? time(back.length, went.back, back.speed) : 0,
+      share: backing,
+    },
+  ];
+  // Each goes over the ones before, so a later one's share comes off what they had.
+  let left = 1;
+  const layers: Layer[] = [];
+  for (const { clip, time, share } of shares.reverse()) {
+    if (share > 1e-9)
+      layers.unshift({ clip, time, weight: Math.min(1, share / left), whole: true, own: false });
+    left -= share;
+  }
+  body.layers.unshift(...layers);
+}
+
+/**
  * Applies an action `t` into the scene, the command `p` of the way done (eased). Picking up and
  * putting down also move the thing held, which rides its holder as on a vehicle.
  */
@@ -1070,47 +1239,7 @@ export function applyAction(
       const from = a.enter ? a.points[a.points.length - 1]! : a.points[0]!;
       s.position = add(s.position, sub(at, from));
       s.rotation = mul(yawTurn(shortest(yaw - a.startYaw)), s.rotation);
-      if ((a.body || a.own || a.coded || a.hop) && going && duration > 0) {
-        // How fast it's going now, from how the command eases.
-        const e = 1e-3;
-        const slope =
-          (ease(c.style, Math.min(1, x + e)) - ease(c.style, Math.max(0, x - e))) /
-          (Math.min(1, x + e) - Math.max(0, x - e));
-        const speed = (a.total * slope) / duration;
-        const run =
-          a.gait === 'run'
-            ? Math.min(1, Math.max(0, (speed - a.walkSpeed) / (a.runSpeed - a.walkSpeed)))
-            : 0;
-        const moving = Math.min(1, speed / (0.3 * a.walkSpeed));
-        if (a.flies) return;
-        if (a.hop) {
-          hopAt(s, a.hop, d, a.total, run, moving);
-          return;
-        }
-        if (a.own) {
-          ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a);
-          return;
-        }
-        if (a.coded) {
-          codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a);
-          return;
-        }
-        body.layers.push({
-          clip: a.clips.walk,
-          time: a.ownStep * a.lengths.walk + d / a.walkSpeed,
-          weight: moving * (1 - run),
-          whole: true,
-          own: false,
-        });
-        if (run > 0)
-          body.layers.push({
-            clip: a.clips.run,
-            time: a.ownStep * a.lengths.run + d / a.runSpeed,
-            weight: moving * run,
-            whole: true,
-            own: false,
-          });
-      }
+      if (going) steps(s, a, p, t, c);
       return;
     }
     case 'posture': {

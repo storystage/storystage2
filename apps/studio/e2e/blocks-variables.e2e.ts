@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { exampleProduction } from '@storystage/production';
+import { demoProduction, exampleProduction, saveProduction } from '@storystage/production';
+import { addSceneList, blankItems } from '@storystage/story-api/editing';
+import { applyAll, idMinter } from '@storystage/ast';
+import { openFilm } from './parity/film.ts';
 
 // Variables in the Blocks editor, in a browser (docs/spec/14-editors.md sections 2.3, 3a and 5.4
 // task 7): the palette's control group has variable and set, as Tiles' bar has them. Dropped,
@@ -148,4 +151,65 @@ test('a variable, set, and a count up to it, by keyboard, each asked as Tiles as
   await page.getByRole('menu').last().getByRole('menuitemradio').first().click();
   await expect(blocksOf(page, 'ss_assign')).toHaveCount(1);
   await expect(undoButton(page)).toHaveText(/^Undo: Add set steps /);
+});
+
+/** The demo film, its first scene remembering two lists of three whole numbers. */
+function filmWithLists() {
+  const p = demoProduction();
+  const method = p.scenes[0]!.method;
+  const scene = p.program.types.find((t) => t.methods.some((m) => m.id === method))!.id;
+  let { program } = p;
+  for (const name of ['squares', 'scores']) {
+    const mint = idMinter(program);
+    const of = { kind: 'story', name: 'WholeNumber' } as const;
+    const items = blankItems(of, 3, mint);
+    program = applyAll(
+      program,
+      addSceneList(program, scene, name, of, items, undefined, mint)!.edits,
+    ).program;
+  }
+  return saveProduction({ ...p, program });
+}
+
+test('an item of a list is set from its own block and from set, asked as Tiles asks (27.9)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openFilm(page, filmWithLists(), 'Blocks');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const p = demoProduction();
+  const first = p.program.types.flatMap((t) => t.methods).find((m) => m.id === p.scenes[0]!.method)!
+    .body[0]!.id;
+  const menu = (name: string) => page.getByRole('menu', { name, exact: true });
+
+  // Its own block: which list, as there are two, then which item, then what to.
+  await toFlyoutBlock(page, 'control:setItem');
+  await putAfter(page, first);
+  await expect(menu('Which list').getByRole('menuitem')).toHaveText(['squares', 'scores']);
+  await menu('Which list').getByRole('menuitem', { name: 'scores' }).click();
+  await expect(menu('which item')).toBeVisible();
+  await expect(
+    page.getByText('A list counts from 0, so its first item is item 0.').first(),
+  ).toBeVisible();
+  await menu('which item').getByRole('menuitemradio', { name: '2', exact: true }).click();
+  await page.getByRole('menu').last().getByRole('menuitemradio').first().click();
+  await expect(blocksOf(page, 'ss_assign')).toHaveCount(1);
+  await expect(blocksOf(page, 'ss_assign')).toContainText('scores');
+  await expect(undoButton(page)).toHaveText(/^Undo: Add set item 2 of scores/);
+  await focusIn(page, '.ss_assign');
+
+  // Set offers each whole list, and an item of it.
+  await toFlyoutBlock(page, 'control:assign');
+  await putAfter(page, first);
+  await expect(menu('Which variable to set').getByRole('menuitem')).toHaveText([
+    'squares',
+    'an item of squares',
+    'scores',
+    'an item of scores',
+  ]);
+  await menu('Which variable to set').getByRole('menuitem', { name: 'an item of squares' }).click();
+  await menu('which item').getByRole('menuitemradio', { name: '0', exact: true }).click();
+  await page.getByRole('menu').last().getByRole('menuitemradio').first().click();
+  await expect(blocksOf(page, 'ss_assign')).toHaveCount(2);
+  await expect(undoButton(page)).toHaveText(/^Undo: Add set item 0 of squares/);
 });

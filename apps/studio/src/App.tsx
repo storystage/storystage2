@@ -79,6 +79,7 @@ import { useAppearance } from './settings/appearance.ts';
 import { lookForFilms, type Unopened } from './settings/unopened.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
+import { placeKeeper } from './screening/useSavedPlace.ts';
 import { Shell, type Overlay } from './shell/Shell.tsx';
 import type { LicenceFields } from './sound/SoundLicence.tsx';
 import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
@@ -513,6 +514,28 @@ function StudioApp({
     beforeOpen: saving.saveAll,
     onAnnounce: setSaid,
   });
+
+  // Somebody's place in the film that's open (spec 22, section 3).
+  const saver = film?.saver;
+  const { readOnly } = studio;
+  const { saveAsked } = saving;
+  const savedPlace = useMemo(
+    () =>
+      folder && saver
+        ? placeKeeper(folder, () => saver.key, {
+            // The apps have a version; the browser keeps films itself, and may clear them.
+            keptIn: host.version === null ? 'browser' : 'device',
+            // `clear` is only for an "off" that was read, and that the school set.
+            off: host.policy.progress.save
+              ? null
+              : host.policy.progress.clear
+                ? 'school'
+                : 'unread',
+            keepFilm: readOnly === null ? saveAsked : null,
+          })
+        : null,
+    [folder, saver, host, readOnly, saveAsked],
+  );
 
   /** Starts working on `production`, saved with `saver`. */
   const begin = (
@@ -1238,6 +1261,7 @@ function StudioApp({
                     sounds={filmSounds}
                     // The rough cut's music and sounds play through the studio's one output.
                     soundOut={soundOut}
+                    {...(savedPlace ? { savedPlace } : {})}
                     host={host}
                     models={models}
                     settableModels={settableModels}

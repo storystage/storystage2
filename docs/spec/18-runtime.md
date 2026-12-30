@@ -22,13 +22,13 @@
 
 ## 2. Values
 
-A value is a number, text, true or false, nothing (`none`), an object, an enum value, a joint, or a list. Objects are equal if they're the same object; enum values if type and value match; joints if they're the same joint of the same object; lists only if they're the same list.
+A value is a number, text, true or false, nothing (`none`), an object, an enum value, a joint, or a list. Objects are equal if they're the same object; enum values if type and value match; joints if they're the same joint of the same object; lists if they have the same items in the same order (section 3.5).
 
 - **A joint** (`02-story-api.md` section 5) is an object and one of its joints, `{ kind: 'joint', object, joint }`. The Story API's blocks turn, roll and point it, but it doesn't move (decision 0051). `getJoint` makes one from a `JointId` without asking the stage, so a joint the model hasn't got is the stage's `unknown_joint` when a block uses it (the editor says `noSuchJoint` before that). `getJointChain` asks the stage (`jointChain`) and gives the chain's joints from the root out, or an empty list. Both are the runtime's (`runs: 'runtime'`), in `JOINT_LIBRARY`; anything else is a `bad_value` fault at the block, and an answer to another question a `protocol` fault.
 - **A field with `initial: null`** is the scene object of that name, until something is assigned to it. Assigning changes which object the field holds, as in Alice.
 - **A field with a value** is worked out the first time it's read, on each object separately. One of the scene's that the viewer sees (`shown`) is worked out as the scene starts, in every kind of run (section 3.4).
 - **`and` and `or` stop early,** as in Alice.
-- **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
+- **What a program can't do** is a `bad_value` fault at that block: divide by zero, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
 - **A block nothing runs yet** is a `not_built` fault at that block. None is left today.
 
 ## 3. Calls
@@ -96,6 +96,19 @@ A score on the screen ([spec 22](22-games-and-rides.md) section 2.1; protocol 8)
 - **A start value that can't be worked out** stops the scene as it starts, with a `bad_value` fault.
 - **"Checked" stays** when a variable is shown or not: the check's hash leaves out `shown`.
 
+### 3.5 Lists (WP27.9)
+
+What a list does as a film plays ([spec 22](22-games-and-rides.md) section 2.2; protocol 10). Items count from 0.
+
+- **A list never changes.** Setting an item makes a new list, with that item changed, and puts it in the variable or field that holds the list. So each variable, method input and loop has a list of its own, and nothing is copied until an item is set.
+- **Two strands can each set an item of one list,** and both stay: every place is worked out before the list is read, and nothing waits from there until the new list is in the variable.
+- **An item of anything but a variable or a field** (what a function gives, say) can be set, but nothing keeps it.
+- **An item that isn't there stops nothing.** Its place may be too high, below 0 or not whole. Reading one gives 0, no words or false, by what the list's first item is. Setting one changes nothing. In an empty list, or one of anything else, there's nothing to give, so reading is a `bad_value` fault. A place that isn't a number is one too.
+- **The worker says so in `noItem`,** the first time for each block in a run: the block, the place, the list's length and what the block did. It goes before the `commands` of the same step, and before the `error` where the film stops.
+- **It isn't said once a question has had its empty answer** (section 3.2), as the place may come from that, and nothing may be wrong for a viewer.
+- **`Playback` puts it in words** (`noItemWords`), with the name of the variable that holds the list. It gives a `noItem` event; or, where the film stops, the `error` event has those words. Only Rehearse and the check use the event. The check also leaves it out in a scene that uses the film's own variables, if the film asks the viewer anything, as one may hold an empty answer from another scene.
+- **A search that runs off the end of a list** can go round for ever, as every item past the end is alike. That's an `infinite_loop` fault as before (section 4), after the `noItem` that says why.
+
 ## 4. Limits
 
 So that a program can't hang the app (WP6.3, F7). Each is a fault at the block concerned, and Stop always works, by ending the worker.
@@ -117,7 +130,9 @@ Listeners are those of the scene's type (`02-story-api.md` section 6). Their `ar
 - **Stage events** are handled at the worker's present, not at their `at`, which may be slightly behind it because the worker runs ahead of the clock.
 - **A click** runs `clickOnScreen` first, then `clickOnObject`, if it hit an object in `setOfVisuals` (or any object, if there's no `setOfVisuals`). Both get the click's `x` and `y`: fractions of the picture from its left and bottom edges, as the stage gives them.
 - **A key** runs `keyPress`, then `numberKeyPress` or `arrowKeyPress` if it's a digit or an arrow, then `moveWithArrowKeys` for an arrow. Under `moveWithArrowKeys`, up and down move the object 0.25 m and left and right turn it a sixteenth of a turn, each over 0.25 seconds. Holding an arrow keeps it going, because the browser repeats the key.
-- **`heldKeyPolicy`.** The browser repeats a held key, so the stage sends `key` again and again, then `keyRelease`. A key's first `key` since its release is a press, and the rest are repeats. `fireMultiple` (the default) fires on the press and every repeat, `fireOnceOnPress` on the press only, and `fireOnceOnRelease` on the release only. Each key is followed separately.
+- **`heldKeyPolicy`.** The browser repeats a held key, so the stage sends `key` again and again, then `keyRelease`. A key's first `key` since its release is a press, and the rest are repeats. `fireMultiple` (the default) fires on the press and every repeat, `fireOnceOnPress` on the press only, and `fireOnceOnRelease` on the release only. Each key is followed separately. A press lasts from scene to scene: `Playback` keeps which keys and buttons are down and sends them as a scene has loaded (`held`, protocol 9), so what's still held there is a repeat, not a new press (S1, 29 Dec 2026). The picture lets go of its keys when the viewer leaves the window, but not when something else on the page takes the focus, as an on-screen key does.
+- **The joystick** (`steerWithJoystick`, spec 22 section 5.2) sends the stage one `steer` command each time the push changes, for each thing steered. Nothing needs it to have an end: a scene is over when its code is, and a pause or an open question stops the scene's clock, and the push with it. If two events steer the same thing, the later one in the scene counts. `speed` is read as the scene starts, and one of 0 or less stops the film there. `Playback` keeps where the joystick is, even while a scene loads, so the next scene starts with it as it is.
+- **Its buttons** (`buttonPress`) work as keys do, but `heldKeyPolicy` left out means `fireOnceOnPress`. Two events for one button both run.
 - **`multipleEventPolicy`:** `ignore` drops a firing while the last run is going, `enqueue` runs it afterwards, and `combine` runs it at once alongside. A listener that doesn't say has `ignore`, but `droppedOn` has `enqueue`, so each drop has its turn, with what was dropped and what it was on (S1, 28 Dec 2026). Ones still waiting when the scene ends, or starts again, never run.
 - **`collisionStart`, `collisionEnd`, `proximityEnter` and `proximityExit`** match their sets either way round, and hand over `a` from `setA` and `b` from `setB`. A proximity listener fires only for the stage events at its own `distance`.
 - **`droppedOn`** (spec 23, section 9) hands over `object`, what the viewer let go of, and `target`, what it's on. The stage lists everything it's on, in order. The first of those that any `droppedOn` names with that object counts, and every listener naming those two fires. It's never matched the other way round. The stage's `drag` fires nothing: the player uses it, as a sign that the viewer took part.
@@ -152,5 +167,6 @@ It's sent even when it's empty, so the main thread can always hand it on. A dist
 | The TR1 evaluation programs in StoryStage 2 AST (the WP6 done-when): the 21 rows of `docs/eval/requests.jsonl` that build code, and the `penguin-animated` start. Each passes its row's code checks, is valid, and runs on `STORY_LIBRARY` sending the commands it should, `anim-06`'s head turn included | `tr1.test.ts` | Unit |
 | Questions to the viewer: holding, answers, loops, and nobody there (section 3.2) | `questions.test.ts`, over `inMemoryPorts`; `playback.test.ts` | Unit |
 | Chance: each block's own line, strands, visits, seeds and faults (section 3.3) | `chance.test.ts`; `player.test.ts`; `screening-player.test.ts` | Unit |
+| Lists: one for each variable, input and loop; items set at once; equal lists; items that aren't there, and their words (section 3.5) | `interpreter.test.ts`; `playback.test.ts`; `packages/check`'s `runner.test.ts` | Unit |
 | Joints: `getJoint` and `getJointChain` through `serve`, on the Story API's blocks | `joints.test.ts` | Unit |
 | Fast-forward to a block (WP6.4) | With WP7.4, which drives it through fixed-step `advance` | Unit |

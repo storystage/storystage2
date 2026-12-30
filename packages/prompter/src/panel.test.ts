@@ -219,6 +219,25 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     ]);
   });
 
+  it('keeps an earlier message when the next one is taken back', async () => {
+    for (const [second, line] of [
+      [use('t2', 'explain', { text: 'Pip.' }), { kind: 'explain', text: 'Pip.' }],
+      [use('t2', 'propose_plan', {}), { kind: 'notHere', mode: 'explain', canBuild: true }],
+    ] as const) {
+      const { panel } = setUp([
+        testReply([{ type: 'text', text: 'I will look.' }, use('t1', 'read_project', {})]),
+        testReply([{ type: 'text', text: 'Press Build these steps.' }, second]),
+        testReply([use('t3', 'explain', { text: 'The end.' })]),
+      ]);
+      await panel.refresh();
+      await panel.ask('Who is it?');
+      expect(panel.state.entries.slice(1, 3)).toEqual([
+        { kind: 'reply', text: 'I will look.', done: true },
+        line,
+      ]);
+    }
+  });
+
   it('grows one reply as it streams, and marks it done once, at the end', async () => {
     const { panel } = setUp([say('The penguin is called Pip.')]);
     await panel.refresh();
@@ -706,6 +725,42 @@ describe('PrompterPanel: limits and problems (spec 04, section 7)', () => {
       mode: 'explain',
     });
     expect(panel.state.message?.text).toMatch(/Prompter’s time for today/);
+  });
+
+  it('takes back what was written beside a plan the mode stopped, and says so once', async () => {
+    const written = (text: string) =>
+      testReply([{ type: 'text', text }, use('t1', 'propose_plan', { steps: [] })]);
+    const { panel } = setUp([
+      written('Here is a plan. Press Build these steps.'),
+      written('Here is another.'),
+      say('You can add a dog yourself.'),
+      written('And another.'),
+      say('Try the Backstage.'),
+    ]);
+    await panel.refresh();
+    panel.setMode('explain');
+    const whole: string[] = [];
+    panel.subscribe(() => {
+      for (const e of panel.state.entries) if (e.kind === 'reply' && e.done) whole.push(e.text);
+    });
+    await panel.ask('Add a dog.');
+    const line = { kind: 'notHere', mode: 'explain', canBuild: true };
+    const first = [
+      { kind: 'asked', text: 'Add a dog.' },
+      line,
+      { kind: 'reply', text: 'You can add a dog yourself.', done: true },
+    ];
+    expect(panel.state.entries).toEqual(first);
+    expect(panel.state).toMatchObject({ phase: 'ready', plan: null });
+    // Said again for the next request.
+    await panel.ask('Go on.');
+    expect(panel.state.entries.slice(first.length)).toEqual([
+      { kind: 'asked', text: 'Go on.' },
+      line,
+      { kind: 'reply', text: 'Try the Backstage.', done: true },
+    ]);
+    // What was taken back was never whole, so a screen reader never read it.
+    expect(new Set(whole)).toEqual(new Set(['You can add a dog yourself.', 'Try the Backstage.']));
   });
 
   it('says what happened and what to do next', async () => {
