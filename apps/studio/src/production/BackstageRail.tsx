@@ -32,6 +32,7 @@ import {
 } from 'react-aria-components';
 import { words } from '../strings.ts';
 import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
+import { BillboardCard, billboardFound, type BillboardAction } from './BillboardCard.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
@@ -97,6 +98,8 @@ export interface BackstageRailProps extends Thumbnails {
   readonly draggable?: boolean;
   /** 3D text and 3D shapes: given in an interactive film only. */
   readonly textAndShapes?: TextAndShapesActions | undefined;
+  /** A billboard, under Set in any film. */
+  readonly billboard?: BillboardAction | undefined;
 }
 
 export function BackstageRail({
@@ -111,6 +114,7 @@ export function BackstageRail({
   choosing,
   draggable = true,
   textAndShapes,
+  billboard,
 }: BackstageRailProps) {
   const [open, setOpen] = useState<Section | TextOrShapes | null>(choosing ?? null);
   const [search, setSearch] = useState('');
@@ -154,6 +158,10 @@ export function BackstageRail({
   const count = shown.length;
   // They're nowhere in a dialog that chooses a model.
   const alsoFound = choosing ? [] : textOrShapesFound(looked);
+  const board =
+    billboard && !choosing && (looked.trim() ? billboardFound(looked) : open === 'set')
+      ? billboard
+      : null;
   const line = looked.trim()
     ? count > DRAWN_AT_ONCE
       ? 'foundMany'
@@ -212,12 +220,14 @@ export function BackstageRail({
                 : null
             }
           />
+          {board && <BillboardCard canAdd={canAdd} action={board} />}
           {textAndShapes && open === 'text' && !looked.trim() ? (
             <TextPanel canAdd={canAdd} actions={textAndShapes} />
           ) : textAndShapes && open === 'shapes' && !looked.trim() ? (
             <ShapesPanel canAdd={canAdd} actions={textAndShapes} />
           ) : shown.length === 0 ? (
-            alsoFound.length === 0 && (
+            alsoFound.length === 0 &&
+            !board && (
               <p className="pr-backstage-note">
                 {catalogue.length === 0
                   ? words.t('production.backstage.empty')

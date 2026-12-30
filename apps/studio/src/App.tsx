@@ -434,6 +434,10 @@ function StudioApp({
   const filmSounds = useMemo(() => new FilmSounds(), []);
   // The same for the pictures on its billboards.
   const filmPictures = useMemo(() => new FilmPictures(), []);
+  const pictures = useMemo(
+    () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
+    [filmPictures, host],
+  );
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
   /** Shows a block in the code, which Sound may be lying over. */
@@ -1342,6 +1346,7 @@ function StudioApp({
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}
+                  pictures={pictures}
                   soundOut={soundOut}
                   view={codeView}
                   onViewChange={setCodeView}

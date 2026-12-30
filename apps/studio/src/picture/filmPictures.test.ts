@@ -51,15 +51,15 @@ describe('a film whose pictures can’t be opened', () => {
 
   it('names the board, and says the picture goes at the next save', () => {
     expect(lostPicturesMessage(p, [lost(1, 'sign')], false)).toBe(
-      'StoryStage can’t show the picture on sign in scene 2, so you’ll see the board’s colour. ' +
+      'StoryStage can’t show the picture on the front of sign in scene 2, so you’ll see the board’s colour. ' +
         'The picture won’t be in the film after you next save it. To put it back, add it again.',
     );
   });
 
-  it('names each board once, and says nothing of saving a film that can’t be saved', () => {
+  it('names each board and side, and says nothing of saving a film that can’t be saved', () => {
     const all = [lost(1, 'sign'), lost(1, 'sign', 'back'), lost(0, 'poster')];
     expect(lostPicturesMessage(p, all, true)).toBe(
-      'StoryStage can’t show the pictures on poster in scene 1 and sign in scene 2, ' +
+      'StoryStage can’t show the pictures on the front of poster in scene 1, the front of sign in scene 2 and the back of sign in scene 2, ' +
         'so you’ll see the board’s colour.',
     );
   });
