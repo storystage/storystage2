@@ -76,6 +76,54 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 - **One line each,** up to 40% of the picture's width. Long words before the value are cut short, but a number or a yes or no never is. A value in words shows its first 20 characters, then "…".
 - **Two decimal places at most,** and none for a whole number.
 
+### 2.2 A list that a scene remembers (27.9, S6)
+
+**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 proposes what follows. S1, S2, S4, S5, S7 and D haven't agreed it yet.
+
+A learner makes a scene variable that holds a list, such as the nine squares of noughts and crosses. They change one item, read one, count them, and go through them in a loop, in Blocks and in Tiles.
+
+**What works today.** The program holds a list, and the runtime plays one. But no menu offers "item 1 of" a list or "how many in" one, and no screen makes a variable that holds one. None of the seven starters or the class films has a list. Of the 54 Alice worlds S6 has, one still reads an item of a list once it's imported, in six places, and none changes one.
+
+**The rules:**
+
+1. **It holds numbers, whole numbers, words, or yes or no,** all of one kind, from 1 to 100 of them. Draughts needs 32 or 64. The limit is for making one: a longer list in an imported world stays as it is.
+2. **Items count from 1:** "item 1 of squares" is the first. Boards are numbered from 1, both editors already call a new list's first space "item 1", and children who come from Scratch count that way.
+3. **Its length stays the same as the film plays.** No block adds an item or takes one away. Setting the whole list to another list can change its length.
+4. **Each variable has its own list.** "Set A to B" copies B, so changing A afterwards leaves B alone, as it does with numbers. The same goes for a method's input: the method gets a copy, and a change to it goes no further. A loop goes through the list as it was when the loop began. Today they all share one list.
+5. **Two lists are equal** if they have the same items in the same order.
+6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or no, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Show me the block**: "There's no item 10 in squares. It has 9." (D). The automatic check reports it too. This also covers item 0 and item 1.5.
+7. **It starts again with its scene,** each time the scene plays, as every scene variable does.
+8. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
+
+**Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. An item that isn't there still stops the film in a list of objects, as there's nothing to give instead.
+
+**Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many?** and **Each starts as**, so nine empty squares take two answers. Below are the items, numbered, each of which can be changed. "Change what it starts as" opens the same rows. The menu of scene variables says "squares: a list of 9 whole numbers".
+
+**Using one, the same in Blocks and Tiles (S6 for the shared menus and Tiles, S5 for Blocks):**
+
+| To | What the learner does | The block says |
+| --- | --- | --- |
+| Change one item | The set block's menu offers "an item of squares" beside "squares", then asks which item and what to | set item 5 of squares to 1 |
+| Read one | Any menu of values offers "an item of squares" where that kind of value goes, then asks which | item 5 of squares |
+| Count them | A menu of numbers offers "how many in squares" | how many in squares |
+| Go through them | The loop's menu offers every list in reach, and the loop's item becomes what the list holds | for each item in squares |
+| Pick one by chance | As now (7.3) | random item from squares |
+
+**In the program (spec 01): one new kind of value, `listItem`,** with `list` and `place`. It counts from 1. Today's `arrayItem` counts from 0, and it stays for films that have it, unchanged in every way. It's in no menu, and its words become "item 0 of squares, counting from 0" (D). The Alice import writes `listItem` from now on, adding 1 to the place.
+
+- **Why not only show the number one higher?** That works for a written number, but not for "item turn of squares", where the variable itself would have to be one lower.
+- **Why not a setting on `arrayItem`?** An older StoryStage skips a setting it doesn't know, so it would play the wrong item. It can't play a kind it doesn't know at all, which is the same as for the other new kinds in this release.
+- **The format doesn't rise.** This only adds to 1.22.0 and program 1.1.0, which aren't out yet (S4).
+- **In the text view,** Python and Java count from 0, so the text says `squares[turn - 1]`, and `squares[0]` for item 1. A learner who moves on to either language meets the difference there.
+
+**In the runtime (S2):** `listItem`, read and set; a copy wherever a list is kept or handed on; equal lists; and a message to the page for an item that isn't there, once for each block in a run, which doesn't stop anything. **If that message costs too much for this release,** the film stops as it does today, with the same clear words in place of "This block got something it can't use."
+
+**In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
+
+**The Prompter (S7)** reads a list in the film's text, and plans none. A list isn't among the variables that a plan can use, so its instructions don't change.
+
+**Tests:** every rule above; a film with an old `arrayItem` opens, plays and saves the same; noughts and crosses built by keyboard alone in Blocks and in Tiles, making the same program; a scene played twice starts with the same list; two exports of it are the same.
+
 ## 3. Progress saved on the device (27.2, S8)
 
 | Saved | Not saved |
