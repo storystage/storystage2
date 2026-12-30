@@ -234,7 +234,7 @@ A learner can put a picture on a billboard's front, its back or both (format 1.2
 - **Putting one on** (`setPicture`, one undo step) gives the board the picture's proportions at the height it has, unless its other side has a picture already, which would be stretched.
 - **A picture no billboard uses isn't saved.** The bytes stay with the studio while the film is open, so Undo works across a save. Earlier versions in a pupil's folder keep a picture taken off until they go themselves (section 1.4).
 - **When the file opens,** each picture is checked from its bytes alone: there, its size its `bytes`, its kind the one its name says, its pixels the manifest's, and not cut off. **One that fails never loses the film.** It's taken off its billboards, which show their colour, and `picturesLost` says which, for one message.
-- **In a pupil's folder** each is kept once, as section 1.4.1 says of sounds, as `picture-<32 hex digits>.png` or `.jpg`, with `kept-pictures.json` in the version. A kept picture that's missing or doesn't match its name is left out, and the film opens without it.
+- **In a pupil's folder** each is kept once, as section 1.4.1 says of sounds, as `picture-<32 hex digits>.png` or `.jpg`, with `kept-pictures.json` in the version. A kept picture that's missing or doesn't match its name is left out, and the film opens without it. The folder's record is at layout 3 while any version it lists has a picture, and back at 2 after (spec 05 section 6.3).
 - **It's sent nowhere.** The Prompter is given neither a picture nor its name.
 
 ## 2. Scenes
