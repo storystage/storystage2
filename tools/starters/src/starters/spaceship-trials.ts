@@ -490,7 +490,7 @@ export const spaceshipTrials: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['medium', 'kofi'], { duration: 0 }, 'f5-1'),
         call('kofi', 'say', ['Full power! Thank you. Time to go home!'], {}, 'f5-1'),
-        // Kofi is aboard: his voice comes from the rocket.
+        // He fades away: he's climbed aboard.
         call('kofi', 'setOpacity', [0], { duration: 0.5 }, 'f5-1'),
         call('camera', 'frameShot', ['wide', 'rocket'], { duration: 0 }, 'f5-2'),
         together(
