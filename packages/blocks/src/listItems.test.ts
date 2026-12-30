@@ -4,6 +4,7 @@ import {
   type Expression,
   type ListenerDecl,
   type Program,
+  type Statement,
 } from '@storystage/ast';
 import { sampleProgram } from '@storystage/ast/testing';
 import * as Blockly from 'blockly/core';
@@ -124,9 +125,72 @@ describe('a listener’s keys in Blocks, one at a time', () => {
     expect(none.details.keys).toBeUndefined();
   });
 
-  it('offers no “take out” for a value that isn’t a listener’s key or object', () => {
+  it('offers no “take out” for a value that isn’t in a list', () => {
     const { program } = listening('keyPress', [key('keyw01', 'w')]);
     expect(takeOutItem(program, LIST)).toBeNull();
+  });
+});
+
+// Any other list is filled the same way, with "add ▾" after the last (S6, 28 Dec 2026; spec 22,
+// 7.3): what's chosen from at random, and what a "for each" goes through.
+describe('any other list in Blocks, one item at a time', () => {
+  const text = (id: string, value: string): Expression => ({ id: nodeId(id), kind: 'text', value });
+  const listOf = (items: Expression[]): Expression => ({
+    ...{ id: LIST, kind: 'arrayOf', of: { kind: 'story', name: 'Text' }, items },
+  });
+  /** The sample's scene with a variable that starts as `value`. */
+  function holding(value: Expression): Program {
+    const p = sampleProgram();
+    const type = value.kind === 'arrayOf' ? { kind: 'array', of: value.of } : null;
+    const node = {
+      ...{ id: nodeId('wordva'), kind: 'local', name: 'word' },
+      ...{ type: type ?? { kind: 'story', name: 'Text' }, value },
+    } as Statement;
+    const parent = p.types[0]!.methods[0]!.id;
+    return applyEdits(p, [{ kind: 'insert', parent, slot: 'body', index: 0, node, label: '' }]);
+  }
+  const random = (items: Expression[]) =>
+    holding({ id: nodeId('random'), kind: 'randomItem', list: listOf(items) });
+  const [BOO, HI] = [text('wordbo', 'Boo!'), text('wordhi', 'Hi')];
+
+  it('has “add ▾” after the last, which asks for the next by its place', () => {
+    for (const program of [random([BOO, HI]), holding(listOf([BOO, HI]))]) {
+      expect(addItemWords(program, LIST)).toEqual({
+        shows: 'add ▾',
+        name: 'add another to list',
+      });
+      expect(addItemAsk(program, LIST)).toEqual({
+        place: { kind: 'value', node: LIST, slot: 'items', param: '2' },
+        label: 'item 2',
+      });
+    }
+  });
+
+  it('has it in an empty list too', () => {
+    expect(addItemWords(holding(listOf([])), LIST)?.shows).toBe('add ▾');
+  });
+
+  it('takes one out, with focus staying on the list', () => {
+    const out = takeOutItem(random([BOO, HI]), HI.id)!;
+    expect(out).toMatchObject({ words: 'Take Hi out', then: LIST, change: { ok: true } });
+    const last = takeOutItem(holding(listOf([BOO])), BOO.id)!;
+    expect(last).toMatchObject({ then: LIST, change: { ok: true } });
+  });
+
+  it('says why the last can’t leave a list to choose from at random', () => {
+    expect(takeOutItem(random([BOO]), BOO.id)!.change).toEqual({
+      ok: false,
+      reason: 'This list is empty, so there’s nothing to choose from. Add something to it.',
+    });
+  });
+
+  it('takes nothing out of what’s deeper inside an item', () => {
+    const joined: Expression = {
+      ...{ id: nodeId('joined'), kind: 'join', left: BOO, right: HI },
+    } as Expression;
+    const program = random([joined, text('wordyo', 'Yo')]);
+    expect(takeOutItem(program, BOO.id)).toBeNull();
+    expect(takeOutItem(program, nodeId('joined'))).not.toBeNull();
   });
 });
 

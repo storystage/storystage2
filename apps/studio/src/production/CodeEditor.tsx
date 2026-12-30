@@ -12,10 +12,13 @@ import {
   asksIn,
   isInteractive,
   isMarkerField,
+  rideOf,
+  controlKeys,
+  sceneKeys,
   type Production,
   type SceneId,
 } from '@storystage/production';
-import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
+import { STORY_WORDS, findEvent, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
   describer,
@@ -357,6 +360,31 @@ export function CodeEditor({
   const m = methods.find((x) => x.id === open)!;
   const linear = !isInteractive(p);
   const asks = asksIn(m);
+  // Beside an event for keys: whether a viewer without a keyboard has a button for each (spec 22).
+  const used = m.kind === 'listener' && findEvent(m.event)?.from === 'key' && sceneKeys(p, scene);
+  const buttons = used ? used.arrows.length + used.others.length : 0;
+  const needsKeyboard = !used
+    ? null
+    : buttons < used.named
+      ? words.t('keys.tooMany', { n: used.named })
+      : buttons === 0 && used.anyKey
+        ? words.t('keys.none')
+        : null;
+  // A keyboard has the joystick's arrow buttons then, by Tab: every scene can be played with one.
+  const noKeysToSteer =
+    m.kind === 'listener' &&
+    m.event === 'steerWithJoystick' &&
+    controlKeys(p, scene).steer.size === 0;
+  // A rider that's moved leaves its vehicle behind, which can be meant (D).
+  const moves =
+    m.kind !== 'listener'
+      ? null
+      : m.event === 'moveWithArrowKeys'
+        ? 'riding.arrowKeys'
+        : m.event === 'steerWithJoystick'
+          ? 'riding.joystick'
+          : null;
+  const ride = moves && m.kind === 'listener' ? rideOf(p, scene, m.args.object) : null;
   const drawn = () => {
     cantShow.current = null;
   };
@@ -607,6 +635,27 @@ export function CodeEditor({
             </div>
           )}
         </div>
+        {needsKeyboard && (
+          <div className="fk-note">
+            <NeutralNote>{needsKeyboard}</NeutralNote>
+          </div>
+        )}
+        {noKeysToSteer && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.noneToSteer')}</NeutralNote>
+          </div>
+        )}
+        {ride && moves && (
+          <div className="fk-note">
+            <NeutralNote>{words.t(moves, ride)}</NeutralNote>
+          </div>
+        )}
+        {/* How to name the joystick's button, for both editors: neither has room for a hint. */}
+        {m.kind === 'listener' && m.event === 'buttonPress' && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.buttonWords')}</NeutralNote>
+          </div>
+        )}
         {/* Under the code, so a question put in doesn't move the blocks as it lands. */}
         {asks && (
           <div className="fk-note">

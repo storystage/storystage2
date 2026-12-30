@@ -1,7 +1,9 @@
 import type { Expression, NodeId, Statement } from '@storystage/ast';
 import { basisFor } from '@storystage/check';
 import {
+  STARTING_STORY,
   exampleProduction,
+  sketchesInRows,
   withFilmKind,
   type CheckItem,
   type Production,
@@ -120,6 +122,32 @@ describe('film 1, Plan your first frame', () => {
     expect(check('caption', view(withFirstFrame(p, { caption: 'The penguin looks up.' })))).toBe(
       true,
     );
+  });
+
+  it('doesn’t count what an imported Alice world starts with as the learner’s (spec 19, 8)', () => {
+    const p = example();
+    const cast = p.storyboard.cards.find((c) => c.id === scene1(p))!.cast;
+    const rows = sketchesInRows(
+      cast.flatMap((id) => (typeof id === 'string' ? [{ id, aspect: 1 }] : [])),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    const imported = (storyboard: Partial<Production['storyboard']>, sketches = rows) => {
+      const with1 = withFirstFrame(p, { sketches });
+      return view({
+        ...with1,
+        manifest: { ...with1.manifest, origin: 'alice' },
+        storyboard: { ...with1.storyboard, ...storyboard },
+      });
+    };
+    const asImported = imported(STARTING_STORY);
+    for (const step of ['logline', 'synopsis', 'sketch'])
+      expect(check(step, asImported), step).toBe(false);
+    // Their own words, and a sketch they've moved.
+    const own = imported({ logline: 'A fox wants the moon.', synopsis: 'It climbs a hill.' }, [
+      { ...rows[0]!, x: 0.31 },
+      ...rows.slice(1),
+    ]);
+    for (const step of ['logline', 'synopsis', 'sketch']) expect(check(step, own), step).toBe(true);
   });
 
   it('checks the shot changed since the step began', () => {

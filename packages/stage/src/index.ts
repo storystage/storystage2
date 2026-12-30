@@ -28,6 +28,8 @@ export type {
   Way as WayFrom,
   Whereabouts,
 } from './contract.ts';
+/** The Story API's names for keys, and the browser's. */
+export { browserKey, keyName } from './keys.ts';
 export type { Overlap } from './rods.ts';
 /** Each way of going's walk and run clips (Story API 0.14.0), for tools that show them. */
 export { WAYS, type Way } from './actions.ts';

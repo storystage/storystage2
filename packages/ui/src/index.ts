@@ -51,6 +51,13 @@ export {
   type RadioCardsProps,
   type ToggleProps,
 } from './Choice.tsx';
+export {
+  KeyButtons,
+  STEER_KEYS,
+  type KeyButton,
+  type KeyButtonsChoice,
+  type KeyButtonsProps,
+} from './KeyButtons.tsx';
 export { QuestionBox, type QuestionAnswer, type QuestionBoxProps } from './QuestionBox.tsx';
 export { TextField, insertWords, type FieldSpeech, type TextFieldProps } from './TextField.tsx';
 export { Dialog, type DialogProps } from './Dialog.tsx';

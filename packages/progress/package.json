@@ -1,0 +1,19 @@
+{
+  "name": "@storystage/progress",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Where somebody had got to in a film: made into what may be saved on the device, and read back only if it still fits the film.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@storystage/ast": "workspace:*",
+    "@storystage/host": "workspace:*",
+    "@storystage/production": "workspace:*",
+    "@storystage/story-api": "workspace:*"
+  }
+}

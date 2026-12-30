@@ -28,7 +28,8 @@ import { fill, word } from './words.ts';
 /** What a scene variable can hold: a number, a whole number, words, or true or false. */
 export const SCENE_VARIABLE_TYPES: readonly TypeRef[] = PARAMETER_TYPES;
 
-const holds = (type: TypeRef): boolean =>
+/** Whether `type` is one of those four. */
+export const holds = (type: TypeRef): boolean =>
   type.kind === 'story' &&
   SCENE_VARIABLE_TYPES.some((t) => t.kind === 'story' && t.name === type.name);
 
@@ -37,19 +38,31 @@ export function isSceneVariable(field: FieldDecl): boolean {
   return field.initial !== null && holds(field.type);
 }
 
+/**
+ * Whether `field` is a list the scene remembers (27.9; `scene-lists.ts`). Kept apart from
+ * `isSceneVariable`, so that nothing that expects one value is handed a list.
+ */
+export function isSceneList(field: FieldDecl): boolean {
+  return field.initial !== null && field.type.kind === 'array';
+}
+
 /** The scene variables of the type `scene`, in the order they were made. */
 export function sceneVariablesOf(program: Program, scene: NodeId): readonly FieldDecl[] {
   const type = indexOf(program).get(scene)?.node;
   return type?.kind === 'type' ? type.fields.filter(isSceneVariable) : [];
 }
 
-/** The scene variable `id` and its type, or one of the film's, with no type; `null` for neither. */
+/**
+ * The scene variable or scene list `id` and its type, or one of the film's variables, with no type;
+ * `null` for anything else.
+ */
 function variableOf(
   program: Program,
   id: NodeId,
 ): { field: FieldDecl; owner: TypeDecl | null } | null {
   const at = indexOf(program).get(id);
-  if (at?.node.kind !== 'field' || !isSceneVariable(at.node)) return null;
+  if (at?.node.kind !== 'field') return null;
+  if (!isSceneVariable(at.node) && !isSceneList(at.node)) return null;
   if (at.parent === null) return { field: at.node, owner: null };
   const owner = indexOf(program).get(at.parent)?.node;
   return owner?.kind === 'type' ? { field: at.node, owner } : null;
@@ -105,7 +118,7 @@ export function startingValue(type: TypeRef, mint: () => NodeId): Expression {
 }
 
 /** Whether `value` is a fixed value of `type`, as a starting value must be. */
-function startsAs(value: Expression, type: TypeRef): boolean {
+export function startsAs(value: Expression, type: TypeRef): boolean {
   if (type.kind !== 'story') return false;
   switch (type.name) {
     case 'Number':

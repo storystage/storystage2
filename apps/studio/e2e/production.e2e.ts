@@ -951,7 +951,7 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
 // The controls took another line as the scene started, and one fewer as it ended, so the picture
 // went down by 58 px and then up by 93 under the eyes of whoever was watching it (27 Dec 2026).
 test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });
   const press = (name: string) => view.getByRole('button', { name, exact: true }).click();
@@ -967,11 +967,18 @@ test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ p
       );
     });
   await expect(view.getByRole('button', { name: 'Rehearse to here' })).toBeEnabled();
-  for (const width of [1024, 1180, 1366]) {
-    await page.setViewportSize({ width, height: 900 });
+  // At a small laptop's height the cards beside the picture are what the code starts below.
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 900],
+    [1180, 900],
+    [1366, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
     await shows('Rehearse');
     const before = await places();
-    const still = (when: string) => expect.poll(places, `${when} at ${width} px`).toEqual(before);
+    const still = (when: string) =>
+      expect.poll(places, `${when} at ${width} × ${height}`).toEqual(before);
     await press('Rehearse');
     await shows('Pause');
     await still('playing');
@@ -1075,7 +1082,8 @@ test('Check this frame plays the scene on a hidden stage and lists what it found
 test('the view moves by its buttons: Look around’s own, and the scene’s camera as undo steps', async ({
   page,
 }) => {
-  // 07-ux 7.2 (the owner, 24 Nov 2026): slide, circle round, tilt and zoom, as buttons.
+  // 07-ux 7.2 (the owner, 24 Nov and 29 Dec 2026): slide, circle round, tilt and zoom, as arrows
+  // over the foot of the picture.
   await openCode(page);
   const pad = page.getByRole('toolbar', { name: 'Move the view' });
   await expect(pad.getByRole('button')).toHaveCount(10);
@@ -1101,6 +1109,27 @@ test('the view moves by its buttons: Look around’s own, and the scene’s came
   for (const name of ['Slide left', 'Rise and look down', 'Zoom out'])
     await pad.getByRole('button', { name }).click();
   await expect(undoButton(page)).toHaveText('Undo: Zoom the camera in');
+
+  // On the picture, each 44 px or more to press, right to a quarter's corner.
+  const picture = (await page.locator('.pr-canvas').boundingBox())!;
+  for (const button of await pad.getByRole('button').all()) {
+    const it = (await button.boundingBox())!;
+    expect(Math.min(it.width, it.height)).toBeGreaterThanOrEqual(44);
+    expect(it.y).toBeGreaterThan(picture.y);
+    expect(it.y + it.height).toBeLessThanOrEqual(picture.y + picture.height + 1);
+  }
+  const up = (await pad.getByRole('button', { name: 'Slide up' }).boundingBox())!;
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.ariaLabel,
+    [up.x + 8, up.y + 3],
+  );
+  expect(under).toBe('Slide up');
+
+  // The film has the whole picture while it plays.
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(pad).toBeHidden();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(pad).toBeVisible();
 });
 
 test('the Shadows switch takes the scene’s shadows off the view, one undo step each way', async ({

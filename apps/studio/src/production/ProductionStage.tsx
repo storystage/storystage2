@@ -94,7 +94,6 @@ import type { OpenReportEmail } from '@storystage/host';
 import type { StepWorld } from '../prompter/StepEditor.tsx';
 import type { FilmSounds } from '../sound/filmSounds.ts';
 import type { SceneSounds, StudioSoundOut } from '../sound/rehearseSounds.ts';
-import { ViewPad } from './ViewPad.tsx';
 
 const SceneView = lazy(() => import('./SceneView.tsx'));
 // The Sound view loads when it's first chosen (07-ux 7.7).
@@ -744,7 +743,6 @@ export function ProductionStage({
                       />
                       <p className="pr-in-shot" />
                     </div>
-                    <ViewPad isDisabled onMove={() => {}} onMoveEnd={() => {}} />
                   </div>
                 }
               >
