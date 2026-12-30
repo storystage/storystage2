@@ -78,7 +78,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 ### 2.2 A list that a scene remembers (27.9, S6)
 
-**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 proposes what follows, and it's out for review. **The owner is choosing whether items count from 1 or from 0** (rule 2). It's written here for 1, and the end of this section says what changes for 0.
+**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 proposes what follows, and it's out for review. **The owner is choosing whether items count from 1 or from 0** (rule 2). S6 and D advise 1. It's written here for 1, and the end of this section says what changes for 0.
 
 A learner makes a scene variable that holds a list, such as the nine squares of noughts and crosses. They change one item, read one, count them, and go through them in a loop, in Blocks and in Tiles.
 
@@ -86,19 +86,19 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 
 **The rules:**
 
-1. **It holds numbers, whole numbers, words, or yes or no,** all of one kind, from 1 to 100 of them. Draughts needs 32 or 64. The limit is for making one: a longer list in an imported world stays as it is.
+1. **It holds numbers, whole numbers, text, or true or false,** all of one kind, from 1 to 100 of them. Draughts needs 32 or 64. The limit is for making one: a longer list in an imported world stays as it is.
 2. **Items count from 1:** "item 1 of squares" is the first. Boards are numbered from 1, both editors already call a new list's first space "item 1", and children who come from Scratch count that way.
 3. **Its length stays the same as the film plays.** No block adds an item or takes one away. Setting the whole list to another list can change its length.
 4. **Each variable has its own list.** "Set A to B" copies B, so changing A afterwards leaves B alone, as it does with numbers. The same goes for a method's input: the method gets a copy, and a change to it goes no further. A loop goes through the list as it was when the loop began. Today they all share one list.
 5. **Two lists are equal** if they have the same items in the same order.
-6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or no, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Go to the block**: "There's no item 10 in squares. It has 9." (D). The automatic check reports it too. This also covers a number below the first item's, and one that isn't whole. **An older film with this mistake stops there today, and will now play on.** That's meant (S1).
+6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or false, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Go to the block**, in the words below. The automatic check reports it too. This also covers a number below the first item's, and one that isn't whole. **An older film with this mistake stops there today, and will now play on.** That's meant (S1).
 7. **It starts again with its scene,** each time the scene plays, as every scene variable does.
 8. **It isn't a scene variable to the rest of the code** (S7): `isSceneVariable` stays false for a list, and lists have functions of their own, such as `isSceneList`. So nothing that expects one value is handed a list, the Prompter's plans included.
 9. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
 
 **Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. An item that isn't there still stops the film in a list of objects, as there's nothing to give instead.
 
-**Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many?** and **Each starts as**, so nine empty squares take two answers. Below are the items, numbered, each of which can be changed. "Change what it starts as" opens the same rows. The menu of scene variables says "squares: a list of 9 whole numbers".
+**Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many items?** and **Each item starts as**, so nine empty squares take two answers. Below are the items, numbered, each of which can be changed. "Change what it starts as" opens the same rows. The menu of scene variables says "squares: a list of 9 whole numbers". Under **How many items?** it always says "The list keeps this many items while the scene plays.", as children who know Scratch will look for a way to add one.
 
 **Using one, the same in Blocks and Tiles (S6 for the shared menus and Tiles, S5 for Blocks):**
 
@@ -110,6 +110,18 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 | Go through them | The loop's menu offers every list in reach, and the loop's item becomes what the list holds | for each item in squares |
 | Pick one by chance | As now (7.3) | random item from squares |
 
+**The words (D, 30 Dec 2026):**
+
+| Where | Words |
+| --- | --- |
+| The other kinds, in the menu of variables | "a list of 9 numbers", "a list of 9 pieces of text", "a list of 9 true-or-false values"; for one item, "a list of 1 whole number" |
+| More than 100 items | "A list can have 100 items at most." |
+| Any other length that won't do | "Use a whole number from 1 to 100." |
+| Reading an item that isn't there | "There’s no item 10 in squares, so this block gave 0. Its items go from 1 to 9." In place of "gave 0", text has "gave no words", and true or false has "gave false" |
+| Changing one that isn't there | "There’s no item 10 in squares, so nothing changed. Its items go from 1 to 9." |
+| The same, in a list of one | It ends with "Its only item is item 1." |
+| If the film has to stop | "There’s no item 10 in squares. Its items go from 1 to 9." |
+
 **In the program (spec 01): one new kind of value, `listItem`,** with `list` and `place`. It counts from 1. Today's `arrayItem` counts from 0, and it stays for films that have it, unchanged in every way. It's in no menu, and its words become "item 0 of squares, counting from 0" (D). The Alice import writes `listItem` from now on, adding 1 to the place.
 
 - **Why not only show the number one higher?** That works for a written number, but not for "item turn of squares", where the variable itself would have to be one lower.
@@ -117,7 +129,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 - **The format doesn't rise.** This only adds to 1.22.0 and program 1.1.0, which aren't out yet (S4).
 - **In the text view,** Python and Java count from 0, so the text says `squares[turn - 1]`, and `squares[0]` for item 1. A learner who moves on to either language meets the difference there.
 
-**In the runtime (S2):** `listItem`, read and set; a copy wherever a list is kept or handed on; equal lists; and a message to the page for an item that isn't there, once for each block in a run, which doesn't stop anything. **If that message costs too much for this release,** the film stops as it does today, with the same clear words in place of "This block got something it can't use."
+**In the runtime (S2):** `listItem`, read and set; a copy wherever a list is kept or handed on; equal lists; and a message to the page for an item that isn't there, once for each block in a run, which doesn't stop anything. **If that message costs too much for this release,** the film stops as it does today, with D's words for that, in place of "This block got something it can't use."
 
 **In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
 
