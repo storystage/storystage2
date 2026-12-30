@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@storystage/ui';
-import { isKnown, readPad } from '../keys/gamepad.ts';
+import { gamepadsHere, isKnown, readPad } from '../keys/gamepad.ts';
 import { words } from '../strings.ts';
 
 /** What has been pressed since the card opened, in one kind of window. */
@@ -50,22 +50,13 @@ function lines(where: string, { buttons, ways }: Pressed): string[] {
 }
 const yes = (is: boolean) => (is ? 'yes' : 'no');
 
-/** The gamepads there now, or `null` where the page may not ask. */
-function gamepads(): readonly Gamepad[] | null {
-  try {
-    return [...navigator.getGamepads()].filter((p) => p !== null);
-  } catch {
-    return null;
-  }
-}
-
 /** Looks at the gamepads, and gives what the card shows. It remembers what has been pressed. */
 function looker(): () => Now {
   const pressed = { window: nothing(), full: nothing() };
   let found: 'yes' | 'yes, and it has gone' | 'no' = 'no';
   let known = 'not known';
   return () => {
-    const pads = gamepads();
+    const pads = gamepadsHere();
     // The one in use, or else the first.
     const pad = pads?.find((p) => p.buttons.some((b) => b.pressed)) ?? pads?.[0] ?? null;
     const full = document.fullscreenElement !== null;
@@ -129,7 +120,15 @@ export function GamepadCard() {
         <p className="st-note">{words.t('gamepad.help')}</p>
         {/* Only this is read out as it changes: what's pressed changes too fast. */}
         <p role="status">
-          {words.t(pad ? 'gamepad.found' : met ? 'gamepad.gone' : 'gamepad.none')}
+          {words.t(
+            pad
+              ? pad.known
+                ? 'gamepad.ready'
+                : 'gamepad.found'
+              : met
+                ? 'gamepad.gone'
+                : 'gamepad.none',
+          )}
         </p>
         {pad && (
           <dl className="st-gamepad">

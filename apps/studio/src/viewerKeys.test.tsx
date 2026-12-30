@@ -3,7 +3,7 @@ import { exampleProduction, sceneId, withFilmKind, type Production } from '@stor
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { useViewerKeys } from './viewerKeys.ts';
+import { sendFromButton, useViewerKeys } from './viewerKeys.ts';
 
 // A scene that listens for keys hears them straight after Play, without a click on the picture
 // first, which could set off its own click block (D's find, 25 Dec 2026).
@@ -69,6 +69,17 @@ describe('useViewerKeys', () => {
     expect(heard).toEqual(['keydown g', 'keyup g', 'keydown 7', 'keydown ArrowLeft']);
   });
 
+  it('lets go once of an on-screen Space that the space bar presses', () => {
+    const { heard } = show(film('keyPress'));
+    const [picture, pause] = [screen.getByLabelText('picture'), screen.getByText('Pause')];
+    fireEvent.keyDown(pause, { key: ' ' });
+    sendFromButton(picture, 'keydown', ' ');
+    // The button hears the bar let go after the window does, and says so itself.
+    fireEvent.keyUp(pause, { key: ' ' });
+    sendFromButton(picture, 'keyup', ' ');
+    expect(heard).toEqual(['keydown  ', 'keyup  ']);
+  });
+
   it('passes them from the button that leaves a player filling the window', () => {
     const { heard } = show(film('keyPress'));
     fireEvent.keyDown(screen.getByText('Leave full screen'), { key: 'g' });
@@ -109,6 +120,34 @@ describe('useViewerKeys', () => {
     fireEvent.keyUp(document.body, { key: 'ArrowDown' });
     fireEvent.keyUp(document.body, { key: 'ArrowUp' });
     expect(heard).toEqual(['keydown ArrowUp', 'keyup ArrowUp']);
+  });
+
+  it('lets go of every key when the window loses the focus, as nothing says so later (S1)', () => {
+    const { heard } = show(film('keyPress'));
+    const pause = screen.getByText('Pause');
+    fireEvent.keyDown(pause, { key: 'g' });
+    fireEvent.keyDown(pause, { key: 'ArrowUp' });
+    // Another button losing it is no reason to: the key is still heard.
+    fireEvent.blur(pause);
+    expect(heard).toEqual(['keydown g', 'keydown ArrowUp']);
+    fireEvent.blur(window);
+    expect(heard.slice(2)).toEqual(['keyup g', 'keyup ArrowUp']);
+    // Let go in the other window or back in this one, it's been said.
+    fireEvent.keyUp(pause, { key: 'g' });
+    fireEvent.blur(window);
+    expect(heard).toHaveLength(4);
+  });
+
+  it('keeps a key down when only the picture loses the focus, as an on-screen key takes it', () => {
+    const { heard } = show(film('keyPress'));
+    const picture = screen.getByLabelText('picture');
+    // Space and Enter are never passed on, but one the picture heard is let go wherever that is (S2).
+    for (const key of ['g', ' ']) fireEvent.keyDown(picture, { key });
+    fireEvent.blur(picture);
+    expect(heard).toEqual(['keydown g', 'keydown  ']);
+    for (const key of ['g', ' ']) fireEvent.keyUp(screen.getByText('Pause'), { key });
+    fireEvent.blur(window);
+    expect(heard.slice(2)).toEqual(['keyup g', 'keyup  ']);
   });
 
   it('lets go only a key the picture heard pressed, wherever it’s let go (S5)', () => {

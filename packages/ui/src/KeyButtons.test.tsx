@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyButtons, type KeyButtonsProps } from './KeyButtons.tsx';
 
@@ -159,4 +159,67 @@ it('hides and shows with one button, which keeps the focus', () => {
   again({ choice: { shown: true, stay: false } });
   expect(document.activeElement).toBe(button('Hide buttons'));
   expect(screen.getByRole('group', { name: 'Buttons for this scene' })).toBeTruthy();
+});
+
+describe('the joystick and its two buttons (spec 22, 5.2)', () => {
+  const JUMP = { key: 'control.1', label: 'Jump', repeats: false, control: true };
+  const joystick = () => document.querySelector('.ss-joystick');
+
+  it('has the joystick first, and a button by the maker’s words alone', () => {
+    const onPush = vi.fn();
+    const { sent } = strip({ keys: [JUMP], onPush });
+    fireEvent.pointerDown(joystick()!, { clientX: 40, clientY: 0, pointerId: 1 });
+    expect(onPush).toHaveBeenLastCalledWith(1, 0);
+    fireEvent.pointerDown(button('Jump'), { pointerId: 2 });
+    fireEvent.pointerUp(button('Jump'), { pointerId: 2 });
+    expect(sent).toEqual(['control.1 down', 'control.1 up']);
+    // Neither it nor the joystick goes on by itself, so nothing needs pressing again to stop.
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('has arrow buttons in its place, which can stay on, and lets go of either as they change', () => {
+    const onPush = vi.fn();
+    const { sent, onChoice, again } = strip({ keys: [JUMP], onPush });
+    fireEvent.pointerDown(joystick()!, { clientX: 0, clientY: -40, pointerId: 1 });
+    fireEvent.click(button('Use arrow buttons instead'));
+    expect(onChoice).toHaveBeenCalledWith({ shown: true, stay: false, arrows: true });
+    again({ choice: { shown: true, stay: true, arrows: true } });
+    expect(onPush).toHaveBeenLastCalledWith(0, 0);
+    expect(joystick()).toBeNull();
+    expect(screen.getByRole('group', { name: 'Joystick' }).children).toHaveLength(4);
+    fireEvent.click(button('Up arrow'));
+    expect(button('Up arrow').getAttribute('aria-pressed')).toBe('true');
+    expect(sent).toEqual(['steer.up down']);
+    fireEvent.click(button('Use the joystick'));
+    expect(sent.at(-1)).toBe('steer.up up');
+    expect(onChoice).toHaveBeenLastCalledWith({ shown: true, stay: true, arrows: false });
+  });
+
+  it('stays pushed forwards and left together, and not two opposite ways', () => {
+    const { sent } = strip({ onPush: vi.fn(), choice: { shown: true, stay: true, arrows: true } });
+    const steer = within(screen.getByRole('group', { name: 'Joystick' }));
+    const press = (name: string) => fireEvent.click(steer.getByRole('button', { name }));
+    const on = () =>
+      steer.getAllByRole('button', { pressed: true }).map((b) => b.getAttribute('aria-label'));
+    press('Up arrow');
+    press('Left arrow');
+    expect(on()).toEqual(['Up arrow', 'Left arrow']);
+    press('Down arrow');
+    expect(on()).toEqual(['Left arrow', 'Down arrow']);
+    expect(sent).toEqual(['steer.up down', 'steer.left down', 'steer.up up', 'steer.down down']);
+    expect(said()).toBe('Down arrow is on');
+    press('Left arrow');
+    expect(on()).toEqual(['Down arrow']);
+  });
+
+  it('keeps a scene’s own arrow keys apart from the joystick’s', () => {
+    const { sent } = strip({ onPush: vi.fn(), choice: { shown: true, stay: false, arrows: true } });
+    const right = screen.getAllByRole('button', { name: 'Right arrow' });
+    expect(right).toHaveLength(2);
+    for (const each of right) {
+      fireEvent.pointerDown(each);
+      fireEvent.pointerUp(each);
+    }
+    expect(sent).toEqual(['steer.right down', 'steer.right up', 'right down', 'right up']);
+  });
 });

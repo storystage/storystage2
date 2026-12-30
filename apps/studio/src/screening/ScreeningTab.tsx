@@ -865,6 +865,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
                         }
                         playing={state.playing}
                         away={state.question !== null}
+                        onControl={(act) => slot.get()?.control(act)}
+                        onPause={() => slot.get()?.pause()}
                       />
                     )}
                   </>

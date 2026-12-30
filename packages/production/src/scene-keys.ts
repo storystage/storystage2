@@ -3,7 +3,7 @@
  * (spec 22, section 5.1). Read from the program as it is: no block says which buttons there are.
  */
 import { childrenOf, type AstNode, type Expression, type ListenerDecl } from '@storystage/ast';
-import { eventDefault, findEvent } from '@storystage/story-api';
+import { eventDefault, findEvent, wordsOnButtons } from '@storystage/story-api';
 import { isInteractive } from './film-kind.ts';
 import type { Production, SceneId } from './types.ts';
 
@@ -17,6 +17,8 @@ export interface SceneKeys {
   readonly others: readonly string[];
   /** How many keys its events name, with and without a button. */
   readonly named: number;
+  /** Every one of those, in the order its events name them. */
+  readonly all: readonly string[];
   /** An event for any key, whose code asks about none: it gives no button. */
   readonly anyKey: boolean;
   /** Those that go on doing something for as long as they're held. */
@@ -24,7 +26,14 @@ export interface SceneKeys {
 }
 
 const ARROWS = ['up', 'left', 'down', 'right'];
-const NONE: SceneKeys = { arrows: [], others: [], named: 0, anyKey: false, repeats: new Set() };
+const NONE: SceneKeys = {
+  arrows: [],
+  others: [],
+  named: 0,
+  all: [],
+  anyKey: false,
+  repeats: new Set(),
+};
 
 /** Where a number goes in its rows: 1 to 9, then 0. Anything else stays before them all. */
 const place = (key: string) => {
@@ -72,28 +81,37 @@ function keysOf(listener: ListenerDecl): readonly string[] | null {
   return keys.items.flatMap((item) => enumOf(item, 'Key') ?? []);
 }
 
+/** Whether an event for a key or a button goes on for as long as it's held. */
+function goesOn(listener: ListenerDecl): boolean {
+  const held = listener.details.heldKeyPolicy;
+  const policy = held
+    ? enumOf(held, 'HeldKeyPolicy')
+    : eventDefault(listener.event, 'heldKeyPolicy');
+  return (policy ?? 'fireMultiple') === 'fireMultiple';
+}
+
+function listenersOf(p: Production, scene: SceneId): readonly ListenerDecl[] {
+  const method = p.scenes.find((s) => s.id === scene)?.method;
+  return p.program.types.find((t) => t.methods.some((m) => m.id === method))?.listeners ?? [];
+}
+
 /** The keys that `scene` uses. None in a linear film, which has no viewer to press them. */
 export function sceneKeys(p: Production, scene: SceneId): SceneKeys {
   if (!isInteractive(p)) return NONE;
-  const method = p.scenes.find((s) => s.id === scene)?.method;
-  const type = p.program.types.find((t) => t.methods.some((m) => m.id === method));
   const named = new Set<string>();
   const repeats = new Set<string>();
   let anyKey = false;
-  for (const listener of type?.listeners ?? []) {
+  for (const listener of listenersOf(p, scene)) {
     if (findEvent(listener.event)?.from !== 'key') continue;
     const keys = keysOf(listener);
     if (!keys) {
       anyKey = true;
       continue;
     }
-    const held = listener.details.heldKeyPolicy;
-    const again =
-      (held ? enumOf(held, 'HeldKeyPolicy') : eventDefault(listener.event, 'heldKeyPolicy')) ??
-      'fireMultiple';
+    const again = goesOn(listener);
     for (const key of keys) {
       named.add(key);
-      if (again === 'fireMultiple') repeats.add(key);
+      if (again) repeats.add(key);
     }
   }
   const others = [...named].filter((k) => !ARROWS.includes(k));
@@ -103,14 +121,94 @@ export function sceneKeys(p: Production, scene: SceneId): SceneKeys {
     arrows: ARROWS.filter((k) => named.has(k)),
     others: shown,
     named: named.size,
+    all: [...named],
     anyKey,
     repeats,
   };
 }
 
-/** Whether any scene the film plays has a button for a key. */
+type Direction = 'up' | 'left' | 'down' | 'right';
+
+/** What a keyboard's keys do for the joystick and its two buttons (spec 22, section 5.2). */
+export interface ControlKeys {
+  readonly steer: ReadonlyMap<string, Direction>;
+  readonly buttons: ReadonlyMap<string, 1 | 2>;
+}
+
+const STEER_SETS: readonly (readonly (readonly [string, Direction])[])[] = [
+  ARROWS.map((k) => [k, k as Direction]),
+  [
+    ['w', 'up'],
+    ['a', 'left'],
+    ['s', 'down'],
+    ['d', 'right'],
+  ],
+];
+const BUTTON_KEYS: readonly (readonly [string, 1 | 2])[] = [
+  ['space', 1],
+  ['digit1', 1],
+  ['enter', 2],
+  ['digit2', 2],
+];
+
+/**
+ * The keys that push the scene's joystick and press its buttons. One that an event names is that
+ * event's alone, and four directions count only while all four are free.
+ */
+export function controlKeys(p: Production, scene: SceneId): ControlKeys {
+  const taken = new Set(sceneKeys(p, scene).all);
+  const free = ([key]: readonly [string, unknown]) => !taken.has(key);
+  return {
+    steer: new Map(STEER_SETS.filter((set) => set.every(free)).flat()),
+    buttons: new Map(BUTTON_KEYS.filter(free)),
+  };
+}
+
+export interface ControlButton {
+  readonly button: 1 | 2;
+  /** The maker's words on it, or `null` for its number. */
+  readonly words: string | null;
+  /** It goes on doing something for as long as it's held. */
+  readonly repeats: boolean;
+}
+
+/** Whether `scene` has a key that only a keyboard can press, as none of its buttons does. */
+export function needsKeyboard(p: Production, scene: SceneId): boolean {
+  const { arrows, others, named, anyKey } = sceneKeys(p, scene);
+  const shown = arrows.length + others.length;
+  return named > shown || (anyKey && shown === 0);
+}
+
+/** The joystick and buttons a scene has, because an event in it uses them (spec 22, 5.2). */
+export interface SceneControls {
+  readonly joystick: boolean;
+  /** Button 1 before button 2. */
+  readonly buttons: readonly ControlButton[];
+}
+
+/** The controls of `scene`. None in a linear film, which has no viewer to work them. */
+export function sceneControls(p: Production, scene: SceneId): SceneControls {
+  if (!isInteractive(p)) return { joystick: false, buttons: [] };
+  const listeners = listenersOf(p, scene);
+  const said = wordsOnButtons(listeners);
+  const buttons = ([1, 2] as const).flatMap((button) => {
+    const name = `button${button}`;
+    const its = listeners.filter(
+      (l) => l.event === 'buttonPress' && enumOf(l.args.button, 'JoystickButton') === name,
+    );
+    return its.length === 0
+      ? []
+      : [{ button, words: said.get(name) ?? null, repeats: its.some(goesOn) }];
+  });
+  return { joystick: listeners.some((l) => l.event === 'steerWithJoystick'), buttons };
+}
+
+export const hasControls = ({ joystick, buttons }: SceneControls): boolean =>
+  joystick || buttons.length > 0;
+
+/** Whether any scene the film plays has a joystick, or a button for it or for a key. */
 export const filmHasKeys = (p: Production): boolean =>
   p.manifest.runningOrder.some(({ scene }) => {
     const { arrows, others } = sceneKeys(p, scene);
-    return arrows.length + others.length > 0;
+    return arrows.length + others.length > 0 || hasControls(sceneControls(p, scene));
   });

@@ -2,7 +2,15 @@ import { nodeId, type Expression, type ListenerDecl } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
 import { exampleProduction } from './example.ts';
 import { withFilmKind } from './film-kind.ts';
-import { filmHasKeys, MOST_KEY_BUTTONS, sceneKeys } from './scene-keys.ts';
+import {
+  controlKeys,
+  filmHasKeys,
+  hasControls,
+  MOST_KEY_BUTTONS,
+  needsKeyboard,
+  sceneControls,
+  sceneKeys,
+} from './scene-keys.ts';
 import type { FilmKind, Production, SceneId } from './types.ts';
 
 let n = 0;
@@ -125,6 +133,15 @@ describe('the keys a scene uses (spec 22, 5.1)', () => {
     expect(found.named).toBe(16);
   });
 
+  it('needs a keyboard only for a key that no button presses', () => {
+    const needs = (...l: ListenerDecl[]) => needsKeyboard(film(l), scene);
+    const twelve = on('keyPress', { keys: list(...'abcdefghijkl') });
+    const e = on('keyPress', { keys: list('e') });
+    expect([needs(), needs(e), needs(twelve)]).toEqual([false, false, true]);
+    // An event for any key hears the button for E too.
+    expect([needs(on('keyPress')), needs(on('keyPress'), e)]).toEqual([true, false]);
+  });
+
   it('has the numbers from 1 where there isn’t room for all ten', () => {
     const { others } = keys(on('keyPress', { keys: list('space', 'e') }), on('numberKeyPress'));
     expect(others.slice(0, 3)).toEqual(['space', 'e', 'digit1']);
@@ -148,5 +165,79 @@ describe('the keys a scene uses (spec 22, 5.1)', () => {
     expect(filmHasKeys(film(listeners))).toBe(true);
     expect(filmHasKeys(film([on('keyPress')]))).toBe(false);
     expect(sceneKeys(film(listeners), 'nowhere' as SceneId).arrows).toEqual([]);
+  });
+});
+
+describe('the keys that work the joystick and its buttons (spec 22, 5.2)', () => {
+  const free = (...listeners: ListenerDecl[]) => {
+    const { steer, buttons } = controlKeys(film(listeners), scene);
+    return [[...steer.keys()].join(' '), [...buttons.keys()].join(' ')];
+  };
+
+  it('has the arrows and W, A, S and D, and two keys for each button', () => {
+    const { steer, buttons } = controlKeys(film([]), scene);
+    expect(steer.get('w')).toBe('up');
+    expect(steer.get('right')).toBe('right');
+    expect([...buttons]).toEqual([
+      ['space', 1],
+      ['digit1', 1],
+      ['enter', 2],
+      ['digit2', 2],
+    ]);
+  });
+
+  it('leaves an event the keys it names, and never has part of a set', () => {
+    expect(free(on('keyPress', { keys: list('a', 'space') }))).toEqual([
+      'up left down right',
+      'digit1 enter digit2',
+    ]);
+    expect(free(on('moveWithArrowKeys'), on('numberKeyPress'))).toEqual(['w a s d', 'space enter']);
+    expect(
+      free(on('arrowKeyPress', { keys: list('up') }), on('keyPress', { keys: list('s') }))[0],
+    ).toBe('');
+  });
+
+  it('counts a key that has no button of its own', () => {
+    const many = list(...'bcefghijkl', 'w');
+    expect(free(on('keyPress', { keys: many }))[0]).toBe('up left down right');
+  });
+
+  it('loses none to an event for any key that asks about none', () => {
+    expect(free(on('keyPress'))).toEqual([
+      'up left down right w a s d',
+      'space digit1 enter digit2',
+    ]);
+  });
+});
+
+describe('the joystick and buttons a scene has (spec 22, 5.2)', () => {
+  const press = (button: string, words?: string, held?: string): ListenerDecl => ({
+    ...on('buttonPress', {
+      ...(words ? { buttonWords: { id: id(), kind: 'text', value: words } } : {}),
+      ...(held ? { heldKeyPolicy: named('HeldKeyPolicy', held) } : {}),
+    }),
+    args: { button: named('JoystickButton', button) },
+  });
+  const controls = (...listeners: ListenerDecl[]) => sceneControls(film(listeners), scene);
+
+  it('has what its events use, with the maker’s words, and holds only where they say', () => {
+    expect(controls(on('keyPress'))).toEqual({ joystick: false, buttons: [] });
+    expect(controls(on('steerWithJoystick'))).toEqual({ joystick: true, buttons: [] });
+    expect(
+      controls(press('button2', 'Jump'), press('button1'), press('button1', '', 'fireMultiple')),
+    ).toEqual({
+      joystick: false,
+      buttons: [
+        { button: 1, words: null, repeats: true },
+        { button: 2, words: 'Jump', repeats: false },
+      ],
+    });
+  });
+
+  it('gives the film its row under the picture, but not in a linear film', () => {
+    expect(filmHasKeys(film([on('steerWithJoystick')]))).toBe(true);
+    const linear = film([on('steerWithJoystick'), press('button1')], 'linear');
+    expect(filmHasKeys(linear)).toBe(false);
+    expect(hasControls(sceneControls(linear, scene))).toBe(false);
   });
 });
