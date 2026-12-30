@@ -208,7 +208,8 @@ describe('pictures on a billboard', () => {
     await stage.load({ ...scene, objects: [moved, ...rest] });
     expect(sceneOf(stage)).toBe(before);
     expect(drawn).toHaveLength(1);
-    const { frontPicture: _, ...without } = moved;
+    const { frontPicture, ...without } = moved;
+    expect(frontPicture).toBe('square');
     await stage.load({ ...scene, objects: [without, ...rest] });
     expect(gone).toHaveBeenCalledOnce();
     expect(parts(stage)).toEqual(['back picture', 'back round', 'edges', 'front']);
