@@ -35,6 +35,7 @@ import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
+import { ShapesPanel, TextPanel, type TextAndShapesActions } from './TextAndShapes.tsx';
 
 /** A Backstage item dragged from the rail: its id. */
 export const MODEL_DRAG_TYPE = 'application/x-storystage-model';
@@ -44,6 +45,11 @@ const SECTIONS: readonly { id: Section; icon: IconName }[] = [
   { id: 'props', icon: 'category' },
   { id: 'set', icon: 'landscape' },
   { id: 'backdrops', icon: 'flip_to_back' },
+];
+/** For an interactive film, after the four. */
+const TEXT_AND_SHAPES: readonly { id: 'text' | 'shapes'; icon: IconName }[] = [
+  { id: 'text', icon: 'title' },
+  { id: 'shapes', icon: 'interests' },
 ];
 
 /** Whether an item matches a search: its name, description or themes. */
@@ -82,6 +88,8 @@ export interface BackstageRailProps extends Thumbnails {
   readonly choosing?: Exclude<Section, 'backdrops'>;
   /** Items drag onto the scene view. Off where there's nowhere to drop them. Default true. */
   readonly draggable?: boolean;
+  /** 3D text and 3D shapes: given in an interactive film only. */
+  readonly textAndShapes?: TextAndShapesActions | undefined;
 }
 
 export function BackstageRail({
@@ -95,8 +103,9 @@ export function BackstageRail({
   footer,
   choosing,
   draggable = true,
+  textAndShapes,
 }: BackstageRailProps) {
-  const [open, setOpen] = useState<Section | null>(choosing ?? null);
+  const [open, setOpen] = useState<Section | 'text' | 'shapes' | null>(choosing ?? null);
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
   // The box shows each letter at once; the list follows when it's ready.
@@ -146,7 +155,10 @@ export function BackstageRail({
   return (
     <div className={choosing ? 'pr-rail-area pr-rail-choosing' : 'pr-rail-area'}>
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
-        {SECTIONS.filter((s) => !choosing || s.id !== 'backdrops').map((s) => (
+        {[
+          ...SECTIONS.filter((s) => !choosing || s.id !== 'backdrops'),
+          ...(textAndShapes ? TEXT_AND_SHAPES : []),
+        ].map((s) => (
           <ToggleButton
             key={s.id}
             className="pr-rail-button"
@@ -180,7 +192,11 @@ export function BackstageRail({
               />
             )}
           </div>
-          {shown.length === 0 ? (
+          {textAndShapes && open === 'text' && !looked.trim() ? (
+            <TextPanel canAdd={canAdd} {...textAndShapes} />
+          ) : textAndShapes && open === 'shapes' && !looked.trim() ? (
+            <ShapesPanel canAdd={canAdd} {...textAndShapes} />
+          ) : shown.length === 0 ? (
             <p className="pr-backstage-note">
               {catalogue.length === 0
                 ? words.t('production.backstage.empty')
@@ -210,7 +226,7 @@ export function BackstageRail({
               />
             </>
           )}
-          {footer}
+          {open !== 'text' && open !== 'shapes' && footer}
         </section>
       )}
       {looksOf && (

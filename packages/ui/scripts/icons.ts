@@ -63,6 +63,7 @@ export const ICON_NAMES = [
   'history',
   'hourglass_empty',
   'info',
+  'interests', // Backstage's 3D shapes
   'inventory_2',
   'ios_share',
   'keep', // the pin on a script line (was push_pin)
@@ -100,6 +101,7 @@ export const ICON_NAMES = [
   'stop',
   'stop_circle', // the Prompter's Stop
   'theaters',
+  'title', // Backstage's 3D text
   'touch_app', // New film's blank interactive film
   'undo',
   'upload',

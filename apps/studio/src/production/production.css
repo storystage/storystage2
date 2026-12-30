@@ -1536,6 +1536,25 @@
   font-weight: 700;
   text-align: center;
 }
+/* 3D shapes: all six at once, so they need no list that draws only some. */
+.pr-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pr-shapes .pr-backstage-item {
+  cursor: default;
+}
+.pr-add-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
 
 /*
  * Blockly measures text on an empty canvas it adds to the page. It holds nothing to see or read,

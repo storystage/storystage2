@@ -74,7 +74,7 @@ import {
   withCamera,
   withMarker,
 } from './setup.ts';
-import { addObject, objectName, withObject } from '@storystage/production';
+import { addObject, isInteractive, objectName, withObject } from '@storystage/production';
 import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
 import { AddTrackDialog } from './AddTrackDialog.tsx';
 import { stoppedWords } from './TrackPanel.tsx';
@@ -764,6 +764,15 @@ export function ProductionStage({
                 readThumbnail={models.readThumbnail}
                 canAdd={studio.readOnly === null}
                 onUse={(item) => use(item)}
+                textAndShapes={
+                  isInteractive(p)
+                    ? {
+                        onShape: () => {},
+                        onText: () => {},
+                        addLabel: (name) => words.t('production.backstage.addNamed', { name }),
+                      }
+                    : undefined
+                }
               />
             )}
             {scene !== null && models && (
