@@ -798,6 +798,61 @@ describe('events', () => {
     expect(await run(l, [click('cat')])).toEqual(['0:dog screen', '0:cat me']);
   });
 
+  describe('each object answers its own clicks (the owner, 30 Dec)', () => {
+    /** Each says "a" and then "b", a second each. Clicked at the start: the cat, the dog, the cat. */
+    const clicked = (policy?: string) => {
+      const details: Args =
+        policy === undefined
+          ? {}
+          : {
+              multipleEventPolicy: {
+                id: id(),
+                kind: 'enum',
+                type: 'MultipleEventPolicy',
+                value: policy,
+              },
+            };
+      const body = [say(ref(object), text('a')), say(ref(object), text('b'))];
+      const l = listener('clickOnObject', body, { params: [object], details });
+      return run([l], [click('cat'), click('dog'), click('cat')], 6);
+    };
+    const both = ['0:cat a', '0:dog a', '1:cat b', '1:dog b'];
+
+    it.each([undefined, 'ignore'])(
+      'a second click on the same one is ignored until it has finished (%s)',
+      async (policy) => expect(await clicked(policy)).toEqual(both),
+    );
+
+    it('enqueued, a click waits for that object’s own blocks, not another’s', async () => {
+      expect(await clicked('enqueue')).toEqual([...both, '2:cat a', '3:cat b']);
+    });
+
+    it('combined, every click runs at once, as before', async () => {
+      expect(await clicked('combine')).toEqual([
+        ...['0:cat a', '0:dog a', '0:cat a'],
+        ...['1:cat b', '1:dog b', '1:cat b'],
+      ]);
+    });
+
+    it('answers again once it has finished, and the screen’s clicks are still one of a kind', async () => {
+      const l = [
+        listener('clickOnObject', [say(ref(object), text('me'))], { params: [object] }),
+        listener('clickOnScreen', [say(of(DOG), text('screen'))]),
+      ];
+      const w = await started(program([], l));
+      await w.send({ type: 'advance', until: 0 });
+      await w.send(click('cat'));
+      await w.send(click('dog'));
+      await w.send({ type: 'advance', until: micros(1.5) });
+      await w.send(click('cat'));
+      await w.send({ type: 'advance', until: micros(3) });
+      expect(said(w.heard)).toEqual([
+        ...['0:dog screen', '0:cat me', '0:dog me'],
+        ...['1.5:dog screen', '1.5:cat me'],
+      ]);
+    });
+  });
+
   it('a click on nothing is only a click on the screen', async () => {
     const l = [
       listener('clickOnObject', [say(of(CAT), text('object'))]),
