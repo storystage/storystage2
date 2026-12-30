@@ -1202,6 +1202,10 @@
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
 }
+/* Its words need the panel's whole width. */
+.pr-object-another {
+  grid-column: 1 / -1;
+}
 .pr-number {
   display: flex;
   flex-direction: column;

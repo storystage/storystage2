@@ -2,7 +2,7 @@ import type { BackstageItem } from '@storystage/backstage';
 import { exampleProduction, withObject, type Production } from '@storystage/production';
 import { jointName, type StoryClass } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -115,7 +115,14 @@ describe('Choose another model', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(object().model).toBe('test/Flyer/owl');
     expect(said).toEqual(['penguin is now Owl.']);
-    expect(studio().session.undoLabel).toBe('Change penguin’s model');
+    expect(studio().undoLabel).toBe('Change penguin’s model');
+
+    // One step, with the storyboard's sketch in it.
+    const after = studio().production;
+    act(() => studio().undo());
+    expect(studio().production).toEqual(before);
+    act(() => studio().redo());
+    expect(studio().production).toEqual(after);
   });
 
   it('says what goes, and another can be chosen instead', async () => {

@@ -358,17 +358,19 @@ export function ObjectsPanel({
             />
           )}
           {!readOnly && onAnother && entry.object && canChangeModel(entry.object) && (
-            <Button
-              variant="quiet"
-              icon="category"
-              aria-label={words.t('production.another.buttonNamed', { name: entry.name })}
-              onPress={() => {
-                setRefusal(null);
-                onAnother(entry.name);
-              }}
-            >
-              {words.t('production.another.button')}
-            </Button>
+            <div className="pr-object-another">
+              <Button
+                variant="quiet"
+                icon="category"
+                aria-label={words.t('production.another.buttonNamed', { name: entry.name })}
+                onPress={() => {
+                  setRefusal(null);
+                  onAnother(entry.name);
+                }}
+              >
+                {words.t('production.another.button')}
+              </Button>
+            </div>
           )}
           {!readOnly && !entry.object && (
             <MarkerButtons
