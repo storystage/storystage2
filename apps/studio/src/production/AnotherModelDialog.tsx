@@ -1,5 +1,5 @@
 /**
- * "Choose another model" for a scene's object (07-ux section 7.2; workplan 10.9): Backstage to
+ * "Choose another model" for a scene's object (07-ux section 7.2; workplan 10.14): Backstage to
  * choose from, then what changes and what goes, before anything does. What it does to the film is
  * `changeModel`'s, in `@storystage/production`.
  */
