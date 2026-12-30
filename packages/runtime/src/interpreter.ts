@@ -23,7 +23,14 @@ import {
   type Statement,
   type TypeRef,
 } from '@storystage/ast';
-import { sameWords, StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
+import {
+  enumValues,
+  isEnumName,
+  sameWords,
+  StoryFault,
+  type Micros,
+  type StageCommand,
+} from '@storystage/story-api';
 import { emptyAnswer, isQuestion, questionOf, type Answer } from './questions.ts';
 import { chanceOf, seededRandom, strandOf, within, type ChanceSeed } from './chance.ts';
 import { RuntimeFault, type Scheduler, type Task, type Thread } from './scheduler.ts';
@@ -154,6 +161,14 @@ class ReturnSignal {
     this.value = value;
   }
 }
+
+/** A kind from a newer StoryStage's film: skipped without a word, the film would play wrongly. */
+const unknownKind = (node: { readonly id?: unknown; readonly kind?: unknown }) =>
+  new RuntimeFault(
+    'not_built',
+    typeof node.id === 'string' ? (node.id as NodeId) : null,
+    `Nothing runs a ${String(node.kind)}.`,
+  );
 
 const bad = (node: NodeId, detail: string) => new RuntimeFault('bad_value', node, detail);
 
@@ -435,6 +450,8 @@ export class Interpreter {
         return;
       case 'return':
         throw new ReturnSignal(frame.call, s.value ? yield* this.value(s.value, frame) : null);
+      default:
+        throw unknownKind(s satisfies never);
     }
   }
 
@@ -466,7 +483,7 @@ export class Interpreter {
         yield* this.setItem(target, value, frame, node);
         return;
       default:
-        throw new RuntimeFault('internal', node, `Can't assign to a ${target.kind}.`);
+        throw unknownKind(target);
     }
   }
 
@@ -645,6 +662,9 @@ export class Interpreter {
       case 'none':
         return null;
       case 'enum':
+        // The stage would be asked for a shot or an effect it hasn't got. A joint's name is the model's.
+        if (e.type !== 'JointId' && !(isEnumName(e.type) && enumValues(e.type).includes(e.value)))
+          throw bad(e.id, `${e.type} has no ${e.value}.`);
         return { kind: 'enum', type: e.type, value: e.value };
       case 'this':
         return frame.self;
@@ -723,6 +743,8 @@ export class Interpreter {
         if (list.length === 0) throw bad(e.id, 'The list has nothing in it to choose from.');
         return list[Math.floor(this.byChance(e.id) * list.length)]!;
       }
+      default:
+        throw unknownKind(e satisfies never);
     }
   }
 }
