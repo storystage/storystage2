@@ -203,6 +203,8 @@ export const ENUMS = {
   ],
   // Spec 24: which way along a track.
   TrackDirection: ['forwards', 'backwards'],
+  // Spec 22, section 5.2: the two buttons beside the joystick.
+  JoystickButton: ['button1', 'button2'],
   // Spec 21, sections 4.1, 4.2 and 6: what an object gives out, the scene's weather, and the
   // film's colours.
   ParticleEffect: EFFECTS,
@@ -224,6 +226,7 @@ export const ADDED_ENUMS: readonly EnumName[] = [
   'Way',
   'BodyMove',
   'TrackDirection',
+  'JoystickButton',
   'ParticleEffect',
   'Weather',
   'ColorLook',

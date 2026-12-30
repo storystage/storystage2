@@ -86,3 +86,5 @@ Settled decisions change only by the owner. To propose a change, open an issue l
 | [0104](0104-updates-people-choose.md) | Updates that people choose, in the Windows app, before its public installer | 26 Dec 2026 |
 | [0105](0105-release-plan-of-27-december.md) | The release plan of 27 December 2026: what goes in each release | 27 Dec 2026 |
 | [0106](0106-mac-app.md) | A Mac app, for a tester first and for everyone once Apple has checked it (changes 0080, point 3) | 27 Dec 2026 |
+| [0107](0107-watching-in-vr.md) | Watching in a VR headset: a trial first, then "Watch in VR" and the Meta Store | 29 Dec 2026 |
+| [0108](0108-more-starters-and-locked-methods.md) | More story starters, lists that a scene keeps, and methods that can be locked (changes 0105, point 5, H) | 30 Dec 2026 |

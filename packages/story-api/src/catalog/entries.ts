@@ -160,7 +160,7 @@ const paintAndOpacity = (on: 'Model' | 'Ground'): readonly ApiEntry[] => [
 ];
 
 const fromUser = (name: string, returns: TypeName): FunctionEntry =>
-  func('Thing', name, [param('message', 'Text')], returns, { runs: 'needs:ask', unreal: ASK });
+  func('Thing', name, [param('message', 'Text')], returns, { runs: 'runtime', unreal: ASK });
 
 const BUBBLE = [
   'duration',
@@ -235,7 +235,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     'getChoiceFromUser',
     [param('message', 'Text'), param('choices', 'Text[]')],
     'Text',
-    { alice: [], task: '27.6', runs: 'needs:ask', unreal: ASK },
+    { alice: [], task: '27.6', runs: 'runtime', unreal: ASK },
   ),
 
   // Turnable
@@ -614,11 +614,12 @@ export const ENTRIES: readonly ApiEntry[] = [
 ];
 
 /**
- * What each `needs:` asks of the stage contract. The rest of WP4.3's needs are in the contract
- * now; these wait for their own work packages.
+ * What each `needs:` asks of the stage contract. A block or an event whose work isn't done says what
+ * it waits for here, and nothing offers it until then (`isBuilt`, `OFFERED_EVENTS`).
  */
 export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  ask: 'Ask the learner for a value while a program runs (the runtime, not the stage)',
+  joystick:
+    'The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2)',
 };
 
 /** Changes to commands the contract already has, still to make. */

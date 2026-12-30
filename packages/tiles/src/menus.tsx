@@ -8,13 +8,12 @@
 import { idMinter, indexProgram } from '@storystage/ast';
 import type { Expression, NodeId, Program } from '@storystage/ast';
 import {
-  answer,
+  answerAt,
   cascadeFor,
   describer,
   detailsToAdd,
   isJoint,
   menuFor,
-  rangeAt,
   type MenuAction,
   type Ask,
   type CascadeOptions,
@@ -350,7 +349,7 @@ export function AskValue(props: AskProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = answer(ask, text, idMinter(program), rangeAt(program, place));
+    const result = answerAt(program, place, ask, text, idMinter(program));
     if (result.ok) props.onAnswer(result.value);
     else setProblem(result.reason);
   };
@@ -474,7 +473,9 @@ export function variableNameProblem(name: string, taken: readonly string[]): str
   if (name === '') return t('variable.noName');
   if (name.length > NAME_MAX) return t('variable.long');
   if (!NAME.test(name)) return t('variable.badName');
-  if (taken.includes(name)) return t('variable.taken', { name });
+  // "Coins" and "coins" can't be told apart in a menu read aloud, and one may be the film's.
+  if (taken.some((x) => x.toLowerCase() === name.toLowerCase()))
+    return t('variable.taken', { name });
   return null;
 }
 

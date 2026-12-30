@@ -147,6 +147,7 @@ import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
+import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
 /** A camera with no rotation looks along +Z. */
@@ -528,8 +529,11 @@ export class BabylonStage implements EditableStage {
   /**
    * Babylon.js gets a model's face shapes right only from the second drawing of them, so the
    * first frame with a face showed none (seen on Seed-san), and the live loop drew a cut-out's
-   * first fades without blending while that shader compiled. Draws every face shape a little,
-   * and then none, and each cut-out part faded, unseen, as a scene loads.
+   * first fades without blending while that shader compiled. Gets the shaders of every part faded
+   * ready as a scene loads, and draws every face shape a little, and then none, unseen.
+   *
+   * Without a face, one part is drawn for all that share shaders. Drawing every part took eight
+   * buffers for each on WebGPU, about 7,900 for a scene of 945 parts (S4 found it, 29 Dec 2026).
    */
   private async warm(scene: Scene): Promise<void> {
     const views = [...this.views.values()].filter((v) => v.needsWarming);
@@ -537,11 +541,19 @@ export class BabylonStage implements EditableStage {
     const unseen = new RenderTargetTexture('warm', { width: 16, height: 16 }, scene, {
       generateMipMaps: false,
     });
+    const meshes = views.flatMap((v) => v.meshes);
+    const faces = meshes.filter((m) => m.morphTargetManager);
     try {
-      unseen.renderList = scene.meshes.slice();
       unseen.activeCamera = this.camera;
       for (const warm of [true, false]) {
         for (const view of views) view.warm(warm);
+        if (warm) {
+          shadersOf(meshes, unseen);
+          await readyOrGone(scene);
+          if (scene.isDisposed || scene !== this.scene) return;
+          unseen.renderList = [...new Set([...faces, ...oneOfEach(meshes, unseen)])];
+        } else unseen.renderList = faces;
+        if (unseen.renderList.length === 0) continue;
         unseen.render();
         await readyOrGone(scene);
         if (scene.isDisposed || scene !== this.scene) return;

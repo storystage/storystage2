@@ -30,7 +30,6 @@ import {
   DROPPED,
   DROPPED_VALUES,
   ENTRIES,
-  isBuilt,
   ENUMS,
   EVENTS,
   findEntry,
@@ -551,7 +550,7 @@ export function buildProgram(
   };
 
   /** `new AudioSource("bark", 1.0, 0.5, 2.0)`: a sound, its volume, and the part to play. */
-  const soundValue = (e: AliceNode): Expression | null => {
+  const soundOf = (e: AliceNode) => {
     const args = listProp(e, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
     const name = args[0]?.type === 'StringLiteral' ? textProp(args[0], 'value') : null;
     if (name === null) return null;
@@ -561,14 +560,24 @@ export function buildProgram(
     };
     const id = options.sound?.(name, number(2) ?? 0, number(3)) ?? null;
     if (id === null) return null;
-    const volume = number(1) ?? 1;
-    if (Math.abs(volume - 1) > 0.01)
+    const value: Expression = { id: mint(), kind: 'text', value: id };
+    const volume = Math.round(Math.max(0, number(1) ?? 1) * 100) / 100;
+    return { value, volume, what: `the volume of the sound ${name}` };
+  };
+  /** A sound anywhere but in the block that plays it, such as in an input: its volume can't come. */
+  const soundValue = (e: AliceNode): Expression | null => {
+    const sound = soundOf(e);
+    if (sound && sound.volume !== 1)
       gap({
         kind: 'value',
-        what: `the volume of the sound ${name}`,
-        why: 'StoryStage sets the volume of a film’s sounds together, so it plays at the film’s.',
+        what: sound.what,
+        why: 'In StoryStage the block that plays a sound says how loud it is, so set it there.',
       });
-    return { id: mint(), kind: 'text', value: id };
+    return sound?.value ?? null;
+  };
+  const isSound = (e: AliceNode | null) => {
+    const made = e?.type === 'InstanceCreation' ? nodeProp(e, 'constructor')?.java : null;
+    return made?.kind === 'constructor' && made.declaringClass.endsWith('.AudioSource');
   };
 
   /**
@@ -795,8 +804,7 @@ export function buildProgram(
         const made = nodeProp(e, 'constructor')?.java;
         if (made?.kind === 'constructor' && made.declaringClass === 'java.lang.Double')
           return expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
-        if (made?.kind === 'constructor' && made.declaringClass.endsWith('.AudioSource'))
-          return soundValue(e);
+        if (isSound(e)) return soundValue(e);
         // The only other value made with `new` that the Story API takes as a value: a colour.
         return nearestColor(e);
       }
@@ -1091,21 +1099,31 @@ export function buildProgram(
       gap({ kind: 'block', what, why: `${cant} A note takes its place.` });
       return { note: `In Alice: ${what}. ${cant}` };
     }
-    if (!isBuilt(entry))
-      gap({
-        kind: 'block',
-        what,
-        why: 'Questions to the audience don’t work in StoryStage yet. The block is kept, but the film stops when it gets there, so take it out or put something else in its place.',
-      });
     if (BY_ITS_FRONT.has(entry.name)) goesByFrontOf(nodeProp(e, 'expression'));
     if (BY_THE_OTHERS_FRONT.has(entry.name))
       for (const a of required) goesByFrontOf(nodeProp(a, 'expression'));
     const args: Record<string, Expression> = {};
+    let volume = 1;
     required.forEach((a, i) => {
       const param = nodeProp(a, 'parameter');
       const index = param?.index ?? i;
       const def = entry.params[index];
       const given = nodeProp(a, 'expression');
+      // Alice's sound says how loud it is; here the block that plays it does (workplan 11.13).
+      if (entry.name === 'playAudio' && def && given && isSound(given)) {
+        const sound = soundOf(given);
+        if (sound) {
+          args[def.name] = sound.value;
+          volume = Math.min(1, sound.volume);
+          if (sound.volume > 1)
+            gap({
+              kind: 'value',
+              what: sound.what,
+              why: 'It was louder than the sound itself in Alice. StoryStage can only make a sound quieter, so it plays as it was recorded.',
+            });
+          return;
+        }
+      }
       // As in the set-up (`paintFor` in `world.ts`): the stage would whiten the model.
       const value =
         entry.on === 'Model' &&
@@ -1142,6 +1160,7 @@ export function buildProgram(
         });
     });
     const details = detailsOf(keyed, entry.details, what, 'StoryStage’s block');
+    if (volume !== 1) details['volume'] = { id: mint(), kind: 'number', value: volume };
     if (BY_A_JOINTS_OWN_AXES.has(entry.name) && isAJoint(args['target']))
       gap({
         kind: 'block',

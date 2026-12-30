@@ -14,7 +14,7 @@ import {
   type TypeDecl,
 } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
-import { READ_TOOLS, asks, type PlanStep } from '@storystage/prompter';
+import { READ_TOOLS, asks, type PlanStep, randomEnds } from '@storystage/prompter';
 import type { SceneObjectSetup } from '@storystage/story-api';
 import { CHECK_TYPES, eventKinds, type CheckType, type EvalCheck } from '../eval.ts';
 import type { RowRun } from './run.ts';
@@ -287,13 +287,8 @@ function setsVariable(program: Program, s: Assign, check: EvalCheck): boolean {
       [v.left, v.right].some((e) => String(value(e)) === String(check.by))
     );
   const [lowest, highest] = (check.random ?? []) as readonly number[];
-  return (
-    v.kind === 'functionCall' &&
-    v.callee.kind === 'story' &&
-    v.callee.name === 'getRandomWholeNumber' &&
-    value(v.args.a) === lowest &&
-    value(v.args.b) === highest
-  );
+  const ends = randomEnds(v);
+  return ends !== null && value(ends[0]) === lowest && value(ends[1]) === highest;
 }
 
 /** Whether a value has something looked up in it: a variable, or what an event gives. */
@@ -475,7 +470,20 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           ? set.items.flatMap((k) => (k.kind === 'enum' ? [k.value] : []))
           : null;
       };
-      const fits = (l: { details: Record<string, Expression> }) => {
+      // With `objects` or `onto`, it's about exactly those: which was dropped, and on what (spec 23).
+      const lists = ['objects', 'onto'].filter((name) => Array.isArray(check[name]));
+      const about = (l: { args: Record<string, Expression> }) =>
+        lists.every((name) => {
+          const list = l.args[name];
+          const names =
+            list?.kind === 'arrayOf' ? list.items.map((e) => targetName(after.program, e)) : [];
+          return [...names].sort().join() === [...(check[name] as string[])].sort().join();
+        });
+      const fits = (l: {
+        args: Record<string, Expression>;
+        details: Record<string, Expression>;
+      }) => {
+        if (!about(l)) return false;
         if (!wanted) return true;
         const keys = keysOf(l);
         return !!keys && keys.length === wanted.length && wanted.every((k) => keys.includes(k));

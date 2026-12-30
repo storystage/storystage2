@@ -63,6 +63,7 @@ import { addMarker } from './markers.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
+import { AnotherModelDialog } from './AnotherModelDialog.tsx';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
@@ -579,6 +580,8 @@ export function ProductionStage({
     setStageNote(null);
     onAnnounce(words.plural('production.fromStoryboard.placed', these.length));
   };
+  // The object being given another model, and its scene: a change of scene closes it.
+  const [another, setAnother] = useState<{ scene: SceneId; name: string } | null>(null);
   const hasFrames = scene !== null && sceneFrames(p, scene).length > 0;
   const choose = (target: EditTarget | null) => {
     setChoice(target && scene !== null ? { scene, target } : null);
@@ -866,6 +869,7 @@ export function ProductionStage({
                     typeof o.model === 'string' ? (models.item(o.model)?.light ?? null) : null
                   }
                   takesPaint={(o) => typeof o.model !== 'string' || !models.item(o.model)?.glows}
+                  onAnother={(name) => setAnother({ scene, name })}
                   isPerson={(o) =>
                     typeof o.model === 'string' &&
                     (models.item(o.model)?.themes.some((t) => PEOPLE_THEMES.has(t)) ?? false)
@@ -877,6 +881,19 @@ export function ProductionStage({
                       : words.t('production.objects.standIn', { kind: o.model.standIn })
                   }
                 />
+                {another?.scene === scene && (
+                  <AnotherModelDialog
+                    studio={studio}
+                    scene={scene}
+                    name={another.name}
+                    catalogue={models.catalogue}
+                    thumbnail={(id) => models.thumbnail(id)}
+                    readThumbnail={models.readThumbnail}
+                    onAnnounce={onAnnounce}
+                    onReveal={onReveal}
+                    onClose={() => setAnother(null)}
+                  />
+                )}
                 <SceneSettings studio={studio} scene={scene} />
                 <section className="pr-scene-length" aria-label={words.t('production.sceneLength')}>
                   <SceneLength

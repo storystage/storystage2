@@ -17,6 +17,13 @@ const questionOf = (node: AstNode): ViewerQuestion | null =>
     ? node.callee.name
     : null;
 
+/** Whether this code asks the viewer anything itself, not in what it calls. */
+export function asksIn(code: AstNode): boolean {
+  let found = false;
+  walk(code, (node) => (found ||= questionOf(node) !== null));
+  return found;
+}
+
 /** Whether this block waits for the viewer: an event of theirs, or a question to them. */
 export const isInteractiveBlock = (node: AstNode): boolean =>
   node.kind === 'listener' ? isViewerEvent(node.event) : questionOf(node) !== null;

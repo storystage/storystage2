@@ -40,6 +40,7 @@ const camera = field('camera', javaType('SCamera'));
 function build(
   script: AliceNode[],
   more: { methods?: AliceNode[]; fields?: AliceNode[]; found?: boolean } = {},
+  options: Parameters<typeof buildProgram>[2] = {},
 ) {
   const alice = world(
     [camera, cat, ...(more.fields ?? [])],
@@ -47,7 +48,7 @@ function build(
     [method('myFirstMethod', script), ...(more.methods ?? [])],
   );
   const findModel = () => (more.found ? backstageId('alice/Biped/alice') : null);
-  const built = buildProgram(alice, importSetUp(alice, { findModel }));
+  const built = buildProgram(alice, importSetUp(alice, { findModel }), options);
   const scene = built.program.types[0]!;
   return { built, scene, body: scene.methods.find((m) => m.id === built.sceneMethod)!.body };
 }
@@ -129,7 +130,7 @@ describe('calls (spec 19, 5.1)', () => {
     ]);
   });
 
-  it('keep a question to the audience, and say it doesn’t work yet', () => {
+  it('keep a question to the audience, which the film asks its viewer', () => {
     const { built, body } = build([
       statement(
         invoke(on(cat), javaMethod('SModel', 'say'), [
@@ -140,7 +141,7 @@ describe('calls (spec 19, 5.1)', () => {
     expect(body[0]).toMatchObject({
       args: { text: { kind: 'functionCall', callee: { name: 'getStringFromUser' } } },
     });
-    expect(built.gaps).toMatchObject([{ kind: 'block', why: /don’t work in StoryStage yet/ }]);
+    expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
   });
 
@@ -861,7 +862,7 @@ describe('events (spec 19, section 6)', () => {
     );
 
   it('give a timer a time where Alice’s goes off as often as it can, as ours stops the film', () => {
-    const timer = (seconds: number) => {
+    const timer = (seconds: number | object) => {
       const lambda = n('LambdaExpression', {
         value: n('UserLambda', {
           requiredParameters: [],
@@ -869,7 +870,10 @@ describe('events (spec 19, section 6)', () => {
         }),
       });
       const add = statement(
-        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(seconds)]),
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [
+          lambda,
+          typeof seconds === 'number' ? num(seconds) : (seconds as ReturnType<typeof num>),
+        ]),
       );
       const init = method('initializeEventListeners', [add], { level: 'MANAGED' });
       const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
@@ -882,6 +886,12 @@ describe('events (spec 19, section 6)', () => {
       gaps: [{ kind: 'value', what: 'add time listener, seconds' }],
     });
     expect(timer(2)).toMatchObject({ args: { seconds: { value: 2 } }, gaps: [] });
+    // Nor can it ask the viewer: nobody can answer before the scene starts (spec 02, section 3).
+    const asks = invoke(on(cat), javaMethod('SThing', 'getDoubleFromUser'), [text('How often?')]);
+    expect(timer(asks)).toMatchObject({
+      args: { seconds: { kind: 'none' } },
+      gaps: [{ kind: 'value', what: 'timer, seconds', why: /needs choosing again/ }],
+    });
   });
 
   it('keep a scene-start listener that does more, without its call to the script', () => {
@@ -1603,7 +1613,11 @@ describe('a class that extends one the learner wrote in', () => {
 
 describe('a procedure’s inputs (found reviewing #642)', () => {
   /** `show(given)`, taking a `type`, and the script passing it `value`. */
-  const passing = (type: AliceNode, value: AliceNode) => {
+  const passing = (
+    type: AliceNode,
+    value: AliceNode,
+    options?: Parameters<typeof buildProgram>[2],
+  ) => {
     const given = param('given', type);
     const show = method('show', [], { params: [given] });
     const call = n('MethodInvocation', {
@@ -1612,7 +1626,7 @@ describe('a procedure’s inputs (found reviewing #642)', () => {
       requiredArguments: [n('SimpleArgument', { expression: value, parameter: given })],
       keyedArguments: [],
     });
-    const made = build([statement(call)], { methods: [show] });
+    const made = build([statement(call)], { methods: [show] }, options);
     const input = made.scene.methods.find((m) => m.name === 'show')!.params[0]!;
     return { ...made, input };
   };
@@ -1639,6 +1653,33 @@ describe('a procedure’s inputs (found reviewing #642)', () => {
       },
     ]);
     expect(valid(built)).toEqual([]);
+  });
+
+  it('keeps a sound given to an input, and says that its volume belongs to the block (11.13)', () => {
+    const bark = n('InstanceCreation', {
+      constructor: n(
+        'JavaConstructor',
+        {},
+        {
+          java: {
+            kind: 'constructor',
+            declaringClass: 'org.lgna.story.AudioSource',
+            parameters: [],
+          },
+        },
+      ),
+      requiredArguments: [arg(n('StringLiteral', { value: 'bark' })), arg(num(0.5))],
+    });
+    const { built, body } = passing(javaType('AudioSource'), bark, { sound: () => 'sn1' });
+    expect(Object.values((body[0] as Statement & { kind: 'call' }).args)).toMatchObject([
+      { kind: 'text', value: 'sn1' },
+    ]);
+    expect(built.gaps).toMatchObject([
+      {
+        what: 'the volume of the sound bark',
+        why: expect.stringContaining('the block that plays'),
+      },
+    ]);
   });
 
   it('keeps a list of sounds as one', () => {
