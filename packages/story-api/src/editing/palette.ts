@@ -4,7 +4,7 @@
  */
 import { copyNode, nodeId } from '@storystage/ast';
 import type { Callee, Expression, FieldDecl, NodeId, Program, Statement } from '@storystage/ast';
-import { entriesOf, findEntry, isBuilt } from '../catalog/catalog.ts';
+import { entriesOf, findEntry, isOffered } from '../catalog/catalog.ts';
 import { canAct } from '../catalog/markers.ts';
 import { newCall } from './build.ts';
 import { indexOf, typesOf } from './cache.ts';
@@ -146,12 +146,6 @@ export const CATEGORIES: readonly Category[] = [
   { tab: 'questions', key: 'light', blocks: ['getBrightness', 'getColor', 'getReach'] },
   { tab: 'questions', key: 'camera', blocks: ['getVerticalViewingAngle'] },
 ];
-
-/**
- * Blocks that films already made have, and that aren't offered any more: chance is on no object now
- * (`randomGroup`; spec 22, section 7.3).
- */
-const REPLACED: ReadonlySet<string> = new Set(['getRandomWholeNumber']);
 
 /** A block that calls a procedure or a function: "cat move ??? ???". */
 export interface CallItem {
@@ -336,7 +330,7 @@ export function palette(
   if (cls && canAct(cls)) {
     const offered = new Set(
       entriesOf(cls)
-        .filter((e) => isBuilt(e) && !REPLACED.has(e.name))
+        .filter((e) => isOffered(e))
         .map((e) => e.name),
     );
     for (const category of CATEGORIES.filter((c) => c.tab === tab)) {

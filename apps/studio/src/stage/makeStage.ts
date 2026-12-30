@@ -23,6 +23,8 @@ export interface MakeStageOptions {
 export type ShownStage = Stage & {
   startLive?(): void;
   stopLive?(): void;
+  /** Calls `listener` once the device's graphics have gone: only a new stage shows the picture. */
+  onGraphicsLost?(listener: () => void): () => void;
 };
 
 /** How a tab makes its stage. Tests give one that makes a `FakeStage`. */

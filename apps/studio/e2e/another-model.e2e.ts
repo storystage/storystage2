@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { nodeId, type Statement } from '@storystage/ast';
 import { demoProduction, saveProduction } from '@storystage/production';
 import { openFilm, savedBytes, savedFilm } from './parity/film.ts';
+import { openSettings } from './openSettings.ts';
 
 // "Choose another model" on the real stage (spec 07 section 7.2): the object keeps its name, its
 // blocks and its place. Backstage here has three models, whose files don't matter.
@@ -155,7 +156,7 @@ test('a model brought in from a file takes a stand-in’s place, then another do
 }) => {
   test.setTimeout(150_000);
   await openFilm(page, saveProduction(demoProduction()), 'Blocks');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   await importBox(page, 'Wooden crate', 1);
   await importBox(page, 'Big crate', 2);
   await page.getByRole('button', { name: 'Back to Production stage' }).click();
@@ -193,7 +194,7 @@ test('a model brought in from a file takes a stand-in’s place, then another do
 
   // Opened from the file on a device without the model, it's still that model.
   await openFilm(page, await savedBytes(page), 'Blocks');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   await expect(page.getByRole('region', { name: 'Class models' })).toBeVisible();
   await expect(page.getByText('Big crate', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Production stage' }).click();

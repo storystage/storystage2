@@ -314,6 +314,12 @@ describe('hasChances', () => {
 });
 
 describe('playedProgram', () => {
+  it('leaves an event from a newer StoryStage out of a linear film, and in an interactive one', () => {
+    const film = listening(listener('deviceShaken'));
+    expect(playedProgram(withFilmKind(film, 'linear')).types[0]!.listeners).toEqual([]);
+    expect(playedProgram(withFilmKind(film, 'interactive'))).toBe(film.program);
+  });
+
   const click = listening(listener('clickOnScreen'));
 
   it("is the film's own program in an interactive film, and in one with nothing interactive", () => {

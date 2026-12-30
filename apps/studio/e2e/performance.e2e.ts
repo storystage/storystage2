@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { openSettings } from './openSettings.ts';
 
 // WP18.3, performance budgets: the studio's start-up, a scene's load, Rehearse's frame rate,
 // memory, and export speed, measured in the production build on every pull request and held to
@@ -81,7 +82,7 @@ test('the studio starts, loads a scene, rehearses and exports within its budgets
   });
 
   // Export speed: the self-test's five-second MP4, from Settings.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   const card = page.getByRole('region', { name: 'Self-test' });
   await card.getByRole('button', { name: 'Run the self-test' }).click();
   await expect(card.getByRole('status')).toHaveText(/SELFTEST (PASS|FAIL)/, { timeout: 240_000 });

@@ -42,6 +42,11 @@ export interface RehearsalState {
   readonly running: readonly NodeId[];
   /** The error the run stopped at, in plain words, at its block when it has one. */
   readonly error: { readonly node: NodeId | null; readonly words: string } | null;
+  /**
+   * What blocks did about a list's items that aren't there (27.9), in D's words, in order: one
+   * for each block. The film plays on, so they're kept after Stop, until the next run.
+   */
+  readonly noItems: readonly { readonly node: NodeId; readonly words: string }[];
   /** The run reached a block that goes to another scene: that scene's heading. */
   readonly next: string | null;
   /**
@@ -92,6 +97,7 @@ export const IDLE: RehearsalState = {
   speed: 1,
   running: [],
   error: null,
+  noItems: [],
   next: null,
   question: null,
   shown: [],
@@ -328,7 +334,8 @@ export class Rehearsal {
     } else await this.showSetup();
     playback?.dispose();
     const timing = this.current.timing?.whole ? this.current.timing : null;
-    this.set({ ...IDLE, speed: this.current.speed, timing });
+    const { speed, noItems } = this.current;
+    this.set({ ...IDLE, speed, noItems, timing });
   }
 
   /** Lets the worker go: for when the scene view closes. The stage is the view's to dispose. */
@@ -530,6 +537,11 @@ export class Rehearsal {
       }
       case 'error':
         this.set({ error: { node: event.error.node, words: event.words } });
+        break;
+      case 'noItem':
+        this.set({
+          noItems: [...this.current.noItems, { node: event.noItem.node, words: event.words }],
+        });
         break;
       case 'fault':
         this.set({ error: { node: null, words: event.message } });

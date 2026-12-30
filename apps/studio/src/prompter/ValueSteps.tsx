@@ -185,7 +185,10 @@ export function QuestionFields({
   world,
   canBePlain,
 }: FieldsProps & { world: StepWorld; canBePlain: boolean }) {
-  const questions = draft.actor === '' ? [] : choices.questions(draft.actor);
+  // One whose block has been replaced shows only in a step that asks it already.
+  const canAsk = (actor: string) =>
+    choices.questions(actor).filter((q) => !q.replaced || q.name === draft.action);
+  const questions = draft.actor === '' ? [] : canAsk(draft.actor);
   const question = askedBy(draft, choices);
   const isPlain = draft.kind === 'otherwise' && draft.actor === '' && draft.action === '';
   const { names } = choices;
@@ -216,7 +219,7 @@ export function QuestionFields({
         label={words.t('prompter.step.whoOrWhat')}
         value={draft.actor}
         onChange={(actor) => {
-          const can = choices.questions(actor);
+          const can = canAsk(actor);
           const keep = can.find((q) => q.name === draft.action) ?? can[0];
           if (keep) set(asking(draft, actor, keep, choices));
         }}
