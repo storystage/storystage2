@@ -48,7 +48,7 @@ async function run() {
   let stopped = '';
   playback.on((e) => {
     if (e.kind === 'scene') sceneStart = e.at;
-    if (e.kind === 'error') stopped = e.words;
+    if (e.kind === 'error') stopped = e.cause === undefined ? e.words : String(e.cause);
     if (e.kind === 'fault') stopped = e.message;
   });
   const picture = document.createElement('canvas');

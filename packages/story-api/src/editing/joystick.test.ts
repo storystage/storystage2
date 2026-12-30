@@ -65,14 +65,12 @@ describe('the joystick’s two events', () => {
     expect(detailsToAdd(having(bare), bare.id)).toEqual([{ name: 'speed', words: 'how fast' }]);
   });
 
-  it('are offered by nothing until a film can run them', () => {
-    const waiting = EVENTS.filter((e) => e.from.startsWith('needs:')).map((e) => e.name);
-    expect(waiting).toEqual(['steerWithJoystick', 'buttonPress']);
+  it('are offered in every menu and to the Prompter, like every event but the scene’s own', () => {
     expect(EVENTS.filter((e) => !OFFERED_EVENTS.includes(e)).map((e) => e.name)).toEqual([
       'sceneStart',
-      ...waiting,
     ]);
-    for (const name of waiting) expect(catalogText()).not.toContain(name);
+    for (const name of ['steerWithJoystick', 'buttonPress'])
+      expect(catalogText()).toContain(`  ${name}(`);
   });
 });
 
