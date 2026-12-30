@@ -156,4 +156,20 @@ describe('lists in Tiles', () => {
     await user.keyboard('{Enter}');
     expect(last(host)).toBe('Add set item 2 of squares to 1');
   });
+
+  it('opens on the item chosen before, so Enter keeps it', async () => {
+    const { host, user } = setup('squares');
+    await user.click(tile('set item')!);
+    await screen.findByRole('menu', { name: 'which item' });
+    await user.click(await choice('4'));
+    await screen.findByRole('menu', { name: 'value' });
+    await user.click(await choice('1'));
+    screen.getByRole('button', { name: '4' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menu');
+    await waitFor(() => expect(document.activeElement?.getAttribute('role')).toMatch(/^menuitem/));
+    expect(document.activeElement?.textContent).toBe('4');
+    await user.keyboard('{Enter}');
+    expect(body(host).at(-1)).toMatchObject({ target: { index: { value: 4 } } });
+  });
 });

@@ -90,7 +90,10 @@ function useItemFocus() {
         // Or on the box around it, which takes it when the menu has a line above its choices. The item
         // to open on is then the one Tab would reach.
         else if (active !== document.body && active.contains(list))
-          list.querySelector<HTMLElement>('[role^="menuitem"][tabindex="0"]')?.focus();
+          (
+            list.querySelector<HTMLElement>('[role^="menuitem"][tabindex="0"]') ??
+            list.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled])')
+          )?.focus();
       });
     });
     return () => cancelAnimationFrame(frame);

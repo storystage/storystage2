@@ -720,6 +720,15 @@ test('a square of a board is set and read by keyboard, counting from 0 (spec 22,
   await page.keyboard.press('Enter');
   expect(await last(page)).toBe('Add set item 4 of squares to 1');
 
+  // Opened again, it's on the 4 it has, so Enter keeps it.
+  await item(page, 'set item 4 of squares to 1').getByRole('button', { name: '4' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: '4', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeHidden();
+  await expect(item(page, 'set item 4 of squares to 1')).toBeVisible();
+
   // "if item 4 of squares = 0", each side asked for in turn.
   await page.getByRole('button', { name: 'if', exact: true }).focus();
   await page.keyboard.press('Enter');
