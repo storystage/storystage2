@@ -9,7 +9,15 @@
  * fields are allowed (spec 03, section 1.2: a minor version adds what an older reader can skip).
  */
 import { validateManifest as validateBackstage, MANIFEST_VERSION } from '@storystage/backstage';
-import { SHOT_TYPES, STORY_CLASSES, type TrackSetup } from '@storystage/story-api';
+import {
+  SHOT_TYPES,
+  STAND_IN_SHAPES,
+  STORY_CLASSES,
+  TEXT_MODEL_LENGTH,
+  shapeOf,
+  type StandIn,
+  type TrackSetup,
+} from '@storystage/story-api';
 import {
   CHECK_KINDS,
   CHECK_OUTCOMES,
@@ -54,6 +62,11 @@ class Shape {
   constructor(where: string, options: ShapeOptions) {
     this.where = where;
     this.options = options;
+  }
+
+  /** Whether a newer StoryStage may have made the file, so it can have values unknown here. */
+  get newer(): boolean {
+    return this.options.allowExtra === true;
   }
 
   private add(path: string, what: string) {
@@ -149,11 +162,14 @@ function transform(s: Shape, v: unknown, path: string) {
 /** The largest stand-in box, in metres on each side (format 1.2.0; S6's `StandIn.size`). */
 export const STAND_IN_SIZE_MAX = 1000;
 
-/** A Backstage id (text) or a stand-in (`{ standIn, size? }`). */
+/** A Backstage id (text) or a stand-in (`{ standIn, shape?, size? }`). */
 function modelRef(s: Shape, v: unknown, path: string) {
   if (typeof v === 'string') return;
-  if (!s.object(v, path, ['standIn'], ['size'])) return;
+  if (!s.object(v, path, ['standIn'], ['shape', 'size'])) return;
   s.string(v.standIn, join(path, 'standIn'));
+  // Format 1.21.0. A newer film's own shape is let in, and drawn as a labelled outline.
+  if (v.shape !== undefined && s.string(v.shape, join(path, 'shape')) && !s.newer)
+    s.oneOf(v.shape, join(path, 'shape'), STAND_IN_SHAPES);
   if (v.size === undefined) return;
   const at = join(path, 'size');
   if (s.object(v.size, at, ['x', 'y', 'z']))
@@ -273,6 +289,14 @@ function lightChange(s: Shape, v: unknown, path: string) {
   if (v.coneDegrees !== undefined) s.number(v.coneDegrees, join(path, 'coneDegrees'), 1, 160);
 }
 
+/** A shape has no joints, and only a billboard has a back to paint, so each goes with one class. */
+function shapeClass(s: Shape, model: unknown, cls: unknown, path: string) {
+  const shape = typeof model === 'object' && model !== null ? shapeOf(model as StandIn) : null;
+  if (shape === null) return;
+  const needs = shape === 'billboard' ? 'Billboard' : 'Prop';
+  if (cls !== needs) s.fail(join(path, 'model.shape'), `should be only on a ${needs}`);
+}
+
 /** What's wrong with a set-up's `light`, for `withObject`: the file's own check. */
 export function lightChangeProblems(light: unknown): string[] {
   const s = new Shape('light', {});
@@ -343,11 +367,12 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   s.array(setup.objects, 'setup.objects', (o, p) => {
     // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
     // opens.
-    const optional = ['opacity', 'paint', 'vehicle', 'joints', 'light'];
+    const optional = ['opacity', 'paint', 'vehicle', 'joints', 'light', 'text'];
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
     s.oneOf(o.class, join(p, 'class'), STORY_CLASSES);
+    shapeClass(s, o.model, o.class, p);
     transform(s, o.transform, join(p, 'transform'));
     if (o.opacity !== undefined) s.number(o.opacity, join(p, 'opacity'), 0, 1);
     if (o.paint !== undefined) s.string(o.paint, join(p, 'paint'));
@@ -355,6 +380,11 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     if (o.light !== undefined) {
       lightChange(s, o.light, join(p, 'light'));
       if (o.class !== 'Light') s.fail(join(p, 'light'), 'should be only on a light');
+    }
+    // The words 3D text starts with (format 1.21.0).
+    if (o.text !== undefined) {
+      s.string(o.text, join(p, 'text'), TEXT_MODEL_LENGTH);
+      if (o.class !== 'Text') s.fail(join(p, 'text'), 'should be only on 3D text');
     }
   });
   if (s.object(setup.camera, 'setup.camera', ['transform'], ['fieldOfViewDegrees'])) {

@@ -121,9 +121,43 @@ export type ShotType = (typeof SHOT_TYPES)[number];
 
 // ---- What a scene starts with ----------------------------------------------------------------
 
-/** A labelled outline standing in for a model that isn't in Backstage yet (WP10.9). */
+/**
+ * The simple shapes a stand-in can be drawn as (format 1.21.0): Alice's six, and its billboard, a
+ * flat board. `StandIn.size` is each one's box, so nothing else about it is saved:
+ *
+ * - `box`: its sides. `ball`: its diameter, the same all three ways.
+ * - `cylinder` and `cone`: X and Z the diameter across the base, Y the height, a cone's point at the
+ *   top.
+ * - `disc`: flat on the ground, X and Z its diameter. `ring`: flat as well, X and Z its whole width,
+ *   and Y how thick its tube is, so the hole is X less two Ys.
+ * - `billboard`: X its width and Y its height, facing the front.
+ *
+ * They stand on their origin, as a model does, but a `ball`, a `disc` and a `ring` have it at their
+ * centre, as in Alice, so what was placed and turned there lands the same here.
+ */
+export const STAND_IN_SHAPES = [
+  'box',
+  'ball',
+  'cylinder',
+  'cone',
+  'disc',
+  'ring',
+  'billboard',
+] as const;
+export type StandInShape = (typeof STAND_IN_SHAPES)[number];
+
+/**
+ * A labelled outline standing in for a model that isn't in Backstage yet (WP10.9), or a simple shape
+ * (`shape`).
+ */
 export interface StandIn {
   readonly standIn: string;
+  /**
+   * The simple shape it's drawn as, one of `STAND_IN_SHAPES` (format 1.21.0). It's never worked out
+   * from the label, as a learner may call a stand-in "Box". Text, not `StandInShape`, as a film from a
+   * newer StoryStage may have one this one doesn't know: read it with `shapeOf`.
+   */
+  readonly shape?: string;
   /**
    * Its box, in metres at scale 1: width (X), height (Y) and depth (Z), each above 0 and at most
    * 1,000. It stands on its origin, centred across and front to back, as a model does: from
@@ -132,6 +166,16 @@ export interface StandIn {
    */
   readonly size?: Vec3;
 }
+
+/** The shape a stand-in is drawn as, or `null` for the labelled outline: no shape, or an unknown one. */
+export const shapeOf = ({ shape }: StandIn): StandInShape | null =>
+  STAND_IN_SHAPES.find((s) => s === shape) ?? null;
+
+/**
+ * The most characters of 3D text that are kept in a set-up, and drawn. A block's words can be far
+ * longer (`setValue`), so the stage draws this many of them.
+ */
+export const TEXT_MODEL_LENGTH = 200;
 
 /** How a placed light shines (spec 21, section 5): all round, or in a cone the way it faces. */
 export type LightKind = 'point' | 'spot';
@@ -174,6 +218,11 @@ export interface SceneObjectSetup {
    * section 5). A stand-in with this is a light too. It means nothing on anything else.
    */
   readonly light?: LightChange;
+  /**
+   * The words a 3D text starts with, at most `TEXT_MODEL_LENGTH` characters, on as many lines as it
+   * has line breaks (format 1.21.0). Only on a `Text`. Left out, it has none until a block sets them.
+   */
+  readonly text?: string;
 }
 
 /** A place a track goes through, in the scene's space. */
