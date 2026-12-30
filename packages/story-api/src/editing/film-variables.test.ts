@@ -19,6 +19,7 @@ import {
   filmVariableNameProblem,
   filmVariablesOf,
   isFilmVariableName,
+  notSavedWords,
   showVariable,
   shownProblem,
   shownProblemWords,
@@ -49,6 +50,19 @@ function withCoins(body: Statement[] = []) {
 }
 const variable = (p: Program, id: NodeId) => filmVariablesOf(p).find((v) => v.id === id)!;
 const label = (edits: readonly EditOperation[] | null) => edits?.map((e) => e.label);
+
+it('says why a variable isn’t saved for later, for a number and for yes or no (section 3.1)', () => {
+  const { program, id } = withCoins();
+  const coins = variable(program, id);
+  const key: FieldDecl = { ...coins, type: type('Boolean') };
+  const reasons = ['typed', 'usedElsewhere', 'notWritten', 'unknown'] as const;
+  const lines = reasons.map((why) => notSavedWords(why, coins));
+  expect(new Set(lines).size).toBe(4);
+  for (const line of lines)
+    expect(line).toMatch(/^When a viewer carries on later, this goes back to its starting value/);
+  expect(notSavedWords('usedElsewhere', coins)).toMatch(/doesn’t save its numbers\.$/);
+  expect(notSavedWords('usedElsewhere', key)).toMatch(/doesn’t save its yes or no answers\.$/);
+});
 
 describe('the film’s variables (27.1; spec 22, section 2)', () => {
   it('adds one after the others, starting at 0, as one step', () => {

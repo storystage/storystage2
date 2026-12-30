@@ -1215,6 +1215,10 @@
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
 }
+/* Its words need the panel's whole width. */
+.pr-object-another {
+  grid-column: 1 / -1;
+}
 .pr-number {
   display: flex;
   flex-direction: column;
@@ -1306,6 +1310,45 @@
   display: block;
   overflow-y: auto;
   outline: none;
+}
+/* Backstage in a dialog, to choose one model: the sections in a row, and the panel under them. */
+.pr-rail-choosing .pr-rail {
+  flex-flow: row wrap;
+}
+.pr-rail-choosing .pr-rail-button {
+  flex: 1 1 88px;
+}
+.pr-rail-choosing .pr-backstage {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.pr-rail-choosing .pr-backstage-items {
+  height: min(50vh, 520px);
+}
+.pr-another {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pr-another p,
+.pr-another ul {
+  margin: 0;
+}
+.pr-another p:focus {
+  outline: none;
+}
+.pr-another ul {
+  padding-left: 20px;
+}
+.pr-another-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 /* A model's looks, in their dialog: they scroll by themselves, so the title and Find stay in sight. */
 .pr-looks {

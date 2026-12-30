@@ -11,6 +11,7 @@ import {
   DETAILS,
   enumValues,
   findEntry,
+  findEvent,
   isEnumName,
   type ApiClass,
   type JointName,
@@ -22,7 +23,14 @@ import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing
 import { asks } from './decisions.ts';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove, type Stage } from './plan-stage.ts';
-import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
+import {
+  eventGroups,
+  stepNumber,
+  targetOf,
+  type NameValue,
+  type PlanStep,
+  type PlanWorld,
+} from './plans.ts';
 import { bracedName, type VariableType } from './names.ts';
 import { classOn, given, isCompareOp, nameWords, setForm, type CompareOp } from './variables.ts';
 import { paintName, splitJoint, toValue } from './values.ts';
@@ -237,6 +245,26 @@ function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanSt
   return all.length > PLAN_LIMITS.text - 1 ? `${all.slice(0, PLAN_LIMITS.text - 2)}…:` : `${all}:`;
 }
 
+/** "when the egg is dropped on the basket": an event's words, with who and what it's about. */
+function eventWords(step: PlanStep): string {
+  const phrase = word(`event.${step.action}`);
+  const event = findEvent(step.action);
+  if (!event || !phrase.includes('{')) return phrase;
+  // Everything on the one list can be moved; of any other list, whichever it happens to.
+  const join = word(event.from === 'drag' ? 'words.and' : 'words.or');
+  const values: Record<string, string> = {};
+  const number = event.args.find((a) => a.type === 'Number');
+  if (number) values[number.name] = String(stepNumber(step) ?? '');
+  event.args
+    .filter((a) => a.type !== 'Number')
+    .forEach((a, i) => {
+      const names = eventGroups(step, event)[i]!;
+      if (names.length > 0)
+        values[a.name] = names.reduce((left, right) => fill(join, { left, right }));
+    });
+  return fill(phrase, values);
+}
+
 /** The step's words, from what it does, after the steps before it. */
 export function stepWords(
   step: PlanStep,
@@ -257,7 +285,7 @@ export function stepWords(
       break;
     }
     case 'when':
-      words = word(`event.${step.action}`);
+      words = eventWords(step);
       break;
     case 'stage':
       words = 'set up the scene from the storyboard';

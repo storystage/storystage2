@@ -493,6 +493,7 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     const blocks = new Map<number, string>();
     const holder = (i: number) =>
       steps.findIndex((s, h) => s.holds > 0 && h < i && i <= h + s.holds);
+    const pair = (s: PlanStep) => s.action === 'droppedOn';
     const plain = (i: number) => steps[i]!.kind === 'otherwise' && steps[i]!.actor === '';
     /** The if whose else list an otherwise at `i` is: the last question before it. */
     const above = (i: number) =>
@@ -532,8 +533,9 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
         case 'when':
           return use(`b${i}`, 'add_event_listener', {
             event: s.action,
-            objects: s.actor === 'this' ? [] : [s.actor, ...(s.target ? [s.target] : [])],
-            other_objects: [],
+            objects:
+              s.actor === 'this' ? [] : [s.actor, ...(s.target && !pair(s) ? [s.target] : [])],
+            other_objects: pair(s) ? [s.target] : [],
             ...by,
           });
         case 'if':
@@ -600,6 +602,12 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     say('Lower!'),
   ];
   const clicked = step({ kind: 'when', action: 'clickOnObject', details: [] });
+  const event = (action: string, actor: string, target: string) =>
+    step({ kind: 'when', actor, target, action, details: [] });
+  const dragging = event('letViewerMove', 'cat', '');
+  const both = event('letViewerMove', 'cat', 'dog');
+  const dropped = event('droppedOn', 'cat', 'dog');
+  const off = step({ actor: 'dog', action: 'say', details: d({ text: 'Get off!' }) });
   const facing = (is: string, holds = 1) =>
     step({ kind: 'if', action: 'isFacing', target: 'tree', holds, details: d({ is }) });
 
@@ -624,12 +632,26 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
       ],
     ],
     ['decide-10', game],
+    ['event-08', [both]],
+    ['event-09', [dragging, dropped, off]],
   ])('builds decisions as the prompt says to (%s)', async (id, steps) => {
     const row = rowById(id);
     const done = await runRow(row, starts[row.start]!, buildSteps(steps));
     expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
     expect(scoreRow(done).filter((s) => !s.pass)).toEqual([]);
     expect(checkProgram(done.after.program)).toEqual([]);
+  });
+
+  it('sees a drop that’s the wrong way round (event-09)', async () => {
+    const row = rowById('event-09');
+    const back = { ...dropped, actor: 'dog', target: 'cat' };
+    const done = await runRow(row, starts[row.start]!, buildSteps([both, back, off]));
+    expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
+    expect(
+      scoreRow(done)
+        .filter((s) => !s.pass)
+        .map((s) => s.check),
+    ).toEqual(['event_listener', 'event_listener']);
   });
 
   it('sees a number that’s never said, and words nobody gave it, round a variable too', async () => {

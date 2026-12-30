@@ -390,11 +390,30 @@ describe('the world’s own sounds (decision 0095, point 5)', () => {
     expect(report.gaps).toEqual([]);
   });
 
-  it('say so when one played quieter or louder', async () => {
-    const r = await opened(world(play(', volume: 0.5')));
+  it('keep how loud each one played, on the block that plays it (11.13)', async () => {
+    const r = await opened(
+      world(
+        ['', ', volume: 0.5', ', volume: 0.0', ', volume: 0.999'].map((v) => play(v)).join('\n'),
+      ),
+    );
+    expect(r.report.gaps).toEqual([]);
+    const volumes = r.production.program.types[0]!.methods.flatMap((m) => m.body).map(
+      (s) => (s as unknown as { details: { volume?: { value: number } } }).details.volume?.value,
+    );
+    expect(volumes).toEqual([undefined, 0.5, 0, undefined]);
+    // One sound, however loud it plays.
+    expect(r.sounds).toHaveLength(1);
+  });
+
+  it('say so when one played louder than it was recorded, which a block can’t', async () => {
+    const r = await opened(world(play(', volume: 1.5')));
     expect(r.report.gaps).toMatchObject([
       { kind: 'value', what: 'the volume of the sound dog bark' },
     ]);
+    expect(r.production.program.types[0]!.methods.flatMap((m) => m.body)).toMatchObject([
+      { details: {} },
+    ]);
+    expect(JSON.stringify(r.production.program)).not.toContain('"volume"');
   });
 
   it('leave the block needing a sound when this device can’t play one, and say why', async () => {
