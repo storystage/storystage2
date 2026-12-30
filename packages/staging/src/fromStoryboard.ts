@@ -588,7 +588,8 @@ export function placeFromStoryboard(
       {
         model: place.model,
         class: place.class,
-        name: place.name,
+        // 3D text's label is its words, which may be a whole sentence: it's `text` in the code.
+        name: place.class === 'Text' ? 'text' : place.name,
         transform: place.transform,
         type: newObjectType(now, place),
       },

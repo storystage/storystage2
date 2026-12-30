@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { STAND_IN_SHAPES, TEXT_MODEL_LENGTH, classOfShape, shapeOf } from '@storystage/story-api';
+import {
+  STAND_IN_SHAPES,
+  STARTING_SIZE,
+  TEXT_MODEL_LENGTH,
+  classOfShape,
+  shapeOf,
+} from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
 import {
   checkFrameShape,
@@ -124,6 +130,8 @@ describe('the shape checks', () => {
         expect.stringMatching(/model\.shape: should be only on a /),
       ]);
       expect(shaped(shape, 'Biped'), shape).toHaveLength(1);
+      const model = { standIn: 'New', shape, size: STARTING_SIZE[shape] };
+      expect(withObject({ class: right, model }), shape).toEqual([]);
     }
     expect(shaped(undefined, 'Biped')).toEqual([]);
     expect(shaped('Box', 'Prop')).toEqual([expect.stringMatching(/should be one of box, ball/)]);

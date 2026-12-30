@@ -252,7 +252,7 @@ A scene is two things, kept in step:
 - **The origins are Alice's own,** so what was placed and turned in Alice lands the same here. A side that means nothing still has to be more than 0.
 - **It's never worked out from the label,** as a learner may have called a stand-in "Box".
 - **`billboard` goes only with the class `Billboard`, `text` only with `Text`, and the others only with `Prop`** (`classOfShape`), so a shape never has joints. A film that says otherwise is refused.
-- **In a card's cast and on a frame,** which have no class of their own, the shape says what the thing is. Set up from storyboard gives it that class, and stands it on the ground (`originHeight`). A stand-in with no shape is a character there, as before.
+- **In a card's cast and on a frame,** which have no class of their own, the shape says what the thing is. Set up from storyboard gives it that class, and stands it on the ground (`originHeight`). It names 3D text `text`, then `text2`, in the code, as a label can be a whole sentence. A stand-in with no shape is a character there, as before.
 - **Two are the same thing** when both label and shape match (`sameModel`), whatever their sizes. So a learner's own stand-in called "Ball" isn't the simple shape.
 - **Any film may hold them,** a linear one too. Offering them only in an interactive film is Backstage's choice, not the format's.
 - **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.

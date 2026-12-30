@@ -204,9 +204,24 @@ describe('setting the stage from the storyboard', () => {
     const placed = placeFromStoryboard(p, scene, plan, 'Set up');
     if (!placed.ok) throw new Error(placed.refusal.code);
     const there = placed.step.production.scenes[0]!.setup.objects;
-    expect(there.find((o) => o.class === 'Text')).toMatchObject({ text: 'The end' });
+    expect(there.find((o) => o.class === 'Text')).toMatchObject({ id: 'text', text: 'The end' });
     // Each is matched to its own sketch, so nothing is placed twice.
     expect(objects(storyboardPlan(placed.step.production, scene, backstage))).toEqual([]);
+  });
+
+  it('names 3D text `text` in the code, and by its words in the list', () => {
+    const p = storyboarded([
+      sketch('a', { x: 0.2, item: { standIn: 'Once upon a time', shape: 'text' } }),
+      sketch('b', { x: 0.8, item: { standIn: 'The end', shape: 'text' } }),
+    ]);
+    const plan = storyboardPlan(p, scene, backstage);
+    expect(objects(plan).map((o) => o.name)).toEqual(['Once upon a time', 'The end']);
+    const placed = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!placed.ok) throw new Error(placed.refusal.code);
+    expect(placed.step.production.scenes[0]!.setup.objects.map((o) => [o.id, o.text])).toEqual([
+      ['text', 'Once upon a time'],
+      ['text2', 'The end'],
+    ]);
   });
 
   it('stands a disc or a ring by how wide it is, as it lies flat', () => {

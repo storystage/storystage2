@@ -176,6 +176,19 @@ export const shapeOf = ({ shape }: StandIn): StandInShape | null =>
 export const classOfShape = (shape: StandInShape): 'Text' | 'Billboard' | 'Prop' =>
   shape === 'text' ? 'Text' : shape === 'billboard' ? 'Billboard' : 'Prop';
 
+/** The size a new one of each shape starts at, as `StandIn.size`: 1 metre across, as in Alice. */
+export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
+  box: { x: 1, y: 1, z: 1 },
+  ball: { x: 1, y: 1, z: 1 },
+  cylinder: { x: 1, y: 1, z: 1 },
+  cone: { x: 1, y: 1, z: 1 },
+  disc: { x: 1, y: 0.01, z: 1 },
+  ring: { x: 1, y: 0.25, z: 1 },
+  billboard: { x: 1, y: 1, z: 0.01 },
+  // Only how tall its lines are means anything.
+  text: { x: 0.01, y: 1, z: 0.01 },
+};
+
 /**
  * How far a stand-in's origin is above its underside, in metres at scale 1. A ball and a ring have
  * theirs at the centre, as in Alice, so one placed at 0 is half in the ground. A disc is measured as
