@@ -441,9 +441,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
       .then(async (timeline) => {
         if (!timeline) return;
         setProblem(null);
-        // How long each scene is now. In a film that stopped short, a scene may only seem to end.
-        if (!from && timeline.end.kind === 'ended')
-          for (const scene of timeline.scenes)
+        // How long each scene is now. In a film that stopped short, a scene may only seem to end. In
+        // one that goes on, every scene but the last did.
+        const { kind } = timeline.end;
+        if (!from && (kind === 'ended' || kind === 'goesOn'))
+          for (const scene of kind === 'ended' ? timeline.scenes : timeline.scenes.slice(0, -1))
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
         // The first frame shows at once, not a black picture until Play; Compare starts on it.
         // After a loss, it's where the film was, or where the learner has chosen since.
@@ -452,6 +454,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
         do await next.seek((at = place()));
         while (!stop.signal.aborted && place() !== at);
         if (stop.signal.aborted) return;
+        // It was measured to its end, so what stops it now is the new stage.
+        if (from?.timeline.end.kind === 'ended' && next.state.error)
+          throw new Error('The film stopped on the new stage.');
         setReady(next);
         // With a place saved, Play asks whether to carry on from there, so nothing's said here.
         const restarts =
@@ -790,6 +795,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
     seed: SEED,
     busy: !active || going || check.running !== null || exportState.kind === 'running',
   });
+  // A game measured only part-way is as long as the export will make it, once that's known.
+  const exportTimeline =
+    state.timeline?.end.kind === 'goesOn' && mandatory.kind === 'ready' && mandatory.film
+      ? mandatory.film
+      : state.timeline;
   const runFilmCheck = () => check.run({ kind: 'film' });
   const flagged = filmFlags(production);
   const keep = (frame: FrameId, itemId: string, keepIt: boolean) =>
@@ -828,7 +838,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
           isOpen={exportOpen}
           onOpenChange={setExportOpen}
           production={production}
-          timeline={state.timeline}
+          timeline={exportTimeline}
+          workingOut={mandatory.kind === 'working'}
           refusals={
             exportOpen ? distributionProblems(production, models.item, props.settableModels) : []
           }

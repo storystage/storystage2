@@ -23,7 +23,6 @@ import {
   type While,
   walkProgram,
 } from '@storystage/ast';
-import type { ImportGap } from './gaps.ts';
 
 /** The Story API's blocks that are over as soon as they start. Any other can take time. */
 export const AT_ONCE: ReadonlySet<string> = new Set([
@@ -38,8 +37,8 @@ export const AT_ONCE: ReadonlySet<string> = new Set([
 const ENDS_SCENE: ReadonlySet<string> = new Set(['goToScene', 'crossfade', 'fadeToBlack']);
 
 /** Questions with another answer each time, or that wait for the viewer's. */
-const NEW_ANSWER = /^getRandom|FromUser$/;
-const isChance = (e: AstNode) => e.kind === 'randomNumber' || e.kind === 'randomItem';
+export const NEW_ANSWER = /^getRandom|FromUser$/;
+export const isChance = (e: AstNode) => e.kind === 'randomNumber' || e.kind === 'randomItem';
 
 type AnyCall = Extract<Statement, { kind: 'call' }> | FunctionCall;
 
@@ -58,14 +57,21 @@ const MOST_WORK = 1_000_000;
 /** Thrown at `MOST_WORK`, and caught in `endlessLoops`. */
 class TooMuchWork extends Error {}
 
+/** A loop that could stop the film, and where it is. */
+export interface FoundLoop {
+  readonly loop: While;
+  readonly where: string;
+}
+
 /**
- * Every loop that would stop the film, and where it is, in the order the program has them. In a
- * program too big to look at in full, those it found before it stopped.
+ * Every loop that could stop the film, in the order the program has them: one that can go round
+ * without taking any time, and isn't getting to its end by itself. Alice's games watch for things
+ * this way, as in "while the menu's open, do nothing". The import gives each a short wait
+ * (`waitsAdded`): in one that would have been all right, a round is that much longer.
+ *
+ * In a program too big to look at in full, those it found before it stopped.
  */
-export function endlessLoops(
-  program: Program,
-  mostWork = MOST_WORK,
-): { loop: While; where: string }[] {
+export function endlessLoops(program: Program, mostWork = MOST_WORK): FoundLoop[] {
   let work = 0;
   const step = () => {
     if (++work > mostWork) throw new TooMuchWork();
@@ -318,14 +324,79 @@ export function endlessLoops(
     return all.some((n) => (n.kind === 'if' || n.kind === 'while') && fixed(n.condition));
   }
 
+  /**
+   * Whether every round brings the loop nearer its end by itself: it counts (`i = i + 1`), or sets
+   * what it asks to something fixed (`done = true`).
+   */
+  function getsOn(loop: While): boolean {
+    const asked = new Set<NodeId>();
+    const reads = (e: AstNode, into: Set<NodeId>) => {
+      step();
+      if (e.kind === 'variableRef') into.add(e.variable);
+      if (e.kind === 'fieldRef') into.add(e.field);
+      for (const c of childrenOf(e)) reads(c.node, into);
+    };
+    reads(loop.condition, asked);
+    // An `if` that leaves the loop asks for its end too: "if n is more than 5, return n".
+    const leaves = (n: AstNode): boolean => {
+      step();
+      return n.kind === 'return' || childrenOf(n).some((c) => leaves(c.node));
+    };
+    const exits = (n: AstNode): void => {
+      step();
+      if (n.kind === 'if' && sidesOf(n).some((side) => side.some(leaves)))
+        reads(n.condition, asked);
+      for (const c of childrenOf(n)) exits(c.node);
+    };
+    loop.body.forEach(exits);
+    const seen = new Set<NodeId>();
+    const always = (body: readonly Statement[]): boolean => body.some((s) => each(s));
+    const each = (s: Statement): boolean => {
+      step();
+      if (s.enabled === false) return false;
+      switch (s.kind) {
+        case 'assign': {
+          const to =
+            s.target.kind === 'variableRef'
+              ? s.target.variable
+              : s.target.kind === 'fieldRef'
+                ? s.target.field
+                : null;
+          if (to === null || !asked.has(to)) return false;
+          if (childrenOf(s.value).length === 0)
+            return s.value.kind !== 'variableRef' && s.value.kind !== 'fieldRef';
+          const from = new Set<NodeId>();
+          reads(s.value, from);
+          return s.value.kind === 'arithmetic' && from.has(to);
+        }
+        case 'doInOrder':
+        case 'doTogether':
+        case 'eachTogether':
+        case 'forEach':
+        case 'count':
+          return always(s.body);
+        case 'if':
+          return sidesOf(s).every((side) => always(side));
+        case 'call': {
+          if (s.callee.kind !== 'user' || seen.has(s.callee.method)) return false;
+          seen.add(s.callee.method);
+          return always(methods.get(s.callee.method)?.body ?? []);
+        }
+        default:
+          return false;
+      }
+    };
+    return always(loop.body);
+  }
+
   const stops = (loop: While): boolean =>
     !(loop.condition.kind === 'boolean' && !loop.condition.value) &&
     loop.condition.kind !== 'none' &&
     !waits(loop.condition) &&
     !anyPasses(loop.body) &&
-    !canChange(loop);
+    (!canChange(loop) || !getsOn(loop));
 
-  const found: { loop: While; where: string }[] = [];
+  const found: FoundLoop[] = [];
   const look = (node: AstNode, where: string) => {
     step();
     if ('enabled' in node && node.enabled === false) return;
@@ -348,18 +419,6 @@ export function endlessLoops(
   }
   return found;
 }
-
-/** The same, for the report. */
-export const loopGaps = (program: Program): ImportGap[] =>
-  endlessLoops(program).map(({ loop, where }) => gapFor(loop, where));
-
-const gapFor = (loop: While, where: string): ImportGap => ({
-  kind: 'block',
-  what: 'a while loop',
-  where,
-  why: `${isTrue(loop.condition) ? 'It' : 'Once it starts, it'} can go round without taking any time. Alice allows that, but StoryStage stops the film there. Put a short wait inside it.`,
-  loop: loop.id,
-});
 
 /** Each thing a test asks or reads, as words to compare: the same question twice is the same. */
 const questionsIn = (e: AstNode): string[] =>

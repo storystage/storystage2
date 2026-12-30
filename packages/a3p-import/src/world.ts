@@ -515,21 +515,25 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
           ? simsThing(resource.key, variant)
           : simsPerson(firstArgument(initializer));
     const found = known ?? (sims && swapFor(sims));
+    const isText = aliceClass === 'STextModel';
     const label = sims?.what ?? words(resource?.name ?? shape ?? name);
-    const once = sims?.line ?? key ?? label;
+    // Its words are kept, and nothing draws them yet, so a game's score can't be read (S1, 30 Dec).
+    const once = isText ? '3D text' : (sims?.line ?? key ?? label);
     if (!found && !reported.has(once)) {
       reported.add(once);
       gap({
         kind: 'model',
-        what: `the ${label}`,
+        what: isText ? '3D text' : `the ${label}`,
         where,
-        why: why
-          ? `${why} A labelled stand-in takes its place.`
-          : sims?.brand
-            ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
-            : sims
-              ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-              : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
+        why: isText
+          ? 'StoryStage can’t show the words of 3D text yet, so a block with its name on it takes its place. New words the film gives it, such as a score, don’t show either.'
+          : why
+            ? `${why} A labelled stand-in takes its place.`
+            : sims?.brand
+              ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
+              : sims
+                ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
+                : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
     objects.set(name, {

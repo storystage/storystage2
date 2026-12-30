@@ -13,7 +13,6 @@
     "./models": "./src/models.ts",
     "./poses": "./src/poses.ts",
     "./sounds": "./src/sounds.ts",
-    "./short-wait": "./src/short-wait.ts",
     "./testing": "./src/testing.ts",
     "./testing-a3w": "./src/testing-a3w.ts"
   },

@@ -27,6 +27,7 @@ One file holds a whole production. Paths come from `ZIP_LAYOUT`.
 | `frames/<id>.json` | One storyboard frame and its links | `Frame` |
 | `audio/` | Lines and narration the learner chose to record | Files named in the manifest |
 | `sounds/` | Sound files the learner imported (section 1.7) | `SoundClip`, named in the manifest |
+| `pictures/` | Pictures on the film's billboards (section 1.9) | `FilmPicture`, named in the manifest |
 | `models/<folder>/` | Each class-imported model the production uses (section 1.3) | `PackedModel`, named in the manifest |
 
 **The same production gives the same bytes.** JSON is written with sorted keys (`serializeProgram` for the program, the same rule for the rest), entries go in the order above and then by name, and each entry has a fixed date. So a save with no changes is identical, and the round-trip test (WP8) can compare bytes. `saveProduction` and `openProduction` (`file.ts`) do this. **Reopening gives the same production,** except that `scenes` and `frames` come back in order of their ids: their order in memory carries no meaning (the running order and each frame's `order` do), and saving doesn't depend on it.
@@ -220,6 +221,22 @@ Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097
 - **When nobody has chosen,** `filmKindFor(program)` goes by the blocks, wherever they are, in a learner's own classes too: a film from before 1.19.0, and an Alice world (spec 19). One with an interactive block is interactive, so it goes on working as it did.
 - **In an interactive film** a question holds the film until it's answered, and in an export gets its empty answer (spec 08 section 1). A scene that only asks isn't one that waits: it still ends by itself. `asksViewer(production)` says whether a film asks anything, and `sceneAsks(production, scene)` whether a scene does, or a method it calls.
 
+### 1.9 Pictures on billboards
+
+A learner can put a picture on a billboard's front, its back or both (format 1.21.0; the owner's choice of 30 Dec 2026; S4, for S5's Backstage, S3's stage, S6's Alice import and S2's credits). It works as an imported sound does (section 1.7): the film holds each picture once, `FilmPicture` in `manifest.pictures` with its file in `pictures/`, and a billboard names it by its id. In this release no block changes a picture.
+
+- **Nothing is kept as picked.** A PNG, JPEG or WebP is picked, its kind and size read from its header (`pictureSize`), and then drawn afresh on a canvas (`redrawPicture`). So what a camera or a phone writes in a file, such as where and when a photo was taken, never reaches the film. It's decoded from its bytes, never fetched from an address.
+- **What's kept** is our own PNG if any of it is see-through, and otherwise a JPEG, or a PNG if it came as one and is under 2 MB. The longer side is at most 2,048 pixels: a bigger picture is made smaller, not refused.
+- **The limits** (`FILM_PICTURE_LIMITS`): 8 MB a picture, 60 MB and 100 pictures in a film, all as kept. Only pictures on billboards count.
+- **Its name** (`label`) starts as "A picture" each time, never as the file's name, which may be a child's. So two pictures can have the same name, and anything that lists them says which billboard each is on. The learner can change it, and a screen reader says it.
+- **Its id** is made from its bytes, so the same picture picked twice is one picture.
+- **Where it came from** is asked as for a sound, with the same choices and the same rules (`licensedPicture`, `mayDistribute`). **Its credit never has its name:** every picture is called "Picture" there, such as "Picture by Ana Silva, CC BY 4.0" or "Picture, made by our class", as a learner may type a child's name in the label. `usedPictures(production)` gives the ones on billboards, for the credits and Export for distribution.
+- **Putting one on** (`setPicture`, one undo step) sets the board's sides. A front picture always gives the board its proportions, at the height it has, and a back picture does only when there's no front one. A picture that doesn't match its board is drawn whole, in the middle, with the board's colour round it.
+- **A picture no billboard uses isn't saved.** The bytes stay with the studio while the film is open, so Undo works across a save. Earlier versions in a pupil's folder keep a picture taken off until they go themselves (section 1.4).
+- **When the file opens,** each picture is checked from its bytes alone: there, its size its `bytes`, its kind the one its name says, its pixels the manifest's, and not cut off. **One that fails never loses the film.** It's taken off its billboards, which show their colour, and `picturesLost` says which, for one message.
+- **In a pupil's folder** each is kept once, as section 1.4.1 says of sounds, as `picture-<32 hex digits>.png` or `.jpg`, with `kept-pictures.json` in the version. A kept picture that's missing or doesn't match its name is left out, and the film opens without it. The folder's record is at layout 3 while any version it lists has a picture, and back at 2 after (spec 05 section 6.3).
+- **It's sent nowhere.** The Prompter is given neither a picture nor its name.
+
 ## 2. Scenes
 
 A scene is two things, kept in step:
@@ -246,18 +263,24 @@ A scene is two things, kept in step:
 | `cylinder`, `cone` | X and Z: the diameter across the base. Y: the height. A cone's point is at the top | The middle of its base |
 | `disc` | X and Z: its diameter, lying flat. Y means nothing | Its centre |
 | `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across | Its centre |
-| `billboard` | X: its width. Y: its height, facing the front. Z means nothing | The middle of its bottom edge |
+| `billboard` | X: its width. Y: its height, facing the front. Z: how thick its board is | The middle of its bottom edge |
+| `text` | Y: how tall a line of its letters is. X and Z mean nothing | The baseline of its last line, in the middle |
 
 - **The origins are Alice's own,** so what was placed and turned in Alice lands the same here. A side that means nothing still has to be more than 0.
 - **It's never worked out from the label,** as a learner may have called a stand-in "Box".
-- **`billboard` goes only with the class `Billboard`, and the others only with `Prop`,** so a shape never has joints. A film that says otherwise is refused.
+- **`billboard` goes only with the class `Billboard`, `text` only with `Text`, and the others only with `Prop`** (`classOfShape`), so a shape never has joints. A film that says otherwise is refused.
+- **In a card's cast and on a frame,** which have no class of their own, the shape says what the thing is. Set up from storyboard gives it that class, and stands it on the ground (`originHeight`). It names 3D text `text`, then `text2`, in the code, as a label can be a whole sentence. A stand-in with no shape is a character there, as before.
+- **Two are the same thing** when both label and shape match (`sameModel`), whatever their sizes. So a learner's own stand-in called "Ball" isn't the simple shape.
+- **Any film may hold them,** a linear one too. Offering them only in an interactive film is Backstage's choice, not the format's.
 - **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.
 - **Choosing a real model** takes the shape away with the stand-in, and a back colour with it. A model in a ball's or a ring's place goes to its underside, as a model stands on its origin (`changeModel`).
-- **What the stage makes of odd sizes:** it measures a disc and a billboard as 1 cm thick, whatever the side that means nothing says, and draws a ring's tube no thicker than fits. Neither is refused.
+- **What the stage makes of odd sizes:** it measures a disc as 1 cm thick, whatever the side that means nothing says, and draws a ring's tube no thicker than fits. Neither is refused.
 - **A billboard's back** is `SceneObjectSetup.backPaint`, a colour as `paint` is, on class `Billboard` only. Left out, it's as the front.
+- **A billboard's pictures** are `frontPicture` and `backPicture`, each the id of one the film holds (section 1.9). A side with none shows its colour.
 
-**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
+**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. A stand-in of the shape `text` starts with its label as its words, and changing them leaves the label (`addObject`, `withObject`). They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
 
+- **Without the shape `text`,** an object of class `Text` is one from an imported world or an older film. It's drawn in the same way.
 - **Its size:** a line is as tall as the stand-in's `size.y`, and as wide as its words come, centred across and front to back. With no `size`, a line is 1 metre tall. The object's own scale applies in both cases.
 - **Its origin** is the baseline of the last line's letters, with the earlier lines above it, as in Alice.
 
@@ -479,6 +502,7 @@ A pinned script line must point at a frame that exists. A pin is the learner's o
 | A production saves and reopens identically, and saves to the same bytes again (section 1) | `file.test.ts`: the WP8 round-trip test | Unit |
 | A newer file opens read-only; an older one is migrated with its original handed back (section 1.2) | `file.test.ts` | Unit |
 | Linear or interactive: an older film's kind by its blocks, each of the ten, and in a learner's own class; both kinds saved and reopened; what a linear film plays, with every other block as it was (section 1.8) | `film-kind.test.ts`, and through the driver in `packages/playback` | Unit |
+| Pictures: the file's name never kept; hidden details gone; each kind and limit; the board's proportions; one that no billboard uses left out of the file; one missing, cut off, something else or of another size taken off its board, not the file; the same bytes from a pupil's folder; Undo after a save (section 1.9) | `picture.test.ts`, `saving.test.ts` | Unit |
 | Voices: `checkCastVoice`'s limits and base voices; kept through an open and a save; one that doesn't fit, or whose character is gone, dropped, not the file; over 200 drops the field; a rename carries its voice in the same undo step, keeping it where the old name remains (section 1.6) | `voices.test.ts` | Unit |
 | A frame's check is kept through an open and a save, stale or not; one that doesn't fit its shape or limits is dropped, not the file; what it names isn't checked (section 6) | `file.test.ts` | Unit |
 | Poses: a pose saved and reopened unchanged, a model's own joint beyond its skeleton (`plumageCenterTip`) included; every joint id the joint map gives fits `JOINT_ID`; a malformed name, Object's member names (`__proto__`, `constructor`, `toString`…), a turn more than 1e-3 off unit length or not four finite numbers, joints that aren't an object, a pose on a class with no joints, a declared stand-in's pose and joints past 256 each dropped and listed in `dropped`, not the file; a turn within 1e-3 kept as written; an empty pose left out; a 1.4.0 file still opens (section 2.2) | `pose.test.ts` | Unit |

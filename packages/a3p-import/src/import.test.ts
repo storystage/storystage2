@@ -89,6 +89,11 @@ describe('linear or interactive (decision 0097, point 11)', () => {
 });
 
 describe('importDecodedWorld', () => {
+  it('is titled from the file, saved as a zip or not', () => {
+    for (const fileName of ['moon.a3p', 'moon.A3P.zip', 'C:\\worlds\\moon.a3w.zip'])
+      expect(importDecodedWorld(alice, { fileName }).production.manifest.title).toBe('moon');
+  });
+
   it('makes a one-scene production marked as Alice’s, titled from the file', () => {
     const result = importDecodedWorld(alice, {
       fileName: 'C:\\worlds\\moon.a3p',

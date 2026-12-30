@@ -155,6 +155,16 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     ]);
   });
 
+  it('says once that the words of 3D text don’t show', () => {
+    const type = userType('Text', javaType('STextModel'));
+    const w = importSetUp(world([field('score', type), field('lives', type)], []));
+    expect(w.setup.objects.map((o) => o.model)).toEqual([
+      { standIn: 'Score' },
+      { standIn: 'Lives' },
+    ]);
+    expect(w.gaps).toMatchObject([{ kind: 'model', what: '3D text', why: /can’t show the words/ }]);
+  });
+
   it('finds the model in the class’s constructor, as Alice 3.3 writes it', () => {
     const superCall = n('SuperConstructorInvocationStatement', {
       constructor: n('NamedUserConstructor', {}),

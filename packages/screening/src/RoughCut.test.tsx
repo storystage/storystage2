@@ -394,6 +394,21 @@ describe('RoughCut', () => {
     setup({ timeline: timeline({ end: { kind: 'cap' } }) });
     expect(screen.getByText(/longer than 10 minutes/)).toBeTruthy();
   });
+
+  it('says that a game goes on past the end of the bar, and what isn’t on it (S1, 30 Dec)', () => {
+    const { scenes } = timeline();
+    const stops = (n: number) => timeline({ scenes: scenes.slice(0, n), end: { kind: 'goesOn' } });
+    setup({ timeline: stops(1) });
+    expect(
+      screen.getByText(/^Scene 1 may go on for as long as somebody plays.*jump to later scenes\.$/),
+    ).toBeTruthy();
+    cleanup();
+    setup({ timeline: stops(3) });
+    expect(
+      screen.getByText(/^Scene 3 may go on for as long as somebody plays.*The film plays on\.$/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/longer than 10 minutes/)).toBeNull();
+  });
 });
 
 describe('reorder', () => {

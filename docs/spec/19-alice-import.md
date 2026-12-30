@@ -49,8 +49,13 @@ Alice writes its AST as one tree of `<node type="org.lgna.project.ast.…" key="
 An Alice world is a `Program` type holding a `Scene` type, and a type for each gallery object.
 
 1. **`Program` goes.** It only starts the scene (`main`, `initializeInFrame`, `setActiveScene`), which StoryStage's player does. Nothing in it is reported.
-2. **The scene's type becomes the scene's class,** extending `Scene`, named as in Alice ("Scene"). Its `myFirstMethod` becomes the scene's script method (`Scene.method`, `03-production-format.md` section 2).
-3. **Alice's scene plumbing goes:** `performGeneratedSetUp` becomes the set-up (section 4); `handleActiveChanged`, `preserveStateAndEventListeners` and `restoreStateAndEventListeners` go without a report; `initializeEventListeners` becomes listeners (section 6). `performCustomSetup`, where a learner may write set-up code, becomes statements at the start of the script method, if it has any.
+2. **The scene's type becomes the scene's class,** extending `Scene`, named as in Alice ("Scene"). What it does when it starts becomes the scene's script method (`Scene.method`, `03-production-format.md` section 2), which the studio calls "When the scene starts" (`start.ts`, 30 December 2026). That goes by Alice's event, never by the name `myFirstMethod`, as makers rename the method, take the call away or put other blocks in the event (13 of the 51 shared projects tried):
+    - **The event runs one method and does nothing else,** as Alice's template has it: that method is the script, whatever it's called.
+    - **It does more, or something else:** its blocks are the script, in order, and `myFirstMethod` stays a method of the learner's. If that's only Alice's empty one, just its note is kept.
+    - **It does nothing, or there isn't one, and another event runs `myFirstMethod`:** the script is empty. That's a game that waits for a click, and it would otherwise play twice at once.
+    - **Nothing runs `myFirstMethod` at all:** it's the script, though Alice wouldn't play it, as a film of it is more use than an empty one.
+    - **There are several such events:** the one that runs `myFirstMethod` is the script, or else the first that does something. The others stay events and run alongside. A film to watch ends when its script does, so there the report says they may be cut short.
+3. **Alice's scene plumbing goes:** `performGeneratedSetUp` becomes the set-up (section 4); `handleActiveChanged`, `preserveStateAndEventListeners` and `restoreStateAndEventListeners` go without a report; `initializeEventListeners` becomes listeners (section 6). `performCustomSetup`, where a learner may write set-up code, becomes statements at the start of the script method, if it has any. If other blocks run the script's method again, to start a game again, the set-up mustn't run again with it, so the script is then a method of its own that runs both. A maker can rename the last two of these, so the import finds them by what `handleActiveChanged` runs.
 4. **A gallery class goes unless the learner made it their own** (0069). Alice marks what it generated (`managementLevel` other than `NONE`): the resource constructor, `set…Resource` and joint getters such as `getLeftGate`. A class with nothing else goes, and its object's field has the Story API class of its Alice superclass (`SBiped` is `Biped`, `02-story-api.md` section 1). A class with a method or field of the learner's is kept, extending that Story API class, with only the learner's members. **An object's class that extends a kept one is kept too, and extends it,** even with nothing of its own: a procedure written in Alice's `Biped` belongs to every person in the world, so "Alice" extends "Biped", which extends the Story API's `Biped`. (Until 24 Dec 2026 such a class lost its parent, and the calls of its procedures weren't valid.)
    **A class that extends itself,** or anything else that leaves a program a film can't hold, is a damaged world, and it's refused rather than opened as a film that couldn't be opened again.
 5. **Other learner-made classes** are kept as they are. A list of one of the world's own classes (`UserArrayType`) is a list of the class it came across as.
@@ -129,6 +134,10 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
+7. **Dividing whole numbers** gives a whole number in Alice: 7 / 2 is 3. StoryStage keeps the fraction, so what's over is taken off first: (7 − remainder of 7 ÷ 2) ÷ 2. That works each side out twice, so where one is a random number, a question to the viewer, a function of the learner's own or very long, it keeps its fraction and is reported. An Alice Player export (`.a3w`) writes both of Alice's divisions as `/`, so there every one keeps its fraction (30 December 2026).
+
+8. **The number of a loop's turn:** Alice's count loop has a number that goes 0, 1, 2 as it goes round, which a block inside can use. StoryStage's has none, so where something uses it, a variable counts beside the loop. The two go in a "do in order", so that it's right inside a "do together" too (30 December 2026).
+
 ### 5.3a The scene's own variables
 
 A game in Alice keeps its score, its lives or "has won" as a property of the scene, and so do the scenes that go through a list of objects. Each one is a scene variable here ([spec 22](22-games-and-rides.md), section 2), with the start value it had (30 December 2026).
@@ -138,6 +147,10 @@ A game in Alice keeps its score, its lives or "has won" as a property of the sce
 3. **A list keeps its length.** Alice's lists are arrays, so nothing in a world can make one longer or shorter. An event can change an item while the scene plays, and it does the same here.
 4. **One whose start value can't come across** is left out and reported, and so is each block that uses it.
 5. **Why it matters:** before this, 18 of the 54 downloaded worlds lost a variable, and with it every test that read one. A test that can't be read takes its whole `if` or loop with it.
+
+### 5.3b Questions about a part
+
+Alice can ask whether a ball is touching a shark's back, or is above somebody's hand. The Story API answers `isCollidingWith`, `isAbove` and its family, and the questions about size and vehicle, only for the whole of a thing. Nor can a block be `asSeenBy` a part. Given one, the film stops there. So each is asked of the whole thing instead, and reported (`parts.ts`; 30 December 2026: one of 79 worlds had one, and it stopped the film with nothing in the report). `getDistanceTo` and `isFacing` keep the part.
 
 ### 5.4 The last check
 
@@ -150,23 +163,27 @@ Everything above can still miss something, and one statement mustn't lose the le
 5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
 6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
 7. **A name used twice is changed,** and reported. Alice lets a procedure or a function have an object's name, and a film can't: it's called "theEnd2" instead, and everything that calls it still does, as calls go by id. Before 30 December 2026 one such name had the whole world refused as damaged, as it did 3 of 34 downloaded worlds.
+8. **A variable made inside a block and used after it** is made just before that block instead, and reported (`src/reach.ts`; 30 December 2026). In Alice a variable lasts until its procedure ends; here it goes when its block does (spec 01), so each statement that used it became a note. One made of plain values, and not in a loop, moves as it is. Any other starts as 0, no words, false, or the same thing if that can be looked up there, and is given its value where Alice gave it. It isn't taken out of a `do together`, where Alice stops at such a use too.
 
 ### 5.5 Loops that would stop the film
 
-Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`loopGaps`, `src/loops.ts`; 26 December 2026), and the report names each one that can go round without taking any time. The loop itself is left as it was, for the learner to put a short wait in.
+Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`endlessLoops`, `src/loops.ts`; 26 December 2026), and each one that could go round without taking any time is given a short wait (`waitsAdded`, `src/short-wait.ts`; S1, 30 December 2026).
 
-**The report can add the wait** (9.8; December 2026). Each of these warnings says which loop it's about (`ImportGap.loop`), and `shortWait` (`src/short-wait.ts`) gives the edit: a wait of 0.1 seconds, last in the loop. So what's in the loop still comes first, and it goes round ten times a second, soon enough for "if the cat is touching the dog" to seem to happen at once. It's the learner's choice, one loop at a time, and Undo takes it back. It gives nothing if the loop has gone, or wouldn't stop the film any more. It doesn't make the world play as it did in Alice, and the words mustn't say so.
+**The wait** is a "wait" block of 0.1 seconds, last in the loop. So what's in the loop still comes first, and it goes round ten times a second, soon enough for "if the cat is touching the dog" to seem to happen at once. It's an ordinary block, which can be changed or deleted. Without it, Rehearse stops at the loop and says why, as at a learner's own. The report lists the waits by themselves (`waits`): they aren't gaps, and aren't counted as any. It says that a round which took time already is now 0.1 seconds longer. It mustn't say that the world plays as it did in Alice.
+
+At first the report only offered the wait, with a button for each loop (9.8). But 17 loops in 7 of 79 real worlds need one, most of them games that couldn't be played until each was found.
 
 1. **What takes time:** every Story API block except the five that are over at once (`AT_ONCE`) and any given 0 seconds. A block of the learner's does if everything it can do does, and an `if` does if both its sides do. A test proves the list complete, so a new block without a duration can't be missed.
-2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.
-3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
-4. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
+2. **Where it isn't sure, it adds the wait.** Games watch for things in loops that only sometimes take time: "while the menu's open, if a button is touched, play a sound". A tenth of a second does little harm there, and without it the film may stop.
+3. **It leaves alone a loop that gets to its end by itself:** one that counts, or sets what it asks to something fixed, every time round, and one that waits for the viewer's answer.
+4. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it adds no more: the most any of 54 real worlds took was 1,227.
+5. **The tests play each loop in the real runtime,** with its wait and without: wherever the runtime stops without it, it's given one, and then doesn't stop.
 
 ### 5.6 Lists that two things share
 
 In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
 
-> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film may play differently here.
 
 1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
 2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
@@ -174,13 +191,27 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 4. **It goes through the program once,** so no file can make it take long.
 5. **None of the 54 worlds S6 has gets it:** none changes an item of a list.
 
+### 5.6 Lists that two things share
+
+In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
+
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film may play differently here.
+
+1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
+2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
+3. **It doesn't notice a list inside a list.** That's rare, and no menu here makes one.
+4. **It goes through the program once,** so no file can make it take long.
+5. **One of the 79 worlds S6 has gets it,** for one list.
+
 ## 6. Events
 
-`initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
+`initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`. That one becomes the scene's script (section 3, point 2), so it isn't a listener too.
 
 **Dragging** (spec 23, section 7; Dec 2026). `addDefaultModelManipulation` comes in as `letViewerMove`, which always names its objects. With none listed, Alice lets the viewer drag everything, so the import lists every object that's drawn, 3D text included. An object in Alice's list that can't be moved here, such as the camera, is left out and named in the report. A list kept in a variable is reported and left to choose, and so is one with nothing left in it, as letting the viewer move everything isn't what the world did. The part that moves the camera, by dragging the background, is always in the report. None of the 34 starter worlds uses it, nor any of the 20 shared worlds tried, so only files made for the tests have checked this.
 
 **Which key it was:** `event.isKey(W)` becomes "key is equal to W", with the key the event gives. An arrow or a number event gives a direction or a number instead, so it's compared with that: Up is forward, 3 is 3. A key StoryStage hasn't got (F5) leaves a note, reported.
+
+**Events in a film to watch.** Alice goes on waiting for a timer, or for two things to touch, for as long as the world is open. Here a scene with nothing for the viewer to do ends when its script has finished ([spec 03](03-production-format.md), section 3.1), so such an event may never happen, or may be cut short. Nothing is changed, but the report says so, and that a wait at the end gives it time (30 December 2026).
 
 **A timer with no time:** Alice's 0 seconds goes off as often as it can. StoryStage's timer needs a time, and the film stops at one without, so it's given 0.1 seconds, reported.
 
@@ -188,11 +219,11 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 
 `importAliceWorld` returns the production and a report: each gap with what it was in Alice (in words, from the Story API's and the gallery's names), where it was (class, method, and the statement's place), and why it couldn't come across. Every message is in plain words and never quotes the file's text beyond names the import has already shown. An import with no gaps has an empty report. WP9's done-when holds the starter projects to that: no errors, or every gap reported.
 
-The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11).
+The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11). Nor is a short wait added to a loop: `waits` says which script each of those loops is in (section 5.5).
 
 ## 8. Marking (9.3)
 
-`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type.
+`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p` (or `.a3p.zip`, as some computers save it: it opens like any other); it has one scene, named after the world's scene type.
 
 An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
 
@@ -221,10 +252,13 @@ An imported world has code but no story yet, so its storyboard starts with somet
 | Section 10: a made-up world through the real worker, picture tools and sound decoder, still there after a reload; and a world with Sims 2 models | `apps/studio/e2e/lesson.e2e.ts` | Browser |
 | Section 11: the table against the licence audit and Backstage's own list, looks, people, and every way a Sims 2 model can be named | `packages/a3p-import/src/sims.test.ts` | Unit |
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
+| Section 3, points 2 and 3: the script for each way a scene can start, and methods that were renamed | `packages/a3p-import/src/start.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
 | Section 5.3a: a scene's own variables, Alice's hidden methods, and a class's variable used from the scene | `packages/a3p-import/src/scene-variables.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
-| Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
+| Section 5.4: variables made in one block and used after it, and those it leaves as they were | `packages/a3p-import/src/reach.test.ts` | Unit |
+| Section 5.3b: a question about a part, asked of the whole; and those that keep the part | `packages/a3p-import/src/parts.test.ts` | Unit |
+| Section 5.5: loops that could stop the film, each played in the runtime with its wait and without; ones that are left alone; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |
 | `aliceModelsFrom`: an item's `alice` by key and variant and by key as its `DEFAULT`; Alice gallery ids keyed without the theme folder where no item named the key, other sources left out, the first by id kept, and the import given Backstage's model, in the variant asked for, at Alice's size; it loads nothing | `packages/a3p-import/src/models.test.ts` | Unit |
