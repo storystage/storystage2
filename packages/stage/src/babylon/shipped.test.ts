@@ -8,7 +8,7 @@
  */
 import { Scene } from '@babylonjs/core/scene.js';
 import { validateManifest, type BackstageItem } from '@storystage/backstage';
-import { IDENTITY, micros, objectId } from '@storystage/story-api';
+import { IDENTITY, inLimb, micros, objectId } from '@storystage/story-api';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -26,6 +26,30 @@ import { ModelLibrary } from './models.ts';
 const CANT_BE_PLACED: Readonly<Record<string, string>> = {};
 /** Listed joints the stage doesn't find, and how many. */
 const JOINTS_NOT_FOUND: Readonly<Record<string, number>> = {};
+
+/**
+ * Every joint Backstage's models have, without its side and number: "point at" goes by whether one
+ * is in a limb (`inLimb`). A new model's new joint goes in the list that's right for it.
+ */
+const words = (list: string) => list.trim().split(/\s+/);
+const IN_LIMBS = words(`
+  clavicle shoulder upperArm elbow lowerArm wrist hand claw tentacle
+  thumb thumbKnuckle thumbMetacarpal thumbProximal thumbDistal thumbTip
+  indexFinger indexFingerKnuckle indexProximal indexIntermediate indexDistal
+  middle middleFinger middleFingerKnuckle middleProximal middleIntermediate middleDistal
+  ring ringFinger ringFingerKnuckle ringProximal ringIntermediate ringDistal
+  pinky pinkyFinger pinkyFingerKnuckle littleProximal littleIntermediate littleDistal
+  hip upperLeg knee lowerLeg ankle foot hindfoot toe toes
+  frontClavicle frontShoulder frontKnee frontAnkle frontFoot frontToe
+  backHip backKnee backHock backAnkle backFoot backToe
+  frontFin frontFinMiddle frontFinTip backFin backFinMiddle backFinTip
+  wing wingBase wingClavicle wingShoulder wingElbow wingWrist wingTip
+  topWing topWingTip bottomWing bottomWingTip tail tailTip trunk`);
+const NOT_IN_LIMBS = words(`
+  hips pelvis spine spineBase spineMiddle spineUpper chest upperChest neck upperNeck head headTop
+  eye eyelid ear earMiddle earTip horn hornTip jaw jawTip jawTop jawTopTip lowerLip tongue
+  beard hair hairTop hairBottom plumage plumageBase plumageCenter bell shell
+  cape capeTop cloak skirt skirtBase skirtFront skirtBack`);
 
 const folder = process.env.BACKSTAGE_DIR;
 
@@ -106,6 +130,17 @@ async function standingFeet(item: BackstageItem) {
 }
 
 describe.skipIf(!folder)('the shipped Backstage', () => {
+  it('has only joints we know, in a limb or not', () => {
+    const [inside, outside] = [new Set<string>(), new Set<string>()];
+    for (const { joints } of shippedModels(folder!))
+      for (const joint of joints === 'prop-only' ? [] : joints) {
+        const plain = joint.replace(/^(left|right)|Left|Right|\d+$/g, '');
+        (inLimb(joint) ? inside : outside).add(plain[0]!.toLowerCase() + plain.slice(1));
+      }
+    expect([...inside].sort()).toEqual([...IN_LIMBS].sort());
+    expect([...outside].sort()).toEqual([...NOT_IN_LIMBS].sort());
+  });
+
   it('loads every model with its mapped joints', { timeout: 300_000 }, async () => {
     const items = shippedModels(folder!);
     expect(items.length).toBeGreaterThan(0);

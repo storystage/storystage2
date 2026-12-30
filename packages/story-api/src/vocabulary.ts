@@ -59,6 +59,10 @@ export const SCENE = 'scene' as ObjectId;
 export const backstageId = (s: string) => s as BackstageId;
 export const jointName = (s: string) => s as JointName;
 
+/** A joint of an arm, a leg, a wing, a fin, a tail or a trunk, and none of a head or a body. */
+const LIMB = /^(left|right|front|back)(?!.*(Eye|Ear|Horn|Bell|Plumage))|^(tail|trunk)/;
+export const inLimb = (joint: JointName): boolean => LIMB.test(joint);
+
 /** The Story API classes (WP4.1), Alice's names without the `S` prefix, and `Light`. */
 export const STORY_CLASSES = [
   'Scene',

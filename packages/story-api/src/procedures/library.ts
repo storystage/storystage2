@@ -30,6 +30,7 @@ import {
 import {
   CAMERA,
   SCENE,
+  inLimb,
   micros,
   type AnimationStyle,
   type JointName,
@@ -297,6 +298,15 @@ function* drawn(object: Target, context: StoryContext): Generator<StoryWait, Dra
   return (yield* ask({ kind: 'drawn', object, at: context.now })).value as DrawnPlace;
 }
 
+/** The same as it rests, pointing along +Z of its own axes. */
+function* resting(
+  object: Target,
+  context: StoryContext,
+): Generator<StoryWait, DrawnPlace, unknown> {
+  const at = (yield* ask({ kind: 'transform', object, at: context.now })).value as Transform;
+  return { position: at.position, rotation: at.rotation, axes: at.rotation };
+}
+
 interface Bounds {
   readonly min: Vec3;
   readonly max: Vec3;
@@ -482,8 +492,10 @@ export const STORY_LIBRARY: StoryLibrary = {
     // A joint points by turning, from the way it points now (`DrawnPlace`) to the target.
     const joint = call.target;
     const at = { object: joint.object as ObjectId, joint: joint.joint as JointName };
-    const me = yield* drawn(at, context);
-    const them = yield* drawn(thing(call.args.target, 'target'), context);
+    // A limb goes as it did before (the owner, 30 Dec): it's to point as a body can, in a later release.
+    const place = inLimb(at.joint) ? resting : drawn;
+    const me = yield* place(at, context);
+    const them = yield* place(thing(call.args.target, 'target'), context);
     const way = sub(them.position, me.position);
     const ahead = rotate(me.rotation, FORWARD);
     const n = Math.hypot(way.x, way.y, way.z);

@@ -169,7 +169,9 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
     - `place` beside a joint: Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways. Here only the head's turn counts, from the way its object faces.
     - `place` beside a joint: Alice lines the thing up with the joint. Here it's with the middle of the joint's skin.
     - `orientTo` and `moveAndOrientTo` a joint: Alice goes by the joint's own axes, which are tilted at most joints. Here it's by how far the joint has turned from rest, as it was before issue 1488.
-12. **Which way a joint points,** for `pointAt` on a joint. A joint of an arm, a leg, a wing or a tail points along it, so `pointAt` with a hand aims its fingers. Any other joint, such as a head, points the way its object faces at rest. This is so in every film, as rule 1 is: before, it went by the joint's own axes, so most animals' heads and most hands missed. Alice's own models are as they were, as their joints were made to point.
+12. **Which way a joint points,** for `pointAt` on a joint. A head, and any other joint that isn't in a limb, points the way its object faces at rest. This is so in every film, as rule 1 is: before, it went by the joint's own axes, so most animals' heads missed.
+    - A joint in a limb (`inLimb`: an arm, a hand, a leg, a wing, a tail) goes by its own axes, as before, so most hands miss. Turned until its fingers aim, a hand bends further than a wrist can (the owner, 30 December 2026), so that waits for a design of its own.
+    - The `drawn` question says where any joint is and which way it points: a limb's points along it, so a hand's is the way of its fingers. Alice's own models are as they were, as their joints were made to point.
 
 ## 3. Functions
 
