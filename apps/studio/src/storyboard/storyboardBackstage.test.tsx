@@ -150,3 +150,65 @@ describe('Backstage from the Storyboard (10.9)', () => {
     ).toBe(true);
   });
 });
+
+describe('3D text and 3D shapes, in an interactive film', () => {
+  const interactive: Production = {
+    ...example,
+    manifest: { ...example.manifest, filmKind: 'interactive' },
+  };
+  const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(screen.getByRole('button', { name }));
+
+  it('puts a shape in the scene’s cast, beside a learner’s own stand-in of that name', async () => {
+    const user = userEvent.setup();
+    const studio = storyboard('off', withCastMember(interactive, scene, { standIn: 'Ball' })!);
+    await press(user, '3D shapes');
+    expect(
+      within(screen.getByRole('list', { name: '3D shapes' })).getAllByRole('listitem'),
+    ).toHaveLength(6);
+    await press(user, 'Add a ball to scene 1’s cast');
+    expect(castOf(studio()).slice(-2)).toEqual([
+      { standIn: 'Ball' },
+      { standIn: 'Ball', shape: 'ball', size: { x: 1, y: 1, z: 1 } },
+    ]);
+    expect(studio().undoLabel).toBe('Add Ball to scene 1’s cast');
+    // Two rows in Sketches: only the shape's is drawn as its picture.
+    const rows = within(library()).getAllByRole('row', { name: /^Add Ball to frame 1\.1/ });
+    expect(rows.map((r) => r.querySelector('svg[viewBox="0 0 64 64"]') !== null)).toEqual([
+      false,
+      true,
+    ]);
+    // Twice is once.
+    await press(user, 'Add a ball to scene 1’s cast');
+    expect(castOf(studio())).toHaveLength(example.storyboard.cards[0]!.cast.length + 2);
+  });
+
+  it('puts 3D text in the cast as its words, on one line', async () => {
+    const user = userEvent.setup();
+    const studio = storyboard('off', interactive);
+    await press(user, '3D text');
+    await press(user, 'Add 3D text to scene 1’s cast');
+    expect(screen.getByRole('alert').textContent).toBe('Type some words first.');
+    await user.type(
+      screen.getByRole('textbox', { name: 'What should it say?' }),
+      ' Find   the key {Enter}',
+    );
+    expect(castOf(studio()).at(-1)).toEqual({ standIn: 'Find the key', shape: 'text' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(within(library()).getByRole('row', { name: /^Add Find the key to frame/ })).toBeTruthy();
+  });
+
+  it('are nowhere in a linear film, and a search there says so', async () => {
+    const user = userEvent.setup();
+    storyboard();
+    expect(screen.queryByRole('button', { name: '3D text' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '3D shapes' })).toBeNull();
+    await press(user, 'Props');
+    await user.type(screen.getByRole('searchbox'), 'text');
+    expect(await screen.findByText('3D text is for interactive films.')).toBeTruthy();
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), 'cyl');
+    expect(await screen.findByText('3D shapes are for interactive films.')).toBeTruthy();
+    expect(screen.queryByText('Nothing here matches.')).toBeNull();
+  });
+});
