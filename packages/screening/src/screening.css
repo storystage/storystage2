@@ -13,8 +13,13 @@
   padding: 14px 16px;
 }
 
-/* The player fills the column at 16:9. */
+/* The picture fills the column at 16:9, with the host's row under it, if it has one. */
 .sr-player {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sr-picture {
   position: relative;
   aspect-ratio: 16 / 9;
   width: 100%;
@@ -23,15 +28,15 @@
   background: var(--ss-stage-0);
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
-/* The host's stage canvas, directly or in a holder that fills the player. */
-.sr-player > canvas,
-.sr-player .sr-canvas,
-.sr-player .sr-canvas > canvas {
+/* The host's stage canvas, directly or in a holder that fills the picture. */
+.sr-picture > canvas,
+.sr-picture .sr-canvas,
+.sr-picture .sr-canvas > canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
-.sr-player .sr-canvas {
+.sr-picture .sr-canvas {
   position: absolute;
   inset: 0;
 }
@@ -45,9 +50,46 @@
   z-index: 90;
   width: 100%;
   height: 100%;
+}
+/*
+  Full screen, real or not: the picture has all of it, or with a row under it, the largest 16:9
+  that the rest has room for. The row scrolls before it takes more than half.
+*/
+.sr-player:is(:fullscreen, [data-filled]) {
+  gap: 0;
+  background: var(--ss-stage-0);
+}
+.sr-player:is(:fullscreen, [data-filled]) .sr-frame {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+.sr-player:is(:fullscreen, [data-filled]) .sr-picture {
+  height: 100%;
   aspect-ratio: auto;
   border-radius: 0;
   box-shadow: none;
+}
+.sr-player:is(:fullscreen, [data-filled]):has(> .sr-below) .sr-picture {
+  width: min(100cqw, 100cqh * 16 / 9);
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.sr-player:is(:fullscreen, [data-filled]) .sr-below {
+  box-sizing: border-box;
+  max-height: 50%;
+  overflow-y: auto;
+  padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+/* The Move things button's height, before a run too, so that the page doesn't move as one starts. */
+.sr-below {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 44px;
 }
 .sr-leave {
   position: absolute;

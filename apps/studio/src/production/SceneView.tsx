@@ -8,18 +8,36 @@
  */
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
-import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { SPEEDS, startRuntimeWorker, type Missing, type RuntimeWorker } from '@storystage/playback';
+import {
+  hasControls,
+  sceneControls,
+  sceneKeys,
+  viewerActs,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Score, Segmented } from '@storystage/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Button, NeutralNote, QuestionBox, Score, Segmented } from '@storystage/ui';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
+import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
+import { MoveBadges } from '../moving/MoveBadges.tsx';
+import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
@@ -28,6 +46,7 @@ import {
   rehearseSounds,
   type SceneSounds,
 } from '../sound/rehearseSounds.ts';
+import { MissingNote } from './MissingNote.tsx';
 import { ViewPad } from './ViewPad.tsx';
 import { IDLE, Rehearsal, type RehearsalState, type Speaker } from './rehearsal.ts';
 import { weatherOutside } from './weather.ts';
@@ -184,6 +203,11 @@ export default function SceneView(props: SceneViewProps) {
   const [shown, setShown] = useState(0);
   // The scene it was last shown for: while another loads, the stage still has this one.
   const [shownScene, setShownScene] = useState<SceneId | null>(null);
+  /**
+   * What that set-up couldn't find. Kept while it loads again after a change, and through a run,
+   * so the note doesn't come and go, moving the code below.
+   */
+  const [lost, setLost] = useState<readonly Missing[]>([]);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -271,6 +295,7 @@ export default function SceneView(props: SceneViewProps) {
         if (gone) return;
         setShown((n) => n + 1);
         setShownScene(scene);
+        setLost(stage.missing());
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
@@ -312,6 +337,22 @@ export default function SceneView(props: SceneViewProps) {
   const state = useSyncExternalStore(slot.subscribe, slot.state);
 
   useViewerKeys({ host: canvasRef, production, scene, playing: state.status === 'playing' });
+
+  const hasKeys = useMemo(() => {
+    const { arrows, others } = sceneKeys(production, scene);
+    return arrows.length + others.length > 0 || hasControls(sceneControls(production, scene));
+  }, [production, scene]);
+  // Moving things as the scene plays (spec 23): a new strip for each run.
+  const moves = useMemo(
+    () => viewerActs(production.program, production, scene).moves,
+    [production, scene],
+  );
+  const [moveShown, setMoveShown] = useState(NOT_SHOWN);
+  const [run, setRun] = useState({ n: 0, starting: false });
+  const starting = state.status === 'starting';
+  if (run.starting !== starting) setRun({ n: run.n + (starting ? 1 : 0), starting });
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const toControls = useCallback(() => controlsRef.current?.querySelector('button')?.focus(), []);
 
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
   const editable = editableOf(stage);
@@ -459,7 +500,7 @@ export default function SceneView(props: SceneViewProps) {
               {words.t('production.rehearse.stop')}
             </Button>
           </Room>
-          <div className="pr-scene-controls">
+          <div className="pr-scene-controls" ref={controlsRef}>
             {state.status === 'idle' && (
               <>
                 <Button
@@ -540,6 +581,13 @@ export default function SceneView(props: SceneViewProps) {
           onWheel={() => sayLooked()}
         />
         <Score shown={state.shown} />
+        {moves && stage && !idle && (
+          <MoveBadges
+            viewer={stage.viewer}
+            playing={state.status === 'playing' && !state.question}
+            {...moveShown}
+          />
+        )}
         {state.speech.length > 0 && (
           <div className="pr-captions">
             {state.speech.map((s, i) => (
@@ -561,6 +609,47 @@ export default function SceneView(props: SceneViewProps) {
           </div>
         )}
       </DropZone>
+      {/*
+       * The row under the picture. Its space is there before a run, so the page doesn't move as one
+       * starts. A question has it while it's asked: the film waits for nothing else.
+       */}
+      {moves &&
+        (stage && !idle ? (
+          <MoveStrip
+            hidden={!!state.question}
+            key={run.n}
+            viewer={stage.viewer}
+            scene={scene}
+            playing={state.status === 'playing'}
+            ended={state.status === 'ended'}
+            onShow={setMoveShown}
+            onFocusHome={toControls}
+          />
+        ) : (
+          <div className="pr-move-room" hidden={!!state.question} />
+        ))}
+      {state.question && (
+        <QuestionBox
+          key={state.question.id}
+          {...state.question}
+          onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
+        />
+      )}
+      {hasKeys &&
+        (idle ? (
+          // The space for its button, so the Code editor doesn't move as a run starts.
+          <div className="ss-keys-room" />
+        ) : (
+          <SceneKeyButtons
+            host={canvasRef}
+            production={production}
+            scene={scene}
+            playing={state.status === 'playing'}
+            away={state.question !== null}
+            onControl={(act) => rehearsal()?.control(act)}
+            onPause={() => rehearsal()?.pause()}
+          />
+        ))}
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.
@@ -672,10 +761,11 @@ export default function SceneView(props: SceneViewProps) {
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
       {state.notReached && <NeutralNote>{words.t('production.rehearse.notReached')}</NeutralNote>}
-      {/* A sound the film hasn't got is its bar's "Missing sound", in the Sound view. */}
-      {state.missing.some((m) => m.kind !== 'sound') && (
-        <NeutralNote>{words.t('production.rehearse.missing')}</NeutralNote>
-      )}
+      <MissingNote
+        production={production}
+        scene={scene}
+        missing={shownScene === scene ? [...lost, ...state.missing] : state.missing}
+      />
     </section>
   );
 }

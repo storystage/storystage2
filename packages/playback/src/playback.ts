@@ -36,6 +36,7 @@ export type Missing = ReturnType<Stage['missing']>[number];
 import { soundLengths, type ShelfLength } from './sounds.ts';
 import { errorWords } from './words.ts';
 import {
+  SCENE,
   StageError,
   micros,
   type Micros,
@@ -189,7 +190,43 @@ export interface PlaybackOptions {
 }
 
 /** The stage's events that are the viewer taking part. A drop follows its `drag`. */
-const VIEWER_ACTS: readonly StageEvent['kind'][] = ['click', 'key', 'keyRelease', 'drag'];
+const VIEWER_ACTS: readonly StageEvent['kind'][] = [
+  'click',
+  'key',
+  'keyRelease',
+  'drag',
+  'steer',
+  'button',
+  'buttonRelease',
+];
+
+/**
+ * What the viewer does with the joystick and its two buttons (spec 22, section 5.2). It comes from
+ * the page and not from the stage, as nothing in the picture is pressed.
+ */
+export type ViewerControl =
+  | { readonly kind: 'steer'; readonly across: number; readonly forwards: number }
+  | { readonly kind: 'button' | 'buttonRelease'; readonly button: 1 | 2 };
+
+/** A press does nothing while the film is paused or at a question. Letting go always counts. */
+const isPress = (event: StageEvent): boolean =>
+  event.kind === 'click' ||
+  event.kind === 'key' ||
+  event.kind === 'button' ||
+  (event.kind === 'steer' && (event.across !== 0 || event.forwards !== 0));
+
+/** What brings a scene in, until `until` in it. A command after a fade from black has `seq`. */
+type FadingIn =
+  | { readonly kind: 'crossfade'; readonly until: Micros }
+  | { readonly kind: 'fade'; readonly until: Micros; readonly seq: number };
+
+function fadeInOf({ transition, commands }: PlayerAction & { kind: 'load' }): FadingIn | null {
+  if (transition?.kind === 'crossfade') return { kind: 'crossfade', until: transition.duration };
+  // `transition()` numbers the fade in before the old scene's fade out, so the number after the
+  // last always belongs to a scene the stage has already dropped.
+  const last = commands.at(-1);
+  return last ? { kind: 'fade', until: last.start + last.duration, seq: last.seq + 1 } : null;
+}
 
 /** What `advance` is waiting for. */
 interface Waiting {
@@ -239,6 +276,7 @@ export class Playback {
   private over = false;
   private saidEnded = false;
   private isPaused = false;
+  private fadingIn: FadingIn | null = null;
 
   constructor(options: PlaybackOptions) {
     this.options = options;
@@ -381,10 +419,16 @@ export class Playback {
       // Past a question the worker runs nothing, and says nothing, until there's an answer.
       if (this.running && !this.asked) {
         let until = sceneTime + this.lookahead;
-        // Somebody will be there after that, so a question then is theirs.
-        if (this.aloneTo !== null)
-          until = Math.min(until, Math.max(sceneTime, this.aloneTo - this.sceneStart));
-        await this.advance(Math.min(until, this.player.runsTo() ?? until));
+        // Somebody is there from `aloneTo` on, so a question at that very moment is theirs.
+        if (this.aloneTo !== null) {
+          const there = this.aloneTo - this.sceneStart;
+          if (sceneTime < there) until = Math.min(until, there - 1);
+          else {
+            if (there > 0) await this.run(there - 1);
+            this.alone(null);
+          }
+        }
+        await this.run(until);
       }
       if (this.over) return;
       if (this.asked && this.asked.at < sceneTime) {
@@ -438,11 +482,39 @@ export class Playback {
     this.emit({ kind: 'shown', shown });
   }
 
+  /**
+   * A question holds the scene's clock, and with it a fade that brings the scene in: at its first
+   * moment that would be asked over black, or over the scene before. So the fade is over now, and
+   * it doesn't start again after the answer.
+   */
+  private seeWhole(sceneTime: Micros): void {
+    const { fadingIn } = this;
+    if (!fadingIn || sceneTime >= fadingIn.until) return;
+    this.fadingIn = null;
+    if (fadingIn.kind === 'crossfade') this.options.stage.endCrossfade();
+    else {
+      const { seq } = fadingIn;
+      this.options.stage.schedule([
+        {
+          kind: 'fade',
+          seq,
+          object: SCENE,
+          start: sceneTime,
+          duration: 0,
+          style: 'beginAndEndAbruptly',
+          to: 0,
+        },
+      ]);
+    }
+    this.options.stage.seek(sceneTime);
+  }
+
   /** The picture is at `sceneTime`: a question there is asked now. */
   private openQuestion(sceneTime: Micros): void {
     const { asked, scene } = this;
     if (!asked || asked.open || scene === null || this.over || sceneTime < asked.at) return;
     asked.open = true;
+    this.seeWhole(sceneTime);
     this.allowMoves();
     this.emit({
       kind: 'question',
@@ -452,11 +524,16 @@ export class Playback {
     });
   }
 
+  /** The joystick or one of its buttons, now. */
+  control(act: ViewerControl): void {
+    this.event({ ...act, at: Math.max(0, this.film - this.sceneStart) });
+  }
+
   /** A click or a key, for the runtime's listeners. The stage's own events come here too. */
   event(event: StageEvent): void {
     if (this.over || this.awaitingLoaded || this.scene === null) return;
     const held = this.paused || this.asked?.open === true;
-    if (held && (event.kind === 'click' || event.kind === 'key')) return;
+    if (held && isPress(event)) return;
     // The program hears only what something is dropped on, never that it's being moved (spec 23).
     if (event.kind !== 'drag') this.options.port.post({ type: 'event', event });
     if (VIEWER_ACTS.includes(event.kind))
@@ -513,6 +590,11 @@ export class Playback {
 
   private emit(event: PlaybackEvent): void {
     for (const listener of [...this.listeners]) listener(event);
+  }
+
+  /** Runs the scene's code to `until`, but not past where the player lets it. */
+  private async run(until: Micros): Promise<void> {
+    await this.advance(Math.min(until, this.player.runsTo() ?? until));
   }
 
   /** Runs the runtime to scene time `until`, and waits until it has sent everything up to there. */
@@ -751,6 +833,7 @@ export class Playback {
       this.shownValues.set(id as NodeId, value);
     this.scene = action.scene;
     this.sceneStart = this.film;
+    this.fadingIn = fadeInOf(action);
     this.started = [];
     this.allowMoves();
     if (!this.schedule(action.commands)) {

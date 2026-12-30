@@ -102,6 +102,14 @@
   gap: 12px;
 }
 
+/* The names of the settings in use, for the IT team (spec 05 section 3.9). */
+.st-in-force {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--ss-muted);
+  overflow-wrap: anywhere;
+}
+
 /* The class list: rows 48 px tall, folder, name, films and a chevron, as drawn. */
 .st-list {
   display: flex;
@@ -309,6 +317,17 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+}
+/* What the gamepad is doing now, a line for each. */
+.st-gamepad {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.st-gamepad dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .st-selftest-steps {
   margin: 0;

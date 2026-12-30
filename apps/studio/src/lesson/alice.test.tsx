@@ -1,4 +1,5 @@
 import { importAliceWorld, type ImportResult } from '@storystage/a3p-import';
+import { nodeId, type Statement } from '@storystage/ast';
 import { importModel } from '@storystage/backstage-import';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
@@ -115,6 +116,7 @@ async function inStudio(startAlice: () => ImportWorker) {
   const store = memoryStore();
   const classes = memoryClassFolders(undefined, undefined, store);
   const sam = await classes.addPupil('Sam');
+  await classes.addPupil('Ada');
   const host: HostInterface = {
     ...browserHost,
     // None to fetch: looking for one that isn't there can take longer than a test waits.
@@ -331,6 +333,108 @@ describe('Open an Alice world (spec 19)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
     expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
+  });
+
+  it('puts a short wait in a loop that would stop the film, as one step to undo (9.8)', async () => {
+    const world = moonWalk(false);
+    if (!world.ok) throw new Error('no world');
+    const { production } = world;
+    const loop = nodeId('endless');
+    const endless: Statement = {
+      id: loop,
+      kind: 'while',
+      condition: { id: nodeId('always'), kind: 'boolean', value: true },
+      body: [],
+    };
+    const [first, ...rest] = production.program.types;
+    const [script, ...others] = first!.methods;
+    const types = [
+      { ...first!, methods: [{ ...script!, body: [...script!.body, endless] }, ...others] },
+      ...rest,
+    ];
+    const gap = {
+      kind: 'block',
+      what: 'a while loop',
+      where: 'Scene',
+      why: 'It stops.',
+      loop,
+    } as const;
+    await inStudio(
+      aliceWorker({
+        ...world,
+        production: { ...production, program: { ...production.program, types } },
+        report: { ...world.report, gaps: [gap], counts: { ...world.report.counts, block: 1 } },
+      }),
+    );
+    await pick('moon walk.a3p', 'a world');
+    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    await userEvent.click(within(report).getByRole('button', { name: 'Add a short wait' }));
+    expect(within(report).getByText(/^StoryStage added a wait of 0.1 seconds/)).toBeTruthy();
+    expect(within(report).queryByRole('button', { name: 'Add a short wait' })).toBeNull();
+    await userEvent.click(within(report).getByRole('button', { name: 'Start working' }));
+    const undo = screen.getByRole('button', { name: /Undo/ });
+    expect((undo.getAttribute('aria-label') ?? '') + undo.title + undo.textContent).toMatch(
+      /Add a short wait to a loop/,
+    );
+  });
+
+  // An interrupted import keeps its answers (9.8).
+  const answer = async () => {
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+    return asks;
+  };
+  const madeIt = (asks: HTMLElement) =>
+    within(asks).getByRole<HTMLInputElement>('radio', { name: /Made it myself/ }).checked;
+
+  it('goes back to the questions, with their answers, when the film open now can’t be saved', async () => {
+    const { store } = await inStudio(aliceWorker(await withRocket()));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Kite');
+    const writing = vi.spyOn(store, 'write').mockRejectedValue(new Error('no room'));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Open the film' }));
+    // Why is said there too, as the header is behind the questions.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog', { name: 'Where did this come from?' })).getByRole('alert')
+          .textContent,
+      ).toMatch(/save/),
+    );
+    const asks = screen.getByRole('dialog', { name: 'Where did this come from?' });
+    expect(madeIt(asks)).toBe(true);
+    // Once there's room, the same button opens it.
+    writing.mockRestore();
+    await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+  });
+
+  it('has the answers again when the same file is opened after Cancel, and no other file does', async () => {
+    await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Cancel' }));
+    // The same file, whatever it's called now.
+    await pick('moon walk (1).a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    expect(madeIt(asks)).toBe(true);
+    await userEvent.click(within(asks).getByRole('button', { name: 'Cancel' }));
+    await pick('moon walk.a3w', 'another world');
+    expect(madeIt(await screen.findByRole('dialog', { name: 'Where did this come from?' }))).toBe(
+      false,
+    );
+  });
+
+  it('never shows one pupil’s answers to another', async () => {
+    await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Film:/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Switch pupil' }));
+    await userEvent.click(await screen.findByRole('row', { name: 'Ada' }));
+    await screen.findByRole('textbox', { name: 'Title' });
+    await pick('moon walk.a3w', 'a world');
+    expect(madeIt(await screen.findByRole('dialog', { name: 'Where did this come from?' }))).toBe(
+      false,
+    );
   });
 
   it.each([

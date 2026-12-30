@@ -221,7 +221,7 @@ The scene set-up (`scenes/<id>.json`), storyboard frames and the script aren't i
 
 ### 4.7 The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec): the field, `setAi`, `aiChanges`, `applyStep`, `markAll`, `withoutMarks`, version 1.1.0 and the check's hash.** The rest follows in the order `14-editors.md` section 3j gives, so until then no film has a mark. The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
+**Designed on 26 Dec 2026 by S6. S2's part is built (28 Dec): the field, `setAi`, `aiChanges`, `applyStep`, `markAll`, `withoutMarks`, version 1.1.0 and the check's hash.** So is S4's: `ProductionSession.apply`, and the test that scene and object steps never need a mark (`packages/production/src/session.test.ts`). The Prompter marks what it builds (S7, 29 Dec; `packages/prompter/src/ai-mark.test.ts`), and `14-editors.md` section 3j has the rest. The owner's choices: all the code the editors show is marked if AI made it, the mark is saved with the film, and a marked block someone then changes keeps its mark and says "Made with AI, then changed": those are the words heard and in the tooltip, and a small pencil is what's seen. How it's drawn is in `14-editors.md` section 3j.
 
 **The field.** `ai`, optional, `'made'` or `'changed'`, beside `copiedFrom`. It says nothing else: not who, when, or which model.
 
@@ -248,7 +248,7 @@ A scene object isn't marked because what the Prompter adds is somebody's model, 
 
 **How it's set.**
 
-1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. Today that's statements and listeners only. A step the learner changed or added is still built by the AI, so its blocks are marked. The note above a step's blocks is marked if the Prompter wrote its words. It isn't if all its words are in the learner's own request, or if StoryStage wrote them from a step the learner changed or added. The runner tells which by comparing the step's words with the plan as it was shown, and with the requests (S7).
+1. **By what the AI builds.** The Prompter puts `ai: 'made'` on every node of the table that it makes, before it inserts or declares it, so the mark is there from the first moment, in the same undo step. Today that's statements, listeners and scene variables. A step the learner changed or added is still built by the AI, so its blocks are marked. The note above a step's blocks is marked if the Prompter wrote its words. It isn't if all its words are in the learner's own request, or if StoryStage wrote them from a step the learner changed or added. The runner tells which by comparing the step's words with the plan as it was shown, and with the requests (S7).
 2. **By a change.** A new operation, `setAi` (`node`, `ai`: `'made'`, `'changed'` or `null`; its inverse is `setAi`), and a pure function, `aiChanges(before, after, edits)`, which gives the `setAi` edits a step needs. It looks only at the marked nodes that own what the edits touched: a value's statement, an input's method (one just removed included), a loop item's loop. Both sessions (`EditSession`, `ProductionSession`) call it at the end of each `apply`, and add what it gives to that same step. `applyStep(program, edits, options)` does both, and gives the step's whole list of edits and inverses, marks included. **The marks come last** in the step, after the edits that were asked for, and are undone first. Subscribers hear of them all at once, with the finished program. A refused edit gets no marks. So undo puts the mark back byte for byte, redo sets it again without working it out afresh, and no editor has to remember to.
 
    Scene steps (`ProductionSession.step`) don't call it: they only add, copy and remove whole scenes and objects (S4 read each one). A test runs each of them over a fully marked film and expects `aiChanges` to give nothing, so a later one that changes a block fails it.
@@ -319,7 +319,7 @@ class Scene1(Scene):
 
 ## 7. Versions
 
-`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7). **The promise (WP2.6):**
+`SCHEMA_VERSION` is `1.1.0`: 1.0.0 with the mark "made with AI" (section 4.7), and the other things `packages/ast/CHANGELOG.md` lists for it. **The promise (WP2.6):**
 
 - **Semantic versions.** A patch changes no meaning; a minor adds something an older reader can skip; a major changes something it can't.
 - **Migrating keeps the original.** `openProgram` never changes what it's given. It returns the migrated program and the original, and WP8 keeps the original file beside the new one.

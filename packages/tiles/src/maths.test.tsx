@@ -1,4 +1,11 @@
-import { applyEdits, indexProgram, type NodeId } from '@storystage/ast';
+import {
+  applyEdits,
+  idMinter,
+  indexProgram,
+  type Expression,
+  type NodeId,
+  type Statement,
+} from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,7 +64,7 @@ describe('chance in a value’s menu (spec 22, section 7.3)', () => {
     });
   });
 
-  it('asks what to choose from, and "add ▾" puts in a third', async () => {
+  it('asks what to choose from', async () => {
     const { host, user } = setup(IDS.note);
     await user.click(screen.getByRole('button', { name: 'count' }));
     await screen.findByRole('menu', { name: 'how many times' });
@@ -70,6 +77,24 @@ describe('chance in a value’s menu (spec 22, section 7.3)', () => {
     await user.click(await choice('5'));
     expect(host.changes).toHaveLength(1);
     expect(last(host)).toBe('Add count up to random item from a list of 2, 5');
+  });
+
+  // A test of its own: with the one above it took too long on a busy computer, and its last clicks
+  // then landed in the next test's menus.
+  it('puts a third in the list with "add ▾", then a sum', async () => {
+    const { host, user } = setup(IDS.note);
+    const id = idMinter(host.program());
+    const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
+    const of = { kind: 'story', name: 'WholeNumber' } as const;
+    const list: Expression = { id: id(), kind: 'arrayOf', of, items: [whole(2), whole(5)] };
+    const count: Statement = {
+      id: id(),
+      kind: 'count',
+      times: { id: id(), kind: 'randomItem', list },
+      body: [],
+    };
+    const at = { parent: IDS.main, slot: 'body', index: body(host).length } as const;
+    act(() => void host.apply([{ kind: 'insert', label: '', ...at, node: count }], '', 'blocks'));
 
     const add = () => screen.getByRole('button', { description: 'add another to list' });
     await user.click(add());

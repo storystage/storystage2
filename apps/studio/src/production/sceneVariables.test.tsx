@@ -10,7 +10,7 @@ import {
 } from '@storystage/ast';
 import { exampleProduction, type Production } from '@storystage/production';
 import { addFilmVariable, addSceneVariable, showVariable } from '@storystage/story-api/editing';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
@@ -135,6 +135,32 @@ describe('Scene variables', () => {
     await user.click(undo());
     await user.click(menu());
     expect(screen.getByRole('group', { name: 'tries: whole number, starts as 3' })).toBeTruthy();
+  });
+
+  it('shows and says which of them AI made (spec 14, 3j)', async () => {
+    const p = withGreeting();
+    const id = p.program.types[0]!.fields.find((f) => f.name === 'greeting')!.id;
+    const marked = (ai: 'made' | 'changed') => ({
+      ...p,
+      program: applyEdits(p.program, [{ kind: 'setAi', node: id, ai, label: '' }]),
+    });
+    const sections = async (film: Production) => {
+      const user = await open(film);
+      await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
+      const menu = await screen.findByRole('menu', { name: 'Scene variables in scene 1' });
+      const name = within(menu).getByRole('group').getAttribute('aria-labelledby')!;
+      return document.getElementById(name)!;
+    };
+    const made = await sections(marked('made'));
+    expect(made.textContent).toMatch(/^greeting: .*, Made with AIAI$/);
+    expect(made.querySelector('[title="Made with AI"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(made.querySelector('svg')).toBeNull();
+    cleanup();
+    const changed = await sections(marked('changed'));
+    expect(changed.textContent).toMatch(/, Made with AI, then changedAI$/);
+    expect(changed.querySelector('svg path')).not.toBeNull();
+    cleanup();
+    expect((await sections(p)).textContent).not.toContain('AI');
   });
 
   it('starts words empty, and true or false as false', async () => {

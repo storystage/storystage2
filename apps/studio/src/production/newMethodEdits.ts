@@ -15,7 +15,13 @@ import {
   type Program,
   type TypeRef,
 } from '@storystage/ast';
-import { API_CLASSES, EVENTS, findEntry, findEvent, type ApiClass } from '@storystage/story-api';
+import {
+  API_CLASSES,
+  OFFERED_EVENTS,
+  findEntry,
+  findEvent,
+  type ApiClass,
+} from '@storystage/story-api';
 import {
   addParameter,
   classFor,
@@ -33,13 +39,8 @@ import { classChain } from './characters.ts';
 export const GIVES = ['Number', 'WholeNumber', 'Text', 'Boolean'] as const;
 export type Gives = (typeof GIVES)[number];
 
-/**
- * The events a new listener can wait for. Every scene already starts with its own script, so
- * "when the scene starts" isn't offered (as the Prompter's listeners leave it out).
- */
-export const NEW_EVENTS: readonly string[] = EVENTS.map((e) => e.name).filter(
-  (name) => name !== 'sceneStart',
-);
+/** The events a new listener can wait for. */
+export const NEW_EVENTS: readonly string[] = OFFERED_EVENTS.map((e) => e.name);
 
 /** An event's words, with "???" where it needs a value: "every ??? seconds". */
 export const eventWords = (name: string): string => fill(word(`event.${name}`), {});

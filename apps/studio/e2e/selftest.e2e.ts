@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 // The built-in self-test (WP18.1) from Settings, in a real browser: the real stage (WebGL2 with
@@ -113,4 +114,47 @@ test('the scene state step compares WebGL2 with WebGPU, frame for frame', async 
   } finally {
     await browser.close();
   }
+});
+
+test('the gamepad check finds one, in the window and in full screen (27.4)', async ({ page }) => {
+  // No machine here has a gamepad, so the browser is given one that a test can press.
+  await page.addInitScript(() => {
+    const pad = {
+      index: 0,
+      id: 'Pretend gamepad',
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+    };
+    Object.assign(window, { pad });
+    navigator.getGamepads = () => ('there' in window ? [pad] : []) as unknown as Gamepad[];
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const card = page.getByRole('region', { name: 'Gamepad check' });
+  await expect(card.getByRole('status')).toHaveText(
+    'No gamepad found yet. Press any button on it.',
+  );
+  const press = (button: number) =>
+    page.evaluate(async (b) => {
+      Object.assign(window, { there: true });
+      const { pad } = window as unknown as { pad: { buttons: { pressed: boolean }[] } };
+      pad.buttons[b]!.pressed = true;
+      await new Promise((done) => setTimeout(done, 200));
+      pad.buttons[b]!.pressed = false;
+    }, button);
+  await press(0);
+  await expect(card.getByRole('status')).toHaveText('Gamepad ready.');
+  await expect(card.getByText('Pretend gamepad')).toBeVisible();
+  const list = card.getByLabel('What the gamepad did');
+  await expect(list).toContainText('In the window, buttons pressed: 0');
+  expect((await new AxeBuilder({ page }).include('.st-gamepad').analyze()).violations).toEqual([]);
+
+  await card.getByRole('button', { name: 'Try it in full screen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await press(1);
+  await expect(list).toContainText('In full screen, buttons pressed: 1');
+  await card.getByRole('button', { name: 'Leave full screen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
 });

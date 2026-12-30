@@ -38,6 +38,7 @@ interface Options {
   readonly unreal: string;
   readonly bml?: string;
   readonly details?: readonly string[];
+  readonly leftOut?: Readonly<Record<string, string>>;
   readonly task?: Task;
   readonly alice?: readonly string[];
 }
@@ -50,6 +51,7 @@ const fields = (on: ApiClass, name: string, params: readonly ParamDef[], o: Opti
   name,
   params,
   details: o.details ?? [],
+  ...(o.leftOut === undefined ? {} : { leftOut: o.leftOut }),
   runs: o.runs,
   task: o.task ?? '4.3',
   alice: o.alice ?? (o.task ? [] : [`${ALICE[on]}.${name}`]),
@@ -158,7 +160,7 @@ const paintAndOpacity = (on: 'Model' | 'Ground'): readonly ApiEntry[] => [
 ];
 
 const fromUser = (name: string, returns: TypeName): FunctionEntry =>
-  func('Thing', name, [param('message', 'Text')], returns, { runs: 'needs:ask', unreal: ASK });
+  func('Thing', name, [param('message', 'Text')], returns, { runs: 'runtime', unreal: ASK });
 
 const BUBBLE = [
   'duration',
@@ -211,6 +213,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     unreal: 'Delay',
   }),
   proc('Thing', 'playAudio', [param('audioSource', 'Audio')], {
+    details: ['volume', 'fadeIn', 'fadeOut', 'playFrom', 'playTo'],
     runs: 'command:sound',
     unreal: 'Play Sound 2D',
   }),
@@ -232,7 +235,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     'getChoiceFromUser',
     [param('message', 'Text'), param('choices', 'Text[]')],
     'Text',
-    { alice: [], task: '27.6', runs: 'needs:ask', unreal: ASK },
+    { alice: [], task: '27.6', runs: 'runtime', unreal: ASK },
   ),
 
   // Turnable
@@ -316,6 +319,17 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'command:vehicle',
     unreal: 'Attach Actor To Actor',
     alice: ['SModel.setVehicle', 'SCamera.setVehicle', 'SMarker.setVehicle'],
+  }),
+  // StoryStage's own (spec 24): a train along its rails, a camera along a line nobody sees.
+  proc('MovableTurnable', 'goAlong', [param('track', 'Track')], {
+    task: '27.3',
+    details: ['speed', 'duration', 'trackDirection', 'laps', 'faceAlong', 'animationStyle'],
+    leftOut: {
+      duration: 'worked out from the speed',
+      animationStyle: 'the same speed from start to finish',
+    },
+    runs: 'needs:goAlong',
+    unreal: 'Spline component, and Set Actor Transform at a distance along it',
   }),
 
   // Scene
@@ -604,7 +618,9 @@ export const ENTRIES: readonly ApiEntry[] = [
  * now; these wait for their own work packages.
  */
 export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  ask: 'Ask the learner for a value while a program runs (the runtime, not the stage)',
+  goAlong: 'Go along one of the scene’s tracks (spec 24, section 3)',
+  joystick:
+    'The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2)',
 };
 
 /** Changes to commands the contract already has, still to make. */

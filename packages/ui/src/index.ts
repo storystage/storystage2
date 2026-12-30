@@ -52,6 +52,14 @@ export {
   type RadioCardsProps,
   type ToggleProps,
 } from './Choice.tsx';
+export {
+  KeyButtons,
+  STEER_KEYS,
+  type KeyButton,
+  type KeyButtonsChoice,
+  type KeyButtonsProps,
+} from './KeyButtons.tsx';
+export { QuestionBox, type QuestionAnswer, type QuestionBoxProps } from './QuestionBox.tsx';
 export { TextField, insertWords, type FieldSpeech, type TextFieldProps } from './TextField.tsx';
 export { Dialog, type DialogProps } from './Dialog.tsx';
 export { linkTabPanel, useTabPanel } from './tabPanel.ts';
@@ -69,3 +77,13 @@ export {
   type FrameStripProps,
   type SceneFrames,
 } from './FrameStrip.tsx';
+export {
+  MoveThings,
+  movableWords,
+  placeWords,
+  type MovePlace,
+  type MoveResult,
+  type MoveStep,
+  type MoveThing,
+  type MoveThingsProps,
+} from './MoveThings.tsx';

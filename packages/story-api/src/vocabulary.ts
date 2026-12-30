@@ -176,6 +176,23 @@ export interface SceneObjectSetup {
   readonly light?: LightChange;
 }
 
+/** A place a track goes through, in the scene's space. */
+export interface TrackPoint {
+  readonly position: Vec3;
+  /** Which way the track points here, in turns to the left from the front. Left out: worked out. */
+  readonly heading?: number;
+}
+
+/** A line that things go along: rails, or a hidden one (spec 24). */
+export interface TrackSetup {
+  readonly id: string;
+  readonly points: readonly TrackPoint[];
+  /** Whether it goes on from the last point to the first. */
+  readonly looped: boolean;
+  /** Rails, `gauge` metres apart. Left out, the line shows only while editing. */
+  readonly rails?: { readonly gauge: number };
+}
+
 export interface SceneSetup {
   /** Backstage's Backdrops section: ground, sky, lighting and fog. */
   readonly backdrop: {
@@ -191,4 +208,6 @@ export interface SceneSetup {
   readonly markers: readonly { readonly id: string; readonly transform: Transform }[];
   /** Whether everything casts a shadow (WP26.3). They're on unless this is false. */
   readonly shadows?: boolean;
+  /** The scene's tracks (spec 24, format 1.21.0). Left out when there are none. */
+  readonly tracks?: readonly TrackSetup[];
 }

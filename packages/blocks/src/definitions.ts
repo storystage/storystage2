@@ -10,6 +10,7 @@ import type { Extra } from './mapping.ts';
 import { styleOf } from './renderer.ts';
 import { keyChoices } from './keys.ts';
 import { NoteField } from './noteField.ts';
+import { NumberField, WordsField } from './numberField.ts';
 import { ChoiceField } from './pictures.ts';
 import { jointChoices, soundChoices, soundPicker } from './sounds.ts';
 import {
@@ -59,7 +60,8 @@ export function shapeOf(type: string, extra: Extra = {}): Shape {
   if (type === FROM_SCRIPT) return fromScriptShape();
   if (type === SOUND) return soundShape();
   if (type === JOINT) return jointShape();
-  if (type === LISTENER) return listenerShape(extra.event ?? '', extra.details ?? [], extra.phrase);
+  if (type === LISTENER)
+    return listenerShape(extra.event ?? '', extra.details ?? [], extra.phrase, extra.alone);
   if (type === USER_CALL || type === USER_FUNCTION)
     return userCallShape(
       type === USER_CALL ? 'statement' : 'value',
@@ -80,7 +82,8 @@ export function shapeOf(type: string, extra: Extra = {}): Shape {
   return expressionShape(kind, {
     count: extra.count,
     of: typeName(extra.of),
-    ...(extra.oneOf ? { oneOf: true } : {}),
+    ...(extra.join === undefined ? {} : { join: extra.join }),
+    ...(extra.needed ? { needed: true } : {}),
   });
 }
 
@@ -125,15 +128,14 @@ function build(block: StoryBlock, shape: Shape) {
         pending.push(new Blockly.FieldLabel(block.ssExtra.label ?? ''));
         break;
       case 'number': {
-        const f = new Blockly.FieldNumber(0, undefined, undefined, part.whole ? 1 : 0);
+        const f = new NumberField(0, undefined, undefined, part.whole ? 1 : 0);
         f.name = part.field;
         pending.push(f);
         break;
       }
       case 'text': {
         // A note is as long as it likes; a value stays a chip on one line.
-        const f =
-          block.type === nodeType('comment') ? new NoteField('') : new Blockly.FieldTextInput('');
+        const f = block.type === nodeType('comment') ? new NoteField('') : new WordsField('');
         f.name = part.field;
         pending.push(f);
         break;

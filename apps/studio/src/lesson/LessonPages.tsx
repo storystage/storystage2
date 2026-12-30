@@ -2,10 +2,17 @@
  * The start of a lesson (`07-ux.md` section 9.1): the name page, the pupil's films, and what shows
  * when a film can't be opened. Full-screen pages before the studio, inside the shell's amber frame.
  */
-import type { BackupInfo, ProductionInfo, Pupil, PupilId } from '@storystage/host';
+import type {
+  BackupInfo,
+  ProductionInfo,
+  Pupil,
+  PupilId,
+  UnreadProduction,
+} from '@storystage/host';
 import { Button, Icon, TextField } from '@storystage/ui';
 import { useState, type ReactNode } from 'react';
 import { GridList, GridListItem, type Key } from 'react-aria-components';
+import { unopenedRow, type Unopened } from '../settings/unopened.ts';
 import { words } from '../strings.ts';
 
 const ago = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
@@ -97,12 +104,14 @@ export function NamePage({
 
 const NEW = 'new';
 
-/** The pupil's films, newest first, with New film first. */
+/** The pupil's films, newest first, with New film first and any that can't be opened last. */
 export function FilmList({
   pupilName,
   films,
+  unopened,
   onNew,
   onOpen,
+  onUnopened,
   onSwitch,
   onBin,
   children,
@@ -110,8 +119,11 @@ export function FilmList({
   /** `null` for the device's own folder. */
   pupilName: string | null;
   films: readonly ProductionInfo[];
+  /** The films here that StoryStage can't open; `null` if that couldn't be checked. */
+  unopened: Unopened;
   onNew: () => void;
   onOpen: (key: string) => void;
+  onUnopened: (film: UnreadProduction) => void;
   /** Back to the name page; absent without a class list. */
   onSwitch?: () => void;
   /**
@@ -123,7 +135,7 @@ export function FilmList({
   children?: ReactNode;
 }) {
   const [said, setSaid] = useState('');
-  const bin = async (film: ProductionInfo) => {
+  const bin = async (film: Pick<ProductionInfo, 'key' | 'name'>) => {
     if (!onBin) return;
     try {
       await onBin(film.key);
@@ -133,7 +145,23 @@ export function FilmList({
     }
   };
   const newest = [...films].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-  const items = [{ key: NEW, name: words.t('lesson.newFilm'), savedAt: '' }, ...newest];
+  const items = [
+    { key: NEW, name: words.t('lesson.newFilm'), savedAt: '', icon: 'add' as const },
+    ...newest.map((f) => ({ ...f, icon: 'movie' as const })),
+    ...(unopened ?? []).map((f) => ({
+      key: f.key,
+      name: unopenedRow(f.state),
+      savedAt: '',
+      icon: 'error' as const,
+      unopened: f,
+    })),
+  ];
+  const open = (key: Key) => {
+    const film = unopened?.find((f) => f.key === key);
+    if (key === NEW) onNew();
+    else if (film) onUnopened(film);
+    else onOpen(String(key));
+  };
   return (
     <main className="ls-page" aria-labelledby="ls-title">
       <h1 id="ls-title" className="ls-title">
@@ -144,7 +172,7 @@ export function FilmList({
         aria-label={words.t('lesson.films')}
         layout="grid"
         items={items.map((f) => ({ id: f.key, ...f }))}
-        onAction={(key: Key) => (key === NEW ? onNew() : onOpen(String(key)))}
+        onAction={open}
       >
         {(f) => (
           <GridListItem
@@ -152,20 +180,21 @@ export function FilmList({
             textValue={f.name}
             className="ls-film"
             data-new={f.id === NEW || undefined}
+            data-unopened={'unopened' in f || undefined}
           >
-            <Icon name={f.id === NEW ? 'add' : 'movie'} />
+            <Icon name={f.icon} />
             <span className="ls-film-name">{f.name}</span>
             {f.savedAt && (
               <span className="ls-film-when">
                 {words.t('lesson.savedWhen', { when: sinceWords(f.savedAt) })}
               </span>
             )}
-            {onBin && f.id !== NEW && (
+            {onBin && f.id !== NEW && (!('unopened' in f) || f.unopened.state === 'damaged') && (
               <Button
                 variant="quiet"
                 icon="delete"
                 aria-label={words.t('lesson.toBinNamed', { name: f.name })}
-                onPress={() => void bin(f as ProductionInfo)}
+                onPress={() => void bin(f)}
               >
                 {words.t('lesson.toBin')}
               </Button>
@@ -173,6 +202,7 @@ export function FilmList({
           </GridListItem>
         )}
       </GridList>
+      {unopened === null && <p className="ls-note">{words.t('lesson.unopened.unchecked')}</p>}
       <p role="status" className="ls-said">
         {said}
       </p>

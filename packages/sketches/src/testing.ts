@@ -204,8 +204,27 @@ export function documentFromMesh(mesh: SketchMesh): Document {
   return doc;
 }
 
-export const glbFromMesh = (mesh: SketchMesh): Promise<Uint8Array> =>
-  new WebIO().writeBinary(documentFromMesh(mesh));
+/** A test mesh as a binary glTF, painted with a PNG if there's one, laid flat from above. */
+export function glbFromMesh(mesh: SketchMesh, png?: Uint8Array): Promise<Uint8Array> {
+  const doc = documentFromMesh(mesh);
+  if (png) {
+    const material = doc
+      .createMaterial('paint')
+      .setBaseColorTexture(
+        doc.createTexture('paint').setMimeType('image/png').setImage(new Uint8Array(png)),
+      );
+    const uvs = new Float32Array((mesh.positions.length / 3) * 2);
+    for (let i = 0; i < uvs.length / 2; i++) {
+      uvs[i * 2] = mesh.positions[i * 3]! + 0.5;
+      uvs[i * 2 + 1] = mesh.positions[i * 3 + 2]! + 0.5;
+    }
+    const root = doc.getRoot();
+    const at = doc.createAccessor().setType('VEC2').setArray(uvs).setBuffer(root.listBuffers()[0]!);
+    for (const prim of root.listMeshes()[0]!.listPrimitives())
+      prim.setMaterial(material).setAttribute('TEXCOORD_0', at);
+  }
+  return new WebIO().writeBinary(doc);
+}
 
 /** A binary glTF from its JSON and one binary buffer, for tests that need JSON a writer won't make. */
 export function glbFromJSON(json: object, bin: Uint8Array): Uint8Array {

@@ -25,9 +25,34 @@ export type {
   Way as WayFrom,
   Whereabouts,
 } from './contract.ts';
+/** The Story API's names for keys, and the browser's. */
+export { browserKey, keyName } from './keys.ts';
 export type { Overlap } from './rods.ts';
 /** Each way of going's walk and run clips (Story API 0.14.0), for tools that show them. */
 export { WAYS, type Way } from './actions.ts';
+/** A track's curve, and changes to a track that keep to its limits (spec 24). */
+export {
+  TRACK_LIMITS,
+  TRACK_SHAPES,
+  addTrackPoint,
+  loopTrack,
+  moveTrackPoint,
+  newTrack,
+  placeAfter,
+  removeTrackPoint,
+  resizeTrack,
+  straightLength,
+  trackCurve,
+  trackDirection,
+  turnTrackPoint,
+  type OnTrack,
+  type TrackChange,
+  type TrackCurve,
+  type TrackLine,
+  type TrackPoint,
+  type TrackShape,
+  type TrackStop,
+} from './track.ts';
 /** The most placed lights a scene draws: the first ones in its set-up (WP26.5). */
 export { LAMPS_MOST } from './lamps.ts';
 export {

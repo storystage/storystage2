@@ -8,13 +8,12 @@
 import { idMinter, indexProgram } from '@storystage/ast';
 import type { Expression, NodeId, Program } from '@storystage/ast';
 import {
-  answer,
+  answerAt,
   cascadeFor,
   describer,
   detailsToAdd,
   isJoint,
   menuFor,
-  rangeAt,
   type MenuAction,
   type Ask,
   type CascadeOptions,
@@ -350,7 +349,7 @@ export function AskValue(props: AskProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = answer(ask, text, idMinter(program), rangeAt(program, place));
+    const result = answerAt(program, place, ask, text, idMinter(program));
     if (result.ok) props.onAnswer(result.value);
     else setProblem(result.reason);
   };
