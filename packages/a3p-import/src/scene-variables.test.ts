@@ -56,8 +56,9 @@ const is = (leftOperand: AliceNode, rightOperand: AliceNode) =>
   n('RelationalInfixExpression', { leftOperand, operator: 'EQUALS', rightOperand });
 const hello = statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Hello')]));
 
-function build(fields: AliceNode[], script: AliceNode[]) {
-  const alice = world([camera, cat, dog, ...fields], [], [method('myFirstMethod', script)]);
+function build(fields: AliceNode[], script: AliceNode[], own: AliceNode[] = []) {
+  const methods = [method('myFirstMethod', script), ...own];
+  const alice = world([camera, cat, dog, ...fields], [], methods);
   const setUp = importSetUp(alice, { findModel: () => backstageId('alice/Biped/alice') });
   const { program, gaps, sceneMethod } = buildProgram(alice, setUp);
   expect(validateProgram(program, { check: (p) => checkProgram(p) })).toEqual([]);
@@ -147,6 +148,28 @@ describe('a scene’s own variables', () => {
         kind: 'forEach',
         items: { kind: 'fieldRef', field: animals!.id },
         body: [{ kind: 'call' }],
+      },
+    ]);
+    expect(gaps).toEqual([]);
+  });
+
+  it('keep a function of the maker’s own called getScore as theirs', () => {
+    const answer = n('ReturnStatement', { expression: whole(7), isEnabled: true });
+    const getScore = method('getScore', [answer], { returns: INTEGER });
+    const { scene, body, gaps } = build(
+      [score],
+      [ifSo(is(invoke(me, getScore), hidden('Getter', score)), [hello])],
+      [getScore],
+    );
+    const theirs = scene.methods.find((m) => m.name === 'getScore')!;
+    expect(theirs.body).toMatchObject([{ kind: 'return', value: { value: 7 } }]);
+    expect(body).toMatchObject([
+      {
+        kind: 'if',
+        condition: {
+          left: { kind: 'functionCall', callee: { kind: 'user', method: theirs.id } },
+          right: { kind: 'fieldRef', field: scene.fields.at(-1)!.id },
+        },
       },
     ]);
     expect(gaps).toEqual([]);

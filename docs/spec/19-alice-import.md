@@ -126,9 +126,10 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 A game in Alice keeps its score, its lives or "has won" as a property of the scene, and so do the scenes that go through a list of objects. Each one is a scene variable here ([spec 22](22-games-and-rides.md), section 2), with the start value it had (30 December 2026).
 
 1. **What comes across:** numbers, words, true or false, objects, sounds, joints and colours, and lists of any of them. A list longer than 100 stays as long as it is.
-2. **Alice's hidden methods:** Alice makes `getScore()` and `setScore(3)` for each property, and `getScores(0)` for one that's a list. They become reading and setting the variable, or the list's item. So do those of a learner's class, as in `hero.setLives(2)`.
-3. **One whose start value can't come across** is left out and reported, and so is each block that uses it.
-4. **Why it matters:** before this, 18 of the 54 downloaded worlds lost a variable, and with it every test that read one. A test that can't be read takes its whole `if` or loop with it.
+2. **Alice's hidden methods:** Alice makes `getScore()` and `setScore(3)` for each property, and `getScores(0)` for one that's a list. They become reading and setting the variable, or the list's item. So do those of a learner's class, as in `hero.setLives(2)`. They're told by their type in the file (`Getter`, `Setter`, `ArrayItemGetter`, `ArrayItemSetter`), never by their name: a function the maker wrote is a `UserMethod`, so it stays theirs even when it's called `getScore`.
+3. **A list keeps its length.** Alice's lists are arrays, so nothing in a world can make one longer or shorter. An event can change an item while the scene plays, and it does the same here.
+4. **One whose start value can't come across** is left out and reported, and so is each block that uses it.
+5. **Why it matters:** before this, 18 of the 54 downloaded worlds lost a variable, and with it every test that read one. A test that can't be read takes its whole `if` or loop with it.
 
 ### 5.4 The last check
 
