@@ -67,6 +67,8 @@ export interface Shown {
   readonly fixed?: boolean;
   /** A line of help under the field. */
   readonly help?: string;
+  /** For a list: whether it says to choose while the value isn't one of its own. */
+  readonly choose?: boolean;
 }
 
 /** A first value for a setting a block needs, as `propose_plan` would write it. */
@@ -212,12 +214,16 @@ export function Setting({
       ),
     );
   } else if (type && isEnumName(type)) {
-    control = select(
-      enumValues(type).map(
+    control = select([
+      // Nothing chosen yet, or one there isn't: said, not shown as the first (S5's review).
+      ...(shown.choose && !enumValues(type).includes(value)
+        ? [[value, words.t('prompter.step.choose')] as const]
+        : []),
+      ...enumValues(type).map(
         (v) =>
           [v, [arrowOf(type, v), word(`value.${type}.${v}`)].filter(Boolean).join(' ')] as const,
       ),
-    );
+    ]);
   } else if (type === 'Boolean') {
     control = select([
       ['true', word('words.true')],

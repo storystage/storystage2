@@ -144,6 +144,9 @@ function rotate(q: Quat, v: { x: number; y: number; z: number }) {
   };
 }
 
+/** Which way a camera looks: along its +Z (spec 08 section 9.2). */
+export const aheadOf = (camera: Transform): Vec3 => rotate(camera.rotation, { x: 0, y: 0, z: 1 });
+
 /**
  * Which way an arrow key goes along the ground as a camera sees it, as (x, z): Up away from the
  * camera, Right to its right. Null for any other key.

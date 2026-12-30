@@ -156,7 +156,9 @@ export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
   const root = readJson(entries.get('manifest.json')!, limits.jsonDepth);
   if (!root.ok) return { ok: false, problem: root.problem };
   const metadata = isObject(root.value) ? root.value['metadata'] : null;
-  if (!isObject(metadata) || text(metadata['fileType']) !== 'a3w') return refuse('notAlice');
+  // Alice 3.7 wrote its exports without saying what kind of file they are.
+  if (!isObject(metadata) || text(metadata['fileType'] ?? 'a3w') !== 'a3w')
+    return refuse('notAlice');
 
   const models: A3wModel[] = [];
   for (const [name, content] of entries) {

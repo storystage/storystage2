@@ -10,6 +10,8 @@ import type { Expression, ListenerDecl } from '@storystage/ast';
 import type { PlanStep as KeptStep } from '@storystage/production';
 import {
   DETAILS,
+  buttonWordsFit,
+  buttonWordsShown,
   classOfType,
   enumValues,
   eventDefault,
@@ -55,6 +57,7 @@ import {
   cantCompare,
   classOn,
   compareProblem,
+  given,
   givenActorProblem,
   givenCant,
   givenTargetProblem,
@@ -199,8 +202,15 @@ const propertyWords = (name: string) => (name === 'turn_degrees' ? 'turn' : name
  * means everything; any other event's are its arguments, where an empty one means it never runs.
  */
 type Event = NonNullable<ReturnType<typeof findEvent>>;
+type EventArg = Event['args'][number];
+/** What an event is about: its objects, so not its number or a choice, such as which button. */
+export const objectArgs = (event: Event): EventArg[] =>
+  event.args.filter((a) => a.type !== 'Number' && !isEnumName(a.type));
+/** What an event has the step choose, such as which of the joystick's buttons, or undefined. */
+export const choiceArg = (event: Event): EventArg | undefined =>
+  event.args.find((a) => isEnumName(a.type));
 function eventObjects(event: Event) {
-  const args = event.args.filter((a) => a.type !== 'Number');
+  const args = objectArgs(event);
   return {
     lists: event.details.includes('setOfVisuals') ? 1 : args.length,
     needed: args.length,
@@ -223,7 +233,7 @@ export function eventNames(step: PlanStep, isObject: (name: string) => boolean):
  * for an event with one list), and any more in a setting named after the list, such as `onto`.
  */
 export function eventGroups(step: PlanStep, event: Event): string[][] {
-  const lists = event.args.filter((a) => a.type !== 'Number');
+  const lists = objectArgs(event);
   const own = [step.actor, targetOf(step)];
   return lists.map((list, i) => {
     const more = step.details.find((d) => d.name === list.name)?.value ?? '';
@@ -247,12 +257,12 @@ function whenProblem(
   step: PlanStep,
   stage: Stage,
   missing: (name: string) => string,
-  interactive: boolean,
+  world: PlanWorld,
 ): string | null {
   const event = LISTENER_EVENTS.includes(step.action) ? findEvent(step.action) : null;
   if (!event) return `There’s no ${step.action} event.`;
-  if (!interactive && isViewerEvent(event.name)) return LINEAR_FILM;
-  const detail = eventDetailProblem(step, event);
+  if (!world.interactive && isViewerEvent(event.name)) return LINEAR_FILM;
+  const detail = eventDetailProblem(step, event, stage, world);
   if (detail) return detail;
   const { lists, needed, single } = eventObjects(event);
   if (lists > 0) {
@@ -275,7 +285,7 @@ function whenProblem(
     if (needed === 1 && groups[0]!.length === 0)
       return `${quotedEvent(step.action)} needs ${single ? 'one thing' : 'at least one thing'}.`;
     // A list of models takes only what's drawn, so not the camera or a light (spec 23, section 2).
-    const lists = event.args.filter((a) => a.type !== 'Number');
+    const lists = objectArgs(event);
     const unseen = groups
       .filter((_, i) => lists[i]!.type === 'Model[]')
       .flat()
@@ -355,13 +365,21 @@ function keysProblem(
 /** Why a when step's detail isn't one its event takes, or null (section 6.10). */
 function eventDetailProblem(
   step: PlanStep,
-  event: NonNullable<ReturnType<typeof findEvent>>,
+  event: Event,
+  stage: Stage,
+  world: PlanWorld,
 ): string | null {
+  const choice = choiceArg(event);
+  if (choice && isEnumName(choice.type)) {
+    const values = enumValues(choice.type);
+    if (!values.includes(given(step, choice.name) ?? ''))
+      return `Say which ${choice.name} this is for: ${values.join(' or ')}.`;
+  }
   const settings = eventSettings(event);
   const lists = listSettings(event);
   const numbers = event.args.filter((a) => a.type === 'Number').map((a) => a.name);
   for (const { name, value } of step.details) {
-    if (numbers.includes(name) || lists.includes(name)) continue;
+    if (numbers.includes(name) || lists.includes(name) || name === choice?.name) continue;
     // `key` is `keys` by another name, as Claude has written it (spec 04, section 6.10).
     const keys = name === 'key' && keyed(event) ? 'keys' : name;
     if (!settings.includes(keys)) return `${quotedEvent(step.action)} has no ${name} setting.`;
@@ -375,8 +393,23 @@ function eventDetailProblem(
     const type = DETAILS[name]?.type;
     if (type && isEnumName(type) && !enumValues(type).includes(value))
       return `${quotedEvent(step.action)} can’t have ${value} as its ${name}.`;
+    if (type === 'Number' && !(Number(value) > 0 && Number.isFinite(Number(value))))
+      return `The ${name} has to be a number more than 0.`;
+    if (name === 'buttonWords') {
+      const problem = buttonWordsProblem(value, stage, world);
+      if (problem) return problem;
+    }
   }
   return null;
+}
+
+/** Why a button can't say these words, or null (spec 22, section 5.2): the editors' own words. */
+function buttonWordsProblem(words: string, stage: Stage, world: PlanWorld): string | null {
+  if (buttonWordsShown(words) === null)
+    return 'To show the button’s number, leave its words out (buttonWords).';
+  if (/\{[^{}]+\}/.test(words)) return word('check.writtenWords');
+  if (!buttonWordsFit(words)) return word('check.longButton');
+  return theirWords(words, stage, world) ? null : NOT_THEIRS;
 }
 
 /**
@@ -764,7 +797,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
         ? null
         : `A change step needs the value for ${propertyWords(step.action)}.`;
     case 'when':
-      return whenProblem(step, stage, missing, world.interactive);
+      return whenProblem(step, stage, missing, world);
     case 'stage':
       return world.scenes.has(step.action) ? null : `There’s no scene ${step.action}.`;
     case 'repeat':
@@ -1197,16 +1230,14 @@ export function listenerFits(
   if (lists > 0) {
     const named = eventNames(step, isObject);
     const built = [
-      ...event.args
-        .filter((a) => a.type !== 'Number')
-        .flatMap((a) => objectsIn(listener.args[a.name])),
+      ...objectArgs(event).flatMap((a) => objectsIn(listener.args[a.name])),
       ...objectsIn(listener.details.setOfVisuals),
     ];
     if (built.some((name) => !named.includes(name))) return false;
     if (named.length > 0 && built.length === 0) return false;
     if (needed === 2 && named.some((name) => !built.includes(name))) return false;
     if (event.from === 'drag' || oneWay(event)) {
-      const lists = event.args.filter((a) => a.type !== 'Number');
+      const lists = objectArgs(event);
       const groups = eventGroups(step, event);
       if (!lists.every((a, i) => same(objectsIn(listener.args[a.name]), groups[i]!))) return false;
     }
@@ -1215,6 +1246,11 @@ export function listenerFits(
     const given = listener.args[arg.name];
     const value = given && 'value' in given ? Number(given.value) : NaN;
     if (value !== stepNumber(step)) return false;
+  }
+  const choice = choiceArg(event);
+  if (choice) {
+    const built = listener.args[choice.name];
+    if (built?.kind !== 'enum' || built.value !== given(step, choice.name)) return false;
   }
   // The keys a step gives are the listener's, as one set, in any order. A listener without keys
   // runs for every key, so it isn't for space; keys a step doesn't give aren't asked for (6.10).
@@ -1228,8 +1264,9 @@ export function listenerFits(
   for (const d of step.details) {
     if (!eventSettings(event).includes(d.name) || d.name === 'keys') continue;
     const set = listener.details[d.name];
-    const value = set?.kind === 'enum' ? set.value : String(eventDefault(event.name, d.name) ?? '');
-    if (value !== d.value) return false;
+    const value = set && 'value' in set ? set.value : (eventDefault(event.name, d.name) ?? '');
+    const same = set?.kind === 'number' ? value === Number(d.value) : String(value) === d.value;
+    if (!same) return false;
   }
   return true;
 }
