@@ -505,6 +505,20 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           : null;
       };
       // With `objects` or `onto`, it's about exactly those: which was dropped, and on what (spec 23).
+      // With `button`, it's for that one of the joystick's two; with `says`, the button says that,
+      // and with "" it shows its number, as the learner gave no words (spec 22, section 5.2).
+      const pressed = (l: { args: Record<string, Expression> }) => {
+        const button = l.args['button'];
+        return (
+          check.button === undefined || (button?.kind === 'enum' && button.value === check.button)
+        );
+      };
+      const says = (l: { details: Record<string, Expression> }) => {
+        const words = l.details['buttonWords'];
+        return (
+          check.says === undefined || (words?.kind === 'text' ? words.value : '') === check.says
+        );
+      };
       const lists = ['objects', 'onto'].filter((name) => Array.isArray(check[name]));
       const about = (l: { args: Record<string, Expression> }) =>
         lists.every((name) => {
@@ -517,7 +531,7 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
         args: Record<string, Expression>;
         details: Record<string, Expression>;
       }) => {
-        if (!about(l)) return false;
+        if (!about(l) || !pressed(l) || !says(l)) return false;
         if (!wanted) return true;
         const keys = keysOf(l);
         return !!keys && keys.length === wanted.length && wanted.every((k) => keys.includes(k));

@@ -112,6 +112,27 @@ describe('BabylonStage', () => {
     });
   });
 
+  it('takes no notice of the viewer before a scene is loaded, or after it closes', async () => {
+    const stage = new BabylonStage(headlessEngine());
+    const heard: string[] = [];
+    stage.onEvent((e) => heard.push(e.kind));
+    const press = () => {
+      expect(stage.pointerDown(320, 180)).toBe(false);
+      stage.pointerMove(330, 180);
+      expect(stage.pointerUp(330, 180)).toBe(false);
+      stage.click(330, 180);
+      expect(stage.wheel(1)).toBe(false);
+    };
+    expect(press).not.toThrow();
+    expect(heard).toEqual([]);
+    await stage.load(SETUP);
+    press();
+    expect(heard).toEqual(['click']);
+    stage.dispose();
+    expect(press).not.toThrow();
+    expect(heard).toEqual(['click']);
+  });
+
   it('gives a frame the size of the picture', async () => {
     const stage = new BabylonStage(headlessEngine());
     await stage.load(SETUP);

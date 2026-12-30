@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { openSettings } from './openSettings.ts';
 
 // The built-in self-test (WP18.1) from Settings, in a real browser: the real stage (WebGL2 with
 // software rendering here), the runtime in its worker, and five seconds exported to MP4. Every
@@ -11,7 +12,7 @@ test('Settings › Self-test runs every step on the real stage and ends with SEL
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   const card = page.getByRole('region', { name: 'Self-test' });
   await card.getByRole('button', { name: 'Run the self-test' }).click();
   const result = card.getByRole('status');
@@ -53,7 +54,7 @@ test('the scene state step compares WebGL2 with WebGPU, frame for frame', async 
     });
     console.log(`WebGPU adapter: ${adapter}`);
     test.skip(!adapter, 'This browser has no WebGPU adapter, even in software.');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await openSettings(page, 'Checks & updates');
     const card = page.getByRole('region', { name: 'Self-test' });
     // Chromium's page process sometimes crashes with SwiftShader's WebGPU on CI's Linux runner
     // (about one run in eight), seconds into the self-test. That's the browser's software WebGPU,
@@ -131,7 +132,7 @@ test('the gamepad check finds one, in the window and in full screen (27.4)', asy
     navigator.getGamepads = () => ('there' in window ? [pad] : []) as unknown as Gamepad[];
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   const card = page.getByRole('region', { name: 'Gamepad check' });
   await expect(card.getByRole('status')).toHaveText(
     'No gamepad found yet. Press any button on it.',

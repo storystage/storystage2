@@ -1,11 +1,12 @@
 /**
- * Settings, first of all: this device's settings aren't all in force, and why (spec 05 section
- * 3.9; D's words). Pupils see it too, so it says that their films are fine. With no policy, in the
- * browser version, or with nothing wrong, it isn't there.
+ * Settings › Class set-up, first of all: this device's settings aren't all in force, and why (spec
+ * 05 section 3.9; D's words). Pupils see it too, so it says that their films are fine. With no
+ * policy, in the browser version, or with nothing wrong, it isn't there.
  */
 import type { PolicyInForce } from '@storystage/host';
 import { useId } from 'react';
 import { words } from '../strings.ts';
+import { TabMark } from './SettingsTabs.tsx';
 import { settingsFrom } from './settingsFrom.ts';
 
 const CASES = {
@@ -14,10 +15,22 @@ const CASES = {
   school: { title: 'inForce.school.title', help: 'inForce.school.help' },
 } as const;
 
+/**
+ * No card, as there's nothing to say. Any line that sends somebody here for the reason is one that
+ * doesn't name the school (`settingsFrom`), so the card always shows then.
+ */
+const allInForce = (policy: PolicyInForce) =>
+  policy.source === 'none' || (settingsFrom(policy) === 'school' && policy.diagnostic === null);
+
+/** On the tab that has the card, so it's found from any other. */
+export function SettingsInForceMark({ policy }: { policy: PolicyInForce }) {
+  return allInForce(policy) ? null : <TabMark icon="error" said={words.t('settings.tab.device')} />;
+}
+
 export function SettingsInForceCard({ policy }: { policy: PolicyInForce }) {
   const id = useId();
-  const { source, trusted, diagnostic, set } = policy;
-  if (source === 'none' || (trusted && diagnostic === null)) return null;
+  const { diagnostic, set } = policy;
+  if (allInForce(policy)) return null;
   const says = CASES[settingsFrom(policy)];
   return (
     <div className="st-page">

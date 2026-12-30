@@ -24,7 +24,9 @@ import { asks } from './decisions.ts';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove, type Stage } from './plan-stage.ts';
 import {
+  choiceArg,
   eventGroups,
+  objectArgs,
   stepNumber,
   targetOf,
   type NameValue,
@@ -281,14 +283,24 @@ function eventWords(step: PlanStep): string {
   const values: Record<string, string> = {};
   const number = event.args.find((a) => a.type === 'Number');
   if (number) values[number.name] = String(stepNumber(step) ?? '');
-  event.args
-    .filter((a) => a.type !== 'Number')
-    .forEach((a, i) => {
-      const names = eventGroups(step, event)[i]!;
-      if (names.length > 0)
-        values[a.name] = names.reduce((left, right) => fill(join, { left, right }));
-    });
-  return fill(phrase, values);
+  objectArgs(event).forEach((a, i) => {
+    const names = eventGroups(step, event)[i]!;
+    if (names.length > 0)
+      values[a.name] = names.reduce((left, right) => fill(join, { left, right }));
+  });
+  // What the viewer reads on a button, and how fast they steer, are for the learner to agree to.
+  const says = given(step, 'buttonWords');
+  const speed = given(step, 'speed');
+  const choice = choiceArg(event);
+  if (choice) {
+    const which = `value.${choice.type}.${given(step, choice.name) ?? ''}`;
+    // None yet, or one there isn't: the plan check says so, so its words only leave a gap.
+    const name = word(which) === which ? '…' : word(which);
+    values[choice.name] = says === undefined ? name : `${name}, which says ${quoted(says.trim())},`;
+  }
+  const at =
+    speed === undefined ? '' : `, at ${speed} ${Number(speed) === 1 ? 'metre' : 'metres'} a second`;
+  return fill(phrase, values) + at;
 }
 
 /** The step's words, from what it does, after the steps before it. */

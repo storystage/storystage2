@@ -16,6 +16,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
 import { ClassSetup } from './ClassSetup.tsx';
+import { PrompterUseCard } from './PrompterUse.tsx';
 
 const NO_FILES: ProductionFiles = { audio: new Map(), models: new Map() };
 
@@ -694,7 +695,7 @@ describe('the Prompter’s use today (07-ux 9.4)', () => {
         ],
       }),
     };
-    render(<ClassSetup host={hostWith(classes, memoryFilePicker(), usage)} />);
+    render(<PrompterUseCard host={hostWith(classes, memoryFilePicker(), usage)} />);
     const table = await screen.findByRole('table');
     expect(
       within(table)
