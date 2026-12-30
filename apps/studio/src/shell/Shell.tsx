@@ -11,8 +11,9 @@ import {
   type Mode,
   type ModeBadge,
 } from '@storystage/ui';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ToggleButton } from 'react-aria-components';
+import { REPORT_CARD, settingsCard } from '../settings/settingsTab.ts';
 import { words } from '../strings.ts';
 import { INSTEAD, StageGuard } from './StageGuard.tsx';
 
@@ -90,14 +91,6 @@ export function Shell({
   // Undo and Redo from a stage that can't be shown, while the film is as the last of them left it.
   const [tried, setTried] = useState<{ mode: Mode; film: unknown; undone: number } | null>(null);
   const undoneIn = (m: Mode) => (tried?.mode === m && tried.film === film ? tried.undone : null);
-  // Settings opened for Report a problem: that card, in view and with the focus.
-  const [reports, setReports] = useState(0);
-  useEffect(() => {
-    if (reports === 0) return;
-    const card = document.querySelector('.st-problem');
-    card?.scrollIntoView?.({ block: 'start' });
-    card?.querySelector('button')?.focus({ preventScroll: true });
-  }, [reports]);
   const modeName = messages.t(`mode.${mode}`);
   const toggle = (which: Overlay) => (on: boolean) => setOverlay(on ? which : null);
   const changeMode = (next: Mode) => {
@@ -171,8 +164,8 @@ export function Shell({
                     onFault={onFault}
                     onWell={onWell}
                     onReport={() => {
+                      settingsCard.ask(REPORT_CARD);
                       setOverlay('settings');
-                      setReports((n) => n + 1);
                     }}
                   >
                     {panels[m]}

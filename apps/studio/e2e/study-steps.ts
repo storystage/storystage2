@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { DEV_STUDIO } from './devStudio.ts';
+import { openSettings } from './openSettings.ts';
 
 // The steps the study's browser tests share (`study.e2e.ts` and the M7 gate), on the studio's
 // development server, where a test can switch study mode on (`src/prompter/devPrompter.ts`).
@@ -173,7 +174,7 @@ export async function answer(
 
 /** The teacher ticks a pupil as taking part, in Settings' class list (spec 14 section 6.2). */
 export async function tick(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   const box = page.getByRole('checkbox', { name: `Taking part in the study: ${name}` });
   await box.focus();
   await page.keyboard.press('Space');
@@ -190,7 +191,7 @@ export async function sessionCode(page: Page) {
 
 /** The Study card in Settings (6.8), from the name page. */
 export async function studyCard(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   return page.locator('section', {
     has: page.getByRole('heading', { name: 'Study', exact: true }),
   });

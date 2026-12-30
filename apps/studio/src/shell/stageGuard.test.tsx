@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { startProblemLog, stopProblemLog } from '@storystage/diagnostics';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SettingsTabs } from '../settings/SettingsTabs.tsx';
 import { Shell, type HistoryStep } from './Shell.tsx';
 import { logFault } from './StageGuard.tsx';
 
@@ -51,9 +52,21 @@ function Film() {
         screening: <Stage name="Screening room" />,
       }}
       settings={
-        <section className="st-problem">
-          <button>Make a report</button>
-        </section>
+        <SettingsTabs
+          start="about"
+          pages={[
+            {
+              id: 'checks',
+              cards: (
+                <section>
+                  <h2 id="st-problem-title">Report a problem</h2>
+                  <button>Make a report</button>
+                </section>
+              ),
+            },
+            { id: 'about', cards: <p>About</p> },
+          ]}
+        />
       }
     />
   );
@@ -72,11 +85,11 @@ const message = () => screen.getByRole('alert').textContent;
 const FIRST = (stage: string, other: string) =>
   `Something went wrong, so the ${stage} can’t be shown. Your film is still open. Try again, or carry on in the ${other}.`;
 const STILL =
-  'The Production stage still can’t be shown. If this started just after you changed something, Undo may put it right. If not, you or your teacher can tell us about it with Report a problem in Settings.';
+  'The Production stage still can’t be shown. If this started just after you changed something, Undo may put it right. If not, you or your teacher can tell us about it with Report a problem, in Settings under Checks & updates.';
 const UNDONE =
-  'That didn’t help: the Production stage still can’t be shown. Use Redo to get your change back. You or your teacher can tell us about it with Report a problem in Settings.';
+  'That didn’t help: the Production stage still can’t be shown. Use Redo to get your change back. You or your teacher can tell us about it with Report a problem, in Settings under Checks & updates.';
 const REDONE =
-  'The Production stage still can’t be shown. You or your teacher can tell us about it with Report a problem in Settings.';
+  'The Production stage still can’t be shown. You or your teacher can tell us about it with Report a problem, in Settings under Checks & updates.';
 
 it('says so in the stage’s place, and the other stages and Settings go on', async () => {
   const { user, tab, press } = await open();
@@ -98,6 +111,7 @@ it('says what to do if it still can’t, and opens Report a problem', async () =
   await press('Try again');
   expect(message()).toBe(STILL);
   await press('Report a problem');
+  expect(screen.getByRole('tab', { name: 'Checks & updates', selected: true })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Make a report' }));
 });
 
