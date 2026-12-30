@@ -96,7 +96,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 8. **It isn't a scene variable to the rest of the code** (S7): `isSceneVariable` stays false for a list, and lists have functions of their own, such as `isSceneList`. So nothing that expects one value is handed a list, the Prompter's plans included.
 9. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
 
-**Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. An item that isn't there still stops the film in a list of objects, as there's nothing to give instead.
+**Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. **Reading an item that isn't there still stops the film** in a list of objects, or of anything else that rule 1 doesn't name, and in an empty list, as there's nothing to give instead. Setting one changes nothing, as in any list (S2).
 
 **Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many items?** and **Each item starts as**, so nine empty squares take two answers. Below, folded away until it's opened, is a row for each item, "Item 1" and so on, each of which can be changed. "Change what it starts as" opens the same dialog. The menu of scene variables says "squares: a list of 9 whole numbers". Under **How many items?** it always says "The list keeps this many items while the scene plays.", as children who know Scratch will look for a way to add one.
 
@@ -128,26 +128,34 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 | Changing one that isn't there | "There’s no item 10 in squares, so nothing changed. Its items go from 1 to 9." |
 | The same, in a list of one | It ends with "Its only item is item 1." |
 | A list with no name, such as one written in the block | "in this list", in place of "in squares" (S5) |
-| If the film has to stop | "There’s no item 10 in squares. Its items go from 1 to 9." |
 | An Alice world's list of objects, where the film stops | "There’s no item 10 in squares, so the film stopped. Its items go from 1 to 9." |
-| An Alice world's empty list | "squares is empty, so it has no item 10." Then what happened: "This block gave 0.", "Nothing changed." or "The film stopped." |
+| An Alice world's empty list | "squares is empty, so it has no item 10." Then what happened: "Nothing changed." or "The film stopped." |
 
-**In the program (spec 01): one new kind of value, `listItem`,** with `list` and `place`. It counts from 1. Today's `arrayItem` counts from 0, and it stays for films that have it, and still counts from 0. Rules 4 to 6 cover both kinds. It's in no menu, and its words become "item 0 of squares, counting from 0" (D). The Alice import writes `listItem` from now on, adding 1 to the place. Alice shares lists, so if a world changes an item of a list that it has also copied or handed on, the import's report says that it will play differently (S4).
+**In the program (spec 01): one new kind of value, `listItem`,** with `list` and `place`. It counts from 1. Today's `arrayItem` stays for films that have it, and still counts from 0. Rules 4 to 6 cover both kinds. It's in no menu, and its words become "item 0 of squares, counting from 0" (D). The Alice import writes `listItem` from now on, adding 1 to the place. Alice shares lists, so if a world changes an item of a list that it has also copied or handed on, the import's report says that it will play differently (S4).
 
 - **Why not only show the number one higher?** That works for a written number, but not for "item turn of squares", where the variable itself would have to be one lower.
 - **Why not a setting on `arrayItem`?** An older StoryStage skips a setting it doesn't know, so it would play the wrong item. It can't play a kind it doesn't know at all, which is the same as for the other new kinds in this release.
 - **The format doesn't rise.** This only adds to film format 1.21.0, which collects all that the release adds, and to program 1.1.0. Neither is out yet (S4). StoryStage 0.1.4 opens a film with a `listItem` to look at (S4 tried it).
 - **In the text view,** Python and Java count from 0, so the text says `squares[turn - 1]`, and `squares[0]` for item 1. A learner who moves on to either language meets the difference there.
 
-**In the runtime (S2):** `listItem`, read and set; a copy wherever a list is kept or handed on; equal lists; and a message to the page for an item that isn't there, once for each block in a run, which doesn't stop anything. It has the block's id, the place asked for, the list's length, its name if it has one, and what the block did. **Only Rehearse and the automatic check show it,** never the Screening room, the Player or an export (S5). **If that message costs too much for this release,** the film stops as it does today, with D's words for that, in place of "This block got something it can't use."
+**In the runtime (S2, who has agreed it):**
+
+- **A list is never altered.** Setting an item makes a new list with that item changed, and puts it in the variable. That gives rule 4 everywhere, what a function gives back and "each together" included, and nothing else is copied. S2 tried it on `arrayItem`: the interpreter's tests pass, and 100,000 changes to a list of 64 took about 0.1 seconds, much as now.
+- **Two blocks at once** can each set an item of one list, and neither is lost.
+- **Only an item of a variable or a field can be set.** The program's check refuses a `listItem` set in what a function gives, as that would change nothing.
+- **Equal lists** have the same length and the same items in order.
+- **A message to the page for an item that isn't there,** the first time for each block in a run, which stops nothing. It has the block's id, the place asked for, the list's length and what the block did. The page finds the list's name in the program. **Only Rehearse and the automatic check show it,** never the Screening room, the Player or an export (S5). It raises the runtime's protocol by one.
+- **The check leaves these notes out once a question has had its empty answer.** Nobody answers a question in the check, so "item (the answer) of squares" would ask for item 0 in a film that has nothing wrong. Rehearse still shows them, as a real person answers there.
+- **A loop that looks for something can run past the end:** "while item n of squares is 0, add 1 to n" never ends once every item is 0. The film stops with "This loop never ends", and Rehearse shows the note as well, as that's the real reason.
+- **A place that isn't a number at all** still stops the film.
 
 **In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
 
-**The Prompter (S7)** reads a list in the film's text, as it does already, and plans none. A plan that needs one is refused in plain words: a plan can't use a list yet, and the learner can do that part with blocks. The film's text counts from 0, so if the blocks count from 1, its instructions say so.
+**The Prompter (S7)** reads a list in the film's text, as it does already, and plans none. A plan that needs one is refused in plain words: a plan can't use a list yet, and the learner can do that part with blocks. Its instructions gain three sentences: how the text counts items, how the learner does, and that a plan can't use a list yet. S7 has written them for counting from 1, in the games part. `listItem` moves neither of the Prompter's pins by itself.
 
-**If the owner chooses 0:** there's no `listItem`. The menus offer today's `arrayItem`, "item 0 of squares" is the first item, and the names of a list's spaces in both editors start at "item 0". The numbers show beside the items where a list is made, with one line of help (D). The text view and the blocks then show the same number. All the rest stays as it is here.
+**If the owner chooses 0:** there's no `listItem`. The menus offer today's `arrayItem`, "item 0 of squares" is the first item, and the names of a list's spaces in both editors start at "item 0". The numbers show beside the items where a list is made, with one line of help (D). The text view and the blocks then show the same number, and S7 changes the Prompter's sentences. All the rest stays as it is here.
 
-**Tests:** every rule above; a film with an old `arrayItem` opens, plays and saves the same; noughts and crosses built by keyboard alone in Blocks and in Tiles, making the same program; a scene played twice starts with the same list; two exports of it are the same.
+**Tests:** every rule above; a film with an old `arrayItem` opens and saves the same, and plays the same but for rules 4 to 6; noughts and crosses built by keyboard alone in Blocks and in Tiles, making the same program; a scene played twice starts with the same list; two exports of it are the same.
 
 ## 3. Progress saved on the device (27.2, S8)
 
