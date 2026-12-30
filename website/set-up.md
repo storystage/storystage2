@@ -52,7 +52,7 @@ The key never passes through StoryStage's own screens. It is kept in the device'
 
 ### What the Prompter sees
 
-When a learner asks the Prompter something, StoryStage sends Anthropic the request and what the Prompter needs to answer it, all as text: the storyboard, the script and the code. **It never sends pictures, recordings of anyone's voice or the class list.** Talk to type turns speech into words on the device, and the sound is thrown away. Anthropic doesn't use what it receives to train its models. More in [Privacy](privacy.md).
+When a learner asks the Prompter something, StoryStage sends Anthropic the request and what the Prompter needs to answer it, all as text: the storyboard, the script, the code and what's in the scenes. **It never sends pictures, recordings of anyone's voice or the class list.** Talk to type turns speech into words on the device, and the sound is thrown away. Anthropic doesn't use what it receives to train its models. More in [Privacy](privacy.md).
 
 ## A school or club
 
