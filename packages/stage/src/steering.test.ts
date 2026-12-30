@@ -17,7 +17,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Body } from './humanoid/body.ts';
 import { loadHumanLibrary, type HumanLibrary } from './humanoid/library.ts';
 import { add, axisTurns, length, mul, rotate, scale, sub, v } from './math.ts';
-import { gone, steered } from './steering.ts';
+import { gone, pushAfter, steered } from './steering.ts';
 import { cmd } from './testing/conformance.ts';
 import { Timeline, type Shape } from './timeline.ts';
 
@@ -127,16 +127,12 @@ describe('one push', () => {
   });
 
   it('counts forwards and backwards apart, and how long it has moved', () => {
-    const pushes = [
-      { start: 0, end: 2, speed: 1 },
-      { start: 2, end: 3, speed: 0 },
-      { start: 3, end: Infinity, speed: -2 },
-    ];
-    const went = gone(pushes, 5);
+    const first = pushAfter(null, 0, 1);
+    const went = gone(pushAfter(pushAfter(first, 2, 0), 3, -2), 5);
     expect([went.ahead, went.back]).toEqual([2, 4]);
     expect(went.lately((speed) => speed)).toBeCloseTo(-2, 9);
     // Half of the last moment, just after it set off.
-    expect(gone(pushes, 0.1).lately((speed) => speed)).toBeCloseTo(0.5, 9);
+    expect(gone(first, 0.1).lately((speed) => speed)).toBeCloseTo(0.5, 9);
     // The fifth of a second its steps take to go counts too.
     expect(went.moving).toBeCloseTo(2.2 + 2, 9);
   });
@@ -188,6 +184,60 @@ describe('steering', () => {
     const third = poseAt(whole, 3.3);
     poseAt(whole, 6);
     expect(poseAt(whole, 3.3)).toEqual(third);
+  });
+
+  it('gives the same film when other blocks, late ones too, come between the pushes', () => {
+    const more = [{ id: cart, model: { standIn: 'cart' }, class: 'Prop', transform: IDENTITY }];
+    const make = () => scene({ cls: 'Biped', shape: person, more: more as never });
+    const pushes = Array.from({ length: 40 }, (_, i) =>
+      push(i / 10, { forwards: 1, across: (i % 5) / 5 }, i % 2 ? cart : who),
+    );
+    const others = [
+      cmd(0.55, 1, { object: who, kind: 'rotate', axis: UP, turns: 0.3, space: 'self' }),
+      cmd(1.05, 0, { object: who, kind: 'moveTo', target: v(3, 0, 1) }),
+      cmd(1.65, 0.5, { object: who, kind: 'pickUp', target: cart } as never),
+      cmd(2.65, 0.5, { object: who, kind: 'putDown', target: cart } as never),
+    ];
+    const live = make();
+    for (const p of pushes) {
+      live.seek(p.start);
+      live.schedule([p]);
+      // Each of the others comes after what follows it has been shown.
+      const late = others.filter((c) => c.start < p.start && c.start > p.start - 100_000);
+      live.schedule(late);
+    }
+    const whole = make();
+    whole.schedule([...others, ...pushes]);
+    for (let at = 5; at >= 0; at -= 0.07)
+      for (const id of [who, cart]) {
+        const [a, b] = [poseAt(live, at, id), poseAt(whole, at, id)];
+        near(a.position, b.position, 1e-9);
+        near(rotate(a.rotation, v(0, 0, 1)), rotate(b.rotation, v(0, 0, 1)), 1e-9);
+      }
+  });
+
+  it('leaves something where the hand that picked it up has it', () => {
+    const more = [{ id: cart, model: { standIn: 'cart' }, class: 'Prop', transform: IDENTITY }];
+    const held = (pushes: readonly StageCommand[]) => {
+      const t = scene({ cls: 'Biped', shape: person, more: more as never });
+      t.schedule([...pushes, cmd(1, 1, { object: who, kind: 'pickUp', target: cart } as never)]);
+      t.seek(micros(3));
+      return t.ownPose(cart).position;
+    };
+    // The first is over by then, and the second says to stop.
+    near(held([push(0, { forwards: 1 }, cart), push(1.2, {}, cart)]), held([]), 1e-9);
+  });
+
+  it('works out five minutes of pushes at once, exactly', () => {
+    // Without each push keeping what came before it, this takes longer than a test may.
+    const t = scene({ cls: 'Biped', shape: person });
+    t.schedule(
+      Array.from({ length: 3000 }, (_, i) => push(i / 10, { forwards: 1, across: -1, speed: 2 })),
+    );
+    // Four seconds of it is a whole circle.
+    near(poseAt(t, 300).position, v(0, 0, 0));
+    near(rotate(t.transform(who).rotation, v(0, 0, 1)), v(0, 0, 1));
+    expect(poseAt(t, 298).position.x).toBeCloseTo(8 / Math.PI, 6);
   });
 
   it('keeps a camera that looks down at its height, and never leans it', () => {

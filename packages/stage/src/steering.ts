@@ -23,11 +23,41 @@ export function steered(
   return { by: v(chord * Math.sin(way), 0, chord * Math.cos(way)), turns };
 }
 
-/** One push: from when to when, in seconds, and how fast it goes, backwards below 0. */
+/**
+ * One push, with what the ones before it came to, so a frame needs only the last of them however
+ * long somebody has played. Each push ends as the next begins. Times are in seconds.
+ */
 export interface Push {
   readonly start: number;
-  readonly end: number;
+  /** How fast it goes, backwards below 0. */
   readonly speed: number;
+  readonly previous: Push | null;
+  /** How far it had gone forwards and backwards, and how long it had been moving, as this began. */
+  readonly ahead: number;
+  readonly back: number;
+  readonly moving: number;
+  /** Until when its steps from before go on. */
+  readonly settles: number;
+}
+
+/** The push at `start`, which ends the one before. */
+export function pushAfter(previous: Push | null, start: number, speed: number): Push {
+  if (!previous)
+    return { start, speed, previous, ahead: 0, back: 0, moving: 0, settles: -Infinity };
+  const { ahead, back, moving } = totals(previous, start);
+  const settles = previous.speed === 0 ? previous.settles : start + EASE;
+  return { start, speed, previous, ahead, back, moving, settles };
+}
+
+/** What a push and all before it come to by `t`, while it holds. */
+function totals(push: Push, t: number): Pick<Gone, 'ahead' | 'back' | 'moving'> {
+  const { start, speed } = push;
+  const until = speed === 0 ? Math.min(t, push.settles) : t;
+  return {
+    ahead: push.ahead + Math.max(0, speed) * (t - start),
+    back: push.back + Math.max(0, -speed) * (t - start),
+    moving: push.moving + Math.max(0, until - start),
+  };
 }
 
 /** What steps need of the pushes so far. */
@@ -44,31 +74,16 @@ export interface Gone {
   readonly moving: number;
 }
 
-/** How far the pushes, in order, have taken something by `t`. */
-export function gone(pushes: readonly Push[], t: number): Gone {
-  const far = (until: number, way: 1 | -1) =>
-    pushes.reduce(
-      (sum, p) => sum + Math.max(0, p.speed * way) * Math.max(0, Math.min(until, p.end) - p.start),
-      0,
-    );
-  const ahead = far(t, 1);
-  const back = far(t, -1);
-  let moving = 0;
-  let counted = 0;
-  for (const p of pushes) {
-    if (p.speed === 0) continue;
-    const end = Math.min(t, p.end + EASE);
-    moving += Math.max(0, end - Math.max(counted, p.start));
-    counted = Math.max(counted, end);
-  }
+/** How far a push and the ones before it have taken something by `t`, while it holds. */
+export function gone(push: Push, t: number): Gone {
   return {
-    ahead,
-    back,
-    moving,
-    lately: (of) =>
-      pushes.reduce((sum, p) => {
-        const during = Math.min(t, p.end) - Math.max(t - EASE, p.start);
-        return during > 0 && p.speed !== 0 ? sum + of(p.speed) * during : sum;
-      }, 0) / EASE,
+    ...totals(push, t),
+    lately: (of) => {
+      let sum = 0;
+      let end = t;
+      for (let p: Push | null = push; p && end > t - EASE; end = p.start, p = p.previous)
+        if (p.speed !== 0) sum += of(p.speed) * (end - Math.max(t - EASE, p.start));
+      return sum / EASE;
+    },
   };
 }
