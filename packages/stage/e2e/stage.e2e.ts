@@ -1102,6 +1102,16 @@ test('the back of a two-sided surface is lit as its front would be there', async
   expect(problems).toEqual([]);
 });
 
+test('3D text reads the right way round from its front and its back', async ({ page }) => {
+  const problems = await open(page);
+  const right = { before: 0, drawn: true, left: true, low: true };
+  for (const renderer of ['webgl2', 'auto'])
+    expect
+      .soft({ renderer, seen: await call(page, 'wordsBothWays', renderer) })
+      .toEqual({ renderer, seen: { front: right, back: right } });
+  expect(problems).toEqual([]);
+});
+
 test('a stage closed while it loads, or asked to load once closed, says nothing', async ({
   page,
 }) => {

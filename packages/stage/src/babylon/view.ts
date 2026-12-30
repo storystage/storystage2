@@ -855,6 +855,11 @@ export class ObjectView {
     return this.surfaces.some(({ mode, material }) => solidOrCutOut(mode, material));
   }
 
+  /** What's seen of it: what "in view" goes by. */
+  get seen(): readonly AbstractMesh[] {
+    return this.meshes.filter((m) => m.isEnabled() && m.visibility > 0);
+  }
+
   /** Whether loading draws it unseen first (`warm`). */
   get needsWarming(): boolean {
     return this.hasFaces || this.fadesCutOut || this.fadesWithDepth;

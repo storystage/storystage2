@@ -2954,6 +2954,7 @@ function startingState(
       ...blank({ ...(vehicle === null ? t : relativeTo(places.get(vehicle)!, t)), scale: t.scale }),
       opacity: o?.opacity ?? 1,
       paint: o?.paint ?? null,
+      text: o?.class === 'Text' ? (o.text ?? null) : null,
       vehicle,
       lamp: light
         ? { colour: light.colour, brightness: light.brightness, reach: light.reach }

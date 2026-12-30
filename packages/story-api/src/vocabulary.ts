@@ -174,6 +174,11 @@ export interface SceneObjectSetup {
    * section 5). A stand-in with this is a light too. It means nothing on anything else.
    */
   readonly light?: LightChange;
+  /**
+   * What 3D text says as the scene starts, until a "set value" changes it: `''` shows nothing. Left
+   * out, it's a labelled stand-in until then. It means nothing on anything else.
+   */
+  readonly text?: string;
 }
 
 /** A place a track goes through, in the scene's space. */

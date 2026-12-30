@@ -147,6 +147,7 @@ import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
+import { buildWords, wordsReady } from './words.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
@@ -430,6 +431,7 @@ export class BabylonStage implements EditableStage {
       camera.maxZ = FAR;
       const placed = await Promise.all(setup.objects.map((o) => place(o, library, scene, missing)));
       const objects = new Map(setup.objects.map((o, i) => [o.id, placed[i]!]));
+      if (setup.objects.some((o) => o.class === 'Text')) await settledWithin([wordsReady()], 2000);
       const rails = hasRails(setup.tracks) ? new DrawnRails(scene, setup.tracks!) : null;
       timeline.load(setup, (o) => objects.get(o.id)!.shape);
       const humanoids = await humanoidsFor(setup);
@@ -995,7 +997,7 @@ export class BabylonStage implements EditableStage {
     );
     for (const id of objects) {
       const view = this.views.get(id);
-      const drawn = (view?.meshes ?? []).filter((m) => m.isEnabled() && m.visibility > 0);
+      const drawn = view?.seen ?? [];
       if (!view || drawn.length === 0) continue;
       for (const m of drawn) m.computeWorldMatrix(true);
       const off = view.hipsOff();
@@ -2427,8 +2429,9 @@ function place(
   const standIn = (label: string, size?: Vec3): PlacedModel => {
     if (isLight(object)) return placeLight(object.id, PLAIN_LIGHT, scene);
     const skeleton = skeletonOf(object.class);
+    const build = object.class === 'Text' ? buildWords : buildStandIn;
     return {
-      view: buildStandIn(object.id, label, scene, standInBox(size)),
+      view: build(object.id, label, scene, standInBox(size)),
       shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size),
     };
   };
