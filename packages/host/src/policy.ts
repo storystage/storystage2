@@ -47,6 +47,11 @@ export interface PolicyInForce {
   /** Dictation into any text field, with or without the Prompter (decision 0060). */
   readonly speech: { readonly dictation: boolean };
   readonly backstage: { readonly import: BackstageImport; readonly search: boolean };
+  /**
+   * Whether anybody can add or change a picture on a billboard. With `false`, an Alice world comes
+   * in without its pictures; those already in a film stay, and can be removed (spec 05 section 3.3).
+   */
+  readonly pictures: { readonly add: boolean };
   readonly progress: {
     /** Whether the place somebody has got to in a film is saved (spec 05 section 6.8). */
     readonly save: boolean;
@@ -76,6 +81,8 @@ export const BROWSER_POLICY: PolicyInForce = {
   study: { enabled: false },
   speech: { dictation: false },
   backstage: { import: 'teacher', search: false },
+  // The same as `PICTURES_TO_BEGIN_WITH` in the Rust side, which a test checks.
+  pictures: { add: true },
   progress: { save: true, clear: false },
   update: { channel: 'off', pin: null, automatic: null },
 };
@@ -88,6 +95,7 @@ export function unreadablePolicy(reason: string): PolicyInForce {
     trusted: false,
     diagnostic: reason,
     backstage: { import: 'off', search: false },
+    pictures: { add: false },
     progress: { save: false, clear: false },
   };
 }
@@ -111,6 +119,7 @@ export function isPolicyInForce(value: unknown): value is PolicyInForce {
     study,
     speech,
     backstage,
+    pictures,
     progress,
     update,
   } = value;
@@ -137,6 +146,8 @@ export function isPolicyInForce(value: unknown): value is PolicyInForce {
     isObject(backstage) &&
     isOneOf(BACKSTAGE_IMPORTS, backstage.import) &&
     typeof backstage.search === 'boolean' &&
+    isObject(pictures) &&
+    typeof pictures.add === 'boolean' &&
     isObject(progress) &&
     typeof progress.save === 'boolean' &&
     typeof progress.clear === 'boolean' &&
