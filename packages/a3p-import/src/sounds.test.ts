@@ -103,6 +103,14 @@ describe('the sounds in an Alice project', () => {
     }
   });
 
+  it('come in when two have one name, as Alice puts the second in resources2', async () => {
+    const other = { ...bark, uuid: 'b2', path: 'resources2/dog bark.wav', bytes: silentWav(2) };
+    const r = opened([play(soundOf(BARK)), play(soundOf('b2'))], [bark, other]);
+    const { files, report } = await addAliceSounds(r, async () => 1);
+    expect(files.get('sounds/sn2.wav')).toEqual(silentWav(2));
+    expect(report.gaps).toEqual([]);
+  });
+
   it('that nothing plays stay out of the film', () => {
     expect(opened([]).sounds).toEqual([]);
   });
