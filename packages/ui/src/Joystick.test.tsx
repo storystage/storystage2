@@ -39,6 +39,15 @@ describe('the joystick', () => {
     expect(pushes).toHaveLength(4);
   });
 
+  it('stays pushed as it was when the page moves under the finger', () => {
+    const { pad, pushes } = joystick();
+    fireEvent.pointerDown(pad, at(120, 100));
+    // Something has come up on the page, and the pad is 60 px higher.
+    vi.spyOn(pad, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, -20, 120, 120));
+    fireEvent.pointerMove(pad, at(121, 100));
+    expect(pushes.at(-1)![1]).toBe(0);
+  });
+
   it('belongs to the first finger on it', () => {
     const { pad, pushes } = joystick();
     fireEvent.pointerDown(pad, at(140, 100, 1));

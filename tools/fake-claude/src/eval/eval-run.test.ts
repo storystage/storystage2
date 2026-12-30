@@ -14,6 +14,7 @@ import {
   type PrompterEvent,
 } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
+import { findEntry, isBuilt } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { CHECK_TYPES, parseRows, type EvalProduction, type EvalRow } from '../eval.ts';
 import { scoreRow } from './checks.ts';
@@ -516,6 +517,8 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
       return id === undefined ? {} : { parent_block: id };
     };
     const detail = (s: PlanStep, name: string) => s.details.find((d) => d.name === name)?.value;
+    const optional = (s: PlanStep, name: string) =>
+      s.kind === 'do' && !!findEntry('Flyer', s.action)?.details.includes(name);
     const call = (i: number): TestBlock => {
       const s = steps[i]!;
       const by = { narration: 'It changes.', plan_step: i + 1 };
@@ -528,6 +531,8 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
             name: s.action,
             type: detail(s, 'type'),
             value: detail(s, 'value'),
+            for: detail(s, 'for') ?? 'scene',
+            ...(detail(s, 'shown') === undefined ? {} : { shown: detail(s, 'shown') }),
             ...by,
           });
         case 'when':
@@ -557,7 +562,8 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
             ...at,
             target: s.kind === 'set' ? `{${s.action}}` : s.actor,
             procedure: s.kind === 'set' ? 'set' : s.action,
-            arguments: [...target, ...s.details],
+            arguments: [...target, ...s.details.filter((x) => !optional(s, x.name))],
+            details: s.details.filter((x) => optional(s, x.name)),
             ...by,
           });
       }
@@ -611,7 +617,60 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
   const facing = (is: string, holds = 1) =>
     step({ kind: 'if', action: 'isFacing', target: 'tree', holds, details: d({ is }) });
 
+  const coins = (details: Record<string, string>) => [
+    step({
+      kind: 'variable',
+      actor: 'this',
+      action: 'coins',
+      details: d({ type: 'WholeNumber', value: '0', ...details }),
+    }),
+    step({ kind: 'when', actor: 'tree', action: 'clickOnObject', details: [] }),
+    set('coins', { by: '1' }),
+  ];
+  const cave = (choice1: string, choice2: string) => [
+    step({
+      kind: 'variable',
+      actor: 'this',
+      action: 'way',
+      details: d({ type: 'Text', value: '' }),
+    }),
+    set('way', { ask: 'Which way?', choice1, choice2 }),
+    step({
+      kind: 'if',
+      actor: '{way}',
+      action: '',
+      holds: 1,
+      details: d({ is: 'equal', value: 'the cave' }),
+    }),
+    say('Brr!'),
+    step({ kind: 'otherwise', actor: '', action: '', holds: 1, details: [] }),
+    say('Lovely trees!'),
+  ];
+  const along = step({
+    action: 'goAlong',
+    details: d({ track: 'loop1', laps: '2', speed: '3' }),
+  });
+
   it.each<[string, PlanStep[]]>([
+    ['games-01', coins({ for: 'film', shown: '' })],
+    ['games-02', cave('the forest', 'the cave')],
+    [
+      'games-03',
+      [
+        step({
+          kind: 'if',
+          actor: 'this',
+          action: 'getBooleanFromUser',
+          holds: 1,
+          details: d({ message: 'Shall we go?', is: 'true' }),
+        }),
+        step({ details: d({ direction: 'forward', amount: '2' }) }),
+      ],
+    ],
+    // Once the stage has it (spec 24).
+    ...(isBuilt(findEntry('Flyer', 'goAlong')!)
+      ? [['games-06', [along]] as [string, PlanStep[]]]
+      : []),
     ['decide-01', [clicked, facing('true'), say('Hooray')]],
     ['decide-02', [clicked, facing('false'), step({ action: 'turnToFace', target: 'tree' })]],
     [
@@ -640,6 +699,24 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
     expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
     expect(scoreRow(done).filter((s) => !s.pass)).toEqual([]);
     expect(checkProgram(done.after.program)).toEqual([]);
+  });
+
+  it('sees a score that starts again in each scene, or that nobody sees (games-01)', async () => {
+    for (const details of [{ for: 'scene', shown: '' }, { for: 'film' }] as Record<
+      string,
+      string
+    >[]) {
+      const row = rowById('games-01');
+      const scores = scoreRow(await runRow(row, starts[row.start]!, buildSteps(coins(details))));
+      expect(scores.filter((s) => !s.pass).map((s) => s.check)).toEqual(['film_variable']);
+    }
+  });
+
+  it('sees choices that aren’t the ones asked for (games-02)', async () => {
+    const row = rowById('games-02');
+    const steps = buildSteps(cave('the cave', 'the forest'));
+    const scores = scoreRow(await runRow(row, starts[row.start]!, steps));
+    expect(scores.filter((s) => !s.pass).map((s) => s.check)).toEqual(['asks_viewer']);
   });
 
   it('sees a drop that’s the wrong way round (event-09)', async () => {
@@ -1412,7 +1489,7 @@ describe('a live run (docs/eval/README.md, "A live run")', () => {
   it('pilots one row from each category', () => {
     const pilot = pilotRows(rows);
     expect(new Set(pilot.map((r) => r.category)).size).toBe(pilot.length);
-    expect(pilot).toHaveLength(17);
+    expect(pilot).toHaveLength(18);
   });
 
   it('stops at a refused key: no row can run with it', () => {

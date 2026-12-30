@@ -10,7 +10,7 @@
 import type { Catalogue, CatalogueItem } from '@storystage/backstage';
 import { backstageBlock, NOTHING_SENT, type BackstageSent } from './backstage-data.ts';
 import { learnerTurn, safeJson } from './data.ts';
-import { modesAt, toolAllowed, type PrompterLevel } from './levels.ts';
+import { buildsIn, modesAt, toolAllowed, type PrompterLevel } from './levels.ts';
 import { buildRequest } from './request.ts';
 import { ReplyAssembler, echoContent } from './stream.ts';
 import { modeMessage } from './system-prompt.ts';
@@ -57,10 +57,23 @@ export type SessionEvent =
   /** A change landed: its narration, for the caption and the narration queue (spec 06, 3.1). */
   | { readonly type: 'narration'; readonly text: string; readonly step?: number }
   /**
-   * An `explain` call: text for the panel, and to read aloud. `replacesText` when the same message
-   * also wrote text: the answer is the explain, so the panel shows it in that text's place.
+   * An `explain` call: text for the panel, and to read aloud. `replacesText` is what the same
+   * message also wrote as text: the answer is the explain, so the panel shows it in that text's
+   * place.
    */
-  | { readonly type: 'explain'; readonly text: string; readonly replacesText?: true }
+  | { readonly type: 'explain'; readonly text: string; readonly replacesText?: string }
+  /**
+   * The mode stopped a plan or a change: once in a request, and again only to take back more
+   * text. `replacesText` is what the same message also wrote, which can tell of a plan that
+   * isn't there ("Press Build these steps").
+   * `canBuild` is whether the learner's level offers the modes that make plans.
+   */
+  | {
+      readonly type: 'notHere';
+      readonly mode: PrompterMode;
+      readonly canBuild: boolean;
+      readonly replacesText?: string;
+    }
   /** The conversation started again, past the limit. */
   | { readonly type: 'fresh' };
 
@@ -247,6 +260,7 @@ export class PrompterSession {
     const { transport, system, tools, newId } = this.#setup;
     let toolCalls = 0;
     let changes = 0;
+    let saidNotHere = false;
     let kept = false;
     const failures = new Map<string, number>();
     const done = (status: AskStatus, extra: Partial<AskOutcome> = {}) => ({
@@ -291,7 +305,8 @@ export class PrompterSession {
       kept = true;
       const uses = echo.filter((b) => b.type === 'tool_use');
       // Text beside an answer is the answer again, or a lead-in to it (section 1.6).
-      let wroteText = echo.some((b) => b.type === 'text' && String(b.text ?? '').trim() !== '');
+      let wroteText = echo.map((b) => (b.type === 'text' ? String(b.text ?? '') : '')).join('');
+      if (wroteText.trim() === '') wroteText = '';
       if (reply.stopReason === 'end_turn' || uses.length === 0) return done('done');
 
       const results: Json[] = [];
@@ -313,13 +328,30 @@ export class PrompterSession {
           outcome = await this.#runOne(use, reply.badInputs.get(id), options);
         }
         const input = (use.input ?? {}) as Record<string, unknown>;
+        if (
+          !outcome.ok &&
+          outcome.error === 'not_allowed_here' &&
+          !buildsIn(options.mode) &&
+          (!saidNotHere || wroteText)
+        ) {
+          options.onEvent?.({
+            type: 'notHere',
+            mode: options.mode,
+            canBuild: modesAt(options.level).some(buildsIn),
+            ...(wroteText ? { replacesText: wroteText } : {}),
+          });
+          // Claude can't know its words were taken back, and they may have held a real answer.
+          if (wroteText) outcome = { ...outcome, message: `${outcome.message} ${TAKEN_BACK}` };
+          wroteText = '';
+          saidNotHere = true;
+        }
         if (outcome.ok && use.name === 'explain' && typeof input.text === 'string') {
           options.onEvent?.({
             type: 'explain',
             text: input.text,
-            ...(wroteText ? { replacesText: true as const } : {}),
+            ...(wroteText ? { replacesText: wroteText } : {}),
           });
-          wroteText = false;
+          wroteText = '';
           answered = true;
         }
         if (outcome.ok && isChange(String(use.name))) {
@@ -359,6 +391,15 @@ export class PrompterSession {
     options: AskOptions,
   ): Promise<ToolOutcome> {
     const name = use.name;
+    // The mode before the input: told only that a number was wrong, Claude planned again in a mode
+    // that makes no plans (inject-08, the owner's run of 30 Dec 2026).
+    const planAgreed = options.agreedPlan !== undefined;
+    if (isTool(name) && !toolAllowed(name, options.mode, options.level, { planAgreed }))
+      return {
+        ok: false,
+        error: 'not_allowed_here',
+        message: notAllowed(name, options, planAgreed),
+      };
     if (badInput !== undefined)
       return { ok: false, error: 'bad_argument', message: "The input wasn't valid JSON." };
     const check = checkToolInput(String(name), use.input);
@@ -368,13 +409,6 @@ export class PrompterSession {
         error: 'bad_argument',
         message: check.ok ? `There is no tool called ${String(name)}.` : check.message,
       };
-    const planAgreed = options.agreedPlan !== undefined;
-    if (!toolAllowed(name, options.mode, options.level, { planAgreed }))
-      return {
-        ok: false,
-        error: 'not_allowed_here',
-        message: notAllowed(name, options, planAgreed),
-      };
     try {
       return await this.#setup.runner.run(name, use.input as JsonObject);
     } catch {
@@ -383,9 +417,12 @@ export class PrompterSession {
   }
 }
 
+/** Added to a refusal by the mode, when the panel took away the text written beside the call. */
+const TAKEN_BACK =
+  "The learner hasn't seen the text beside this call. Say again anything in it they still need, without speaking of a plan or a button to press.";
+
 function notAllowed(name: ToolName, options: AskOptions, planAgreed: boolean): string {
-  const building = options.mode === 'showMeHow' || options.mode === 'buildIt';
-  if (!building) return 'This mode changes nothing and makes no plans.';
+  if (!buildsIn(options.mode)) return 'This mode changes nothing and makes no plans.';
   if (options.level === 'planOnly')
     return 'At Plan only the learner builds every block. Explain the steps instead.';
   if (!planAgreed && isChange(name))

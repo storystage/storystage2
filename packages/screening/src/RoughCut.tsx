@@ -91,6 +91,15 @@ export interface RoughCutProps {
   /** The captions showing now (`captionsAt`), earliest first. Always on here. */
   readonly captions: readonly CaptionText[];
   readonly error: RoughCutError | null;
+  /** Covers the picture while nothing plays: a question about a saved place. */
+  readonly cover?: ReactNode;
+  /**
+   * What's said about a saved place. It comes under everything else, so nothing else moves. In full
+   * screen it's between the picture and its buttons, so those stay where they are.
+   */
+  readonly line?: ReactNode;
+  /** "Start again", for a film that somebody plays; without it, there's no such button. */
+  onStartAgain?(): void;
   /** Opens the block in the Code editor, with the place if it changes. */
   onOpenProductionStage(node: NodeId, place: Place | null): void;
   /** A running order change, one undo step through the production's session. */
@@ -179,6 +188,7 @@ export function RoughCut(props: RoughCutProps) {
                 ))}
               </div>
             )}
+            {props.cover && <div className="sr-cover">{props.cover}</div>}
             {fullScreen.filled && (
               <div className="sr-leave" ref={leaveRef}>
                 <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
@@ -188,6 +198,7 @@ export function RoughCut(props: RoughCutProps) {
             )}
           </div>
         </div>
+        {fullScreen.on && props.line}
         {props.below && <div className="sr-below">{props.below}</div>}
       </div>
 
@@ -208,6 +219,11 @@ export function RoughCut(props: RoughCutProps) {
               {going ? words.t('roughCut.pause') : words.t('roughCut.play')}
             </Button>
             <span className="sr-time">{timeLabel(time, timeline)}</span>
+            {props.onStartAgain && (
+              <Button variant="quiet" icon="replay" onPress={props.onStartAgain}>
+                {words.t('roughCut.startAgain')}
+              </Button>
+            )}
             <Button variant="secondary" icon="fullscreen" onPress={fullScreen.open}>
               {words.t('roughCut.fullScreen')}
             </Button>
@@ -262,6 +278,8 @@ export function RoughCut(props: RoughCutProps) {
               <span style={{ width: `${(100 * voices.made) / voices.of}%` }} />
             </div>
           )}
+
+          {!fullScreen.on && props.line}
 
           {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
           {timeline.missing.map(({ scene, missing }) => {

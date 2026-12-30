@@ -10,7 +10,13 @@
  * Each also carries which entry it is (`paletteEntry`), in Blockly's `data`, drawn as its
  * `data-callee`: what a test reads to compare the palette with Tiles' (section 5.6).
  */
-import type { Callee, Expression, NodeId, Program, Statement } from '@storystage/ast';
+import {
+  type Callee,
+  type Expression,
+  type NodeId,
+  type Program,
+  type Statement,
+} from '@storystage/ast';
 import {
   CONTROL_KINDS,
   type ControlKind,
@@ -40,13 +46,18 @@ export interface ToolboxDefinition {
  * control kinds, then variable and set, then the note. Variable and set ask their question when
  * they're dropped (`editor.ts`), as Tiles' tiles do.
  */
-export type ControlEntry = ControlKind | 'variable' | 'assign';
+export type ControlEntry = ControlKind | 'variable' | 'assign' | 'setItem';
 export const CONTROL_GROUP: readonly ControlEntry[] = [
   ...CONTROL_KINDS.filter((k) => k !== 'comment'),
   'variable',
   'assign',
   'comment',
 ];
+
+/** The control group with "set item … of … to …" after set, while there's a list to set (27.9). */
+const WITH_SET_ITEM: readonly ControlEntry[] = CONTROL_GROUP.flatMap((k) =>
+  k === 'assign' ? [k, 'setItem'] : [k],
+);
 
 /** A control group block as the flyout draws it: variable and set stand in until asked. */
 function controlBlock(kind: ControlEntry, mint: () => NodeId): Statement {
@@ -59,6 +70,15 @@ function controlBlock(kind: ControlEntry, mint: () => NodeId): Statement {
       target: { id: mint(), kind: 'none' },
       value: { id: mint(), kind: 'none' },
     } as unknown as Statement;
+  if (kind === 'setItem') {
+    const none = () => ({ id: mint(), kind: 'none' });
+    return {
+      id: mint(),
+      kind: 'assign',
+      target: { id: mint(), kind: 'arrayItem', array: none(), index: none() },
+      value: none(),
+    } as unknown as Statement;
+  }
   return newControl(kind, mint);
 }
 
@@ -107,7 +127,8 @@ function withShadows(state: BlockState): BlockState {
 
 /**
  * The palette for `target`, seen from a method of the type `self`, on `tab`, with the scene's
- * dialogue `lines` in script order offered as ready-made speak lines (spec 06, 4.1).
+ * dialogue `lines` in script order offered as ready-made speak lines (spec 06, 4.1). `setsItems`
+ * when the method has a list in reach (`listInReach`).
  */
 export function toolboxFor(
   program: Program,
@@ -115,6 +136,7 @@ export function toolboxFor(
   self: NodeId,
   tab: PaletteTab,
   lines: readonly PaletteLine[] = [],
+  setsItems = false,
 ): ToolboxDefinition {
   const mint = flyoutIds();
   const contents: ToolboxDefinition['contents'][number][] = [];
@@ -149,7 +171,7 @@ export function toolboxFor(
   }
   if (tab === 'actions') {
     contents.push({ kind: 'label', text: WORDS['palette.control']! });
-    for (const kind of CONTROL_GROUP)
+    for (const kind of setsItems ? WITH_SET_ITEM : CONTROL_GROUP)
       contents.push({
         kind: 'block',
         ...withShadows(blockStateOf(program, controlBlock(kind, mint))),

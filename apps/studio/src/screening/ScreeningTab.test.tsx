@@ -1,5 +1,5 @@
 import { basisFor } from '@storystage/check';
-import { browserHost, type HostInterface } from '@storystage/host';
+import { browserHost, type HostInterface, type Progress } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
   exampleProduction,
@@ -29,6 +29,7 @@ import {
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
+import { filmPlaces } from '@storystage/progress';
 import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
@@ -44,6 +45,7 @@ import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
+import { placeKeeper, type PlaceKeeper } from './useSavedPlace.ts';
 
 /** No shipped Backstage folder and no class: stand-ins only, as in a test. */
 const host: HostInterface = {
@@ -140,6 +142,7 @@ function harness(
     decodeSound?: ScreeningTabProps['decodeSound'];
     exportOptions?: ScreeningTabProps['exportOptions'];
     canMake4K?: ScreeningTabProps['canMake4K'];
+    savedPlace?: PlaceKeeper;
     /** The shipped Backstage's sound shelf. */
     shelf?: ScreeningTabProps['models']['shelf'];
     /** Whether the tab starts open; the App is there either way. */
@@ -204,6 +207,7 @@ function harness(
         {...(over.sounds ? { sounds: over.sounds } : {})}
         {...(over.soundOut ? { soundOut: over.soundOut } : {})}
         {...(over.canMake4K ? { canMake4K: over.canMake4K } : {})}
+        {...(over.savedPlace ? { savedPlace: over.savedPlace } : {})}
         {...(over.decodeSound ? { decodeSound: over.decodeSound } : {})}
         exportOptions={over.exportOptions ?? FAKE_ENCODING}
       />
@@ -1624,6 +1628,51 @@ describe('ScreeningTab', () => {
       expect(button()!.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('is closed again by Start again, which plays the film anew without Play (27.2)', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Start again' }));
+      const question = await screen.findByRole('group', {
+        name: /^Start again from the beginning/,
+      });
+      await user.click(within(question).getByRole('button', { name: 'Start again' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is closed again by Carry on, which is a new run too (27.2)', async () => {
+      const user = userEvent.setup();
+      const production = withMoving();
+      const place = (await filmPlaces(production)).place(production.scenes[0]!.id, {})!;
+      const savedPlace = placeKeeper(
+        {
+          progress: () => Promise.resolve(place),
+          saveProgress: () => Promise.resolve(true),
+          clearProgress: () => Promise.resolve(),
+        },
+        () => 'film',
+        { keptIn: 'browser', off: null, keepFilm: null },
+      );
+      const { made } = harness({ production, savedPlace });
+      await user.click(await screen.findByRole('button', { name: 'Play' }));
+      const question = await screen.findByRole('group', { name: /^Somebody has played this/ });
+      const { stage } = made.find((m) => !m.hidden)!;
+      const watch = () =>
+        act(() => {
+          stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+          stage.seek(micros(1));
+        });
+      watch();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(within(question).getByRole('button', { name: 'Carry on' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('isn’t there, nor its space, in a film with nothing to move', async () => {
       harness();
       await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
@@ -1753,6 +1802,59 @@ describe('ScreeningTab', () => {
         const note = await screen.findByText('The picture is back.');
         expect(seen(note)).toBe(false);
       });
+    });
+
+    // With saved places (27.2): the loss is nobody's choice, so it neither saves nor clears one.
+    it('keeps the place saved, and offers Carry on once the picture is back', async () => {
+      const production = withFilmKind(exampleProduction(), 'interactive');
+      const { place } = await filmPlaces(production);
+      const second = production.manifest.runningOrder[1]!.scene;
+      const third = production.manifest.runningOrder[2]!.scene;
+      let kept: Progress | null = place(second, {})!;
+      const clearProgress = vi.fn(async () => void (kept = null));
+      const savedPlace = placeKeeper(
+        {
+          progress: async () => kept,
+          saveProgress: async (_film, now) => {
+            kept = now;
+            return true;
+          },
+          clearProgress,
+        },
+        () => 'film',
+        { keptIn: 'browser', off: null, keepFilm: null },
+      );
+      vi.spyOn(ScreeningPlayer.prototype, 'isLive').mockReturnValue(true);
+      const { shown } = await opened({ production, savedPlace });
+      const carryOn = async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+        return screen.findByRole('group', { name: /^Somebody has played this/ });
+      };
+      const press = (within_: HTMLElement) =>
+        userEvent.click(within(within_).getByRole('button', { name: 'Carry on' }));
+      await press(await carryOn());
+      await screen.findByRole('button', { name: 'Pause' });
+      // The next scene begins, and is the place saved.
+      await waitFor(
+        () => {
+          act(() => shown[0]!.seek(micros(1)));
+          expect(kept).toEqual(place(third, {}));
+        },
+        { timeout: 4000 },
+      );
+      const was = kept;
+      act(() => shown[0]!.lose());
+      // Start again asks for the picture back first, as Play does.
+      await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
+      // It doesn't say that the film starts from the beginning: Play asks.
+      await screen.findByText('The picture is back. Press Play to watch.');
+      expect(shown).toHaveLength(2);
+      expect(kept).toEqual(was);
+      expect(clearProgress).not.toHaveBeenCalled();
+      await press(await carryOn());
+      expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+      expect(clearProgress).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
     });
 
     it('measures a film that changed while the picture was away', async () => {

@@ -20,12 +20,13 @@ export function Joystick({ active, onPush }: JoystickProps) {
   const pad = useRef<HTMLDivElement>(null);
   /** The finger that has it. A second one doesn't take it over. */
   const finger = useRef<number | null>(null);
+  /** The pad's as it was pressed: a page that moves under a still finger pushes nothing. */
+  const middle = useRef(MIDDLE);
   const [knob, setKnob] = useState(MIDDLE);
 
   const follow = (e: { clientX: number; clientY: number }) => {
-    const box = pad.current!.getBoundingClientRect();
-    const x = e.clientX - (box.left + box.width / 2);
-    const y = e.clientY - (box.top + box.height / 2);
+    const x = e.clientX - middle.current.x;
+    const y = e.clientY - middle.current.y;
     // Past the edge, it's pushed all the way in that direction.
     const less = Math.min(1, TRAVEL / (Math.hypot(x, y) || 1));
     setKnob({ x: x * less, y: y * less });
@@ -65,6 +66,8 @@ export function Joystick({ active, onPush }: JoystickProps) {
         // It's the pad's wherever the finger goes, until it's lifted.
         pad.current!.setPointerCapture?.(e.pointerId);
         finger.current = e.pointerId;
+        const box = pad.current!.getBoundingClientRect();
+        middle.current = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
         follow(e);
       }}
       onPointerMove={(e) => mine(e) && follow(e)}

@@ -50,7 +50,15 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote, QuestionBox, Score } from '@storystage/ui';
+import {
+  Button,
+  CarryOnQuestion,
+  NeutralNote,
+  PlaceLine,
+  QuestionBox,
+  Score,
+  StartAgainQuestion,
+} from '@storystage/ui';
 import {
   useCallback,
   useEffect,
@@ -86,6 +94,7 @@ import { isDrag } from '../moving/stageMoves.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
+import { useSavedPlace, type PlaceKeeper } from './useSavedPlace.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
@@ -149,6 +158,8 @@ export interface ScreeningTabProps {
    * that's refused for one says where (#1292). Without them, as for a read-only film, it doesn't.
    */
   readonly settableModels?: ReadonlySet<string>;
+  /** Where somebody's place in this film is kept (spec 22, section 3). Without it, none is. */
+  readonly savedPlace?: PlaceKeeper;
   /** Saves the film now, and says whether it's saved: for the words when no picture can be shown. */
   readonly saveNow?: () => Promise<boolean>;
   /** For tests: how a sound file is decoded. Default: the browser's, at 48 kHz. */
@@ -349,6 +360,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
     onPlayed.current = props.onPlayed;
   });
 
+  const savedPlace = useSavedPlace({
+    production,
+    keeper: props.savedPlace,
+    active: props.active ?? true,
+    player: slot.get,
+    wake: () => props.soundOut?.get()?.wake(),
+  });
+  const { told } = savedPlace;
+
   const stillFailed = (e: unknown) => {
     // The note over the picture says it.
     if (e instanceof Error && e.name === 'GraphicsLost') return;
@@ -393,6 +413,10 @@ export function ScreeningTab(props: ScreeningTabProps) {
         const out = props.soundOut?.get();
         return out ? measuredSounds(latest.current, timeline, out, soundSource) : null;
       },
+      own: {
+        scene: (scene, variables) => told.current.scene(scene, variables),
+        ended: () => told.current.ended(),
+      },
       // Its speak lines, in the voices the export uses (the owner's choice of 29 Nov 2026).
       speech: (timeline) => {
         const out = props.soundOut?.get();
@@ -424,7 +448,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
         while (!stop.signal.aborted && place() !== at);
         if (stop.signal.aborted) return;
         setReady(next);
-        const restarts = at === 0 && from !== null && !!keptNow.current?.restarts;
+        // With a place saved, Play asks whether to carry on from there, so nothing's said here.
+        const restarts =
+          at === 0 && from !== null && !!keptNow.current?.restarts && !told.current.placeIsSaved();
         setKept(null);
         picture.shown(restarts);
       })
@@ -477,6 +503,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
     playing: state.playing,
   });
 
+  // Never one about a film that has changed since, whose player has gone.
+  const asking = savedPlace.asking?.player === slot.get() ? savedPlace.asking : null;
+
   const hasKeys = useMemo(() => filmHasKeys(production), [production]);
   // Moving things as the film plays (spec 23): a new strip for each run: the first Play, and any
   // from the start or after the end. A jump along the bar is still the same run.
@@ -486,6 +515,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
   );
   const [moveShown, setMoveShown] = useState(NOT_SHOWN);
   const [run, setRun] = useState(0);
+  /** Carry on, and Start again, play the film anew without the Play button. */
+  const newRun = (then: () => void) => () => {
+    setRun((n) => n + 1);
+    then();
+  };
   const ended = !state.playing && state.timeline !== null && state.time >= state.timeline.length;
   const playingScene =
     state.showing?.scene ??
@@ -861,7 +895,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
               if (run === 0 || (from === null ? ended || state.time === 0 : from === 0))
                 setRun((n) => n + 1);
               screenSignals.played();
-              void player?.play(from ?? undefined);
+              void savedPlace.play(from ?? undefined);
             }
           }}
           onSeek={(t) => {
@@ -873,9 +907,45 @@ export function ScreeningTab(props: ScreeningTabProps) {
             }
             picture.goneOn();
             movedSince.current = true;
+            savedPlace.moved();
             if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
           }}
+          {...(savedPlace.startAgain
+            ? {
+                // As Play does, it asks for a lost picture back first.
+                onStartAgain: noPicture ? picture.again : savedPlace.startAgain,
+              }
+            : {})}
+          cover={
+            asking?.kind === 'carryOn' ? (
+              <CarryOnQuestion
+                // Play pressed again asks again, with the focus on the question.
+                key={asking.n}
+                keptIn={savedPlace.news!.keptIn}
+                onCarryOn={newRun(asking.onCarryOn)}
+                onStartAgain={newRun(asking.onStartAgain)}
+                onBack={asking.onLeave}
+              />
+            ) : asking ? (
+              <StartAgainQuestion
+                key={asking.n}
+                saved={asking.saved}
+                onStartAgain={newRun(asking.onStartAgain)}
+                onKeepPlaying={asking.onLeave}
+              />
+            ) : null
+          }
+          line={
+            savedPlace.news && (
+              <PlaceLine
+                news={savedPlace.news.what}
+                keptIn={savedPlace.news.keptIn}
+                onOk={savedPlace.onOk}
+                onKeep={savedPlace.onKeep}
+              />
+            )
+          }
           player={
             <>
               <div ref={canvasRef} className="sr-canvas" />

@@ -4,7 +4,9 @@ The versions of `program.json`, newest first. The promise behind them is in `doc
 
 ## 1.1.0
 
-Not released yet: one version for everything the next release adds. No migration, as an older program simply has none of it. An older StoryStage opens a program of this version to watch and read, not to change. It may not open one that has a comparison or a value it doesn't know.
+Not released yet: one version for everything the next release adds. No migration, as an older program simply has none of it. An older StoryStage opens a program of this version to read, not to change. It may not open one that has a comparison or a value it doesn't know.
+
+**A build that knows only 1.0.0 (0.1.4 and before) can't play one with anything new in it,** the mark "made with AI" included. `openProgram` reads a newer program leniently, but the runtime's `load` checks it strictly (tried in 0.1.4 on 30 December). **Promise "opens to watch" only where skipping the new thing does no harm:** a mark can be skipped, but a new field that changes what a block does can't.
 
 - **The mark "made with AI":** `ai`, `made` or `changed`, optional on a statement, a `method`, a `listener` and a `field` that has a starting value (`docs/spec/01-ast.md`, section 4.7).
 - **The film's own variables:** `variables`, a list of `field` that the program holds, left out when there are none, and `filmRef`, the value that reads one and the target that sets one (`docs/spec/01-ast.md`, section 1.1).

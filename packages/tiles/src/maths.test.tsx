@@ -71,9 +71,9 @@ describe('chance in a value’s menu (spec 22, section 7.3)', () => {
     await inGroup(user, 'random', 'random item from ???');
     await screen.findByRole('menu', { name: 'list' });
     await user.click(await choice('A new list'));
-    await screen.findByRole('menu', { name: 'item 1' });
+    await screen.findByRole('menu', { name: 'item 0' });
     await user.click(await choice('2'));
-    await screen.findByRole('menu', { name: 'item 2' });
+    await screen.findByRole('menu', { name: 'item 1' });
     await user.click(await choice('5'));
     expect(host.changes).toHaveLength(1);
     expect(last(host)).toBe('Add count up to random item from a list of 2, 5');
@@ -98,6 +98,8 @@ describe('chance in a value’s menu (spec 22, section 7.3)', () => {
 
     const add = () => screen.getByRole('button', { description: 'add another to list' });
     await user.click(add());
+    // It says which one it will be, as Blocks does. A list counts from 0.
+    await screen.findByRole('menu', { name: 'item 2' });
     await user.click(await choice('10'));
     expect(host.changes).toHaveLength(2);
     expect(body(host).at(-1)).toMatchObject({

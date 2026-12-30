@@ -92,6 +92,9 @@ importers:
       '@storystage/production':
         specifier: workspace:*
         version: link:../../packages/production
+      '@storystage/progress':
+        specifier: workspace:*
+        version: link:../../packages/progress
       '@storystage/prompter':
         specifier: workspace:*
         version: link:../../packages/prompter
