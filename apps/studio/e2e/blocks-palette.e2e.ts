@@ -87,3 +87,23 @@ test('the palette stays as chosen when the blocks are drawn again at a new text 
   ).toHaveAccessibleName(TAB_WORDS.questions);
   await expect.poll(() => drawn(page)).toEqual(expected(self, 'questions'));
 });
+
+test('a choice inside a maths, test or chance block can be read on its white block', async ({
+  page,
+}) => {
+  // Zelos draws the words of these drop-downs white, for a coloured block (production.css).
+  await page.goto('/?example');
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  await chooseTab(page, 'questions');
+  const choices = page.locator('.blocklyFlyout .blocklyDropdownField > .blocklyDropdownText');
+  await expect.poll(() => choices.count()).toBeGreaterThan(3);
+  const unread = await choices.evaluateAll((all) =>
+    all.flatMap((words) => {
+      const block = words.closest('.blocklyDraggable')!;
+      const under = getComputedStyle(block.querySelector(':scope > .blocklyPath')!).fill;
+      return getComputedStyle(words).fill === under ? [words.textContent] : [];
+    }),
+  );
+  expect(unread).toEqual([]);
+});

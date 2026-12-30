@@ -32,6 +32,7 @@ import {
   fill,
   inEventAlone,
   itemChange,
+  listenerListOf,
   namesAt,
   newAssign,
   newLocal,
@@ -90,6 +91,8 @@ import { nodeType } from './shapes.ts';
 import { toolboxFor, withNewIds } from './toolbox.ts';
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
+/** What finds a list's "add ▾" for focus. It isn't saved. */
+const ADD_ITEM_FIELD = 'SS_ADD_ITEM';
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
 /**
@@ -884,13 +887,16 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   /**
    * "or ▾" after a listener's last key or object, or "choose ▾" in an empty list (24 Nov 2026):
-   * it asks for another through the cascade, which offers only those not chosen yet.
+   * it asks for another through the cascade, which offers only those not chosen yet. After any
+   * other list's last item, or in an empty one, it's "add ▾".
    */
   function addItemOn(block: Blockly.BlockSvg) {
     if (!host || !options.ask || block.type !== nodeType('arrayOf')) return;
     const add = addItemWords(host.program(), block.id as NodeId);
     if (!add) return;
-    const empty = block.inputList.every((i) => !i.connection);
+    const empty =
+      block.inputList.every((i) => !i.connection) &&
+      listenerListOf(host.program(), block.id as NodeId) !== null;
     block
       .appendDummyInput(ADD_DETAIL_INPUT)
       .appendField(
@@ -899,6 +905,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           empty ? WORDS['block.chooseItem']! : add.shows,
           add.name,
         ),
+        ADD_ITEM_FIELD,
       );
   }
 
@@ -961,7 +968,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const program = host.program();
     const at = indexProgram(program).get(list)?.node;
     if (at?.kind !== 'arrayOf') return;
-    applyChange(itemChange(program, list, at.items.length, value, options), list);
+    // After "add ▾" focus stays on it, ready for the next, as in Tiles.
+    const next = listenerListOf(program, list) ? undefined : ADD_ITEM_FIELD;
+    applyChange(itemChange(program, list, at.items.length, value, options), list, next);
   }
 
   /**
@@ -1080,7 +1089,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           enabled: true,
           callback: () => void act(block.id as NodeId, item.action),
         });
-      // One of a listener's keys or objects: "Take up arrow out" (24 Nov 2026).
+      // An item of a list: "Take up arrow out" (24 Nov 2026).
       const out = takeOutItem(host.program(), block.id as NodeId, options);
       if (out)
         offered.push({
