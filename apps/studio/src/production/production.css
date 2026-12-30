@@ -180,6 +180,21 @@
   font-weight: 700;
   color: var(--ss-muted);
 }
+/* The mark that's saved with the film, beside a scene variable: "AI", and a pencil once changed. */
+.pr-ai-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+}
+.pr-ai-saved > svg {
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+}
 .pr-new-form {
   display: flex;
   flex-direction: column;
@@ -463,12 +478,26 @@
   stroke-dasharray: none;
 }
 
-/* The AI mark on what the Prompter added, in its colours everywhere. */
+/* The AI badge on what the Prompter has just built, in its colours everywhere. */
 .pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect {
   fill: var(--ss-prompter);
 }
 .pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect ~ .blocklyText {
   fill: var(--ss-on-prompter);
+}
+.pr-workspace .ss-ai-mark > .ss-ai-pencil {
+  fill: var(--ss-on-prompter);
+  pointer-events: none;
+}
+/* And the mark that's saved with the film: only an outline, in the block's own text colour. */
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .blocklyFieldRect {
+  fill: transparent;
+  stroke: var(--on-block);
+  stroke-width: 1px;
+}
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .blocklyFieldRect ~ .blocklyText,
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .ss-ai-pencil {
+  fill: var(--on-block);
 }
 
 /*
@@ -542,8 +571,12 @@
   stroke-width: 2px;
   stroke-dasharray: 6 4;
 }
-.pr-workspace .blocklyDisabledPattern > .blocklyLabelField > .blocklyText {
-  fill: var(--ss-muted);
+/*
+ * Its words, "add detail ▾", its AI badge, and a value typed in it: each is drawn in the block's
+ * words' colour, which can't be told from the panel in one theme or the other.
+ */
+.pr-workspace .blocklyDisabledPattern[class*='ss-family-'] {
+  --on-block: var(--ss-muted);
 }
 
 /* The current frame's links, over the Code editor (07-ux 7.3; WP10.8). */
@@ -859,6 +892,11 @@
   inset: 0;
 }
 
+/* The Move things button's height (spec 23), before a run. */
+.pr-move-room {
+  min-height: 44px;
+}
+
 /* What's said, over the picture's foot, as the Screening room shows its captions. */
 .pr-captions {
   position: absolute;
@@ -1169,6 +1207,10 @@
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
 }
+/* Its words need the panel's whole width. */
+.pr-object-another {
+  grid-column: 1 / -1;
+}
 .pr-number {
   display: flex;
   flex-direction: column;
@@ -1260,6 +1302,45 @@
   display: block;
   overflow-y: auto;
   outline: none;
+}
+/* Backstage in a dialog, to choose one model: the sections in a row, and the panel under them. */
+.pr-rail-choosing .pr-rail {
+  flex-flow: row wrap;
+}
+.pr-rail-choosing .pr-rail-button {
+  flex: 1 1 88px;
+}
+.pr-rail-choosing .pr-backstage {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.pr-rail-choosing .pr-backstage-items {
+  height: min(50vh, 520px);
+}
+.pr-another {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pr-another p,
+.pr-another ul {
+  margin: 0;
+}
+.pr-another p:focus {
+  outline: none;
+}
+.pr-another ul {
+  padding-left: 20px;
+}
+.pr-another-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 /* A model's looks, in their dialog: they scroll by themselves, so the title and Find stay in sight. */
 .pr-looks {

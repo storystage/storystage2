@@ -13,7 +13,7 @@ import {
   type PlaybackEvent,
 } from '@storystage/playback';
 import { waitsForViewer, type Frame, type Production, type SceneId } from '@storystage/production';
-import type { Micros } from '@storystage/story-api';
+import { soundPart, type Micros } from '@storystage/story-api';
 import { frameAfter, type Segment } from './rough-cut.ts';
 
 /** The scene and frame on the stage, which the label, the bar and the studio's place follow. */
@@ -88,13 +88,14 @@ export class LiveFilm {
       case 'commands': {
         const lines = e.commands.flatMap((c) => lineSaid(scene, start, c) ?? []);
         const sounds = e.commands.flatMap((c) =>
-          c.kind === 'sound' && !c.missing
+          c.kind === 'sound' && !c.missing && c.duration > 0
             ? [
                 {
                   scene,
                   sound: c.sound,
                   start: start + c.start,
                   duration: c.duration,
+                  ...soundPart(c),
                   seq: this.sounded++,
                 },
               ]

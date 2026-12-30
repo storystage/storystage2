@@ -21,7 +21,9 @@ import {
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import {
+  AI_PENCIL,
   addSceneVariable,
+  aiWords,
   fill,
   removeSceneVariable,
   renameSceneVariable,
@@ -144,6 +146,25 @@ function startValue(
     case 'Boolean':
       return { value: { id, kind: 'boolean', value: t === 'true' } };
   }
+}
+
+/** The mark "made with AI" beside a scene variable (spec 14, 3j), as Blocks draws it on a block. */
+function SavedAiMark({ variable }: { readonly variable: FieldDecl }) {
+  const mark = aiWords(variable);
+  if (!mark) return null;
+  return (
+    <>
+      <span className="ss-visually-hidden">, {mark.words}</span>
+      <span className="pr-ai-saved" aria-hidden="true" title={mark.words}>
+        {messages.t('prompter.badge')}
+        {mark.pencil && (
+          <svg viewBox={AI_PENCIL.viewBox}>
+            <path d={AI_PENCIL.path} />
+          </svg>
+        )}
+      </span>
+    </>
+  );
 }
 
 /** "guesses: whole number, starts as 0", as D words it (words in quotes, or "starts with no words"). */
@@ -381,7 +402,10 @@ export function SceneVariables({
             >
               {variables.map((variable) => (
                 <MenuSection key={variable.id}>
-                  <Header className="pr-new-heading">{sceneVariableWords(variable)}</Header>
+                  <Header className="pr-new-heading">
+                    {sceneVariableWords(variable)}
+                    <SavedAiMark variable={variable} />
+                  </Header>
                   <MenuItem
                     id={`restart:${variable.id}`}
                     className="sb-menu-item"

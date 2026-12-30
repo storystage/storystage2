@@ -10,6 +10,7 @@
  */
 import { isStatement } from '@storystage/ast';
 import type {
+  AiMark,
   Args,
   Expression,
   ListenerDecl,
@@ -20,7 +21,7 @@ import type {
   Statement,
   TypeRef,
 } from '@storystage/ast';
-import { DETAILS } from '@storystage/story-api';
+import { DETAILS, holdsNoBlocks } from '@storystage/story-api';
 import {
   isSceneScript,
   listenerPhrase,
@@ -42,6 +43,7 @@ import {
   detailInput,
   enumType,
   itemInput,
+  joinWord,
   nodeType,
   storyStatementType,
   storyValueType,
@@ -72,6 +74,8 @@ export interface WorkspaceState {
 /** What a block carries beyond its slots and fields. */
 export interface Extra {
   copiedFrom?: string;
+  /** Whether AI made it (spec 01, 4.7). For a block the program has, `editsFor` asks the program. */
+  ai?: AiMark;
   label?: string;
   details?: string[];
   method?: string;
@@ -89,8 +93,12 @@ export interface Extra {
   event?: string;
   /** A listener's phrase, with a slot for each detail it names ("when {keys} is pressed"). */
   phrase?: string;
-  /** A listener's keys or objects: its items joined by "or", not "list". */
-  oneOf?: true;
+  /** A listener whose event holds no blocks, with none in it: it has no place for one. */
+  alone?: true;
+  /** A listener's keys or objects: what's between its items ("or"), in place of "list". */
+  join?: string;
+  /** Something an event needs that hasn't been chosen yet: "???", not "nothing". */
+  needed?: true;
   /** A sound block's sound as it was drawn, kept among its choices if the film hasn't it. */
   sound?: string;
   /** A joint block's joint as it was drawn, kept among its choices if the model hasn't it. */
@@ -170,8 +178,13 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
             event: owner.event,
             details: Object.keys(owner.details),
             phrase: listenerPhrase(owner),
+            ...(holdsNoBlocks(owner.event) && owner.body.length === 0 ? { alone: true } : {}),
           },
-          inputs: { ...args(owner.args), ...details(owner.details, true), ...chain(owner.body) },
+          inputs: {
+            ...args(owner.args, owner.event),
+            ...details(owner.details, owner.event),
+            ...chain(owner.body),
+          },
         };
   return { blocks: { languageVersion: 0, blocks: [header] } };
 
@@ -190,13 +203,14 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
     return next;
   }
 
-  function args(values: Args): Record<string, { block: BlockState }> {
+  /** `event`: the listener's, whose lists have "or" between their items. */
+  function args(values: Args, event?: string): Record<string, { block: BlockState }> {
     return Object.fromEntries(
-      Object.entries(values).map(([param, e]) => [argInput(param), { block: expression(e) }]),
+      Object.entries(values).map(([param, e]) => [argInput(param), { block: listed(e, event) }]),
     );
   }
 
-  function details(values: Args, listener = false): Record<string, { block: BlockState }> {
+  function details(values: Args, event?: string): Record<string, { block: BlockState }> {
     return Object.fromEntries(
       Object.entries(values).map(([d, e]) => [
         detailInput(d),
@@ -204,25 +218,30 @@ export function toBlocks(program: Program, owner: MethodDecl | ListenerDecl): Wo
           block:
             DETAILS[d]?.fromScript && e.kind === 'text'
               ? base(e, FROM_SCRIPT, { line: e.value })
-              : listener && e.kind === 'arrayOf'
-                ? oneOf(expression(e))
-                : expression(e),
+              : listed(e, event),
         },
       ]),
     );
   }
 
-  /** A listener's keys or objects: one item, or another ("W or up arrow"). */
-  function oneOf(block: BlockState): BlockState {
-    return { ...block, extraState: { ...block.extraState, oneOf: true } };
+  /** A value; a listener's keys or objects are one item, or another ("W or up arrow"). */
+  function listed(e: Expression, event?: string): BlockState {
+    const block = expression(e);
+    if (event === undefined || (e.kind !== 'arrayOf' && e.kind !== 'none')) return block;
+    const extra: Extra = e.kind === 'none' ? { needed: true } : { join: joinWord(event) };
+    return { ...block, extraState: { ...block.extraState, ...extra } };
   }
 
   function base(
-    node: { id: NodeId; copiedFrom?: NodeId },
+    node: { id: NodeId; copiedFrom?: NodeId; ai?: AiMark },
     type: string,
     extra: Extra = {},
   ): BlockState {
-    const extraState = node.copiedFrom ? { ...extra, copiedFrom: node.copiedFrom } : extra;
+    const extraState = {
+      ...extra,
+      ...(node.copiedFrom ? { copiedFrom: node.copiedFrom } : {}),
+      ...(node.ai ? { ai: node.ai } : {}),
+    };
     return Object.keys(extraState).length > 0
       ? { type, id: node.id, extraState }
       : { type, id: node.id };
@@ -433,11 +452,15 @@ const id = (b: BlockState): NodeId => {
   return b.id as NodeId;
 };
 
-/** The node's own fields: its id, and `copiedFrom` if it has one. */
-const own = (b: BlockState) =>
-  b.extraState?.copiedFrom
-    ? { id: id(b), copiedFrom: b.extraState.copiedFrom as NodeId }
-    : { id: id(b) };
+/** The node's own fields: its id, and `copiedFrom` and `ai` if it has them. */
+const own = (b: BlockState) => {
+  const { copiedFrom, ai } = b.extraState ?? {};
+  return {
+    id: id(b),
+    ...(copiedFrom ? { copiedFrom: copiedFrom as NodeId } : {}),
+    ...(ai ? { ai } : {}),
+  };
+};
 
 function list(b: BlockState, input: string): Statement[] {
   const out: Statement[] = [];

@@ -13,9 +13,12 @@ import {
   sceneId,
   withFilmKind,
   withMarkerFields,
+  type CheckItem,
   type Frame,
+  type PlacedSketch,
   type Production,
   type SceneId,
+  sketchesInRows,
 } from '@storystage/production';
 import {
   inMemoryPorts,
@@ -33,6 +36,7 @@ import {
   micros,
   backstageId,
   objectId,
+  type BackstageId,
   type Quat,
   type StageCommand,
   type StandIn,
@@ -297,6 +301,51 @@ describe('the automatic check (WP11 done-when)', () => {
       },
     ]);
     expect(result.items.filter((i) => i.outcome === 'flag')).toEqual([]);
+  });
+
+  it('notes a sound whose block stops it before it starts, at its block', async () => {
+    await settle();
+    const seconds = (id: string, value: number) => ({
+      id: nodeId(id),
+      kind: 'number' as const,
+      value,
+    });
+    const play = (id: string, from: number, to: number): Statement => ({
+      id: nodeId(id),
+      kind: 'call',
+      target: { id: nodeId(`${id}t`), kind: 'this' },
+      callee: { kind: 'story', name: 'playAudio' },
+      args: { audioSource: { id: nodeId(`${id}u`), kind: 'text', value: 'sn1' } },
+      details: { playFrom: seconds(`${id}f`, from), playTo: seconds(`${id}e`, to) },
+    });
+    const clip = {
+      id: 'sn1',
+      file: 'sn1.mp3',
+      label: 'Bell',
+      length: 4,
+      bytes: 1000,
+      trim: { start: 0, end: 4 },
+      licence: 'not-sure' as const,
+      credit: 'A sound, source not checked',
+    };
+    const p = film({
+      body: [play('sound1p', 1, 3), play('sound1n', 3, 1), say('Here is the key.', 6)],
+    });
+    const result = await checkFrame({
+      production: { ...p, manifest: { ...p.manifest, sounds: [clip] } },
+      stage: new FakeStage(),
+      startWorker: workers().start,
+      frame: F1,
+    });
+    expect(result.items.filter((i) => i.kind === 'missing')).toEqual([
+      {
+        id: 'emptySound:sound1n',
+        kind: 'missing',
+        outcome: 'note',
+        words: 'A sound here has nothing to play. Check its “play from” and “play to”.',
+        node: 'sound1n',
+      },
+    ]);
   });
 
   it('flags a missing character', async () => {
@@ -1027,5 +1076,57 @@ describe('a scene that uses the film’s variables (spec 22, section 2)', () => 
     expect((await said((run) => traceScene({ ...run, scene }))).words).toEqual(['0']);
     const variables = { [COINS]: 8 };
     expect((await said((run) => traceScene({ ...run, scene, variables }))).words).toEqual(['8']);
+  });
+});
+
+describe('an imported Alice world’s first frame (spec 19, section 8)', () => {
+  const [CAT, DOG] = ['alice/Quadruped/cat', 'alice/Quadruped/dog'] as BackstageId[];
+  /** Two of the world's models on the stage, the other way round from the rows they're drawn in. */
+  const world = (over: Partial<PlacedSketch> = {}): Production => {
+    const p = film({ penguinX: -1, foxX: 1 });
+    const [scene1, ...scenes] = p.scenes;
+    const objects = scene1!.setup.objects.map((o, i) => ({ ...o, model: [CAT!, DOG!][i]! }));
+    const [k1, k2] = sketchesInRows([
+      { id: CAT!, aspect: 1 },
+      { id: DOG!, aspect: 2 },
+    ]);
+    const [frame, ...frames] = p.frames;
+    return {
+      ...p,
+      manifest: { ...p.manifest, origin: 'alice' },
+      scenes: [{ ...scene1!, setup: { ...scene1!.setup, objects } }, ...scenes],
+      frames: [{ ...frame!, sketches: [{ ...k1!, ...over }, k2!] }, ...frames],
+    };
+  };
+  const check = async (production: Production) => {
+    await settle();
+    const stage = new FakeStage();
+    return (await checkFrame({ production, stage, startWorker: workers().start, frame: F1 })).items;
+  };
+  const places = ['onScreen', 'position', 'facing', 'order'];
+
+  it('says nothing about where the models the import drew are', async () => {
+    const items = await check(world());
+    expect(items.filter((i) => places.includes(i.kind))).toEqual([]);
+    expect(items.length).toBeGreaterThan(0);
+  });
+
+  it('says nothing about a model the import couldn’t draw, until its last sketch is gone', async () => {
+    const p = world();
+    const [frame, ...frames] = p.frames;
+    const only = (sketches: PlacedSketch[]) => ({
+      ...p,
+      frames: [{ ...frame!, sketches }, ...frames],
+    });
+    const extra = (items: CheckItem[]) => items.filter((i) => i.id.startsWith('extra:')).length;
+    expect(extra([...(await check(only([frame!.sketches[0]!])))])).toBe(0);
+    expect(extra([...(await check(only([])))])).toBe(2);
+  });
+
+  it('checks one the learner has moved, and still says nothing about the rest', async () => {
+    const items = await check(world({ x: 0.1 }));
+    const about = items.filter((i) => places.includes(i.kind));
+    expect(about.some((i) => i.kind === 'position' && i.outcome === 'flag')).toBe(true);
+    expect(new Set(about.map((i) => i.sketch))).toEqual(new Set(['k1']));
   });
 });

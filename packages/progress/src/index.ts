@@ -39,13 +39,14 @@ function played({ manifest, scenes }: Film) {
 /**
  * The film's fingerprint: 32 hex digits of a SHA-256 of its scenes in running order, its whole
  * program, words included, and how the places of words are counted. No date and no version, so the
- * same film has the same one after an update to StoryStage.
+ * same film has the same one after an update to StoryStage: opening an older film gives its program
+ * the newest `schemaVersion`, even when nothing else about it changes.
  */
 async function fingerprint(production: Film): Promise<string> {
   const film = JSON.stringify([
     WORDS_ORDER,
     played(production).map(({ id, method }) => [id, method]),
-    serializeProgram(production.program),
+    serializeProgram({ ...production.program, schemaVersion: '' }),
   ]);
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(film));
   return Array.from(new Uint8Array(digest).subarray(0, 16), (b) =>

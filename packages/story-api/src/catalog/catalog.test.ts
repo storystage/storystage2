@@ -128,7 +128,8 @@ describe('entries match Alice', () => {
           if (!e.details.includes(d) && !IGNORED_DETAILS.includes(`${a}.${d}`))
             wrong.push(`${a}.${d}`);
         }
-        for (const d of e.details) if (!(d in details)) wrong.push(`extra ${a}.${d}`);
+        for (const d of e.details)
+          if (!(d in details) && !DETAILS[d]?.storystage) wrong.push(`extra ${a}.${d}`);
       }
     }
     expect(wrong).toEqual([]);

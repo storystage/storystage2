@@ -86,6 +86,9 @@
 }
 /* The Move things button's height, before a run too, so that the page doesn't move as one starts. */
 .sr-below {
+  display: grid;
+  align-content: start;
+  gap: 8px;
   min-height: 44px;
 }
 /* A question about a saved place. The picture stays the same size, so a long one scrolls. */

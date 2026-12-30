@@ -37,7 +37,7 @@ import { asksViewer, hasChances, type Production, type SceneId } from '@storysta
 import type { Answer } from '@storystage/runtime';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
-import type { Micros } from '@storystage/story-api';
+import { soundPart, type Micros } from '@storystage/story-api';
 import { LiveFilm, type LiveSound, type Showing, type Start } from './live-film.ts';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
@@ -142,7 +142,16 @@ export function soundFrom(
       m.start >= s.start &&
       m.start < s.start + s.length &&
       m.start + m.duration > t
-        ? [{ kind: 'sound', seq, sound: m.sound, start: m.start - s.start, duration: m.duration }]
+        ? [
+            {
+              kind: 'sound',
+              seq,
+              sound: m.sound,
+              start: m.start - s.start,
+              duration: m.duration,
+              ...soundPart(m),
+            },
+          ]
         : [],
     );
     if (commands.length > 0) sounds.commands(s.scene, commands, s.start / MICROS);
@@ -167,6 +176,7 @@ function tellSounds(made: ScreeningSounds, start: Micros, sounds: readonly LiveS
       sound: s.sound,
       start: s.start - start,
       duration: s.duration,
+      ...soundPart(s),
     })),
     start / MICROS,
   );
@@ -193,7 +203,7 @@ export interface ScreeningState {
    * can lead where the measured film never went. `null` in any other film, whose time says it.
    */
   readonly showing: Showing | null;
-  /** The scene on the stage has done its own blocks, and waits for a click or a key. */
+  /** The scene on the stage has done its own blocks, and waits for the viewer. */
   readonly waiting: boolean;
   /** The viewer's click or key has made the scene on the stage its own, not as it was measured. */
   readonly changed: boolean;
@@ -315,15 +325,13 @@ export class ScreeningPlayer {
    * more; `pause` stops it from starting.
    */
   async play(from?: Micros): Promise<void> {
-    await this.begin(() => {
-      const to = this.jumpFor(from);
-      return to === null ? undefined : this.seek(to);
-    });
+    const to = this.jumpFor(from);
+    await this.begin(to ?? this.state.time, () => (to === null ? undefined : this.seek(to)));
   }
 
   /** Plays from a place that was saved: its scene again, from where that begins. */
   async playFrom(place: PlaceToPlay): Promise<void> {
-    await this.begin(() => this.move(place, true));
+    await this.begin(place, () => this.move(place, true));
   }
 
   /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
@@ -343,7 +351,11 @@ export class ScreeningPlayer {
     return atEnd ? 0 : this.state.time;
   }
 
-  private async begin(moved: () => Promise<void> | undefined): Promise<void> {
+  /** Starts the film once `moved` has put it at `to`. */
+  private async begin(
+    to: Micros | PlaceToPlay,
+    moved: () => Promise<void> | undefined,
+  ): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed || this.press) return;
     const press = {};
@@ -353,12 +365,17 @@ export class ScreeningPlayer {
     try {
       const sounds = this.soundsFor(timeline);
       this.set({ starting: { voices: this.voicesMade } });
+      // What's heard there is read while the picture gets there.
+      const read = this.readSounds(to);
+      let at = typeof to === 'number' ? to : this.placeOf(this.segments(timeline), to.scene).start;
       await moved();
-      await sounds.ready;
+      await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
-      // Not `busy`: a move waiting for another isn't yet, and one that a later move cut short may
-      // clear it while that one goes on. Asked again and again then, the page would never go on.
-      while (this.moving) await this.moving.made;
+      await this.settled();
+      for (let now = this.state.time; this.press === press && now !== at; now = this.state.time) {
+        await this.readSounds((at = now));
+        await this.settled();
+      }
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
       this.press = null;
       if (this.atStart) this.isOwn = true;
@@ -370,6 +387,17 @@ export class ScreeningPlayer {
       if (this.press === press) this.notStarting();
     }
   }
+
+  /**
+   * Once no move is under way. Not `busy`: a move waiting for another isn't yet, and one that a
+   * later move cut short may clear it while that one goes on. Asked again and again then, the page
+   * would never go on.
+   */
+  private async settled(): Promise<void> {
+    while (this.moving) await this.moving.made;
+  }
+
+  private readonly segments = (timeline: Timeline) => segments(this.options.production, timeline);
 
   /** The clock and what's heard go on from the picture, unless a question holds them. */
   private run(): void {
@@ -437,6 +465,8 @@ export class ScreeningPlayer {
     if (this.state.playing) {
       this.sounds?.made?.end();
       this.sounds?.speech?.stop();
+      // While the picture catches up. One that's late starts part-way in.
+      void this.readSounds(to);
     }
     // One at a time, and only the last one asked for: any other waits for that and does nothing.
     const turn = ++this.turn;
@@ -449,11 +479,10 @@ export class ScreeningPlayer {
     if (!from) return;
     const { segment, start } = 'length' in from ? { segment: from, start: from.start } : from;
     const t = place ? start : (to as Micros);
-    // Either way, what happens isn't all known from measuring it.
     const { production } = this.options;
-    const chances = hasChances(production);
-    const waits = all.some((s) => s.waits) || asksViewer(production) || chances;
-    const seed = fresh && chances ? (this.options.newSeed ?? anySeed)() : this.options.seed;
+    const waits = this.isLive(timeline);
+    const seed =
+      fresh && hasChances(production) ? (this.options.newSeed ?? anySeed)() : this.options.seed;
     // As the measured film left them, so a jump shows what playing up to there would.
     const n = all.findIndex((s) => s === segment);
     const variables = place ? place.variables : timeline.scenes[n]?.variables;
@@ -712,20 +741,43 @@ export class ScreeningPlayer {
     }
   }
 
+  /** Whether the viewer or chance decides what happens, so measuring the film can't tell it all. */
+  private isLive(timeline: Timeline): boolean {
+    const { production } = this.options;
+    return timeline.scenes.some((s) => s.waits) || asksViewer(production) || hasChances(production);
+  }
+
+  /** Reads the music and sounds heard soon after `to`, and more if there's room. */
+  private async readSounds(to: Micros | PlaceToPlay): Promise<void> {
+    const { timeline } = this.state;
+    if (!timeline) return;
+    // One the measured film never played comes after the one before it, as in the running order.
+    const all = this.segments(timeline);
+    const saved = typeof to === 'number' ? null : this.placeOf(all, to.scene);
+    const before = saved && !saved.segment && all.find((s) => s.start === saved.start);
+    const t = (saved ? saved.start : (to as Micros)) + (before ? before.length : 0);
+    // The scenes as they played, which "go to scene" can take out of their order. In a live film,
+    // any may come next.
+    const order =
+      this.isLive(timeline) || saved?.segment === null
+        ? this.options.production.manifest.runningOrder.map((r) => r.scene)
+        : timeline.scenes.map((s) => s.scene);
+    // A file that won't read is silent, and the film plays on.
+    await this.sounds?.made?.prepare(order, t / MICROS).catch(() => undefined);
+  }
+
   /**
-   * The film's music and sounds, and its speak lines, made the first time: reading every file
-   * they need, and making every line not made yet, as the export does before it starts.
+   * The film's music and sounds, and its speak lines, made the first time: every line not made yet
+   * is, as the export does before it starts.
    */
   private soundsFor(timeline: Timeline): { ready: Promise<void> } {
     if (!this.sounds) {
       const made = this.options.sounds?.(timeline) ?? null;
       const speech = this.options.speech?.(timeline) ?? null;
-      const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
-      // A file that won't read, or a line that can't be made, is silent, and the film plays on.
-      const ready = Promise.all([
-        made?.prepare(order).catch(() => undefined),
+      // A line that can't be made is silent, and the film plays on.
+      const ready = Promise.resolve(
         speech?.prepare((made) => this.linesMade(made)).catch(() => undefined),
-      ]).then(() => void (this.voicesMade = null));
+      ).then(() => void (this.voicesMade = null));
       this.sounds = { made, speech, ready };
     }
     return this.sounds;

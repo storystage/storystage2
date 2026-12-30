@@ -784,6 +784,30 @@ describe('where somebody had got to, on the device (spec 05 section 6.8)', () =>
     expect(text(await folder.read(key))).toBe('one');
   });
 
+  it.each([
+    ['of a later version', { version: 2, ...place, scene: 6 }],
+    ['with no version', { ...place }],
+  ])('is as if there were none when the file is %s, and stays as it was', async (_, other) => {
+    const { store, folders, ava, key, saved } = await setUp();
+    const name = saved()[0]!;
+    await store.write(name.split('/'), bytes(JSON.stringify(other)));
+    const before = new Map(store.files);
+    // A newer StoryStage on this device could still read it, so only being asked to takes it away.
+    const folder = await folders.open(ava.id);
+    expect(await folder.progress(key)).toBeNull();
+    expect(await folder.list()).toHaveLength(1);
+    expect(text(await folder.read(key))).toBe('one');
+    expect(store.files.get(name)).toEqual(before.get(name));
+
+    // A save of the film tidies its folder, and keeps this too.
+    await folder.write(key, 'Film', bytes('two'));
+    expect(store.files.get(name)).toEqual(before.get(name));
+
+    // "Start again" does delete it.
+    await folder.clearProgress(key);
+    expect(saved()).toEqual([]);
+  });
+
   it('never keeps an unfinished film’s folder, or makes a film of one', async () => {
     const { store, folders, ava, key, saved } = await setUp();
     // The film's own files gone, as if it stopped part-way: only this file is left.

@@ -437,7 +437,10 @@ function heard() {
   const calls: unknown[][] = [];
   const ms = (n: number) => Math.round(n * 1000) / 1000;
   const sounds: ScreeningSounds = {
-    prepare: (scenes) => (calls.push(['prepare', [...scenes]]), Promise.resolve()),
+    prepare: (scenes, from) => (
+      calls.push(['prepare', [...scenes], ms(from ?? 0)]),
+      Promise.resolve()
+    ),
     scene: (scene, at, length) => void calls.push(['scene', scene, ms(at), ms(length ?? NaN)]),
     play: (time, speed) => void calls.push(['play', ms(time), speed]),
     commands: (scene, commands, at) =>
@@ -504,6 +507,20 @@ describe('soundFrom (the measured film’s music and sounds)', () => {
       ['scene', S3, 12, 3],
       ['play', 6, 1],
     ]);
+  });
+
+  it('gives a sound its block’s own part and loudness, and one without them neither', () => {
+    const own = { playFrom: micros(0.5), level: [[0, 0.4]] as const };
+    const told: unknown[] = [];
+    const h = heard();
+    const spy = {
+      ...h.sounds,
+      commands: ((_, given) => void told.push(...given)) as ScreeningSounds['commands'],
+    };
+    const [bell, ...others] = timeline.sounds!;
+    soundFrom(spy, all, { ...timeline, sounds: [{ ...bell!, ...own }, ...others] }, 0);
+    expect(told[0]).toMatchObject({ sound: 'bell', ...own });
+    for (const key of ['playFrom', 'level']) expect(told[1]).not.toHaveProperty(key);
   });
 
   it('gives each sound not over yet, from its scene’s start, so one playing is heard part-way', () => {
@@ -616,10 +633,44 @@ describe('ScreeningPlayer’s music and sounds', () => {
     expect(woken).toEqual(['before']);
     expect(given).toBe(timeline);
     const calls = h.take();
-    expect(calls[0]).toEqual(['prepare', order]);
+    expect(calls[0]).toEqual(['prepare', order, 0]);
     expect(calls[1]).toEqual(['end']);
     expect(calls.filter((c) => c[0] === 'scene').map((c) => c[1])).toEqual(order);
     expect(calls.at(-1)).toEqual(['play', 0, 1]);
+  });
+
+  it('reads the scenes in the order they played, past one a "go to scene" jumps over (S2)', async () => {
+    await settle();
+    const h = heard();
+    const p = exampleProduction();
+    const { method } = p.scenes.find((s) => s.id === 's1')!;
+    const jump: Statement = {
+      id: nodeId('jumptothird'),
+      kind: 'call',
+      target: { id: nodeId('jumpofscene'), kind: 'this' },
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: { id: nodeId('thethird'), kind: 'text', value: 's3' } },
+      details: {},
+    };
+    const types = p.program.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => (m.id === method ? { ...m, body: [...m.body, jump] } : m)),
+    }));
+    const film = { ...p, program: { ...p.program, types } };
+    const { player } = setup(film, { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's3']);
+    const from = timeline.scenes[1]!.start + 500_000;
+    await player.play(micros(from / 1_000_000));
+    expect(h.take()[0]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    player.pause();
+    h.take();
+    // The same after a jump along the bar while it plays.
+    await player.play(micros(0));
+    h.take();
+    const seeking = player.seek(micros(from / 1_000_000));
+    expect(h.calls[1]).toEqual(['prepare', ['s1', 's3'], Math.round(from / 1000) / 1000]);
+    await seeking;
   });
 
   it('goes quiet on Pause, and on Play goes on from there, sounds and all', async () => {
@@ -635,9 +686,9 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await after(1000);
     await player.play();
     const calls = h.take();
-    // Read once only, and told everything again from the paused place.
-    expect(calls.some((c) => c[0] === 'prepare')).toBe(false);
-    expect(calls[0]).toEqual(['end']);
+    // Read from the paused place, and told everything again from there.
+    expect(calls[0]).toEqual(['prepare', ['s1', 's2', 's3'], 0.3]);
+    expect(calls[1]).toEqual(['end']);
     expect(calls.at(-1)).toEqual(['play', 0.3, 1]);
   });
 
@@ -649,8 +700,11 @@ describe('ScreeningPlayer’s music and sounds', () => {
     await player.play();
     h.take();
     const seeking = player.seek(timeline.scenes[1]!.start);
-    // Before the new driver has fast-forwarded.
-    expect(h.calls).toEqual([['end']]);
+    // Before the new driver has fast-forwarded: quiet, and reading what's heard from there.
+    expect(h.calls).toEqual([
+      ['end'],
+      ['prepare', ['s1', 's2', 's3'], Math.round(timeline.scenes[1]!.start / 1000) / 1000],
+    ]);
     await seeking;
     expect(h.calls.at(-1)![0]).toBe('play');
   });
@@ -947,6 +1001,11 @@ describe('A question to the viewer (spec 22, section 7)', () => {
     return { calls, sounds };
   };
 
+  it('reads its sounds with every scene, as an answer may lead to any', async () => {
+    await settle();
+    expect(await readOnPlay(asking())).toEqual(['s1', 's2', 's3']);
+  });
+
   async function playing(more: Partial<ScreeningPlayerOptions> = {}) {
     await settle();
     const s = setup(asking(), more);
@@ -1064,6 +1123,31 @@ describe('A question to the viewer (spec 22, section 7)', () => {
   });
 });
 
+/** The scenes whose sounds are read on Play, where scene 1 goes to scene 3 as it's measured. */
+async function readOnPlay(production: Production): Promise<unknown> {
+  const jump: Statement = {
+    id: nodeId('jumptothird'),
+    kind: 'call',
+    target: { id: nodeId('jumpofscene'), kind: 'this' },
+    callee: { kind: 'story', name: 'goToScene' },
+    args: { scene: { id: nodeId('thethird'), kind: 'text', value: 's3' } },
+    details: {},
+  };
+  const [first, ...rest] = production.program.types;
+  const method = { ...first!.methods[0]!, body: [...first!.methods[0]!.body, jump] };
+  const program = {
+    ...production.program,
+    types: [{ ...first!, methods: [method, ...first!.methods.slice(1)] }, ...rest],
+  };
+  const h = heard();
+  const { player } = setup({ ...production, program }, { sounds: () => h.sounds });
+  const timeline = (await player.prepare())!;
+  expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1', 's3']);
+  await player.play();
+  player.dispose();
+  return h.calls.find((c) => c[0] === 'prepare')![1];
+}
+
 describe('A film with chances (spec 22, section 7.3)', () => {
   let made = 0;
   const id = () => nodeId(`qc${(made++).toString(36).padStart(4, '0')}`);
@@ -1108,6 +1192,12 @@ describe('A film with chances (spec 22, section 7.3)', () => {
     const caption = () => s.player.state.captions[0]?.text.replace('PENGUIN: ', '');
     return { ...s, measured, caption, seeds: () => seed - 100 };
   };
+
+  it('reads its sounds with every scene, as chance may lead to any', async () => {
+    await settle();
+    expect(await readOnPlay(film('interactive'))).toEqual(['s1', 's2', 's3']);
+    expect(await readOnPlay(film('linear'))).toEqual(['s1', 's3']);
+  });
 
   it('has new ones each time it’s played from the beginning', async () => {
     const { player, after, measured, caption } = await start('interactive');
@@ -1248,6 +1338,24 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
     await on(400);
     expect(player.state.error).toBeNull();
     expect(player.state.playing).toBe(true);
+  });
+
+  it('reads what’s heard from a saved place, wherever the scene comes', async () => {
+    const h = heard();
+    const { player } = setup(film(), { sounds: () => h.sounds });
+    const timeline = (await player.prepare())!;
+    const second = Math.round(timeline.scenes[1]!.start / 1000) / 1000;
+    const place = { scene: sceneId('s2'), variables: {} };
+    await player.playFrom(place);
+    expect(h.take()[0]).toEqual(['prepare', ['s1', 's2', 's3'], second]);
+    player.pause();
+    // One the measured film never played comes after the one before it, not at that one's start.
+    const without = { ...timeline, scenes: timeline.scenes.filter((s) => s.scene !== 's2') };
+    player.state = { ...player.state, timeline: without };
+    h.take();
+    await player.playFrom(place);
+    expect(h.take()[0]).toEqual(['prepare', ['s1', 's2', 's3'], second]);
+    player.dispose();
   });
 
   it('knows when Play would start from the beginning', async () => {

@@ -36,9 +36,9 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
-import { isViewerQuestion } from './interactive.ts';
 import { buttonWordsFit } from '../button-words.ts';
 import { clashOf } from './details.ts';
+import { isViewerQuestion } from './interactive.ts';
 import { canAct, takesMarker } from './markers.ts';
 import { shownProblem } from './shown.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';

@@ -299,15 +299,49 @@ describe('films StoryStage can’t open', () => {
     ]);
     await userEvent.click(within(box).getByRole('button', { name: 'Remove' }));
 
-    // The bin says it's there, under the pupil and by itself, with no Restore of its own.
+    // The bin says it's there, under the pupil and by itself, whose own Restore waits for theirs.
     expect(await within(bin()).findByText('1 film · Removed this minute')).toBeTruthy();
     const listed = within(bin()).getByText('A film StoryStage can’t open').closest('li')!;
     expect(listed.textContent).toContain('Sam’s (removed)');
-    expect(within(listed).queryByRole('button')).toBeNull();
+    expect(
+      within(listed)
+        .getByRole('button', { name: /^Restore/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
     expect(within(bin()).queryByText('No films yet.')).toBeNull();
     await userEvent.click(within(bin()).getByRole('button', { name: 'Restore Sam' }));
     expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
     expect(await (await classes.folder(ids[0]!)).unread()).toHaveLength(1);
+  });
+
+  it('restores one from the bin, as it is (step 2)', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'damaged');
+    await show(classes);
+    await userEvent.click(
+      await within(bin()).findByRole('button', { name: 'Restore A film StoryStage can’t open' }),
+    );
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(await (await classes.folder(ids[0]!)).unread()).toMatchObject([{ state: 'damaged' }]);
+  });
+
+  it('lists one kept from before the class list, and moves it with the rest (step 2)', async () => {
+    const store = memoryStore();
+    const classes = memoryClassFolders(undefined, undefined, store);
+    const device = await classes.openDevice();
+    const { key } = await device.write(null, 'Lost', new TextEncoder().encode('x'));
+    await store.write(['pupils', 'device', key, 'meta.json'], new TextEncoder().encode('{'));
+    await classes.close();
+    const sam = await classes.addPupil('Sam');
+    await show(classes);
+    const card = await screen.findByRole('region', {
+      name: 'Films kept from before the class list',
+    });
+    expect(within(card).getByText('A film StoryStage can’t open')).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: 'Move these films to…' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sam' }));
+    expect(await screen.findByText('Moved 1 film to Sam’s folder.')).toBeTruthy();
+    expect(await (await classes.folder(sam.id)).unread()).toHaveLength(1);
   });
 
   it('counts them beside the ones it can open, and one that’s only held as usual', async () => {

@@ -49,7 +49,7 @@ describe('palette', () => {
     expect(keys(groups)).toContain('movingAbout');
   });
 
-  it('offers no block that nothing runs, so no film stops at one', () => {
+  it('leaves out a block nothing runs yet, so no film stops at one', () => {
     expect(ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name)).toEqual(['goAlong']);
     // Everything else is run: by the story library, or by the runtime itself.
     for (const e of ENTRIES.filter(isBuilt))
@@ -60,6 +60,7 @@ describe('palette', () => {
     for (const target of [field(ID.cat), field(ID.camera), self()]) {
       const asks = words(palette(program, target, ID.scene, 'questions'), 'askTheAudience');
       expect(asks).toHaveLength(5);
+      // Choosing needs no typing, so it comes first (section 7.1).
       expect(asks[0]).toMatch(/ask to choose: \?\?\? from \?\?\?$/);
       expect(asks[1]).toMatch(/ask yes or no: \?\?\?$/);
     }

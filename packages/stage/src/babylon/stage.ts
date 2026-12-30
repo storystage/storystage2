@@ -12,6 +12,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/Engines/Extensions/engine.readTexture.js';
 import { Layer } from '@babylonjs/core/Layers/layer.js';
+import { FloatingOriginCurrentScene } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides.js';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { Ray as PickRay } from '@babylonjs/core/Culling/ray.core.js';
@@ -121,6 +122,7 @@ import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
+import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
 /** A camera with no rotation looks along +Z. */
@@ -497,8 +499,11 @@ export class BabylonStage implements EditableStage {
   /**
    * Babylon.js gets a model's face shapes right only from the second drawing of them, so the
    * first frame with a face showed none (seen on Seed-san), and the live loop drew a cut-out's
-   * first fades without blending while that shader compiled. Draws every face shape a little,
-   * and then none, and each cut-out part faded, unseen, as a scene loads.
+   * first fades without blending while that shader compiled. Gets the shaders of every part faded
+   * ready as a scene loads, and draws every face shape a little, and then none, unseen.
+   *
+   * Without a face, one part is drawn for all that share shaders. Drawing every part took eight
+   * buffers for each on WebGPU, about 7,900 for a scene of 945 parts (S4 found it, 29 Dec 2026).
    */
   private async warm(scene: Scene): Promise<void> {
     const views = [...this.views.values()].filter((v) => v.needsWarming);
@@ -506,11 +511,19 @@ export class BabylonStage implements EditableStage {
     const unseen = new RenderTargetTexture('warm', { width: 16, height: 16 }, scene, {
       generateMipMaps: false,
     });
+    const meshes = views.flatMap((v) => v.meshes);
+    const faces = meshes.filter((m) => m.morphTargetManager);
     try {
-      unseen.renderList = scene.meshes.slice();
       unseen.activeCamera = this.camera;
       for (const warm of [true, false]) {
         for (const view of views) view.warm(warm);
+        if (warm) {
+          shadersOf(meshes, unseen);
+          await readyOrGone(scene);
+          if (scene.isDisposed || scene !== this.scene) return;
+          unseen.renderList = [...new Set([...faces, ...oneOfEach(meshes, unseen)])];
+        } else unseen.renderList = faces;
+        if (unseen.renderList.length === 0) continue;
         unseen.render();
         await readyOrGone(scene);
         if (scene.isDisposed || scene !== this.scene) return;
@@ -715,9 +728,11 @@ export class BabylonStage implements EditableStage {
     await looksReady(scene, this.film);
     // A load meanwhile replaced the scene: the frame is the new one's.
     if (scene !== this.scene) return this.renderFrame();
-    if (this.leaving) {
-      await readyOrGone(this.leaving.scene);
-      await looksReady(this.leaving.scene, this.leaving.film);
+    // Kept, as the crossfade may end meanwhile.
+    const { leaving } = this;
+    if (leaving) {
+      await readyOrGone(leaving.scene);
+      await looksReady(leaving.scene, leaving.film);
       if (scene !== this.scene) return this.renderFrame();
       this.drawLeaving();
     }
@@ -840,6 +855,7 @@ export class BabylonStage implements EditableStage {
     const close = () => {
       this.dropPreloaded();
       this.engine.dispose();
+      this.forget();
     };
     if (this.underWay.size === 0) return close();
     const closeOnce = () => {
@@ -978,7 +994,33 @@ export class BabylonStage implements EditableStage {
 
   private dropScene(scene: Scene | null, library: ModelLibrary | null): void {
     library?.dispose();
+    // Its drawing order knows every object, and Babylon.js's compiled shaders keep a dropped scene.
+    scene?.setRenderingOrder(0);
     scene?.dispose();
+  }
+
+  /**
+   * Lets go of what a closed stage drew. A page can keep hold of the stage itself (React keeps a
+   * component's last state), and Babylon.js of the last scene drawn: about 50 MB for seven people.
+   */
+  private forget(): void {
+    this.library = null;
+    this.camera = null;
+    this.timeline = new Timeline();
+    this.views = new Map();
+    this.owners = new Map();
+    this.shapes = new Map();
+    this.cores.clear();
+    this.overhead = [];
+    this.watches = [];
+    this.showSky = null;
+    this.showFade = null;
+    this.glow = null;
+    this.shadows = null;
+    this.lamps = null;
+    this.particles = null;
+    this.film = null;
+    FloatingOriginCurrentScene.getScene = () => undefined;
   }
 
   private dropPreloaded(): void {
@@ -994,6 +1036,10 @@ export class BabylonStage implements EditableStage {
     target.dispose();
     this.dropScene(scene, library);
     this.leaving = null;
+  }
+
+  endCrossfade(): void {
+    this.dropLeaving();
   }
 
   /**

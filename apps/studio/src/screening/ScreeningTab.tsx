@@ -58,11 +58,20 @@ import {
   QuestionBox,
   StartAgainQuestion,
 } from '@storystage/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import {
   filmHasKeys,
   playedProgram,
   sceneVaries,
+  viewerActs,
   type FrameId,
   type Production,
   type SceneId,
@@ -76,6 +85,9 @@ import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
 import { HistoryButtons, useHistory } from '../history.tsx';
 import { screenSignals } from '../learn/signals.ts';
+import { MoveBadges } from '../moving/MoveBadges.tsx';
+import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
+import { isDrag } from '../moving/stageMoves.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
@@ -192,6 +204,16 @@ function measuredSounds(
     // A film that waits for the viewer plays live, so its music fades out by this; a scene that
     // waits, asks or goes by chance has no length to fade by.
     runLength: (scene) => (waits.has(scene) ? null : (lengths.get(scene) ?? null)),
+    // Without a scene that waits, the film plays as it was measured, so its blocks' sounds are known.
+    ...(waits.size > 0
+      ? {}
+      : {
+          blocks: (timeline.sounds ?? []).map((s) => ({
+            sound: s.sound,
+            start: s.start / 1_000_000,
+            end: (s.start + s.duration) / 1_000_000,
+          })),
+        }),
     bytes: (sound) => {
       const clip = p.manifest.sounds?.find((c) => c.id === sound);
       return clip ? files.bytes(clip) : (files.shelf?.(sound) ?? null);
@@ -427,6 +449,34 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const asking = savedPlace.asking?.player === slot.get() ? savedPlace.asking : null;
 
   const hasKeys = useMemo(() => filmHasKeys(production), [production]);
+  // Moving things as the film plays (spec 23): a new strip for each run: the first Play, and any
+  // from the start or after the end. A jump along the bar is still the same run.
+  const moves = useMemo(
+    () => playable.scenes.some((s) => viewerActs(playable.program, playable, s.id).moves),
+    [playable],
+  );
+  const [moveShown, setMoveShown] = useState(NOT_SHOWN);
+  const [run, setRun] = useState(0);
+  /** Carry on, and Start again, play the film anew without the Play button. */
+  const newRun = (then: () => void) => () => {
+    setRun((n) => n + 1);
+    then();
+  };
+  const ended = !state.playing && state.timeline !== null && state.time >= state.timeline.length;
+  const playingScene =
+    state.showing?.scene ??
+    (state.timeline ? sceneAt(segments(production, state.timeline), state.time)?.scene : null) ??
+    null;
+  /** To Play, or where that can't be reached, as in full screen, to the picture. */
+  const focusHome = useCallback(() => {
+    const picture = canvasRef.current;
+    const player = picture?.closest('.sr-player');
+    const full = document.fullscreenElement === player || player?.hasAttribute('data-filled');
+    const play = player
+      ?.closest('.sr-rough-cut')
+      ?.querySelector<HTMLElement>('.sr-controls button');
+    (full ? picture?.querySelector('canvas') : play)?.focus();
+  }, []);
 
   // The scene has come to wait for its viewer; and for Learn's fifth film, they've clicked it.
   // Paused, a click does nothing in the film, so it isn't an answer.
@@ -438,10 +488,18 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // The note that says so, which a short window has below its edge.
     const note = host?.closest('.sr-rough-cut')?.querySelector('.sr-bar ~ [role="status"]');
     note?.scrollIntoView?.({ block: 'nearest' });
-    const clicked = () => screenSignals.answered(waitingIn);
-    host?.addEventListener('click', clicked, true);
-    return () => host?.removeEventListener('click', clicked, true);
-  }, [waitingIn]);
+    if (!host) return;
+    // Letting go of something dragged isn't a click, though the browser says it is.
+    const drag = isDrag(host, () => stage?.viewer.held() != null);
+    const clicked = () => {
+      if (!drag.was()) screenSignals.answered(waitingIn);
+    };
+    host.addEventListener('click', clicked, true);
+    return () => {
+      drag.stop();
+      host.removeEventListener('click', clicked, true);
+    };
+  }, [waitingIn, stage]);
 
   // Playing, or on its way to: what Pause stops, and what gives nothing else the film's worker.
   const going = state.playing || state.starting !== null;
@@ -776,6 +834,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
                   ? frameStart(production, timeline, frame)
                   : null;
               setChosen(null);
+              // The first Play is a run wherever it starts: a click along the bar can come first.
+              if (run === 0 || (from === null ? ended || state.time === 0 : from === 0))
+                setRun((n) => n + 1);
               screenSignals.played();
               void savedPlace.play(from ?? undefined);
             }
@@ -786,7 +847,6 @@ export function ScreeningTab(props: ScreeningTabProps) {
             if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
           }}
-          player={<div ref={canvasRef} className="sr-canvas" />}
           {...(savedPlace.startAgain ? { onStartAgain: savedPlace.startAgain } : {})}
           cover={
             asking?.kind === 'carryOn' ? (
@@ -794,15 +854,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
                 // Play pressed again asks again, with the focus on the question.
                 key={asking.n}
                 keptIn={savedPlace.news!.keptIn}
-                onCarryOn={asking.onCarryOn}
-                onStartAgain={asking.onStartAgain}
+                onCarryOn={newRun(asking.onCarryOn)}
+                onStartAgain={newRun(asking.onStartAgain)}
                 onBack={asking.onLeave}
               />
             ) : asking ? (
               <StartAgainQuestion
                 key={asking.n}
                 saved={asking.saved}
-                onStartAgain={asking.onStartAgain}
+                onStartAgain={newRun(asking.onStartAgain)}
                 onKeepPlaying={asking.onLeave}
               />
             ) : null
@@ -817,10 +877,39 @@ export function ScreeningTab(props: ScreeningTabProps) {
               />
             )
           }
-          {...(state.question || hasKeys
+          player={
+            <>
+              <div ref={canvasRef} className="sr-canvas" />
+              {moves && stage && run > 0 && !ended && (
+                <MoveBadges
+                  viewer={stage.viewer}
+                  playing={state.playing && !state.question}
+                  {...moveShown}
+                />
+              )}
+            </>
+          }
+          {...(moves || hasKeys || state.question
             ? {
                 below: (
                   <>
+                    {/* A question takes the row while it's asked: the film waits for nothing else. */}
+                    {moves &&
+                      (stage && run > 0 && playingScene ? (
+                        <MoveStrip
+                          hidden={!!state.question}
+                          key={run}
+                          viewer={stage.viewer}
+                          scene={playingScene}
+                          playing={state.playing}
+                          ended={ended}
+                          onShow={setMoveShown}
+                          onFocusHome={focusHome}
+                        />
+                      ) : (
+                        // Its button's space is there before a run, so the page doesn't move.
+                        <div className="sr-move-room" hidden={!!state.question} />
+                      ))}
                     {state.question && (
                       <QuestionBox
                         key={state.question.id}
@@ -828,18 +917,20 @@ export function ScreeningTab(props: ScreeningTabProps) {
                         onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
                       />
                     )}
-                    <SceneKeyButtons
-                      host={canvasRef}
-                      production={production}
-                      // Before Play, the first scene's, so the page doesn't move as it starts.
-                      scene={
-                        state.showing?.scene ?? production.manifest.runningOrder[0]?.scene ?? null
-                      }
-                      playing={state.playing}
-                      away={state.question !== null}
-                      onControl={(act) => slot.get()?.control(act)}
-                      onPause={() => slot.get()?.pause()}
-                    />
+                    {hasKeys && (
+                      <SceneKeyButtons
+                        host={canvasRef}
+                        production={production}
+                        // Before Play, the first scene's, so the page doesn't move as it starts.
+                        scene={
+                          state.showing?.scene ?? production.manifest.runningOrder[0]?.scene ?? null
+                        }
+                        playing={state.playing}
+                        away={state.question !== null}
+                        onControl={(act) => slot.get()?.control(act)}
+                        onPause={() => slot.get()?.pause()}
+                      />
+                    )}
                   </>
                 ),
               }

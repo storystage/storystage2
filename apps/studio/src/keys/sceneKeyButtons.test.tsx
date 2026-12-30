@@ -29,16 +29,23 @@ const press = (button: string, words?: string) =>
 
 const example = exampleProduction();
 const scene = example.manifest.runningOrder[0]!.scene;
-function film(...listeners: ListenerDecl[]): Production {
+const second = example.manifest.runningOrder[1]!.scene;
+const film = (...listeners: ListenerDecl[]) => twoScenes(listeners, []);
+function twoScenes(first: ListenerDecl[], next: ListenerDecl[]): Production {
   const p = withFilmKind(example, 'interactive');
-  const method = p.scenes.find((s) => s.id === scene)!.method;
+  const methodOf = (its: string) => p.scenes.find((s) => s.id === its)!.method;
+  const has = new Map([
+    [methodOf(scene), first],
+    [methodOf(second), next],
+  ]);
   return {
     ...p,
     program: {
       ...p.program,
-      types: p.program.types.map((t) =>
-        t.methods.some((m) => m.id === method) ? { ...t, listeners } : { ...t, listeners: [] },
-      ),
+      types: p.program.types.map((t) => ({
+        ...t,
+        listeners: t.methods.flatMap((m) => has.get(m.id) ?? []),
+      })),
     },
   };
 }
@@ -52,8 +59,10 @@ function Player({
   p,
   playing = true,
   away = false,
+  at = scene,
 }: {
   p: Production;
+  at?: typeof scene;
   playing?: boolean;
   away?: boolean;
 }) {
@@ -66,7 +75,7 @@ function Player({
       <SceneKeyButtons
         host={host}
         production={p}
-        scene={scene}
+        scene={at}
         playing={playing}
         away={away}
         onControl={heard}
@@ -141,6 +150,60 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     expect(sent).toHaveLength(4);
   });
 
+  it('carries a push on into the next scene that has a joystick, and only there', async () => {
+    // A push is sent at most 10 times a second.
+    const apart = async () => {
+      await act(() => new Promise((done) => setTimeout(done, 120)));
+      sent.length = 0;
+    };
+    const p = twoScenes(all, [on('steerWithJoystick')]);
+    const { rerender, container } = render(<Player p={p} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show buttons' }));
+    const stick = () => container.querySelector('.ss-joystick')!;
+    fireEvent.pointerDown(stick(), { button: 0, pointerId: 7, clientX: 0, clientY: -90 });
+    fireEvent.keyDown(picture(), { key: '1' });
+    expect(sent).toEqual(['steer 0 1', 'button 1']);
+    // The finger stays where it is, so nothing more would come from it. A button is let go.
+    rerender(<Player p={p} at={second} />);
+    expect(sent.slice(2)).toEqual(['buttonRelease 1']);
+    fireEvent.pointerUp(stick(), { pointerId: 7 });
+    expect(sent.slice(3)).toEqual(['steer 0 0']);
+    // From the keyboard too, and let go there.
+    await apart();
+    fireEvent.keyDown(picture(), { key: 'w' });
+    rerender(<Player p={p} at={scene} />);
+    fireEvent.keyUp(picture(), { key: 'w' });
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0']);
+
+    const none = twoScenes(all, []);
+    await apart();
+    rerender(<Player p={none} />);
+    fireEvent.pointerDown(stick(), { button: 0, pointerId: 8, clientX: 0, clientY: -90 });
+    rerender(<Player p={none} at={second} />);
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0']);
+    await apart();
+    rerender(<Player p={none} />);
+    fireEvent.keyDown(picture(), { key: 'w' });
+    rerender(<Player p={none} at={second} />);
+    expect(sent).toEqual(['steer 0 1', 'steer 0 0']);
+    rerender(<Player p={none} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Hide buttons' }));
+  });
+
+  it('keeps a held button down in the next scene that has it, and lets go of one it hasn’t', () => {
+    // Said to be let go, it would run an event there for letting go, though nobody had.
+    const p = twoScenes([press('button1'), press('button2')], [press('button1')]);
+    const { rerender } = render(<Player p={p} />);
+    pads = [pad([0, 0], 1)];
+    tell('gamepadconnected', pads[0]!);
+    fireEvent.keyDown(picture(), { key: '1' });
+    expect(sent).toEqual(['button 2', 'button 1']);
+    rerender(<Player p={p} at={second} />);
+    expect(sent.slice(2)).toEqual(['buttonRelease 2']);
+    fireEvent.keyUp(picture(), { key: '1' });
+    expect(sent.slice(3)).toEqual(['buttonRelease 1']);
+  });
+
   it('leaves an event its own key, and does nothing for a control the scene hasn’t', () => {
     const w = on(
       'keyPress',
@@ -183,5 +246,33 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     expect(screen.getByText(lost)).toBeTruthy();
     rerender(<Player p={p} />);
     expect(screen.queryByText(lost)).toBeNull();
+  });
+
+  it('says so of a gamepad that can’t work here, until it goes', async () => {
+    const p = twoScenes(all, []);
+    const { rerender } = render(<Player p={p} />);
+    const other = Object.assign(pad([0, 0], 0), { mapping: '' });
+    pads = [other];
+    tell('gamepadconnected', other);
+    const wont = /^This gamepad won’t work here\./;
+    const said = () => screen.getByText(wont).textContent;
+    expect(screen.getByText(wont).getAttribute('role')).toBe('status');
+    // What it says to use is what's there: the row is hidden at first.
+    expect(said()).toMatch(/Choose Show buttons, and use those instead\.$/);
+    await userEvent.click(screen.getByRole('button', { name: 'Show buttons' }));
+    expect(said()).toMatch(/Use the joystick on the screen instead\.$/);
+    await userEvent.click(screen.getByRole('button', { name: 'Use arrow buttons instead' }));
+    expect(said()).toMatch(/Use the buttons on the screen instead\.$/);
+    await userEvent.click(screen.getByRole('button', { name: 'Use the joystick' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hide buttons' }));
+    expect(sent).toEqual([]);
+    // A scene with nothing for a gamepad says nothing of one.
+    rerender(<Player p={p} at={second} />);
+    expect(screen.queryByText(wont)).toBeNull();
+    rerender(<Player p={p} />);
+    expect(screen.queryByText(wont)).toBeTruthy();
+    pads = [];
+    tell('gamepaddisconnected', other);
+    expect(screen.queryByText(wont)).toBeNull();
   });
 });

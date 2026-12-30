@@ -24,6 +24,7 @@ import {
   describer,
   isSceneScript,
   methodTitle,
+  neverRuns,
   takesParameters,
   type PaletteTab,
 } from '@storystage/story-api/editing';
@@ -562,6 +563,12 @@ export function CodeEditor({
                 {words.t('filmKind.makeInteractive')}
               </Button>
             )}
+          </div>
+        )}
+        {/* Tiles says this itself, under the event's name (S6). */}
+        {shown === 'blocks' && m.kind === 'listener' && neverRuns(p.program, m) && (
+          <div className="fk-note">
+            <NeutralNote>{neverRuns(p.program, m)}</NeutralNote>
           </div>
         )}
         {/* Beside Tabs, not in it: React Aria draws what's in Tabs twice, once hidden. A new

@@ -110,6 +110,27 @@ async function screeningRoom(page: Page) {
   return { room, button };
 }
 
+test('an on-screen key stays down though it takes the focus from the picture', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { room, button } = await screeningRoom(page);
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  const picture = page.locator('.sr-canvas canvas');
+  await picture.click();
+  await expect(picture).toBeFocused();
+  await button('E key').hover();
+  await page.mouse.down();
+  await expect.poll(() => heard(page)).toContain('e down');
+  await expect(picture).not.toBeFocused();
+  // Long enough for the film to say so, had it heard the key let go (S3's find). Looked at once, as
+  // an `expect` would wait until the words had gone again.
+  await page.waitForTimeout(1_000);
+  expect(await room.getByText('Let go!').count()).toBe(0);
+  await page.mouse.up();
+  await expect(room.getByText('Let go!')).toBeVisible();
+});
+
 test('a button is its key: pressed, held and let go', async ({ page }) => {
   test.setTimeout(150_000);
   const { room, button } = await screeningRoom(page);
@@ -130,7 +151,9 @@ test('a button is its key: pressed, held and let go', async ({ page }) => {
   await button('E key').hover();
   await page.mouse.down();
   await expect.poll(() => heard(page)).toContain('e down');
-  await expect(room.getByText('Let go!')).toHaveCount(0);
+  // Looked at once, as an `expect` would wait until the words had gone again (S2).
+  await page.waitForTimeout(1_000);
+  expect(await room.getByText('Let go!').count()).toBe(0);
   await page.mouse.up();
   await expect(room.getByText('Let go!')).toBeVisible();
 
@@ -419,7 +442,11 @@ test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec
   await button('Play').click();
   await expect(button('Pause')).toBeVisible();
 
-  // Straight after Play, with the row hidden: the letters steer, and 1 is button 1.
+  // Pause is there while the film gets ready too, when a key does nothing: wait for its clock.
+  const bar = room.getByRole('slider', { name: /film/i });
+  await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+
+  // With the row hidden, the letters steer, and 1 is button 1.
   await page.keyboard.down('w');
   await page.keyboard.up('w');
   await page.keyboard.press('1');
@@ -471,6 +498,27 @@ test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec
     'steer 0 0',
     'buttonRelease 2',
   ]);
+});
+
+test('the space bar on the on-screen Space is one press, let go once', async ({ page }) => {
+  test.setTimeout(150_000);
+  const release = film((say) => [onKeys(['space'], 'fireOnceOnRelease', [say('Let go!')])]);
+  await openFilm(page, release, 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await expect(button('Play')).toBeEnabled({ timeout: 60_000 });
+  await listen(page);
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await button('Space key').focus();
+  await heard(page);
+  await page.keyboard.down(' ');
+  await page.waitForTimeout(300);
+  await page.keyboard.up(' ');
+  await expect(room.getByText('Let go!')).toBeVisible();
+  expect(await heard(page)).toEqual(['  down', '  up']);
 });
 
 test('a keyboard alone can steer where the scene’s own events have its keys (spec 22, 5.2)', async ({

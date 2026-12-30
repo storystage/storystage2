@@ -4,6 +4,7 @@
  * one production to the next, for `studio.commit`; the program isn't touched.
  */
 import {
+  OBJECT_SIZE,
   aimedAt,
   tiltOf,
   turnOf,
@@ -47,7 +48,7 @@ export const FIELD_LIMITS: Record<SetupField, { min: number; max: number; step: 
   turn: { min: 0, max: 1, step: 0.125 },
   // Degrees down: a spotlight only.
   tilt: { min: -90, max: 90, step: 1 },
-  size: { min: 0.1, max: 10, step: 0.1 },
+  size: { ...OBJECT_SIZE, step: 0.1 },
 };
 
 /**

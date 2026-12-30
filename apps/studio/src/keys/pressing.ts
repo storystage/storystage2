@@ -16,8 +16,8 @@ const REPEAT_MS = 33;
 export interface Pressing {
   /** Whether one of them has the button down now. Said again, nothing more happens. */
   set(from: Presses, button: Button, down: boolean): void;
-  /** Everything is let go. */
-  letGo(): void;
+  /** Everything is let go, but for a button that `keep` says to leave as it is. */
+  letGo(keep?: (button: Button) => boolean): void;
 }
 
 export function pressing(
@@ -52,8 +52,9 @@ export function pressing(
   };
   return {
     set,
-    letGo() {
-      for (const button of [1, 2] as const) for (const from of by[button]) set(from, button, false);
+    letGo(keep) {
+      for (const button of [1, 2] as const)
+        if (!keep?.(button)) for (const from of by[button]) set(from, button, false);
     },
   };
 }

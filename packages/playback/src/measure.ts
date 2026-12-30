@@ -7,7 +7,13 @@
 import type { FilmValues, NodeId } from '@storystage/ast';
 import { waitsForViewer, type SceneId, type Transition } from '@storystage/production';
 import type { RuntimeError } from '@storystage/runtime';
-import { micros, type Micros, type StageCommand } from '@storystage/story-api';
+import {
+  micros,
+  soundPart,
+  type Micros,
+  type SoundPart,
+  type StageCommand,
+} from '@storystage/story-api';
 import { Playback, type Missing, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
 
 /** The longest film (spec 08, section 4): 10 minutes. */
@@ -80,10 +86,11 @@ export type MeasuredEnd =
 
 /**
  * A sound the film plays (`playAudio`'s `sound` command; decision 0076), on the film's clock:
- * `duration` is how long it plays: the part it uses, cut at its scene's end. One the film hasn't got
- * plays silent, so it isn't here.
+ * `duration` is how long it plays: the part it uses, cut at its scene's end, and `playFrom` and `level`
+ * are the block's own (`SoundPart`). One the film hasn't got plays silent, so it isn't here, and
+ * neither is one with nothing left to play.
  */
-export interface MeasuredSound {
+export interface MeasuredSound extends SoundPart {
   readonly scene: SceneId;
   /** As the block names it: an imported clip's id, or a shelf sound's Backstage id. */
   readonly sound: string;
@@ -171,12 +178,13 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
       case 'commands': {
         const start = scenes.at(-1)?.start ?? 0;
         for (const c of e.commands) {
-          if (c.kind === 'sound' && !c.missing)
+          if (c.kind === 'sound' && !c.missing && c.duration > 0)
             sounds.push({
               scene: e.scene,
               sound: c.sound,
               start: start + c.start,
               duration: c.duration,
+              ...soundPart(c),
             });
           const line = lineSaid(e.scene, start, c);
           if (line) lines.push(line);

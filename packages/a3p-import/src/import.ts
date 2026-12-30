@@ -14,6 +14,7 @@ import {
   filmKindFor,
   FORMAT_VERSION,
   sceneId,
+  STARTING_STORY,
   type PackedModel,
   type Production,
   type SceneCard,
@@ -21,6 +22,7 @@ import {
 import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
+import { firstFrame } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
@@ -233,9 +235,14 @@ export function importDecodedWorld(
     },
     program: built.program,
     scenes: [{ id: scene, setup: world.setup, method: built.sceneMethod }],
-    storyboard: { logline: '', synopsis: '', arc: { template: 'free', parts: [] }, cards: [card] },
+    storyboard: {
+      ...STARTING_STORY,
+      arc: { template: 'free', parts: [] },
+      cards: [card],
+    },
     script: [],
-    frames: [],
+    // The page draws the models on it (`drawFirstFrame`).
+    frames: [firstFrame(scene)],
   };
 
   // The import makes what `checkReferences` asks for; anything else is a bug here, not the file's.

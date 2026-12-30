@@ -216,6 +216,12 @@ export interface Stage {
   preload(setup: SceneSetup): Promise<void>;
 
   /**
+   * Ends a crossfade that's still going: the scene before goes now, and the new one is seen whole.
+   * Going back in the scene doesn't bring it back. With none going, it does nothing.
+   */
+  endCrossfade(): void;
+
+  /**
    * What the last `load` couldn't find, in set-up order: the backdrop's parts, then each object's
    * model, or the posed joints its model hasn't got; then each missing sound that commands
    * scheduled since have named, once, in the order of their first start (`reset` forgets them).

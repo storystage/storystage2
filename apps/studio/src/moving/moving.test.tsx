@@ -6,7 +6,7 @@ import { MoveThings } from '@storystage/ui';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { MoveBadges } from './MoveBadges.tsx';
-import { badged, movableThings, stageMoves } from './stageMoves.ts';
+import { badged, isDrag, movableThings, stageMoves } from './stageMoves.ts';
 
 const box = (id: string, x: number, z = 0) => ({
   id: objectId(id),
@@ -239,5 +239,33 @@ describe('the badges', () => {
   it('hide on what’s being dragged, unless it has gone behind something', () => {
     expect(badged(some(2, { dragged: true }), shut).map((m) => m.object)).toEqual(['o1']);
     expect(badged(some(2, { dragged: true, outOfSight: true }), shut)).toHaveLength(2);
+  });
+});
+
+describe('a click on the picture that is only the end of a drag', () => {
+  it('is known by what was held and how far the press moved', () => {
+    const host = document.createElement('div');
+    let held = false;
+    const drag = isDrag(host, () => held);
+    const press = (by: number, holding: boolean, pointerType = 'mouse') => {
+      const at = (type: string, clientX: number) =>
+        host.dispatchEvent(
+          Object.assign(new MouseEvent(type, { clientX, clientY: 0 }), { pointerType }),
+        );
+      at('pointerdown', 100);
+      held = holding;
+      at('pointerup', 100 + by);
+      return drag.was();
+    };
+    expect(press(40, true)).toBe(true);
+    // The strip holds something while the viewer clicks.
+    expect(press(2, true)).toBe(false);
+    // Nothing to move there: the stage still takes it as a click.
+    expect(press(40, false)).toBe(false);
+    // A finger is less steady.
+    expect([press(10, true, 'touch'), press(10, true)]).toEqual([false, true]);
+    expect(press(0, false)).toBe(false);
+    drag.stop();
+    expect(press(40, true)).toBe(false);
   });
 });
