@@ -85,6 +85,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1']),
   isBackstageItem: () => true,
   interactive: true,
+  hasSound: () => true,
 };
 const problems = (...steps: PlanStep[]) => checkPlan(steps, world);
 const first = (...steps: PlanStep[]) => problems(...steps)[0];

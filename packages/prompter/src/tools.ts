@@ -354,11 +354,11 @@ const DEFINITIONS: Readonly<Record<ToolName, ToolDefinition>> = {
       event: oneOf(LISTENER_EVENTS, 'Which event, from the Story API catalog.'),
       objects: list(
         text('An object name.'),
-        'The objects it is about: what is clicked (none for any), what the arrow keys move, or the first group.',
+        'The objects it is about: what is clicked (none for any), what the arrow keys or the viewer can move, what is dropped, or the first group.',
       ),
       other_objects: list(
         text('An object name.'),
-        'The second group, for collisions and proximity; otherwise none.',
+        'The second group, for collisions and proximity, or what it is dropped on; otherwise none.',
       ),
       number: number('Seconds between runs for timer; metres for proximity.'),
       ...CHANGE_FIELDS,

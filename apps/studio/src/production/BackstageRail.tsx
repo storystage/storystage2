@@ -75,6 +75,11 @@ export interface BackstageRailProps extends Thumbnails {
   addLabel?(item: BackstageItem, name: string): string;
   /** Under the items: the Storyboard's "Can't find it?". */
   readonly footer?: ReactNode;
+  /**
+   * To choose one model in a dialog: the panel is open from the start, at this section, and stays
+   * open. There's no Backdrops, and the button says Choose.
+   */
+  readonly choosing?: Exclude<Section, 'backdrops'>;
   /** Items drag onto the scene view. Off where there's nowhere to drop them. Default true. */
   readonly draggable?: boolean;
 }
@@ -88,9 +93,10 @@ export function BackstageRail({
   canAdd,
   addLabel,
   footer,
+  choosing,
   draggable = true,
 }: BackstageRailProps) {
-  const [open, setOpen] = useState<Section | null>(null);
+  const [open, setOpen] = useState<Section | null>(choosing ?? null);
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
   // The box shows each letter at once; the list follows when it's ready.
@@ -138,15 +144,15 @@ export function BackstageRail({
       ? 'countBackdrops'
       : 'count';
   return (
-    <div className="pr-rail-area">
+    <div className={choosing ? 'pr-rail-area pr-rail-choosing' : 'pr-rail-area'}>
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => !choosing || s.id !== 'backdrops').map((s) => (
           <ToggleButton
             key={s.id}
             className="pr-rail-button"
             isSelected={open === s.id}
             onChange={(on) => {
-              setOpen(on ? s.id : null);
+              setOpen(on || choosing ? s.id : null);
               setSearch('');
             }}
           >
@@ -165,12 +171,14 @@ export function BackstageRail({
                 placeholder={words.t('production.backstage.searchPlaceholder')}
               />
             </SearchField>
-            <Button
-              variant="quiet"
-              icon="close"
-              aria-label={words.t('production.backstage.close')}
-              onPress={() => setOpen(null)}
-            />
+            {!choosing && (
+              <Button
+                variant="quiet"
+                icon="close"
+                aria-label={words.t('production.backstage.close')}
+                onPress={() => setOpen(null)}
+              />
+            )}
           </div>
           {shown.length === 0 ? (
             <p className="pr-backstage-note">
@@ -197,6 +205,7 @@ export function BackstageRail({
                 onLooks={openLooks}
                 canAdd={canAdd}
                 addLabel={addLabel}
+                choosing={choosing !== undefined}
                 draggable={draggable}
               />
             </>
@@ -238,6 +247,7 @@ const Cards = memo(function Cards({
   onLooks,
   canAdd,
   addLabel = addWords,
+  choosing,
   draggable,
 }: Pick<BackstageRailProps, 'thumbnail' | 'readThumbnail' | 'onUse' | 'canAdd'> & {
   label: string;
@@ -245,6 +255,7 @@ const Cards = memo(function Cards({
   cards: readonly BackstageCard[];
   onLooks(card: BackstageCard, button: Element): void;
   addLabel: BackstageRailProps['addLabel'];
+  choosing: boolean;
   draggable: boolean;
 }) {
   const items = useMemo(() => cards.map((c) => ({ ...c, id: c.key })), [cards]);
@@ -307,12 +318,12 @@ const Cards = memo(function Cards({
               <Button
                 slot={null}
                 variant="quiet"
-                icon="add"
+                {...(choosing ? {} : { icon: 'add' })}
                 isDisabled={!canAdd}
                 aria-label={addLabel(item, name)}
                 onPress={() => onUse(item)}
               >
-                {words.t(`production.backstage.${verbOf(item)}`)}
+                {words.t(`production.backstage.${choosing ? 'choose' : verbOf(item)}`)}
               </Button>
             </GridListItem>
           );

@@ -5,6 +5,7 @@ import {
   openProduction,
   saveProduction,
   type FilmKind,
+  type Production,
 } from '@storystage/production';
 import { expect, type Page } from '@playwright/test';
 
@@ -128,8 +129,8 @@ export async function switchTo(page: Page, editor: EditorName) {
   );
 }
 
-/** The program in the film, read from Save a copy. */
-export async function savedProgram(page: Page): Promise<Program> {
+/** The file that Save a copy writes. */
+export async function savedBytes(page: Page): Promise<Uint8Array> {
   await page.evaluate(() => delete (window as unknown as Record<string, unknown>).savedCopy);
   await filmMenu(page).click();
   await page.getByRole('menuitem', { name: 'Save a copy…' }).click();
@@ -139,10 +140,18 @@ export async function savedProgram(page: Page): Promise<Program> {
   const bytes = await page.evaluate(
     () => (window as unknown as { savedCopy: { bytes: number[] } }).savedCopy.bytes,
   );
-  const opened = openProduction(new Uint8Array(bytes));
-  if (opened.status !== 'ok') throw new Error(`The saved copy didn't open: ${opened.status}`);
-  return opened.production.program;
+  return new Uint8Array(bytes);
 }
+
+/** The film in that file. */
+export async function savedFilm(page: Page): Promise<Production> {
+  const opened = openProduction(await savedBytes(page));
+  if (opened.status !== 'ok') throw new Error(`The saved copy didn't open: ${opened.status}`);
+  return opened.production;
+}
+
+/** The program in the film, read from Save a copy. */
+export const savedProgram = async (page: Page): Promise<Program> => (await savedFilm(page)).program;
 
 /** The stage's own Undo (07-ux section 7.5), named for its step. */
 export const undoButton = (page: Page) =>

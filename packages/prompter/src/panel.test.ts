@@ -246,11 +246,12 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(turn).toContain('<storyboard_data>');
   });
 
-  it("never sends the film's credits or a model's maker, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
+  it("never sends the film's credits, a model's maker or a sound's name, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
     // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
     // manifest's ownCredits (format 1.16.0; an older film's `credits.names` move there when it
     // opens), and an imported model's credit can name a pupil who made it (an Alice Player file
-    // names each model's maker). The Prompter sends only the running order and, of each imported
+    // names each model's maker). A sound's name often comes from its file's, such as
+    // "Maya reading" (S1, 28 Dec 2026). The Prompter sends only the running order and, of each imported
     // model, its id, name, section, class, description and joints.
     const example = exampleProduction();
     const maker = 'Ottoline Pembertwist';
@@ -271,11 +272,22 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     };
     // Before 1.16.0 (not in the type, and moved when a file opens): kept in case one slips by.
     const older = { credits: { names: ['Peregrine Ashcombe'] } };
+    const sound = {
+      id: 'sn1',
+      file: 'sn1.mp3',
+      label: 'Wilhelmina reading',
+      length: 3,
+      bytes: 1000,
+      trim: { start: 0, end: 3 },
+      licence: 'own-work',
+      credit: 'Recorded by Cornelius Wetherby',
+    } as unknown as NonNullable<Production['manifest']['sounds']>[number];
     const production: Production = {
       ...example,
       manifest: {
         ...example.manifest,
         ...older,
+        sounds: [sound],
         ownCredits: credits,
         models: [{ folder: 'robot', item: robot }],
       },
@@ -303,6 +315,8 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(sent).not.toContain('Ashcombe');
     expect(sent).not.toContain('Pembertwist');
     expect(sent).not.toContain('example.org');
+    expect(sent).not.toContain('Wilhelmina');
+    expect(sent).not.toContain('Wetherby');
     // The production itself went, the imported robot with it: only the names were left out.
     expect(sent).toContain('<production_data>');
     expect(sent).toContain('class/Biped/robot');
