@@ -26,6 +26,17 @@ export interface PictureCanvasApi {
   };
 }
 
+export interface RedrawOptions {
+  /**
+   * The width over the height to draw it at, stretching the whole picture to fit; its own if left
+   * out. For the Alice import alone: Alice stretches a picture to its board, so one drawn at its
+   * board's proportions looks as it did there. A learner's own picture is never stretched.
+   */
+  readonly proportions?: number;
+  /** A test's stand-in for the browser. */
+  readonly api?: PictureCanvasApi;
+}
+
 const JPEG_QUALITY = 0.9;
 /** A drawing with flat colours and sharp edges stays a PNG up to this size: a JPEG would smudge it. */
 const PNG_WHILE_UNDER = 2 * 1024 * 1024;
@@ -41,7 +52,7 @@ const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' } as con
  */
 export async function redrawPicture(
   picked: Uint8Array,
-  api: PictureCanvasApi = globalThis as unknown as PictureCanvasApi,
+  { proportions, api = globalThis as unknown as PictureCanvasApi }: RedrawOptions = {},
 ): Promise<RedrawnPicture> {
   const kind = pictureSize(picked)?.kind;
   if (!kind) throw new Error('It isn’t a PNG, JPEG or WebP picture.');
@@ -50,16 +61,24 @@ export async function redrawPicture(
     { imageOrientation: 'from-image' },
   );
   try {
-    const longest = Math.max(bitmap.width, bitmap.height);
-    if (!(Math.min(bitmap.width, bitmap.height) > 0 && longest <= PICKED_PICTURE_LIMITS.side))
+    const { width: w, height: h } = bitmap;
+    if (!(Math.min(w, h) > 0 && Math.max(w, h) <= PICKED_PICTURE_LIMITS.side))
       throw new Error('It has no size, or too big a one.');
+    const shape = proportions ?? w / h;
+    if (!(shape > 0 && Number.isFinite(shape))) throw new Error('It can’t be drawn at that shape.');
+    // Made longer one way, never shorter the other, so it only loses detail to fit the limit.
+    const full =
+      proportions === undefined
+        ? { width: w, height: h }
+        : { width: Math.max(w, h * shape), height: Math.max(h, w / shape) };
+    const longest = Math.max(full.width, full.height);
     for (
       let scale = Math.min(1, FILM_PICTURE_LIMITS.side / longest);
       longest * scale >= 1;
       scale *= SMALLER
     ) {
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const width = Math.max(1, Math.round(full.width * scale));
+      const height = Math.max(1, Math.round(full.height * scale));
       const canvas = new api.OffscreenCanvas(width, height);
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('This browser can’t draw pictures off screen.');
