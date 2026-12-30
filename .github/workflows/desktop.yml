@@ -270,6 +270,11 @@ jobs:
           test -f apps/studio/dist/index.html
           test ! -e apps/studio/dist/aac-encoder
           node apps/studio/build/aac-encoder-check.ts absent apps/studio/dist
+      - name: The Mac app saves the film before it quits (spec 05, 6.7)
+        if: matrix.name == 'macos'
+        run: >-
+          bash apps/desktop/scripts/mac-quit-check.sh
+          "apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/StoryStage 2.app"
       - name: Every file in the installers is signed (0085)
         if: matrix.name == 'windows'
         shell: pwsh
