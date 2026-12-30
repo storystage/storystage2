@@ -16,7 +16,7 @@ import {
   type Production,
   sketchesInRows,
 } from '@storystage/production';
-import type { BackstageId, SceneObjectSetup, Transform } from '@storystage/story-api';
+import type { BackstageId, SceneObjectSetup, Transform, Vec3 } from '@storystage/story-api';
 import { classFor } from '@storystage/story-api/editing';
 import { describe, expect, it } from 'vitest';
 import {
@@ -207,6 +207,32 @@ describe('setting the stage from the storyboard', () => {
     expect(there.find((o) => o.class === 'Text')).toMatchObject({ id: 'text', text: 'The end' });
     // Each is matched to its own sketch, so nothing is placed twice.
     expect(objects(storyboardPlan(placed.step.production, scene, backstage))).toEqual([]);
+  });
+
+  it('sets a stand-in with no shape up as a character, whatever it’s called, as before', () => {
+    const called = (standIn: string, size?: Vec3) => ({ standIn, ...(size ? { size } : {}) });
+    const p = storyboarded(
+      [
+        sketch('a', { x: 0.2, item: called('Ball') }),
+        sketch('b', { x: 0.5, item: called('Ring', { x: 2, y: 3, z: 2 }) }),
+        sketch('c', { x: 0.8, item: called('3D text') }),
+      ],
+      [sketch('d', { x: 0.9, item: called('Disc') }), sketch('e', { item: called('Ball') })],
+      'medium',
+    );
+    const plan = objects(storyboardPlan(p, scene, backstage));
+    expect(plan.map((o) => [o.key, o.name, o.class, o.section, o.transform.position.y])).toEqual([
+      ['sketch:a', 'Ball', 'Biped', 'cast', 0],
+      ['sketch:b', 'Ring', 'Biped', 'cast', 0],
+      ['sketch:c', '3D text', 'Biped', 'cast', 0],
+      ['later:standIn:Disc', 'Disc', 'Biped', 'cast', 0],
+    ]);
+    const depth = inCamera(cameraOf(p), middle(plan[1]!.transform, 3)).z;
+    expect(heightOnPicture(3, depth, DEFAULT_LENS)).toBeCloseTo(0.3, 1);
+    const placed = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!placed.ok) throw new Error(placed.refusal.code);
+    for (const o of placed.step.production.scenes[0]!.setup.objects)
+      expect(o).not.toHaveProperty('text');
   });
 
   it('names 3D text `text` in the code, and by its words in the list', () => {

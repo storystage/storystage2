@@ -435,6 +435,41 @@ describe('3D text and simple shapes (format 1.21.0)', () => {
     expect(withObject(added, s1, 'owl', { size })).toMatchObject({ code: 'refused' });
   });
 
+  it('leaves what a ball rides on, and what rides on it, where they are as it grows', () => {
+    // A set-up place is the scene's, whatever the thing rides on, so nothing is turned or scaled by it.
+    const size = { x: 1, y: 1, z: 1 };
+    const base = withThing({ standIn: 'Ball', shape: 'ball', size }, 'Prop');
+    const turned = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
+    const riding: Production = {
+      ...base,
+      scenes: base.scenes.map((s) => ({
+        ...s,
+        setup: {
+          ...s.setup,
+          objects: s.setup.objects.map((o) =>
+            o.id === 'thing'
+              ? { ...o, vehicle: objectId('penguin') }
+              : o.id === 'penguin'
+                ? {
+                    ...o,
+                    transform: { ...o.transform, rotation: turned, scale: { x: 2, y: 2, z: 2 } },
+                  }
+                : o.id === 'fox'
+                  ? { ...o, vehicle: objectId('thing') }
+                  : o,
+          ),
+        },
+      })),
+    };
+    expect(checkReferences(riding)).toEqual([]);
+    const next = change(riding, { size: { x: 3, y: 3, z: 3 } });
+    expect(thing(next).vehicle).toBe('penguin');
+    expect(thing(next).transform).toEqual({ ...here, position: { x: 1, y: 1, z: 2 } });
+    const others = (p: Production) =>
+      p.scenes.map((s) => s.setup.objects.filter((o) => o.id !== 'thing'));
+    expect(others(next)).toEqual(others(riding));
+  });
+
   it('paints a billboard’s back, and takes it off', () => {
     const p = withThing({ standIn: 'Sign', shape: 'billboard' }, 'Billboard');
     const painted = change(p, { backPaint: 'black' });
