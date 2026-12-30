@@ -411,6 +411,43 @@ describe('statements (spec 19, section 2)', () => {
   });
 
   // A learner's quiz was refused as damaged: it kept what used a variable that hadn't come across.
+  it('count beside a loop whose number is used, from 0 as Alice does', () => {
+    const integer = javaType('java.lang.Integer');
+    const index = n('UserLocal', { name: null, valueType: integer });
+    const spare = n('UserLocal', { name: null, valueType: integer });
+    const loop = (variable: AliceNode, height: AliceNode) =>
+      n('CountLoop', {
+        variable,
+        count: whole(3),
+        body: n('BlockStatement', {
+          statements: [
+            statement(
+              invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+                constant('MoveDirection', 'UP'),
+                height,
+              ]),
+            ),
+          ],
+        }),
+        isEnabled: true,
+      });
+    const { built, body } = build([
+      loop(index, n('LocalAccess', { local: index })),
+      loop(spare, num(1)),
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(body).toMatchObject([
+      {
+        kind: 'doInOrder',
+        body: [
+          { kind: 'local', name: 'index', value: { kind: 'wholeNumber', value: 0 } },
+          { kind: 'count', body: [{ kind: 'call' }, { kind: 'assign' }] },
+        ],
+      },
+      { kind: 'count', body: [{ kind: 'call' }] },
+    ]);
+  });
+
   it('open without a variable that can’t come across, a note where it was used', () => {
     const lost = n('LocalDeclarationStatement', {
       local,

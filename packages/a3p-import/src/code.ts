@@ -250,6 +250,12 @@ export function buildProgram(
 
   const gap = (g: Omit<ImportGap, 'where'>) => gaps.push({ ...g, where });
 
+  /** Every variable that something reads: a loop's counter comes across only if it's one. */
+  const readLocals = new Set<AliceNode | null>();
+  for (const n of nodesOf(aliceProgram))
+    if (n.type === 'LocalAccess') readLocals.add(nodeProp(n, 'local'));
+  let counters = 0;
+
   // ---- Types ----
   const scene = world.sceneType;
   const kept = new Set<AliceNode>(world.fields.flatMap((f) => (f.keptClass ? [f.keptClass] : [])));
@@ -1486,7 +1492,42 @@ export function buildProgram(
       }
       case 'CountLoop': {
         const times = expression(nodeProp(s, 'count'));
+        const index = nodeProp(s, 'variable');
+        const counter = times && index && readLocals.has(index) ? local(index) : null;
         const inside = body(nodeProp(s, 'body'));
+        if (times && counter) {
+          // Alice's loop counts from 0 as it goes round. StoryStage's doesn't say which turn it's
+          // on, so a variable counts beside it.
+          counters++;
+          const now = (): Expression => ({ id: mint(), kind: 'variableRef', variable: counter.id });
+          const whole = (value: number): Expression => ({ id: mint(), kind: 'wholeNumber', value });
+          const value: Expression = {
+            id: mint(),
+            kind: 'arithmetic',
+            op: 'add',
+            left: now(),
+            right: whole(1),
+          };
+          return on({
+            id: mint(),
+            kind: 'doInOrder',
+            body: [
+              {
+                id: counter.id,
+                kind: 'local',
+                name: textProp(index!, 'name') ?? (counters === 1 ? 'index' : `index${counters}`),
+                type: counter.type,
+                value: whole(0),
+              },
+              {
+                id: mint(),
+                kind: 'count',
+                times,
+                body: [...inside, { id: mint(), kind: 'assign', target: now(), value }],
+              },
+            ],
+          });
+        }
         if (times) return on({ id: mint(), kind: 'count', times, body: inside });
         return lost(
           'a count loop',

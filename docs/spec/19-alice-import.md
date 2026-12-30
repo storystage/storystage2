@@ -136,6 +136,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 7. **Dividing whole numbers** gives a whole number in Alice: 7 / 2 is 3. StoryStage keeps the fraction, so what's over is taken off first: (7 − remainder of 7 ÷ 2) ÷ 2. That works each side out twice, so where one is a random number, a question to the viewer, a function of the learner's own or very long, it keeps its fraction and is reported. An Alice Player export (`.a3w`) writes both of Alice's divisions as `/`, so there every one keeps its fraction (30 December 2026).
 
+8. **The number of a loop's turn:** Alice's count loop has a number that goes 0, 1, 2 as it goes round, which a block inside can use. StoryStage's has none, so where something uses it, a variable counts beside the loop. The two go in a "do in order", so that it's right inside a "do together" too (30 December 2026).
+
 ### 5.3a The scene's own variables
 
 A game in Alice keeps its score, its lives or "has won" as a property of the scene, and so do the scenes that go through a list of objects. Each one is a scene variable here ([spec 22](22-games-and-rides.md), section 2), with the start value it had (30 December 2026).
