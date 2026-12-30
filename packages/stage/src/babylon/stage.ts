@@ -34,10 +34,12 @@ import {
   type StageEvent,
   type StageQuery,
   type StageQueryResult,
+  type StandInShape,
   type TrackSetup,
   type Transform,
   type Watch,
   type Vec3,
+  shapeOf,
 } from '@storystage/story-api';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
@@ -146,7 +148,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
-import { buildStandIn } from './stand-in.ts';
+import { buildShape, buildStandIn } from './stand-in.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
@@ -2424,15 +2426,19 @@ function place(
   scene: Scene,
   missing: Missing[],
 ): PlacedModel | Promise<PlacedModel> {
-  const standIn = (label: string, size?: Vec3): PlacedModel => {
+  const standIn = (label: string, size?: Vec3, shape: StandInShape | null = null): PlacedModel => {
     if (isLight(object)) return placeLight(object.id, PLAIN_LIGHT, scene);
     const skeleton = skeletonOf(object.class);
+    const box = standInBox(size, shape);
     return {
-      view: buildStandIn(object.id, label, scene, standInBox(size)),
-      shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size),
+      view: shape
+        ? buildShape(object.id, shape, scene, box)
+        : buildStandIn(object.id, label, scene, box),
+      shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size, shape),
     };
   };
-  if (typeof object.model !== 'string') return standIn(object.model.standIn, object.model.size);
+  if (typeof object.model !== 'string')
+    return standIn(object.model.standIn, object.model.size, shapeOf(object.model));
   const model = object.model;
   // A model that can't be had, or can't be placed, shows as a stand-in with its name, and the
   // scene plays on: one model never takes the rest of the scene with it.

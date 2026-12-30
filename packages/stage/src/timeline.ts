@@ -34,6 +34,7 @@ import {
   type StageCommand,
   type StageQuery,
   type StageQueryResult,
+  type StandInShape,
   type StoryClass,
   type Target,
   type TrackSetup,
@@ -209,22 +210,44 @@ export const lightShape = (light: LightLook): Shape => ({
 /** A stand-in's block: half a metre square and a metre tall, standing on its origin. */
 export const STAND_IN_BOX: Box = { min: v(-0.25, 0, -0.25), max: v(0.25, 1, 0.25) };
 
-/** A stand-in's shape. It has no bones, so every joint rests near the top of the block. */
+/** How thick a flat shape is, in metres: it has a side that means nothing (`STAND_IN_SHAPES`). */
+const FLAT = 0.01;
+
+/** Alice's own sizes for a simple shape with none given: a metre each way. */
+const PLAIN_SIZE: Vec3 = v(1, 1, 1);
+const PLAIN_RING: Vec3 = v(1, 0.25, 1);
+
+/** How thick a ring's tube is: its height, or no thicker than fits. */
+const tubeOf = (size: Vec3) => Math.min(size.y, size.x / 2, size.z / 2);
+
 /**
  * A stand-in's box at scale 1: `size` (`StandIn.size`, in metres), standing on its origin,
- * centred across and front to back, as a model does; without it, `STAND_IN_BOX`. Throws
- * `bad_argument` for a size out of range, so a hand-written production can't break a scene.
+ * centred across and front to back, as a model does; without it, `STAND_IN_BOX`. A ball, a ring and
+ * a disc have their origin at their centre, as in Alice. Throws `bad_argument` for a size out of
+ * range, so a hand-written production can't break a scene.
  */
-export function standInBox(size?: Vec3): Box {
-  if (!size) return STAND_IN_BOX;
+export function standInBox(size?: Vec3, shape: StandInShape | null = null): Box {
+  if (!size) {
+    if (!shape) return STAND_IN_BOX;
+    size = shape === 'ring' ? PLAIN_RING : PLAIN_SIZE;
+  }
   const fits = (n: number) => Number.isFinite(n) && n > 0 && n <= 1000;
   if (!fits(size.x) || !fits(size.y) || !fits(size.z))
     throw bad('A stand-in’s size is more than 0 and at most 1,000 metres each way.');
-  return { min: v(-size.x / 2, 0, -size.z / 2), max: v(size.x / 2, size.y, size.z / 2) };
+  const half = v(size.x / 2, size.y / 2, (shape === 'billboard' ? FLAT : size.z) / 2);
+  const centred = shape === 'ball' || shape === 'ring' || shape === 'disc';
+  if (!centred) return { min: v(-half.x, 0, -half.z), max: v(half.x, size.y, half.z) };
+  const up = shape === 'ball' ? half.y : (shape === 'ring' ? tubeOf(size) : FLAT) / 2;
+  return { min: v(-half.x, -up, -half.z), max: v(half.x, up, half.z) };
 }
 
-export function standInShape(joints: readonly JointName[], size?: Vec3): Shape {
-  const box = standInBox(size);
+/** A stand-in's shape. It has no bones, so every joint rests near the top of the block. */
+export function standInShape(
+  joints: readonly JointName[],
+  size?: Vec3,
+  shape: StandInShape | null = null,
+): Shape {
+  const box = standInBox(size, shape);
   // No bones: every joint rests near the top of the block, as on the usual one.
   const rest = v(0, 0.85 * box.max.y, 0);
   return { joints, box, jointPlaces: new Map(joints.map((j) => [j, rest])) };
