@@ -43,6 +43,7 @@ it('has one code per cause, including the two S4 shows', () => {
   expect(FILE_ERROR_CODES).toEqual([
     'full',
     'unreadable',
+    'newer',
     'locked',
     'not_found',
     'invalid',
