@@ -411,6 +411,43 @@ describe('statements (spec 19, section 2)', () => {
   });
 
   // A learner's quiz was refused as damaged: it kept what used a variable that hadn't come across.
+  it('count beside a loop whose number is used, from 0 as Alice does', () => {
+    const integer = javaType('java.lang.Integer');
+    const index = n('UserLocal', { name: null, valueType: integer });
+    const spare = n('UserLocal', { name: null, valueType: integer });
+    const loop = (variable: AliceNode, height: AliceNode) =>
+      n('CountLoop', {
+        variable,
+        count: whole(3),
+        body: n('BlockStatement', {
+          statements: [
+            statement(
+              invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+                constant('MoveDirection', 'UP'),
+                height,
+              ]),
+            ),
+          ],
+        }),
+        isEnabled: true,
+      });
+    const { built, body } = build([
+      loop(index, n('LocalAccess', { local: index })),
+      loop(spare, num(1)),
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(body).toMatchObject([
+      {
+        kind: 'doInOrder',
+        body: [
+          { kind: 'local', name: 'index', value: { kind: 'wholeNumber', value: 0 } },
+          { kind: 'count', body: [{ kind: 'call' }, { kind: 'assign' }] },
+        ],
+      },
+      { kind: 'count', body: [{ kind: 'call' }] },
+    ]);
+  });
+
   it('open without a variable that can’t come across, a note where it was used', () => {
     const lost = n('LocalDeclarationStatement', {
       local,
@@ -1037,39 +1074,34 @@ describe('events (spec 19, section 6)', () => {
     });
   });
 
-  it('keep a scene-start listener that does more, without its call to the script', () => {
-    const script = method('myFirstMethod', []);
-    const start = listen('addSceneActivationListener', [
-      statement(invoke(self(), script)),
-      statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Ready')])),
+  it('say when a film to watch may end before its events, as Alice goes on', () => {
+    const timer = (then: ReturnType<typeof statement>[], more: ReturnType<typeof statement>[]) => {
+      const lambda = n('LambdaExpression', {
+        value: n('UserLambda', {
+          requiredParameters: [],
+          body: n('BlockStatement', { statements: then }),
+        }),
+      });
+      const add = statement(
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(2)]),
+      );
+      const init = method('initializeEventListeners', [add, ...more], { level: 'MANAGED' });
+      const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
+      return buildProgram(alice, importSetUp(alice)).gaps;
+    };
+    const says = statement(invoke(on(cat), javaMethod('STurnable', 'orientToUpright'), []));
+    expect(timer([says], [])).toEqual([
+      {
+        kind: 'event',
+        what: 'an event',
+        where: 'Scene.initializeEventListeners',
+        why: expect.stringMatching(/they may not happen, or may be cut short/),
+      },
     ]);
-    const init = method('initializeEventListeners', [start], { level: 'MANAGED' });
-    const alice = world([camera, cat], [], [script, init]);
-    // The call names the very `myFirstMethod` the scene holds.
-    const sceneType = (alice.props['fields'] as AliceNode[])[0]!.props['valueType'] as AliceNode;
-    const held = (sceneType.props['methods'] as AliceNode[]).find(
-      (m) => m.props['name'] === 'myFirstMethod',
-    )!;
-    const lambda = (
-      (start.props['expression'] as AliceNode).props['requiredArguments'] as AliceNode[]
-    )[0]!.props['expression'] as AliceNode;
-    (lambda.props as Record<string, unknown>)['value'] = n('UserLambda', {
-      requiredParameters: [],
-      body: n('BlockStatement', {
-        statements: [
-          statement(invoke(self(), held)),
-          statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Ready')])),
-        ],
-      }),
-    });
-    const built = buildProgram(alice, importSetUp(alice));
-    const [listener] = built.program.types[0]!.listeners;
-    expect(listener!.event).toBe('sceneStart');
-    expect(listener!.body).toHaveLength(1);
-    expect(listener!.body[0]).toMatchObject({ callee: { name: 'say' } });
-    expect(built.gaps).toContainEqual(
-      expect.objectContaining({ kind: 'event', what: 'when the scene starts: myFirstMethod' }),
-    );
+    // One that does nothing is no loss, and nor is any where the viewer keeps the scene going.
+    expect(timer([], [])).toEqual([]);
+    const click = listen('addMouseClickOnObjectListener', [says]);
+    expect(timer([says], [click]).filter((g) => /cut short/.test(g.why))).toEqual([]);
   });
 
   it('become listeners; one that only starts the script goes, as StoryStage starts it anyway', () => {
@@ -1163,6 +1195,16 @@ describe('random numbers (spec 19, 5.3)', () => {
     ]);
     expect(built.gaps).toEqual([]);
     expect(valid(built)).toEqual([]);
+  });
+
+  it('name a sum StoryStage hasn’t got, and the variable that needed it', () => {
+    const sqrt = { name: 'sqrt', declaringClass: 'java.lang.Math', parameters: [] };
+    const java = n('JavaMethod', {}, { java: { kind: 'method', ...sqrt } });
+    const { built } = build(using(invoke(n('TypeExpression'), java, [whole(9)])));
+    expect(built.gaps).toMatchObject([
+      { what: 'a sum, sqrt', why: 'StoryStage doesn’t have this sum, so a note takes its place.' },
+      { what: expect.stringMatching(/^the variable n ?\d+$/) },
+    ]);
   });
 
   it('work in an object’s own procedure, as they’re on no object', () => {
