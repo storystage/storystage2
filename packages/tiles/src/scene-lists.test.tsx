@@ -1,4 +1,4 @@
-import { applyEdits, idMinter, type NodeId } from '@storystage/ast';
+import { applyEdits, idMinter, type NodeId, type Program } from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { addSceneList, blankItems } from '@storystage/story-api/editing';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -25,12 +25,16 @@ function setup(...names: string[]) {
     program = applyEdits(program, added.edits);
     ids.push(added.id);
   }
+  return { host: open(program), user: userEvent.setup(), ids };
+}
+
+function open(program: Program) {
   const host = new TestHost(program, { apply: (p, edits) => applyEdits(p, edits) });
   const element = document.createElement('div');
   document.body.append(element);
   editor = new TileEditor();
   act(() => editor!.mount(element, host, { method: IDS.main, selection: [], focus: IDS.note }));
-  return { host, user: userEvent.setup(), ids };
+  return host;
 }
 
 afterEach(() => {
@@ -55,6 +59,19 @@ describe('lists in Tiles', () => {
     act(() => void editor!.unmount());
     document.body.innerHTML = '';
     setup('squares');
+    expect(tile('set item')).toBeTruthy();
+  });
+
+  it('has "set item" for a method’s own list too, as an Alice world may have', () => {
+    const program = fixture();
+    const id = idMinter(program);
+    const type = { kind: 'array', of: WHOLE } as const;
+    const list = {
+      ...({ id: id(), kind: 'local', name: 'counts', type } as const),
+      value: { id: id(), kind: 'arrayOf', of: WHOLE, items: blankItems(WHOLE, 2, id) },
+    } as const;
+    const place = { parent: IDS.main, slot: 'body', index: 0 } as const;
+    open(applyEdits(program, [{ kind: 'insert', ...place, node: list, label: '' }]));
     expect(tile('set item')).toBeTruthy();
   });
 

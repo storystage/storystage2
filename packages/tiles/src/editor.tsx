@@ -35,6 +35,7 @@ import {
   listenerListOf,
   emptySlots,
   namesAt,
+  listInReach,
   listsToSetAt,
   newAssign,
   lineCall,
@@ -51,7 +52,6 @@ import {
   type PaletteTab,
   type Place,
   type PaletteLine,
-  scopeAt,
   type ReferenceType,
   methodTitleIn,
   type StatementPlace,
@@ -1188,14 +1188,6 @@ export class TileEditor implements CodeEditor {
     };
   })();
 
-  /** Whether the open method can change a list: a scene's own, which it sees wherever it is. */
-  private hasLists(program: Program): boolean {
-    return (
-      this.method !== null &&
-      scopeAt(program, this.method).some((v) => v.assignable && v.type.kind === 'array')
-    );
-  }
-
   private render(): void {
     const host = this.host;
     if (!host || !this.root) return;
@@ -1227,7 +1219,10 @@ export class TileEditor implements CodeEditor {
               onOpen={(method) => this.openMethod(method)}
               onAddEvent={(event) => this.addEvent(event)}
             >
-              <ControlBar {...bar} lists={this.hasLists(program)} />
+              <ControlBar
+                {...bar}
+                lists={this.method !== null && listInReach(program, this.method)}
+              />
               <TilesView
                 program={shown}
                 words={this.options}

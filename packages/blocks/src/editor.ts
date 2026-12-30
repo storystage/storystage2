@@ -36,6 +36,7 @@ import {
   namesAt,
   newAssign,
   newSetItem,
+  listInReach,
   listsToSetAt,
   newLocal,
   refusedWords,
@@ -90,7 +91,7 @@ import {
 import { inputOfPlace, missedQuestion, questionFits } from './questionDrop.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 import { nodeType } from './shapes.ts';
-import { listInReach, toolboxFor, withNewIds } from './toolbox.ts';
+import { toolboxFor, withNewIds } from './toolbox.ts';
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
 /** What finds a list's "add ▾" for focus. It isn't saved. */

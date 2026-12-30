@@ -11,7 +11,6 @@
  * `data-callee`: what a test reads to compare the palette with Tiles' (section 5.6).
  */
 import {
-  indexProgram,
   type Callee,
   type Expression,
   type NodeId,
@@ -21,7 +20,6 @@ import {
 import {
   CONTROL_KINDS,
   type ControlKind,
-  listsToSetAt,
   newCall,
   newControl,
   newLocal,
@@ -60,14 +58,6 @@ export const CONTROL_GROUP: readonly ControlEntry[] = [
 const WITH_SET_ITEM: readonly ControlEntry[] = CONTROL_GROUP.flatMap((k) =>
   k === 'assign' ? [k, 'setItem'] : [k],
 );
-
-/** Whether the blocks of `owner`, a method or a listener, can set an item of any list (27.9). */
-export function listInReach(program: Program, owner: NodeId): boolean {
-  const node = indexProgram(program).get(owner)?.node;
-  if (node?.kind !== 'method' && node?.kind !== 'listener') return false;
-  const end = { kind: 'statement', parent: owner, slot: 'body', index: node.body.length } as const;
-  return listsToSetAt(program, end).length > 0;
-}
 
 /** A control group block as the flyout draws it: variable and set stand in until asked. */
 function controlBlock(kind: ControlEntry, mint: () => NodeId): Statement {

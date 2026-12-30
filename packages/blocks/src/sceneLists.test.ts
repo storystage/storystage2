@@ -15,6 +15,7 @@ import {
   addSceneList,
   blankItems,
   canDrop,
+  listInReach,
   newControl,
   newSetItem,
   variableValue,
@@ -27,7 +28,7 @@ import { dropFromPalette, type Ask } from './drops.ts';
 import { editsFor } from './gestures.ts';
 import { fromBlocks, toBlocks, type FromBlocks, type WorkspaceState } from './mapping.ts';
 import { nodeType } from './shapes.ts';
-import { listInReach, toolboxFor } from './toolbox.ts';
+import { toolboxFor } from './toolbox.ts';
 
 beforeAll(() => defineBlocks());
 
