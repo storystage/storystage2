@@ -171,14 +171,90 @@ describe('changeModel', () => {
         .scale;
     const { transform } = objectOf(p, s1, 'fox');
     expect(size(p)).toEqual(transform.scale);
-    const big = { ...transform, scale: { x: 3, y: 3, z: 3 } };
-    expect(size(withSetup(p, { transform: big }, 'fox'))).toEqual({ x: 3, y: 3, z: 3 });
+    const big = { ...transform, scale: { x: 2, y: 2, z: 2 } };
+    expect(size(withSetup(p, { transform: big }, 'fox'))).toEqual({ x: 2, y: 2, z: 2 });
     const sized = { standIn: 'fox', size: { x: 1, y: 2, z: 1 } };
     expect(size(withSetup(p, { transform: big, model: sized }, 'fox'))).toEqual({
-      x: 12,
-      y: 12,
-      z: 12,
+      x: 8,
+      y: 8,
+      z: 8,
     });
+  });
+
+  it('gives the model’s own size where the old height would make it tiny or huge (S4)', () => {
+    const sizedAt = (by: number) => {
+      const p = exampleProduction();
+      const { transform } = objectOf(p);
+      return withSetup(p, { transform: { ...transform, scale: { x: by, y: by, z: by } } });
+    };
+    const after = (by: number, was: number, height: number) => {
+      const change = done(
+        sizedAt(by),
+        s1,
+        'penguin',
+        to(item('Flyer', { height }), { now: { defaultSize: { height: was } } }),
+      );
+      return [objectOf(change.step.production).transform.scale.y, change.keepsHeight];
+    };
+    // A person where a brass key was, and a key where a person was.
+    expect(after(1, 0.01, 1.8)).toEqual([1, false]);
+    expect(after(2, 1.8, 0.01)).toEqual([2, false]);
+    // Just inside what the Size box takes, the height stays.
+    expect(after(1, 0.2, 2)).toEqual([0.1, true]);
+    expect(after(1, 2, 0.2)).toEqual([10, true]);
+    // Already past it, as an Alice world's can be, and no further out now: the height stays.
+    expect(after(20, 1, 2)).toEqual([10, true]);
+    expect(after(40, 1, 2)).toEqual([20, true]);
+    expect(after(20, 2, 1)).toEqual([20, false]);
+    // A stand-in with no size has no height to keep.
+    const fox = done(exampleProduction(), s1, 'fox', to(item('Quadruped'), { now: null }));
+    expect(fox.keepsHeight).toBe(false);
+  });
+
+  it('refuses another class where it’s handed on as a parameter of its own (S4)', () => {
+    const q = withoutBlocks(exampleProduction());
+    const takes = (name: 'Flyer' | 'JointedModel') => {
+      const param = id();
+      const handed: Statement = {
+        id: id(),
+        kind: 'call',
+        target: { id: id(), kind: 'this' },
+        callee: { kind: 'user', method: nodeId('takesone') },
+        args: { [param]: it1(q) },
+        details: {},
+      };
+      const p = withBlocks(q, [handed]);
+      const type = typeOf(p);
+      const method = {
+        id: nodeId('takesone'),
+        kind: 'method' as const,
+        name: 'greet',
+        returns: null,
+        params: [
+          {
+            id: param,
+            kind: 'param' as const,
+            name: 'who',
+            type: { kind: 'story' as const, name },
+            default: null,
+          },
+        ],
+        body: [],
+      };
+      return {
+        handed,
+        p: withTypes(
+          p,
+          p.program.types.map((t) => (t === type ? { ...t, methods: [...t.methods, method] } : t)),
+        ),
+      };
+    };
+    const own = takes('Flyer');
+    expect(checkProgram(own.p.program)).toEqual(checkProgram(q.program));
+    expect(refusal(own.p, 'penguin', to(item('Biped')))).toMatchObject({ code: 'blocksDontFit' });
+    expect(refusal(own.p, 'penguin', to(item('Flyer')))).toBeNull();
+    // A wider class takes both.
+    expect(refusal(takes('JointedModel').p, 'penguin', to(item('Biped')))).toBeNull();
   });
 
   it('keeps what it rides on, what rides on it, and how see-through it is', () => {

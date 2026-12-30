@@ -41,6 +41,9 @@ type Item = Pick<
 export const sameModel = (a: Model, b: Model): boolean =>
   typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
+/** The least and most an object's size can be on the Production stage: its scale. */
+export const OBJECT_SIZE = { min: 0.1, max: 10 } as const;
+
 export interface AnotherModel {
   /** The Backstage item it becomes. */
   readonly item: Item;
@@ -56,6 +59,11 @@ export interface AnotherModel {
 /** What the learner is told before they agree. */
 export interface ModelChange {
   readonly step: SceneStep;
+  /**
+   * It stays as tall as it was. Not when it had no height to keep, as a stand-in with no size, or
+   * when that would make the model tiny or huge: then it's the model's own size, resized as it was.
+   */
+  readonly keepsHeight: boolean;
   /** Its colour goes, as the new model gives its own light. */
   readonly losesPaint: boolean;
   /** What goes of how it stands: all of it, or these joints' turns. */
@@ -132,7 +140,7 @@ export function changeModel(
     if (wrong.length > 0) return refuse({ code: 'blocksDontFit', uses: [...uses] });
   }
 
-  const { entry, losesPaint, losesPose } = asModel(object, item, now);
+  const { entry, keepsHeight, losesPaint, losesPose } = asModel(object, item, now);
   const board = drawnAgain(p, scene, name, object.model, item);
   const stops = field
     ? blocksThatMayStop({ ...p, program: applied.program }, field.id, item)
@@ -162,6 +170,7 @@ export function changeModel(
           frames: board.frames,
         },
       },
+      keepsHeight,
       losesPaint,
       losesPose,
       joints: stops?.joints ?? [],
@@ -172,12 +181,19 @@ export function changeModel(
   };
 }
 
-/** The set-up entry with its new model: as tall as it is now, and with what still fits. */
+/** The set-up entry with its new model: as tall as it is now if it can be, with what still fits. */
 function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now']) {
   // A stand-in with no size says nothing of how tall the thing is, so the model's own height counts.
   const height = typeof object.model === 'string' ? now?.defaultSize.height : object.model.size?.y;
-  const by = height === undefined ? 1 : height / item.defaultSize.height;
   const { scale } = object.transform;
+  const same = height === undefined ? null : height / item.defaultSize.height;
+  // A person as tall as a key can't be seen. One already past the limits, as an Alice world's
+  // thing can be, keeps its height if that takes it no further out.
+  const far = (size: number) => Math.abs(Math.log(size));
+  const inside = (size: number) => size >= OBJECT_SIZE.min && size <= OBJECT_SIZE.max;
+  const keepsHeight =
+    same !== null && (inside(scale.x * same) || far(scale.x * same) <= far(scale.x));
+  const by = same !== null && keepsHeight ? same : 1;
   const { paint, joints, ...rest } = object;
   const has = new Set<string>(item.joints === 'prop-only' ? [] : item.joints);
   const turned = Object.entries(joints ?? {});
@@ -203,6 +219,7 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   const gone = turned.filter(([joint]) => !kept || !Object.hasOwn(kept, joint)).map(([j]) => j);
   return {
     entry,
+    keepsHeight,
     losesPaint: paint !== undefined && item.glows === true,
     losesPose: turned.length > 0 && !kept ? ('all' as const) : gone,
   };

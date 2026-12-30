@@ -107,8 +107,6 @@ export function AnotherModelDialog({
 
   const uses =
     result && !result.ok && result.refusal.code === 'blocksDontFit' ? result.refusal.uses : null;
-  // A stand-in with no size of its own gets the model's.
-  const sized = typeof model === 'string' ? now !== undefined : model?.size !== undefined;
   return (
     <Dialog
       isOpen
@@ -137,10 +135,15 @@ export function AnotherModelDialog({
         <div className="pr-another">
           <p ref={said} tabIndex={-1}>
             {result.ok
-              ? words.t(sized ? 'production.another.what' : 'production.another.whatNoSize', {
-                  name,
-                  model: item.displayName,
-                })
+              ? words.t(
+                  result.change.keepsHeight
+                    ? 'production.another.what'
+                    : 'production.another.whatNoSize',
+                  {
+                    name,
+                    model: item.displayName,
+                  },
+                )
               : uses
                 ? words.plural('production.another.dontFit', uses.length, {
                     name,
