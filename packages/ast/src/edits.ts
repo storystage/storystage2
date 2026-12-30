@@ -89,7 +89,8 @@ export interface SetComment extends Labelled {
 }
 /**
  * A field of another type: a character's objects becoming the learner's class for it, so it can
- * be taught moves (decision 0074). Whether every use of the field still fits is the Story API's
+ * be taught moves (decision 0074). Or a loop's item, when the loop is given a list of another kind
+ * (27.9; spec 22, section 2.2). Whether every use of it still fits is the Story API's
  * check, which every session runs after each edit (`ValidateOptions.check`); here the type only
  * has to be one the program has.
  */
@@ -492,7 +493,7 @@ function setEnabled(program: Program, index: Index, edit: SetEnabled) {
 
 function retype(program: Program, index: Index, edit: Retype) {
   const { node } = found(index, edit.node);
-  if (node.kind !== 'field') throw new EditRefused('not_here');
+  if (node.kind !== 'field' && node.kind !== 'loopItem') throw new EditRefused('not_here');
   return {
     program: update(program, index, edit.node, (n) => ({ ...n, type: edit.type }) as AstNode),
     inverse: { ...edit, type: node.type } as EditOperation,
