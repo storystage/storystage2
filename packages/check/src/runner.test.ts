@@ -1025,6 +1025,32 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
   });
 });
 
+it('ends, and says so on a frame, when the stage breaks in a way it has no words for (S4)', async () => {
+  vi.stubGlobal('reportError', vi.fn());
+  const stage = new FakeStage();
+  const schedule = stage.schedule.bind(stage);
+  stage.schedule = (commands) => {
+    if (commands.some((c) => c.kind === 'say')) throw new TypeError('Cannot read the shot.');
+    schedule(commands);
+  };
+  const results = await checkScene({
+    production: exampleProduction(),
+    stage,
+    startWorker: workers().start,
+    scene: S1,
+  });
+  const problems = [...results.values()]
+    .flatMap((r) => r.items)
+    .filter((i) => i.kind === 'problem');
+  expect(problems).toEqual([
+    expect.objectContaining({
+      outcome: 'flag',
+      words: expect.stringContaining('went wrong inside StoryStage') as string,
+    }),
+  ]);
+  vi.unstubAllGlobals();
+});
+
 /** `CHECK_KINDS` as version 0.1.1 has it: it drops a frame's result with any other. */
 const KINDS_OF_0_1_1 = [
   ...['onScreen', 'offCamera', 'position', 'order', 'facing'],

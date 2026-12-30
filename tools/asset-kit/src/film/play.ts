@@ -164,6 +164,8 @@ export async function playFilm(
     let line: Timeline;
     try {
       line = await measure({ production: p, stage, port: player().port, seed: 1, shelf });
+      // StoryStage's own fault, not the film's: no block to look at.
+      if (line.end.kind === 'error' && line.end.cause !== undefined) throw line.end.cause;
     } finally {
       stage.dispose();
     }
