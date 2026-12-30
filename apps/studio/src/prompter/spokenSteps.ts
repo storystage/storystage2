@@ -13,6 +13,7 @@ import type { PanelEntry } from '@storystage/prompter';
 import type * as Speech from '@storystage/speech';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deviceVoiceSetting } from '../speech/deviceVoiceSetting.ts';
+import { notHereWords } from './notHere.ts';
 
 /** The voice and the queue, loaded once Spoken steps is on. `speaker` is null with no voice. */
 export interface StepsNarrator {
@@ -110,6 +111,9 @@ function itemOf(entry: PanelEntry, index: number): Speech.NarrationItem | null {
     case 'explain':
     case 'reply':
       return { id, text: entry.text };
+    // Read, as the text it stands in for isn't: a listener would miss why there's no plan.
+    case 'notHere':
+      return { id, text: notHereWords(entry) };
     default:
       return null;
   }

@@ -9,6 +9,8 @@ import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros, type StageEvent } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { buildStarter, typeset, type StarterSpec } from './build.ts';
+import { STARTERS } from './starters.ts';
+import { balloonOrBoat } from './starters/balloon-or-boat.ts';
 import { missingLens } from './starters/missing-lens.ts';
 import { spaceshipTrials } from './starters/spaceship-trials.ts';
 
@@ -301,4 +303,33 @@ describe('Spaceship: The Three Trials, played', () => {
     ]);
     expect(run.went).toEqual(['launch']);
   });
+});
+
+describe('The Balloon or the Boat?, played', () => {
+  it.each([
+    ['left', 'The balloon! Up we go!', 'sky'],
+    ['right', 'The boat! All aboard!', 'sea'],
+  ])('a held %s arrow chooses once', async (key, line, scene) => {
+    const run = await playScene(balloonOrBoat, 'beach', [
+      [8, `down:${key}`],
+      [8.5, `down:${key}`],
+      [9, `down:${key}`],
+      [12, `down:${key}`],
+    ]);
+    expect(run.said.filter((said) => said === line)).toHaveLength(1);
+    expect(run.went).toEqual([scene]);
+  });
+});
+
+/** Otherwise the button for a key offers "Press again to stop", with nothing to stop. */
+it('no starter answers a key again while it’s held', () => {
+  const keys = STARTERS.flatMap((starter) =>
+    starter.scenes.flatMap((scene) =>
+      (scene.listeners ?? [])
+        .filter(({ event }) => event.endsWith('KeyPress'))
+        .map(({ details }) => [starter.id, details?.heldKeyPolicy]),
+    ),
+  );
+  expect(new Set(keys.map(([id]) => id)).size).toBe(3);
+  expect(keys.filter(([, held]) => held !== 'fireOnceOnPress')).toEqual([]);
 });

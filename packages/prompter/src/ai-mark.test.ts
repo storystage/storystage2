@@ -136,6 +136,7 @@ describe('the mark on what the Prompter builds', () => {
         name: 'score',
         type: 'WholeNumber',
         value: '0',
+        for: 'scene',
         narration: 'A score.',
         plan_step: 1,
       }),

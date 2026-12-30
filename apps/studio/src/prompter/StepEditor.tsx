@@ -10,6 +10,7 @@
  */
 import {
   SETTABLE_PROPERTIES,
+  holdable,
   isDecision,
   settingWords,
   type PlanStep,
@@ -168,6 +169,10 @@ export function StepEditor({
   };
   const isRepeat = draft.kind === 'repeat';
   const decides = isDecision(draft);
+  // Only a block step can repeat, or go with the step before. A step of another kind that says it
+  // does, such as a `when` in an older plan, still shows that setting, so it can be put right.
+  const runs = holdable(draft);
+  const oneCall = !runs && !isRepeat && !decides && draft.kind !== 'variable';
   const { names } = choices;
   const most = Math.max(1, insideMax ?? 1);
   const holds = clamp(inside, 1, most);
@@ -227,6 +232,9 @@ export function StepEditor({
       const isNumber = type === 'Number' || type === 'WholeNumber';
       return onSave({
         action: action.trim(),
+        // It can have neither, so a plan that gave it one is put right.
+        together: false,
+        repeat: 1,
         details: details.map((d) =>
           d.name === 'value' && isNumber ? filledNumber(d, type, step.details) : d,
         ),
@@ -344,7 +352,7 @@ export function StepEditor({
             canBePlain={draft.kind === 'otherwise' && !inChain}
           />
         )}
-        {draft.kind === 'variable' && <VariableFields draft={draft} set={set} />}
+        {draft.kind === 'variable' && <VariableFields draft={draft} set={set} choices={choices} />}
         {draft.kind === 'set' && <SetFields draft={draft} set={set} choices={choices} />}
         {draft.kind === 'change' &&
           (SETTABLE_PROPERTIES as readonly string[]).includes(draft.action) && (
@@ -417,7 +425,7 @@ export function StepEditor({
             </select>
           </div>
         )}
-        {!isRepeat && !decides && draft.kind !== 'variable' && (
+        {(runs || (oneCall && step.together)) && (
           <Checkbox
             isSelected={draft.together}
             onChange={(together) => set({ together })}
@@ -429,7 +437,7 @@ export function StepEditor({
             {words.t('prompter.step.together')}
           </Checkbox>
         )}
-        {held === null && !decides && draft.kind !== 'variable' && (
+        {held === null && (isRepeat || runs || (oneCall && step.repeat > 1)) && (
           <div className="pm-field">
             <label htmlFor={ids.repeat}>{words.t('prompter.step.repeat')}</label>
             <input
