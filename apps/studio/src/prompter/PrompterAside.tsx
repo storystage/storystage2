@@ -43,6 +43,7 @@ import { useSettingsFrom } from '../settings/settingsFrom.ts';
 import { useFieldSpeech } from '../speech/talkToType.tsx';
 import type { StudioSource } from '../studio.ts';
 import { words } from '../strings.ts';
+import { notHereWords } from './notHere.ts';
 import { StepEditor, newStep, type StepChoices, type StepWorld } from './StepEditor.tsx';
 import { ReportDialog } from './ReportDialog.tsx';
 import { reportStart } from './reportNames.ts';
@@ -91,6 +92,7 @@ export function choicesAt(panel: PrompterPanel<StudioSource>, at: number): StepC
       return asked.get(actor)!;
     },
     names: panel.stepNames(at),
+    hasViewer: panel.hasViewer(),
     actors: panel.stepActors(at),
     blocks: (actor) => {
       if (!read.has(actor)) read.set(actor, panel.stepBlocks(actor, at));
@@ -110,6 +112,7 @@ export function usePanelState(panel: PrompterPanel<StudioSource>): PanelState {
 function spoken(entry: PanelEntry): string | null {
   if (entry.kind === 'asked') return null;
   if (entry.kind === 'fresh') return FRESH_CONVERSATION;
+  if (entry.kind === 'notHere') return notHereWords(entry);
   return entry.text;
 }
 
@@ -308,6 +311,13 @@ function Entry({
       );
     case 'fresh':
       return <li className="pm-fresh">{FRESH_CONVERSATION}</li>;
+    case 'notHere':
+      return (
+        <li className="pm-not-here" {...read}>
+          <Icon name="info" size={20} />
+          <span>{notHereWords(entry)}</span>
+        </li>
+      );
   }
 }
 

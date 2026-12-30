@@ -14,13 +14,14 @@ import {
   isInteractive,
   ownStory,
   plannedSketches,
+  straightLength,
   type Frame,
   type PlacedSketch,
   type Production,
   type SceneId,
   type ScriptLine,
 } from '@storystage/production';
-import type { SceneObjectSetup, SceneSetup, Transform } from '@storystage/story-api';
+import type { SceneObjectSetup, SceneSetup, TrackSetup, Transform } from '@storystage/story-api';
 import type { Json, JsonObject } from './transport.ts';
 import { darkLights } from './lights.ts';
 import { pictureSide } from './picture.ts';
@@ -140,6 +141,24 @@ function object(
   };
 }
 
+/**
+ * A track (spec 24): its name, its two ends and how long it is, to choose a speed and laps by.
+ * Not its points, as a scene can have hundreds of them.
+ */
+function track(t: TrackSetup): JsonObject {
+  const at = (i: number) => {
+    const p = t.points.at(i)?.position;
+    return p ? [round(p.x), round(p.y), round(p.z)] : null;
+  };
+  return {
+    id: t.id,
+    start: at(0),
+    ...(t.looped ? { looped: true } : { end: at(-1) }),
+    metres: round(straightLength(t)),
+    ...(t.rails ? { rails: true } : {}),
+  };
+}
+
 function setupData(setup: SceneSetup): JsonObject {
   const { camera } = setup;
   const dark = darkLights(setup.objects);
@@ -153,6 +172,7 @@ function setupData(setup: SceneSetup): JsonObject {
         : {}),
     },
     markers: setup.markers.map((m) => ({ id: m.id, ...placement(m.transform) })),
+    ...(setup.tracks?.length ? { tracks: setup.tracks.map(track) } : {}),
   };
 }
 
@@ -161,6 +181,18 @@ export interface ContextPlace {
   readonly scene: SceneId;
   /** The method open in the editor, if any. */
   readonly open?: NodeId | null;
+}
+
+/**
+ * The words beside each of the film's and this scene's variables that the viewer sees (spec 22,
+ * section 2.1). Never a value anybody's play gave one: those aren't in the production.
+ */
+function shownToViewer(p: Production, scene: Production['scenes'][number] | undefined): JsonObject {
+  const type = p.program.types.find((t) => t.methods.some((m) => m.id === scene?.method));
+  const shown = [...(p.program.variables ?? []), ...(type?.fields ?? [])].flatMap((f) =>
+    f.shown === undefined ? [] : [[f.name, f.shown] as const],
+  );
+  return shown.length > 0 ? { shownToViewer: Object.fromEntries(shown) } : {};
 }
 
 /** `<production_data>` (section 2.6). */
@@ -193,6 +225,8 @@ export function productionData(p: Production, { scene, open = null }: ContextPla
       ...(Array.isArray(item.joints) ? { joints: item.joints } : {}),
     })),
     program,
+    // What the viewer sees beside each variable shown to them: the program's text leaves it out.
+    ...shownToViewer(p, current),
     ...(open ? { open } : {}),
   };
 }

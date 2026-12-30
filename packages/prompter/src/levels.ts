@@ -21,6 +21,9 @@ export function modesAt(level: PrompterLevel): readonly PrompterMode[] {
   return PROMPTER_MODES;
 }
 
+/** Whether a mode makes plans and builds them. The others change nothing. */
+export const buildsIn = (mode: PrompterMode): boolean => !READ_ONLY_MODES.includes(mode);
+
 const has = (list: readonly string[], tool: ToolName) => list.includes(tool);
 
 /** Whether a tool call may run. A call that may not answers `not_allowed_here`. */
@@ -32,7 +35,7 @@ export function toolAllowed(
 ): boolean {
   if (!modesAt(level).includes(mode)) return false;
   if (has(READ_TOOLS, tool)) return true;
-  const building = mode === 'showMeHow' || mode === 'buildIt';
+  const building = buildsIn(mode);
   if (has(PLAN_TOOLS, tool)) return building;
   return has(CHANGE_TOOLS, tool) && building && planAgreed && level !== 'planOnly';
 }

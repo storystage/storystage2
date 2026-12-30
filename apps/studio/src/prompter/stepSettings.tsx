@@ -47,8 +47,10 @@ export interface StepChoices {
   readonly questionActors: readonly string[];
   /** What can be asked of one of them. */
   readonly questions: (actor: string) => readonly StepQuestion[];
-  /** The scene's variables there, and what its event gives, as names in braces with their words. */
+  /** The variables there, and what its event gives, as names in braces with their words. */
   readonly names: readonly StepName[];
+  /** Whether the film is interactive, so somebody can answer a question and see a score. */
+  readonly hasViewer: boolean;
 }
 
 export type Detail = PlanStep['details'][number];
@@ -231,6 +233,7 @@ export function Setting({
         <SpokenField
           field={`prompter.step.${shown.name}`}
           label={shown.words}
+          {...(shown.help ? { description: shown.help } : {})}
           value={value}
           maxLength={300}
           onChange={onChange}

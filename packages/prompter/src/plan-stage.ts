@@ -5,7 +5,7 @@
  */
 import type { TypeRef } from '@storystage/ast';
 import { findEvent, type ApiClass, type TypeName } from '@storystage/story-api';
-import { isVariableType, variableType, variablesIn, type VariableType } from './names.ts';
+import { isVariableType, variableType, variablesOn, type VariableType } from './names.ts';
 import { objectType, ownMove, type OwnMove } from './own-moves.ts';
 import { eventGroups, eventNames, oneWay, type PlanStep, type PlanWorld } from './plans.ts';
 
@@ -14,8 +14,12 @@ export interface Stage {
   readonly objects: Map<string, ApiClass | null>;
   /** Their types in the code, where the code is known. */
   readonly types: Map<string, TypeRef>;
-  /** The scene's variables by name, and those the steps before make (section 6.13). */
+  /** The scene's and the film's variables by name, and those the steps before make (6.13). */
   readonly variables: Map<string, VariableType>;
+  /** Names a variable of the scene and one of the film's both have, in small letters. */
+  readonly twice: ReadonlySet<string>;
+  /** The scene's and the film's names for a list, which a plan can't use yet (27.9). */
+  readonly lists: ReadonlySet<string>;
   /** What the event the next step is in gives, by name; none before the first when step. */
   readonly given: Map<string, TypeName>;
   /** The objects each of those could be, by the event's step; none where it could be anything. */
@@ -32,13 +36,22 @@ export function stageNow(world: PlanWorld): Stage {
       const type = objectType(world.code.scene, name);
       if (type) types.set(name, type);
     }
-  const variables = new Map(
-    world.code ? variablesIn(world.code.scene).map((f) => [f.name, variableType(f)] as const) : [],
-  );
+  const held = world.code
+    ? variablesOn({ type: world.code.scene, film: world.code.program.variables })
+    : [];
+  const variables = new Map(held.map((v) => [v.field.name, variableType(v.field)] as const));
+  const named = held.map((v) => v.field.name.toLowerCase());
   return {
     objects: new Map(world.objects),
     types,
     variables,
+    // The editors never make two alike, but a film made elsewhere can have them.
+    twice: new Set(named.filter((n, i) => named.indexOf(n) !== i)),
+    lists: new Set(
+      [...(world.code?.scene.fields ?? []), ...(world.code?.program.variables ?? [])]
+        .filter((f) => f.type.kind === 'array')
+        .map((f) => f.name),
+    ),
     given: new Map(),
     about: new Map(),
     event: null,

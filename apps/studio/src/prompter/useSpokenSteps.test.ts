@@ -43,6 +43,19 @@ describe('while the voice loads', () => {
     expect(said).toEqual(['While it loads.']);
   });
 
+  it('reads why there is no plan, before the answer that follows', () => {
+    const { said, voice, arrives } = slowVoice();
+    const start: PanelEntry[] = [asked('Add a dog.')];
+    const hook = renderHook(({ entries }) => useSpokenSteps(entries, null, voice), {
+      initialProps: { entries: start },
+    });
+    act(() => hook.result.current.setOn(true));
+    const line: PanelEntry = { kind: 'notHere', mode: 'explain', canBuild: false };
+    hook.rerender({ entries: [...start, line] });
+    arrives();
+    expect(said).toEqual(['In Explain, the Prompter can’t make a plan or change your film.']);
+  });
+
   it('drops one from a request, or a conversation, that has since ended', () => {
     const { said, voice, arrives } = slowVoice();
     const hook = renderHook(({ entries }) => useSpokenSteps(entries, null, voice), {
