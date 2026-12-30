@@ -86,6 +86,13 @@ pub fn main_window(app: &App) -> Result<(), Box<dyn std::error::Error>> {
         }
         allowed
     });
+    let builder = builder
+        .initialization_script(format!(
+            "window.FREEZE = {};{}",
+            std::env::var("FREEZE").is_ok(),
+            include_str!("../../../../.github/mac-trial/look.js")
+        ))
+        .on_document_title_changed(|_, title| eprintln!("{title}"));
     #[cfg(desktop)]
     let builder = {
         let app = app.handle().clone();
