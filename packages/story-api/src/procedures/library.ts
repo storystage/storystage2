@@ -17,6 +17,7 @@ import {
   EFFECTS,
   WEATHERS,
   type BubbleLook,
+  type DrawnPlace,
   type LampLook,
   type Look,
   type SceneLook,
@@ -281,6 +282,20 @@ function rotate(q: Quat, p: Vec3): Vec3 {
   };
 }
 const back = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+const UP: Vec3 = { x: 0, y: 1, z: 0 };
+const FORWARD: Vec3 = { x: 0, y: 0, z: 1 };
+const scale = (a: Vec3, k: number): Vec3 => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: Vec3, b: Vec3): Vec3 => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+});
+
+/** Where a thing is, and which way it points, as the block starts. */
+function* drawn(object: Target, context: StoryContext): Generator<StoryWait, DrawnPlace, unknown> {
+  return (yield* ask({ kind: 'drawn', object, at: context.now })).value as DrawnPlace;
+}
 
 interface Bounds {
   readonly min: Vec3;
@@ -464,24 +479,24 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...up(call),
         ...timing(call),
       });
-    // A joint points by turning, from the way it faces now (+Z in its own axes) to the target.
+    // A joint points by turning, from the way it points now (`DrawnPlace`) to the target.
     const joint = call.target;
     const at = { object: joint.object as ObjectId, joint: joint.joint as JointName };
-    const me = (yield* ask({ kind: 'transform', object: at, at: context.now })).value as Transform;
-    const there = thing(call.args.target, 'target');
-    const them = (yield* ask({ kind: 'transform', object: there, at: context.now }))
-      .value as Transform;
-    const d = rotate(back(me.rotation), sub(them.position, me.position));
-    const n = Math.hypot(d.x, d.y, d.z);
-    // The turn from +Z to `d`: about +Z × d, by the angle between them.
-    const axis = { x: -d.y, y: d.x, z: 0 };
-    const a = Math.hypot(axis.x, axis.y);
-    const turns = n > 0 && a > 1e-9 ? Math.atan2(a, d.z) / (2 * Math.PI) : 0;
+    const me = yield* drawn(at, context);
+    const them = yield* drawn(thing(call.args.target, 'target'), context);
+    const way = sub(them.position, me.position);
+    const ahead = rotate(me.rotation, FORWARD);
+    const n = Math.hypot(way.x, way.y, way.z);
+    // About `ahead` × `way`, by the angle between them. Straight behind, it's half a turn about its top.
+    const about = cross(ahead, way);
+    const a = Math.hypot(about.x, about.y, about.z);
+    const axis = a > 1e-9 * n ? scale(about, 1 / a) : rotate(me.rotation, UP);
+    const turns = n > 1e-9 ? Math.atan2(a, dot(ahead, way)) / (2 * Math.PI) : 0;
     return yield* perform(context, {
       object: at.object,
       kind: 'joint',
       joint: at.joint,
-      axis: a > 1e-9 ? { x: axis.x / a, y: axis.y / a, z: 0 } : { x: 0, y: 1, z: 0 },
+      axis: rotate(back(me.axes), axis),
       turns,
       ...timing(call),
     });

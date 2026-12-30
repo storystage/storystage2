@@ -383,6 +383,7 @@ describe('the runtime’s messages', () => {
       { readonly change: Change; readonly query: Query }
     > = {
       transform: { change: toFox, query: { kind: 'transform', object: penguin } },
+      drawn: { change: toFox, query: { kind: 'drawn', object: penguin } },
       distance: { change: toFox, query: { kind: 'distance', from: penguin, to: fox } },
       isColliding: { change: toFox, query: { kind: 'isColliding', a: penguin, b: fox } },
       isVisible: {

@@ -58,6 +58,19 @@ describe('the library', () => {
 });
 
 describe('procedures', () => {
+  it('point a joint at what’s straight behind it by half a turn, and stay at what’s in one place', () => {
+    const target = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const point = (z: number) =>
+      run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
+        const { position, rotation } = at(0, 0, q.kind === 'drawn' && q.object === 'dog' ? z : 0);
+        return { kind: 'drawn', value: { position, rotation, axes: rotation } };
+      }).sent;
+    const head = { object: 'cat', kind: 'joint', joint: 'head' };
+    expect(point(-2)).toMatchObject([{ ...head, axis: { x: 0, y: 1, z: 0 }, turns: 0.5 }]);
+    expect(point(2)).toMatchObject([{ ...head, turns: 0 }]);
+    expect(point(0)).toMatchObject([{ ...head, turns: 0 }]);
+  });
+
   it('send one command, with Alice’s default second and style, and wait for it', () => {
     const { sent, waits, value } = run('move', {
       args: { direction: choice('MoveDirection', 'left'), amount: 2 },

@@ -390,6 +390,7 @@ describe('asking the stage', () => {
       readonly [K in StageQuery['kind']]: (at: number) => StageQuery & { kind: K };
     } = {
       transform: (at) => ({ kind: 'transform', object: cat, at }),
+      drawn: (at) => ({ kind: 'drawn', object: cat, at }),
       distance: (at) => ({ kind: 'distance', from: cat, to: dog, at }),
       isColliding: (at) => ({ kind: 'isColliding', a: cat, b: dog, at }),
       isVisible: (at) => ({ kind: 'isVisible', object: cat, at }),
