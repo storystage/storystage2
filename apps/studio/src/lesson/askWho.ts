@@ -9,4 +9,5 @@ export const askWho = (message: string, atHome: boolean): string =>
     ? message
         .replace('Ask your teacher.', () => words.t('lesson.askAdult'))
         .replace('or ask your teacher.', () => words.t('lesson.orAskAdult'))
+        .replace(', or ask your teacher to.', '.')
     : message;

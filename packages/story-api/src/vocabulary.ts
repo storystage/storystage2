@@ -202,7 +202,7 @@ export function originHeight(model: BackstageId | StandIn): number {
   const shape = typeof model === 'string' ? null : shapeOf(model);
   if (shape === 'disc') return 0.005;
   if (shape !== 'ball' && shape !== 'ring') return 0;
-  return ((model as StandIn).size?.y ?? 1) / 2;
+  return ((model as StandIn).size ?? STARTING_SIZE[shape]).y / 2;
 }
 
 /**
@@ -227,6 +227,12 @@ export const modelKeyOf = (model: BackstageId | StandIn): string =>
  * longer (`setValue`), so the stage draws this many of them.
  */
 export const TEXT_MODEL_LENGTH = 1000;
+
+/**
+ * How big 3D text's letters are, as a share of a line's height (`StandIn.size`'s Y): the size a font
+ * goes by. The rest is the room under them, for the tail of a "g". Alice gives the letters' size.
+ */
+export const TEXT_LETTERS = 100 / 128;
 
 /** How a placed light shines (spec 21, section 5): all round, or in a cone the way it faces. */
 export type LightKind = 'point' | 'spot';
@@ -262,6 +268,12 @@ export interface SceneObjectSetup {
    * its back is as its front.
    */
   readonly backPaint?: string;
+  /**
+   * The pictures on a billboard's front and back (format 1.21.0): each the id of one the film holds
+   * (`manifest.pictures`). Only on a `Billboard`. A side with none shows its colour.
+   */
+  readonly frontPicture?: string;
+  readonly backPicture?: string;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**

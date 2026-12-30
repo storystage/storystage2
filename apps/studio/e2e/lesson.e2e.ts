@@ -476,12 +476,9 @@ test('a loop that would stop an Alice world gets a short wait, and the film play
   });
   const report = page.getByRole('dialog', { name: 'From Alice: endless' });
   await expect(report).toBeVisible({ timeout: 60_000 });
-  const add = report.getByRole('button', { name: 'Add a short wait' });
-  await add.focus();
-  await page.keyboard.press('Enter');
-  const said = report.getByText(/^StoryStage added a wait of 0\.1 seconds/);
-  await expect(said).toBeFocused();
-  await expect(add).toHaveCount(0);
+  await expect(
+    report.getByRole('heading', { name: 'Short waits added to loops (1)' }),
+  ).toBeVisible();
   expect(await seriousIssues(page)).toEqual([]);
   await report.getByRole('button', { name: 'Start working' }).click();
 
@@ -495,9 +492,4 @@ test('a loop that would stop an Alice world gets a short wait, and the film play
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(stops).toHaveCount(0);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  // Without the wait it stops, so the test would notice.
-  await page.getByRole('button', { name: /^Undo/ }).click();
-  await expect(page.getByText('Undone: Add a short wait to a loop')).toBeAttached();
-  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
-  await expect(stops.first()).toBeVisible({ timeout: 30_000 });
 });

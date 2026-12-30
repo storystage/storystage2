@@ -28,6 +28,7 @@ import {
   type Vec3,
   type Watch,
   jointName,
+  shapeOf,
 } from '@storystage/story-api';
 import type {
   EditEvent,
@@ -195,9 +196,10 @@ export class FakeStage implements EditableStage {
     this.timeline.load(setup, (o) => {
       if (isLight(o)) return lightShape(PLAIN_LIGHT);
       const { jointTurns } = this.options;
-      const size = typeof o.model === 'string' ? undefined : o.model.size;
+      const { model } = o;
+      const [size, shape] = typeof model === 'string' ? [] : [model.size, shapeOf(model)];
       return {
-        ...standInShape(jointsFor(o.class, o.model), size),
+        ...standInShape(jointsFor(o.class, model), size, shape),
         ...(jointTurns && { jointTurns }),
       };
     });

@@ -12,6 +12,15 @@ class HeadlessEngine extends NullEngine {
   override _readTexturePixels(_texture: InternalTexture, width: number, height: number) {
     return Promise.resolve<ArrayBufferView>(new Uint8Array(width * height * 4));
   }
+
+  /** Babylon.js never counts a picture made of pixels as ready here, and the scene would wait. */
+  override createRawTexture(
+    ...picture: Parameters<NullEngine['createRawTexture']>
+  ): InternalTexture {
+    const texture = super.createRawTexture(...picture);
+    texture.isReady = true;
+    return texture;
+  }
 }
 
 export const headlessEngine = () =>

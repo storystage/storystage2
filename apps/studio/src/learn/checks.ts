@@ -25,7 +25,7 @@ import {
 } from '@storystage/production';
 import type { ExportJobState } from '@storystage/screening';
 import { sceneType } from '@storystage/staging';
-import type { BackstageId, StandIn } from '@storystage/story-api';
+import { sameModel } from '@storystage/story-api';
 import type { Mode } from '@storystage/ui';
 import { groundedPlace } from '../production/markers.ts';
 import type { Screen } from './signals.ts';
@@ -63,10 +63,6 @@ export const changedFrom = (check: StepCheck, now: LearnView, start: LearnView):
   JSON.stringify(check.value(now)) !== JSON.stringify(check.value(start));
 
 const filled = (s: string | undefined) => (s ?? '').trim() !== '';
-
-/** The same model: the same Backstage id, or stand-ins alike (as `@storystage/staging` has it). */
-const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn): boolean =>
-  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** Scene 1: the first in the running order. */
 export const sceneOne = (p: Production): SceneId | null =>

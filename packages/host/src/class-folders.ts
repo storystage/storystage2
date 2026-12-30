@@ -10,6 +10,8 @@ import {
   FILE_LIMIT,
   FileError,
   KEPT_FILE,
+  KEPT_PICTURE,
+  isKeptName,
   UNREAD_ORIGINAL,
   type BackupInfo,
   type BinnedProduction,
@@ -44,14 +46,15 @@ const LOOK_AT_ONCE = 10;
 /** A version file's name: when it was written, in base 36, then random letters and digits. */
 const VERSION_FILE = /^v-([a-z0-9]{1,12})-[a-z0-9]+\.storystage$/;
 /**
- * The folder's layout, in `meta.json`: 2 since sounds are kept once (spec 03 1.4.1). A missing
- * one is 1. A production in a layout this build doesn't know is `unreadable`: it's listed, but
+ * The folder's layout, in `meta.json`: 2 since sounds are kept once (spec 03 1.4.1), and 3 while a
+ * version it lists has pictures (spec 03 1.9), which a build that knows only 2 would tidy away. A
+ * missing one is 1. A production in a layout this build doesn't know is `newer`: it's listed, but
  * never read or written, so a build that's been rolled back can't tidy away what it doesn't know.
- * `isMeta` checks the version entries' shape before the layout is looked at, so layout 3 must keep
+ * `isMeta` checks the version entries' shape before the layout is looked at, so layout 4 must keep
  * that shape, or check `layout` first: otherwise its productions are dropped from the list as
- * unfinished saves, not listed as unreadable (S4's review of #701).
+ * unfinished saves, not listed as newer (S4's review of #701).
  */
-const LAYOUT = 2;
+const LAYOUT = 3;
 
 /** A kept file a version uses, and its size. */
 interface Kept {
@@ -66,6 +69,8 @@ interface Version {
   readonly bytes: number;
   /** The kept files it uses. None if missing, as in folders from before layout 2. */
   readonly kept?: readonly Kept[];
+  /** The kept pictures it uses: apart, as 0.1.4 drops a film with one in `kept` from its list. */
+  readonly pictures?: readonly Kept[];
 }
 
 interface Meta {
@@ -118,14 +123,17 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isSize = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-function isKept(value: unknown): value is Kept {
-  return (
-    isObject(value) &&
-    typeof value.file === 'string' &&
-    KEPT_FILE.test(value.file) &&
-    isSize(value.bytes)
-  );
-}
+/** A version's list of kept files of one kind, by the names it may have. None if it's missing. */
+const isKeptList = (value: unknown, names: RegExp): value is readonly Kept[] | undefined =>
+  value === undefined ||
+  (Array.isArray(value) &&
+    value.every(
+      (each) =>
+        isObject(each) &&
+        typeof each.file === 'string' &&
+        names.test(each.file) &&
+        isSize(each.bytes),
+    ));
 
 function isVersion(value: unknown): value is Version {
   return (
@@ -134,7 +142,8 @@ function isVersion(value: unknown): value is Version {
     isSafePart(value.file) &&
     typeof value.savedAt === 'string' &&
     typeof value.bytes === 'number' &&
-    (value.kept === undefined || (Array.isArray(value.kept) && value.kept.every(isKept)))
+    isKeptList(value.kept, KEPT_FILE) &&
+    isKeptList(value.pictures, KEPT_PICTURE)
   );
 }
 
@@ -195,15 +204,18 @@ function isPupil(value: unknown): value is Pupil {
 
 const toJson = (value: unknown) => encoder.encode(`${JSON.stringify(value, null, 1)}\n`);
 
+/** Every kept file a version uses, sounds and pictures. */
+const keptBy = (version: Version) => [...(version.kept ?? []), ...(version.pictures ?? [])];
+
 /** A version's size as a whole film: its own file and every kept file it uses. */
 const wholeBytes = (version: Version) =>
-  (version.kept ?? []).reduce((total, kept) => total + kept.bytes, version.bytes);
+  keptBy(version).reduce((total, kept) => total + kept.bytes, version.bytes);
 
 /** Every kept file a listed version uses, with its size. */
 function keptIn(meta: Meta): Map<string, number> {
   const kept = new Map<string, number>();
   for (const version of [meta.current, ...meta.backups]) {
-    for (const each of version.kept ?? []) kept.set(each.file, each.bytes);
+    for (const each of keptBy(version)) kept.set(each.file, each.bytes);
   }
   return kept;
 }
@@ -214,8 +226,8 @@ async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return [...digest.subarray(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** A kept file's name holds its hash: `sound-<32 hex>.<type>`. */
-const hashInName = (name: string) => name.slice('sound-'.length, 'sound-'.length + 32);
+/** A kept file's name holds its hash: `sound-<32 hex>.<type>`, or `picture-`. */
+const hashInName = (name: string) => name.slice(name.indexOf('-') + 1, name.lastIndexOf('.'));
 
 /** The class folders, over a store. */
 export function storedClassFolders(
@@ -303,7 +315,7 @@ export function storedClassFolders(
   /** A production to read or write: one in a layout this build knows. */
   const readUsable = async (folder: StorePath): Promise<Meta> => {
     const meta = await readMeta(folder);
-    if ((meta.layout ?? 1) > LAYOUT) throw new FileError('unreadable');
+    if ((meta.layout ?? 1) > LAYOUT) throw new FileError('newer');
     return meta;
   };
 
@@ -495,7 +507,7 @@ export function storedClassFolders(
       if (names.includes(META)) continue;
       // An empty folder goes too, as it always has. A folder of kept files alone, which no save
       // leaves, has nothing to date it by, so it stays.
-      const versions = names.filter((name) => !KEPT_FILE.test(name) && name !== PROGRESS_FILE);
+      const versions = names.filter((name) => !isKeptName(name) && name !== PROGRESS_FILE);
       // A first save leaves one version at most: with more, it's a film that lost its meta.json.
       if (versions.length > 1) continue;
       const old =
@@ -532,13 +544,13 @@ export function storedClassFolders(
 
   /**
    * Checks a save's kept files before anything is written (spec 03 1.4.1): every name a
-   * `KEPT_FILE`, every add among the uses, within the limit and named by its hash, and every use
+   * kept file's, every add among the uses, within the limit and named by its hash, and every use
    * kept already or added. Gives the version's kept files, and the adds the folder lacks.
    */
   const checkKept = async (option: WriteOptions['kept'], already: ReadonlyMap<string, number>) => {
     const uses = [...new Set(option?.uses ?? [])];
     const adds = new Map((option?.add ?? []).map((add) => [add.name, add.bytes]));
-    if (!uses.every((name) => KEPT_FILE.test(name))) throw new FileError('invalid');
+    if (!uses.every(isKeptName)) throw new FileError('invalid');
     if (![...adds.keys()].every((name) => uses.includes(name))) throw new FileError('invalid');
     if ([...adds.values()].some((bytes) => bytes.length > limit)) throw new FileError('too_big');
     if (!uses.every((name) => already.has(name) || adds.has(name))) {
@@ -580,11 +592,13 @@ export function storedClassFolders(
         keptOption,
         previous === null ? new Map() : await keptHere(folder, previous),
       );
+      const pictures = kept.filter(({ file }) => KEPT_PICTURE.test(file));
       const version: Version = {
         file: `v-${clock().getTime().toString(36)}-${random()}.storystage`,
         savedAt: now(),
         bytes: bytes.length,
-        kept,
+        kept: kept.filter(({ file }) => KEPT_FILE.test(file)),
+        ...(pictures.length > 0 ? { pictures } : {}),
       };
 
       // 1. The new version, in a file of its own: first, so a first save that crashes is dated
@@ -600,11 +614,13 @@ export function storedClassFolders(
           : backup
             ? [previous.current, ...previous.backups]
             : previous.backups;
+      const listed = backups.slice(0, BACKUPS_KEPT);
       const meta: Meta = {
-        layout: LAYOUT,
+        // By every version it lists, so an older build can use the film again once they've all gone.
+        layout: [version, ...listed].some((each) => each.pictures !== undefined) ? LAYOUT : 2,
         name: title,
         current: version,
-        backups: backups.slice(0, BACKUPS_KEPT),
+        backups: listed,
         original: previous?.original ?? null,
       };
       await store.write(checkPath([...folder, META]), toJson(meta));
@@ -628,7 +644,7 @@ export function storedClassFolders(
       },
       readUnreadKept(key, name) {
         return queue(async () => {
-          if (!KEPT_FILE.test(name)) throw new FileError('invalid');
+          if (!isKeptName(name)) throw new FileError('invalid');
           return readDamaged(home('pupils', pupil.id, key), name);
         });
       },
@@ -667,7 +683,7 @@ export function storedClassFolders(
       },
       readKept(key, name) {
         return queue(async () => {
-          if (!KEPT_FILE.test(name)) throw new FileError('invalid');
+          if (!isKeptName(name)) throw new FileError('invalid');
           const folder = home('pupils', pupil.id, key);
           if (!keptIn(await readUsable(folder)).has(name)) throw new FileError('not_found');
           // One listed but gone, as `kept` leaves it out: the version that uses it is damaged.
@@ -700,7 +716,7 @@ export function storedClassFolders(
           if (film === null) throw new FileError('not_found');
           if (!('meta' in film)) {
             if (film.state !== 'damaged')
-              throw new FileError(film.state === 'held' ? 'locked' : 'unreadable');
+              throw new FileError(film.state === 'held' ? 'locked' : 'newer');
             await moveUnread([{ pupil: pupil.id, key }], 'pupils', 'bin', pupil.id);
             return;
           }
