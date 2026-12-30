@@ -271,9 +271,24 @@ describe('the rule: nothing new in a film is sent until it’s named (section 2.
             backdrop: { ...first!.setup.backdrop, fog: 0.5 },
             objects: [
               { ...objects[0]!, model: board, light: { colour: 'red', reach: 3 } },
+              {
+                ...objects[0]!,
+                id: 'sign',
+                class: 'Text',
+                model: { standIn: 'Sign', shape: 'text' },
+                text: 'Beware of the fox',
+              },
               ...objects.slice(1),
             ],
             markers: [{ id: 'marker1', transform: objects[0]!.transform }],
+            tracks: [
+              {
+                id: 'ride',
+                looped: false,
+                rails: { gauge: 1 },
+                points: [0, 5].map((x) => ({ position: { x, y: 0, z: 0 } })),
+              },
+            ],
           },
         },
         ...rest,
@@ -287,7 +302,15 @@ describe('the rule: nothing new in a film is sent until it’s named (section 2.
     expect(storyboardData(later, place)).toEqual(storyboardData(film, place));
     // What a film can have of each is in there, so the test means something.
     const sent = safeJson([productionData(film, place), storyboardData(film, place)]);
-    for (const part of ['Notice board', '"curriculum":"tale"', '"fog":0.5', '"colour":"red"'])
+    for (const part of [
+      'Notice board',
+      '"curriculum":"tale"',
+      '"fog":0.5',
+      '"colour":"red"',
+      '"text":"Beware of the fox"',
+      '"id":"ride"',
+      '"metres":5',
+    ])
       expect(sent).toContain(part);
     // Learners write retake notes to each other, about a performance (S1, 30 Dec 2026).
     expect(sent).not.toContain('Maya');
