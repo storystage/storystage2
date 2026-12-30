@@ -1150,9 +1150,17 @@ export function buildProgram(
     const what = `${describe(nodeProp(e, 'expression'))} ${words(method?.java?.kind === 'method' ? method.java.name : (textProp(method ?? e, 'name') ?? 'block'))}`;
     if (!target) {
       const part = noPart.get(nodeProp(e, 'expression') ?? e);
-      const why = part ? `${part} this part` : 'What it acted on isn’t in StoryStage';
-      gap({ kind: 'block', what, why: `${why}, so a note takes its place.` });
-      return { note: `In Alice: ${what}. ${why}.` };
+      // A sum of Java's own acts on nothing: `Math.sqrt`, `IntegerUtilities.toRoundedInteger`.
+      const sum =
+        nodeProp(e, 'expression')?.type === 'TypeExpression' && method?.java?.kind === 'method';
+      const called = sum ? `a sum, ${words(method.java.name)}` : what;
+      const why = part
+        ? `${part} this part`
+        : sum
+          ? 'StoryStage doesn’t have this sum'
+          : 'What it acted on isn’t in StoryStage';
+      gap({ kind: 'block', what: called, why: `${why}, so a note takes its place.` });
+      return { note: `In Alice: ${called}. ${why}.` };
     }
     // Alice's markers move, turn and answer questions as objects do. Ours only mark a place.
     if (isMarker(target)) {
@@ -1537,12 +1545,17 @@ export function buildProgram(
           enabled,
         );
     }
+    const made = textProp(nodeProp(s, 'local') ?? s, 'name');
+    const what = made ? `the variable ${words(made)}` : `Alice’s ${words(s.type)}`;
     gap({
       kind: 'block',
-      what: `Alice’s ${words(s.type)}`,
+      what,
       why: 'Part of it couldn’t come across, so a note takes its place.',
     });
-    return note(`In Alice: ${words(s.type)}. Part of it couldn’t come across.`, enabled);
+    return note(
+      `In Alice: ${made ? what : words(s.type)}. Part of it couldn’t come across.`,
+      enabled,
+    );
   };
 
   const statements = (list: readonly AliceNode[]): Statement[] =>

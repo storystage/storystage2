@@ -1160,6 +1160,16 @@ describe('random numbers (spec 19, 5.3)', () => {
     expect(valid(built)).toEqual([]);
   });
 
+  it('name a sum StoryStage hasn’t got, and the variable that needed it', () => {
+    const sqrt = { name: 'sqrt', declaringClass: 'java.lang.Math', parameters: [] };
+    const java = n('JavaMethod', {}, { java: { kind: 'method', ...sqrt } });
+    const { built } = build(using(invoke(n('TypeExpression'), java, [whole(9)])));
+    expect(built.gaps).toMatchObject([
+      { what: 'a sum, sqrt', why: 'StoryStage doesn’t have this sum, so a note takes its place.' },
+      { what: expect.stringMatching(/^the variable n ?\d+$/) },
+    ]);
+  });
+
   it('work in an object’s own procedure, as they’re on no object', () => {
     const own = userType('Seagull', javaType('SFlyer'), {
       methods: [method('hop', using(pick('nextIntegerFromAToBInclusive', whole(1), whole(6))))],
