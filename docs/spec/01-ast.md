@@ -157,7 +157,7 @@ Edit operations are the only way to change a program. They are plain JSON, so th
 | `setComment` | `node`, `text` | Changes a comment's text. Added for the same reason | `setComment` |
 | `setAi` | `node`, `ai` | Marks a statement, `method`, `listener` or scene variable as made with AI (`made`), or changed since (`changed`), or takes the mark off (`null`). The sessions add these themselves after a change (section 4.7) | `setAi` |
 | `setShown` | `node`, `words` | Shows a scene or film variable to the viewer with these words, or stops showing it (`null`). A rename leaves the words alone. Which types can be shown, and that the words aren't blank, are the Story API's check | `setShown` |
-| `retype` | `node`, `type` | Gives a `field` another type: a character's objects becoming the learner's class for its model, so it can be taught moves (decision 0074, 21 Nov; S6, reviewed by S1 for S2). The type must be one the program has; whether every use still fits is the Story API's check, which every session runs after each edit | `retype` |
+| `retype` | `node`, `type` | Gives a `field` another type: a character's objects becoming the learner's class for its model, so it can be taught moves (decision 0074, 21 Nov; S6, reviewed by S1 for S2). Or a loop's `loopItem`, when the loop is given a list of another kind (27.9, 30 Dec 2026; S6). The type must be one the program has; whether every use still fits is the Story API's check, which every session runs after each edit | `retype` |
 
 `index` may equal the list's length, to add at the end. Moving declarations isn't offered: nothing depends on their order.
 

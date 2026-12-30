@@ -5,7 +5,7 @@ import type { Declaration, Expression, MethodDecl, Program, Statement, TypeDecl 
 import { serializeProgram } from './serialize.ts';
 import { ids, sampleProgram } from './testing.ts';
 import { validateProgram, type Problem } from './validate.ts';
-import { indexProgram } from './walk.ts';
+import { indexProgram, walkProgram } from './walk.ts';
 
 const label = 'Change';
 const comment = (id: string, text = 'hi'): Statement => ({ id: nodeId(id), kind: 'comment', text });
@@ -798,8 +798,19 @@ describe('retype', () => {
     expect(refusal(bad, withPet()).code).toBe('would_break');
   });
 
-  it('changes only a field', () => {
+  it('changes only a field or a loop’s item', () => {
     expect(refusal({ ...toPet, node: ids.main }, withPet()).code).toBe('not_here');
+  });
+
+  it('gives a loop’s item another type, and undoes to the same bytes (27.9)', () => {
+    const start = sampleProgram();
+    let item: NodeId | undefined;
+    walkProgram(start, (n) => {
+      if (n.kind === 'loopItem') item ??= n.id;
+    });
+    const type = { kind: 'story', name: 'WholeNumber' } as const;
+    const program = roundTrip({ kind: 'retype', label, node: item!, type }, start);
+    expect(nodeOf(program, item!)).toMatchObject({ kind: 'loopItem', type });
   });
 
   it('leaves whether the uses fit to the check a session runs', () => {
