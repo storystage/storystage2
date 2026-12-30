@@ -1,4 +1,4 @@
-import type { FrameId, LineId, Production } from '@storystage/production';
+import { isInteractive, type FrameId, type LineId, type Production } from '@storystage/production';
 import type { Studio } from '../studio.ts';
 import { addSketch } from '@storystage/sketches';
 import { Button, useThemeStyle } from '@storystage/ui';
@@ -11,6 +11,7 @@ import { FramePanel } from './FramePanel.tsx';
 import { sceneNumber } from './edits.ts';
 import { sceneFrames, updateFrame } from './frames.ts';
 import { NOWHERE, currentPlace, type Place } from './place.ts';
+import { newShape } from './ShapePicture.tsx';
 import type { SketchItem } from './SketchArt.tsx';
 import { lookOf, useSketches, type Look } from './sketchSource.tsx';
 import { SketchLibrary } from './SketchLibrary.tsx';
@@ -26,7 +27,7 @@ import type { BackstageImport, FilePicker } from '@storystage/host';
 import { ImportScript } from './ImportScript.tsx';
 import { scriptFile, scriptFileName } from './scriptFile.ts';
 import { backdropSketchFor } from '@storystage/sketches';
-import { backstageId, type BackstageId } from '@storystage/story-api';
+import { backstageId, type BackstageId, type StandIn } from '@storystage/story-api';
 
 export interface StoryboardProps {
   /** The production and its one undo history (`studio.ts`). */
@@ -112,7 +113,7 @@ export function Storyboard({
     setAnnouncement(words.t('storyboard.canvas.added', { name, number: frameNumber }));
   };
   /** A model or a stand-in into the current scene's cast (10.9): its sketch joins the library. */
-  const addToCast = (member: BackstageId | { standIn: string }, name: string): string | null => {
+  const addToCast = (member: BackstageId | StandIn, name: string): string | null => {
     if (!current) return null;
     const n = sceneNumber(p, current);
     const next = withCastMember(p, current, member);
@@ -188,6 +189,23 @@ export function Storyboard({
             addToFrame(backstageId(backdropSketchFor(item).id));
           }}
           onStandIn={(name) => addToCast({ standIn: name }, name)}
+          textAndShapes={
+            isInteractive(p)
+              ? {
+                  onShape: (shape) => {
+                    const ball = newShape(shape);
+                    const said = addToCast(ball, ball.standIn);
+                    if (said) setAnnouncement(said);
+                  },
+                  // On a frame and in the cast, 3D text is its words, on one line.
+                  onText: (text) => {
+                    const label = text.replace(/\s+/g, ' ').trim();
+                    const said = addToCast({ standIn: label, shape: 'text' }, label);
+                    if (said) setAnnouncement(said);
+                  },
+                }
+              : undefined
+          }
         />
       )}
       <SketchLibrary

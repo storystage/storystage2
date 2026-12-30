@@ -95,6 +95,11 @@ export interface ImportReport {
    * them; empty if none was. Not gaps, and not in `counts`. One with nothing close is a gap.
    */
   readonly swaps: readonly AliceSwap[];
+  /**
+   * Where each loop is that was given a short wait, as it could have stopped the film (section 5.5).
+   * Not gaps, and not in `counts`.
+   */
+  readonly waits: readonly string[];
 }
 
 /** One of the world's own sounds, as it was in the file (`addAliceSounds` puts it in the film). */
@@ -278,7 +283,7 @@ export function importDecodedWorld(
   return {
     ok: true,
     production,
-    report: { gaps, counts, swaps: world.swaps },
+    report: { gaps, counts, swaps: world.swaps, waits: built.waits },
     sizes: world.sizes,
     modelFiles: new Map(),
     broughtModels: [],

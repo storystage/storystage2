@@ -241,6 +241,28 @@ describe('ExportDialog', () => {
     expect(screen.queryByText(/scenes after it/)).toBeNull();
   });
 
+  it('takes a game measured part-way to be as long as a film can be (S1, 30 Dec)', () => {
+    const part: Timeline = { ...timeline(), lines: [], end: { kind: 'goesOn' } };
+    const later =
+      'Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.';
+    setup({ timeline: part, fourK: true });
+    expect(screen.getByText(later)).toBeTruthy();
+    cleanup();
+    setup({ timeline: part, fourK: true, workingOut: true });
+    expect(
+      screen.getByText(
+        'StoryStage is working out how long the film will be. Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.',
+      ),
+    ).toBeTruthy();
+    // What's said in the part not measured isn't known, so the captions are still offered.
+    expect(screen.getByRole('switch', { name: /captions/i })).toBeTruthy();
+    const about = () => screen.getByText(/^The file will be about/).textContent;
+    const early = about();
+    cleanup();
+    setup({ timeline: { ...part, length: micros(600), end: { kind: 'cap' } }, fourK: true });
+    expect(about()).toBe(early);
+  });
+
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {
     setup({
       refusals: [

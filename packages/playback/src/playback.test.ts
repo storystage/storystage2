@@ -35,6 +35,7 @@ import {
   micros,
   objectId,
   type StageCommand,
+  type Transform,
   type StageQuery,
   type Vec3,
 } from '@storystage/story-api';
@@ -1110,6 +1111,93 @@ const questions = (events: readonly PlaybackEvent[]) =>
     e.kind === 'question' ? [`${e.at / 1e6} ${e.question?.message ?? 'none'}`] : [],
   );
 
+describe('an arrow held down (the owner, 30 Dec)', () => {
+  const press = { kind: 'key', key: 'up', at: 0 } as const;
+  const release = { kind: 'keyRelease', key: 'up', at: 0 } as const;
+  /** Where the penguin is on the way it faces, each thirtieth of a second, as `act` has its way. */
+  const placed = async (
+    production: Production,
+    seconds: number,
+    act: (frame: number, playback: Playback) => void,
+  ) => {
+    const where: number[] = [];
+    const { events } = await play(withFilmKind(production, 'interactive'), {
+      viewer: true,
+      seconds,
+      at: (t, playback, stage) => {
+        const { value } = stage.answer({
+          kind: 'transform',
+          object: objectId('penguin'),
+          at: stage.time(),
+        });
+        where.push((value as Transform).position.z);
+        act(Math.round((t * 30) / 1e6), playback);
+      },
+    });
+    return { where, events };
+  };
+  const moves = listener('moveWithArrowKeys', [], { object: the(PENGUIN) });
+  const still = (where: readonly number[], from: number) =>
+    new Set(where.slice(from).map((z) => z.toFixed(6))).size === 1;
+  const gone = (where: readonly number[], a: number, b: number) => Math.abs(where[b]! - where[a]!);
+
+  it('moves the penguin 2.5 metres in a second, and stops as it’s let go', async () => {
+    const { where } = await placed(withSceneOne([], [moves]), 4, (frame, playback) => {
+      if (frame === 5) playback.event(press);
+      if (frame === 60) playback.event(release);
+    });
+    expect(gone(where, 20, 50)).toBeCloseTo(2.5, 2);
+    expect(still(where, 63)).toBe(true);
+  });
+
+  it.each([
+    ['a let-go that’s heard', true],
+    ['one that isn’t', false],
+  ])('stays still after a pause, with %s', async (_, heard) => {
+    const { where } = await placed(withSceneOne([], [moves]), 4, (frame, playback) => {
+      if (frame === 5) playback.event(press);
+      if (frame === 40) playback.paused = true;
+      if (frame === 45 && heard) playback.event(release);
+      if (frame === 50) playback.paused = false;
+    });
+    expect(gone(where, 10, 38)).toBeGreaterThan(1);
+    expect(still(where, 55)).toBe(true);
+  });
+
+  it('stays still after a question, if the key was let go in its box', async () => {
+    const asks = [say('one'), say(ask('Your name?')), say('three')];
+    const { where, events } = await placed(withSceneOne(asks, [moves]), 4, (frame, playback) => {
+      if (frame === 5) playback.event(press);
+      if (frame === 50) playback.answer(playback.question()!.id, 'Ada');
+    });
+    expect(questions(events)).toContain('1 Your name?');
+    expect(gone(where, 10, 28)).toBeGreaterThan(1);
+    expect(still(where, 55)).toBe(true);
+  });
+
+  it('doesn’t go on by itself in the next scene, but does when the key is heard there', async () => {
+    const base = exampleProduction();
+    const types = base.program.types.map((t, i) =>
+      i > 1 ? t : { ...t, listeners: i === 0 ? [] : [moves] },
+    );
+    const film = { ...base, program: { ...base.program, types } };
+    let since: number | null = null;
+    const run = async (again: boolean) => {
+      since = null;
+      const { where } = await placed(film, 12, (frame, playback) => {
+        if (since === null && playback.current() === 's2') since = frame;
+        if (since === null) playback.event(press);
+        if (again && since !== null && frame === since + 20) playback.event(press);
+      });
+      return where;
+    };
+    const silent = await run(false);
+    expect(still(silent.slice(since! + 1, since! + 60), 0)).toBe(true);
+    const heard = await run(true);
+    expect(gone(heard, since! + 25, since! + 55)).toBeCloseTo(2.5, 2);
+  });
+});
+
 describe('a question to the viewer', () => {
   const film = () => withSceneOne([say('one'), say(ask('Your name?')), say('three')]);
 
@@ -1975,6 +2063,60 @@ describe('measure', () => {
       kind: 'model',
       object: 'penguin',
       model: 'example/Flyer/penguin',
+    });
+  });
+
+  describe('a scene that waits for the viewer and never ends (S1, 30 Dec)', () => {
+    const forever = (listeners: readonly ListenerDecl[]) =>
+      withSceneOne(
+        [
+          {
+            id: id(),
+            kind: 'while',
+            condition: { id: id(), kind: 'boolean', value: true },
+            body: [say('Again.')],
+          } as Statement,
+        ],
+        listeners,
+      );
+    const click = () => listener('clickOnScreen', [say('Hello.')]);
+    const until = async (production: Production, waitsPast?: number) => {
+      await settle();
+      return measure({
+        production,
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+        limit: micros(20),
+        ...(waitsPast === undefined ? {} : { waitsPast: micros(waitsPast) }),
+      });
+    };
+    /** Its frames' planned lengths. */
+    const PLANNED = 3;
+
+    it('is measured only so long past its planned length', async () => {
+      const timeline = await until(forever([click()]), 4);
+      expect(timeline.end).toEqual({ kind: 'goesOn' });
+      expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1']);
+      expect(timeline.scenes[0]!.waits).toBe(true);
+      expect(timeline.length).toBe(micros(PLANNED + 4));
+    });
+
+    it('is measured to the limit unless it’s asked for, as an export and the check do', async () => {
+      const timeline = await until(forever([click()]));
+      expect(timeline.end).toEqual({ kind: 'cap' });
+      expect(timeline.length).toBe(micros(20));
+    });
+
+    it('leaves one that nobody can take part in as it was', async () => {
+      expect((await until(forever([]), 4)).end).toEqual({ kind: 'cap' });
+    });
+
+    it('leaves a film whose scenes end in time as it was', async () => {
+      const film = withSceneOne([say('Hello.')], [click()]);
+      const whole = await until(film);
+      expect(whole.end).toEqual({ kind: 'ended' });
+      expect(await until(film, 4)).toEqual(whole);
     });
   });
 

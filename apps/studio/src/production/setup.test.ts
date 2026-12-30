@@ -6,7 +6,9 @@ import {
   asNewLight,
   tiltOf,
   fieldOf,
+  freeInFront,
   inFrontOfCamera,
+  inTheView,
   rotationOf,
   turnOf,
   withField,
@@ -132,6 +134,23 @@ describe('where a new object lands', () => {
     const second = inFrontOfCamera(camera, 1);
     expect(second.position.z).toBe(-1);
     expect(Math.abs(second.position.x)).toBeGreaterThan(1);
+  });
+
+  it('has a new shape in the nearest free place, however many things are further off', () => {
+    const camera = { ...IDENTITY, position: { x: 0, y: 1.6, z: -5 } };
+    const far = [1, 2, 3, 4].map((x) => ({ ...IDENTITY, position: { x: x * 9, y: 0, z: 0 } }));
+    const first = inFrontOfCamera(camera, 0);
+    expect(freeInFront(camera, far)).toEqual(first);
+    expect(freeInFront(camera, [...far, first])).toEqual(inFrontOfCamera(camera, 1));
+    expect(freeInFront(camera, [first])).toEqual(inFrontOfCamera(camera, 1));
+  });
+
+  it('has 3D text in the middle of its view, each one under the last, to the ground', () => {
+    const camera = { ...IDENTITY, position: { x: 0, y: 1.6, z: -5 } };
+    const at = (nth: number) => inTheView(camera, 0.3, nth);
+    expect(at(0).position).toEqual({ x: 0, y: 1.45, z: -1 });
+    expect(turnOf(at(0).rotation)).toBe(0.5);
+    expect([1, 2, 20].map((n) => at(n).position.y)).toEqual([1, 0.55, 0]);
   });
 });
 

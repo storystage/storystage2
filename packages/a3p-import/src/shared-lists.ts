@@ -99,7 +99,7 @@ export function sharedListGaps(program: Program): ImportGap[] {
             kind: 'value',
             what: `the list ${names.get(list) ?? ''}`.trim(),
             where,
-            why: 'In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.',
+            why: 'In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film may play differently here.',
           },
         ]
       : [],

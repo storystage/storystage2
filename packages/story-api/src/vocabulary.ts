@@ -264,6 +264,12 @@ export interface SceneObjectSetup {
    * its back is as its front.
    */
   readonly backPaint?: string;
+  /**
+   * The pictures on a billboard's front and back (format 1.21.0): each the id of one the film holds
+   * (`manifest.pictures`). Only on a `Billboard`. A side with none shows its colour.
+   */
+  readonly frontPicture?: string;
+  readonly backPicture?: string;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**
