@@ -622,7 +622,8 @@ describe('procedures', () => {
       ['setOpacity', { args: { opacity: 2 } }],
       ['setBrightness', { args: { brightness: 1.5 } }],
       ['setReach', { args: { reach: 0 } }],
-      ['setColor', { args: { color: '#ff0000' } }],
+      ['setColor', { args: { color: 'reddish' } }],
+      ['setAtmosphereColor', { target: obj(SCENE), args: { color: '#12345' } }],
       ['resize', { args: { factor: 0 } }],
       ['move', { args: { direction: choice('TurnDirection', 'left'), amount: 1 } }],
       ['move', { args: { direction: choice('MoveDirection', 'left'), amount: Number.NaN } }],
@@ -642,6 +643,22 @@ describe('functions', () => {
     expect(value).toBe(4);
     expect(waits).toEqual([
       { kind: 'ask', query: { kind: 'distance', from: 'cat', to: 'dog', at: micros(3) } },
+    ]);
+    // A joint too, at either end.
+    const hand = { kind: 'joint', object: 'dog', joint: 'rightHand' } as const;
+    const head = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const far = run('getDistanceTo', { target: head, args: { other: hand } }, () => ({
+      kind: 'distance',
+      value: 2,
+    }));
+    expect(far.value).toBe(2);
+    expect(far.waits).toMatchObject([
+      {
+        query: {
+          from: { object: 'cat', joint: 'head' },
+          to: { object: 'dog', joint: 'rightHand' },
+        },
+      },
     ]);
   });
 
@@ -665,6 +682,22 @@ describe('functions', () => {
     expect(run('getAtmosphereColor', scene, sky).value).toEqual(choice('Color', 'blue'));
     expect(run('getFromBelowLightColor', scene, sky).value).toBe('#010203');
     expect(run('getFogDensity', scene, sky).value).toBe(0.3);
+  });
+
+  it('set the sky and lights to a colour with no name, as the questions give it', () => {
+    const none = () => {
+      throw new Error('asked the stage');
+    };
+    const args = { color: '#010203' };
+    for (const name of ['setAtmosphereColor', 'setFromAboveLightColor', 'setFromBelowLightColor'])
+      expect(run(name, { target: obj(SCENE), args }, none).sent[0], name).toMatchObject({
+        colour: '#010203',
+      });
+    expect(run('setColor', { args }, none).sent[0]).toMatchObject({ colour: '#010203' });
+    const smoke = { effect: choice('ParticleEffect', 'smoke') };
+    const details = { keepGoingFor: 4, effectColor: '#010203' };
+    const puff = run('makeEffect', { args: smoke, details }, none);
+    expect(puff.sent[0]).toMatchObject({ colour: '#010203' });
   });
 
   it('give a light’s own values, its colour by name where they can', () => {
@@ -693,6 +726,10 @@ describe('functions', () => {
       }) as const;
     expect(run('isFacing', { args: { other: obj('dog') } }, where(3)).value).toBe(true);
     expect(run('isFacing', { args: { other: obj('dog') } }, where(-3)).value).toBe(false);
+    const head = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const facing = run('isFacing', { target: head, args: { other: obj('dog') } }, where(3));
+    expect(facing.value).toBe(true);
+    expect(facing.waits[0]).toMatchObject({ query: { object: { object: 'cat', joint: 'head' } } });
   });
 
   it('measure above and to the left by the gap between their boxes', () => {

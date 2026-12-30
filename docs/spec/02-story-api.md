@@ -225,6 +225,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
    - **`getChoiceFromUser(message, choices)`** gives the words of the choice made. The program check refuses fewer than 2 choices or more than 6, an empty one, one over 40 characters, and two that read the same, where they're written in the block (`choicesProblem`, `CHOICES`). It can't see a list worked out as the film plays, so what plays it asks `choicesToShow`, which shows a repeated choice once and stops the film for the rest (spec 22, section 7.1).
    - **Compared with words,** its answer's menu starts with its choices, whether it's the question itself that's compared or a variable holding its answer, so a typing slip can't make an "if" that's never true. Other words can still be typed.
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
+3. **A joint in a question:** `getDistanceTo` and `isFacing` can be asked of a joint, or about one, by where it really is ("cat distance to dog's right hand"). The other questions about where things are can't yet, though both editors let a joint be put in them: they stop the film at the block.
 
 ### 3a. Values
 
@@ -264,6 +265,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 - **`Paint`** is a `Color`, a `#rrggbb` colour (as the contract's `SceneObjectSetup.paint` allows), a Backstage surface or `ModelPaint.original`.
 - **`ModelPaint.original`** ("original colours"; the owner, 24 Dec 2026) takes the paint off, back to the colours the model was made with. It's a type of its own, so that the sky, lights and bubbles never offer it. `Color.white` paints a model white. `getPaint` answers `ModelPaint.original` for something unpainted.
 - **In a program,** a `Color` or a `ModelPaint` is an `enum` node. `Paint` beyond that, `Audio`, `SceneId` and `AnimationClip` are `text`, because `01-ast.md` keeps `enum` values to plain names, which a colour or a Backstage id isn't. `JointId` is the one reference that's an `enum` node (section 5).
+- **A colour read with a question may have no name.** `getAtmosphereColor`, the scene's two lights and a light's `getColor` then give `#rrggbb`, and the blocks that set those colours take it back.
 - **`Color` keeps Alice's spelling in its ids.** The words on screen are British: `darkGray` shows as "dark grey".
 - **`Key`** keeps the letters, digits, arrows and common keys.
 

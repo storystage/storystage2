@@ -113,6 +113,11 @@ function paint(v: Value | undefined, what: string): string | null {
   return choice('Color', v, what);
 }
 
+/** A `Color`, or one without a name, as a question can give it (`#rrggbb`). */
+function colour(v: Value | undefined, what: string): string {
+  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : choice('Color', v, what);
+}
+
 /** A detail, or its default. */
 const detail = (call: StoryCall, name: string): Value | undefined =>
   call.details[name] ?? (DETAILS[name]?.default as Value | undefined) ?? undefined;
@@ -456,11 +461,11 @@ const up = (call: StoryCall) => {
 
 const sceneColour = (part: 'atmosphere' | 'above' | 'below') =>
   procedure((call) => {
-    const colour = choice('Color', call.args.color, 'color');
+    const to = colour(call.args.color, 'color');
     const common = { object: SCENE, ...timing(call) };
     return part === 'atmosphere'
-      ? { ...common, kind: 'atmosphere', colour }
-      : { ...common, kind: 'light', from: part, colour };
+      ? { ...common, kind: 'atmosphere', colour: to }
+      : { ...common, kind: 'light', from: part, colour: to };
   });
 
 function* lookOf(call: StoryCall, context: StoryContext): Generator<StoryWait, Look, unknown> {
@@ -841,7 +846,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   setColor: procedure((call) => ({
     object: self(call),
     kind: 'lamp',
-    colour: choice('Color', call.args.color, 'color'),
+    colour: colour(call.args.color, 'color'),
     ...timing(call),
   })),
   setReach: procedure((call) => ({
@@ -926,7 +931,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   makeEffect: function* (call, context) {
     const effect = choice('ParticleEffect', call.args.effect, 'effect');
     if (!EFFECTS.includes(effect)) throw new StoryFault('effect must be a ParticleEffect.');
-    const colour = call.details.effectColor;
+    const tint = call.details.effectColor;
     const kept = call.details.keepGoingFor;
     const untimed = {
       ...(isJoint(call.target)
@@ -935,7 +940,7 @@ export const STORY_LIBRARY: StoryLibrary = {
       kind: 'effect' as const,
       effect,
       size: positive(detail(call, 'effectSize'), 'effectSize'),
-      ...(colour === undefined ? {} : { colour: choice('Color', colour, 'effectColor') }),
+      ...(tint === undefined ? {} : { colour: colour(tint, 'effectColor') }),
       ...(kept === undefined ? {} : { repeat: true }),
       lingers: EFFECT_LINGERS[effect],
     };
@@ -960,8 +965,8 @@ export const STORY_LIBRARY: StoryLibrary = {
   *getDistanceTo(call, context) {
     const q = {
       kind: 'distance',
-      from: self(call),
-      to: object(call.args.other, 'other'),
+      from: thing(call.target, 'The object'),
+      to: thing(call.args.other, 'other'),
       at: context.now,
     } as const;
     return (yield* ask(q)).value as number;
@@ -972,11 +977,8 @@ export const STORY_LIBRARY: StoryLibrary = {
     return objectValue(vehicle ?? SCENE);
   },
   *isFacing(call, context) {
-    const me = (yield* ask({ kind: 'transform', object: self(call), at: context.now }))
-      .value as Transform;
-    const other = object(call.args.other, 'other');
-    const them = (yield* ask({ kind: 'transform', object: other, at: context.now }))
-      .value as Transform;
+    const me = yield* placeOf(thing(call.target, 'The object'), context);
+    const them = yield* placeOf(thing(call.args.other, 'other'), context);
     // In my own axes, is it in front of me? Alice's test, with forward +Z (spec 02, Directions).
     return rotate(back(me.rotation), sub(them.position, me.position)).z > 0;
   },
