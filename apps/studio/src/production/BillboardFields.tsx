@@ -26,6 +26,7 @@ import { acceptFor } from '../fileInputs.ts';
 import type { FilmPictures } from '../picture/filmPictures.ts';
 import { PictureDialog } from '../picture/PictureDialog.tsx';
 import { PictureThumb } from '../picture/PictureThumb.tsx';
+import { smallPicture } from '../picture/smallPicture.ts';
 import { useSettingsFrom } from '../settings/settingsFrom.ts';
 import { choiceOf, licenceWord } from '../sound/SoundLicence.tsx';
 import { SpokenField } from '../speech/SpokenField.tsx';
@@ -62,14 +63,27 @@ export function BillboardPictures({
   ...props
 }: Props & { tools: PictureTools; onAnnounce: (words: string) => void }) {
   const from = useSettingsFrom();
+  const bestSize = useId();
   return (
     <div className="bp-pictures">
       {(['front', 'back'] as const).map((side) => (
-        <OneSide key={side} side={side} tools={tools} onAnnounce={onAnnounce} {...props} />
+        <OneSide
+          key={side}
+          side={side}
+          tools={tools}
+          onAnnounce={onAnnounce}
+          bestSize={bestSize}
+          {...props}
+        />
       ))}
       {props.studio.readOnly === null &&
         (tools.canAdd ? (
-          <p className="bp-note">{words.t('billboard.people')}</p>
+          <>
+            <p id={bestSize} className="bp-note">
+              {words.t('billboard.bestSize')}
+            </p>
+            <p className="bp-note">{words.t('billboard.people')}</p>
+          </>
         ) : (
           <NeutralNote>
             {words.t(from === 'school' ? 'billboard.addOff' : 'billboard.addOffHere')}
@@ -86,8 +100,16 @@ function OneSide({
   side,
   tools,
   onAnnounce,
-}: Props & { side: BillboardSide; tools: PictureTools; onAnnounce: (words: string) => void }) {
+  bestSize,
+}: Props & {
+  side: BillboardSide;
+  tools: PictureTools;
+  onAnnounce: (words: string) => void;
+  /** The id of the line that says how big a picture is best. */
+  bestSize: string;
+}) {
   const titleId = useId();
+  const smallId = useId();
   const group = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
@@ -175,6 +197,7 @@ function OneSide({
   const label =
     picture && typed !== null && labelOf(typed) === picture.label ? typed : (picture?.label ?? '');
 
+  const small = picture && tools.canAdd && !readOnly ? smallPicture(picture) : null;
   return (
     <div ref={group} className="bp-side" role="group" aria-labelledby={titleId} tabIndex={-1}>
       <span id={titleId} className="pr-picker-label">
@@ -192,6 +215,7 @@ function OneSide({
                 variant="quiet"
                 {...(picture ? {} : { icon: 'add' as const })}
                 aria-label={said(picture ? 'change' : 'add')}
+                aria-describedby={small ? `${smallId} ${bestSize}` : bestSize}
                 onPress={() => {
                   // Not disabled while one's read: that would lose the keyboard's place.
                   if (!reading) input.current?.click();
@@ -232,6 +256,11 @@ function OneSide({
         <p className="bp-note" role="alert">
           {problem}
         </p>
+      )}
+      {small && (
+        <div id={smallId}>
+          <NeutralNote>{small}</NeutralNote>
+        </div>
       )}
       {picture && (
         <>

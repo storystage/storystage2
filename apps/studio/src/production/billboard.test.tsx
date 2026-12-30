@@ -240,6 +240,54 @@ describe('a billboard’s pictures', () => {
   });
 });
 
+describe('how big a picture is best (the owner, 30 Dec 2026)', () => {
+  const small = (w: number, h: number) =>
+    `This picture is small (${w} × ${h} pixels), so it may look blurry in your film. You can still use it.`;
+  const sized = (width: number, height: number) =>
+    show({ redraw: async (bytes) => ({ bytes, width, height }) });
+
+  it('is said beside Add a picture, and read out with it', () => {
+    show();
+    expect(
+      screen.getByRole('button', {
+        name: 'Add a picture to the front of billboard',
+        description:
+          'Best size: about 2,000 pixels on the longer side. Most photos taken on a phone or tablet are big enough.',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('a small one says so before it’s added and after, and still goes on', async () => {
+    const user = userEvent.setup();
+    const { side, pictures, allow } = sized(999, 400);
+    give('front', png(999, 400));
+    // Read out as the window opens, and with Change… as it closes.
+    await screen.findByRole('dialog', {
+      name: 'Where the picture came from',
+      description: small(999, 400),
+    });
+    await finish(user);
+    expect(pictures()).toHaveLength(1);
+    expect(
+      side('Front picture')
+        .getByRole('button', { name: /^Change/ })
+        .getAttribute('aria-describedby'),
+    ).toContain(side('Front picture').getByText(small(999, 400)).closest('[id]')!.id);
+    // Nobody could choose a bigger one.
+    allow(false);
+    expect(side('Front picture').queryByText(small(999, 400))).toBeNull();
+  });
+
+  it('goes by the longer side, so a tall one isn’t called small', async () => {
+    const user = userEvent.setup();
+    const { side } = sized(400, 1000);
+    give('front', png(400, 1000));
+    await finish(user);
+    expect(side('Front picture').getByRole('img')).toBeTruthy();
+    expect(screen.queryByText(/^This picture is small/)).toBeNull();
+  });
+});
+
 describe('with adding pictures switched off (spec 05 section 3.3)', () => {
   it.each([
     ['school', /^Your school has switched off adding pictures/],
