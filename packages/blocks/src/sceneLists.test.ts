@@ -26,6 +26,8 @@ import { defineBlocks } from './definitions.ts';
 import { dropFromPalette, type Ask } from './drops.ts';
 import { editsFor } from './gestures.ts';
 import { fromBlocks, toBlocks, type FromBlocks, type WorkspaceState } from './mapping.ts';
+import { nodeType } from './shapes.ts';
+import { listInReach, toolboxFor } from './toolbox.ts';
 
 beforeAll(() => defineBlocks());
 
@@ -89,6 +91,32 @@ function withLoop(inside: (item: NodeId, mint: () => NodeId) => readonly Stateme
 }
 
 describe('"set item … of … to …"', () => {
+  it('is in the palette after "set", only while there is a list to set', () => {
+    const { program, main, squares } = withLists();
+    const scene = program.types[0]!;
+    const self: Expression = { id: 'palette1' as NodeId, kind: 'this' };
+    const control = (p: Program, owner: NodeId) =>
+      toolboxFor(p, self, scene.id, 'actions', [], listInReach(p, owner)).contents.flatMap((c) =>
+        c.kind === 'block' && c.data?.startsWith('control:') ? [c] : [],
+      );
+    const drawn = control(program, main);
+    const keys = drawn.map((c) => c.data);
+    expect(keys.slice(-3)).toEqual(['control:assign', 'control:setItem', 'control:comment']);
+    const own = drawn.find((c) => c.data === 'control:setItem')!;
+    expect(own.type).toBe(nodeType('assign'));
+    expect(JSON.stringify(own)).toContain(nodeType('arrayItem'));
+    // Nothing to set an item of: no block for it.
+    const bare = {
+      ...program,
+      types: [
+        { ...scene, fields: scene.fields.filter((f) => f.type.kind !== 'array') },
+        ...program.types.slice(1),
+      ],
+    };
+    expect(scene.fields.some((f) => f.id === squares)).toBe(true);
+    expect(control(bare, main).map((c) => c.data)).not.toContain('control:setItem');
+  });
+
   it('asks which item and then what to, and is one step', async () => {
     const { program, main, squares } = withLists();
     const asked: string[] = [];
