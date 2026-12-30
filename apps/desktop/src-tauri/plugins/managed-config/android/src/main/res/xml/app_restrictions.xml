@@ -80,4 +80,9 @@
         android:title="@string/policy_backstage_search"
         android:restrictionType="bool"
         android:defaultValue="true" />
+    <restriction
+        android:key="pictures.add"
+        android:title="@string/policy_pictures_add"
+        android:restrictionType="bool"
+        android:defaultValue="true" />
 </restrictions>

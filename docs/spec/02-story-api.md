@@ -338,8 +338,8 @@ An event kind is the `event` of a `listener` in the AST.
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | `key` | move {object} with the arrow keys |
-| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | `needs:joystick` | steer {object} with the joystick |
-| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | `needs:joystick` | when {button} is pressed |
+| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | `steer` | steer {object} with the joystick |
+| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | `button` | when {button} is pressed |
 | `letViewerMove` | `objects: Model[]` | — | — | `drag` | let the viewer move {objects} |
 | `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | `dropped` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | `runtime` | every {seconds} seconds |
@@ -360,7 +360,7 @@ An event kind is the `event` of a `listener` in the AST.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** `steerWithJoystick` and `buttonPress` are in the catalogue, but nothing runs them yet, so no menu offers them (`OFFERED_EVENTS`, one list for both editors and the Prompter). What's particular to them:
+**The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** Both editors and the Prompter offer `steerWithJoystick` and `buttonPress` (`OFFERED_EVENTS`, one list for all three), since the runtime and the stage run them (S2, 30 Dec 2026). What's particular to them:
 - **Which button, and the words on it, are fixed before the scene starts,** as its strip is drawn first. The check refuses a value that would be worked out as the scene plays, and the menus don't offer one.
 - **The words** are 12 characters at most, spaces at the ends not counted (`buttonWordsFit`), and none means the button's number. If two events in a scene put different words on one button, the first event's show (`wordsOnButtons`), and both editors say so beside the other.
 - **`buttonPress` and not `controlButtonPress`:** `Key` has `control`, the Ctrl key.
@@ -536,9 +536,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 9. **A sound takes as long as it plays** (decision 0076, workplan 11.7; agreed with S2 and S5, 26 Nov 2026). `playAudio` sends the stage's `sound` command, naming the sound exactly as the block does (an imported clip's id, such as `sn1`, or a shelf sound's Backstage id), with the part the film uses as its `duration` and the block's own `node` (so the Sound view can go to it, even when two start at once), and waits for it, as Alice's does; to play one under the action, put it in a do together. Anything can play a sound, the scene too. The lengths come from the runtime's `load` message, as `StoryContext.sounds` (S2), so nothing is decoded while a program runs. A sound the film hasn't got (a clip that's gone, or a shelf id this Backstage lacks) is `missing`: it takes no time, plays as silence, and the stage's `missing()` lists it once, after what the load couldn't find, for the rough cut's and the automatic check's notes. The stage shows nothing for a sound and plays none: Rehearse's player does (`packages/sound`), and the export mixes each at its command's start, cut by its scene's end, from the measured timeline (spec 08 section 4).
 
 <!-- catalog:stage -->
-| Need | What it asks for | Blocks |
-| --- | --- | --- |
-| `joystick` | The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2) | `steerWithJoystick`, `buttonPress` |
+Nothing is waiting: every block runs.
 <!-- /catalog:stage -->
 
 ## 9a. The program check

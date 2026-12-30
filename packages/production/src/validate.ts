@@ -15,6 +15,7 @@ import {
   STORY_CLASSES,
   TEXT_MODEL_LENGTH,
   shapeOf,
+  classOfShape,
   type StandIn,
   type TrackSetup,
 } from '@storystage/story-api';
@@ -289,11 +290,11 @@ function lightChange(s: Shape, v: unknown, path: string) {
   if (v.coneDegrees !== undefined) s.number(v.coneDegrees, join(path, 'coneDegrees'), 1, 160);
 }
 
-/** A shape has no joints, and only a billboard has a back to paint, so each goes with one class. */
+/** A shape has no joints, only a billboard has a back and only 3D text has words: one class each. */
 function shapeClass(s: Shape, model: unknown, cls: unknown, path: string) {
   const shape = typeof model === 'object' && model !== null ? shapeOf(model as StandIn) : null;
   if (shape === null) return;
-  const needs = shape === 'billboard' ? 'Billboard' : 'Prop';
+  const needs = classOfShape(shape);
   if (cls !== needs) s.fail(join(path, 'model.shape'), `should be only on a ${needs}`);
 }
 
