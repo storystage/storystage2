@@ -87,13 +87,10 @@ function useItemFocus() {
         const active = document.activeElement;
         if (!list || !active) return;
         if (active === list) list.querySelector<HTMLElement>('[data-focused]')?.focus();
-        // Or on the box around it, which takes it when the menu has a line above its choices.
+        // Or on the box around it, which takes it when the menu has a line above its choices. The item
+        // to open on is then the one Tab would reach.
         else if (active !== document.body && active.contains(list))
-          list
-            .querySelector<HTMLElement>(
-              '[aria-checked="true"], [role^="menuitem"]:not([aria-disabled])',
-            )
-            ?.focus();
+          list.querySelector<HTMLElement>('[role^="menuitem"][tabindex="0"]')?.focus();
       });
     });
     return () => cancelAnimationFrame(frame);
