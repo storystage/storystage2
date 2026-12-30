@@ -1824,6 +1824,8 @@
   "prompter.step.shown": "Show on the screen",
   "prompter.step.shownWords": "Words the viewer sees",
   "prompter.step.shownHint": "Leave it empty to use the variable’s name.",
+  "prompter.step.buttonHint": "One or two short words that say what it does, such as Jump or Pick up. 12 characters at most. Leave it empty to show the button’s number.",
+  "prompter.step.speedHint": "In metres a second. Leave it empty to use its usual speed.",
   "prompter.step.setAsk": "Ask the viewer",
   "prompter.step.ask": "What to ask",
   "prompter.step.howTheyAnswer": "How they answer",
