@@ -344,7 +344,7 @@ describe('withPicture', () => {
     expect(checkReferences(film)).toEqual([]);
     const without = openProduction(altered(saved, { [`pictures/${picture.file}`]: null }));
     if (without.status !== 'ok') throw new Error(without.message ?? without.status);
-    expect(without.picturesLost).toMatchObject([{ object: 'crate', side: 'front' }]);
+    expect(without.picturesLost).toMatchObject([{ object: 'crate', side: null }]);
     expect(crate(without.production)).not.toHaveProperty('frontPicture');
     const off = withPicture(film, scene, 'crate', 'front', null) as Production;
     expect(crate(off)).toEqual(crate(added.step.production));

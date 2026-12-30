@@ -647,12 +647,13 @@ const FORMAT_ENTRY =
 const SCENE_FILE = /^scenes\/([^/]+)\.json$/;
 const FRAME_FILE = /^frames\/([^/]+)\.json$/;
 
-/** A billboard's picture that a film couldn't open with, so the board shows its colour there. */
+/** A billboard's or a shape's picture that a film couldn't open with, so its colour shows there. */
 export interface LostPicture {
   readonly scene: SceneId;
-  /** The billboard's name in the code. */
+  /** The billboard's or shape's name in the code. */
   readonly object: string;
-  readonly side: BillboardSide;
+  /** Which side of a billboard, or `null` for a shape, which has just one picture. */
+  readonly side: BillboardSide | null;
   /** The picture's name, or `null` when the film doesn't say. */
   readonly label: string | null;
   /** For developers. */
@@ -661,7 +662,7 @@ export interface LostPicture {
 
 /**
  * The film with only the pictures that are what the manifest says (format 1.21.0). One that's
- * missing, damaged or too big never loses the film: it's taken off its billboards, and `lost` says
+ * missing, damaged or too big never loses the film: it's taken off what shows it, and `lost` says
  * which. So a copy that 0.1.4 made, which names pictures it left out, opens as well.
  */
 function withGoodPictures(
@@ -694,7 +695,7 @@ function withGoodPictures(
         lost.push({
           scene: scene.id,
           object: o.id,
-          side,
+          side: o.class === 'Billboard' ? side : null,
           label: named.get(id)?.label ?? null,
           why,
         });
@@ -910,7 +911,9 @@ export function openProduction(
   manifest = pictured.manifest;
   const { scenes, lost: picturesLost } = pictured;
   for (const l of picturesLost)
-    dropped.push(`scenes/${l.scene}.json: ${l.object}'s ${l.side} picture: dropped: it ${l.why}`);
+    dropped.push(
+      `scenes/${l.scene}.json: ${l.object}'s ${l.side ?? 'only'} picture: dropped: it ${l.why}`,
+    );
 
   // Voices are a cache of the learner's choices: one that doesn't fit, or whose character no
   // scene has, is dropped rather than refusing the file (spec 03 section 1.6).
