@@ -62,8 +62,7 @@ export const isOffered = (entry: ApiEntry): boolean => isBuilt(entry) && !REPLAC
 
 /**
  * The events the editors and the Prompter offer, by the same rule. Every scene's own script already
- * runs when the scene starts, so that one isn't offered either. Today the two for the joystick wait
- * for the runtime and the stage (WP27.4).
+ * runs when the scene starts, so that one isn't offered either. No event waits today.
  */
 export const OFFERED_EVENTS: readonly EventDef[] = EVENTS.filter(
   (e) => e.name !== 'sceneStart' && !e.from.startsWith('needs:'),

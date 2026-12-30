@@ -28,13 +28,17 @@ import {
   type SceneStep,
 } from '@storystage/production';
 import { backdropSketchFor } from '@storystage/sketches';
-import type {
-  BackstageId,
-  SceneObjectSetup,
-  StandIn,
-  StoryClass,
-  Transform,
-  Vec3,
+import {
+  classOfShape,
+  modelKeyOf,
+  originHeight,
+  shapeOf,
+  type BackstageId,
+  type SceneObjectSetup,
+  type StandIn,
+  type StoryClass,
+  type Transform,
+  type Vec3,
 } from '@storystage/story-api';
 import { newObjectType } from './models.ts';
 import {
@@ -116,17 +120,15 @@ export interface PlanOptions {
 
 const isMark = (item: PlacedSketch['item']) =>
   typeof item === 'string' && (item.startsWith('mark/') || item.startsWith('backdrop/'));
-const keyOf = (item: BackstageId | StandIn) =>
-  typeof item === 'string' ? item : `standIn:${item.standIn}`;
 
 /** Which model an object placement is of, whichever frame it came from: for "new cast". */
-export const modelKey = (p: Extract<Placement, { kind: 'object' }>) => keyOf(p.model);
+export const modelKey = (p: Extract<Placement, { kind: 'object' }>) => modelKeyOf(p.model);
 
 /** The models a scene's storyboard shows, in any of its frames, as `modelKey` names them. */
 export const sketchedModels = (p: Production, scene: SceneId): ReadonlySet<string> =>
   new Set(
     sceneFrames(p, scene).flatMap((f) =>
-      f.sketches.filter((s) => !isMark(s.item)).map((s) => keyOf(s.item)),
+      f.sketches.filter((s) => !isMark(s.item)).map((s) => modelKeyOf(s.item)),
     ),
   );
 
@@ -193,13 +195,18 @@ const towardsOf = (s: PlacedSketch): 'left' | 'right' =>
 
 /** What a model or stand-in is, for placing it. */
 function describe(item: BackstageId | StandIn, backstage: PlanBackstage) {
-  if (typeof item !== 'string')
+  if (typeof item !== 'string') {
+    const shape = shapeOf(item);
+    const tall = item.size?.y ?? STAND_IN_HEIGHT;
+    // A disc and a ring lie flat, so it's how wide they are that a sketch shows.
+    const flat = shape === 'disc' || shape === 'ring';
     return {
-      section: 'cast' as const,
+      section: shape ? ('props' as const) : ('cast' as const),
       name: item.standIn,
-      class: 'Biped' as StoryClass,
-      height: item.size?.y ?? STAND_IN_HEIGHT,
+      class: (shape ? classOfShape(shape) : 'Biped') as StoryClass,
+      height: flat ? Math.max(tall, item.size?.x ?? 0) : tall,
     };
+  }
   const found = backstage.item(item);
   if (!found) return null;
   const section = found.section === 'backdrops' ? null : found.section;
@@ -314,10 +321,14 @@ function sketchOf(id: string, part: BackdropPart, backstage: PlanBackstage): str
 
 // The camera, for the first frame's shot.
 
-const middleOf = (o: SceneObjectSetup, height: number): Vec3 => ({
-  x: o.transform.position.x,
-  y: o.transform.position.y + height / 2,
-  z: o.transform.position.z,
+const middleOf = ({ model, transform: { position } }: SceneObjectSetup, height: number): Vec3 =>
+  // A ball's, a disc's and a ring's origin is their middle.
+  originHeight(model) > 0 ? position : { ...position, y: position.y + height / 2 };
+
+/** `t`, a place on the ground, with a model whose origin is its centre standing on it. */
+const lifted = (model: BackstageId | StandIn, t: Transform): Transform => ({
+  ...t,
+  position: { ...t.position, y: round(t.position.y + originHeight(model) * t.scale.y) },
 });
 
 /**
@@ -399,10 +410,10 @@ export function storyboardPlan(
   const sketched = first.sketches.filter((s) => !isMark(s.item));
   const matched = new Map<string, SceneObjectSetup>();
   const spare = new Map<string, number>();
-  for (const key of new Set(setup.objects.map((o) => keyOf(o.model)))) {
-    const sketches = sketched.filter((s) => keyOf(s.item) === key).sort((a, b) => a.x - b.x);
+  for (const key of new Set(setup.objects.map((o) => modelKeyOf(o.model)))) {
+    const sketches = sketched.filter((s) => modelKeyOf(s.item) === key).sort((a, b) => a.x - b.x);
     const standing = setup.objects
-      .filter((o) => keyOf(o.model) === key)
+      .filter((o) => modelKeyOf(o.model) === key)
       .sort(
         (a, b) =>
           project(here, lens, a.transform.position).x - project(here, lens, b.transform.position).x,
@@ -444,14 +455,17 @@ export function storyboardPlan(
       name: what.name,
       model: s.item,
       class: what.class,
-      transform: placeLike(
-        camera,
-        lens,
-        what.height,
-        s.x,
-        shareOf(s, first.shot),
-        s.facing as View,
-        towardsOf(s),
+      transform: lifted(
+        s.item,
+        placeLike(
+          camera,
+          lens,
+          what.height,
+          s.x,
+          shareOf(s, first.shot),
+          s.facing as View,
+          towardsOf(s),
+        ),
       ),
       offStage: false,
     });
@@ -459,10 +473,10 @@ export function storyboardPlan(
 
   // Cast first seen in a later frame wait off stage, on the side they're first sketched,
   // facing in.
-  const placed = new Set(sketched.map((s) => keyOf(s.item)));
+  const placed = new Set(sketched.map((s) => modelKeyOf(s.item)));
   for (const frame of later)
     for (const s of frame.sketches) {
-      const key = keyOf(s.item);
+      const key = modelKeyOf(s.item);
       if (isMark(s.item) || placed.has(key)) continue;
       placed.add(key);
       const what = describe(s.item, backstage);
@@ -574,7 +588,8 @@ export function placeFromStoryboard(
       {
         model: place.model,
         class: place.class,
-        name: place.name,
+        // 3D text's label is its words, which may be a whole sentence: it's `text` in the code.
+        name: place.class === 'Text' ? 'text' : place.name,
         transform: place.transform,
         type: newObjectType(now, place),
       },

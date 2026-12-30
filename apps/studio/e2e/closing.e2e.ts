@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { DEV_STUDIO } from './devStudio.ts';
+import { openSettings } from './openSettings.ts';
 
 // Closing the window of a desktop app keeps the last change (spec 05 section 6.7), with a stand-in
 // for the app: `desktop/closing.app.ts` closes a real one. Here each kind of box is left half-way,
@@ -94,7 +95,7 @@ test('the window still closes while StoryStage is getting ready to update', asyn
   });
   await start(page, '/');
   await page.getByRole('textbox', { name: 'Title' }).fill('Owl Night');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   await page.getByRole('button', { name: 'Close and update now' }).click();
   // The pretend update never closes the app, as if it hung.
   await expect

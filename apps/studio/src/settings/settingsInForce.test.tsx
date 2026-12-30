@@ -145,13 +145,15 @@ describe('the lines elsewhere', () => {
   it('send people to Settings when an administrator didn’t make the file', async () => {
     const { stage, settings } = await read(allOff(NOT_OURS));
     expect(stage).toContain(
-      'The Prompter is off on this device. Settings says why. Everything else works as usual.',
+      'The Prompter is off on this device. Settings says why, under Class set-up. Everything else works as usual.',
     );
-    expect(stage).toContain('Set to Blocks on this device. Settings says why.');
+    expect(stage).toContain('Set to Blocks on this device. Settings says why, under Class set-up.');
     expect(settings).toContain(
-      'You can’t import models on this device. Settings says why. Models already in the class stay.',
+      'You can’t import models on this device. Settings says why, under Class set-up. Models already in the class stay.',
     );
-    expect(settings).toContain('Updates are off on this device. Settings says why.');
+    expect(settings).toContain(
+      'Updates are off on this device. Settings says why, under Class set-up.',
+    );
     expect(settings).toContain('An administrator didn’t make the settings file on this device');
     expect(stage + settings).not.toMatch(/your school/i);
   });
@@ -159,9 +161,11 @@ describe('the lines elsewhere', () => {
   it('say that either editor can be used when the settings can’t be read', async () => {
     const { stage, settings } = await read(UNREADABLE);
     expect(stage).toContain(
-      'This device’s settings can’t be read, so you can use either editor. Settings says more.',
+      'This device’s settings can’t be read, so you can use either editor. Settings says more, under Class set-up.',
     );
-    expect(stage).toContain('The Prompter is off on this device. Settings says why.');
+    expect(stage).toContain(
+      'The Prompter is off on this device. Settings says why, under Class set-up.',
+    );
     expect(settings).toContain('This device’s settings for StoryStage can’t be read');
     expect(stage + settings).not.toMatch(/your school/i);
   });

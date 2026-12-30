@@ -262,13 +262,59 @@ describe('Settings › Updates', () => {
     expect(inRow().queryByRole('switch')).toBeNull();
   });
 
-  it('comes first on a class’s device, whose pupils never see it on their films', async () => {
-    const updates = pretendUpdates(HERE);
-    const { user, press } = await start(updates, 'Sam');
+  it('comes first in its tab, which says so from any other', async () => {
+    const { user, press } = await start(pretendUpdates(HERE));
+    await user.click(screen.getAllByRole('row')[1]!);
+    await screen.findByRole('tab', { name: 'Storyboard' });
     await press('Settings');
-    const card = row()!;
-    const setUp = await screen.findByRole('heading', { name: 'Class set-up' });
-    expect(card.compareDocumentPosition(setUp)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const its = screen.getByRole('tab', { name: /^Checks & updates ?, an update to look at$/ });
+    expect(its.getAttribute('aria-selected')).toBe('false');
+    await user.click(its);
+    const selfTest = screen.getByRole('heading', { name: 'Self-test' });
+    expect(row()!.compareDocumentPosition(selfTest)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await press('Not now');
+    expect(screen.getByRole('tab', { name: 'Checks & updates' })).toBeTruthy();
+  });
+
+  it.each([
+    [
+      'with a replacement',
+      {
+        ...HERE,
+        offer: { ...HERE.offer!, kind: 'replacement' as const, reason: 'Sounds are lost.' },
+      },
+    ],
+    ['with none yet', { phase: 'idle' as const }],
+  ])(
+    'opens Settings at a problem with this version, %s, whatever was last chosen',
+    async (_, now) => {
+      window.localStorage.setItem('storystage.settingsTab', 'voices');
+      const { user, press } = await start(
+        pretendUpdates({ ...now, withdrawn: 'Sounds are lost.' }),
+        'Sam',
+      );
+      await press('Settings');
+      const its = await screen.findByRole('tab', {
+        name: /^Checks & updates ?, a problem with this version$/,
+      });
+      expect(its.getAttribute('aria-selected')).toBe('true');
+      expect(row()!.textContent).toContain('Sounds are lost.');
+      // Nobody chose that tab, and it doesn't pull anybody back to it.
+      expect(window.localStorage.getItem('storystage.settingsTab')).toBe('voices');
+      await user.click(screen.getByRole('tab', { name: 'Class set-up' }));
+      expect(its.getAttribute('aria-selected')).toBe('false');
+      window.localStorage.removeItem('storystage.settingsTab');
+    },
+  );
+
+  it('is on a class’s device, whose pupils never see it on their films', async () => {
+    const { user, press } = await start(pretendUpdates(HERE), 'Sam');
+    await press('Settings');
+    await screen.findByRole('heading', { name: 'Class set-up' });
+    await user.click(
+      screen.getByRole('tab', { name: /^Checks & updates ?, an update to look at$/ }),
+    );
+    expect(row()!.closest('.st-tab-panel')!.hasAttribute('inert')).toBe(false);
     await press('Back to the names');
     await user.click(await screen.findByRole('row', { name: 'Sam' }));
     await screen.findByRole('grid', { name: 'My films' });

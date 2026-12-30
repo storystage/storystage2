@@ -116,6 +116,8 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
    * it couldn't be read, or the film couldn't be looked at.
    */
   const leave = useRef(false);
+  /** There's a place to carry on from, as far as this page knows. */
+  const placeSaved = useRef(false);
   /** The place reached in a film that isn't in My films, for if it's put there. */
   const unkept = useRef<Progress | null>(null);
 
@@ -147,6 +149,7 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
   const clear = () => {
     // It isn't remembered any more, and there's none to keep.
     unkept.current = null;
+    placeSaved.current = false;
     setNews((now) => (now === 'saved' || now === 'notKept' ? null : now));
     if (saves)
       void inTurn(() => saves.clear()).catch((e: unknown) =>
@@ -183,6 +186,7 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
     } else {
       const place = found && kept.read(found);
       if (place && place !== 'changed') {
+        placeSaved.current = true;
         // The question says that there's a place.
         setNews((now) => (now === 'saved' ? null : now));
         return setAsking({ kind: 'carryOn', place, player: film, n: mine });
@@ -228,7 +232,10 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
         if (!saves.filmKept()) {
           unkept.current = place;
           if (saves.keepFilm) say('notKept');
-        } else if (await saves.save(place)) say('saved');
+        } else if (await saves.save(place)) {
+          placeSaved.current = true;
+          say('saved');
+        }
       }).catch((e: unknown) => {
         logProblem('A place could not be saved.', e);
         notSaved();
@@ -237,6 +244,8 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
     ended: () => {
       if (on && !leave.current) clear();
     },
+    placeIsSaved: () => on && placeSaved.current,
+    savesPlaces: () => on && !leave.current,
   };
   const told = useRef(own);
   useEffect(() => {
@@ -284,7 +293,10 @@ export function useSavedPlace({ production, keeper, active, player, wake }: Save
       void inTurn(async () => {
         if (!(await keepFilm())) return;
         const place = unkept.current;
-        if (place && (await saves.save(place))) say('saved');
+        if (place && (await saves.save(place))) {
+          placeSaved.current = true;
+          say('saved');
+        }
       }).catch((e: unknown) => {
         logProblem('A place could not be saved.', e);
         notSaved();

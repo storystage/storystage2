@@ -87,8 +87,14 @@ const FIXED = new Set([
   'thumbnail.png',
 ]);
 
+/**
+ * Where its own pictures and sounds are. Alice puts the second of two with one name in
+ * `resources2/`, the third in `resources3/`, and so on.
+ */
+const isResource = (name: string) => /^resources\d*\//.test(name);
+
 /** The entries an Alice file names: its fixed parts, and its own pictures and sounds. */
-const wanted = (name: string) => FIXED.has(name) || name.startsWith('resources/');
+const wanted = (name: string) => FIXED.has(name) || isResource(name);
 
 export interface ReadA3pOptions {
   /** Smaller limits, for tests. */
@@ -170,7 +176,7 @@ export function readA3p(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
           contentType: a['contentType'] ?? '',
           uuid: a['uuid'] ?? '',
           attributes: a,
-          bytes: entryName.startsWith('resources/') ? (entries.get(entryName) ?? null) : null,
+          bytes: isResource(entryName) ? (entries.get(entryName) ?? null) : null,
         };
       });
   }

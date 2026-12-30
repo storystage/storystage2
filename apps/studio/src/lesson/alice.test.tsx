@@ -161,6 +161,13 @@ describe('Open an Alice world (spec 19)', () => {
     expect(opened.status === 'ok' && opened.production.manifest.origin).toBe('alice');
   });
 
+  // An Alice world is a zip, and some computers add that to its name (S6's find, 30 Dec 2026).
+  it.each(['moon walk.a3p.zip', 'moon walk.a3w.ZIP'])('offers and opens %s', async (name) => {
+    await inStudio(aliceWorker(moonWalk(false)));
+    await pick(name, 'a world');
+    expect(await screen.findByRole('dialog', { name: 'From Alice: Moon walk' })).toBeTruthy();
+  });
+
   it('opens the same world again as another film, and leaves the first as it was', async () => {
     // The world has moved its camera by the second time, so one film can't pass for the other.
     const world = moonWalk(false);

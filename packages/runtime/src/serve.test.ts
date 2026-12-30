@@ -249,6 +249,90 @@ describe('the protocol', () => {
     expect(of_(x.heard, 'error')[0]?.error.code).toBe('protocol');
   });
 
+  describe('a film from a newer StoryStage, which is only to watch (spec 01, section 7)', () => {
+    const newer = (p: Program) => ({ ...p, schemaVersion: '99.0.0' });
+    const run = async (p: Program) => {
+      const w = await started(p);
+      await w.send({ type: 'advance', until: micros(5) });
+      return w.heard;
+    };
+    const wave = { id: id(), kind: 'wave', body: [say(of(CAT), text('Inside'))] } as never;
+
+    it('plays with a field this version does not know', async () => {
+      const marked = { ...say(of(CAT), text('Hello')), fromLater: { by: 'someone' } };
+      const heard = await run(newer(program([marked])));
+      expect(of_(heard, 'error')).toEqual([]);
+      expect(said(heard)).toEqual(['0:cat Hello']);
+      expect(of_(heard, 'finished')).toHaveLength(1);
+    });
+
+    it('still refuses that field in a film of this version, and a newer one that is damaged', async () => {
+      const marked = { ...say(of(CAT), text('Hello')), fromLater: { by: 'someone' } };
+      const damaged = { ...say(of(CAT), text('Hello')), args: 'none' } as never;
+      for (const p of [program([marked]), newer(program([damaged]))]) {
+        const w = worker();
+        await w.send(load(p));
+        expect(of_(w.heard, 'error')[0]?.error.code).toBe('protocol');
+      }
+    });
+
+    it('stops at a block it does not know, and never passes over it', async () => {
+      const heard = await run(
+        newer(program([say(of(CAT), text('One')), wave, say(of(CAT), text('Two'))])),
+      );
+      expect(said(heard)).toEqual(['0:cat One']);
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({
+        code: 'not_built',
+        node: (wave as Statement).id,
+        at: micros(1),
+      });
+    });
+
+    it('passes over a block it does not know that is turned off', async () => {
+      const off = { ...(wave as object), id: id(), enabled: false } as never;
+      const heard = await run(newer(program([off, say(of(CAT), text('Two'))])));
+      expect(of_(heard, 'error')).toEqual([]);
+      expect(said(heard)).toEqual(['0:cat Two']);
+    });
+
+    it('stops at a value it does not know, even one with no id', async () => {
+      const value = { kind: 'weather', of: 'today' } as never;
+      const heard = await run(newer(program([say(of(CAT), value)])));
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({ code: 'not_built', node: null });
+    });
+
+    it.each([
+      ['a choice', 'MoveDirection', 'sideways'],
+      ['a list of choices', 'Weather', 'fog'],
+    ])('stops at %s it does not know, before the stage gets it', async (_, type, value) => {
+      const direction = { id: id(), kind: 'enum', type, value } as never;
+      const move = {
+        ...say(of(CAT), text('')),
+        callee: { kind: 'story', name: 'move' },
+        args: { direction, amount: num(1) },
+      } as Statement;
+      const heard = await run(newer(program([move])));
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({
+        code: 'bad_value',
+        node: (direction as Expression).id,
+      });
+      expect(of_(heard, 'commands').flatMap((m) => m.commands)).toEqual([]);
+    });
+
+    it('stops at a place it does not know for a value to go', async () => {
+      const target = { id: id(), kind: 'cupboard' };
+      const set = { id: id(), kind: 'assign', target, value: num(1) } as never;
+      const heard = await run(newer(program([set])));
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({ code: 'not_built', node: target.id });
+    });
+
+    it('stops at an event it does not know, which would never come', async () => {
+      const shaken = listener('deviceShaken', [say(of(CAT), text('Whoa'))]);
+      const heard = await run(newer(program([], [shaken])));
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({ code: 'not_built', node: shaken.id });
+    });
+  });
+
   it("gives the blocks each sound's length from the load (decision 0076)", async () => {
     const seen: (Readonly<Record<string, number>> | undefined)[] = [];
     const blocks: StoryLibrary = {

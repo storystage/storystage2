@@ -1,7 +1,7 @@
 /**
  * Settings › Class set-up (`07-ux.md` sections 9.4 and 9.6, Direction A screen 11): Pupils and
- * folders, Class models, Collect and Hand back, the Prompter's use today, the study and the bin. For the teacher, on the trust of
- * the name page (PS1); reached from the studio's header, or from the name page's corner.
+ * folders, Class models, Collect and Hand back, the study and the bin. For the teacher, on the
+ * trust of the name page (PS1); reached from the studio's header, or from the name page's corner.
  */
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import {
@@ -13,7 +13,6 @@ import {
   type ProductionInfo,
   type PupilId,
   type UnreadProduction,
-  type UsageToday,
 } from '@storystage/host';
 import { collectClass, handBackClass, type HandBackReport } from '@storystage/production';
 import { Button, Dialog, Icon, NeutralNote } from '@storystage/ui';
@@ -198,9 +197,6 @@ export function ClassSetup({
               hasPupils={pupils.length > 0}
               onChanged={() => setVersion((v) => v + 1)}
             />
-            {host.prompterUsage && (
-              <UsageCard usage={host.prompterUsage} pupils={pupils} version={version} />
-            )}
             {(on || sessions.length > 0) && (
               <StudyCard
                 store={study}
@@ -315,67 +311,6 @@ function CollectCard({
             ))}
           </ul>
         </>
-      )}
-    </section>
-  );
-}
-
-function UsageCard({
-  usage,
-  pupils,
-  version,
-}: {
-  usage: NonNullable<HostInterface['prompterUsage']>;
-  pupils: readonly PupilFilms[];
-  version: number;
-}) {
-  const [today, setToday] = useState<UsageToday | null>(null);
-  useEffect(() => {
-    let gone = false;
-    usage.today().then(
-      (t) => !gone && setToday(t),
-      () => !gone && setToday(null),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [usage, version]);
-  if (!today) return null;
-  const nameOf = (id: string | null) =>
-    id === null
-      ? words.t('settings.usage.device')
-      : (pupils.find((p) => p.pupil.id === id)?.pupil.name ?? words.t('settings.usage.gone'));
-  const amount = (used: number) =>
-    today.dailyCap === null
-      ? String(used)
-      : words.t('settings.usage.of', { used, cap: today.dailyCap });
-  return (
-    <section className="st-card" aria-labelledby="st-usage-title">
-      <h3 id="st-usage-title" className="st-card-title">
-        {words.t('settings.usage')}
-      </h3>
-      <p className="st-note">{words.t('settings.usage.help')}</p>
-      {today.entries.length === 0 ? (
-        <p className="st-note">{words.t('settings.usage.none')}</p>
-      ) : (
-        <table className="st-usage">
-          <thead>
-            <tr>
-              <th scope="col">{words.t('settings.usage.pupil')}</th>
-              <th scope="col">{words.t('settings.usage.requests')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...today.entries]
-              .sort((a, b) => b.used - a.used)
-              .map((e) => (
-                <tr key={e.pupil ?? DEVICE}>
-                  <td>{nameOf(e.pupil)}</td>
-                  <td>{amount(e.used)}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
       )}
     </section>
   );

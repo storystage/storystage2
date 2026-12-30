@@ -360,19 +360,21 @@ export function partsOf(
         };
         return [...items, add];
       });
-      // An empty list reads as the event, with its pill after, to choose one (24 Nov 2026).
-      const empty = Object.entries(node.details).flatMap(([name, detail]): Part[] => {
-        if (detail.kind !== 'arrayOf' || detail.items.length > 0) return [];
+      // The details the event's own words have no place for come after them, as on a row: "when the
+      // key is held", say, and an empty list, to choose one (24 Nov 2026).
+      const said = new Set([...listenerPhrase(node).matchAll(PLACEHOLDER)].map((m) => m[1]));
+      const others = Object.entries(node.details).flatMap(([name, detail]): Part[] => {
+        if (said.has(name)) return [];
         const label = word(`detail.${name}`);
         const pill = value(detail, at('details', name), label);
-        return pill?.kind === 'value'
-          ? [
-              { kind: 'text', text: label },
-              { ...pill, empty: true },
-            ]
-          : [];
+        if (pill?.kind !== 'value') return [];
+        const empty = pill.empty || (detail.kind === 'arrayOf' && detail.items.length === 0);
+        return [
+          { kind: 'text', text: label },
+          { ...pill, empty },
+        ];
       });
-      return [...parts, ...empty];
+      return [...parts, ...others];
     }
     case 'return':
       return node.value
