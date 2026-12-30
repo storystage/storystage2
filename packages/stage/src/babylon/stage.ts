@@ -120,6 +120,7 @@ import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
+import { GraphicsLost, goneNow } from './lost.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
@@ -262,6 +263,9 @@ export class BabylonStage implements EditableStage {
   private nearPairs = new Map<string, Near>();
   private inView = new Set<ObjectId>();
   private drawing: (() => void) | null = null;
+  /** Whether the device's graphics have gone for good. */
+  private gone = false;
+  private readonly goneListeners = new Set<() => void>();
   /** What the last `load` couldn't find (spec 03 section 1.3). */
   private lost: readonly Missing[] = [];
   /** A scene that will probably come next, its models loading (WP8.2). */
@@ -695,6 +699,7 @@ export class BabylonStage implements EditableStage {
    */
   startLive(beforeFrame: () => void = () => {}): void {
     this.stopLive();
+    if (this.gone) return;
     this.drawing = () => {
       beforeFrame();
       // The picture stays as it was for the moment a first look takes to get ready: a black and
@@ -712,6 +717,24 @@ export class BabylonStage implements EditableStage {
     this.drawing = null;
   }
 
+  /**
+   * Calls `listener` when the device's graphics have gone for good: nothing more can be drawn here,
+   * and a new stage on a new canvas shows the picture again. At once, if they've gone already.
+   */
+  onGraphicsLost(listener: () => void): () => void {
+    if (this.gone) listener();
+    this.goneListeners.add(listener);
+    return () => void this.goneListeners.delete(listener);
+  }
+
+  /** The graphics have gone (`whenLost`): stops drawing, and says so. */
+  graphicsGone(): void {
+    if (this.gone || this.closed) return;
+    this.gone = true;
+    this.stopLive();
+    for (const listener of [...this.goneListeners]) listener();
+  }
+
   /** Call when the canvas changes size. */
   resize(): void {
     this.engine.resize();
@@ -721,7 +744,12 @@ export class BabylonStage implements EditableStage {
     return this.timeline.stateHash();
   }
 
+  private stillDraws(): void {
+    if (this.gone || goneNow(this.engine)) throw new GraphicsLost();
+  }
+
   async renderFrame(): Promise<FrameImage> {
+    this.stillDraws();
     const scene = this.loaded();
     // A material can need a new shader part-way through a film (spike 1.4, rule 5).
     await readyOrGone(scene);
@@ -751,6 +779,8 @@ export class BabylonStage implements EditableStage {
       scene.activeCamera = view;
       if (this.editView) this.editView.showing = true;
     }
+    // What's read once they've gone is blank.
+    this.stillDraws();
     // An export is drawn bigger, then averaged down to the size asked for.
     const k = this.offscreen ? SUPERSAMPLE : 1;
     const width = Math.floor(drawnWidth / k);
@@ -845,6 +875,7 @@ export class BabylonStage implements EditableStage {
     this.listeners.clear();
     this.editListeners.clear();
     this.tapListeners.clear();
+    this.goneListeners.clear();
     this.editView?.dispose();
     this.editView = null;
     // A load still going is overtaken, so it drops what it was building.
