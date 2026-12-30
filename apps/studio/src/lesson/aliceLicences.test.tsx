@@ -1,6 +1,14 @@
 import type { BroughtModel } from '@storystage/a3p-import';
 import type { BackstageItem } from '@storystage/backstage';
-import { exampleProduction, type Production } from '@storystage/production';
+import {
+  addObject,
+  exampleProduction,
+  usedPictures,
+  withPicture,
+  type FilmPicture,
+  type Production,
+} from '@storystage/production';
+import { IDENTITY, STARTING_SIZE } from '@storystage/story-api';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -143,6 +151,96 @@ describe('Where did these come from? (decision 0095)', () => {
     expect(onCancel).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a world’s pictures (S1, 30 Dec 2026)', () => {
+  /** The world with `count` pictures, each on a billboard. */
+  function pictured(count: number, p = world()): Production {
+    const scene = p.scenes[0]!.id;
+    for (let i = 1; i <= count; i++) {
+      const name = `board${i}`;
+      const board = {
+        model: { standIn: 'Billboard', shape: 'billboard', size: STARTING_SIZE.billboard } as const,
+        class: 'Billboard' as const,
+        name,
+        transform: IDENTITY,
+      };
+      const added = addObject(p, scene, board, 'Add');
+      if (!added.ok) throw new Error(added.refusal.code);
+      const picture = {
+        id: `picture${i}`,
+        file: `${String(i).repeat(16)}.webp`,
+        label: 'A picture',
+        licence: 'not-sure',
+        credit: 'A picture, source not checked',
+        size: { width: 2, height: 1 },
+      } as unknown as FilmPicture;
+      const next = withPicture(added.step.production, scene, name, 'front', picture);
+      if ('code' in next) throw new Error(next.code);
+      p = next;
+    }
+    return p;
+  }
+  function askAbout(p: Production, came = CAME) {
+    const onDone = vi.fn<(p: Production) => void>();
+    const asks = asksOf(p, came, new Map());
+    render(<AliceLicences production={p} asks={asks} onDone={onDone} onCancel={() => {}} />);
+    return { onDone, asks, dialog: within(screen.getByRole('dialog')) };
+  }
+  const licences = (p: Production) => usedPictures(p).map((c) => c.licence);
+
+  it('is one question, last, and its answer is every picture’s', async () => {
+    const user = userEvent.setup();
+    const { asks, onDone, dialog } = askAbout(pictured(3));
+    expect(asks.map((a) => a.name)).toEqual(['Rocket', 'Rain', '3 pictures']);
+    await user.click(row(/^Rocket/));
+    await user.click(row(/^3 pictures In the Alice world Not answered yet/));
+    expect(
+      dialog.getByText(
+        'This answer is for all 3 pictures. If they came from different places, choose “Not sure”. You can change it for each picture later, under Objects in this scene.',
+      ),
+    ).toBeTruthy();
+    expect(dialog.getByText(/^If any of them shows a person, ask a teacher/)).toBeTruthy();
+    await user.click(dialog.getByText('CC BY-NC', { exact: true }));
+    expect(
+      dialog.getByText(
+        'A film with these pictures can be shown in school, but not shared outside it.',
+      ),
+    ).toBeTruthy();
+    await user.click(dialog.getByText('Made it myself', { exact: true }));
+    await user.click(dialog.getByRole('button', { name: 'Not sure about the rest' }));
+    await user.click(dialog.getByRole('button', { name: 'Open the film' }));
+    const made = onDone.mock.calls[0]![0];
+    expect(licences(made)).toEqual(['own-work', 'own-work', 'own-work']);
+    expect(made.manifest.sounds![0]!.licence).toBe('not-sure');
+  });
+
+  it('says what it still needs', async () => {
+    const user = userEvent.setup();
+    const p = pictured(2, { ...world(), manifest: { ...world().manifest, sounds: [] } });
+    const { onDone, dialog } = askAbout(p, []);
+    // It's the only row, and still says "these".
+    expect(screen.getByRole('dialog', { name: 'Where did these come from?' })).toBeTruthy();
+    expect(dialog.getByText(/^These came in with the Alice world\./)).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Open the film' }));
+    expect(dialog.getByRole('alert').textContent).toBe('Choose where the pictures came from.');
+    await user.click(dialog.getByText('CC BY', { exact: true }));
+    await user.click(dialog.getByRole('button', { name: 'Open the film' }));
+    expect(dialog.getByRole('alert').textContent).not.toBe('');
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('uses one picture’s own words when there’s only one', () => {
+    const p = pictured(1, { ...world(), manifest: { ...world().manifest, sounds: [] } });
+    const { dialog } = askAbout(p, []);
+    expect(row(/^1 picture In the Alice world/)).toBeTruthy();
+    expect(dialog.queryByText(/^This answer is for all/)).toBeNull();
+    expect(dialog.getByText(/^If it shows a person, ask a teacher/)).toBeTruthy();
+  });
+
+  it('isn’t asked of a world without any', () => {
+    expect(asksOf(world(), [], new Map()).map((a) => a.kind)).toEqual(['sound']);
   });
 });
 
@@ -305,6 +403,17 @@ describe('the report’s lists of what came in (decision 0095)', () => {
       />,
     );
     expect(screen.queryByText(/Short waits/)).toBeNull();
+  });
+
+  it('says how many pictures came in, which have no names', () => {
+    const report = { gaps: [], counts, swaps: [], waits: [] };
+    const props = { title: 'Garden', filmKind: 'linear', report, onClose: () => {} } as const;
+    const { rerender } = render(<AliceReport {...props} pictures={50} />);
+    expect(screen.getByText('50 pictures came in with the world.')).toBeTruthy();
+    rerender(<AliceReport {...props} pictures={1} />);
+    expect(screen.getByText('1 picture came in with the world.')).toBeTruthy();
+    rerender(<AliceReport {...props} />);
+    expect(screen.queryByText(/came in with the world/)).toBeNull();
   });
 
   it('names every model swapped for StoryStage’s own, the same ones together (0095, point 3)', () => {

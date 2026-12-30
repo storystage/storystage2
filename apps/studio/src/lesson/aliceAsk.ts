@@ -1,22 +1,31 @@
 /**
- * What an Alice Player export (`.a3w`) brings that needs a licence (decision 0095): its own sounds,
- * and the models a learner added to Alice. The import gives each of them "not sure", so the film is
+ * What an Alice file brings that needs a licence (decision 0095): its own sounds, the models a
+ * learner added to Alice, and the pictures on its billboards and shapes. The import gives each of them "not sure", so the film is
  * complete before anybody answers; `withAnswers` changes them all at once, before it opens.
  * Models from Alice's own gallery have Alice's licence, which nobody is asked about.
  */
 import type { BroughtModel } from '@storystage/a3p-import';
 import type { LicenceAnswers } from '@storystage/backstage';
 import { LICENCE_PROBLEMS, withModelLicence } from '@storystage/backstage-import/worker-client';
-import { SOUND_LICENCE_PROBLEMS, withSoundLicence, type Production } from '@storystage/production';
+import {
+  licensedPicture,
+  PICTURE_LICENCE_PROBLEMS,
+  SOUND_LICENCE_PROBLEMS,
+  usedPictures,
+  withPictureChanged,
+  withSoundLicence,
+  type Production,
+} from '@storystage/production';
 import { answersOf, fieldsOf, NO_LICENCE, type LicenceFields } from '../sound/SoundLicence.tsx';
 import { words } from '../strings.ts';
 
-/** One sound or model to ask about. */
+/** One sound or model to ask about, or all the pictures together. */
 export interface AliceAsk {
-  readonly kind: 'model' | 'sound';
+  readonly kind: 'model' | 'sound' | 'picture';
   /**
    * Its ids in the film: a model's Backstage id, or a clip for each part of the sound the world
-   * plays, since they all come from one file.
+   * plays, since they all come from one file. All of the film's pictures are one: a world can have
+   * 50, and each can be answered by itself later (S1, 30 Dec 2026).
    */
   readonly ids: readonly string[];
   readonly name: string;
@@ -52,7 +61,15 @@ export async function fileMark(file: Blob): Promise<string | null> {
   }
 }
 
-/** What to ask about in a film an Alice file made: the learner's own models, then its sounds. */
+/** The one question for all of the film's pictures, or none. A picture has no name of its own. */
+function picturesOf(p: Production): readonly AliceAsk[] {
+  const ids = usedPictures(p).map((c) => c.id);
+  return ids.length === 0
+    ? []
+    : [{ kind: 'picture', ids, name: words.plural('alice.ask.pictures', ids.length) }];
+}
+
+/** What to ask about in a film an Alice file made: the learner's own models, its sounds, pictures. */
 export function asksOf(
   p: Production,
   models: readonly BroughtModel[],
@@ -68,6 +85,7 @@ export function asksOf(
         ...(maker ? { maker } : {}),
       })),
     ...soundsOf(p, files),
+    ...picturesOf(p),
   ];
 }
 
@@ -98,13 +116,41 @@ const sameFields = (a: LicenceFields | undefined, b: LicenceFields | undefined) 
   a?.source === b?.source &&
   a?.maker === b?.maker;
 
+function withPictureAnswer(p: Production, id: string, answers: LicenceAnswers) {
+  const picture = p.manifest.pictures!.find((c) => c.id === id)!;
+  const made = licensedPicture(picture, answers);
+  return made.ok
+    ? { ok: true as const, production: withPictureChanged(p, id, () => made.picture) }
+    : made;
+}
+
+const PROBLEMS = {
+  sound: SOUND_LICENCE_PROBLEMS,
+  model: LICENCE_PROBLEMS,
+  picture: PICTURE_LICENCE_PROBLEMS,
+} as const;
+
+/** What to say where nothing's chosen. */
+const choose = ({ kind, ids }: AliceAsk) =>
+  words.t(
+    kind === 'sound'
+      ? 'sound.licence.choose'
+      : kind === 'model'
+        ? 'alice.ask.chooseModel'
+        : ids.length > 1
+          ? 'alice.ask.choosePictures'
+          : 'billboard.licence.choose',
+  );
+
 function withAnswer(p: Production, ask: AliceAsk, answers: LicenceAnswers) {
   let production = p;
   for (const id of ask.ids) {
     const made =
       ask.kind === 'sound'
         ? withSoundLicence(production, id, answers)
-        : withModelLicence(production, id as Parameters<typeof withModelLicence>[1], answers);
+        : ask.kind === 'picture'
+          ? withPictureAnswer(production, id, answers)
+          : withModelLicence(production, id as Parameters<typeof withModelLicence>[1], answers);
     if (!made.ok) return made;
     production = made.production;
   }
@@ -128,19 +174,10 @@ export function withAnswers(
   for (const [at, ask] of asks.entries()) {
     if (before[at] && sameFields(before[at], fields[at])) continue;
     const answers = answersOf(fields[at] ?? NO_LICENCE);
-    if (!answers)
-      return {
-        ok: false,
-        at,
-        problems: [
-          words.t(ask.kind === 'sound' ? 'sound.licence.choose' : 'alice.ask.chooseModel'),
-        ],
-      };
+    if (!answers) return { ok: false, at, problems: [choose(ask)] };
     const made = withAnswer(production, ask, answers);
-    if (!made.ok) {
-      const say = ask.kind === 'sound' ? SOUND_LICENCE_PROBLEMS : LICENCE_PROBLEMS;
-      return { ok: false, at, problems: made.problems.map((problem) => say[problem]) };
-    }
+    if (!made.ok)
+      return { ok: false, at, problems: made.problems.map((q) => PROBLEMS[ask.kind][q]) };
     production = made.production;
   }
   return { ok: true, production };
