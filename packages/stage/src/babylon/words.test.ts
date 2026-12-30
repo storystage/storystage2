@@ -4,6 +4,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import {
   IDENTITY,
+  STARTING_SIZE,
   micros,
   objectId,
   type SceneObjectSetup,
@@ -182,6 +183,15 @@ describe('3D text, wherever it’s played', () => {
     vi.unstubAllGlobals();
     expect(without).toEqual([true, true, false, false]);
     expect(withOne).toEqual(without);
+  });
+
+  it('is drawn the same from Backstage, where its shape says what it is', async () => {
+    vi.stubGlobal('OffscreenCanvas', Canvas);
+    const model = { standIn: 'Hi', shape: 'text', size: STARTING_SIZE.text };
+    const { words, body } = parts(await shown({ model, text: 'Hi' }));
+    vi.unstubAllGlobals();
+    expect([words.isEnabled(), body.isEnabled()]).toEqual([true, false]);
+    expect(size(words).top - size(words).bottom).toBeCloseTo(1);
   });
 
   it('starts the same on every stage, and only 3D text starts with words', async () => {

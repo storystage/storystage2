@@ -14,7 +14,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { TEXT_MODEL_LENGTH, type Transform } from '@storystage/story-api';
+import { TEXT_LETTERS, TEXT_MODEL_LENGTH, type Transform } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import type { ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
@@ -26,7 +26,7 @@ const PLAIN = { r: 1, g: 1, b: 1 };
 
 /** How many pixels tall a line is drawn, and its letters. */
 const LINE = 128;
-const LETTERS = 100;
+const LETTERS = LINE * TEXT_LETTERS;
 /** Round the words, so that nothing's cut off a letter that leans out, and no edge smears. */
 const EDGE = 8;
 /** The most a picture is across or down, which every device can hold. Longer words get fewer pixels. */
@@ -178,7 +178,7 @@ class WordsView extends ObjectView {
     // The last line's letters stand on the origin, and the lines before it are above.
     const { min, max } = this.box;
     const line = max.y - min.y;
-    const bottom = min.y - (1 - LETTERS / LINE) * line;
+    const bottom = min.y - (1 - TEXT_LETTERS) * line;
     const top = bottom + linesOf(text!).length * line;
     sheet(drawn.across * line, bottom, top).applyToMesh(this.words);
   }

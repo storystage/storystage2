@@ -224,6 +224,12 @@ export const modelKeyOf = (model: BackstageId | StandIn): string =>
  */
 export const TEXT_MODEL_LENGTH = 1000;
 
+/**
+ * How big 3D text's letters are, as a share of a line's height (`StandIn.size`'s Y): the size a font
+ * goes by. The rest is the room under them, for the tail of a "g". Alice gives the letters' size.
+ */
+export const TEXT_LETTERS = 100 / 128;
+
 /** How a placed light shines (spec 21, section 5): all round, or in a cone the way it faces. */
 export type LightKind = 'point' | 'spot';
 
