@@ -56,7 +56,7 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Questions | appearance | `getPaint`, `getBackPaint`, `getOpacity`, `getValue` |
     | Questions | where things are | `getDistanceTo`, `isFacing`, `isCollidingWith`, `getVehicle`, and `isAbove` and its family |
     | Questions | ask the audience | `getChoiceFromUser`, `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`. Not offered until something runs them (spec 02, section 3) |
-    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0). Not offered any more: only films that have it use it. Chance is on no object now (section 2.3, item 9) |
+    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0). Not offered any more, by the editors or to Claude: only films that have it use it. Chance is on no object now (section 2.3, item 9) |
     | Questions | sky and light | `getAtmosphereColor`, `getFromAboveLightColor`, `getFromBelowLightColor`, `getFogDensity` |
     | Questions | light | `getBrightness`, `getColor`, `getReach` |
     | Questions | camera | `getVerticalViewingAngle` |

@@ -225,6 +225,8 @@ function Choice({
   const line = headline(state);
   const replacement = offer?.kind === 'replacement' ? offer : null;
   const saysStop = stop !== null && error === null;
+  // Trying again may fetch more than before: the full update after a small one (spec 05, 4.10).
+  const saysSize = phase === 'available' || error === 'install_failed' || error === 'check_failed';
   return (
     <div
       ref={box}
@@ -245,8 +247,11 @@ function Choice({
           {words.t('update.replacementWith', { version: replacement.version })}
         </p>
       )}
-      {phase === 'available' && offer && offer.bytes !== null && (
-        <p className="st-note">{words.t('update.size', { size: sizeWords(offer.bytes) })}</p>
+      {saysSize && offer && offer.bytes !== null && (
+        <p className="st-note">
+          {phase === 'failed' && offer.afterSmall && `${words.t('update.nowFull')} `}
+          {words.t('update.size', { size: sizeWords(offer.bytes) })}
+        </p>
       )}
       {phase === 'downloading' && offer && (
         <Progress state={state} offer={offer} onCancel={() => ask(updates.cancel)} />

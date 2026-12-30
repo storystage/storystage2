@@ -12,6 +12,7 @@ const OFFER = {
   bytes: 615_000_000,
   notes: 'Four new animals.',
   reason: '',
+  afterSmall: false,
 };
 
 const set = (page: Page, state: object) =>
