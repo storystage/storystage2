@@ -141,8 +141,8 @@ export interface FilmExport {
 /** The export can't start. Each reason is in plain words. */
 export class FilmRefused extends Error {
   readonly reasons: readonly string[];
-  constructor(reasons: readonly string[]) {
-    super(reasons.join(' '));
+  constructor(reasons: readonly string[], cause?: unknown) {
+    super(reasons.join(' '), { cause });
     this.name = 'FilmRefused';
     this.reasons = reasons;
   }
@@ -259,6 +259,9 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
   }
 }
 
+const stopsWith = ({ words, cause }: { readonly words: string; readonly cause?: unknown }) =>
+  new FilmRefused([`The film stops with an error, so it can’t be exported yet. ${words}`], cause);
+
 async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
   const problems = distributionProblems(production, options.find, options.settableModels);
@@ -267,10 +270,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const timeline = await measureForExport(options).catch((e: unknown) => {
     throw cancelled(e) ? new ExportError('cancelled') : e;
   });
-  if (timeline.end.kind === 'error')
-    throw new FilmRefused([
-      `The film stops with an error, so it can’t be exported yet. ${timeline.end.words}`,
-    ]);
+  if (timeline.end.kind === 'error') throw stopsWith(timeline.end);
   if (timeline.end.kind === 'fault') throw new FilmRefused([timeline.end.message]);
 
   const title =
@@ -365,6 +365,11 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
     viewerWait: VIEWER_WAIT,
     ...(options.shelf ? { shelf: options.shelf } : {}),
   });
+  // The measuring got to the end, but the film is only right if the drawing does too.
+  let stopped: FilmRefused | null = null;
+  playback.on((e) => {
+    if (e.kind === 'error') stopped = stopsWith(e);
+  });
   const seconds = plan.total / 1_000_000;
   try {
     await playback.start();
@@ -377,6 +382,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
         let picture: FrameImage | null = null;
         if (part.kind === 'film') {
           if (!playback.ended()) await playback.frame(part.at);
+          if (stopped) throw stopped;
           picture = await stage.renderFrame();
           // A graphics card asked for more than it can draw gives a smaller picture without saying.
           if (fourK && (picture.width !== size.width || picture.height !== size.height))
@@ -410,6 +416,8 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
       sound,
     };
   } catch (e) {
+    // The encoder gives its own words for whatever stops a frame.
+    if (stopped) throw stopped;
     if (e instanceof ExportError && e.code === 'too_big' && resolution === '720p')
       throw new ExportError('too_big', e.detail, TOO_BIG_AT_720P);
     throw cancelled(e) ? new ExportError('cancelled') : e;

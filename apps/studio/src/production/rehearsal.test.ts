@@ -419,6 +419,16 @@ describe('Rehearsal', () => {
     expect(seen).not.toContain(true);
   });
 
+  it('ends, and says so, when the scene won’t load for a reason it has no words for (S1)', async () => {
+    const { stage, rehearsal } = rehearse(withSceneOne([say(words('Hello'))]));
+    stage.load = () => Promise.reject(new TypeError('Cannot read the set.'));
+    vi.stubGlobal('reportError', vi.fn());
+    await rehearsal.start();
+    vi.unstubAllGlobals();
+    expect(rehearsal.state.status).toBe('ended');
+    expect(rehearsal.state.error?.words).toMatch(/went wrong inside StoryStage/);
+  });
+
   it('stops at an error, in plain words, at its block', async () => {
     const bad = say({ id: id(), kind: 'number', value: 3 });
     const { rehearsal, frames } = rehearse(withSceneOne([bad]));

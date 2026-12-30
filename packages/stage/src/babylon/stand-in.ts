@@ -19,7 +19,7 @@ import type { StandInShape, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import { STAND_IN_BOX } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
-import { ObjectView } from './view.ts';
+import { ObjectView, type ViewParts } from './view.ts';
 
 const PALE = { r: 0.82, g: 0.84, b: 0.88 };
 const DARK = { r: 0.32, g: 0.36, b: 0.44 };
@@ -85,11 +85,14 @@ function addLabel(text: string, name: string, scene: Scene): AbstractMesh | null
 /** Round things have this many sides: a ball a metre across shows no corners a few steps away. */
 const SIDES = 48;
 
+/** 3D text has its words drawn (`words.ts`). */
+type DrawnShape = Exclude<StandInShape, 'text'>;
+
 /** Alice's shapes are white until they're painted. */
 const WHITE = { r: 1, g: 1, b: 1 };
 
 /** The mesh of a simple shape, centred, filling `size`: the box the timeline measures. */
-function shapeMesh(shape: StandInShape, name: string, { x, y, z }: Vec3, scene: Scene): Mesh {
+function shapeMesh(shape: DrawnShape, name: string, { x, y, z }: Vec3, scene: Scene): Mesh {
   if (shape === 'box' || shape === 'billboard')
     return CreateBox(name, { width: x, height: y, depth: z }, scene);
   if (shape === 'ball')
@@ -99,25 +102,28 @@ function shapeMesh(shape: StandInShape, name: string, { x, y, z }: Vec3, scene: 
       scene,
     );
   // The rest are made round, and then as wide and as deep as they are.
-  const mesh =
-    shape === 'ring'
-      ? CreateTorus(name, { diameter: x - y, thickness: y, tessellation: SIDES }, scene)
-      : CreateCylinder(
-          name,
-          {
-            height: y,
-            diameter: x,
-            tessellation: SIDES,
-            ...(shape === 'cone' && { diameterTop: 0 }),
-          },
-          scene,
-        );
+  if (shape === 'ring') {
+    // A tube no thicker than fits, stretched to its height, so a fat ring closes its hole.
+    const tube = Math.min(y, x / 2);
+    const ring = CreateTorus(
+      name,
+      { diameter: x - tube, thickness: tube, tessellation: SIDES },
+      scene,
+    );
+    ring.bakeTransformIntoVertices(Matrix.Scaling(1, y / tube, z / x));
+    return ring;
+  }
+  const mesh = CreateCylinder(
+    name,
+    { height: y, diameter: x, tessellation: SIDES, ...(shape === 'cone' && { diameterTop: 0 }) },
+    scene,
+  );
   if (x !== z) mesh.bakeTransformIntoVertices(Matrix.Scaling(1, 1, z / x));
   return mesh;
 }
 
 /** A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. */
-export function buildShape(name: string, shape: StandInShape, scene: Scene, box: Box): ObjectView {
+export function buildShape(name: string, shape: DrawnShape, scene: Scene, box: Box): ObjectView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
   root.rotationQuaternion = Quaternion.Identity();
@@ -137,6 +143,10 @@ export function buildStandIn(
   scene: Scene,
   box: Box = STAND_IN_BOX,
 ): ObjectView {
+  return new ObjectView(standInParts(name, label, scene, box));
+}
+
+export function standInParts(name: string, label: string, scene: Scene, box: Box): ViewParts {
   const BODY = {
     width: box.max.x - box.min.x,
     height: box.max.y - box.min.y,
@@ -158,11 +168,11 @@ export function buildStandIn(
   nose.position.set(0, BODY.height * 0.75, BODY.depth / 2 + NOSE / 2);
   nose.material = plainMaterial(`${name} nose`, DARK, scene);
   const words = addLabel(label, name, scene);
-  return new ObjectView({
+  return {
     root,
     meshes: words ? [body, nose, words] : [body, nose],
     box,
     paintable: [surface],
     label: words ? { mesh: words, above: BODY.height } : undefined,
-  });
+  };
 }

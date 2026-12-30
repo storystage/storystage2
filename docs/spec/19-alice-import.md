@@ -129,6 +129,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
+7. **Dividing whole numbers** gives a whole number in Alice: 7 / 2 is 3. StoryStage keeps the fraction, so what's over is taken off first: (7 − remainder of 7 ÷ 2) ÷ 2. That works each side out twice, so where one is a random number, a question to the viewer, a function of the learner's own or very long, it keeps its fraction and is reported. An Alice Player export (`.a3w`) writes both of Alice's divisions as `/`, so there every one keeps its fraction (30 December 2026).
+
 ### 5.3a The scene's own variables
 
 A game in Alice keeps its score, its lives or "has won" as a property of the scene, and so do the scenes that go through a list of objects. Each one is a scene variable here ([spec 22](22-games-and-rides.md), section 2), with the start value it had (30 December 2026).
@@ -172,7 +174,7 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
 3. **It doesn't notice a list inside a list.** That's rare, and no menu here makes one.
 4. **It goes through the program once,** so no file can make it take long.
-5. **None of the 54 worlds S6 has gets it:** none changes an item of a list.
+5. **One of the 79 worlds S6 has gets it,** for one list.
 
 ## 6. Events
 
@@ -192,7 +194,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 
 ## 8. Marking (9.3)
 
-`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type.
+`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p` (or `.a3p.zip`, as some computers save it: it opens like any other); it has one scene, named after the world's scene type.
 
 An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
 

@@ -225,7 +225,8 @@ export class Rehearsal {
   async start(): Promise<void> {
     this.options.wake?.();
     const run = await this.begin();
-    if (run === null) return;
+    // A scene that wouldn't load has ended, and said why.
+    if (run === null || this.playback?.ended()) return;
     this.go();
     this.set({ status: 'playing' });
   }
