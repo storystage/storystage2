@@ -6,7 +6,7 @@
  * - **Nothing is kept as picked.** Each picture is drawn afresh (`redrawPicture`), so what a camera
  *   writes in a file, such as where a photo was taken, never reaches the film. Its file name isn't
  *   kept either: it may be a child's name.
- * - **One that no billboard uses isn't saved,** so a photo taken off a billboard leaves the film.
+ * - **One that no billboard or shape shows isn't saved,** so a photo taken off one leaves the film.
  * - **A film may come from anywhere,** so each is checked again as it opens (`pictureFault`).
  */
 import {
@@ -16,7 +16,12 @@ import {
   type LicenceProblem,
   type PictureSize,
 } from '@storystage/backstage';
-import { STARTING_SIZE, type SceneObjectSetup, type StandIn } from '@storystage/story-api';
+import {
+  STARTING_SIZE,
+  takesPicture,
+  type SceneObjectSetup,
+  type StandIn,
+} from '@storystage/story-api';
 import type { SceneRefusal, SceneStepResult } from './scenes.ts';
 import { soundHash } from './sound.ts';
 import { SAFE_ID, type FilmPicture, type Production, type SceneId } from './types.ts';
@@ -111,7 +116,7 @@ export async function keptPictureName(file: string, bytes: Uint8Array): Promise<
 const shownBy = (o: SceneObjectSetup) =>
   [o.frontPicture, o.backPicture].filter((id) => id !== undefined);
 
-/** The pictures on the film's billboards, each once, in the order they were added. */
+/** The pictures on the film's billboards and shapes, each once, in the order they were added. */
 export function usedPictures(p: Production): readonly FilmPicture[] {
   const pictures = p.manifest.pictures ?? [];
   if (pictures.length === 0) return pictures;
@@ -287,9 +292,11 @@ const FIELD = { front: 'frontPicture', back: 'backPicture' } as const;
 
 /**
  * The production with `picture` on one side of scene `scene`'s billboard `name`, or with none there
- * for `null`. A front picture gives the board its proportions, at the height it has, and so does a back one
- * when there's no front one. One that doesn't match its board is drawn whole, in the middle, with the board's colour
- * round it. Pictures no billboard uses any more leave the film. The caller keeps the bytes, for Undo.
+ * for `null`. A front picture gives the board its proportions, at the height it has, and so does a
+ * back one when there's no front one. One that doesn't match its board is drawn whole, in the middle,
+ * with the board's colour round it. A simple shape's one picture is its `front`, and never changes
+ * its size: only the Alice import puts one there. Pictures nothing shows any more leave the film. The
+ * caller keeps the bytes, for Undo.
  */
 export function withPicture(
   p: Production,
@@ -302,14 +309,16 @@ export function withPicture(
   if (!found) return { code: 'noSuchScene' };
   const object = found.setup.objects.find((o) => o.id === name);
   if (!object) return { code: 'noSuchObject' };
-  if (object.class !== 'Billboard' || typeof object.model === 'string')
-    return { code: 'refused', reason: 'It isn’t a billboard.' };
+  if (!takesPicture(object, side) || typeof object.model === 'string')
+    return { code: 'refused', reason: 'It can’t have a picture there.' };
   const next: { -readonly [K in keyof SceneObjectSetup]: SceneObjectSetup[K] } = { ...object };
   delete next[FIELD[side]];
   if (picture) {
     next[FIELD[side]] = picture.id;
-    const sets = side === 'front' || next.frontPicture === undefined;
-    next.model = boardFor(object.model, object.transform.scale, sets ? picture : null);
+    if (object.class === 'Billboard') {
+      const sets = side === 'front' || next.frontPicture === undefined;
+      next.model = boardFor(object.model, object.transform.scale, sets ? picture : null);
+    }
   }
   const listed = p.manifest.pictures ?? [];
   const pictures = !picture

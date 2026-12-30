@@ -25,6 +25,7 @@ import {
 import { redrawPicture, type PictureCanvasApi } from './redraw-picture.ts';
 import { addObject, removeObject } from './objects.ts';
 import { nameKeptFiles } from './saving.ts';
+import { duplicateScene } from './scenes.ts';
 import { checkReferences, type FilmPicture, type Production } from './types.ts';
 
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -317,7 +318,49 @@ describe('withPicture', () => {
     expect(signOf(none)).not.toHaveProperty('backPicture');
   });
 
-  it('is only for a billboard', async () => {
+  it('puts one picture on a simple shape, and never changes its size', async () => {
+    const p = exampleProduction();
+    const scene = p.scenes[0]!.id;
+    const model = { standIn: 'Crate', shape: 'box', size: { x: 1, y: 2, z: 3 } } as const;
+    const added = addObject(p, scene, { ...SIGN, model, class: 'Prop', name: 'crate' }, 'Add');
+    if (!added.ok) throw new Error('No box.');
+    const { picture } = await picked(p, png(300, 100));
+    const film = withPicture(added.step.production, scene, 'crate', 'front', picture) as Production;
+    const crate = (film: Production) =>
+      film.scenes[0]!.setup.objects.find((o) => o.id === 'crate')!;
+    expect(crate(film)).toMatchObject({ frontPicture: picture.id, model });
+    expect(withPicture(film, scene, 'crate', 'back', picture)).toMatchObject({ code: 'refused' });
+
+    // It's saved, opened, counted, lost and taken off as a billboard's is.
+    const files = {
+      audio: new Map(),
+      models: new Map(),
+      pictures: new Map([[`pictures/${picture.file}`, png(300, 100)]]),
+    };
+    const saved = saveProduction(film, files);
+    const opened = openProduction(saved);
+    if (opened.status !== 'ok') throw new Error(opened.message ?? opened.status);
+    expect(opened.production).toEqual(film);
+    expect(usedPictures(film)).toEqual([picture]);
+    expect(checkReferences(film)).toEqual([]);
+    const without = openProduction(altered(saved, { [`pictures/${picture.file}`]: null }));
+    if (without.status !== 'ok') throw new Error(without.message ?? without.status);
+    expect(without.picturesLost).toMatchObject([{ object: 'crate', side: null }]);
+    expect(crate(without.production)).not.toHaveProperty('frontPicture');
+    // A copy of its scene shows the same picture, still once in the film.
+    const twice = duplicateScene(film, scene, { heading: 'Copy', label: 'Copy scene' });
+    if (!twice.ok) throw new Error(twice.refusal.code);
+    const two = twice.step.production;
+    const showing = two.scenes.flatMap((s) => s.setup.objects.filter((o) => o.frontPicture));
+    expect(showing.map((o) => o.frontPicture)).toEqual([picture.id, picture.id]);
+    expect(usedPictures(two)).toEqual([picture]);
+    expect(checkReferences(two)).toEqual([]);
+    const off = withPicture(film, scene, 'crate', 'front', null) as Production;
+    expect(crate(off)).toEqual(crate(added.step.production));
+    expect(usedPictures(off)).toEqual([]);
+  });
+
+  it('is only for a billboard or a shape', async () => {
     const { p, scene } = await signed(png(300, 100));
     const [picture] = p.manifest.pictures!;
     const other = p.scenes[0]!.setup.objects.find((o) => o.class !== 'Billboard')!;
