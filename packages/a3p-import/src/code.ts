@@ -46,8 +46,8 @@ import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.
 import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
-import { loopGaps } from './loops.ts';
 import { sharedListGaps } from './shared-lists.ts';
+import { waitsAdded } from './short-wait.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -161,6 +161,8 @@ export interface BuiltProgram {
   readonly sceneType: NodeId;
   readonly sceneMethod: NodeId;
   readonly gaps: readonly ImportGap[];
+  /** Where each loop is that was given a short wait (`waitsAdded`). */
+  readonly waits: readonly string[];
   /** Which of the set-up's calls (`WorldSetUp.asCode`) no block could hold, so they're notes. */
   readonly noted: ReadonlySet<AliceNode>;
 }
@@ -1602,17 +1604,19 @@ export function buildProgram(
     methods: sceneMethods,
     listeners,
   };
-  const program = fitProgram(
+  const fitted = fitProgram(
     { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
     mint,
     (g) => gaps.push(g),
   );
-  gaps.push(...loopGaps(program), ...sharedListGaps(program));
+  const { program, where: waits } = waitsAdded(fitted, mint);
+  gaps.push(...sharedListGaps(program));
   return {
     program,
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
+    waits,
     noted,
   };
 }
