@@ -158,15 +158,15 @@ function altered(bytes: Uint8Array, change: Record<string, Uint8Array | null>): 
 }
 
 describe('importPicture', () => {
-  it('keeps nothing of the file’s name, and numbers the pictures', async () => {
+  it('keeps nothing of the file’s name, and calls each “A picture”', async () => {
     const p = withSign();
     const picker = { ...file(png(40, 20)), name: 'Amara at the park.png' };
     const first = await importPicture(p, picker, asIs);
     if (!first.ok) throw new Error(first.message);
-    expect(first.picture.label).toBe('Picture');
+    expect(first.picture.label).toBe('A picture');
     expect(JSON.stringify(first.picture)).not.toMatch(/amara|park/i);
     const { p: film } = await signed(png(40, 20));
-    expect((await picked(film, png(41, 20))).picture.label).toBe('Picture 2');
+    expect((await picked(film, png(41, 20))).picture.label).toBe('A picture');
   });
 
   it('is the same picture when the same one is picked again', async () => {
@@ -216,6 +216,36 @@ describe('importPicture', () => {
     const made = licensedPicture(picture, { choice: 'own-work' });
     expect(made).toMatchObject({ ok: true, picture: { id: picture.id, licence: 'own-work' } });
     expect(licensedPicture(picture, { choice: 'CC BY' }).ok).toBe(false);
+  });
+});
+
+describe('a picture’s credit', () => {
+  it('never has its label in it, whenever that was typed, as it may be a child’s name', async () => {
+    const p = withSign();
+    const scene = p.scenes[0]!.id;
+    const made = await importPicture(p, file(png(40, 20)), asIs, 'Amara at the park');
+    if (!made.ok) throw new Error(made.message);
+    expect(made.picture).toMatchObject({
+      label: 'Amara at the park',
+      credit: 'Picture, source not checked',
+    });
+    for (const [answers, credit] of [
+      [{ choice: 'own-work' }, 'Picture, made by our class'],
+      [{ choice: 'not-sure' }, 'Picture, source not checked'],
+      [
+        { choice: 'CC BY', maker: 'Ana Silva', sourceUrl: 'https://example.org/map' },
+        'Picture by Ana Silva, CC BY 4.0',
+      ],
+      [{ choice: 'CC0', sourceUrl: 'https://example.org/map' }, 'Picture (CC0)'],
+    ] as const) {
+      const licensed = licensedPicture(made.picture, answers);
+      if (!licensed.ok) throw new Error(licensed.problems.join());
+      expect(licensed.picture).toMatchObject({ label: 'Amara at the park', credit });
+      const film = withPicture(p, scene, 'sign', 'front', licensed.picture);
+      if ('code' in film) throw new Error(film.code);
+      const renamed = withPictureChanged(film, made.picture.id, (c) => ({ ...c, label: 'Zadie' }));
+      expect(renamed.manifest.pictures).toMatchObject([{ label: 'Zadie', credit }]);
+    }
   });
 });
 
@@ -347,7 +377,7 @@ describe('a film with pictures', () => {
       );
       if (opened.status !== 'ok') throw new Error(opened.message ?? opened.status);
       expect(opened.picturesLost).toEqual([
-        { scene, object: 'sign', side: 'front', label: 'Picture', why },
+        { scene, object: 'sign', side: 'front', label: 'A picture', why },
       ]);
       expect(opened.production.manifest.pictures).toEqual([good]);
       expect(signOf(opened.production)).not.toHaveProperty('frontPicture');

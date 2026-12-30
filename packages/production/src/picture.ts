@@ -145,12 +145,19 @@ export const PICTURE_REFUSALS = {
   filmFull: 'This film has all the pictures it can hold. Remove one you don’t need first.',
 } as const;
 
+/**
+ * What every picture's credit calls it. Never its label: a learner may type a child's name in that,
+ * and credits are shown at the end of the film (S1, S5 and D, 30 Dec 2026).
+ */
+const CREDITED_AS = 'Picture';
+
 /** In plain words, for the licence step: a sound's rules, said of a picture. */
 export const PICTURE_LICENCE_PROBLEMS: Readonly<Record<LicenceProblem, string>> = {
   needsSource: 'Paste the address of the picture’s own page, where you found it.',
   badSource: 'That doesn’t look like a web page’s address. It should start with https://.',
   needsMaker:
     'This licence asks you to name who made the picture. Their name is usually on its page.',
+  // Never happens: every picture's credit calls it the same.
   needsName: 'Give the picture a name first.',
 };
 
@@ -172,25 +179,16 @@ export type PictureImport =
     }
   | { readonly ok: false; readonly message: string };
 
-/** `word`, or with the next number when the film has a picture of that name ("Picture 2"). */
-export function freePictureLabel(p: Production, word: string): string {
-  const taken = new Set((p.manifest.pictures ?? []).map((c) => c.label.toLowerCase()));
-  if (!taken.has(word.toLowerCase())) return word;
-  let n = 2;
-  while (taken.has(`${word} ${n}`.toLowerCase())) n++;
-  return `${word} ${n}`;
-}
-
 /**
  * A picked file, ready to put on a billboard. Its size is checked before it's read, its kind and its
  * pixels from its header before it's decoded, and then `redraw` makes our own picture of it. The
- * picker's file name isn't asked for, so nothing can keep it: `word` starts the picture's name.
+ * picker's file name isn't asked for, so nothing can keep it: `label`, which a screen reader says, starts the same for each.
  */
 export async function importPicture(
   p: Production,
   file: { readonly size: number; readonly read: () => Promise<Uint8Array> },
   redraw: (bytes: Uint8Array) => Promise<RedrawnPicture>,
-  word = 'Picture',
+  label = 'A picture',
 ): Promise<PictureImport> {
   const refuse = (message: string): PictureImport => ({ ok: false, message });
   if (file.size > PICKED_PICTURE_LIMITS.fileBytes) return refuse(PICTURE_REFUSALS.tooBig);
@@ -221,7 +219,6 @@ export async function importPicture(
     total + bytes.length > FILM_PICTURE_LIMITS.totalBytes
   )
     return refuse(PICTURE_REFUSALS.filmFull);
-  const label = freePictureLabel(p, word);
   return {
     ok: true,
     picture: {
@@ -229,7 +226,7 @@ export async function importPicture(
       label,
       bytes: bytes.length,
       licence: 'not-sure',
-      credit: `${label}, source not checked`,
+      credit: `${CREDITED_AS}, source not checked`,
     },
     bytes,
     there: false,
@@ -242,14 +239,17 @@ const fitsPicked = ({ width, height }: PictureSize) =>
   Math.max(width, height) <= PICKED_PICTURE_LIMITS.side &&
   width * height <= PICKED_PICTURE_LIMITS.pixels;
 
-/** `picture` with where it came from, and its credit made from that, as an imported sound's is. */
+/**
+ * `picture` with where it came from, and its credit made from that, as an imported sound's is, but
+ * without its label.
+ */
 export function licensedPicture(
   picture: FilmPicture,
   answers: LicenceAnswers,
 ):
   | { readonly ok: true; readonly picture: FilmPicture }
   | { readonly ok: false; readonly problems: readonly LicenceProblem[] } {
-  const made = captureLicence(picture.label, answers, false);
+  const made = captureLicence(CREDITED_AS, answers, false);
   if (!made.ok) return made;
   const { licence, credit, source } = made.record;
   const next: { -readonly [K in keyof FilmPicture]: FilmPicture[K] } = {
@@ -287,9 +287,9 @@ const FIELD = { front: 'frontPicture', back: 'backPicture' } as const;
 
 /**
  * The production with `picture` on one side of scene `scene`'s billboard `name`, or with none there
- * for `null`. The board takes the picture's proportions at the height it has, so nothing is
- * stretched, unless its other side has a picture, which would be. Pictures no billboard uses any more
- * leave the film. The caller keeps the bytes, for Undo.
+ * for `null`. The board takes the picture's proportions at the height it has, unless its other side has
+ * a picture. One that doesn't match its board is drawn whole, in the middle, with the board's colour
+ * round it. Pictures no billboard uses any more leave the film. The caller keeps the bytes, for Undo.
  */
 export function withPicture(
   p: Production,
