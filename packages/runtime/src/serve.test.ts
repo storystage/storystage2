@@ -798,6 +798,61 @@ describe('events', () => {
     expect(await run(l, [click('cat')])).toEqual(['0:dog screen', '0:cat me']);
   });
 
+  describe('each object answers its own clicks (the owner, 30 Dec)', () => {
+    /** Each says "a" and then "b", a second each. Clicked at the start: the cat, the dog, the cat. */
+    const clicked = (policy?: string) => {
+      const details: Args =
+        policy === undefined
+          ? {}
+          : {
+              multipleEventPolicy: {
+                id: id(),
+                kind: 'enum',
+                type: 'MultipleEventPolicy',
+                value: policy,
+              },
+            };
+      const body = [say(ref(object), text('a')), say(ref(object), text('b'))];
+      const l = listener('clickOnObject', body, { params: [object], details });
+      return run([l], [click('cat'), click('dog'), click('cat')], 6);
+    };
+    const both = ['0:cat a', '0:dog a', '1:cat b', '1:dog b'];
+
+    it.each([undefined, 'ignore'])(
+      'a second click on the same one is ignored until it has finished (%s)',
+      async (policy) => expect(await clicked(policy)).toEqual(both),
+    );
+
+    it('enqueued, a click waits for that object’s own blocks, not another’s', async () => {
+      expect(await clicked('enqueue')).toEqual([...both, '2:cat a', '3:cat b']);
+    });
+
+    it('combined, every click runs at once, as before', async () => {
+      expect(await clicked('combine')).toEqual([
+        ...['0:cat a', '0:dog a', '0:cat a'],
+        ...['1:cat b', '1:dog b', '1:cat b'],
+      ]);
+    });
+
+    it('answers again once it has finished, and the screen’s clicks are still one of a kind', async () => {
+      const l = [
+        listener('clickOnObject', [say(ref(object), text('me'))], { params: [object] }),
+        listener('clickOnScreen', [say(of(DOG), text('screen'))]),
+      ];
+      const w = await started(program([], l));
+      await w.send({ type: 'advance', until: 0 });
+      await w.send(click('cat'));
+      await w.send(click('dog'));
+      await w.send({ type: 'advance', until: micros(1.5) });
+      await w.send(click('cat'));
+      await w.send({ type: 'advance', until: micros(3) });
+      expect(said(w.heard)).toEqual([
+        ...['0:dog screen', '0:cat me', '0:dog me'],
+        ...['1.5:dog screen', '1.5:cat me'],
+      ]);
+    });
+  });
+
   it('a click on nothing is only a click on the screen', async () => {
     const l = [
       listener('clickOnObject', [say(of(CAT), text('object'))]),
@@ -934,14 +989,157 @@ describe('events', () => {
     });
   });
 
-  it('moves an object with the arrow keys', async () => {
-    const l = listener('moveWithArrowKeys', [], { args: { object: of(CAT) } });
-    const w = await started(program([], [l]));
-    await w.send({ type: 'advance', until: 0 });
-    await w.send(key('up'));
-    await w.send({ type: 'advance', until: micros(1) });
-    const translate = of_(w.heard, 'commands').flatMap((m) => m.commands)[0];
-    expect(translate).toMatchObject({ kind: 'translate', object: 'cat' });
+  describe('moves an object with the arrow keys (spec 22, section 5; the owner, 30 Dec)', () => {
+    const up = (k: string): ToRuntime => ({
+      type: 'event',
+      event: { kind: 'keyRelease', key: k, at: 0 },
+    });
+    const PAUSE: ToRuntime = { type: 'pause' };
+    /** What the stage is sent, as each message comes at its second; the scene runs to `until`. */
+    const moved = async (
+      acts: readonly (readonly [number, ToRuntime])[],
+      until = 2,
+      body: readonly Statement[] = [],
+    ) => {
+      const l = listener('moveWithArrowKeys', [], { args: { object: of(CAT) } });
+      const w = worker(STORY_LIBRARY);
+      await w.settle();
+      await w.send(load(program(body, [l])));
+      await w.send({ type: 'start', mode: FIXED });
+      for (const [at, message] of acts) {
+        await w.send({ type: 'advance', until: micros(at) });
+        await w.send(message);
+      }
+      await w.send({ type: 'advance', until: micros(until) });
+      expect(of_(w.heard, 'error')).toEqual([]);
+      return of_(w.heard, 'commands')
+        .flatMap((m) => m.commands)
+        .filter((c) => c.kind === 'translate' || c.kind === 'rotate');
+    };
+    const metres = (commands: Awaited<ReturnType<typeof moved>>) =>
+      commands.reduce((sum, c) => sum + (c.kind === 'translate' ? Math.abs(c.by.z) : 0), 0);
+    const turns = (commands: Awaited<ReturnType<typeof moved>>) =>
+      commands.reduce((sum, c) => sum + (c.kind === 'rotate' ? Math.abs(c.turns) : 0), 0);
+    /** The last moment anything moves. */
+    const end = (commands: Awaited<ReturnType<typeof moved>>) =>
+      Math.max(...commands.map((c) => c.start + c.duration));
+
+    it('pressed again after a let-go nobody heard, only one is going, and it stops (S1)', async () => {
+      const twice = await moved(
+        [
+          [0.1, key('up')],
+          // Let go at 0.6, but the picture wasn't told.
+          [1.23, key('up')],
+          [1.98, up('up')],
+        ],
+        4,
+      );
+      expect(end(twice)).toBe(micros(2));
+      // One after another, never two at once.
+      expect(twice.slice(1).map((c) => c.start)).toEqual(
+        twice.slice(0, -1).map((c) => c.start + c.duration),
+      );
+    });
+
+    it('a press is one step, however soon it’s let go', async () => {
+      const step = { object: 'cat', start: micros(0.1), duration: micros(0.25) };
+      const style = 'beginAndEndGently';
+      const forwards = await moved([
+        [0.1, key('up')],
+        [0.15, up('up')],
+      ]);
+      expect(forwards).toMatchObject([{ ...step, kind: 'translate', by: { z: 0.25 }, style }]);
+      const left = await moved([
+        [0.1, key('left')],
+        [0.15, up('left')],
+      ]);
+      expect(left).toMatchObject([{ ...step, kind: 'rotate', turns: 0.0625, style }]);
+    });
+
+    it('held, it goes on at 2.5 metres a second once the step ends, until it’s let go', async () => {
+      const commands = await moved([
+        [0, key('up')],
+        [1.23, up('up')],
+      ]);
+      const [step, ...on] = commands;
+      expect(step).toMatchObject({ duration: micros(0.25), by: { z: 0.25 } });
+      expect(metres(on)).toBeCloseTo(2.5, 6);
+      expect(on.every((c) => c.style === 'beginAndEndAbruptly')).toBe(true);
+      // One straight after another, so it never stands still.
+      on.forEach((c, i) => expect(c.start).toBe(commands[i]!.start + commands[i]!.duration));
+      expect(end(commands)).toBe(micros(1.25));
+    });
+
+    it('stops within a twentieth of a second of being let go', async () => {
+      const commands = await moved([
+        [0, key('up')],
+        [0.96, up('up')],
+      ]);
+      expect(end(commands)).toBeLessThanOrEqual(micros(1.01));
+    });
+
+    it('held, it turns a quarter turn a second, from the start', async () => {
+      const commands = await moved([
+        [0, key('right')],
+        [0.98, up('right')],
+      ]);
+      expect(turns(commands)).toBeCloseTo(0.25, 6);
+    });
+
+    it('takes no notice of the browser’s repeats', async () => {
+      const repeats = Array.from({ length: 15 }, (_, i) => [0.5 + i / 30, key('up')] as const);
+      const still = [[0, key('up')] as const, [1.23, up('up')] as const];
+      expect(await moved([still[0]!, ...repeats, still[1]!])).toEqual(await moved(still));
+    });
+
+    it('two arrows held both go on, though the browser repeats only the last', async () => {
+      const commands = await moved([
+        [0, key('up')],
+        [0, key('left')],
+        [0.6, key('left')],
+        [1.23, up('up')],
+        [1.23, up('left')],
+      ]);
+      expect(metres(commands)).toBeCloseTo(2.75, 6);
+      expect(turns(commands)).toBeCloseTo(0.3125, 6);
+    });
+
+    it('a pause stops it, and a key that’s still down goes on after, with no step', async () => {
+      const paused = await moved([
+        [0, key('up')],
+        [0.48, PAUSE],
+      ]);
+      expect(metres(paused)).toBeCloseTo(0.875, 6);
+      const still = await moved(
+        [
+          [0, key('up')],
+          [0.48, PAUSE],
+          [1, key('up')],
+          [1.48, up('up')],
+        ],
+        3,
+      );
+      expect(metres(still)).toBeCloseTo(2.125, 6);
+      expect(still.filter((c) => c.duration === micros(0.25))).toHaveLength(1);
+    });
+
+    it('a key held from the scene before moves nothing until it’s heard again', async () => {
+      const w = worker(STORY_LIBRARY);
+      await w.settle();
+      const l = listener('moveWithArrowKeys', [], { args: { object: of(CAT) } });
+      await w.send(load(program([], [l])));
+      await w.send({ type: 'held', keys: ['up'], buttons: [] });
+      await w.send({ type: 'start', mode: FIXED });
+      await w.send({ type: 'advance', until: micros(1) });
+      const moves = () =>
+        of_(w.heard, 'commands')
+          .flatMap((m) => m.commands)
+          .filter((c) => c.kind === 'translate');
+      expect(moves()).toEqual([]);
+      await w.send(key('up'));
+      await w.send({ type: 'advance', until: micros(1.5) });
+      expect(moves()[0]).toMatchObject({ start: micros(1), style: 'beginAndEndAbruptly' });
+    });
   });
 
   describe('the joystick and its buttons (spec 22, section 5.2)', () => {

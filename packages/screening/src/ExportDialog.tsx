@@ -9,7 +9,7 @@ import {
   type CreditBlock,
   type Resolution,
 } from '@storystage/export';
-import type { Timeline } from '@storystage/playback';
+import { FILM_CAP, type Timeline } from '@storystage/playback';
 import { plannedLength, sceneAsks, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
 import { useState, type ReactNode } from 'react';
@@ -29,8 +29,13 @@ export interface ExportDialogProps {
   readonly isOpen: boolean;
   onOpenChange(isOpen: boolean): void;
   readonly production: Production;
-  /** The measured film, for its length and the scenes that wait; `null` while measuring. */
+  /**
+   * The measured film, for its length and the scenes that wait; `null` while measuring. For one
+   * whose measuring stopped early (`goesOn`), the film as the export will play it, once that's known.
+   */
   readonly timeline: Timeline | null;
+  /** While how long such a film will be is still being worked out. */
+  readonly workingOut?: boolean;
   /** The film's whole credits, for its length; left out until they're known. */
   readonly credits?: readonly CreditBlock[] | null;
   /**
@@ -119,16 +124,20 @@ export function ExportDialog(props: ExportDialogProps) {
   // 4K stays chosen only while the device can make it.
   const resolution = chosen === '4k' && !props.fourK ? '1080p' : chosen;
   const running = job.kind === 'running';
+  // Its last scene here may go on for as long as a film can.
+  const unsure = timeline?.end.kind === 'goesOn';
   // Until the film is measured it's taken to have captions, as most do.
-  const captioned = timeline === null || captionsFor(timeline.lines, p.script).length > 0;
+  const captioned = timeline === null || unsure || captionsFor(timeline.lines, p.script).length > 0;
   const willBeSilent = props.canSound === false && timeline !== null && hasSound(p, timeline);
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
   // The scene still playing when the film reached its limit, by its place in the running order.
-  const last = timeline?.end.kind === 'cap' ? timeline.scenes.at(-1) : undefined;
+  const last = timeline?.end.kind === 'cap' || unsure ? timeline?.scenes.at(-1) : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds =
-    ((timeline?.length ?? 0) + (props.credits ? creditsLength(props.credits) : 0)) / 1_000_000 +
+    ((unsure ? FILM_CAP : (timeline?.length ?? 0)) +
+      (props.credits ? creditsLength(props.credits) : 0)) /
+      1_000_000 +
     (titleCard ? 4 : 0);
   const fits = fitsResolution(seconds, resolution);
   const canStart = timeline !== null && props.refusals.length === 0 && !running && fits;
@@ -208,9 +217,15 @@ export function ExportDialog(props: ExportDialogProps) {
           ))}
         {cutAt >= 0 && (
           <NeutralNote>
-            {words.t(cutAt < order.length - 1 ? 'export.tooLongMissing' : 'export.tooLong', {
-              n: cutAt + 1,
-            })}
+            {unsure && props.workingOut && <>{words.t('export.workingOut')} </>}
+            {words.t(
+              unsure
+                ? 'export.mayBeTooLong'
+                : cutAt < order.length - 1
+                  ? 'export.tooLongMissing'
+                  : 'export.tooLong',
+              { n: cutAt + 1 },
+            )}
           </NeutralNote>
         )}
 

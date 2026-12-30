@@ -123,6 +123,8 @@ export function RoughCut(props: RoughCutProps) {
   const voices = props.starting?.voices ?? null;
   const timeline = props.timeline ?? MEASURING;
   const all = segments(p, timeline);
+  // The scene the bar stops in, though the film goes on.
+  const stopped = timeline.end.kind === 'goesOn' ? (all.at(-1) ?? null) : null;
   const there = sceneAt(all, time);
   const showing = props.showing ?? null;
   // Not on the bar: a click led to a scene the film doesn't play by itself.
@@ -282,6 +284,16 @@ export function RoughCut(props: RoughCutProps) {
           {!fullScreen.on && props.line}
 
           {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
+          {stopped && (
+            <NeutralNote>
+              {words.t(
+                stopped.number === p.manifest.runningOrder.length
+                  ? 'roughCut.goesOn'
+                  : 'roughCut.goesOnMissing',
+                { n: stopped.number },
+              )}
+            </NeutralNote>
+          )}
           {timeline.missing.map(({ scene, missing }) => {
             const n = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
             // Measuring plays only the running order, so this is a guard, not a case.

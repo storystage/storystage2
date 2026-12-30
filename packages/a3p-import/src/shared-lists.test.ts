@@ -251,7 +251,7 @@ describe('lists that an Alice world shares (spec 19, 5.6)', () => {
         kind: 'value',
         what: 'the list copy',
         where: expect.stringMatching(/^\w+\.\w+$/),
-        why: 'In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.',
+        why: 'In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film may play differently here.',
       },
     ]);
   });

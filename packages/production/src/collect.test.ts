@@ -257,6 +257,8 @@ describe('collectClass', () => {
       ['unreadable', null, 'damaged'],
       ['internal', null, 'damaged'],
       ['unreadable', 'newer', 'newer'],
+      // Its record can be read, so the folder lists it and doesn't count it as one that can't be.
+      ['newer', null, 'newer'],
       ['not_found', 'held', 'held'],
       ['not_found', null, null],
     ] as const) {

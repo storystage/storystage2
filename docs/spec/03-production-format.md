@@ -152,7 +152,7 @@ A `ProductionSaver` holds one open production's saves:
    - It finds a new folder version's sounds missing, so the version is damaged there.
    - It also tidies: if it ever saves that production, for example opened from its original, its step 3 deletes every `sound-*` file. That damages the backups for newer builds too.
    - Nothing is installed yet, with no release and no updater key, so this risk only matters later. **The rollback drill (15.7) must cover it** (S8's review).
-   - From the folder's contract change on, `meta.json` gains `"layout": 2`, and a build refuses (`unreadable`) to write a production whose layout it doesn't know. That protects the next layout change, not this one.
+   - From the folder's contract change on, `meta.json` gains `"layout": 2`, and a build refuses (`newer`; `unreadable` in 0.1.4 and before) to write a production whose layout it doesn't know. That protects the next layout change, not this one.
 
 **What the folder needs** (`packages/host`, S8's `contract` change after this spec, reviewed by S4; then spec 05 sections 6.2 and 6.3):
 - `PupilFolder.kept(key)`: the production's kept files, taken from `meta.json`, so every kept file a listed version uses. A stray left by a crash isn't listed.
@@ -262,7 +262,7 @@ A scene is two things, kept in step:
 | `ball` | Its diameter, the same all three ways | Its centre |
 | `cylinder`, `cone` | X and Z: the diameter across the base. Y: the height. A cone's point is at the top | The middle of its base |
 | `disc` | X and Z: its diameter, lying flat. Y means nothing | Its centre |
-| `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across | Its centre |
+| `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across, while that fits | Its centre |
 | `billboard` | X: its width. Y: its height, facing the front. Z: how thick its board is | The middle of its bottom edge |
 | `text` | Y: how tall a line of its letters is. X and Z mean nothing | The baseline of its last line, in the middle |
 
@@ -274,8 +274,8 @@ A scene is two things, kept in step:
 - **Any film may hold them,** a linear one too. Offering them only in an interactive film is Backstage's choice, not the format's.
 - **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.
 - **Choosing a real model** takes the shape away with the stand-in, and a back colour with it. A model in a ball's or a ring's place goes to its underside, as a model stands on its origin (`changeModel`).
-- **What the stage makes of odd sizes:** it measures a disc as 1 cm thick, whatever the side that means nothing says, and draws a ring's tube no thicker than fits. Neither is refused.
-- **A billboard's back** is `SceneObjectSetup.backPaint`, a colour as `paint` is, on class `Billboard` only. Left out, it's as the front.
+- **What the stage makes of odd sizes:** it measures a disc as 1 cm thick, whatever the side that means nothing says. A ring too thick for its width closes its hole and is stretched to its height. Neither is refused. A shape with no size is its `STARTING_SIZE`.
+- **A billboard's back** is `SceneObjectSetup.backPaint`, a colour as `paint` is, on class `Billboard` only. Left out, it's as the front. Its edges have the front's paint.
 - **A billboard's pictures** are `frontPicture` and `backPicture`, each the id of one the film holds (section 1.9). A side with none shows its colour.
 
 **The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. A stand-in of the shape `text` starts with its label as its words, and changing them leaves the label (`addObject`, `withObject`). They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
