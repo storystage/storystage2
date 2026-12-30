@@ -120,6 +120,18 @@ describe('the questions', () => {
     });
   });
 
+  it('marks the scene’s old random number as replaced, for a plan that asks it already', () => {
+    const old = runner.stepQuestions('this', [], null).filter((q) => q.replaced);
+    expect(old.map((q) => q.name)).toEqual(['getRandomWholeNumber']);
+    expect(old[0]).toMatchObject({ answer: 'WholeNumber' });
+    // The plan check still takes it, so the plan can still be built.
+    const asks = step(
+      { kind: 'if', actor: 'this', action: 'getRandomWholeNumber', holds: 1 },
+      { a: '1', b: '6', is: 'equal', value: '6' },
+    );
+    expect(runner.checkSteps([asks, move], null)).toEqual([]);
+  });
+
   it('compares each answer only as the plan check lets it be', () => {
     const ways = (a: StepAnswer) => comparisonsFor(a).map((c) => c.is);
     expect(ways('Boolean')).toEqual(['true', 'false']);
