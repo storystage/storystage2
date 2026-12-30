@@ -104,6 +104,19 @@ describe('a world’s code in Tweedle (spec 19, section 10)', () => {
     expect(onlyModels(gaps)).toEqual([]);
   });
 
+  it('keeps the number a loop counts with, where something uses it', () => {
+    const { main, gaps } = methods({
+      code: `    countUpTo( indexA < 3 ) {
+      this.u_cat.delay(duration: new Duration(seconds: indexA));
+    }
+`,
+    });
+    expect(main).toMatchObject([
+      { kind: 'doInOrder', body: [{ kind: 'local', name: 'indexA' }, { kind: 'count' }] },
+    ]);
+    expect(onlyModels(gaps)).toEqual([]);
+  });
+
   it('keeps loops, lists, variables and what’s turned off', () => {
     const { main, gaps } = methods({
       code: `    WholeNumber u_count <- 3;
