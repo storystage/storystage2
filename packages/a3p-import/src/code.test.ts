@@ -1670,7 +1670,9 @@ describe('a procedure’s inputs (found reviewing #642)', () => {
       ),
       requiredArguments: [arg(n('StringLiteral', { value: 'bark' })), arg(num(0.5))],
     });
-    const { built, body } = passing(javaType('AudioSource'), bark, { sound: () => 'sn1' });
+    const { built, body } = passing(javaType('AudioSource'), bark, {
+      sound: (name) => ({ id: 'sn1', name }),
+    });
     expect(Object.values((body[0] as Statement & { kind: 'call' }).args)).toMatchObject([
       { kind: 'text', value: 'sn1' },
     ]);

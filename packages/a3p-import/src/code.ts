@@ -175,10 +175,15 @@ const SHORTEST_TIMER = 0.1;
 
 export interface BuildOptions {
   /**
-   * The film's id for one of the world's own sounds, by its name in Alice and the part played, in
-   * seconds; `stop` is null for the end. Without it, a sound needs choosing again.
+   * The film's id for one of the world's own sounds, and Alice's name for it, by what the code
+   * calls it (its name in an `.a3w`, its id in an `.a3p`) and the part played, in seconds; `stop`
+   * is null for the end. Without it, a sound needs choosing again.
    */
-  readonly sound?: (name: string, start: number, stop: number | null) => string | null;
+  readonly sound?: (
+    key: string,
+    start: number,
+    stop: number | null,
+  ) => { readonly id: string; readonly name: string } | null;
 }
 
 /** The program for an Alice world whose scene and start `importSetUp` has read. */
@@ -549,20 +554,29 @@ export function buildProgram(
     return null;
   };
 
-  /** `new AudioSource("bark", 1.0, 0.5, 2.0)`: a sound, its volume, and the part to play. */
+  /**
+   * `new AudioSource("bark", 1.0, 0.5, 2.0)`: a sound, its volume, and the part to play. An `.a3p`
+   * has the sound's id in the file's list of them, in place of its name.
+   */
   const soundOf = (e: AliceNode) => {
     const args = listProp(e, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
-    const name = args[0]?.type === 'StringLiteral' ? textProp(args[0], 'value') : null;
-    if (name === null) return null;
+    const given = args[0];
+    const key =
+      given?.type === 'StringLiteral'
+        ? textProp(given, 'value')
+        : given?.type === 'ResourceExpression'
+          ? textProp(given, 'resource')
+          : null;
+    if (key === null) return null;
     const number = (i: number) => {
       const v = args[i]?.props['value'];
       return typeof v === 'number' ? v : null;
     };
-    const id = options.sound?.(name, number(2) ?? 0, number(3)) ?? null;
-    if (id === null) return null;
-    const value: Expression = { id: mint(), kind: 'text', value: id };
+    const found = options.sound?.(key, number(2) ?? 0, number(3));
+    if (!found) return null;
+    const value: Expression = { id: mint(), kind: 'text', value: found.id };
     const volume = Math.round(Math.max(0, number(1) ?? 1) * 100) / 100;
-    return { value, volume, what: `the volume of the sound ${name}` };
+    return { value, volume, what: `the volume of the sound ${found.name}` };
   };
   /** A sound anywhere but in the block that plays it, such as in an input: its volume can't come. */
   const soundValue = (e: AliceNode): Expression | null => {
