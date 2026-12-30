@@ -16,7 +16,7 @@ import {
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
-import { measure, type RuntimeWorker } from '@storystage/playback';
+import { measure } from '@storystage/playback';
 import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
@@ -40,22 +40,6 @@ import type { FilmVoices, VoicedLine } from './soundtrack.ts';
 const settle = async () => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
 };
-
-/** The worker, with what the page's listener throws kept to itself: a page's own handler logs it. */
-const quietly = (worker: RuntimeWorker): RuntimeWorker => ({
-  ...worker,
-  port: {
-    ...worker.port,
-    listen: (l) =>
-      worker.port.listen((m) => {
-        try {
-          l(m);
-        } catch {
-          // Logged, on a page.
-        }
-      }),
-  },
-});
 
 /** A frame that isn't checked for its size, so no test makes 33 MB of pixels for one. */
 /** A stage whose pictures say they're this size; a real 4K one is 33 MB a frame. */
@@ -258,11 +242,9 @@ describe('exportFilm', () => {
           throw new TypeError('Cannot read the shot.');
         schedule(commands);
       };
-      const refused = await exportFilm({
-        ...options,
-        stage,
-        startWorker: () => quietly(options.startWorker()),
-      }).catch((e: unknown) => e);
+      vi.stubGlobal('reportError', vi.fn());
+      const refused = await exportFilm({ ...options, stage }).catch((e: unknown) => e);
+      vi.unstubAllGlobals();
       expect(refused).toBeInstanceOf(FilmRefused);
       expect((refused as FilmRefused).reasons[0]).toMatch(/went wrong inside StoryStage/);
       expect(encoder.log.cancelled).toBe(run === 2);

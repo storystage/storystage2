@@ -662,9 +662,9 @@ export class Playback {
   }
 
   /**
-   * Handles `message`. What it throws reaches nobody who waits for this, as a port only delivers, so a
-   * fault in the stage that isn't a `StageError` ends play here, or the Screening room would get the
-   * film ready for ever (S4, 30 Dec). It's thrown on, for the page's problem log.
+   * Handles `message`. What it throws would reach nobody who waits for this, as a port only delivers,
+   * so a fault in the stage that isn't a `StageError` ends play here, or the Screening room would get
+   * the film ready for ever (S4, 30 Dec).
    */
   private hear(message: FromRuntime): void {
     try {
@@ -673,17 +673,19 @@ export class Playback {
       const at =
         message.type === 'commands' ? message.commands[0]?.start : 'at' in message && message.at;
       this.broke(e, typeof at === 'number' ? at : this.reached());
-      throw e;
     }
   }
 
-  /** What the page asks for, which also ends play if it throws, or a live film would stand still. */
+  /**
+   * What the page asks for. A fault in it ends play as well, so whoever waits goes on: a film opens
+   * and plays up to there, and an export says why it can't be made.
+   */
   private async orBroke(work: Promise<void>): Promise<void> {
     try {
       await work;
     } catch (e) {
-      if (!graphicsLost(e)) this.broke(e, this.reached());
-      throw e;
+      if (graphicsLost(e)) throw e;
+      this.broke(e, this.reached());
     }
   }
 
@@ -692,10 +694,14 @@ export class Playback {
     return Math.max(0, this.film - this.sceneStart);
   }
 
-  /** Ends play for a fault of StoryStage's own, `at` in the scene. */
+  /**
+   * Ends play for a fault of StoryStage's own, `at` in the scene, and gives it to the page's problem
+   * log. Once play is over it's nobody's: a load is refused when the learner leaves meanwhile (S1).
+   */
   private broke(e: unknown, at: Micros): void {
     if (this.over) return;
     this.fail({ type: 'error', error: { code: 'internal', node: null, at, detail: String(e) } });
+    if (typeof reportError === 'function') reportError(e);
   }
 
   private handle(message: FromRuntime): void {

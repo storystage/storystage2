@@ -10,7 +10,7 @@ import {
 } from '@storystage/runtime';
 import { FakeStage } from '@storystage/stage/testing';
 import { STORY_LIBRARY, micros, StageError, type StageCommand } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Timeline } from '@storystage/playback';
 import { sceneId } from '@storystage/production';
 import { segments, stillMoment } from './rough-cut.ts';
@@ -265,13 +265,39 @@ describe('ScreeningPlayer', () => {
     const load = shown.load.bind(shown);
     shown.load = () => Promise.reject(new TypeError('Cannot read the set.'));
     const there = timeline.scenes[1]!.start;
-    // Thrown on, for the page's problem log.
-    await expect(player.seek(there)).rejects.toThrow('Cannot read the set.');
+    vi.stubGlobal('reportError', vi.fn());
+    await player.seek(there);
+    vi.unstubAllGlobals();
     expect(player.state.error?.words).toMatch(/went wrong inside StoryStage/);
     expect(player.state.playing).toBe(false);
     shown.load = load;
     await player.seek(there);
     expect(player.state).toMatchObject({ error: null, time: there });
+  });
+
+  it('opens a film whose picture breaks part-way, and plays it up to there (S4)', async () => {
+    await settle();
+    vi.stubGlobal('reportError', vi.fn());
+    const breaks = <T extends CountedStage>(s: T): T => {
+      const seek = s.seek.bind(s);
+      s.seek = (t) => {
+        if (t > 500_000) throw new TypeError('Cannot read the shot.');
+        seek(t);
+      };
+      return s;
+    };
+    const { player, after } = setup(exampleProduction(), {
+      stage: breaks(new CountedStage()),
+      measureStage: () => breaks(new CountedStage()),
+    });
+    const timeline = await player.prepare();
+    expect(timeline?.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+    await player.play();
+    expect(player.state.playing).toBe(true);
+    for (let i = 0; i < 20 && player.state.playing; i++) await after(100);
+    vi.unstubAllGlobals();
+    expect(player.state.playing).toBe(false);
+    expect(player.state.error?.words).toMatch(/went wrong inside StoryStage/);
   });
 
   it('stops at an error, in plain words, at its block', async () => {

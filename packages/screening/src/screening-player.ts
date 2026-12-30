@@ -312,6 +312,8 @@ export class ScreeningPlayer {
       const read = this.readSounds(at);
       if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
         await this.seek(from ?? (atEnd ? 0 : this.state.time));
+      // It couldn't start, or was paused: nothing waits for the voices.
+      if (this.press !== press) return;
       await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
       while (this.busy) await this.busy;
@@ -424,6 +426,8 @@ export class ScreeningPlayer {
       this.following = false;
       this.live = waits ? new LiveFilm(production, all, segment, seed !== this.options.seed) : null;
       if (this.live) this.captionList = [];
+      // Before it starts, so what stops this jump is said.
+      if (this.state.error) this.set({ error: null });
       await playback.start();
       if (t > segment.start) await fastForward(playback, 0, t - segment.start);
       // From here on, as the way here was the film's own. Paused, it isn't heard.
@@ -433,7 +437,6 @@ export class ScreeningPlayer {
       this.clock.setTime(at);
       this.set({
         time: at,
-        error: null,
         shown: playback.shown(),
         ...this.liveState(at),
         captions: this.captionsAt(at),

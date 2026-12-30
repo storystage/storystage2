@@ -35,7 +35,7 @@ import {
   type StageCommand,
   type StageQuery,
 } from '@storystage/story-api';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
@@ -1881,29 +1881,21 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
     };
     return s;
   };
-  /** The port, and what its listener threw: a page's own handler would log it. */
-  const heard = () => {
-    const port = runtime();
-    const thrown: unknown[] = [];
-    const listen: typeof port.listen = (l) =>
-      port.listen((m) => {
-        try {
-          l(m);
-        } catch (e) {
-          thrown.push(e);
-        }
-      });
-    return { port: { ...port, listen }, thrown };
-  };
+  /** What was given to the page's problem log. */
+  const told = vi.fn();
+  beforeEach(() => {
+    told.mockClear();
+    vi.stubGlobal('reportError', told);
+  });
+  afterEach(() => void vi.unstubAllGlobals());
   const film = withSceneOne([say('hello')]);
 
   it('stops play in plain words, and ends, instead of waiting for ever', async () => {
     await settle();
-    const { port, thrown } = heard();
     const playback = new Playback({
       production: film,
       stage: stage(),
-      port,
+      port: runtime(),
       mode: 'rehearse',
       seed: 1,
     });
@@ -1920,22 +1912,20 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
       },
     ]);
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
-    // Passed on once, so the problem log has what really happened.
-    expect(thrown).toEqual([broken()]);
+    // Once, so the problem log has what really happened.
+    expect(told.mock.calls).toEqual([[broken()]]);
   });
 
   it('lets measuring finish, so the Screening room and Export film say why', async () => {
     await settle();
-    const { port } = heard();
-    const timeline = await measure({ production: film, stage: stage(), port, seed: 1 });
+    const timeline = await measure({ production: film, stage: stage(), port: runtime(), seed: 1 });
     expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
   });
 
   it('says when in the scene it was, for the step a check puts it on', async () => {
     await settle();
-    const { port } = heard();
     const later = withSceneOne([say('first'), say('hello')]);
-    const timeline = await measure({ production: later, stage: stage(), port, seed: 1 });
+    const timeline = await measure({ production: later, stage: stage(), port: runtime(), seed: 1 });
     expect(timeline.end).toMatchObject({ kind: 'error', error: { at: micros(1) } });
   });
 
@@ -1978,15 +1968,16 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
   it.each([
     [1, 's1'],
     [2, 's2'],
-  ])('ends play, and tells whoever waits, when load %i fails (S1)', async (n, scene) => {
+  ])('ends play, and whoever waits goes on, when load %i fails (S1)', async (n, scene) => {
     const { events, thrown, playback } = await until(unloadable(n, broken()));
-    expect(thrown).toEqual(broken());
+    expect(thrown).toBeNull();
+    expect(told.mock.calls).toEqual([[broken()]]);
     expect(errors(events)).toEqual([`${scene} internal`]);
     expect(playback.ended()).toBe(true);
     expect(ended(events)).toHaveLength(1);
   });
 
-  it('ends play, and tells whoever waits, when the picture can’t be moved on', async () => {
+  it('ends play, and whoever waits goes on, when the picture can’t be moved on (S4)', async () => {
     const s = new FakeStage();
     const seek = s.seek.bind(s);
     s.seek = (t) => {
@@ -1994,7 +1985,8 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
       seek(t);
     };
     const { events, thrown } = await until(s);
-    expect(thrown).toEqual(broken());
+    expect(thrown).toBeNull();
+    expect(told.mock.calls).toEqual([[broken()]]);
     expect(errors(events)).toEqual(['s1 internal']);
     expect(ended(events)).toHaveLength(1);
   });
@@ -2004,5 +1996,28 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
     const { events, thrown } = await until(unloadable(2, lost));
     expect(thrown).toBe(lost);
     expect(errors(events)).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of a load refused because the learner has left (S1)', async () => {
+    await settle();
+    const s = new FakeStage();
+    let refuse: (e: Error) => void = () => undefined;
+    s.load = () => new Promise((_, no) => void (refuse = no));
+    const playback = new Playback({
+      production: exampleProduction(),
+      stage: s,
+      port: runtime(),
+      mode: 'production',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    const starting = playback.start();
+    playback.dispose();
+    refuse(broken());
+    await starting;
+    expect(events).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 });

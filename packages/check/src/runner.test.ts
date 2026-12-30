@@ -5,7 +5,7 @@
  * length, and a character off camera.
  */
 import { applyEdit, nodeId, type Expression, type Statement } from '@storystage/ast';
-import type { MeasuredBlock, MeasuredScene, RuntimeWorker } from '@storystage/playback';
+import type { MeasuredBlock, MeasuredScene } from '@storystage/playback';
 import {
   exampleProduction,
   frameId,
@@ -58,22 +58,6 @@ import { checkState } from './status.ts';
 const settle = async () => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
 };
-
-/** The worker, with what the page's listener throws kept to itself: a page's own handler logs it. */
-const quietly = (worker: RuntimeWorker): RuntimeWorker => ({
-  ...worker,
-  port: {
-    ...worker.port,
-    listen: (l) =>
-      worker.port.listen((m) => {
-        try {
-          l(m);
-        } catch {
-          // Logged, on a page.
-        }
-      }),
-  },
-});
 
 const S1 = sceneId('s1');
 const F1 = frameId('f1');
@@ -902,6 +886,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
 });
 
 it('ends, and says so on a frame, when the stage breaks in a way it has no words for (S4)', async () => {
+  vi.stubGlobal('reportError', vi.fn());
   const stage = new FakeStage();
   const schedule = stage.schedule.bind(stage);
   stage.schedule = (commands) => {
@@ -911,8 +896,7 @@ it('ends, and says so on a frame, when the stage breaks in a way it has no words
   const results = await checkScene({
     production: exampleProduction(),
     stage,
-    // The page's own handler logs what the port's listener throws.
-    startWorker: () => quietly(workers().start()),
+    startWorker: workers().start,
     scene: S1,
   });
   const problems = [...results.values()]
@@ -924,6 +908,7 @@ it('ends, and says so on a frame, when the stage breaks in a way it has no words
       words: expect.stringContaining('went wrong inside StoryStage') as string,
     }),
   ]);
+  vi.unstubAllGlobals();
 });
 
 /** `CHECK_KINDS` as version 0.1.1 has it: it drops a frame's result with any other. */
