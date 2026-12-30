@@ -6,7 +6,13 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { newTrack, type Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
-import { CAMERA, STORY_LIBRARY, type ObjectId, type Transform } from '@storystage/story-api';
+import {
+  CAMERA,
+  STORY_LIBRARY,
+  type ObjectId,
+  type TrackSetup,
+  type Transform,
+} from '@storystage/story-api';
 import { classFor } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { useState } from 'react';
@@ -801,6 +807,54 @@ describe('tracks (spec 24, section 6)', () => {
     expect(
       screen.getByText(/^That would put two points less than 10 centimetres apart/),
     ).toBeTruthy();
+  });
+
+  // The stage's own drag has no edge (S3's find, 30 Dec).
+  it('keeps a drag on the picture within the panel’s edges, in the film and on the picture', async () => {
+    const { fake, studio } = await stage();
+    const user = userEvent.setup();
+    await press(user, 'Add a track');
+    await user.click(screen.getByRole('radio', { name: 'Straight line' }));
+    await press(user, 'Add track');
+    const raised = (up: number, only?: number) => {
+      const was = tracks(studio())[0]!;
+      const points = was.points.map((p, n) =>
+        only === undefined || n === only
+          ? { position: { ...p.position, y: p.position.y + up } }
+          : p,
+      );
+      return { ...was, points };
+    };
+    const drag = { target: { track: 'track1' }, stopped: null, final: true } as const;
+    /** The heights on the picture, as the stage was last told. */
+    const onPicture = () => {
+      const told = fake().calls.findLast((c) => c.method === 'setTrack' || c.method === 'load')!;
+      const track =
+        told.method === 'load'
+          ? (told.args[0] as Production['scenes'][number]['setup']).tracks![0]!
+          : (told.args[1] as TrackSetup);
+      return track.points.map((p) => p.position.y);
+    };
+    const inFilm = () => tracks(studio())[0]!.points.map((p) => p.position.y);
+
+    act(() => fake().dragTrack({ ...drag, did: 'movedTrack', track: raised(60) }));
+    expect(inFilm()).toEqual([50, 50]);
+    await waitFor(() => expect(onPicture()).toEqual([50, 50]));
+    expect(screen.getByText('track1 can’t go any further that way.')).toBeTruthy();
+    // At the edge already: no step, and the picture goes back.
+    const label = studio().undoLabel;
+    const film = studio().production;
+    act(() => fake().dragTrack({ ...drag, did: 'movedTrack', track: raised(5) }));
+    expect(studio().production).toBe(film);
+    expect(studio().undoLabel).toBe(label);
+    await waitFor(() => expect(onPicture()).toEqual([50, 50]));
+
+    const target = { track: 'track1', point: 1 };
+    act(() => fake().dragTrack({ ...drag, target, did: 'movedPoint', track: raised(3, 1) }));
+    expect(inFilm()).toEqual([50, 50]);
+    await waitFor(() => expect(onPicture()).toEqual([50, 50]));
+    expect(screen.getByText('Point 2 can’t go any further that way.')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'y (m)' }).value).toBe('50');
   });
 
   // Undo took back steps with nothing to see (S1's find, 30 Dec).

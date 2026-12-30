@@ -78,7 +78,7 @@ import { addObject, objectName, withObject } from '@storystage/production';
 import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
 import { AddTrackDialog } from './AddTrackDialog.tsx';
 import { stoppedWords } from './TrackPanel.tsx';
-import { addTrack, tracksOf, writeTrack, type LookingAt } from './tracks.ts';
+import { addTrack, keptDrag, otherMetres, tracksOf, writeTrack, type LookingAt } from './tracks.ts';
 import {
   CAMERA,
   type BackstageId,
@@ -885,23 +885,36 @@ export function ProductionStage({
                       movedTrack: 'production.track.moveAllStep',
                       addedPoint: 'production.track.addPointStep',
                     } as const;
+                    const all = tracksOf(studio.production, scene);
+                    const was = all.find((t) => t.id === name);
+                    const kept =
+                      did === 'addedPoint' || !was
+                        ? { track, stopped }
+                        : keptDrag(was, track, target.point, stopped, otherMetres(all, name));
                     // A plus with no room for a point gives the track back as it was.
                     const refused = did === 'addedPoint' && stopped !== null;
+                    if (kept.track !== track)
+                      poseStage?.stage.setTrack(name, { ...track, ...kept.track });
                     if (!refused)
                       writeTrack(
                         studio,
                         scene,
                         name,
                         words.t(step[did], { name }),
-                        track,
+                        kept.track,
                         track.rails,
                       );
                     choose(target);
-                    if (stopped)
+                    if (refused && stopped !== 'points')
+                      setTrackNote(words.t(`production.track.refused.${stopped}`));
+                    else if (kept.stopped)
                       setTrackNote(
-                        refused && stopped !== 'points'
-                          ? words.t(`production.track.refused.${stopped}`)
-                          : stoppedWords(stopped, name),
+                        stoppedWords(
+                          kept.stopped,
+                          target.point === undefined
+                            ? name
+                            : words.t('production.track.pointName', { n: target.point + 1 }),
+                        ),
                       );
                   }}
                   onCameraStepped={(transform, step) => {

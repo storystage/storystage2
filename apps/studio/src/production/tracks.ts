@@ -193,6 +193,25 @@ export function slide(track: TrackLine, by: Vec3): Change {
   };
 }
 
+/**
+ * A drag on the picture, kept within the edges: the stage has none of its own (S3). `was` is the
+ * track before it, and `now` as the stage left it.
+ */
+export function keptDrag(
+  was: TrackLine,
+  now: TrackLine,
+  point: number | undefined,
+  stopped: TrackStop | null,
+  others: number,
+): Change {
+  const n = point ?? 0;
+  const [from, to] = [was.points[n]?.position, now.points[n]?.position];
+  if (!from || !to || was.points.length !== now.points.length) return { track: now, stopped };
+  const by = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+  const kept = point === undefined ? slide(was, by) : placePoint(was, point, to, others);
+  return kept.stopped === null ? { track: now, stopped } : kept;
+}
+
 const ORIGIN: Vec3 = { x: 0, y: 0, z: 0 };
 
 /**
