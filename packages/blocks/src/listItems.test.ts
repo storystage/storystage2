@@ -161,7 +161,7 @@ describe('any other list in Blocks, one item at a time', () => {
       });
       expect(addItemAsk(program, LIST)).toEqual({
         place: { kind: 'value', node: LIST, slot: 'items', param: '2' },
-        label: 'item 3',
+        label: 'item 2',
       });
     }
   });

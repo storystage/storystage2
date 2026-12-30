@@ -31,7 +31,7 @@ export function addItemAsk(
 ): { readonly place: ValuePlace; readonly label: string } | null {
   const place = addItemPlace(program, list);
   if (!place) return null;
-  const nth = fill(WORDS['slot.itemAt']!, { n: String(Number(place.param) + 1) });
+  const nth = fill(WORDS['slot.itemAt']!, { n: place.param! });
   return { place, label: listenerListOf(program, list)?.words ?? nth };
 }
 

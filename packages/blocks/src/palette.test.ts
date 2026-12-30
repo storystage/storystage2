@@ -342,7 +342,7 @@ describe('maths and tests on the questions tab (the owner’s choice of 2 Dec 20
         return answers.shift() ?? null;
       },
     );
-    expect(asked).toEqual(['list', 'item 1', 'item 2']);
+    expect(asked).toEqual(['list', 'item 0', 'item 1']);
     expect(outcome.kind).toBe('edits');
     if (outcome.kind !== 'edits') return;
     expect(outcome.label).toContain('random item from a list of');
