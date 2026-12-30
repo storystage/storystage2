@@ -138,6 +138,11 @@ test('a button is its key: pressed, held and let go', async ({ page }) => {
   await expect(button('Space key')).toHaveCount(0);
   await button('Show buttons').click();
   await expect(button('Hide buttons')).toBeFocused();
+  // Left and right alone take one row, with no empty one above them for up (S4).
+  const arrows = (await room.locator('.ss-keys-arrows').boundingBox())!;
+  const right = (await button('Right arrow').boundingBox())!;
+  expect(Math.round(arrows.height)).toBe(Math.round(right.height));
+  expect(Math.round(right.y)).toBe(Math.round(arrows.y));
   await button('Space key').click({ force: true });
   expect(await heard(page)).toEqual([]);
 
@@ -498,6 +503,63 @@ test('a joystick, its buttons, a keyboard and a gamepad all reach the film (spec
     'steer 0 0',
     'buttonRelease 2',
   ]);
+});
+
+/** The demo film, whose first two scenes only wait for button 1, and each goes on by it. */
+function twoDoors() {
+  const p = demoProduction();
+  const types = p.program.types.map((t) => {
+    const at = p.scenes.findIndex((s) => t.methods.some((m) => m.id === s.method));
+    if (at !== 0 && at !== 1) return t;
+    const next: Statement = {
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'goToScene' },
+      args: { scene: words(p.scenes[at + 1]!.id) },
+      details: {},
+    };
+    const press: ListenerDecl = {
+      id: id(),
+      kind: 'listener',
+      event: 'buttonPress',
+      args: { button: choice('JoystickButton', 'button1') },
+      details: {},
+      params: [],
+      body: [next],
+    };
+    return {
+      ...t,
+      listeners: [press],
+      methods: t.methods.map((m) => (m.id === p.scenes[at]!.method ? { ...m, body: [] } : m)),
+    };
+  });
+  return saveProduction(withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive'));
+}
+
+test('a button held as the scene changes isn’t a new press in the next (spec 22, 5.2)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await openFilm(page, twoDoors(), 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  const label = room.locator('.sr-player-label');
+  await button('Play').click({ timeout: 60_000 });
+  await button('Show buttons').click();
+  await expect(room.getByText(/^This scene is waiting/)).toBeVisible({ timeout: 30_000 });
+  await button('Button 1').hover();
+  await page.mouse.down();
+  await expect(label).toHaveText(/^Scene 2/);
+  await page.waitForTimeout(1_000);
+  await expect(label).toHaveText(/^Scene 2/);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  await expect(label).toHaveText(/^Scene 2/);
+  // Pressed again, it goes on.
+  await button('Button 1').click();
+  await expect(label).toHaveText(/^Scene 3/);
 });
 
 test('the space bar on the on-screen Space is one press, let go once', async ({ page }) => {

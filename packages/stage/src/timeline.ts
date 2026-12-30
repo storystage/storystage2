@@ -36,6 +36,7 @@ import {
   type StageQueryResult,
   type StoryClass,
   type Target,
+  type TrackSetup,
   type Transform,
   type Vec3,
   type WeatherKind,
@@ -52,6 +53,9 @@ import type { Missing, ObjectChange, Speech } from './contract.ts';
 import { FlashLimit, type Look, type LookChange, type Looks } from './flashes.ts';
 import { filmColours, type ColourLookOn, type FilmColours, type Focus } from './film-looks.ts';
 import type { Box } from './hull.ts';
+import { RAILS, railTop } from './rails.ts';
+import { trackCurve, type TrackCurve } from './track.ts';
+import { trackRun, type Run } from './track-run.ts';
 import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
 import {
   grownTurned,
@@ -67,6 +71,9 @@ import {
   freshBody,
   isAction,
   naturalLength,
+  steps,
+  trackWalk,
+  type Walking,
   resolveAction,
   type Action,
   type BodyState,
@@ -257,6 +264,11 @@ export interface ObjectState {
   fade: number | null;
   /** What a character's body is doing (WP4c), once an action sets it. */
   body: BodyState | null;
+  /**
+   * The track it last went along, and how far, so it stays on its own line where a track crosses
+   * itself (`Runner.was`). Null while it's on its way to one, and before.
+   */
+  onTrack?: { readonly id: string; readonly along: number } | null;
   /** The effects it's giving out, or whose last particles are drifting on: which, and since when. */
   effects: { readonly seq: number; readonly since: Micros }[] | null;
   /** `SCENE`'s weather, once a program sets it: two kinds while one changes to another. */
@@ -316,6 +328,19 @@ type Resolved =
   | { kind: 'translate'; delta: Vec3; bend?: Bend; flies?: boolean }
   | { kind: 'rotate'; axis: Vec3; turns: number }
   | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend; flies?: boolean }
+  | {
+      kind: 'goAlong';
+      track: string;
+      run: Run;
+      /** Its pose in the scene as it starts, and which way round what carries it is. */
+      here: Pose;
+      carrier: Quat;
+      /** How fast it goes unless it's told, in metres a second. */
+      pace: number;
+      /** Its steps, if it walks. */
+      steps: Walking | null;
+      flies?: boolean;
+    }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
@@ -358,6 +383,7 @@ const PLACING_KINDS: readonly Resolved['kind'][] = [
   'translate',
   'rotate',
   'shift',
+  'goAlong',
   'vehicle',
   'shot',
   'action',
@@ -460,6 +486,8 @@ export class Timeline {
   private setup: SceneSetup | null = null;
   private start = new Map<ObjectId, ObjectState>();
   private markers = new Map<string, Pose>();
+  /** Each track's curve, once something goes along it. */
+  private readonly curves = new Map<string, TrackCurve>();
   private shapes = new Map<ObjectId, Shape>();
   private classes = new Map<ObjectId, StoryClass>();
   /** Those that can walk, in the set-up's order. */
@@ -754,6 +782,7 @@ export class Timeline {
       .slice(0, LAMPS_MOST)
       .map((o) => o.id);
     this.setup = setup;
+    this.curves.clear();
     this.markers = new Map(setup.markers.map((m) => [m.id, m.transform]));
     this.shapes = shapes;
     this.classes = new Map(setup.objects.map((o) => [o.id, o.class]));
@@ -872,6 +901,27 @@ export class Timeline {
       markers: setup.markers.map((m) => (m.id === id ? { ...m, transform } : m)),
     };
     this.markers = new Map(this.setup.markers.map((m) => [m.id, m.transform]));
+    this.restate();
+  }
+
+  /** The set-up's tracks, as the scene view has changed them (spec 24). */
+  tracks(): readonly TrackSetup[] {
+    return this.setup?.tracks ?? [];
+  }
+
+  /** Changes a track in the set-up. */
+  setTrack(id: string, { points, looped, rails }: Omit<TrackSetup, 'id'>): void {
+    const setup = this.loaded();
+    if (!setup.tracks?.some((k) => k.id === id))
+      throw new StageError('unknown_object', `There is no track called ${id} in this scene.`);
+    if (!points.every(({ position: p, heading = 0 }) => [p.x, p.y, p.z, heading].every(isFinite)))
+      throw bad('A track’s numbers must be finite.');
+    if (points.length < (looped ? 3 : 2)) throw bad('A track needs more points.');
+    if (rails && !(rails.gauge > 0 && Number.isFinite(rails.gauge)))
+      throw bad('Rails are more than 0 m apart.');
+    const track: TrackSetup = { id, points, looped, ...(rails ? { rails } : {}) };
+    this.setup = { ...setup, tracks: setup.tracks.map((k) => (k.id === id ? track : k)) };
+    this.curves.delete(id);
     this.restate();
   }
 
@@ -1515,6 +1565,11 @@ export class Timeline {
         } as StageCommand;
         this.validate(c);
         if (c.kind === 'effect') return { kind: 'naturalDuration', value: PUFF };
+        if (c.kind === 'goAlong') {
+          const { run, pace } = this.alongTrack(state, c);
+          const seconds = run.length / (c.speed ?? pace);
+          return { kind: 'naturalDuration', value: Math.round(seconds * 1_000_000) };
+        }
         if (!isAction(c)) return { kind: 'naturalDuration', value: 0 };
         const here = scenePose(state, c.object);
         const seconds = naturalLength(resolveAction(this.world, c, state, here));
@@ -1673,7 +1728,7 @@ export class Timeline {
       if (c.object !== id || c.duration === 0) continue;
       const r = this.resolve(i);
       const flies =
-        r.kind === 'translate' || r.kind === 'shift'
+        r.kind === 'translate' || r.kind === 'shift' || r.kind === 'goAlong'
           ? r.flies
           : r.kind === 'action' && r.action.kind === 'walk' && r.action.flies && r.action.total > 0;
       if (flies)
@@ -1718,9 +1773,9 @@ export class Timeline {
    * own pace, coming in and going over a fifth of a second (the owner's choice, 19 Nov).
    */
   private flying(s: ObjectState, r: Resolved, t: Micros, c: StageCommand): void {
-    if (r.kind !== 'translate' && r.kind !== 'shift') return;
+    if (r.kind !== 'translate' && r.kind !== 'shift' && r.kind !== 'goAlong') return;
     const end = c.start + c.duration;
-    if (t >= end || length(r.delta) < 1e-6) return;
+    if (t >= end || !travels(r) || (r.kind === 'goAlong' && r.steps)) return;
     const move = this.shapes.get(c.object)?.gaits?.move;
     if (!move) return;
     const elapsed = (t - c.start) / 1_000_000;
@@ -1876,6 +1931,8 @@ export class Timeline {
           return moveBy(
             sub(this.placement(before, c, this.facingThen(i, carrier.rotation)), here.position),
           );
+        case 'goAlong':
+          return this.alongTrack(before, c);
         case 'rotate':
           return { kind: 'rotate', axis: carried(rotate(axes(c.space), c.axis)), turns: c.turns };
         case 'turnToFace': {
@@ -1993,6 +2050,9 @@ export class Timeline {
           return { kind: c.kind, from: self[c.kind] ?? 0, to: c.amount };
         case 'sound':
           return { kind: 'sound' };
+        case 'steer':
+          // The stage can't steer yet: S3's half of the joystick (spec 22, section 5.2).
+          return { kind: 'sound' };
       }
       // Only the character actions are left (WP4c).
       return { kind: 'action', action: resolveAction(this.world, c, before, here) };
@@ -2006,6 +2066,61 @@ export class Timeline {
     // What `facingThen` works out leaves a "place" out, so it's kept only until that's done.
     (this.placing?.resolved ?? this.resolved).set(c.seq, r);
     return r;
+  }
+
+  /** Going along a track (spec 24, section 3), worked out from the scene as it starts. */
+  private alongTrack(
+    state: SceneState,
+    c: Extract<StageCommand, { kind: 'goAlong' }>,
+  ): Extract<Resolved, { kind: 'goAlong' }> {
+    const { id, looped, rails, ...track } = this.setup!.tracks!.find((k) => k.id === c.track)!;
+    let curve = this.curves.get(id);
+    if (!curve) this.curves.set(id, (curve = trackCurve({ ...track, looped })));
+    const self = state.get(c.object)!;
+    const here = scenePose(state, c.object);
+    const size = self.scale;
+    const shape = this.shapes.get(c.object);
+    const gauge = rails?.gauge ?? 0;
+    const walk = trackWalk(this.world, state, c.object, here, 1);
+    // A fish, or a bird on a line that goes higher than its legs are long, isn't on its feet: it
+    // follows the line and tips with it.
+    const cls = this.classes.get(c.object);
+    const legs =
+      this.lifted.get(c.object) ??
+      this.flights.get(c.object)?.legLength ??
+      (shape ? (shape.box.max.y - shape.box.min.y) * LEG_SHARE : 0);
+    const above = Math.max(...track.points.map((k) => k.position.y)) - this.world.ground();
+    const flies = cls === 'Flyer' && above > legs * size.y;
+    const floats = flies || cls === 'Swimmer';
+    // Its own clip of flying or swimming (`flying`), or its wings beating in code (`airborne`),
+    // is all it does. Any other moves as it does on a walk.
+    const beats = floats && (shape?.gaits?.move || (flies && this.lifted.has(c.object)));
+    const box = shape && !shape.light && !walk ? shape.box : null;
+    const run = trackRun(
+      curve,
+      looped,
+      {
+        here,
+        as: c.object === CAMERA ? 'camera' : walk && !floats ? 'walker' : 'thing',
+        // A thing follows at two points, in front of its middle and behind, so a long one stays on.
+        middle: box ? ((box.min.z + box.max.z) / 2) * size.z : 0,
+        reach: box ? (box.max.z - box.min.z) * size.z * FOLLOWS_AT : 0,
+        // On top of the rails, or of the sleepers for feet.
+        lift: box ? railTop(gauge) - box.min.y * size.y : floats ? 0 : RAILS.sleeperHigh * gauge,
+        ...(self.onTrack?.id === id ? { was: self.onTrack.along } : {}),
+      },
+      { backwards: c.backwards ?? false, laps: c.laps ?? 1, faceAlong: c.faceAlong ?? true },
+    );
+    return {
+      kind: 'goAlong',
+      track: id,
+      run,
+      here,
+      carrier: self.vehicle === null ? IDENTITY_Q : scenePose(state, self.vehicle).rotation,
+      pace: walk?.walkSpeed ?? TRACK_SPEED,
+      steps: walk && !beats ? trackWalk(this.world, state, c.object, here, run.length) : null,
+      ...(flies && this.lifted.has(c.object) ? { flies } : {}),
+    };
   }
 
   /** The box round some targets, in the scene's axes. A marker or a joint is a 30 cm cube. */
@@ -2301,6 +2416,13 @@ export class Timeline {
         finite(c.axis.x, c.axis.y, c.axis.z, c.turns);
         if (length(c.axis) === 0) throw bad('A turn needs an axis.');
         inSpace(c.space);
+        break;
+      case 'goAlong':
+        if (!this.setup?.tracks?.some((k) => k.id === c.track))
+          throw bad(`There’s no track called ${c.track}.`);
+        finite(c.laps ?? 1, c.speed ?? 1);
+        if (!((c.laps ?? 1) > 0)) throw bad('Laps are more than 0.');
+        if (!((c.speed ?? 1) > 0)) throw bad('A speed is more than 0.');
         break;
       case 'moveTo':
         path(c.pathStyle);
@@ -2660,6 +2782,11 @@ function boarding(
   return { kind: 'vehicle', vehicle, shift: position, turn: rotation };
 }
 
+/** How fast a thing goes along a track unless it's told, in metres a second (S1, 28 Dec). */
+const TRACK_SPEED = 2;
+/** How far in front of its middle a thing follows a track, and behind, as a part of its length. */
+const FOLLOWS_AT = 0.35;
+
 /** How long a flyer's `fly` takes to come in and go as a move starts and ends, in seconds. */
 const FLY_EASE = 0.2;
 
@@ -2668,7 +2795,9 @@ const FLY_EASE = 0.2;
 const travels = (r: Resolved): boolean =>
   r.kind === 'translate' || r.kind === 'shift'
     ? length(r.delta) > 1e-6
-    : r.kind === 'action' && r.action.kind === 'walk' && r.action.total > 1e-6;
+    : r.kind === 'goAlong'
+      ? r.run.length > 1e-6
+      : r.kind === 'action' && r.action.kind === 'walk' && r.action.total > 1e-6;
 
 const blendOf = (from: string | null, p: number): Blend | null =>
   p >= 1 ? null : { from, amount: p };
@@ -2700,6 +2829,18 @@ function apply(
       s.position = add(s.position, along(r.delta, r.bend, p));
       s.rotation = mul(axisTurns(r.axis, r.turns * p), s.rotation);
       return;
+    case 'goAlong': {
+      const d = r.run.length * p;
+      const pose = r.run.at(d);
+      const back = conjugate(r.carrier);
+      const turn = mul(pose.rotation, conjugate(r.here.rotation));
+      s.position = add(s.position, rotate(back, sub(pose.position, r.here.position)));
+      s.rotation = mul(mul(mul(back, turn), r.carrier), s.rotation);
+      const along = r.run.along(d);
+      s.onTrack = along === null ? null : { id: r.track, along };
+      if (r.steps && t < c.start + c.duration) steps(s, r.steps, p, t, c);
+      return;
+    }
     case 'resize':
       s.scale = v(
         s.scale.x * (1 + (r.factor.x - 1) * p),

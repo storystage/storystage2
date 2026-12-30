@@ -168,7 +168,7 @@ A whole number fits where a number is wanted, a colour or a model's original col
 
 ### 6.1 From Alice
 
-StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`. Its editors don't offer them, and a film that has one stops when it gets there.
+Four of these ask the viewer a question: `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser` and `getIntegerFromUser`. They work only in an interactive film.
 
 <!-- reference:alice-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |
@@ -255,7 +255,7 @@ StoryStage can't run four of these yet: `getBooleanFromUser`, `getStringFromUser
 
 ### 6.2 Added by StoryStage
 
-StoryStage can't run two of these yet: `getChoiceFromUser`, as with the four questions above, and `goAlong`.
+`getChoiceFromUser` asks the viewer a question too, so it works only in an interactive film.
 
 <!-- reference:new-blocks -->
 | Class | Block | Kind | Parameters | Returns | Details | Words |

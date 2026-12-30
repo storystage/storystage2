@@ -45,6 +45,34 @@ export interface Region {
 const sizeFor = (size: number) =>
   LEAST * STEP ** Math.max(0, Math.ceil(Math.log(size / LEAST) / Math.log(STEP) - 1e-9));
 
+/** The light's own axes, as Babylon.js's left-handed look-at has them: across, up and along it. */
+function axesOf(direction: Vec3) {
+  const along = unit(direction)!;
+  const across = unit(cross(v(0, 1, 0), along))!;
+  return { across, upward: cross(along, across), along };
+}
+
+/**
+ * Of points given as x, y, z after one another, those furthest each way along the light's axes. The
+ * region that `fitShadow` finds for these is the one for them all, so what stands still can be
+ * measured once.
+ */
+export function farthest(direction: Vec3, positions: ArrayLike<number>): readonly Vec3[] {
+  const { across, upward, along } = axesOf(direction);
+  const point = (i: number) => v(positions[i]!, positions[i + 1]!, positions[i + 2]!);
+  if (positions.length < 3) return [];
+  return [across, upward, along].flatMap((axis) => {
+    let [low, high] = [0, 0];
+    let [least, most] = [Infinity, -Infinity];
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      const at = positions[i]! * axis.x + positions[i + 1]! * axis.y + positions[i + 2]! * axis.z;
+      if (at < least) [least, low] = [at, i];
+      if (at > most) [most, high] = [at, i];
+    }
+    return [point(low), point(high)];
+  });
+}
+
 /** The region for a frame, or null when nothing that casts can shade what the camera sees. */
 export function fitShadow(
   direction: Vec3,
@@ -53,10 +81,7 @@ export function fitShadow(
   pixels: number,
 ): Region | null {
   if (casters.length === 0) return null;
-  // The light's own axes, as Babylon.js's left-handed look-at has them.
-  const along = unit(direction)!;
-  const across = unit(cross(v(0, 1, 0), along))!;
-  const upward = cross(along, across);
+  const { across, upward, along } = axesOf(direction);
   const span = (points: readonly Vec3[], axis: Vec3) => {
     const at = points.map((p) => dot(p, axis));
     return [at.reduce((a, b) => Math.min(a, b)), at.reduce((a, b) => Math.max(a, b))] as const;
