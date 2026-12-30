@@ -3,6 +3,7 @@ import type { CaptionText } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import {
   moveScene,
+  needsKeyboard,
   viewerActs,
   type FrameId,
   type Production,
@@ -364,8 +365,23 @@ function MakingVoices({ left }: { readonly left: number }) {
 
 /** The note for a scene that's waiting, by what it listens for (D's words, 25 and 28 Dec 2026). */
 function waitingFor(p: Production, scene: SceneId): string {
-  const { clicks, keys, moves, clickFirst } = viewerActs(p.program, p, scene);
+  const { clicks, keys, moves, joystick, clickFirst } = viewerActs(p.program, p, scene);
   const first = keys && clickFirst;
+  // Move things and the buttons for keys are among the controls under the picture, so a key is
+  // named only where it has no button.
+  if (moves && joystick) {
+    if (needsKeyboard(p, scene))
+      return words.t(
+        clicks ? 'roughCut.waiting.movesEverything' : 'roughCut.waiting.movesControlsAndKeys',
+      );
+    return words.t(
+      clicks ? 'roughCut.waiting.movesControlsClicks' : 'roughCut.waiting.movesControls',
+    );
+  }
+  if (joystick && clicks)
+    return words.t(keys ? 'roughCut.waiting.everything' : 'roughCut.waiting.controlsAndClicks');
+  if (joystick)
+    return words.t(keys ? 'roughCut.waiting.controlsAndKeys' : 'roughCut.waiting.controls');
   if (moves) {
     if (!keys) return words.t(clicks ? 'roughCut.waiting.movesClicks' : 'roughCut.waiting.moves');
     if (clicks)

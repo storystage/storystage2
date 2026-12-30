@@ -41,12 +41,23 @@ export function readPad(pad: Pick<Gamepad, 'axes' | 'buttons'>): PadState {
   return { push, button1: down(LOWEST), button2: down(RIGHTMOST) };
 }
 
+/** The gamepads there now, or `null` where a page may not ask, as in another site's frame. */
+export function gamepadsHere(): readonly Gamepad[] | null {
+  try {
+    return [...(navigator.getGamepads?.() ?? [])].filter((p) => p !== null);
+  } catch {
+    return null;
+  }
+}
+
 export interface PadWatch {
   /** One that can be used was found. */
   onReady(): void;
   /** The one that had been used in this film has gone. */
   onLost(): void;
   onState(state: PadState): void;
+  /** Whether the only ones there can't be used. Said when that changes. */
+  onUnknown(there: boolean): void;
 }
 
 const REST_STATE: PadState = { push: NO_PUSH, button1: false, button2: false };
@@ -56,7 +67,15 @@ const isUsed = (s: PadState) => s.button1 || s.button2 || s.push !== NO_PUSH;
 export function watchPads(watch: PadWatch): () => void {
   let frame = 0;
   let mine: number | null = null;
-  const pads = () => (navigator.getGamepads?.() ?? []).filter((p) => p !== null && isKnown(p));
+  let unknown = false;
+  const pads = () => (gamepadsHere() ?? []).filter(isKnown);
+  const tellUnknown = () => {
+    const there = (gamepadsHere() ?? []).filter((p) => p.connected);
+    const now = there.length > 0 && !there.some(isKnown);
+    if (now === unknown) return;
+    unknown = now;
+    watch.onUnknown(now);
+  };
   const look = () => {
     const all = pads();
     if (all.length === 0) {
@@ -64,27 +83,31 @@ export function watchPads(watch: PadWatch): () => void {
       return;
     }
     frame = requestAnimationFrame(look);
-    mine ??= all.find((p) => isUsed(readPad(p!)))?.index ?? null;
-    const pad = all.find((p) => p!.index === mine);
+    mine ??= all.find((p) => isUsed(readPad(p)))?.index ?? null;
+    const pad = all.find((p) => p.index === mine);
     if (pad) watch.onState(readPad(pad));
   };
   const start = () => {
     if (frame === 0 && pads().length > 0) look();
   };
   const found = (e: GamepadEvent) => {
+    tellUnknown();
     if (!isKnown(e.gamepad)) return;
     watch.onReady();
     start();
   };
   const gone = (e: GamepadEvent) => {
-    if (e.gamepad.index !== mine) return;
-    mine = null;
-    watch.onState(REST_STATE);
-    watch.onLost();
+    if (e.gamepad.index === mine) {
+      mine = null;
+      watch.onState(REST_STATE);
+      watch.onLost();
+    }
+    tellUnknown();
   };
   window.addEventListener('gamepadconnected', found);
   window.addEventListener('gamepaddisconnected', gone);
   start();
+  tellUnknown();
   return () => {
     window.removeEventListener('gamepadconnected', found);
     window.removeEventListener('gamepaddisconnected', gone);

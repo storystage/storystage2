@@ -8,12 +8,15 @@ export interface ToggleProps {
   /** What the toggle switches, for example "Lock for pupils". */
   children: ReactNode;
   isDisabled?: boolean;
+  /** The id of what explains it. */
+  'aria-describedby'?: string;
 }
 
 /** A toggle, 52 × 30 (Direction A): on is amber with a dark knob. A switch to screen readers. */
-export function Toggle({ isSelected, onChange, children, isDisabled }: ToggleProps) {
+export function Toggle({ isSelected, onChange, children, isDisabled, ...props }: ToggleProps) {
   return (
     <Switch
+      {...props}
       className="ss-toggle"
       isSelected={isSelected}
       onChange={onChange}

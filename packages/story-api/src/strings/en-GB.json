@@ -356,6 +356,8 @@
   "cascade.fromShelf": "From the shelf…",
   "cascade.newList": "A new, empty list",
   "cascade.newListOfTwo": "A new list",
+  "cascade.itemOf": "an item of {list}",
+  "cascade.fromZero": "A list counts from 0, so its first item is item 0.",
   "cascade.maths": "maths",
   "cascade.random": "random",
   "cascade.compare": "compare",

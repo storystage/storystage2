@@ -52,6 +52,8 @@
   "block.addDetail": "add detail ▾",
   "block.addDetailName": "add detail",
   "block.aiMark": "AI",
+  "block.add": "add ▾",
+  "block.addName": "add another to list",
   "block.addItem": "{join} ▾",
   "block.chooseItem": "choose ▾",
   "block.chooseNeedName": "choose {what}",
