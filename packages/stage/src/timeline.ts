@@ -21,6 +21,7 @@ import {
   WEATHERS,
   ease,
   type ColourLook,
+  type DrawnPlace,
   type JointName,
   type LightLook,
   type Micros,
@@ -155,6 +156,8 @@ export interface Shape {
   readonly jointPlaces: ReadonlyMap<JointName, Vec3>;
   /** Which way each joint faces at rest, in the model's axes; as the model faces, if not given. */
   readonly jointTurns?: ReadonlyMap<JointName, Quat>;
+  /** Which way each joint points at rest (`jointFronts`); as the model faces, if not given. */
+  readonly jointFronts?: ReadonlyMap<JointName, Quat>;
   /** What each joint hangs from; as its class's joints do, if not given. */
   readonly jointParents?: ReadonlyMap<JointName, JointName | null>;
   /** The model's own clips, by name, and how long each is in seconds. */
@@ -1553,9 +1556,15 @@ export class Timeline {
         const scaled = this.start.has(object) ? state.get(object)!.scale : v(1, 1, 1);
         return { kind: 'transform', value: { position, rotation, scale: scaled } };
       }
+      case 'drawn':
+        this.checkTarget(query.object);
+        return { kind: 'drawn', value: this.drawnPlace(state, query.object, query.at) };
       case 'distance': {
-        const from = target(query.from).position;
-        return { kind: 'distance', value: length(sub(from, target(query.to).position)) };
+        const [from, to] = [query.from, query.to].map((t) => {
+          this.checkTarget(t);
+          return this.targetNow(state, t, query.at).position;
+        });
+        return { kind: 'distance', value: length(sub(from!, to!)) };
       }
       case 'isColliding':
         // A light is only light: nothing bumps into it.
@@ -2007,8 +2016,21 @@ export class Timeline {
     };
   }
 
+  /** Where a target is as it's drawn, the way it points, and the axes a joint turns in. */
+  private drawnPlace(state: SceneState, target: Target, t: Micros): DrawnPlace {
+    const { position, rotation } = this.targetNow(state, target, t);
+    if (typeof target === 'string') return { position, rotation, axes: rotation };
+    const { object, joint } = target;
+    const { jointFronts, jointTurns } = this.shapes.get(object) ?? {};
+    return {
+      position,
+      rotation: mul(rotation, jointFronts?.get(joint) ?? IDENTITY_Q),
+      axes: mul(rotation, jointTurns?.get(joint) ?? IDENTITY_Q),
+    };
+  }
+
   /**
-   * Where a target rests: what the camera and the questions go by. A joint is where the model has
+   * Where a target rests: what the camera and most questions go by. A joint is where the model has
    * it, carried by its object.
    */
   private targetPose(state: SceneState, target: Target): Pose {

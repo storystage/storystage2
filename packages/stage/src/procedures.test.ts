@@ -14,6 +14,7 @@ import {
   micros,
   objectId,
   type ApiClass,
+  type DrawnPlace,
   type LampLook,
   type Look,
   type ObjectId,
@@ -25,11 +26,12 @@ import {
   type StoryCall,
   type Transform,
   type Value,
+  type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { Stage } from './contract.ts';
 import { filmColours } from './film-looks.ts';
-import { heading, rotate } from './math.ts';
+import { axisTurns, heading, mul, rotate } from './math.ts';
 import { FakeStage } from './testing/fake-stage.ts';
 import type { Timeline } from './timeline.ts';
 
@@ -510,11 +512,34 @@ describe('joints, as the runtime gives them (getJoint)', () => {
   const headTurn = (stage: Stage) =>
     (stage.answer({ kind: 'transform', object: headAt, at: stage.time() }).value as Transform)
       .rotation;
-  const loaded = async () => {
-    const stage = new FakeStage();
+  const loaded = async (options: ConstructorParameters<typeof FakeStage>[0] = {}) => {
+    const stage = new FakeStage(options);
     await stage.load(setup('Biped'));
     return stage;
   };
+  // As most animals' heads and everybody's hands are: these axes face down, and half way round.
+  const tilted = mul(axisTurns({ x: 1, y: 0, z: 0 }, 0.25), axisTurns({ x: 0, y: 0, z: 1 }, 0.4));
+  const TILTED = { jointTurns: new Map([[jointName('head'), tilted]]) };
+
+  it('point at a thing whichever way their own axes are tilted', async () => {
+    const stage = await loaded(TILTED);
+    const drawn = () =>
+      stage.answer({ kind: 'drawn', object: headAt, at: stage.time() }).value as DrawnPlace;
+    const ahead = () => rotate(drawn().rotation, { x: 0, y: 0, z: 1 });
+    close(ahead().z, 1);
+    // A nod first, so it doesn't start from rest. `other` is 2 m to its left, and lower than a head.
+    drive(stage, 'turn', head, { direction: choice('TurnDirection', 'left'), amount: 0.1 });
+    drive(stage, 'pointAt', head, { target: obj(other) });
+    const to = stage.transform(other).position;
+    const from = drawn().position;
+    const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const far = Math.hypot(way.x, way.y, way.z);
+    close((ahead().x * way.x + ahead().y * way.y + ahead().z * way.z) / far, 1);
+    close(
+      stage.answer({ kind: 'distance', from: headAt, to: other, at: stage.time() }).value as number,
+      far,
+    );
+  });
 
   it('turn in their own axes, and leave their object where it was', async () => {
     const stage = await loaded();
@@ -535,48 +560,75 @@ describe('joints, as the runtime gives them (getJoint)', () => {
     close(heading(stage.transform(other).rotation), -0.25);
   });
 
-  it('face a thing by turning left or right only, keeping a nod', async () => {
-    const stage = await loaded();
-    const quarter = { direction: choice('TurnDirection', 'forward'), amount: 0.1 };
-    drive(stage, 'turn', head, quarter);
-    const nod = rotate(headTurn(stage), { x: 0, y: 0, z: 1 }).y;
-    expect(nod).toBeLessThan(-0.5);
-    drive(stage, 'turnToFace', head, { target: obj(other) });
-    close(heading(headTurn(stage)), 0.25);
-    close(rotate(headTurn(stage), { x: 0, y: 0, z: 1 }).y, nod);
-    close(heading(where(stage).rotation), 0);
-  });
+  describe.each([
+    ['with axes that face as it does', {}],
+    ['with tilted axes', TILTED],
+  ])('%s', (_, options) => {
+    const points = (stage: Stage) =>
+      (stage.answer({ kind: 'drawn', object: headAt, at: stage.time() }).value as DrawnPlace)
+        .rotation;
+    /** Turns the head as the whole of a thing would turn, so a nod is a nod whatever its axes. */
+    const pose = (stage: FakeStage, axis: Vec3, turns: number) => {
+      const { axes } = stage.answer({ kind: 'drawn', object: headAt, at: stage.time() })
+        .value as DrawnPlace;
+      const own = rotate({ x: -axes.x, y: -axes.y, z: -axes.z, w: axes.w }, axis);
+      stage.schedule([
+        {
+          object: it_,
+          kind: 'joint',
+          joint: headAt.joint,
+          axis: own,
+          turns,
+          style: 'beginAndEndAbruptly',
+          duration: 0,
+          seq: seq++,
+          start: stage.time(),
+        } as StageCommand,
+      ]);
+      stage.seek(stage.time());
+    };
+    const NOD = { x: 1, y: 0, z: 0 };
+    const LEAN = { x: 0, y: 0, z: 1 };
 
-  it('turn upright, by the shortest way', async () => {
-    const stage = await loaded();
-    const up = () => rotate(headTurn(stage), { x: 0, y: 1, z: 0 }).y;
-    for (const [by, way] of [
-      ['turn', choice('TurnDirection', 'forward')],
-      ['roll', choice('RollDirection', 'left')],
-    ] as const) {
-      drive(stage, by, head, { direction: way, amount: 0.2 });
-      expect(up()).toBeLessThan(0.5);
+    it('face a thing by turning left or right only, keeping a nod', async () => {
+      const stage = await loaded(options);
+      pose(stage, NOD, 0.1);
+      const nod = rotate(points(stage), { x: 0, y: 0, z: 1 }).y;
+      expect(nod).toBeLessThan(-0.5);
+      drive(stage, 'turnToFace', head, { target: obj(other) });
+      close(heading(points(stage)), 0.25);
+      close(rotate(points(stage), { x: 0, y: 0, z: 1 }).y, nod);
+      close(heading(where(stage).rotation), 0);
+    });
+
+    it('turn upright, by the shortest way', async () => {
+      const stage = await loaded(options);
+      const up = () => rotate(points(stage), { x: 0, y: 1, z: 0 }).y;
+      for (const axis of [NOD, LEAN]) {
+        pose(stage, axis, 0.2);
+        expect(up()).toBeLessThan(0.5);
+        drive(stage, 'orientToUpright', head, {});
+        close(up(), 1);
+        close(heading(points(stage)), 0);
+      }
+      pose(stage, LEAN, 0.5);
       drive(stage, 'orientToUpright', head, {});
       close(up(), 1);
-      close(heading(headTurn(stage)), 0);
-    }
-    drive(stage, 'roll', head, { direction: choice('RollDirection', 'left'), amount: 0.5 });
-    drive(stage, 'orientToUpright', head, {});
-    close(up(), 1);
-  });
+    });
 
-  it('line up with a thing, whichever way each faces', async () => {
-    const stage = await loaded();
-    drive(stage, 'turn', other, { direction: choice('TurnDirection', 'left'), amount: 0.3 });
-    drive(stage, 'roll', other, { direction: choice('RollDirection', 'left'), amount: 0.1 });
-    drive(stage, 'turn', head, { direction: choice('TurnDirection', 'forward'), amount: 0.2 });
-    drive(stage, 'orientTo', head, { target: obj(other) });
-    const [mine, theirs] = [headTurn(stage), stage.transform(other).rotation];
-    close(
-      Math.abs(mine.x * theirs.x + mine.y * theirs.y + mine.z * theirs.z + mine.w * theirs.w),
-      1,
-    );
-    close(heading(where(stage).rotation), 0);
+    it('line up with a thing, whichever way each faces', async () => {
+      const stage = await loaded(options);
+      drive(stage, 'turn', other, { direction: choice('TurnDirection', 'left'), amount: 0.3 });
+      drive(stage, 'roll', other, { direction: choice('RollDirection', 'left'), amount: 0.1 });
+      pose(stage, NOD, 0.2);
+      drive(stage, 'orientTo', head, { target: obj(other) });
+      const [mine, theirs] = [points(stage), stage.transform(other).rotation];
+      close(
+        Math.abs(mine.x * theirs.x + mine.y * theirs.y + mine.z * theirs.z + mine.w * theirs.w),
+        1,
+      );
+      close(heading(where(stage).rotation), 0);
+    });
   });
 
   it("can't move, which is a fault at the block (decision 0051)", async () => {

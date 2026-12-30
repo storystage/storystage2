@@ -17,6 +17,7 @@ import {
   EFFECTS,
   WEATHERS,
   type BubbleLook,
+  type DrawnPlace,
   type LampLook,
   type Look,
   type SceneLook,
@@ -285,46 +286,61 @@ function rotate(q: Quat, p: Vec3): Vec3 {
   };
 }
 const back = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+const UP: Vec3 = { x: 0, y: 1, z: 0 };
+const FORWARD: Vec3 = { x: 0, y: 0, z: 1 };
+const scale = (a: Vec3, k: number): Vec3 => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: Vec3, b: Vec3): Vec3 => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+});
 
-// ---- A joint that faces, points or lines up (spec 02, section 2b, rule 12) -------------------
+/** Where a thing is, and which way it points, as the block starts. */
+function* drawn(object: Target, context: StoryContext): Generator<StoryWait, DrawnPlace, unknown> {
+  return (yield* ask({ kind: 'drawn', object, at: context.now })).value as DrawnPlace;
+}
+
+// ---- A joint that faces or lines up (spec 02, section 2b, rule 13) ----------------------------
 // The stage only turns a joint (decision 0051), so each of these works out one turn for it.
 
-const UP: Vec3 = { x: 0, y: 1, z: 0 };
-/** A turn about an axis in the joint's own axes, as it is now. */
-interface JointTurn {
+/** A turn about an axis in the scene. */
+interface SceneTurn {
   readonly axis: Vec3;
   readonly turns: number;
 }
 
-/** Where a thing is and how it's turned as the block starts. */
-function* placeOf(object: Target, context: StoryContext): Generator<StoryWait, Transform, unknown> {
-  return (yield* ask({ kind: 'transform', object, at: context.now })).value as Transform;
-}
-
-function* turnJoint(call: StoryCall, joint: JointValue, context: StoryContext, by: JointTurn) {
+/** Turns a joint about an axis in the scene, whatever axes of its own it was made with. */
+function* turnJoint(
+  call: StoryCall,
+  joint: JointValue,
+  context: StoryContext,
+  me: DrawnPlace,
+  { axis, turns }: SceneTurn,
+) {
   return yield* perform(context, {
     object: joint.object as ObjectId,
     kind: 'joint',
     joint: joint.joint as JointName,
-    ...by,
+    axis: rotate(back(me.axes), axis),
+    turns,
     ...timing(call),
   });
 }
 
-/** The shortest turn, in the first's own axes, that makes one way of facing into the other. */
-function turnBetween(from: Quat, to: Quat): JointTurn {
-  const a = back(from);
+/** The shortest turn that takes one way of facing to another. */
+function turnBetween(from: Quat, to: Quat): SceneTurn {
+  const b = back(from);
   const q = {
-    x: a.w * to.x + a.x * to.w + a.y * to.z - a.z * to.y,
-    y: a.w * to.y - a.x * to.z + a.y * to.w + a.z * to.x,
-    z: a.w * to.z + a.x * to.y - a.y * to.x + a.z * to.w,
-    w: a.w * to.w - a.x * to.x - a.y * to.y - a.z * to.z,
+    x: to.w * b.x + to.x * b.w + to.y * b.z - to.z * b.y,
+    y: to.w * b.y - to.x * b.z + to.y * b.w + to.z * b.x,
+    z: to.w * b.z + to.x * b.y - to.y * b.x + to.z * b.w,
+    w: to.w * b.w - to.x * b.x - to.y * b.y - to.z * b.z,
   };
   const n = Math.hypot(q.x, q.y, q.z);
   if (n < 1e-9) return { axis: UP, turns: 0 };
   const sign = q.w < 0 ? -1 : 1;
-  const axis = { x: (sign * q.x) / n, y: (sign * q.y) / n, z: (sign * q.z) / n };
-  return { axis, turns: Math.atan2(n, sign * q.w) / Math.PI };
+  return { axis: scale(q, sign / n), turns: Math.atan2(n, sign * q.w) / Math.PI };
 }
 
 /** Which way something goes, seen from above, in turns from +Z; null for straight up or down. */
@@ -502,13 +518,12 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...timing(call),
       });
     // Only left or right, so a head that's nodding still nods: `pointAt` looks up or down as well.
-    const me = yield* placeOf(thing(call.target, 'The object'), context);
-    const them = yield* placeOf(target, context);
-    const faces = level(rotate(me.rotation, { x: 0, y: 0, z: 1 }));
+    const me = yield* drawn(thing(call.target, 'The object'), context);
+    const them = yield* drawn(target, context);
+    const faces = level(rotate(me.rotation, FORWARD));
     const way = level(sub(them.position, me.position));
     const turns = faces === null || way === null ? 0 : wrapTurns(way - faces);
-    const axis = rotate(back(me.rotation), UP);
-    return yield* turnJoint(call, call.target, context, { axis, turns });
+    return yield* turnJoint(call, call.target, context, me, { axis: UP, turns });
   },
   orientToUpright: function* (call, context) {
     const by = up(call);
@@ -520,15 +535,15 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...by,
         ...timing(call),
       });
-    const me = yield* placeOf(thing(call.target, 'The object'), context);
-    const upright = by.up ? rotate((yield* placeOf(by.up, context)).rotation, UP) : UP;
-    // The shortest turn that takes its own up to there: about up × there, or a half turn if it's
-    // upside down.
-    const way = rotate(back(me.rotation), upright);
-    const n = Math.hypot(way.x, way.z);
-    const axis = n > 1e-9 ? { x: way.z / n, y: 0, z: -way.x / n } : { x: 1, y: 0, z: 0 };
-    const turns = Math.atan2(n, way.y) / (2 * Math.PI);
-    return yield* turnJoint(call, call.target, context, { axis, turns });
+    const me = yield* drawn(thing(call.target, 'The object'), context);
+    const upright = by.up ? rotate((yield* drawn(by.up, context)).rotation, UP) : UP;
+    // The shortest turn that takes its own top to there, or half a turn if it's upside down.
+    const top = rotate(me.rotation, UP);
+    const about = cross(top, upright);
+    const n = Math.hypot(about.x, about.y, about.z);
+    const axis = n > 1e-9 ? scale(about, 1 / n) : rotate(me.rotation, FORWARD);
+    const turns = Math.atan2(n, dot(top, upright)) / (2 * Math.PI);
+    return yield* turnJoint(call, call.target, context, me, { axis, turns });
   },
   pointAt: function* (call, context) {
     if (!isJoint(call.target))
@@ -539,24 +554,24 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...up(call),
         ...timing(call),
       });
-    // A joint points by turning, from the way it faces now (+Z in its own axes) to the target.
+    // A joint points by turning, from the way it points now (`DrawnPlace`) to the target.
     const joint = call.target;
     const at = { object: joint.object as ObjectId, joint: joint.joint as JointName };
-    const me = (yield* ask({ kind: 'transform', object: at, at: context.now })).value as Transform;
-    const there = thing(call.args.target, 'target');
-    const them = (yield* ask({ kind: 'transform', object: there, at: context.now }))
-      .value as Transform;
-    const d = rotate(back(me.rotation), sub(them.position, me.position));
-    const n = Math.hypot(d.x, d.y, d.z);
-    // The turn from +Z to `d`: about +Z × d, by the angle between them.
-    const axis = { x: -d.y, y: d.x, z: 0 };
-    const a = Math.hypot(axis.x, axis.y);
-    const turns = n > 0 && a > 1e-9 ? Math.atan2(a, d.z) / (2 * Math.PI) : 0;
+    const me = yield* drawn(at, context);
+    const them = yield* drawn(thing(call.args.target, 'target'), context);
+    const way = sub(them.position, me.position);
+    const ahead = rotate(me.rotation, FORWARD);
+    const n = Math.hypot(way.x, way.y, way.z);
+    // About `ahead` × `way`, by the angle between them. Straight behind, it's half a turn about its top.
+    const about = cross(ahead, way);
+    const a = Math.hypot(about.x, about.y, about.z);
+    const axis = a > 1e-9 * n ? scale(about, 1 / a) : rotate(me.rotation, UP);
+    const turns = n > 1e-9 ? Math.atan2(a, dot(ahead, way)) / (2 * Math.PI) : 0;
     return yield* perform(context, {
       object: at.object,
       kind: 'joint',
       joint: at.joint,
-      axis: a > 1e-9 ? { x: axis.x / a, y: axis.y / a, z: 0 } : { x: 0, y: 1, z: 0 },
+      axis: rotate(back(me.axes), axis),
       turns,
       ...timing(call),
     });
@@ -570,10 +585,10 @@ export const STORY_LIBRARY: StoryLibrary = {
         to: { lineUpWith: target },
         ...timing(call),
       });
-    const me = yield* placeOf(thing(call.target, 'The object'), context);
-    const them = yield* placeOf(target, context);
+    const me = yield* drawn(thing(call.target, 'The object'), context);
+    const them = yield* drawn(target, context);
     const by = turnBetween(me.rotation, them.rotation);
-    return yield* turnJoint(call, call.target, context, by);
+    return yield* turnJoint(call, call.target, context, me, by);
   },
   moveToward: procedure((call) => ({
     object: self(call),
@@ -977,8 +992,8 @@ export const STORY_LIBRARY: StoryLibrary = {
     return objectValue(vehicle ?? SCENE);
   },
   *isFacing(call, context) {
-    const me = yield* placeOf(thing(call.target, 'The object'), context);
-    const them = yield* placeOf(thing(call.args.other, 'other'), context);
+    const me = yield* drawn(thing(call.target, 'The object'), context);
+    const them = yield* drawn(thing(call.args.other, 'other'), context);
     // In my own axes, is it in front of me? Alice's test, with forward +Z (spec 02, Directions).
     return rotate(back(me.rotation), sub(them.position, me.position)).z > 0;
   },

@@ -21,6 +21,7 @@ import type {
   JointName,
   Micros,
   ObjectId,
+  Quat,
   ShotType,
   Transform,
   Vec3,
@@ -420,6 +421,9 @@ export type StageAction = StageCommand extends infer C
 /** Questions a running program can ask (the Story API's functions). Answered on the main thread. */
 export type StageQuery =
   | { readonly kind: 'transform'; readonly object: Target; readonly at: Micros }
+  /** Where a thing is and which way it points, as it's drawn: a joint with all that moves it. */
+  | { readonly kind: 'drawn'; readonly object: Target; readonly at: Micros }
+  /** Between two things as they're drawn, in metres. */
   | {
       readonly kind: 'distance';
       readonly from: Target;
@@ -484,8 +488,22 @@ export interface LampLook {
   readonly reach: number;
 }
 
+/** Where a thing is as it's drawn, in the scene's axes. */
+export interface DrawnPlace {
+  readonly position: Vec3;
+  /**
+   * Its turn: +Z is the way it points, and +Y its top. A joint of an arm, a leg, a wing or a tail
+   * points along it, and any other joint, such as a head, the way its model faces at rest. Alice's
+   * models have joints made to point, and theirs point as they were made.
+   */
+  readonly rotation: Quat;
+  /** The turn of the axes that a `joint` command turns it in: `rotation`, for anything else. */
+  readonly axes: Quat;
+}
+
 export type StageQueryResult =
   | { readonly kind: 'transform'; readonly value: Transform }
+  | { readonly kind: 'drawn'; readonly value: DrawnPlace }
   | { readonly kind: 'distance' | 'lens'; readonly value: number }
   | { readonly kind: 'naturalDuration'; readonly value: Micros }
   | { readonly kind: 'jointChain'; readonly value: readonly JointName[] }
