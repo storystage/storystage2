@@ -15,18 +15,21 @@ put() { mkdir -p "$all/$1"; cp "$2" "$all/$1/v-one.storystage"; echo "{\"layout\
 put production-pinkspinner .github/mac-trial/moving.storystage "The pink spinner"
 put production-splashdown1 apps/studio/public/starters/splashdown.storystage "The plain one"
 ready() { # opens a film, and says whether the Screening room gets it ready
-  "$bin" >> seen/own-app.log 2>&1 & sleep 18
+  "$bin" >> seen/own-app.log 2>&1 & sleep 18; front
   press "$1" "$2-film" || return; sleep 7
   press "PRODUCTION|^\W*STAGE$" "$2-stage"; sleep 15; words "$2-stage"
   press "SCREENING" "$2-screening"; for _ in 1 2 3 4 5 6; do sleep 8; words "$2-screening"; says "went wrong" && { echo "RESULT $2: WENT WRONG"; return; }; says "getting the film ready" || break; done
   echo "RESULT $2: got ready"
 }
+front() { perl -e 'alarm 20; exec @ARGV' osascript -e 'tell application "System Events" to set frontmost of process "storystage-desktop" to true' 2>&1; sleep 2; }
+sheets() { perl -e 'alarm 20; exec @ARGV' osascript -e 'tell application "System Events" to tell process "storystage-desktop" to get {name of windows, count of sheets of window 1}' 2>&1; }
 shut() { pkill -x storystage-desktop; sleep 3; }
-ready "plain one" plain; shut
 ready "pink spinner" own
+press "^\W*Play$" play; sleep 2; look playing-1; sleep 1; look playing-2; sleep 1; look playing-3; sleep 9
 if press "Export film" export; then
-  sleep 5; words dialog; press "Export film" make last; sleep 6; words saving
-  osascript -e 'tell application "System Events" to key code 36' 2>&1; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 12; words "making-$i"; says "is made|film is ready|saved|Show in Finder" && break; done
+  sleep 5; press "Export film" make last
+  for i in $(seq 1 30); do sleep 5; s=$(sheets); [ "$s" != "$was" ] && echo "windows after $((i * 5)) s: $s"; was="$s"; words "making-$i"; says "Save As|Where:|Tags" && break; [ "${s##*, }" != 0 ] && break; says "seconds left|Drawing every|Adding captions|Saving the" || [ $i -lt 4 ] || break; done
+  perl -e 'alarm 20; exec @ARGV' osascript -e 'tell application "System Events" to key code 36' 2>&1; sleep 8; words saved
 fi
 find ~/Documents ~/Desktop ~/Downloads ~/Movies \( -name '*.mp4' -o -name '*.vtt' \) 2>/dev/null | while read -r f; do ls -l "$f"; cp "$f" seen/; done
 pgrep -lx storystage-desktop || echo "not running"
