@@ -26,8 +26,8 @@ export {
 
 /** In plain words, for the model import's licence step. */
 export const LICENCE_PROBLEMS: Readonly<Record<LicenceProblem, string>> = {
-  needsSource: "Paste the address of the model's own page, where you found it.",
-  badSource: "That doesn't look like a web page's address. It should start with https://.",
+  needsSource: 'Paste the address of the model’s own page, where you found it.',
+  badSource: 'That doesn’t look like a web page’s address. It should start with https://.',
   needsMaker:
     'This licence asks you to name who made the model. Their name is usually on its page.',
   needsName: 'Give the model a name first.',
@@ -48,7 +48,7 @@ export function licenceRecord(
 }
 
 /** Why a gallery model of Alice's is a stand-in, while `ALICE_GALLERY_CLEARED` is false. */
-export const ALICE_NOT_CLEARED = "StoryStage isn't allowed to use Alice's models at the moment.";
+export const ALICE_NOT_CLEARED = 'StoryStage isn’t allowed to use Alice’s models at the moment.';
 
 /**
  * An imported model's record with the licence somebody has now given it, for one that came in as

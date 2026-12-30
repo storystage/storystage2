@@ -115,13 +115,13 @@ describe('openProduction refuses', () => {
     const opened = openProduction(text('not a zip at all, just words'));
     expect(opened).toMatchObject({
       status: 'broken',
-      message: "This isn't a file StoryStage can open.",
+      message: 'This isn’t a file StoryStage can open.',
     });
   });
 
   it("a zip that isn't a film", () => {
     const opened = openProduction(writeArchive([{ name: 'notes.txt', bytes: text('hello') }]));
-    expect(opened).toMatchObject({ status: 'broken', message: "This isn't a StoryStage film." });
+    expect(opened).toMatchObject({ status: 'broken', message: 'This isn’t a StoryStage film.' });
   });
 
   it("a field this version doesn't know, so nothing can ride through a save (spec 03, 1.1)", () => {
@@ -171,7 +171,7 @@ describe('openProduction refuses', () => {
     entries.set('script.fountain', text(`.ICE [[scene:s1]]\n\n${'x'.repeat(600)} [[line:l1]]\n`));
     expect(openProduction(pack(entries))).toMatchObject({
       status: 'broken',
-      message: "This film can't be opened: a line in its script is too long.",
+      message: 'This film can’t be opened: a line in its script is too long.',
     });
   });
 
@@ -232,7 +232,7 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
       expect(openProduction(file)).toMatchObject({
         status: 'broken',
         message:
-          "This film was made with a newer StoryStage, and this one can't open it. Update StoryStage to open it.",
+          'This film was made with a newer StoryStage, and this one can’t open it. Update StoryStage to open it.',
       });
     // The same faults in a file of this version are damage.
     expect(
@@ -351,23 +351,37 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     expect(openProduction(saved, { formatVersion: '1.15.0' }).status).toBe('readOnly');
   });
 
+  // One version for everything the next release adds, so it changes nothing by itself.
+  it('brings a 1.20.0 film up to date unchanged, and a build at 1.20.0 only looks at a newer one', () => {
+    const older = changed('manifest.json', (m) => ({ ...m, formatVersion: '1.20.0' }));
+    const opened = openProduction(older);
+    expect(opened.status).toBe('migrated');
+    if (opened.status === 'broken') return;
+    expect(opened.original).toBe(older);
+    expect(opened.dropped).toEqual([]);
+    expect(opened.production).toEqual(p);
+    const newer = openProduction(saveProduction(p), { formatVersion: '1.20.0' });
+    expect(newer.status).toBe('readOnly');
+    expect(newer.message).toMatch(/newer StoryStage. You can watch it/);
+  });
+
   it('migrates step by step, and refuses a version with no step', () => {
     const migrations = {
-      '1.20.0': { to: '1.21.0', manifest: (m: object) => m },
-      '1.21.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
+      [FORMAT_VERSION]: { to: '1.99.0', manifest: (m: object) => m },
+      '1.99.0': { to: '2.0.0', manifest: (m: object) => ({ ...m, title: 'Moved on' }) },
     };
     const opened = openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations });
     expect(opened.status).toBe('migrated');
     if (opened.status === 'broken') return;
     expect(opened.production.manifest).toMatchObject({ formatVersion: '2.0.0', title: 'Moved on' });
-    const stuck = { '1.20.0': { to: '1.20.0', manifest: (m: object) => m } };
+    const stuck = { [FORMAT_VERSION]: { to: FORMAT_VERSION, manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: stuck }),
     ).toMatchObject({ status: 'broken' });
-    const gap = { '1.20.0': { to: '1.21.0', manifest: (m: object) => m } };
+    const gap = { [FORMAT_VERSION]: { to: '1.99.0', manifest: (m: object) => m } };
     expect(
       openProduction(saveProduction(p), { formatVersion: '2.0.0', migrations: gap }),
-    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.21.0 to 2.0.0.'] });
+    ).toMatchObject({ status: 'broken', problems: ['Nothing migrates format 1.99.0 to 2.0.0.'] });
   });
 
   it('keeps a scene’s shadows off (format 1.12.0), and an older film’s on', () => {

@@ -1,5 +1,5 @@
 import { applyEdits, nodeId, type Expression, type NodeId } from '@storystage/ast';
-import { palette, paletteKey } from '@storystage/story-api/editing';
+import { addFilmVariable, palette, paletteKey } from '@storystage/story-api/editing';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -285,6 +285,26 @@ describe('the variable and set tiles (spec 14, 2.3)', () => {
     const set = body(host).at(-1)!;
     expect(set).toMatchObject({ kind: 'assign', value: { kind: 'wholeNumber', value: 3 } });
     expect(host.changes).toHaveLength(2);
+  });
+
+  it('sets and reads one of the film’s variables, and won’t make another of its name', async () => {
+    const { host, user } = setup(IDS.note);
+    const whole = { kind: 'story', name: 'WholeNumber' } as const;
+    const { edits, id } = addFilmVariable(host.program(), 'coins', whole)!;
+    act(() => void host.apply(edits, 'Add', 'blocks'));
+    await user.click(screen.getByRole('button', { name: 'set' }));
+    await menu('Which variable to set');
+    await user.click(await choice('coins'));
+    await screen.findByRole('menu');
+    await user.click(await choice('coins'));
+    const film = { kind: 'filmRef', field: id };
+    expect(body(host).at(-1)).toMatchObject({ kind: 'assign', target: film, value: film });
+    expect(item('set coins to coins')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'variable' }));
+    const dialog = await screen.findByRole('dialog', { name: 'A new variable' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Its name' }), 'Coins');
+    await user.click(within(dialog).getByRole('button', { name: 'Use it' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toMatch(/^Coins is already/);
   });
 
   it('says so when there’s no variable to set, and changes nothing', async () => {

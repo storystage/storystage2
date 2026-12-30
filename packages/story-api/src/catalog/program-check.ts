@@ -10,14 +10,16 @@
  *
  * Reached by `@storystage/story-api/program-check`, so that only what needs it depends on `ast`.
  */
-import { walk } from '@storystage/ast';
+import { isFilmVariableType, walk } from '@storystage/ast';
+import { choicesProblem } from '../choices.ts';
 import { indexOf, perProgram } from '../editing/cache.ts';
-import { BOOLEAN, NUMBER, programTypes, storyType as story, WHOLE } from './program-types.ts';
+import { BOOLEAN, NUMBER, programTypes, storyType as story, TEXT, WHOLE } from './program-types.ts';
 import type {
   Args,
   AstNode,
   Call,
   Expression,
+  FieldDecl,
   FunctionCall,
   ListenerDecl,
   NodeId,
@@ -34,7 +36,11 @@ import {
   isStoryType,
 } from './catalog.ts';
 import type { CallProblem } from './catalog.ts';
+import { buttonWordsFit } from '../button-words.ts';
+import { clashOf } from './details.ts';
+import { isViewerQuestion } from './interactive.ts';
 import { canAct, takesMarker } from './markers.ts';
+import { shownProblem } from './shown.ts';
 import { STORY_CLASSES } from '../vocabulary.ts';
 import words from '../strings/en-GB.json' with { type: 'json' };
 
@@ -147,7 +153,7 @@ function findProblems(
     add(
       at,
       isMarker(type) ? 'noMarkerHere' : 'wrongHere',
-      `This doesn't fit a ${JSON.stringify(wanted)}.`,
+      `This doesn’t fit a ${JSON.stringify(wanted)}.`,
     );
   };
 
@@ -180,7 +186,7 @@ function findProblems(
       return;
     }
     if (!canAct(cls)) {
-      add(node.id, 'markerActs', `A marker can't ${name}.`, name, '');
+      add(node.id, 'markerActs', `A marker can’t ${name}.`, name, '');
       return;
     }
     if (entry.kind === 'function' && node.kind === 'call')
@@ -192,8 +198,18 @@ function findProblems(
       checkValues(entry.params, entry.details, named(node.args, self), named(node.details, self)),
       name,
     );
+    const given = Object.keys(node.details);
+    if (given.some((d) => clashOf(d, given)))
+      add(node.id, 'speedAndTime', `${name} has two details that don’t go together.`, name, '');
     for (const values of [node.args, node.details])
       markersIn(node.id, name, values, self, (param) => takesMarker(name, param));
+    const choices = node.args['choices'];
+    if (name === 'getChoiceFromUser' && choices?.kind === 'arrayOf') {
+      const problem = choicesProblem(
+        choices.items.map((c) => (c.kind === 'text' ? c.value : null)),
+      );
+      if (problem) add(node.id, problem, `The choices: ${problem}.`, 'choices', '');
+    }
     const joint = node.args['joint'];
     if (
       name === 'getJoint' &&
@@ -221,7 +237,7 @@ function findProblems(
       add(
         node.id,
         'notOnThis',
-        `${found.method.name} isn't on this object.`,
+        `${found.method.name} isn’t on this object.`,
         found.method.name,
         '',
       );
@@ -252,12 +268,37 @@ function findProblems(
     );
     for (const values of [node.args, node.details])
       markersIn(node.id, node.event, values, self, () => false);
+    // An event's own values are read once, as the scene is set up. A question there would be asked
+    // before the film's first moment, and in a linear film a timer's "every 0 seconds" stops it.
+    for (const value of [...Object.values(node.args), ...Object.values(node.details)])
+      walk(value, (inside) => {
+        if (
+          inside.kind === 'functionCall' &&
+          inside.callee.kind === 'story' &&
+          isViewerQuestion(inside.callee.name)
+        )
+          add(inside.id, 'questionInEvent', `${node.event} can’t ask ${inside.callee.name}.`);
+      });
     // Each key event takes only its own keys: an arrow listener can't be for A (spec 02, 6a).
     const keys = Object.hasOwn(node.details, 'keys') ? node.details['keys'] : undefined;
     if (event.keys && keys?.kind === 'arrayOf')
       for (const item of keys.items)
         if (item.kind === 'enum' && !event.keys.includes(item.value))
-          add(item.id, 'notThisEventsKey', `${node.event} isn't for ${item.value}.`, 'keys');
+          add(item.id, 'notThisEventsKey', `${node.event} isn’t for ${item.value}.`, 'keys');
+    // Which button, and the words on it, are fixed before the scene runs, as its strip is drawn
+    // first (spec 22, section 5.2). A value of the wrong kind has been said already.
+    const isA = (value: Expression, type: string) => named({ value }, self)['value'] === type;
+    const button = node.event === 'buttonPress' ? node.args['button'] : undefined;
+    if (button && button.kind !== 'enum' && isA(button, 'JoystickButton'))
+      add(button.id, 'wrongHere', 'Which button is chosen in the event.', 'button', '');
+    const says = Object.hasOwn(node.details, 'buttonWords')
+      ? node.details['buttonWords']
+      : undefined;
+    if (says?.kind === 'text') {
+      if (!buttonWordsFit(says.value))
+        add(says.id, 'longButton', 'The words on a button are too long.', 'buttonWords', '');
+    } else if (says && isA(says, 'Text'))
+      add(says.id, 'writtenWords', 'The words on a button are written ones.', 'buttonWords', '');
     // No keys or objects chosen: the listener never runs (the owner, 24 Nov 2026).
     for (const [name, value] of Object.entries(node.details)) {
       const code = NOTHING_CHOSEN[name];
@@ -273,11 +314,20 @@ function findProblems(
     }
   };
 
+  /** A score the viewer sees (spec 22, section 2.1): a scene's or the film's, and one value. */
+  const shown = (node: FieldDecl, seen: string, self: TypeRef) => {
+    const wrong =
+      !isFilmVariableType(node.type) || classOf(self) !== 'Scene' ? 'cant' : shownProblem(seen);
+    const problem = wrong && (wrong === 'cant' ? 'cantShow' : (`${wrong}Shown` as const));
+    if (problem) add(node.id, problem, `${node.name}: ${problem}.`, node.name, node.name);
+  };
+
   function visit(node: AstNode, self: TypeRef): void {
     switch (node.kind) {
       case 'field':
         typeRef(node.type, node.id);
         if (node.initial) fit(node.initial, node.type, self, node.id);
+        if (node.shown !== undefined) shown(node, node.shown, self);
         break;
       case 'method':
         if (node.returns) typeRef(node.returns, node.id);
@@ -336,8 +386,9 @@ function findProblems(
         break;
       case 'compare':
         if (node.op !== 'equal' && node.op !== 'notEqual') {
-          fit(node.left, NUMBER, self, node.id);
-          fit(node.right, NUMBER, self, node.id);
+          const sides = node.op === 'sameWord' ? TEXT : NUMBER;
+          fit(node.left, sides, self, node.id);
+          fit(node.right, sides, self, node.id);
         }
         break;
       case 'arrayOf':
@@ -352,6 +403,19 @@ function findProblems(
       case 'arrayLength':
         if (typeOf(node.array, self)?.kind !== 'array' && typeOf(node.array, self) !== null)
           add(node.id, 'wrongHere', 'Only a list has a length.');
+        break;
+      case 'randomNumber': {
+        const ends = node.gives === 'WholeNumber' ? WHOLE : NUMBER;
+        fit(node.from, ends, self, node.id);
+        fit(node.to, ends, self, node.id);
+        break;
+      }
+      case 'randomItem':
+        if (typeOf(node.list, self)?.kind !== 'array' && typeOf(node.list, self) !== null)
+          add(node.id, 'wrongHere', 'Only a list has items.');
+        // One that's emptied as the film plays stops it there. This one always would.
+        if (node.list.kind === 'arrayOf' && node.list.items.length === 0)
+          add(node.id, 'nothingToChoose', 'A random item needs something to choose from.');
         break;
       default:
     }
@@ -378,10 +442,13 @@ function findProblems(
     return problems;
   }
 
+  // A film variable's start is one written value, so nothing in it asks what `this` is.
+  for (const variable of program.variables ?? [])
+    walk(variable, (node) => visit(node, { kind: 'story', name: 'Scene' }));
   for (const type of program.types) {
     const self: TypeRef = { kind: 'user', type: type.id };
     if (type.extends.kind === 'story' && !EXTENDABLE.has(type.extends.name))
-      add(type.id, 'cantExtend', `${type.name} can't extend ${type.extends.name}.`, type.name, '');
+      add(type.id, 'cantExtend', `${type.name} can’t extend ${type.extends.name}.`, type.name, '');
     walk(type, (node) => visit(node, self));
     for (const method of type.methods) {
       if (method.returns === null) continue;

@@ -1,7 +1,9 @@
 import {
   exampleProduction,
   SOUND_LIMITS,
+  withSceneCues,
   withSceneMusic,
+  withSceneStop,
   withSound,
   type MusicCue,
   type Production,
@@ -311,7 +313,7 @@ describe('SoundView: importing', () => {
     const user = userEvent.setup({ applyAccept: false });
     const { onAnnounce } = open(exampleProduction());
     await user.upload(fileInput(), new File(['hello'], 'notes.txt', { type: 'text/plain' }));
-    const refusal = "That file isn't an MP3, WAV or M4A sound.";
+    const refusal = 'That file isn’t an MP3, WAV or M4A sound.';
     expect(await screen.findByText(refusal)).toBeTruthy();
     expect(onAnnounce).toHaveBeenCalledWith(refusal);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -386,7 +388,7 @@ describe('SoundView: removing', () => {
   });
 });
 
-const timeline = () => screen.getByRole('region', { name: 'Scene 1’s music' });
+const timeline = () => screen.getByRole('region', { name: 'Scene 1’s sounds' });
 const musicTrack = () => within(timeline()).getByRole('list', { name: 'Music' });
 const sceneMusic = () => screen.getByRole('list', { name: 'Music in this scene' });
 const rainAt = (start: number, more: Partial<MusicCue> = {}): MusicCue => ({
@@ -409,7 +411,7 @@ const firstMusic = (s: Studio) =>
   s.production.scenes.find((x) => x.id === s.production.manifest.runningOrder[0]!.scene)!.music;
 
 describe('SoundView: the timeline', () => {
-  it('has a ruler from the storyboard’s plan over the three tracks', () => {
+  it('has a ruler from the storyboard’s plan over the tracks', () => {
     const p = exampleProduction();
     open(p);
     const planned = sceneSeconds(p, p.manifest.runningOrder[0]!.scene);
@@ -517,7 +519,7 @@ describe('SoundView: the timeline', () => {
     const second = p.manifest.runningOrder[1]!.scene;
     p = withSceneMusic(p, second, [rainAt(1)]);
     open(p, { scene: second });
-    const track = within(screen.getByRole('region', { name: 'Scene 2’s music' })).getByRole(
+    const track = within(screen.getByRole('region', { name: 'Scene 2’s sounds' })).getByRole(
       'list',
       { name: 'Music' },
     );
@@ -885,5 +887,206 @@ describe('SoundView: dragging on the timeline', () => {
     expect(within(musicTrack()).queryByRole('slider')).toBeNull();
     dragBy(bar, 40);
     expect(firstMusic(studio())![0]!.start).toBe(1);
+  });
+});
+
+describe('SoundView: background sounds and "Stop here" (workplan 11.13)', () => {
+  const background = () => within(timeline()).getByRole('list', { name: 'Background sound' });
+  const scene = (s: Studio, i: number) =>
+    s.production.scenes.find((x) => x.id === s.production.manifest.runningOrder[i]!.scene)!;
+  const id = (p: Production, i: number) => p.manifest.runningOrder[i]!.scene;
+  const playheadTo = async (user: ReturnType<typeof userEvent.setup>, t: string) => {
+    await user.tripleClick(screen.getByRole('textbox', { name: 'Time' }));
+    await user.keyboard(`${t}{Enter}`);
+  };
+
+  it('adds one on its own line, which loops, as one step', async () => {
+    const user = userEvent.setup();
+    const { studio, onAnnounce } = open(withRain([rainAt(0)]));
+    expect(screen.getByText('No background sounds in this scene yet.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add background sound…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add background sound' });
+    await user.click(within(dialog).getByRole('button', { name: 'Add Rain' }));
+    expect(scene(studio(), 0).background).toEqual([rainAt(0, { loop: true, fadeOut: 1 })]);
+    expect(firstMusic(studio())).toEqual([rainAt(0)]);
+    expect(onAnnounce).toHaveBeenCalledWith('Add background sound Rain');
+    // Its bar is the one chosen, and the music's at the same place isn't.
+    expect(within(background()).getByRole('button').getAttribute('aria-pressed')).toBe('true');
+    expect(within(musicTrack()).getByRole('button').getAttribute('aria-pressed')).toBe('false');
+    const loop = screen.getByRole('switch', { name: 'Loop' });
+    expect((loop as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText('until another background sound starts')).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: 'Remove Rain from the background sounds' }),
+    );
+    expect(scene(studio(), 0).background).toBeUndefined();
+    expect(studio().undoLabel).toBe('Remove background sound Rain');
+  });
+
+  it('places a sound imported from it on its line', async () => {
+    const user = userEvent.setup();
+    const { studio } = open(exampleProduction());
+    await user.click(screen.getByRole('button', { name: 'Add background sound…' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Import a sound…' }),
+    );
+    await user.upload(fileInput(), wavFile('crowd.wav'));
+    await user.click(await screen.findByRole('radio', { name: /Not sure/ }));
+    await user.click(screen.getByRole('button', { name: 'Add sound' }));
+    expect(scene(studio(), 0).background).toHaveLength(1);
+    expect(scene(studio(), 0).music).toBeUndefined();
+    expect(studio().undoLabel).toBe('Add background sound crowd');
+  });
+
+  it('says a taken time in its own words', async () => {
+    const user = userEvent.setup();
+    const p = withRain([]);
+    open(withSceneCues(p, id(p, 0), 'background', [rainAt(0)]));
+    await user.click(screen.getByRole('button', { name: 'Add background sound…' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Add Rain' }));
+    expect(
+      within(dialog).getByText(
+        'A background sound already starts at 0 seconds. Choose another time.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows Sound FX’s volume by it, and says so beside that volume', () => {
+    open(withRain([]));
+    const row = timeline().querySelector('[data-track="background"]')!;
+    expect(row.querySelector('.sd-length')!.textContent).toBe('90%');
+    expect(screen.getByText('This also turns background sounds up and down.')).toBeTruthy();
+  });
+
+  it('moves music to it as one step, its new bar chosen', async () => {
+    const user = userEvent.setup();
+    const { studio } = open(withRain([rainAt(2)]));
+    await user.click(within(musicTrack()).getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Move to Background sound' }));
+    expect(scene(studio(), 0)).toMatchObject({ background: [rainAt(2)] });
+    expect(firstMusic(studio())).toBeUndefined();
+    expect(within(background()).getByRole('button').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Move to Background sound' })).toBeNull();
+    act(() => studio().undo());
+    expect(firstMusic(studio())).toEqual([rainAt(2)]);
+    expect(scene(studio(), 0).background).toBeUndefined();
+  });
+
+  it('asks before removing a sound used on either line, naming each', async () => {
+    const user = userEvent.setup();
+    const p = withRain([rainAt(0)]);
+    const { studio } = open(withSceneCues(p, id(p, 1), 'background', [rainAt(0)]));
+    await user.click(screen.getByRole('button', { name: 'Remove Rain…' }));
+    const ask = screen.getByRole('dialog');
+    expect(within(ask).getByText('It also comes out of the music in scene 1.')).toBeTruthy();
+    expect(
+      within(ask).getByText('It also comes out of the background sounds in scene 2.'),
+    ).toBeTruthy();
+    await user.click(within(ask).getByRole('button', { name: 'Remove' }));
+    expect(scene(studio(), 1).background).toBeUndefined();
+  });
+
+  const carriedInto2 = () => withRain([rainAt(0, { loop: true, carriesOn: true })]);
+
+  it('stops music carried in at the playhead, then changes and removes the stop', async () => {
+    const user = userEvent.setup();
+    const p = carriedInto2();
+    const { studio, onAnnounce } = open(p, { scene: id(p, 1) });
+    await playheadTo(user, '2');
+    await user.click(screen.getByRole('button', { name: 'Stop here: Rain' }));
+    expect(scene(studio(), 1).musicStop).toEqual({ at: 2, fadeOut: 1 });
+    expect(onAnnounce).toHaveBeenLastCalledWith('Stop Rain at 2 seconds');
+    expect(screen.queryByRole('button', { name: 'Stop here: Rain' })).toBeNull();
+    const at = screen.getByRole('textbox', { name: 'Stops at' });
+    await user.tripleClick(at);
+    await user.keyboard('1.5{Enter}');
+    expect(scene(studio(), 1).musicStop!.at).toBe(1.5);
+    await user.tripleClick(screen.getByRole('textbox', { name: 'Fade out' }));
+    await user.keyboard('0.5{Enter}');
+    expect(scene(studio(), 1).musicStop).toEqual({ at: 1.5, fadeOut: 0.5 });
+    expect(studio().undoLabel).toBe('Fade Rain out over 0.5 seconds');
+    await user.click(screen.getByRole('button', { name: 'Remove stop for Rain' }));
+    expect(scene(studio(), 1).musicStop).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Stop here: Rain' })).toBeTruthy();
+  });
+
+  it('moves the stop’s mark by keys, one step until focus leaves it, and by a drag', () => {
+    const p = withSceneStop(carriedInto2(), id(carriedInto2(), 1), 'music', { at: 1, fadeOut: 1 });
+    const { studio, onAnnounce } = open(p, { scene: id(p, 1) });
+    const mark = screen.getByRole('slider', { name: 'Where Rain stops' });
+    expect(mark.getAttribute('aria-valuetext')).toBe('1 second');
+    act(() => mark.focus());
+    fireEvent.keyDown(mark, { key: 'ArrowRight' });
+    fireEvent.keyDown(mark, { key: 'ArrowRight', shiftKey: true });
+    expect(scene(studio(), 1).musicStop!.at).toBe(2.1);
+    expect(onAnnounce).toHaveBeenLastCalledWith('Stop Rain at 2.1 seconds');
+    act(() => studio().undo());
+    expect(scene(studio(), 1).musicStop!.at).toBe(1);
+    act(() => mark.blur());
+    dragBy(mark, 20, false);
+    expect(scene(studio(), 1).musicStop!.at).toBe(1);
+    expect(mark.getAttribute('aria-valuetext')).toBe('2 seconds');
+    fireEvent.pointerUp(mark, { clientX: 120, pointerId: 1 });
+    expect(scene(studio(), 1).musicStop!.at).toBe(2);
+    expect(studio().undoLabel).toBe('Stop Rain at 2 seconds');
+  });
+
+  it('puts a dragged stop back with Esc', () => {
+    const p = withSceneStop(carriedInto2(), id(carriedInto2(), 1), 'music', { at: 1, fadeOut: 1 });
+    const { studio } = open(p, { scene: id(p, 1) });
+    const mark = screen.getByRole('slider', { name: 'Where Rain stops' });
+    dragBy(mark, 20, false);
+    fireEvent.keyDown(mark, { key: 'Escape' });
+    fireEvent.pointerUp(mark, { clientX: 120, pointerId: 1 });
+    expect(mark.getAttribute('aria-valuetext')).toBe('1 second');
+    expect(studio().undoLabel).toBeNull();
+  });
+
+  it('says a stop does nothing, and why, with a way to remove it', async () => {
+    const user = userEvent.setup();
+    const p = withRain([]);
+    const stopped = withSceneStop(p, id(p, 1), 'background', { at: 4, fadeOut: 1 });
+    const { studio } = open(stopped, { scene: id(p, 1) });
+    expect(
+      screen.getByText(
+        'There’s a stop for background sounds at 4 seconds. It does nothing now, as none carries on into this scene.',
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove stop for background sounds' }));
+    expect(scene(studio(), 1).backgroundStop).toBeUndefined();
+    expect(studio().undoLabel).toBe('Remove a stop');
+  });
+
+  it('shows a stop in a film that can’t be changed, with nothing to change it', () => {
+    const p = withSceneStop(carriedInto2(), id(carriedInto2(), 1), 'music', { at: 1, fadeOut: 1 });
+    open(p, { scene: id(p, 1), readOnly: true });
+    expect(screen.queryByRole('slider', { name: 'Where Rain stops' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove stop for Rain' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Stops at' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('ends a run of keys on one bar as focus goes to another, on either line', () => {
+    const p = withRain([rainAt(1)]);
+    const { studio } = open(withSceneCues(p, id(p, 0), 'background', [rainAt(1)]));
+    const music = within(musicTrack()).getByRole('button');
+    const under = within(background()).getByRole('button');
+    act(() => music.focus());
+    fireEvent.keyDown(music, { key: 'ArrowRight' });
+    act(() => under.focus());
+    fireEvent.keyDown(under, { key: 'ArrowRight' });
+    act(() => studio().undo());
+    expect(scene(studio(), 0).background![0]!.start).toBe(1);
+    expect(firstMusic(studio())![0]!.start).toBe(1.1);
+  });
+
+  it('keeps a shelf sound’s part inside its length by a handle’s keys', async () => {
+    const user = userEvent.setup();
+    const p = withRain([rainAt(0, { sound: SHELF_WAVES.id, to: 20 })]);
+    const { studio } = open(p, { shelf: [SHELF_WAVES] });
+    await user.click(within(musicTrack()).getByRole('button'));
+    const to = screen.getByRole('slider', { name: 'Play to' });
+    fireEvent.keyDown(to, { key: 'End' });
+    expect(firstMusic(studio())![0]!.to).toBe(30);
   });
 });

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://storystage.org/spec/story-api/0.19/story-api.schema.json",
+  "$id": "https://storystage.org/spec/story-api/0.20/story-api.schema.json",
   "title": "StoryStage Story API catalog",
   "description": "The classes, blocks, details, values and events of the StoryStage Story API, with their words in one language.",
   "type": "object",
@@ -233,6 +233,10 @@
           "range": {
             "$ref": "#/$defs/range"
           },
+          "notWith": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+          },
           "words": {
             "type": "string",
             "minLength": 1
@@ -288,6 +292,13 @@
               "pattern": "^[A-Za-z][A-Za-z0-9]*$"
             },
             "uniqueItems": true
+          },
+          "leftOut": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "words": {
             "type": "string",
@@ -378,6 +389,17 @@
               "pattern": "^[A-Za-z][A-Za-z0-9]*$"
             },
             "uniqueItems": true
+          },
+          "defaults": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            }
           },
           "keys": {
             "type": "array",

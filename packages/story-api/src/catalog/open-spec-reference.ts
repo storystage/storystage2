@@ -72,6 +72,13 @@ const details = (c: Catalog) =>
     ]),
   );
 
+/** A block's details, with what one left out means where that's the block's own. */
+const detailCodes = (b: Catalog['blocks'][number]): string => {
+  const own = 'leftOut' in b ? b.leftOut : undefined;
+  const each = b.details.map((d) => code(d) + (own?.[d] ? ` (left out: ${own[d]})` : ''));
+  return each.join(', ') || codes([]);
+};
+
 const blocks = (origin: 'alice' | 'storystage') => (c: Catalog) =>
   table(
     ['Class', 'Block', 'Kind', 'Parameters', 'Returns', 'Details', 'Words'],
@@ -83,10 +90,15 @@ const blocks = (origin: 'alice' | 'storystage') => (c: Catalog) =>
         b.kind,
         signature(b.params),
         'returns' in b && b.returns ? code(b.returns) : '—',
-        codes(b.details),
+        detailCodes(b),
         b.words,
       ]),
   );
+
+const eventDetails = (e: Catalog['events'][number]) =>
+  e.details
+    .map((d) => (e.defaults?.[d] ? `${code(d)} (${code(e.defaults[d])})` : code(d)))
+    .join(', ') || '—';
 
 const events = (c: Catalog) =>
   table(
@@ -95,7 +107,7 @@ const events = (c: Catalog) =>
       code(e.name),
       signature(e.needs),
       signature(e.gives),
-      codes(e.details),
+      eventDetails(e),
       e.words,
     ]),
   );

@@ -626,3 +626,71 @@ test('a question dropped where it can’t go goes back and says why (the owner�
   await expect(page.locator('.tl-drop-fits')).toHaveCount(0);
   await expect(item(page, 'cat say Hello add detail')).toBeVisible();
 });
+
+test('what the viewer moves is chosen by keyboard alone, one after another (spec 23)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'add event' }).click();
+  await page.getByRole('menuitem', { name: /^let the viewer move/ }).click();
+  await expect(page.getByRole('tab', { name: 'let the viewer move ???' })).toBeVisible();
+  // It works by itself, so there's no place for a block.
+  await expect(page.getByText('drop statement here')).toHaveCount(0);
+  await page.getByRole('button', { name: '???, what the viewer moves' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'cat' })).toBeFocused();
+  expect(await seriousWithMenuOpen(page)).toEqual([]);
+  await page.keyboard.press('Enter');
+  // Focus waits at "and ▾", ready for the next one.
+  const another = page.getByRole('button', { name: /add another to what the viewer moves/ });
+  await expect(another).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'chair' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'let the viewer move cat and chair' })).toBeVisible();
+  await expect(another).toBeFocused();
+});
+
+test('a random item is built by keyboard, and added to, with the field ready to type in (spec 22)', async ({
+  page,
+}) => {
+  await open(page);
+  const field = page.locator('.tl-ask-input');
+  const typed = async (words: string) => {
+    await expect(field).toBeFocused();
+    await page.keyboard.type(words);
+    await page.keyboard.press('Enter');
+  };
+  await page.getByRole('button', { name: 'Hello' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Other words…' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: 'random item from ???' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'A new list' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'item 1' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Other words…' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await typed('Boo!');
+  // Chosen by a click, as a screen reader does it: the field has the focus all the same.
+  await expect(page.getByRole('menu', { name: 'item 2' })).toBeVisible();
+  const other = page.getByRole('menuitem', { name: 'Other words…' });
+  await expect(other).toBeFocused();
+  await other.evaluate((el: HTMLElement) => el.click());
+  await typed('Hi');
+  await expect(
+    item(page, 'cat say random item from a list of Boo! Hi add add detail'),
+  ).toBeVisible();
+
+  const add = page.getByRole('button', { name: 'add', exact: true });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await expect(other).toBeFocused();
+  expect(await seriousWithMenuOpen(page)).toEqual([]);
+  await page.keyboard.press('Enter');
+  await typed('Go away');
+  // Focus waits at "add ▾", ready for the next one.
+  await expect(add).toBeFocused();
+  expect(await last(page)).toMatch(/^Add Go away to /);
+});

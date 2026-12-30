@@ -111,11 +111,13 @@ test('in Rehearse, a key works straight after the button, with no click on the p
   await openFilm(page, film(), 'Blocks');
   const view = page.getByRole('region', { name: 'Scene view' });
   await view.getByRole('button', { name: 'Rehearse', exact: true }).click({ timeout: 40_000 });
-  await expect(view.locator('.pr-captions')).toContainText('the ice is moving', {
-    timeout: 40_000,
-  });
+  // It plays until a key or a click. Its line is up for a moment, which a busy machine can miss.
+  await expect(view.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 40_000 });
   await expect(view.locator('canvas')).not.toBeFocused();
-  await page.keyboard.press('g');
-  // Rehearse plays one scene, so it says where the key leads.
-  await expect(view.getByText(/^Next: Ice shelf, evening/)).toBeVisible({ timeout: 20_000 });
+  // Rehearse plays one scene, so it says where the key leads. A key before the scene listens does
+  // nothing, so it's pressed until it's heard.
+  await expect(async () => {
+    await page.keyboard.press('g');
+    await expect(view.getByText(/^Next: Ice shelf, evening/)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 });

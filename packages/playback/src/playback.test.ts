@@ -33,7 +33,7 @@ import {
   type StageCommand,
   type StageQuery,
 } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
@@ -117,6 +117,7 @@ async function play(
     seconds?: number;
     disabled?: readonly NodeId[];
     shelf?: PlaybackOptions['shelf'];
+    viewer?: boolean;
     port?: Port<ToRuntime, FromRuntime>;
     at?: (t: number, playback: Playback, stage: FakeStage) => void | Promise<void>;
     refuses?: FakeStageOptions['refuses'];
@@ -133,6 +134,7 @@ async function play(
     ...(options.from === undefined ? {} : { from: sceneId(options.from) }),
     ...(options.disabled === undefined ? {} : { disabled: options.disabled }),
     ...(options.shelf === undefined ? {} : { shelf: options.shelf }),
+    ...(options.viewer === undefined ? {} : { viewer: options.viewer }),
   });
   const events: PlaybackEvent[] = [];
   playback.on((e) => events.push(e));
@@ -508,6 +510,140 @@ describe('the runtime’s messages', () => {
     expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
   });
 
+  describe('things the viewer moves (spec 23)', () => {
+    const penguin = objectId('penguin');
+    const fox = objectId('fox');
+    /** A scene that waits, so it's still playing when things are moved. */
+    const waiting = () => withSceneOne([say('waiting')], [listener('clickOnScreen', [])]);
+    /** Tries to pick the penguin up, and says whether it could. */
+    const pick = (stage: FakeStage) => {
+      stage.watch([{ kind: 'viewerMove', objects: [penguin] }]);
+      return stage.viewer.pickUp(penguin);
+    };
+
+    it('hears of a move as the viewer taking part, and sends the program only what is dropped', async () => {
+      const sent: string[] = [];
+      const port = runtime((m) => {
+        if (m.type === 'event') sent.push(m.event.kind);
+      });
+      const { events } = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 2,
+        viewer: true,
+        port,
+        at: (t, _, stage) => {
+          if (t !== micros(1)) return;
+          expect(pick(stage)).toBe(true);
+          stage.viewer.step('up');
+          stage.viewer.step('up');
+          expect(stage.viewer.putTouching(fox)).toBe(true);
+          stage.viewer.putDown();
+        },
+      });
+      expect(sent.filter((kind) => kind === 'drag' || kind === 'dropped')).toEqual(['dropped']);
+      const [at] = events.flatMap((e) => (e.kind === 'viewer' ? [e.at] : []));
+      expect(events.filter((e) => e.kind === 'viewer')).toHaveLength(1);
+      expect(at).toBeGreaterThan(micros(0.9));
+      expect(at).toBeLessThanOrEqual(micros(1));
+      expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+    });
+
+    it('by the program’s own blocks: only what’s listed moves, and a drop runs its block', async () => {
+      const objects = (...fields: NodeId[]): Expression => ({
+        id: id(),
+        kind: 'arrayOf',
+        of: { kind: 'story', name: 'Model' },
+        items: fields.map(the),
+      });
+      const film = withSceneOne(
+        [],
+        [
+          listener('letViewerMove', [], { objects: objects(PENGUIN) }),
+          listener('droppedOn', [say('Got you!')], {
+            objects: objects(PENGUIN),
+            onto: objects(FOX),
+          }),
+        ],
+      );
+      const run = (viewer: boolean) =>
+        play(film, {
+          mode: 'rehearse',
+          seconds: 4,
+          viewer,
+          at: (t, _, stage) => {
+            if (t !== micros(1)) return;
+            expect(stage.viewer.pickUp(fox)).toBe(false);
+            expect(stage.viewer.pickUp(penguin)).toBe(viewer);
+            if (!viewer) return;
+            expect(stage.viewer.putTouching(fox)).toBe(true);
+            // Held on it isn't dropped on it.
+            expect(said(stage)).toEqual([]);
+            stage.viewer.putDown();
+          },
+        });
+      const watched = await run(true);
+      expect(said(watched.stage)).toEqual(['Got you!']);
+      expect(watched.events.filter((e) => e.kind === 'error')).toEqual([]);
+      expect(watched.playback.ended()).toBe(false);
+      expect(said((await run(false)).stage)).toEqual([]);
+    });
+
+    it('lets go on a pause, and nothing can be moved until Play', async () => {
+      const { events } = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 1,
+        viewer: true,
+        at: (t, playback, stage) => {
+          if (t !== micros(0.5)) return;
+          expect(pick(stage)).toBe(true);
+          stage.viewer.step('up');
+          playback.paused = true;
+          expect(stage.viewer.held()).toBeNull();
+          expect(pick(stage)).toBe(false);
+          playback.paused = false;
+          expect(pick(stage)).toBe(true);
+        },
+      });
+      expect(events.some((e) => e.kind === 'viewer')).toBe(true);
+    });
+
+    it('moves nothing in a run with no viewer, or once play is over', async () => {
+      const unwatched = await play(waiting(), {
+        mode: 'rehearse',
+        seconds: 1,
+        at: (_, __, stage) => expect(pick(stage)).toBe(false),
+      });
+      expect(unwatched.events.some((e) => e.kind === 'viewer')).toBe(false);
+      const ended = await play(withSceneOne([say('done')]), { mode: 'rehearse', viewer: true });
+      expect(ended.playback.ended()).toBe(true);
+      expect(pick(ended.stage)).toBe(false);
+      const stopped = await play(waiting(), { mode: 'rehearse', seconds: 1, viewer: true });
+      expect(pick(stopped.stage)).toBe(true);
+      await stopped.playback.stop();
+      expect(pick(stopped.stage)).toBe(false);
+      const left = await play(waiting(), { mode: 'rehearse', seconds: 1, viewer: true });
+      left.playback.dispose();
+      expect(pick(left.stage)).toBe(false);
+    });
+
+    it('started paused, waits for Play', async () => {
+      const stage = new FakeStage();
+      const playback = new Playback({
+        production: waiting(),
+        stage,
+        port: runtime(),
+        mode: 'rehearse',
+        seed: 1,
+        viewer: true,
+      });
+      playback.paused = true;
+      await playback.start();
+      expect(pick(stage)).toBe(false);
+      playback.paused = false;
+      expect(pick(stage)).toBe(true);
+    });
+  });
+
   it('in a linear film, a click does nothing, and the scene ends by itself (0097)', async () => {
     const click = listener('clickOnScreen', [say('ouch')]);
     const film = withFilmKind(withSceneOne([say('waiting')], [click]), 'linear');
@@ -552,7 +688,7 @@ describe('the runtime’s messages', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'bad_value', node: bad.id },
-      words: "This block got something it can't use. Check what you've put in its spaces.",
+      words: 'This block got something it can’t use. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
   });
@@ -580,7 +716,7 @@ describe('the runtime’s messages', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'stage', stageCode: 'bad_argument', node: null },
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
     });
     expect(playback.ended()).toBe(true);
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
@@ -699,6 +835,210 @@ describe('fastForward', () => {
   });
 });
 
+// ---- Questions (spec 22, section 7) -------------------------------------------------------------
+
+const ask = (message: string, name = 'getStringFromUser'): Expression => ({
+  id: id(),
+  kind: 'functionCall',
+  target: the(PENGUIN),
+  callee: { kind: 'story', name },
+  args: { message: text(message) },
+  details: {},
+});
+const questions = (events: readonly PlaybackEvent[]) =>
+  events.flatMap((e) =>
+    e.kind === 'question' ? [`${e.at / 1e6} ${e.question?.message ?? 'none'}`] : [],
+  );
+
+describe('a question to the viewer', () => {
+  const film = () => withSceneOne([say('one'), say(ask('Your name?')), say('three')]);
+
+  it('holds the picture at its moment until it’s answered, however late the clock', async () => {
+    const seen: (number | null)[] = [];
+    const { events, stage, playback } = await play(film(), {
+      viewer: true,
+      seconds: 3,
+      at: (t, p, s) => {
+        if (t === micros(2.5)) seen.push(s.time(), p.heldAt(), p.ended() ? 1 : 0);
+      },
+    });
+    expect(questions(events)).toEqual(['1 Your name?']);
+    expect(seen).toEqual([micros(1), micros(1), 0]);
+    expect(stage.time()).toBe(micros(1));
+    expect(said(stage)).toEqual(['one']);
+    expect(playback.question()).toMatchObject({ kind: 'words', message: 'Your name?' });
+  });
+
+  it('goes on from there with the answer', async () => {
+    const { stage, playback, events } = await play(film(), { viewer: true, seconds: 2 });
+    const { id: asked } = playback.question()!;
+    expect(playback.answer(asked + 1, 'Ada')).toBe(false);
+    expect(playback.answer(asked, 3)).toBe(false);
+    expect(playback.question()).not.toBeNull();
+    expect(playback.answer(asked, 'Ada')).toBe(true);
+    expect(playback.answer(asked, 'Bob')).toBe(false);
+    expect(playback.heldAt()).toBeNull();
+    for (let t = 1; t <= 2.5; t += 0.1) await playback.frame(micros(t));
+    expect(said(stage).slice(0, 3)).toEqual(['one', 'Ada', 'three']);
+    expect(questions(events)).toEqual(['1 Your name?', '1 none']);
+    // The film isn't as it was measured from here.
+    expect(events.filter((e) => e.kind === 'viewer')).toMatchObject([{ at: micros(1) }]);
+  });
+
+  it('lets nothing else be clicked, pressed or moved meanwhile', async () => {
+    const sent: ToRuntime[] = [];
+    const { playback, stage } = await play(film(), {
+      viewer: true,
+      seconds: 2,
+      port: runtime((m) => sent.push(m)),
+    });
+    const allow = vi.spyOn(stage.viewer, 'allow');
+    playback.paused = false;
+    expect(allow).toHaveBeenLastCalledWith(false);
+    playback.event({ kind: 'click', object: null, x: 0, y: 0, at: 0 });
+    playback.event({ kind: 'key', key: 'a', at: 0 });
+    expect(sent.filter((m) => m.type === 'event')).toEqual([]);
+    playback.answer(playback.question()!.id, 'Ada');
+    expect(allow).toHaveBeenLastCalledWith(true);
+    playback.event({ kind: 'key', key: 'a', at: 0 });
+    expect(sent.filter((m) => m.type === 'event')).toHaveLength(1);
+  });
+
+  describe('at the first moment of a scene that fades in', () => {
+    /** Scene 1 goes on to scene 2 by `kind`, over a second, and scene 2 asks at once. */
+    async function quiz(kind: 'fadeToBlack' | 'crossfade') {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i === 1
+          ? {
+              ...t,
+              methods: [{ ...t.methods[0]!, body: [say(ask('Which?')), say('after')] }],
+            }
+          : t,
+      );
+      const runningOrder = base.manifest.runningOrder.map((e, i) =>
+        i === 0 ? { ...e, transition: { kind, duration: micros(1) } } : e,
+      );
+      const production = withFilmKind(
+        {
+          ...base,
+          program: { ...base.program, types },
+          manifest: { ...base.manifest, runningOrder },
+        },
+        'interactive',
+      );
+      return play(production, { viewer: true, seconds: 6 });
+    }
+
+    it('shows the scene, after a fade to black', async () => {
+      const { playback, stage } = await quiz('fadeToBlack');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.fade()).toBe(0);
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      for (const later of [0, 0.1, 0.4]) {
+        await playback.frame(micros(at / 1e6 + later));
+        expect(stage.fade()).toBe(0);
+      }
+    });
+
+    it('still fades out at its own end', async () => {
+      const { playback, stage, events } = await quiz('fadeToBlack');
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      let blackest = 0;
+      for (let later = 0; later < 10 && scenes(events).length < 3; later += 1 / 30) {
+        await playback.frame(micros(at / 1e6 + later));
+        if (scenes(events).length < 3) blackest = Math.max(blackest, stage.fade());
+      }
+      expect(scenes(events).at(-1)).toBe('s3 fadeToBlack');
+      expect(blackest).toBeGreaterThan(0.9);
+    });
+
+    it('shows the scene, not the one before, in a crossfade', async () => {
+      const { playback, stage } = await quiz('crossfade');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.calls.filter((c) => c.method === 'endCrossfade')).toHaveLength(1);
+    });
+  });
+
+  it('is gone when the film is stopped', async () => {
+    const { playback, events } = await play(film(), { viewer: true, seconds: 2 });
+    await playback.stop();
+    expect(playback.question()).toBeNull();
+    expect(questions(events)).toEqual(['1 Your name?', '1 none']);
+  });
+
+  it('gets its empty answer with nobody watching, or in a linear film', async () => {
+    for (const [production, viewer] of [
+      [film(), false],
+      [withFilmKind(film(), 'linear'), true],
+    ] as const) {
+      const { events, stage } = await play(production, { viewer });
+      expect(questions(events)).toEqual([]);
+      expect(said(stage).slice(0, 3)).toEqual(['one', '', 'three']);
+      expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    }
+  });
+
+  it('is asked again by a loop at the same moment, as a new question', async () => {
+    const quiz: Statement = {
+      id: id(),
+      kind: 'while',
+      condition: {
+        id: id(),
+        kind: 'compare',
+        op: 'notEqual',
+        left: ask('Capital of France?'),
+        right: text('Paris'),
+      },
+      body: [],
+    };
+    const ids: number[] = [];
+    const { stage } = await play(withSceneOne([quiz, say('Yes!')]), {
+      viewer: true,
+      seconds: 1,
+      at: (_, p) => {
+        const q = p.question();
+        if (!q) return;
+        ids.push(q.id);
+        p.answer(q.id, ids.length === 3 ? 'Paris' : 'Rome');
+      },
+    });
+    expect(new Set(ids).size).toBe(3);
+    expect(said(stage)).toContain('Yes!');
+  });
+
+  describe('run ahead of', () => {
+    async function watched(production: Production) {
+      await settle();
+      const stage = new FakeStage();
+      const port = runtime();
+      const options = { production, stage, port, seed: 1, trace: true, viewer: true } as const;
+      const playback = new Playback({ ...options, mode: 'rehearse' });
+      await playback.start();
+      return { playback, stage };
+    }
+
+    it('to a time after it, gets its empty answer; one at that time is asked', async () => {
+      const production = withSceneOne([say(ask('First?')), say(ask('Second?'))]);
+      const { playback, stage } = await watched(production);
+      expect(await fastForward(playback, 0, micros(1))).toMatchObject({ at: micros(1) });
+      expect(playback.question()?.message).toBe('Second?');
+      expect(stage.time()).toBe(micros(1));
+    });
+
+    it('to a block, is answered on the way, and asked at the block itself', async () => {
+      const here = say(ask('Second?'));
+      const production = withSceneOne([say(ask('First?')), here, say('three')]);
+      const { playback } = await watched(production);
+      const result = await fastForward(playback, 0, { node: here.id });
+      expect(result).toEqual({ at: micros(1), reached: true });
+      expect(playback.question()?.message).toBe('Second?');
+    });
+  });
+});
+
 describe('LiveClock', () => {
   it('counts from play, holds on pause, and keeps its place through a change of speed', () => {
     let wall = 1000;
@@ -781,17 +1121,19 @@ describe('errorWords', () => {
 });
 
 describe('sounds (decision 0076, workplan 11.7)', () => {
-  const playAudio = (sound: string): Statement => ({
+  const playAudio = (sound: string, details: Record<string, number> = {}): Statement => ({
     id: id(),
     kind: 'call',
     target: the(PENGUIN),
     callee: { kind: 'story', name: 'playAudio' },
     args: { audioSource: text(sound) },
-    details: {},
+    details: Object.fromEntries(
+      Object.entries(details).map(([name, value]) => [name, { id: id(), kind: 'number', value }]),
+    ),
   });
   /** Scene 1 plays `sound` and then says "after"; the film has one clip, sn1, trimmed to 1.5 s. */
-  const withSound = (sound: string): Production => {
-    const p = withSceneOne([playAudio(sound), say('after')]);
+  const withSound = (sound: string, details?: Record<string, number>): Production => {
+    const p = withSceneOne([playAudio(sound, details), say('after')]);
     const clip = {
       id: 'sn1',
       file: 'sn1.mp3',
@@ -886,6 +1228,37 @@ describe('sounds (decision 0076, workplan 11.7)', () => {
     expect(silent.sounds).toEqual([]);
   });
 
+  it('measures the part a block plays, its loudness and the shorter scene (workplan 11.13)', async () => {
+    const film = (details?: Record<string, number>) =>
+      measure({
+        production: withSound('sn1', details),
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+      });
+    const whole = await film();
+    const part = await film({ playFrom: 0.5, playTo: 1.25, volume: 0.5, fadeOut: 0.25 });
+    expect(part.sounds).toEqual([
+      {
+        scene: 's1',
+        sound: 'sn1',
+        start: 0,
+        duration: micros(0.75),
+        playFrom: micros(0.5),
+        level: [
+          [0, 0.5],
+          [micros(0.5), 0.5],
+          [micros(0.75), 0],
+        ],
+      },
+    ]);
+    // What comes after it starts sooner, so the scene is shorter by as much, to within a frame.
+    const shorter = whole.scenes[0]!.length - part.scenes[0]!.length;
+    expect(Math.abs(shorter - micros(0.75))).toBeLessThan(micros(1 / 30));
+    // With nothing left to play, there's nothing for the mix or the credits.
+    expect((await film({ playFrom: 5 })).sounds).toEqual([]);
+  });
+
   it('measures a missing sound into its scene’s list, after what the load couldn’t find', async () => {
     await settle();
     const timeline = await measure({
@@ -910,6 +1283,28 @@ describe('measure', () => {
       ...(limit === undefined ? {} : { limit: micros(limit) }),
     });
   };
+
+  it('gives questions the empty answers, and ends a scene whose loop would ask for ever', async () => {
+    const quiz: Statement = {
+      id: id(),
+      kind: 'while',
+      condition: {
+        id: id(),
+        kind: 'compare',
+        op: 'notEqual',
+        left: ask('Capital of France?'),
+        right: text('Paris'),
+      },
+      body: [say('Try again.')],
+    };
+    const timeline = await measured(withSceneOne([quiz, say('Yes!')]));
+    expect(timeline.end.kind).not.toBe('error');
+    expect(timeline.lines.filter((l) => l.scene === 's1').map((l) => l.text)).toEqual([
+      'Try again.',
+    ]);
+    expect(timeline.scenes).toHaveLength(3);
+    expect(timeline.scenes[0]!.length).toBeLessThan(micros(3));
+  });
 
   it('gives each scene its start and length, end to end, and the whole length', async () => {
     const timeline = await measured(exampleProduction());
@@ -1155,7 +1550,7 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
       kind: 'error',
       scene: 's1',
       error: { code: 'stage', stageCode: 'bad_argument' },
-      words: "The stage can't do what this block asks. Check what you've put in its spaces.",
+      words: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
     // What came before it played; nothing after it did.

@@ -25,6 +25,7 @@ import {
   type Transform,
 } from '@storystage/story-api';
 import { skeletonOf } from '@storystage/backstage';
+import { isCodeName } from './markers.ts';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStepResult } from './scenes.ts';
 import { lightChangeProblems } from './validate.ts';
@@ -49,13 +50,39 @@ function sceneAndType(p: Production, id: SceneId): { scene: Scene; type: TypeDec
 /**
  * A name for a new object, from `wanted` (a model's display name: "Woolly mammoth skeleton"):
  * a valid field name in the code ("woollyMammothSkeleton", starting with a letter, letters,
- * numbers and _ only), made unique in the scene's type by a number ("owl2"). Only the scene's own
- * type need be free of it, so the same character in another scene can have the same name, and
- * with it the same voice (`manifest.voices`) and the same place in the automatic check.
+ * numbers and _ only), made unique in the scene's type by a number ("owl2"). Another scene's type
+ * needn't be free of it, so the same character there can have the same name, and with it the same
+ * voice (`manifest.voices`) and the same place in the automatic check. The film's own variables
+ * must be, as every scene's menus offer them (spec 14, section 2.8).
  */
 export function objectName(p: Production, scene: SceneId, wanted: string): string | null {
   const found = sceneAndType(p, scene);
   if (!found) return null;
+  const base = oneWord(wanted);
+  const taken = new Set(
+    [
+      ...found.type.fields,
+      ...found.type.methods,
+      ...found.type.listeners,
+      ...(p.program.variables ?? []),
+    ].map((m) => ('name' in m ? (m.name as string).toLowerCase() : '')),
+  );
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}${n}`.toLowerCase())) return `${base}${n}`;
+}
+
+/**
+ * The name in the code for what a learner types ("by the door" is `byTheDoor`), made as an
+ * object's is. One the code could have already is kept as typed. `null` with no letter or number.
+ */
+export function nameInCode(typed: string): string | null {
+  const wanted = typed.trim().normalize('NFC');
+  if (!/[\p{L}\p{N}]/u.test(wanted)) return null;
+  return isCodeName(wanted) ? wanted : oneWord(wanted);
+}
+
+/** Words run together as one name: a letter first, then letters and numbers, 40 at most. */
+function oneWord(wanted: string): string {
   const words = wanted
     .normalize('NFKD')
     // Accents off ("Café" is "cafe"), and apostrophes out, so "Scott's" stays one word.
@@ -63,18 +90,11 @@ export function objectName(p: Production, scene: SceneId, wanted: string): strin
     .replace(/['’]/g, '')
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
-  let base = words
+  const base = words
     .map((w, i) => (i === 0 ? w.toLowerCase() : w[0]!.toUpperCase() + w.slice(1).toLowerCase()))
     .join('')
     .slice(0, 40);
-  if (!/^\p{L}/u.test(base)) base = `thing${base}`;
-  const taken = new Set(
-    [...found.type.fields, ...found.type.methods, ...found.type.listeners].map((m) =>
-      'name' in m ? (m.name as string).toLowerCase() : '',
-    ),
-  );
-  if (!taken.has(base.toLowerCase())) return base;
-  for (let n = 2; ; n++) if (!taken.has(`${base}${n}`.toLowerCase())) return `${base}${n}`;
+  return /^\p{L}/u.test(base) ? base : `thing${base}`;
 }
 
 export interface NewObject {
@@ -273,7 +293,7 @@ export function withObject(
   if (change.opacity !== undefined && !(change.opacity >= 0 && change.opacity <= 1))
     return { code: 'refused', reason: 'Opacity goes from 0 (invisible) to 1.' };
   if (change.light !== undefined) {
-    if (object.class !== 'Light') return { code: 'refused', reason: "It isn't a light." };
+    if (object.class !== 'Light') return { code: 'refused', reason: 'It isn’t a light.' };
     const [problem] = lightChangeProblems(change.light);
     if (problem) return { code: 'refused', reason: problem };
   }
@@ -289,7 +309,7 @@ export function withObject(
         code: 'refused',
         reason:
           typeof object.model !== 'string'
-            ? "A stand-in has no joints to pose: it's waiting for its model."
+            ? 'A stand-in has no joints to pose: it’s waiting for its model.'
             : skeletonOf(object.class) === null
               ? `A ${object.class} has no joints to pose.`
               : 'A pose turns joints by their names, each by a unit quaternion.',

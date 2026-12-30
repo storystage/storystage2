@@ -31,7 +31,7 @@ import {
   useDragAndDrop,
 } from 'react-aria-components';
 import { words } from '../strings.ts';
-import { BackstageThumb } from './BackstageThumb.tsx';
+import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
@@ -63,11 +63,10 @@ const CARDS = { minItemSize: new Size(150, 210), minSpace: new Size(6, 6) };
 /** About as many as are drawn at once. With more, a search says it can be narrowed. */
 const DRAWN_AT_ONCE = 6;
 
-export interface BackstageRailProps {
+export interface BackstageRailProps extends Thumbnails {
   /** The open film, which keeps the looks picked in it: its session. */
   readonly film: object;
   readonly catalogue: readonly BackstageItem[];
-  thumbnail(id: BackstageItem['id']): string | null;
   /** Add a model to the scene, or set a backdrop. */
   onUse(item: BackstageItem): void;
   /** False for a read-only film, or before the scene can be set: nothing is added. */
@@ -76,6 +75,11 @@ export interface BackstageRailProps {
   addLabel?(item: BackstageItem, name: string): string;
   /** Under the items: the Storyboard's "Can't find it?". */
   readonly footer?: ReactNode;
+  /**
+   * To choose one model in a dialog: the panel is open from the start, at this section, and stays
+   * open. There's no Backdrops, and the button says Choose.
+   */
+  readonly choosing?: Exclude<Section, 'backdrops'>;
   /** Items drag onto the scene view. Off where there's nowhere to drop them. Default true. */
   readonly draggable?: boolean;
 }
@@ -84,13 +88,15 @@ export function BackstageRail({
   film,
   catalogue,
   thumbnail,
+  readThumbnail,
   onUse,
   canAdd,
   addLabel,
   footer,
+  choosing,
   draggable = true,
 }: BackstageRailProps) {
-  const [open, setOpen] = useState<Section | null>(null);
+  const [open, setOpen] = useState<Section | null>(choosing ?? null);
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
   // The box shows each letter at once; the list follows when it's ready.
@@ -138,15 +144,15 @@ export function BackstageRail({
       ? 'countBackdrops'
       : 'count';
   return (
-    <div className="pr-rail-area">
+    <div className={choosing ? 'pr-rail-area pr-rail-choosing' : 'pr-rail-area'}>
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => !choosing || s.id !== 'backdrops').map((s) => (
           <ToggleButton
             key={s.id}
             className="pr-rail-button"
             isSelected={open === s.id}
             onChange={(on) => {
-              setOpen(on ? s.id : null);
+              setOpen(on || choosing ? s.id : null);
               setSearch('');
             }}
           >
@@ -165,12 +171,14 @@ export function BackstageRail({
                 placeholder={words.t('production.backstage.searchPlaceholder')}
               />
             </SearchField>
-            <Button
-              variant="quiet"
-              icon="close"
-              aria-label={words.t('production.backstage.close')}
-              onPress={() => setOpen(null)}
-            />
+            {!choosing && (
+              <Button
+                variant="quiet"
+                icon="close"
+                aria-label={words.t('production.backstage.close')}
+                onPress={() => setOpen(null)}
+              />
+            )}
           </div>
           {shown.length === 0 ? (
             <p className="pr-backstage-note">
@@ -192,10 +200,12 @@ export function BackstageRail({
                 label={words.t(`production.backstage.${open}`)}
                 cards={shown}
                 thumbnail={thumbnail}
+                readThumbnail={readThumbnail}
                 onUse={onUse}
                 onLooks={openLooks}
                 canAdd={canAdd}
                 addLabel={addLabel}
+                choosing={choosing !== undefined}
                 draggable={draggable}
               />
             </>
@@ -207,6 +217,7 @@ export function BackstageRail({
         <LooksDialog
           card={looksOf}
           thumbnail={thumbnail}
+          readThumbnail={readThumbnail}
           addLabel={addLabel ?? addWords}
           onUse={(item) => {
             opener.current = null;
@@ -231,17 +242,20 @@ const Cards = memo(function Cards({
   describedBy,
   cards,
   thumbnail,
+  readThumbnail,
   onUse,
   onLooks,
   canAdd,
   addLabel = addWords,
+  choosing,
   draggable,
-}: Pick<BackstageRailProps, 'thumbnail' | 'onUse' | 'canAdd'> & {
+}: Pick<BackstageRailProps, 'thumbnail' | 'readThumbnail' | 'onUse' | 'canAdd'> & {
   label: string;
   describedBy: string | undefined;
   cards: readonly BackstageCard[];
   onLooks(card: BackstageCard, button: Element): void;
   addLabel: BackstageRailProps['addLabel'];
+  choosing: boolean;
   draggable: boolean;
 }) {
   const items = useMemo(() => cards.map((c) => ({ ...c, id: c.key })), [cards]);
@@ -262,7 +276,7 @@ const Cards = memo(function Cards({
         items={items}
         // Rows are drawn again when what they do changes: a cached row would add to the
         // film as it was, losing what was added since.
-        dependencies={[onUse, addLabel, canAdd, draggable, thumbnail]}
+        dependencies={[onUse, addLabel, canAdd, draggable, thumbnail, readThumbnail]}
         layout="grid"
         disabledBehavior="all"
         disabledKeys={canAdd ? [] : items.map((i) => i.id)}
@@ -276,7 +290,7 @@ const Cards = memo(function Cards({
           const { item, name, model, looks } = card;
           return (
             <GridListItem className="pr-backstage-item" textValue={name}>
-              <BackstageThumb picture={thumbnail(item.id)} />
+              <BackstageThumb id={item.id} thumbnail={thumbnail} readThumbnail={readThumbnail} />
               {canAdd && draggable && (
                 <Button
                   slot="drag"
@@ -304,12 +318,12 @@ const Cards = memo(function Cards({
               <Button
                 slot={null}
                 variant="quiet"
-                icon="add"
+                {...(choosing ? {} : { icon: 'add' })}
                 isDisabled={!canAdd}
                 aria-label={addLabel(item, name)}
                 onPress={() => onUse(item)}
               >
-                {words.t(`production.backstage.${verbOf(item)}`)}
+                {words.t(`production.backstage.${choosing ? 'choose' : verbOf(item)}`)}
               </Button>
             </GridListItem>
           );

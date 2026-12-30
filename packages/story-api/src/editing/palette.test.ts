@@ -50,20 +50,19 @@ describe('palette', () => {
   });
 
   it('leaves out a block nothing runs yet, so no film stops at one', () => {
-    const unbuilt = ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name);
-    expect(unbuilt).toEqual([
-      'getBooleanFromUser',
-      'getStringFromUser',
-      'getDoubleFromUser',
-      'getIntegerFromUser',
-    ]);
+    expect(ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name)).toEqual(['goAlong']);
     // Everything else is run: by the story library, or by the runtime itself.
     for (const e of ENTRIES.filter(isBuilt))
       expect(e.runs === 'runtime' || Object.hasOwn(STORY_LIBRARY, e.name), e.name).toBe(true);
+  });
+
+  it('offers the questions to the viewer on anything that can act (spec 22, section 7)', () => {
     for (const target of [field(ID.cat), field(ID.camera), self()]) {
-      const groups = palette(program, target, ID.scene, 'questions');
-      expect(keys(groups)).not.toContain('askTheAudience');
-      expect(JSON.stringify(groups)).not.toMatch(/FromUser/);
+      const asks = words(palette(program, target, ID.scene, 'questions'), 'askTheAudience');
+      expect(asks).toHaveLength(5);
+      // Choosing needs no typing, so it comes first (section 7.1).
+      expect(asks[0]).toMatch(/ask to choose: \?\?\? from \?\?\?$/);
+      expect(asks[1]).toMatch(/ask yes or no: \?\?\?$/);
     }
   });
 
@@ -138,14 +137,17 @@ describe('palette', () => {
     expect(paletteKey(first!.items[0]!)).toBe('story:say');
   });
 
-  it('ends the Questions tab with maths and tests, for any object (7.18)', () => {
+  it('ends the Questions tab with maths, chance and tests, for any object (7.18)', () => {
     for (const target of [field(ID.cat), field(ID.chair), self()]) {
       const groups = palette(program, target, ID.scene, 'questions');
-      expect(keys(groups).slice(-4)).toEqual(['maths', 'compare', 'logic', 'joining']);
+      expect(keys(groups).slice(-5)).toEqual(['maths', 'random', 'compare', 'logic', 'joining']);
+      // The scene's own is only for films that have it (spec 22, section 7.3).
+      expect(keys(groups)).not.toContain('chance');
     }
     const groups = palette(program, field(ID.cat), ID.scene, 'questions');
-    expect(groups.slice(-4).map((g) => g.words)).toEqual([
+    expect(groups.slice(-5).map((g) => g.words)).toEqual([
       'maths',
+      'random',
       'compare',
       'and, or, not',
       'words',
@@ -157,6 +159,11 @@ describe('palette', () => {
       '??? ÷ ???',
       'remainder of ??? ÷ ???',
     ]);
+    expect(words(groups, 'random')).toEqual([
+      'random whole number from ??? to ???',
+      'random number with decimals from ??? to ???',
+      'random item from ???',
+    ]);
     expect(words(groups, 'logic')).toEqual(['??? and ???', '??? or ???', 'not ???']);
     expect(words(groups, 'joining')).toEqual(['??? joined to ???']);
     // Each is the whole value, sides empty, with a key of its own.
@@ -166,9 +173,11 @@ describe('palette', () => {
     expect(plus.value).toMatchObject({ kind: 'arithmetic', op: 'add' });
     expect(emptySlots(plus.value)).toHaveLength(2);
     expect(paletteKey(plus)).toBe('value:add');
-    const all = groups.slice(-4).flatMap((g) => g.items.map(paletteKey));
+    const all = groups.slice(-5).flatMap((g) => g.items.map(paletteKey));
     expect(all).toContain('value:not');
     expect(all).toContain('value:join');
+    expect(all).toContain('value:randomWholeNumber');
+    expect(all).toContain('value:randomItem');
     expect(new Set(all).size).toBe(all.length);
   });
 

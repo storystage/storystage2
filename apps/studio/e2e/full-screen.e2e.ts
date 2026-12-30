@@ -1,14 +1,14 @@
-import { nodeId } from '@storystage/ast';
+import { nodeId, type NodeId } from '@storystage/ast';
 import { demoProduction, saveProduction, withFilmKind } from '@storystage/production';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openFilm } from './parity/film.ts';
 
 // Full screen in the Screening room (spec 08, section 2). The Google Play version's web view accepts
 // the request and drops it at once, so there the player fills the app's own window (the owner's
 // report). Edge stands in for it here: a real full screen that the page is thrown out of.
 
-/** The demo film; in scene 1 any key goes to scene 3. */
-function film() {
+/** The demo film; in scene 1 any key goes to scene 3, and with `moves` the penguin can be moved. */
+function film(moves = false) {
   const p = demoProduction();
   const first = p.scenes.find((s) => s.id === 's1')!.method;
   const listener = {
@@ -29,14 +29,37 @@ function film() {
       },
     ],
   };
-  const types = p.program.types.map((t) =>
-    t.methods.some((m) => m.id === first) ? { ...t, listeners: [listener] } : t,
-  );
+  const letMove = (penguin: NodeId) => ({
+    ...listener,
+    id: nodeId('fullmove'),
+    event: 'letViewerMove',
+    args: {
+      objects: {
+        id: nodeId('fulllist'),
+        kind: 'arrayOf' as const,
+        of: { kind: 'story' as const, name: 'Model' as const },
+        items: [
+          {
+            id: nodeId('fullitem'),
+            kind: 'fieldRef' as const,
+            target: { id: nodeId('fullself2'), kind: 'this' as const },
+            field: penguin,
+          },
+        ],
+      },
+    },
+    body: [],
+  });
+  const types = p.program.types.map((t) => {
+    if (!t.methods.some((m) => m.id === first)) return t;
+    const penguin = t.fields.find((f) => f.name === 'penguin')!.id;
+    return { ...t, listeners: [listener, ...(moves ? [letMove(penguin)] : [])] };
+  });
   return saveProduction(withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive'));
 }
 
-async function screeningRoom(page: Page) {
-  await openFilm(page, film(), 'Blocks');
+async function screeningRoom(page: Page, moves = false) {
+  await openFilm(page, film(moves), 'Blocks');
   await page.getByRole('tab', { name: 'Screening room' }).click();
   const room = page.getByRole('region', { name: 'Rough cut' });
   const button = (name: string) => room.getByRole('button', { name, exact: true });
@@ -71,7 +94,9 @@ test('the player fills the window where full screen is accepted and dropped', as
   const leave = button('Leave full screen');
   const size = page.viewportSize()!;
   const filled = async () => {
-    await expect(leave).toBeFocused();
+    // Under GitHub's software drawing the page has been held up for 4.5 s as a stage starts, and the
+    // window can't fill until the page draws again.
+    await expect(leave).toBeFocused({ timeout: 20_000 });
     await expect.poll(() => isFullScreen(page)).toBe(false);
     expect(await player.boundingBox()).toEqual({ x: 0, y: 0, ...size });
   };
@@ -141,3 +166,30 @@ test('real full screen is left as it is', async ({ page }) => {
   await page.waitForTimeout(1_000);
   await expect(button('Leave full screen')).toHaveCount(0);
 });
+
+for (const real of [true, false])
+  test(`Move things has its row under a 16:9 picture in ${real ? 'full screen' : 'the filled window'} (spec 23)`, async ({
+    page,
+  }) => {
+    if (!real)
+      await page.addInitScript(() => {
+        Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
+      });
+    const { room, button, player } = await screeningRoom(page, true);
+    const picture = player.locator('.sr-picture');
+    const top = async (l: Locator) => (await l.boundingBox())!.y;
+    // Its space is kept before the film plays, so nothing below moves as it starts.
+    const play = await top(button('Play'));
+    await button('Play').click();
+    await expect(button('Move things')).toBeVisible();
+    expect(await top(button('Pause'))).toBe(play);
+    await button('Full screen').click();
+    const size = page.viewportSize()!;
+    await expect.poll(async () => (await player.boundingBox())!.height).toBe(size.height);
+    expect(await isFullScreen(page)).toBe(real);
+    const shown = (await picture.boundingBox())!;
+    expect(shown.width / shown.height).toBeCloseTo(16 / 9, 2);
+    expect(await top(button('Move things'))).toBeGreaterThanOrEqual(shown.y + shown.height);
+    await expect(room.locator('canvas')).toBeInViewport({ ratio: 1 });
+    await expect(button('Move things')).toBeInViewport({ ratio: 1 });
+  });

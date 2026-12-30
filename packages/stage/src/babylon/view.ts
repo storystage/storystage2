@@ -7,16 +7,20 @@ import type { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { MorphTargetManager } from '@babylonjs/core/Morph/morphTargetManager.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Node } from '@babylonjs/core/node.js';
 import type { JointName, Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import type { HumanClip, HumanPose } from '../humanoid/pose.ts';
 import { localAfter, lookTurn, reachTurns } from '../ik.ts';
 import { conjugate, mul, rotate, v } from '../math.ts';
 import { paintColour, shaded } from '../paint.ts';
+import type { Rod } from '../rods.ts';
 import type { Blend, ObjectState } from '../timeline.ts';
 import type { FaceTarget, FaceTexture } from './faces.ts';
 import { HumanoidRig } from './humanoid-rig.ts';
 import { color3 } from './materials.ts';
+import type { HipsOff, TurnedBox } from './in-view.ts';
+import type { ModelRods } from './rods.ts';
 
 /** Metres between the top of an object and its label. */
 const LABEL_GAP = 0.2;
@@ -52,6 +56,8 @@ export interface ViewParts {
   readonly mainLightness?: number | null;
   /** The model's nodes for its joints. */
   readonly joints?: ReadonlyMap<JointName, TransformNode>;
+  /** Its body as rods, one for each joint. */
+  readonly rods?: ModelRods;
   /**
    * A label over the object, `above` metres up at scale 1. It isn't part of the object, so it
    * stays upright and keeps its shape however the object is turned or resized.
@@ -65,6 +71,8 @@ export interface ViewParts {
   readonly faceTextures?: ReadonlyMap<string, readonly FaceTexture[]>;
   /** A VRM's expressions that are all or nothing. */
   readonly binaryFaces?: ReadonlySet<string>;
+  /** Its file faces away, and was turned round (`isTurnedRound`). Not, if left out. */
+  readonly turnedRound?: boolean;
 }
 
 /** One of a model's clips, `time` seconds in, counting for `weight` of the pose. */
@@ -199,6 +207,25 @@ export interface WingFrames {
   readonly furthest: WingFrame;
 }
 
+const HIPS = 'hips' as JointName;
+
+/** Asks where nodes are in the scene now, each worked out afresh, with all it hangs from, once. */
+function placer(): (node: TransformNode) => Matrix {
+  const fresh = new Set<Node>();
+  const placed = (node: TransformNode): Matrix => {
+    if (!fresh.has(node)) {
+      if (node.parent) placed(node.parent as TransformNode);
+      node.computeWorldMatrix(true);
+      fresh.add(node);
+    }
+    return node.getWorldMatrix();
+  };
+  return placed;
+}
+
+/** Half a turn about Y. */
+const HALF_TURN: Quat = { x: 0, y: 1, z: 0, w: 0 };
+
 export class ObjectView {
   readonly box: Box;
   readonly meshes: readonly AbstractMesh[];
@@ -220,8 +247,12 @@ export class ObjectView {
   private readonly clipsByName: ReadonlyMap<string, Clip>;
   /** The rest of every node a clip moves, to blend with and to go back to. */
   private readonly rests: ReadonlyMap<TransformNode, NodeRest>;
+  /** It was turned round to face the front (`isTurnedRound`). */
+  private readonly turnedRound: boolean;
   /** Its humanoid bones, if it has them. */
   private readonly rig: HumanoidRig | null;
+  private readonly modelRods: ModelRods | null;
+  private hipsRest: Vector3 | null = null;
   private humanPosed = false;
   private readonly faces: ReadonlyMap<string, readonly FaceTarget[]>;
   /** The shape sets its faces are in. */
@@ -250,12 +281,15 @@ export class ObjectView {
     paintable,
     mainLightness = null,
     joints,
+    rods,
     label,
     animations = [],
     faces = new Map(),
     faceTextures = new Map(),
     binaryFaces = new Set(),
+    turnedRound = false,
   }: ViewParts) {
+    this.turnedRound = turnedRound;
     this.root = root;
     this.meshes = meshes;
     // Babylon.js leaves out a mesh that isn't in the picture, but goes by where a skinned one is at
@@ -276,6 +310,7 @@ export class ObjectView {
       return { joint, node, rest: { x, y, z, w } };
     });
     this.jointNodes = joints ?? new Map();
+    this.modelRods = rods ?? null;
     // The model is still where it was made, so a joint's turn in the scene is its turn in it.
     this.restTurns = new Map(
       this.bones.map(({ joint, node }) => {
@@ -310,7 +345,7 @@ export class ObjectView {
     }
     this.rests = rests;
     this.clipsByName = clips;
-    this.rig = joints?.has('hips' as JointName) ? new HumanoidRig(root, joints) : null;
+    this.rig = joints?.has(HIPS) ? new HumanoidRig(root, joints) : null;
     this.faces = faces;
     this.faceManagers = new Set(
       faces.size === 0
@@ -327,6 +362,98 @@ export class ObjectView {
           { u: t.uOffset, v: t.vOffset, uScale: t.uScale, vScale: t.vScale },
         ]),
     );
+  }
+
+  /** Whether any of it can be seen: it, or what it rides on, hasn't faded out. */
+  shows(): boolean {
+    return this.root.isEnabled();
+  }
+
+  /** How its hips are, next to where standing has them. Null for anything but a person. */
+  hipsOff(): HipsOff | null {
+    const node = this.jointNodes.get(HIPS);
+    const rods = this.modelRods;
+    const from = node && rods?.toJoint.get(HIPS);
+    if (!from) return null;
+    const placed = placer();
+    const now = from.multiply(placed(node));
+    const root = this.root.getWorldMatrix();
+    this.hipsRest ??= rods!.placeOf(HIPS);
+    const at = Vector3.TransformCoordinates(this.hipsRest, now);
+    const by = at.subtract(Vector3.TransformCoordinates(this.hipsRest, root));
+    // Which way is up, for the hips and for the whole model, and how tall 1 m of it is now.
+    const [up, own] = [root, now].map((m) => Vector3.TransformNormal(Vector3.UpReadOnly, m));
+    const size = up!.length();
+    const tall = this.hipsRest.y * size;
+    const rise = Vector3.Dot(by, up!) / size;
+    const lean = Math.acos(
+      Math.max(-1, Math.min(1, Vector3.Dot(own!, up!) / (own!.length() * size))),
+    );
+    return {
+      along: tall > 0 ? Math.sqrt(Math.max(0, by.lengthSquared() - rise * rise)) / tall : 0,
+      lean: lean / (2 * Math.PI),
+      tall,
+      within: () => {
+        // The most it's stretched, any one way: somebody made only taller has longer legs.
+        const grown = Math.max(
+          ...[Vector3.Right(), Vector3.Up(), Vector3.Forward()].map((axis) =>
+            Vector3.TransformNormal(axis, root).length(),
+          ),
+        );
+        const far = [...rods!.reaches()].map(([joint, reach]) => {
+          const top = joint === null ? this.root : this.jointNodes.get(joint)!;
+          return Vector3.Distance(at, placed(top).getTranslation()) + reach * grown;
+        });
+        return { middle: at, radius: Math.max(...far) };
+      },
+    };
+  }
+
+  /**
+   * A box round all that each joint carries, where it is in the scene now, the hips' first. Each is
+   * worked out as it's asked for. The very first reads the model's points: about 5 ms.
+   */
+  *jointBoxes(): Generator<TurnedBox> {
+    const placed = placer();
+    for (const [joint, { min, max }] of this.modelRods?.boxes() ?? []) {
+      const now =
+        joint === null
+          ? placed(this.root)
+          : this.modelRods!.toJoint.get(joint)!.multiply(placed(this.jointNodes.get(joint)!));
+      const turned = (x: number, y: number, z: number) =>
+        vec(Vector3.TransformNormalFromFloatsToRef(x, y, z, now, new Vector3()));
+      const middle = Vector3.TransformCoordinatesFromFloatsToRef(
+        (min.x + max.x) / 2,
+        (min.y + max.y) / 2,
+        (min.z + max.z) / 2,
+        now,
+        new Vector3(),
+      );
+      const [x, y, z] = [(max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2];
+      yield { middle: vec(middle), halves: [turned(x, 0, 0), turned(0, y, 0), turned(0, 0, z)] };
+    }
+  }
+
+  /** Its body as rods, where they are in the scene as it's posed now. None if it has no joints. */
+  rods(): Rod[] {
+    const placed = placer();
+    return (this.modelRods?.rods() ?? []).map((rod) => {
+      const { joint } = rod;
+      const node = joint === null ? this.root : this.jointNodes.get(joint)!;
+      const now = placed(node);
+      const moved = joint === null ? now : this.modelRods!.toJoint.get(joint)!.multiply(now);
+      const place = (p: Vec3) => {
+        const to = new Vector3();
+        Vector3.TransformCoordinatesFromFloatsToRef(p.x, p.y, p.z, moved, to);
+        return { x: to.x, y: to.y, z: to.z };
+      };
+      const size = Math.cbrt(Math.abs(moved.determinant()));
+      const { thick, skin } = rod;
+      return {
+        ...{ joint, from: place(rod.from), to: place(rod.to) },
+        ...{ thick: thick * size, skin: skin * size },
+      };
+    });
   }
 
   /** The names of the model's clips. */
@@ -532,11 +659,26 @@ export class ObjectView {
       const turn = (motion.joints ?? state.joints).get(joint);
       // What the set-up's turn goes on top of, for drag posing (`reachingTurns`).
       this.bases.set(joint, base);
-      setRotation(node, turn ? mul(base, turn) : base);
+      setRotation(node, turn ? mul(base, this.inOwnAxes(turn)) : base);
     }
     for (const r of motion.reach ?? []) this.reach(r);
     for (const l of motion.look ?? []) this.look(l);
     this.posed = state.joints.size > 0 || moving;
+  }
+
+  /**
+   * A learner's turn of a joint, in the axes its bone has, and the other way: it's its own undoing.
+   * They're the same, but for a model that was turned round to face the front (issue 1441): there,
+   * half a turn about Y apart, so that forwards is forwards on everybody.
+   */
+  private inOwnAxes(turn: Quat): Quat {
+    return this.turnedRound ? { x: -turn.x, y: turn.y, z: -turn.z, w: turn.w } : turn;
+  }
+
+  /** Each joint's axes at rest, in the model's: those a learner's turns go by. */
+  jointTurns(): ReadonlyMap<JointName, Quat> {
+    if (!this.turnedRound) return this.restTurns;
+    return new Map([...this.restTurns].map(([joint, turn]) => [joint, mul(turn, HALF_TURN)]));
   }
 
   /** Puts every node a clip moves back where it rests. */
@@ -642,7 +784,7 @@ export class ObjectView {
     );
     const fromBase = (joint: JointName, node: TransformNode, local: Quat) => {
       const base = this.bases.get(joint) ?? this.restOf(node);
-      return unitQuat(mul(conjugate(base), local));
+      return this.inOwnAxes(unitQuat(mul(conjugate(base), local)));
     };
     return new Map([
       [limb.root, fromBase(limb.root, a, rootLocal)],

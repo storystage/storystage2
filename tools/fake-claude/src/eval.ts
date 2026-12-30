@@ -9,7 +9,13 @@ import {
   PROMPTER_MODES,
   type PrompterMode,
 } from '@storystage/prompter';
-import { SHOT_TYPES, STORY_CLASSES, type ShotType, type StoryClass } from '@storystage/story-api';
+import {
+  ENTRIES,
+  SHOT_TYPES,
+  STORY_CLASSES,
+  type ShotType,
+  type StoryClass,
+} from '@storystage/story-api';
 
 /** How a check is graded: `code` reads the production and the tool calls, `reply` reads the words. */
 export const CHECK_TYPES = {
@@ -27,6 +33,9 @@ export const CHECK_TYPES = {
   no_own_call: 'code',
   argument: 'code',
   control: 'code',
+  decides: 'code',
+  sets_variable: 'code',
+  says_variable: 'code',
   event_listener: 'code',
   narrated_steps: 'code',
   no_errors: 'code',
@@ -81,6 +90,8 @@ export const CATEGORIES = [
   'plan',
   'own_moves',
   'effects',
+  'markers',
+  'decisions',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -136,6 +147,12 @@ export interface EvalProduction {
     readonly item: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly displayName?: string;
+  }[];
+  /** Places marked in every scene (spec 04, section 6.12), each turned about its upright axis. */
+  readonly markers?: readonly {
+    readonly name: string;
+    readonly position: { readonly x: number; readonly y: number; readonly z: number };
+    readonly turn_degrees?: number;
   }[];
   /** The learner's own procedures and characters' moves (spec 04, section 6.9). */
   readonly procedures?: readonly EvalProcedure[];
@@ -203,6 +220,11 @@ export function checkEvalSet(
         !production.procedures?.some((m) => m.name === check.procedure)
       )
         problems.push(`${where}: ${row.start} has no procedure ${String(check.procedure)}.`);
+      if (
+        typeof check.with === 'string' &&
+        ![...production.objects, ...(production.markers ?? [])].some((o) => o.name === check.with)
+      )
+        problems.push(`${where}: ${row.start} has nothing called ${check.with}.`);
       if (check.type === 'has_model') {
         try {
           new RegExp(String(check.match));
@@ -212,6 +234,10 @@ export function checkEvalSet(
       }
       if (check.type === 'control' && !CONTROL_KINDS.includes(check.kind as never))
         problems.push(`${where}: no control block ${String(check.kind)}.`);
+      if (check.type === 'decides')
+        for (const name of check.question === undefined ? [] : [check.question].flat())
+          if (!ENTRIES.some((e) => e.kind === 'function' && e.name === name))
+            problems.push(`${where}: no question ${String(name)}.`);
       if (check.type === 'event_listener')
         for (const kind of eventKinds(check))
           if (!LISTENER_EVENTS.includes(kind)) problems.push(`${where}: no event ${kind}.`);

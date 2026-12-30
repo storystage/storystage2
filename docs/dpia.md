@@ -1,10 +1,11 @@
 # Data protection impact assessment (WP17.3)
 
 - **Status:** **draft for the owner's approval** (17.3 is "C drafts; U approves"). Not legal advice: section 8 lists the questions for a solicitor or data protection officer before the pilot.
+- **Approved so far:** the parts on saved progress in games (F23, R21–R24, Q14), by the owner on 28 December 2026. The rest is still a draft.
 - **Written:** 8 November 2026, by session D, from the specs and decisions as they stand that day. Sections marked **To verify** describe things specified but not yet built; they are checked against the build before the pilot (WP19), and this document is updated then.
-- **Covers:** StoryStage 2 as the first release will ship it (the apps for Windows, iPad and Android, with a Mac app only if schools ask (0080), and the browser version), the website `storystage.org`, updates, and the features planned for after the release candidate that the workplan says the DPIA must cover (AR, 21.5 and 22.8–22.9). Workplan 17.3 lists them; section 2.4 maps each one.
+- **Covers:** StoryStage 2 as the first release will ship it (the apps for Windows, iPad and Android, and the browser version; a Mac app follows once Apple has checked it (0106)), the website `storystage.org`, updates, and the features planned for after the release candidate that the workplan says the DPIA must cover (AR, 21.5 and 22.8–22.9). Workplan 17.3 lists them; section 2.4 maps each one.
 - **Follows** the structure of the ICO's DPIA template: the need (1), the processing (2), consultation (3), necessity and proportionality (4), risks (5), measures (6), sign-off (7). Annex A reviews the ICO Children's code's 15 standards. Annex B covers the US, because the apps are offered in US stores (decision 0043).
-- **Ids:** F1–F22 are the data flows (section 2.1), R1–R20 the risks (section 5), Q1–Q13 the legal questions (section 8). Ids such as W8, L5, B2 or U6 are threats in the threat model (`docs/spec/15-security.md`). "The Anthropic note" is `docs/legal/anthropic-terms-under-18s.md` (#52), whose own requirements are also numbered R1–R10; they are always called "requirement Rn in the Anthropic note" here.
+- **Ids:** F1–F23 are the data flows (section 2.1), R1–R24 the risks (section 5), Q1–Q14 the legal questions (section 8). Ids such as W8, L5, B2 or U6 are threats in the threat model (`docs/spec/15-security.md`). "The Anthropic note" is `docs/legal/anthropic-terms-under-18s.md` (#52), whose own requirements are also numbered R1–R10; they are always called "requirement Rn in the Anthropic note" here.
 - **Feeds:** the privacy notice and the set-up wizard's consent text (17.4, `docs/privacy.md`), the app-store privacy labels (15.5), the teacher guide (19.2), and the pilot's consent and information sheets (19.6).
 
 ## 1. Why a DPIA is needed
@@ -31,7 +32,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | F4 | **Voice input** | Microphone audio between the learner tapping a microphone button and tapping it again, at most 30 seconds. It can include other people talking nearby | Turned into text on the device by whisper.cpp, in memory only, then zeroed and discarded. The text goes into the field for the learner to check (spec 06 §1.5–1.7) | In the apps, beside every text field except the key, with or without the Prompter (decision 0060); a school can turn it off with `speech.dictation` (spec 05 §5.5). Not in the browser version (15.6) | Specified (spec 06); **to verify** in the build |
 | F5 | **The speech model** | None about the learner. Only the optional download reveals the device's IP address, to GitHub | The default model is built into the app (decision 0057), so voice input needs no download. **Leaves the device only on request:** if someone chooses the larger, more accurate model (78 MB) in Settings, the native layer downloads it once from a GitHub release on the update host (decisions 0047, 0061), to a temporary file, and keeps it only if its size and SHA-256 match the pin (spec 05 §5.3; threats M1–M3) | The default: never. The larger model: once, when asked for | Decided (0057); download **to verify** (S8) |
 | F6 | **Speech output** | Text to be read aloud | The device's own voices only (voices marked `localService`) | When text is read aloud | Specified (14.2) |
-| F7 | **Recorded lines** | The learner's recorded voice, for lines they choose to record | Inside the production file (spec 03 §1) | Release 1.2 (14.4), not the first release | Later |
+| F7 | **Recorded lines** | The learner's recorded voice, for lines they choose to record | Inside the production file (spec 03 §1) | Release 1.3 (14.4, decision 0105), not the first release | Later |
 | F8 | **Study logs** | A random id per session; which editor, switches, time per study task, errors, undos, help requests, and answers to two short questions per task. No names, program content, camera or voice | On the device until the teacher exports them as a file, then to the study team | Pilot schools only, when a school switches the study on (`study.enabled`) | Specified (7.13); spec 14 §5 not yet written |
 | F9 | **Report a problem**, and **Report this reply** (spec 04 §4.6) | The versions, what the device can do, the policy in force, the self-test result, and the recent problems: for each, only the kind of error, where in StoryStage it happened, and a fixed sentence of ours, then scrubbed. **Until #1411, a report also kept the error's own words,** up to 500 characters each, which could hold a name from a film. **Settings › Self-test** makes a report of its own, to copy into a message: a check that failed on the open film could give that film's title, or an error's own words. It now says "the open film" or "the sample film", the kind of error and where it happened. **Every build made before #1411 has both gaps,** including the web app live on 26 December 2026 and those made from commit 9de85cd6; the person sees the whole report before sending it. A reported Prompter reply: the reason, the reply's words, the version, the mode and model, and the date | A file on the device that the teacher may attach to an email to the feedback address; the triager files an anonymised GitHub issue (decision 0063, `docs/feedback.md`). A reported reply is hidden on the device and goes only if an adult sends the email the app drafts; a worrying one is a safeguarding concern (`docs/feedback.md` §7) | When a teacher asks, or a learner reports a reply | Specified (18.5). **The address is live** (owner, 28 Nov 2026): `feedback@storystage.org`, forwarded by Bluehost to the project's Microsoft 365 mailbox; replies are sent as that address |
 | F10 | **Settings, policy and counters** | The class's settings, the policy in force, the day's Prompter count, the update rollout bucket | The device only | Always | Specified (spec 05) |
@@ -46,7 +47,8 @@ StoryStage is designed to process almost everything **on the device**. There are
 | F19 | **The mailing list** | An adult's email address (and a name if they give it), which lists they joined (pilot interest, news, the release date), and when they agreed | **Leaves the device:** Mailchimp (Intuit, United States), as processor (0082). Signing up happens on Mailchimp's own page, linked from storystage.org, never embedded (0079). Double opt-in on; open and click tracking off | When an adult signs up | Planned (19.11); Mailchimp chosen (0082) |
 | F20 | **Site statistics** | Counts of page views, with the page, the referring site and the kind of device; no cookies, no identifier across visits, IP addresses not stored | On `storystage.org` itself: Koko Analytics, a WordPress plugin keeping its counts in the site's database, with its cookie off; nothing sent to a third party (0079, 0082) | When anyone visits | Planned (19.9); Koko Analytics chosen (0082) |
 | F21 | **The Screening room playlist** | A link to a film a school or family has published on YouTube, in an email to the feedback address; the film's public title, description and pictures | The feedback mailbox (as F9); the link added to a StoryStage playlist on YouTube, under Google's terms. The project never holds the film (0079) | When someone sends a link | Planned (19.12) |
-| F22 | **The asset kit** (a Claude plugin for teachers, `tools/asset-kit`) | What a teacher shares with Claude to get it ready: scripts, photos of children's drawings, models, sounds, and what they type. A drawing or script can carry a child's name | **Leaves the device:** to Anthropic, under the teacher's own Claude account, which may be on the school's own plan (such as Team or Enterprise) or personal. Claude may also search the web for models and sounds. The kit's own tools work on local files and send none of them anywhere. From 0.4.0, making a film fetches StoryStage's public models from GitHub, and making a video opens `app.storystage.org` in a browser on the same computer and fetches its voices: those hosts see the IP address and which files were fetched, never the script or film. The kit is downloaded from GitHub, which sees the device's IP address | Only when a teacher installs the kit and uses it. Never by learners, and never from inside StoryStage | Published 23 Dec 2026 (0.3.0) |
+| F22 | **The asset kit** (a Claude plugin for teachers, `tools/asset-kit`) | What a teacher shares with Claude to get it ready: scripts, photos of children's drawings, models, sounds, and what they type. A drawing or script can carry a child's name | **Leaves the device:** to Anthropic, under the teacher's own Claude account, which may be on the school's own plan (such as Team or Enterprise) or personal. Claude may also search the web for models and sounds. The kit's own tools work on local files and send none of them anywhere. From 0.4.0, making a film fetches StoryStage's public models and drawings from GitHub, and making a review video opens `app.storystage.org` in a browser on the same computer and fetches its voices: those hosts see the IP address and which files were fetched, never the script or film. The kit is downloaded from GitHub, which sees the device's IP address | Only when a teacher installs the kit and uses it. Never by learners, and never from inside StoryStage | First published 23 Dec 2026. The version out since 27 Dec 2026 is 0.4.0 |
+| F23 | **Saved progress** (0099; spec 22, section 3) | For each film: the scene reached; numbers, and yes or no; choices from a list the maker wrote, saved as a place in that list; a fingerprint of the film, to tell whether it has changed; and the version number of the file itself. **No text at all,** and nothing about who is playing. What the film did because of an answer or a click can be saved, and that can show what somebody typed or meant | **The device only.** In the apps, a small file beside the film in the pupil's own folder; in the browser version, that browser's own storage. **Never** in the `.storystage` file, an export, "Collect", a report, a study log or a request to the Prompter. **A device's own backup** isn't StoryStage's doing, but may copy it: on Android, not from the build that turns backup off (S8), and it isn't released there before that; on iPad, iCloud may (to settle before that app is out); on Windows, a school's or family's own backup may | In a real play of an interactive film, at a change of scene. Never in Rehearse. On, unless a school sets `progress.save` to off | Decided (0099); approved by the owner, 28 Dec 2026; not built |
 
 **Never collected or sent anywhere:** location; contacts; device identifiers; advertising identifiers; usage analytics; crash reports sent automatically; camera images or audio to the Prompter (rule 3); anything to a StoryStage server (there is none). The asset kit (F22) is outside the app: there, a teacher can choose to share pictures with Claude.
 
@@ -55,6 +57,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 - **Who:** learners aged 6 to 13; their teachers and club leaders; parents; the adult who holds the Claude key.
 - **Personal data:**
   - **Ordinary:** whatever learners type into their productions (often first names in credits, sometimes more), the Prompter requests, pseudonymous study logs, IP addresses seen by hosts.
+  - **Saved progress (F23)** isn't meant to hold personal data, and holds no names or typed words. In a pupil's own folder it's still about that pupil: how far they got, and what they chose or scored. If a film asks about the player, a saved choice could be sensitive, such as one about health.
   - **Special category:** not sought. But free text can contain anything a child chooses to type (health, family, beliefs), and voice is processed transiently (F4). The design keeps both on the device, except free text the learner chooses to send to the Prompter (F2): risk R1.
   - **Biometric data:** none. Voice audio is turned into text and discarded; it isn't used to identify anyone. Camera images in AR (F15) aren't used for recognition.
 - **Volume:** the pilot is 2 to 3 schools and a club (WP19.3); the first release could reach many schools in the UK and US.
@@ -85,6 +88,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | The US (decision 0043) | Annex B |
 | The website and update host (0046, 0047) | F11, F13; R12 |
 | Backstage search (3.12, deferred to the DPIA) | F14; R14; decided in 0058 |
+| Progress saved in games (27.2; decision 0099) | F23; R21, R22, R23, R24; Q14 |
 
 ### 2.5 Who is responsible for what (proposed; question Q2)
 
@@ -132,6 +136,7 @@ StoryStage is designed to process almost everything **on the device**. There are
 | Site statistics | The StoryStage project | Legitimate interests: knowing which pages help. Nothing is stored on or read from the visitor's device, so PECR's cookie rule doesn't apply |
 | The Screening room playlist | The StoryStage project | Legitimate interests: showing films that their publishers asked to have shown, removed on request |
 | At home | The parent | Household use; outside UK GDPR for the parent |
+| Saved progress, in class | The school | As productions, above. At home, household use. **Rules on storing things on a device (PECR):** we think no consent is needed, because saving is part of the game the player opened, and it's used for nothing else. **To check** (Q14), as it's on by default |
 
 ### 4.2 Data minimisation
 
@@ -141,10 +146,13 @@ StoryStage is designed to process almost everything **on the device**. There are
 - **Voice audio is discarded** after transcription (14.1).
 - **Study logs** carry no names, program content, camera or voice (7.13), and use a fresh random id per session.
 - **The update check** sends only a channel or a held version (spec 05 §4.1). The installed version isn't sent, nor the name of the app or updater, though on a device whose school holds a version (`update.pin`) the held one is normally the one installed. Downloading an update shows GitHub which version it is. The rollout bucket stays on the device.
+- **Saved progress holds as little as a game needs to carry on.** Words that a player types are never saved: the file has no place for them. If a film keeps typed words in a variable, that variable starts again at its first value when someone carries on. StoryStage is built not to save numbers that a player types, such as an age or a phone number, but somebody who set out to make a film that kept one could find a way round this. For example, they could make a keypad out of objects to click, which StoryStage can't tell from a score.
 
 ### 4.3 Accuracy
 
 The Prompter can be wrong. It never decides anything about a learner: no marks, grades or assessments (requirement R9 in the Anthropic note), so its errors affect a production, not a person's record. Its changes are labelled undo steps (L8), and learners are taught to check them (teacher guide, page 5).
+
+**Scores in games:** a pupil can change their own saved score, and teachers can't see scores in the app. So a score is never evidence for marking (R23).
 
 ### 4.4 Retention
 
@@ -163,6 +171,7 @@ The Prompter can be wrong. It never decides anything about a learner: no marks, 
 | The mailing list | Until the person leaves the list; the service deletes them under its terms. **Proposed:** a list unused for 2 years is deleted |
 | Site statistics | Aggregated counts only. **Proposed:** kept 25 months, then deleted |
 | Screening room links | The email, as feedback emails (decision 0063). A film stays on the playlist until its publisher or the project removes it |
+| Saved progress | Until the player chooses "Start again", or the film is deleted for good. If the film is in the bin, its progress is there with it. If a film moves to a different folder, or is brought back from the bin into a different one, its progress is deleted, as it may be somebody else's (S4 and S8 agree; new since 0099). If the film has changed so that its progress no longer fits, or the file is of an older kind, play starts again, and the next save replaces the old file. If a school switches saving off, what's saved is deleted too, and StoryStage says so (owner, 28 Dec 2026). That needs a setting from the school that plainly says off. If the settings can't be read, or a word in them is misspelt, saving stops and nothing is deleted. No time limit (0099). A 90-day limit was offered, and the owner didn't choose it. A browser may clear its own storage sooner |
 
 ### 4.5 People's rights
 
@@ -171,6 +180,7 @@ Because StoryStage holds nothing centrally, most rights are exercised **on the d
 - **Access, erasure, rectification:** the learner, teacher or parent opens, edits or deletes the production file. Requests about pupils' data go to the school as controller.
 - **Prompter requests:** the key holder deals with Anthropic, under their account.
 - **Study logs:** they are pseudonymous, and the study team can't link a log to a child without the session id. The information sheet (19.6) says how to withdraw: the teacher can delete a pupil's sessions before export, and, if the school keeps a key between session ids and pupils, the study team deletes on request.
+- **Saved progress:** "Start again" deletes it at once, and is offered each time the film opens and while it plays. For a pupil's folder on a school device, requests go to the school.
 - **Website and feedback:** `feedback@storystage.org`.
 - **Complaints:** the ICO.
 
@@ -178,7 +188,7 @@ Because StoryStage holds nothing centrally, most rights are exercised **on the d
 
 - **Anthropic** (US): a restricted transfer, made by the key holder's organisation. It relies on Anthropic's terms and data processing addendum. **To check** (Q7): the transfer mechanism (the UK Extension to the EU–US Data Privacy Framework, or the IDTA or UK Addendum in Anthropic's DPA), and say which in the privacy notice.
 - **Anthropic, through the asset kit (F22):** a transfer made by the teacher or their school, under their own account's terms (Q13).
-- **GitHub** (US) for update checks, the asset kit's download, and the models it fetches to make a film: IP addresses, and which files were fetched.
+- **GitHub** (US) for update checks, the asset kit's download, and the models and drawings it fetches to make a film: IP addresses, and which files were fetched.
 - **Bluehost:** **to check** where it hosts `storystage.org` (Q8).
 - **Microsoft 365:** **to check** where the project's mailbox is stored (the tenant's data location, Q8).
 - **Mailchimp (F19):** keeps the list in the United States. **To check** before the first sign-up (0082): Mailchimp's data processing terms, and the safeguard they rely on for UK data (the UK Extension to the EU–US Data Privacy Framework, or the UK's transfer addendum). The owner accepts the terms.
@@ -213,6 +223,10 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R18 | A child signs up to the mailing list, or the list is exposed by the service | Possible | Minimal | Low |
 | R19 | A film on the playlist identifies a child (a full name in the credits, title or description), or was published without the permission the school or family needs | Possible | Significant | Medium |
 | R20 | A teacher shares a pupil's personal details with Claude through the asset kit (a name on a drawing, a face or a voice), or uses a personal account that allows training on it | Possible | Significant | Medium |
+| R21 | On a shared device, someone sees another person's choices or scores. In the browser version, and on a shared desktop login, nothing keeps them apart | Probable | Minimal to significant | Medium |
+| R22 | A film asks about the player, and what's saved shows something personal: their age, health or name | Possible | Significant | Medium |
+| R23 | A score is used to judge a child, though it can be wrong, changed, or somebody else's | Possible | Minimal | Low |
+| R24 | A device's own backup copies saved progress, films or the class list to somebody's personal cloud account, and nobody realises | Possible | Significant | Medium |
 
 ## 6. Measures
 
@@ -240,6 +254,10 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 | R18 | Sign-ups say they are for adults; double opt-in; open and click tracking off (0082); Mailchimp's page is linked, not embedded, so nothing loads on the site; the privacy notice names the service; a processor agreement with it (19.11) | Owner | Low |
 | R19 | The Screening room page asks for permission from parents or guardians and teachers, and for no full names or other personal details in the film, its title or description; the project checks each film against a checklist before adding it (19.12), and removes it on request; the site links to the playlist and never embeds it | Owner, D | Low |
 | R20 | The kit is for adults, optional and separate from the app; its rules and README, the website and the teacher guide tell teachers to follow the school's policy and leave out pupils' names, faces and voices; **decided (owner, 23 Dec 2026):** teachers are told to use the school's own Claude plan, and a personal account only when the school doesn't have one, with Model Improvement turned off first (the guide, the privacy notice and Resources); the guide says to delete the chat afterwards; class work is credited "made by our class". These are instructions, not controls: nothing in the kit can stop a teacher sharing a name or a face | S4, D | Medium (Q13) |
+| R21 | Each pupil's folder keeps its own; "Carry on" or "Start again" is asked before any progress shows, with neither pushed; "Start again" is easy to find while playing; a school can switch saving off, which also deletes what's saved (only a setting from the school does this, so that a file made by a learner can't wipe everyone's progress); the teacher guide tells schools that share devices about both. **Limits:** the browser version has no folders and no school setting, and R17's accepted risk applies on a shared login | S8, S5, S2, D | **Medium** (approved by the owner, 28 Dec 2026). Low where each pupil has a folder or their own sign-in |
+| R22 | No place in the file for text, tested on writing and on reading; the rule in spec 22, section 3.1, keeps typed numbers out, and if it can't tell, the value isn't saved; a line beside the question blocks and in the teacher guide: "Ask about the story, not the player"; everything stays on the device. **These are partly instructions:** nothing stops a maker writing a personal question with a list of answers, and keeping text out doesn't help there | S6, S2, S8, D | **Medium** (approved by the owner, 28 Dec 2026) |
+| R23 | Teachers can't see scores in the app; the teacher guide says not to use them for marking; no leaderboards or streaks (0101) | D, S5 | Low |
+| R24 | **Android:** backup turned off in the app, for the cloud and for moving to a new device, on Android 7 and later. Tried on an Android 14 emulator only, and some makers' devices may still copy when moving to a new device. **iPad:** to settle before that app is out: whether the class list can be left out, and what the privacy notice says. **Everywhere:** families and schools are told to save their own copies | S8, D | Low on Android with the fix. Not yet judged for the iPad |
 
 ### 6.2 Transparency (Children's code standard 4)
 
@@ -247,7 +265,12 @@ Likelihood and severity before the measures in section 6: **remote**, **possible
 - **For learners:** short, plain statements where the data is used, not just in a notice. For example:
   - on the Prompter panel: "The Prompter is a computer program. Your words go to a company called Anthropic to get an answer. Don't type your name or where you live";
   - by the microphone, the first time: "Your voice is turned into words on this device. The recording isn't kept";
-  - in study mode: "Your teacher is helping with a study about the two code editors. It records which editor you use and how long tasks take, not your name or your film".
+  - in study mode: "Your teacher is helping with a study about the two code editors. It records which editor you use and how long tasks take, not your name or your film";
+  - in games, for saved progress (F23), in the app's own words (S5 to place):
+    - the first time a place is saved in a film, under the picture: "This device remembers your place in this story. Choose Start again to clear it." In the browser version: "This browser remembers your place in this story, but the browser may clear it. Anyone who uses this browser can see it. Choose Start again to clear it."
+    - when a film with saved progress opens, before any of it shows: "Somebody has played this before on this device. Carry on from their place, or start again? Starting again clears it." It comes with the buttons "Carry on" and "Start again"
+    - before a film moves to a different folder: "This also clears the saved place in this film, whoever it belongs to." For several films: "This also clears the saved places in these films, whoever they belong to."
+    - when saving is off: "Your school has turned off saving, so this story starts from the beginning each time."
 - A learner version of the privacy notice, for ages 6 to 9 and 10 to 13, is in `docs/privacy.md`.
 
 ### 6.3 App-store privacy labels (15.5)
@@ -259,13 +282,15 @@ The full store answers, checked against both stores' rules on 4 Dec 2026, are in
 - **Apple (App Privacy):** declare **"User Content: Other User Content"**, used for **App Functionality**, **not linked** to the user's identity, **not used for tracking**. The Prompter sends the learner's text to Anthropic, a third party that keeps it for a time, so it counts as collected even though StoryStage never sees it. Nothing else is collected. Being open here is safer than "Data Not Collected".
 - **Google Play (Data safety):** declare **"App activity: other user-generated content"**, shared with Anthropic for app functionality, encrypted in transit, **optional** (the Prompter can be off), and say users can delete it (the key holder, through Anthropic).
 - **Both:** no analytics SDKs, no advertising identifiers. If the apps join Apple's **Kids category** or Google's **Families** programme (Annex B), a parental gate guards the set-up wizard and every link that leaves the app.
+- **Saved progress (F23):** no change expected. It stays on the device, and both stores' labels ask about data sent off it. **To confirm** against each store's current rules. Google's data safety form is answered only from a build that turns Android's backup off (R24).
 
 ## 7. Sign-off
 
 | Item | Name and date | Notes |
 |---|---|---|
 | Measures approved by | **[owner]** | Integrate them into the work packages named in section 6 |
-| Residual risks approved by | **[owner]** | R1, R17 (accepted, 0065) and R20 stay **medium** with the measures; no residual risk is high, so prior consultation with the ICO isn't expected (to confirm, Q10) |
+| Residual risks approved by | **[owner]** | R1, R17 (accepted, 0065), R20, R21 and R22 stay **medium** with the measures. **R21 and R22: approved by the owner, 28 Dec 2026.** R24 isn't judged for the iPad yet; no residual risk is high, so prior consultation with the ICO isn't expected (to confirm, Q10) |
+| Saved progress in games (F23) | The owner, 28 Dec 2026 | The parts on it were approved before it was built, as 0099 asks. Reviewed again before trails and the Player, which save quiz answers and finished stops on venues' shared tablets |
 | DPO or specialist advice | **[to arrange]** | Section 8 |
 | Summary of advice | | |
 | Advice accepted or overruled by | | If overruled, record why |
@@ -289,26 +314,27 @@ The full store answers, checked against both stores' rules on 4 Dec 2026, are in
 | Q11 | The Data (Use and Access) Act 2025's changes for services likely to be used by children: has anything commenced that changes this assessment? |
 | Q12 | The US: Annex B. |
 | Q13 | The asset kit (F22): are the roles in 2.5 right when a teacher uses the school's own Claude plan, and when they use a personal account? *Decided by the owner (23 Dec 2026): a personal account is only a fallback, when the school has no Claude plan.* For advice: is that enough for photos of children's drawings? |
+| Q14 | Saved progress (F23) is on by default, has no time limit, and may be used by children on shared devices. Is it exempt from asking for consent under PECR, as part of what the player asked for? Does the Children's code expect it to be off by default, or to have a time limit? |
 
 ## Annex A: the ICO Children's code, standard by standard
 
 | No. | Standard (paraphrased) | How StoryStage meets it | Gap or action |
 |---|---|---|---|
-| 1 | **Best interests of the child** come first in design | Storyboard first; the story stays the learner's; no ads, no engagement loops; a free tool for learning; accessibility to WCAG 2.2 AA | None |
+| 1 | **Best interests of the child** come first in design | Storyboard first; the story stays the learner's; no ads, no engagement loops; a free tool for learning; accessibility to WCAG 2.2 AA. Games add no leaderboards, streaks, reminders to come back or rewards for time spent: a fixed rule (0101) | None |
 | 2 | **Do a DPIA** | This document | Approve, then keep it under review (section 7) |
 | 3 | **Age-appropriate application:** fit the protections to the ages using it | One design protects the youngest (6), with no age checks on children needed: the only adult gate is for the Claude key (17.5, R1) | None |
-| 4 | **Transparency:** clear, prominent, age-appropriate privacy information, with "bite-sized" explanations at the point of use | Section 6.2; the learner version of the notice; the AI label | S5 to place the point-of-use explanations; test with children in the pilot |
-| 5 | **Detrimental use of data:** no uses shown to be harmful to children's wellbeing | No profiling, ads, rankings or streaks; the Prompter doesn't grade (R9 in the Anthropic note) | None |
+| 4 | **Transparency:** clear, prominent, age-appropriate privacy information, with "bite-sized" explanations at the point of use | Section 6.2; the learner version of the notice; the AI label. Players are told that something is saved, and how to clear it, the first time a place is saved and each time the film opens again | S5 to place the point-of-use explanations; test with children in the pilot |
+| 5 | **Detrimental use of data:** no uses shown to be harmful to children's wellbeing | No profiling, ads, rankings or streaks; the Prompter doesn't grade (R9 in the Anthropic note). Learners can still put scores in their own games | None |
 | 6 | **Policies and community standards:** uphold your own published terms | The privacy notice describes only what the app does; tests check the claims (for example that the browser build makes no third-party request, B2) | Publish terms of use with the release (owner) |
-| 7 | **Default settings:** high privacy by default | Prompter off; voice input off until the learner turns it on, and then only between two taps of a button, on the device, with nothing sent; study off; search for teachers only (0058); no sign-in to Drive or OneDrive (0065); each pupil sees only their own folder; AR recording off; no names in a film's credits unless a learner types them, with a first-names reminder beside them (11.8) | None |
+| 7 | **Default settings:** high privacy by default | Prompter off; voice input off until the learner turns it on, and then only between two taps of a button, on the device, with nothing sent; study off; search for teachers only (0058); no sign-in to Drive or OneDrive (0065); each pupil sees only their own folder; AR recording off; no names in a film's credits unless a learner types them, with a first-names reminder beside them (11.8) | **To weigh:** saved progress (F23) is **on** by default (0099). Reasons: StoryStage sends nothing, no typed words are kept, and "Start again" is asked every time. For advice: Q14 |
 | 8 | **Data minimisation** | Section 4.2 | None |
 | 9 | **Data sharing:** don't disclose children's data unless there's a compelling reason | In the app: only to Anthropic, only when the learner asks the Prompter, only at a level the teacher allows, under the adult's agreement. Outside it, a teacher can choose to share class work with Claude through the asset kit (F22) | Q13 |
 | 10 | **Geolocation:** off by default, obvious when on | No location is collected, including in AR (22.9) | None |
 | 11 | **Parental controls:** tell the child when they're being monitored | The teacher levels, the school lock and study mode are controls. The learner is told when the study is on (6.2), and that a teacher can see Prompter plans saved with a frame (spec 04 §6.7) | S5: the learner-facing study notice and the plan-visibility note |
 | 12 | **Profiling:** off by default | None at all | None |
-| 13 | **Nudge techniques:** don't nudge children to give more data or weaken protections | No dark patterns; "Skip" is always offered in set-up; nothing rewards using the Prompter | S5 to keep the set-up's Skip as visible as Continue |
+| 13 | **Nudge techniques:** don't nudge children to give more data or weaken protections | No dark patterns; "Skip" is always offered in set-up; nothing rewards using the Prompter. "Carry on" and "Start again" look alike, and neither is pushed | S5 to keep the set-up's Skip as visible as Continue |
 | 14 | **Connected toys and devices** | Not applicable | None |
-| 15 | **Online tools:** help children exercise their rights and report concerns | Report a problem (18.5); the project's safeguarding steps (`docs/feedback.md` §7) and the teacher guide's; `feedback@storystage.org` (live, 28 Nov 2026) | Done: the owner approved the safeguarding steps (29 Nov 2026, #750). Before the pilot: a safeguarding adviser checks them; a deputy lead and training |
+| 15 | **Online tools:** help children exercise their rights and report concerns | Report a problem (18.5); the project's safeguarding steps (`docs/feedback.md` §7) and the teacher guide's; `feedback@storystage.org` (live, 28 Nov 2026). "Start again" deletes saved progress at once | Done: the owner approved the safeguarding steps (29 Nov 2026, #750). Before the pilot: a safeguarding adviser checks them; a deputy lead and training |
 
 ## Annex B: the United States (decision 0043)
 

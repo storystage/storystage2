@@ -4,6 +4,7 @@
  * one production to the next, for `studio.commit`; the program isn't touched.
  */
 import {
+  OBJECT_SIZE,
   aimedAt,
   tiltOf,
   turnOf,
@@ -47,7 +48,7 @@ export const FIELD_LIMITS: Record<SetupField, { min: number; max: number; step: 
   turn: { min: 0, max: 1, step: 0.125 },
   // Degrees down: a spotlight only.
   tilt: { min: -90, max: 90, step: 1 },
-  size: { min: 0.1, max: 10, step: 0.1 },
+  size: { ...OBJECT_SIZE, step: 0.1 },
 };
 
 /**
@@ -278,36 +279,6 @@ export function withMarker(
     markers: setup.markers.map((m) => (m.id === id ? { ...m, transform } : m)),
   }));
 }
-
-/**
- * The production with a marker added where the view is (`07-ux.md` section 7.2, Add a marker):
- * a camera marker, as it keeps the view's turn too. Named `marker1`, `marker2`, … as the first
- * free.
- */
-export function addMarker(
-  p: Production,
-  scene: SceneId,
-  transform: Transform,
-): { production: Production; id: string } {
-  const taken = new Set(p.scenes.find((s) => s.id === scene)?.setup.markers.map((m) => m.id));
-  let n = 1;
-  while (taken.has(`marker${n}`)) n++;
-  const id = `marker${n}`;
-  return {
-    production: withSetup(p, scene, (setup) => ({
-      ...setup,
-      markers: [...setup.markers, { id, transform }],
-    })),
-    id,
-  };
-}
-
-/** The production without one of the scene's markers. */
-export const removeMarker = (p: Production, scene: SceneId, id: string): Production =>
-  withSetup(p, scene, (setup) => ({
-    ...setup,
-    markers: setup.markers.filter((m) => m.id !== id),
-  }));
 
 /**
  * What a handle drag did, for its undo step's name: a move along the ground or up and down, a

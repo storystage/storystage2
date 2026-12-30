@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readingVoice, ReadingVoiceContext } from '../speech/readingVoice.ts';
 import { LearnPanel } from './LearnPanel.tsx';
 import { TipBubble } from './TipBubble.tsx';
-import { readTips } from './tips.ts';
+import { aiTip, readTips } from './tips.ts';
 import { useTips } from './useTips.ts';
 
 // The first-time tips (decision 0077; Direction A 13a and 13c): each shows once, the first time
@@ -49,6 +49,8 @@ function Harness({ blocked = false }: { blocked?: boolean }) {
 }
 
 const tip = (name: string) => screen.queryByRole('region', { name: `Tip · ${name}` });
+/** A tip is hidden until its first animation frame has placed it, so the first look for one waits. */
+const shownTip = (name: string) => screen.findByRole('region', { name: `Tip · ${name}` });
 
 beforeEach(() => {
   localStorage.clear();
@@ -76,8 +78,7 @@ describe('first-time tips', () => {
     render(<Harness />);
     const rehearse = screen.getByRole('button', { name: 'Rehearse' });
     await user.click(rehearse);
-    const shown = tip('Rehearse')!;
-    expect(shown).not.toBeNull();
+    const shown = await shownTip('Rehearse');
     expect(within(shown).getByText(/^Rehearse plays your code\./)).toBeTruthy();
     expect(within(shown).getByText('New for you')).toBeTruthy();
     expect(document.activeElement).toBe(rehearse);
@@ -96,15 +97,104 @@ describe('first-time tips', () => {
     expect(readTips('sam').seen).toEqual(['Rehearse']);
   });
 
+  describe('for the AI mark, which nobody presses', () => {
+    /** A block's row with the mark that's saved with a film, in view or scrolled off. */
+    const badge = (top: number) => {
+      const row = document.createElement('div');
+      row.innerHTML = '<span class="ss-ai-saved">AI</span>';
+      document.body.append(row);
+      const mark = row.firstElementChild!;
+      mark.getBoundingClientRect = () => new DOMRect(100, top, 30, 20);
+      return row;
+    };
+    let under: Element | null = null;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      under = null;
+      document.elementFromPoint = () => under;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      document.querySelectorAll('.ss-ai-saved').forEach((mark) => mark.parentElement!.remove());
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    });
+    /** Time for a look, then for the tip to be placed, as it's hidden until then. */
+    const wait = () => {
+      act(() => void vi.advanceTimersByTime(3000));
+      act(() => void vi.advanceTimersByTime(100));
+    };
+
+    it('shows as one first comes into view, and once only', () => {
+      render(<Harness />);
+      wait();
+      expect(tip('AI')).toBeNull();
+      const row = badge(200);
+      under = row;
+      wait();
+      expect(tip('AI')?.textContent).toMatch(/A pencil means it’s been changed since/);
+      expect(readTips('sam').seen).toEqual(['AI']);
+      act(() => within(tip('AI')!).getByRole('button', { name: 'Got it' }).click());
+      wait();
+      expect(tip('AI')).toBeNull();
+    });
+
+    it('waits while the mark is out of view, or something lies over it', () => {
+      render(<Harness />);
+      const row = badge(5000);
+      under = row;
+      wait();
+      expect(tip('AI')).toBeNull();
+      row.firstElementChild!.getBoundingClientRect = () => new DOMRect(100, 200, 30, 20);
+      under = document.body;
+      wait();
+      expect(tip('AI')).toBeNull();
+      under = row;
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
+
+    it('waits while something is being dragged, so it never covers where it goes', () => {
+      render(<Harness />);
+      const press = (type: string) =>
+        act(() => void document.body.dispatchEvent(new PointerEvent(type, { bubbles: true })));
+      press('pointerdown');
+      under = badge(200);
+      wait();
+      expect(tip('AI')).toBeNull();
+      expect(readTips('sam').seen).toEqual([]);
+      press('pointerup');
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
+
+    it('goes beside the top one, whatever their order in the page', () => {
+      badge(400);
+      const above = badge(200);
+      document.elementFromPoint = (_, y) =>
+        document.querySelectorAll('.ss-ai-saved')[y > 300 ? 0 : 1]!;
+      expect(aiTip()?.anchor).toBe(above.firstElementChild);
+    });
+
+    it('waits while tips can’t show, and isn’t counted as seen', () => {
+      const { rerender } = render(<Harness blocked />);
+      under = badge(200);
+      wait();
+      expect(readTips('sam').seen).toEqual([]);
+      rerender(<Harness />);
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
+  });
+
   it('finds Shot from one of its choices, and goes with a press anywhere else or Escape', async () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole('radio', { name: 'Wide' }));
-    expect(tip('Shot')).not.toBeNull();
+    await shownTip('Shot');
     await user.click(screen.getByRole('button', { name: 'Somewhere else' }));
     expect(tip('Shot')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Rehearse' }));
-    expect(tip('Rehearse')).not.toBeNull();
+    await shownTip('Rehearse');
     await user.keyboard('{Escape}');
     expect(tip('Rehearse')).toBeNull();
   });
@@ -125,7 +215,7 @@ describe('first-time tips', () => {
     expect(tip('Rehearse')).toBeNull();
     view.rerender(<Harness />);
     await user.click(screen.getByRole('button', { name: 'Rehearse' }));
-    expect(tip('Rehearse')).not.toBeNull();
+    await shownTip('Rehearse');
   });
 
   it('waits for a dialog to close, then shows', async () => {
@@ -137,7 +227,7 @@ describe('first-time tips', () => {
     await user.click(screen.getByRole('button', { name: 'Rehearse' }));
     expect(tip('Rehearse')).toBeNull();
     act(() => scrim.remove());
-    expect(await screen.findByRole('region', { name: 'Tip · Rehearse' })).toBeTruthy();
+    await shownTip('Rehearse');
   });
 
   it('loads nothing for reading while no tip is showing (S1, #876)', async () => {

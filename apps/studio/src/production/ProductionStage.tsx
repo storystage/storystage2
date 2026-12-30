@@ -54,13 +54,16 @@ import {
   sketchedModels,
   storyboardPlan,
   type PlanBackstage,
+  partOfBackdrop,
+  withChosenBackdrop,
 } from '@storystage/staging';
 import { StoryboardSetup } from './StoryboardSetup.tsx';
 import { liveLinks, withLink } from './links.ts';
+import { addMarker } from './markers.ts';
 import { MARKER_KEY, ObjectsPanel } from './ObjectsPanel.tsx';
 import { SceneSettings } from './SceneSettings.tsx';
 import { poseJoints } from './pose.ts';
-import { partOfBackdrop, withChosenBackdrop } from './backdrops.ts';
+import { AnotherModelDialog } from './AnotherModelDialog.tsx';
 import { BackstageRail } from './BackstageRail.tsx';
 import { refusalWords } from './refusals.ts';
 import {
@@ -70,7 +73,6 @@ import {
   inFrontOfCamera,
   withCamera,
   withMarker,
-  addMarker,
 } from './setup.ts';
 import { addObject, objectName, withObject } from '@storystage/production';
 import type { EditTarget, EditableStage } from '@storystage/stage';
@@ -92,7 +94,6 @@ import type { OpenReportEmail } from '@storystage/host';
 import type { StepWorld } from '../prompter/StepEditor.tsx';
 import type { FilmSounds } from '../sound/filmSounds.ts';
 import type { SceneSounds, StudioSoundOut } from '../sound/rehearseSounds.ts';
-import { ViewPad } from './ViewPad.tsx';
 
 const SceneView = lazy(() => import('./SceneView.tsx'));
 // The Sound view loads when it's first chosen (07-ux 7.7).
@@ -578,6 +579,8 @@ export function ProductionStage({
     setStageNote(null);
     onAnnounce(words.plural('production.fromStoryboard.placed', these.length));
   };
+  // The object being given another model, and its scene: a change of scene closes it.
+  const [another, setAnother] = useState<{ scene: SceneId; name: string } | null>(null);
   const hasFrames = scene !== null && sceneFrames(p, scene).length > 0;
   const choose = (target: EditTarget | null) => {
     setChoice(target && scene !== null ? { scene, target } : null);
@@ -709,6 +712,7 @@ export function ProductionStage({
                 film={studio.session}
                 catalogue={models.catalogue}
                 thumbnail={(id) => models.thumbnail(id)}
+                readThumbnail={models.readThumbnail}
                 canAdd={studio.readOnly === null}
                 onUse={(item) => use(item)}
               />
@@ -739,7 +743,6 @@ export function ProductionStage({
                       />
                       <p className="pr-in-shot" />
                     </div>
-                    <ViewPad isDisabled onMove={() => {}} onMoveEnd={() => {}} />
                   </div>
                 }
               >
@@ -804,10 +807,12 @@ export function ProductionStage({
                   }}
                   onAddMarker={(transform) => {
                     if (!studio) return;
-                    const { production: next, id } = addMarker(studio.production, scene, transform);
-                    studio.commit(words.t('production.view.addMarkerStep', { name: id }), next);
-                    choose({ marker: id });
-                    onAnnounce(words.t('production.view.markerAdded', { name: id }));
+                    const added = addMarker(studio.production, scene, transform, (name) =>
+                      words.t('production.view.addMarkerStep', { name }),
+                    );
+                    if (!added.ok || !studio.step(added.step).ok) return;
+                    choose({ marker: added.name });
+                    onAnnounce(words.t('production.view.markerAdded', { name: added.name }));
                   }}
                   onCameraStepped={(transform, step) => {
                     if (!studio) return;
@@ -860,6 +865,7 @@ export function ProductionStage({
                     typeof o.model === 'string' ? (models.item(o.model)?.light ?? null) : null
                   }
                   takesPaint={(o) => typeof o.model !== 'string' || !models.item(o.model)?.glows}
+                  onAnother={(name) => setAnother({ scene, name })}
                   isPerson={(o) =>
                     typeof o.model === 'string' &&
                     (models.item(o.model)?.themes.some((t) => PEOPLE_THEMES.has(t)) ?? false)
@@ -871,6 +877,19 @@ export function ProductionStage({
                       : words.t('production.objects.standIn', { kind: o.model.standIn })
                   }
                 />
+                {another?.scene === scene && (
+                  <AnotherModelDialog
+                    studio={studio}
+                    scene={scene}
+                    name={another.name}
+                    catalogue={models.catalogue}
+                    thumbnail={(id) => models.thumbnail(id)}
+                    readThumbnail={models.readThumbnail}
+                    onAnnounce={onAnnounce}
+                    onReveal={onReveal}
+                    onClose={() => setAnother(null)}
+                  />
+                )}
                 <SceneSettings studio={studio} scene={scene} />
                 <section className="pr-scene-length" aria-label={words.t('production.sceneLength')}>
                   <SceneLength

@@ -18,7 +18,7 @@ import type {
   FramePart,
   VoicedLine,
 } from '@storystage/export';
-import { nodeId, type Statement } from '@storystage/ast';
+import { nodeId, type Expression, type Statement } from '@storystage/ast';
 import {
   inMemoryPorts,
   serve,
@@ -29,9 +29,9 @@ import {
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY } from '@storystage/story-api';
+import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
@@ -94,6 +94,36 @@ const checkingWorker = (result: unknown) => (): ImportWorker => {
 };
 
 const STILL_BUTTON = 'Show this frame’s still';
+
+/** The example film, with a speak line at the end of its first scene. */
+function withSpeakLine(): Production {
+  const p = exampleProduction();
+  const [type1, ...types] = p.program.types;
+  const [method, ...methods] = type1!.methods;
+  const speak: Statement = {
+    id: nodeId('speaktbb'),
+    kind: 'call',
+    target: {
+      id: nodeId('speaktbr'),
+      kind: 'fieldRef',
+      target: { id: nodeId('speaktbs'), kind: 'this' },
+      field: nodeId('scene1p'),
+    },
+    callee: { kind: 'story', name: 'speakLine' },
+    args: { text: { id: nodeId('speaktbx'), kind: 'text', value: 'Wait for me!' } },
+    details: {},
+  };
+  return {
+    ...p,
+    program: {
+      ...p.program,
+      types: [
+        { ...type1!, methods: [{ ...method!, body: [...method!.body, speak] }, ...methods] },
+        ...types,
+      ],
+    },
+  };
+}
 
 function harness(
   over: {
@@ -292,6 +322,44 @@ describe('ScreeningTab', () => {
     expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
     const shown = made.find((m) => !m.hidden)!.stage;
     await waitFor(() => expect(shown.calls.some((c) => c.method === 'load')).toBe(true));
+  });
+
+  it('asks the viewer under the picture, inside the player, and goes on when answered (spec 22 7)', async () => {
+    const base = withFilmKind(exampleProduction(), 'interactive');
+    const [first, ...types] = base.program.types;
+    const [method, ...methods] = first!.methods;
+    const speak = withSpeakLine().program.types[0]!.methods[0]!.body.at(-1)!;
+    if (speak.kind !== 'call') throw new Error('not a call');
+    const ask = {
+      ...speak,
+      callee: { kind: 'story' as const, name: 'say' },
+      args: {
+        text: {
+          id: nodeId('askingq'),
+          kind: 'functionCall' as const,
+          target: { id: nodeId('askingr'), kind: 'this' as const },
+          callee: { kind: 'story' as const, name: 'getStringFromUser' },
+          args: {
+            message: { id: nodeId('askingm'), kind: 'text' as const, value: 'Who goes there?' },
+          },
+          details: {},
+        },
+      },
+    };
+    const program = {
+      ...base.program,
+      types: [{ ...first!, methods: [{ ...method!, body: [ask] }, ...methods] }, ...types],
+    };
+    harness({ production: { ...base, program } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    const box = await screen.findByRole('group', { name: 'Question' }, { timeout: 5_000 });
+    expect(within(box).getByText('Who goes there?')).toBeTruthy();
+    // In the player, so it's there in full screen, and not over the picture.
+    expect(box.closest('.sr-player')).not.toBeNull();
+    expect(box.closest('.sr-picture')).toBeNull();
+    await userEvent.type(within(box).getByRole('textbox'), 'Only me{Enter}');
+    expect(screen.queryByRole('group', { name: 'Question' })).toBeNull();
+    expect(await screen.findByText(/Only me/, { selector: '.sr-caption' })).toBeTruthy();
   });
 
   it('tells the App the place it is at', async () => {
@@ -929,33 +997,40 @@ describe('ScreeningTab', () => {
     quiet.mockRestore();
   }, 20_000);
 
+  it('says before the export that this device can’t put sound into a film, asked once', async () => {
+    const canEncodeAudio = vi.fn(async () => false);
+    const exportOptions = {
+      ...FAKE_ENCODING,
+      backend: { ...FAKE_ENCODING.backend, canEncodeAudio },
+    };
+    harness({ production: withSpeakLine(), exportOptions });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(canEncodeAudio).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    expect(await within(dialog).findByText(/so this film will be silent/)).toBeTruthy();
+    expect(canEncodeAudio).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  it('doesn’t ask about sound for a film with nothing to hear', async () => {
+    const canEncodeAudio = vi.fn(async () => false);
+    const exportOptions = {
+      ...FAKE_ENCODING,
+      backend: { ...FAKE_ENCODING.backend, canEncodeAudio },
+    };
+    harness({ exportOptions });
+    await screen.findByRole('button', { name: 'Play' });
+    await screen.findByRole('button', { name: STILL_BUTTON });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    // The film is measured by now, as its size is known.
+    expect(await within(dialog).findByText(/The file will be about/)).toBeTruthy();
+    expect(canEncodeAudio).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText(/will be silent/)).toBeNull();
+  }, 15_000);
+
   it('voices an exported film’s speak lines with the studio’s voices, prepared first', async () => {
-    const p = exampleProduction();
-    const [type1, ...types] = p.program.types;
-    const [method, ...methods] = type1!.methods;
-    const speak: Statement = {
-      id: nodeId('speaktbb'),
-      kind: 'call',
-      target: {
-        id: nodeId('speaktbr'),
-        kind: 'fieldRef',
-        target: { id: nodeId('speaktbs'), kind: 'this' },
-        field: nodeId('scene1p'),
-      },
-      callee: { kind: 'story', name: 'speakLine' },
-      args: { text: { id: nodeId('speaktbx'), kind: 'text', value: 'Wait for me!' } },
-      details: {},
-    };
-    const production: Production = {
-      ...p,
-      program: {
-        ...p.program,
-        types: [
-          { ...type1!, methods: [{ ...method!, body: [...method!.body, speak] }, ...methods] },
-          ...types,
-        ],
-      },
-    };
+    const production = withSpeakLine();
     const prepared: VoicedLine[] = [];
     const voices: FilmVoices = {
       sampleRate: 24_000,
@@ -1101,9 +1176,11 @@ describe('ScreeningTab', () => {
       },
     };
     const prepared: VoicedLine[] = [];
+    let ready = () => {};
+    const making = new Promise<void>((r) => (ready = r));
     const voices: FilmVoices = {
       sampleRate: 24_000,
-      prepare: async (lines) => void prepared.push(...lines),
+      prepare: (lines) => (prepared.push(...lines), making),
       sound: (l) => new Float32Array(Math.round(l.seconds * 24_000)).fill(0.5),
     };
     const ctx = new FakeAudioContext();
@@ -1113,6 +1190,12 @@ describe('ScreeningTab', () => {
     await screen.findByRole('button', { name: 'Play' });
     expect(made).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    // While the voices are made it's Pause already, which stops the film from starting.
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(ctx.sources).toHaveLength(0);
+    ready();
     await waitFor(() => expect(ctx.sources).toHaveLength(1));
     // The Credits section and the film each ask; the studio's cache makes a line once.
     expect([...new Set(prepared.map((l) => l.text))]).toEqual(['Wait for me!']);
@@ -1430,8 +1513,124 @@ describe('ScreeningTab', () => {
     expect(screen.queryByText(cut)).toBeNull();
   });
 
+  describe('moving things (spec 23)', () => {
+    /** The example with a first scene where the viewer can move the penguin and the fox. */
+    function withMoving(): Production {
+      const p = withFilmKind(exampleProduction(), 'interactive');
+      const [first, ...rest] = p.program.types;
+      const items = ['penguin', 'fox'].map((name, i): Expression => {
+        const target = { id: nodeId(`movth${i}`), kind: 'this' as const };
+        const field = first!.fields.find((f) => f.name === name)!.id;
+        return { id: nodeId(`movfi${i}`), kind: 'fieldRef', target, field };
+      });
+      const of = { kind: 'story' as const, name: 'Model' as const };
+      const listener = {
+        id: nodeId('movlis'),
+        kind: 'listener' as const,
+        event: 'letViewerMove',
+        args: { objects: { id: nodeId('movarr'), kind: 'arrayOf' as const, of, items } },
+        details: {},
+        params: [],
+        body: [],
+      };
+      const types = [{ ...first!, listeners: [listener] }, ...rest];
+      return { ...p, program: { ...p.program, types } };
+    }
+    const button = () => screen.queryByRole('button', { name: 'Move things' });
+    const badges = () => document.querySelectorAll('.mv-badge').length;
+    /** The film playing, with the two to move on its stage. */
+    async function playing(before?: (user: UserEvent) => Promise<unknown>) {
+      const user = userEvent.setup();
+      const shown = harness({ production: withMoving() });
+      const play = await screen.findByRole('button', { name: 'Play' });
+      await before?.(user);
+      expect(button()).toBeNull();
+      // Its space is there before a run.
+      expect(document.querySelector('.sr-player .sr-below')).toBeTruthy();
+      await user.click(play);
+      await screen.findByRole('button', { name: 'Pause' });
+      const stage = shown.made.find((m) => !m.hidden)!.stage;
+      const watch = () =>
+        act(() => {
+          stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+          stage.seek(micros(1));
+        });
+      watch();
+      return { ...shown, user, stage, watch };
+    }
+
+    it('has the strip in the player under the picture, and the badges behind the captions', async () => {
+      const { user, stage } = await playing();
+      expect(badges()).toBeGreaterThan(0);
+      expect(document.querySelector('.sr-picture > .sr-canvas + .mv-badges')).toBeTruthy();
+      expect(button()!.closest('.sr-player')).toBeTruthy();
+      expect(button()!.closest('.sr-picture, .sr-controls')).toBeNull();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: /^Move penguin/ }));
+      await user.click(screen.getByRole('button', { name: 'Slide right' }));
+      expect(stage.viewer.held()).toBe('penguin');
+    });
+
+    it('stays open on a pause, switched off, with no badges, and for the rest of the run', async () => {
+      const { user } = await playing();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      expect(badges()).toBe(0);
+      const penguin = screen.getByRole('button', { name: /^Move penguin/ });
+      expect(penguin.getAttribute('aria-disabled')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    // S1's find, 29 Dec 2026: only a run from the start counted as one.
+    it.each([
+      [
+        'a click along the bar',
+        async () => {
+          const bar = screen.getByRole('slider', { name: /film/i });
+          bar.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+          fireEvent.click(bar, { clientX: 20 });
+          await waitFor(() => expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0));
+        },
+      ],
+      [
+        'choosing a later frame',
+        async (user: UserEvent) =>
+          user.click(await screen.findByRole('button', { name: 'Next frame' })),
+      ],
+    ])('is there when the first Play is from part-way in, after %s', async (_, before) => {
+      await playing(before);
+      const bar = screen.getByRole('slider', { name: /film/i });
+      expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+      expect(button()).toBeTruthy();
+      expect(badges()).toBeGreaterThan(0);
+    });
+
+    it('is closed again when the film is played from its start', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      const bar = screen.getByRole('slider', { name: /film/i });
+      bar.focus();
+      await user.keyboard('{Home}');
+      await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
+      await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('isn’t there, nor its space, in a film with nothing to move', async () => {
+      harness();
+      await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+      expect(button()).toBeNull();
+      expect(document.querySelector('.sr-below')).toBeNull();
+    });
+  });
+
   it("says so in plain words when this device can't make a stage", async () => {
     harness({ stage: async () => Promise.reject(new Error('no WebGL')) });
-    expect(await screen.findByText(/can't show the film here/)).toBeTruthy();
+    expect(await screen.findByText(/can’t show the film here/)).toBeTruthy();
   });
 });

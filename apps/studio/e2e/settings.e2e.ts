@@ -1,5 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { DEV_STUDIO } from './devStudio.ts';
+
+/** The version that's built, as the page says it. */
+const { version: VERSION } = JSON.parse(
+  readFileSync(new URL('../../desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 // Settings › Class set-up in a real browser (docs/spec/07-ux.md section 9.4): reached from the
 // name page's corner, pupils added and imported into the browser's own storage, a film moved to
@@ -103,6 +110,7 @@ test('a film goes to the bin and back, from Settings in the studio', async ({ pa
 test('the teacher imports a model through the real worker, and it joins the class', async ({
   page,
 }) => {
+  test.setTimeout(150_000);
   const { box, glbFromMesh } = await import('@storystage/sketches/testing');
   const glb = await glbFromMesh(box([0, 0, 0], [1, 1, 1]));
   await startWithClass(page, ['Sam']);
@@ -128,6 +136,35 @@ test('the teacher imports a model through the real worker, and it joins the clas
   expect(await seriousIssues(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Add to class models' }).click();
   await expect(models.getByText('Wooden crate', { exact: true })).toBeVisible();
+
+  // In Props as soon as Settings closes: it used to take a restart (S8, 27 Dec).
+  await page.getByRole('button', { name: 'Back to the names' }).click();
+  await page.getByRole('row', { name: 'Sam' }).click();
+  for (const name of ['Title', 'Logline', 'Synopsis'])
+    await page.getByRole('textbox', { name, exact: true }).fill('The lost crate');
+  await page.getByRole('button', { name: 'Add a scene' }).click();
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await page.getByRole('button', { name: 'Props', exact: true }).click();
+  // With its own picture, before any film uses it (it was a plain icon until then).
+  const picture = page.getByRole('row', { name: 'Wooden crate' }).locator('img');
+  await expect(picture).toHaveAttribute('src', /^blob:/);
+  await expect
+    .poll(() => picture.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  const add = page.getByRole('button', { name: 'Add Wooden crate to the scene' });
+  await add.click();
+  const objects = page.getByRole('listbox', { name: 'Objects in this scene' });
+  const crate = objects.getByRole('option', { name: /^woodenCrate/ });
+  await expect(crate).toBeVisible();
+
+  // Moved to the bin, it leaves Props, and the film open now keeps its own.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const toBin = page.getByRole('button', { name: 'Move to the bin: Wooden crate' });
+  await toBin.click();
+  await expect(toBin).toBeHidden();
+  await page.getByRole('button', { name: 'Back to Production stage' }).click();
+  await expect(crate).toBeVisible();
+  await expect(add).toBeHidden();
 });
 
 test('About StoryStage gives the version and every shipped credit, with its links', async ({
@@ -177,7 +214,7 @@ test('About StoryStage gives the version and every shipped credit, with its link
   await page.goto('/?example');
   await page.getByRole('button', { name: 'Settings' }).click();
   const about = page.getByRole('region', { name: 'About StoryStage' });
-  await expect(about.getByText('The browser version')).toBeVisible();
+  await expect(about.getByText(`The browser version, ${VERSION}`, { exact: true })).toBeVisible();
   // The stores ask for the privacy notice inside the app (#993): a link out, never a page in it.
   await expect(about.getByRole('link', { name: 'Privacy notice' })).toHaveAttribute(
     'href',
@@ -238,5 +275,81 @@ test('Help and guides links to the teacher guide and the teacher pack, in a new 
   await expect(tab).toHaveURL('https://storystage.org/teacher-guide/');
   await tab.close();
   await expect(help).toBeVisible();
+  expect(await seriousIssues(page)).toEqual([]);
+});
+
+test('films StoryStage can’t open are counted before a pupil or the bin goes', async ({ page }) => {
+  await startWithClass(page, ['Sam', 'Ana']);
+  // Issue 1496: a record cut off part-way, and one from a newer StoryStage, in the browser's store.
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const put = async (path: string[], text: string) => {
+      let folder = root;
+      for (const part of path.slice(0, -1))
+        folder = await folder.getDirectoryHandle(part, { create: true });
+      const file = await folder.getFileHandle(path.at(-1)!, { create: true });
+      const writable = await file.createWritable();
+      await writable.write(text);
+      await writable.close();
+    };
+    await put(['classes', 'pupils', 'sam', 'lost', 'meta.json'], '{"layout":1,"na');
+    await put(['classes', 'bin', 'ana', 'ahead', 'meta.json'], '{"layout":99}');
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const bin = page.getByRole('region', { name: 'The bin' });
+  await expect(bin.getByText('A film made with a newer StoryStage')).toBeVisible();
+
+  const sam = page.getByRole('row', { name: 'Open Sam’s folder' });
+  await expect(sam).toContainText('1 film');
+  await sam.click();
+  await expect(page.getByText('A film StoryStage can’t open', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove' }).click();
+  const remove = page.getByRole('dialog', { name: 'Remove Sam?' });
+  await expect(remove).toContainText(
+    'StoryStage can’t open their film, but it goes to the bin too.',
+  );
+  await remove.getByRole('button', { name: 'Remove' }).click();
+  await expect(bin.getByText('1 film · Removed this minute')).toBeVisible();
+
+  await bin.getByRole('button', { name: 'Empty the bin' }).click();
+  const empty = page.getByRole('dialog', { name: 'Empty the bin?' });
+  await expect(empty).toContainText('2 films that StoryStage can’t open will be deleted.');
+  await expect(empty).toContainText('Some were made with a newer StoryStage.');
+  expect(await seriousIssues(page)).toEqual([]);
+  await empty.getByRole('button', { name: 'Empty the bin' }).click();
+  await expect(bin.getByText('The bin is empty.')).toBeVisible();
+});
+
+// Spec 05 section 3.9: a settings file that no administrator made, as a learner's would be. The
+// browser version has no settings of its own, so a test gives them on the development server.
+test('Settings says why something is off when a school didn’t choose it', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.addInitScript(() => {
+    const storage = window.localStorage;
+    storage.setItem('storystage.appearance', JSON.stringify({ theme: 'light', textSize: 1.5 }));
+    window.__storystagePrompter = { level: 'off', replies: [] };
+    window.__storystagePolicy = {
+      source: 'file',
+      trusted: false,
+      diagnostic: 'Line 2: unknown setting, ignored.',
+      set: ['editor.locked'],
+      editor: { default: 'blocks', locked: true },
+    };
+  });
+  await page.goto(`${DEV_STUDIO}/?example`);
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.getByText('Set to Blocks on this device. Settings says why.')).toBeVisible();
+  await expect(page.getByText('The Prompter is off on this device.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const card = page.getByRole('region', {
+    name: 'An administrator didn’t make the settings file on this device',
+  });
+  // The first thing there, as that's what sent people here.
+  await expect(card.getByRole('heading').first()).toBeInViewport();
+  await expect(card.getByText('Line 2: unknown setting, ignored.')).toBeVisible();
+  await expect(card.getByRole('listitem')).toHaveText(['editor.locked']);
+  await expect(page.getByText(/your school/i)).toHaveCount(0);
   expect(await seriousIssues(page)).toEqual([]);
 });

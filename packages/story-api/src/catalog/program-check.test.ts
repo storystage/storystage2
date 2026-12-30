@@ -4,12 +4,13 @@ import {
   type Expression,
   type ListenerDecl,
   type MethodDecl,
+  type NodeId,
   type Program,
   type Statement,
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
-import { ids, sampleProgram } from '@storystage/ast/testing';
+import { filmIds, filmProgram, ids, sampleProgram } from '@storystage/ast/testing';
 import { describe, expect, it } from 'vitest';
 import { checkProgram } from './program-check.ts';
 
@@ -322,7 +323,7 @@ describe('choices', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatchObject({
       name: 'scene',
-      reason: 'There’s no scene called Beach. Choose another one.'.replace('’', "'"),
+      reason: 'There’s no scene called Beach. Choose another one.',
     });
     expect(checkProgram(programWith(body()))).toEqual([]);
   });
@@ -458,6 +459,68 @@ describe('statements', () => {
     expect(check([local('Boolean', notting)])).toHaveLength(1);
     const joined: Expression = { id: id(), kind: 'join', left: text('a'), right: num(1) };
     expect(check([local('Text', joined)])).toEqual([]);
+    // "=, ignoring capitals" is for words, on both sides (spec 22, 7.2).
+    const same = (left: Expression, right: Expression): Statement =>
+      local('Boolean', { ...{ id: id(), kind: 'compare', op: 'sameWord' }, left, right });
+    expect(check([same(text('Yes'), text('yes'))])).toEqual([]);
+    expect(check([same(num(1), text('yes'))])).toHaveLength(1);
+    expect(check([same(text('yes'), bool(true))])).toHaveLength(1);
+  });
+
+  it('gives chance the type of what it chooses from (spec 22, 7.3)', () => {
+    const number = (gives: 'WholeNumber' | 'Number', from: Expression, to: Expression) =>
+      ({ id: id(), kind: 'randomNumber', gives, from, to }) as const;
+    const item = (list: Expression) => ({ id: id(), kind: 'randomItem', list }) as const;
+    const words = (...items: Expression[]): Expression => ({
+      ...{ id: id(), kind: 'arrayOf' },
+      of: story('Text'),
+      items,
+    });
+    const local = (type: string, value: Expression): Statement => ({
+      ...{ id: id(), kind: 'local', name: 'x' },
+      ...{ type: story(type), value },
+    });
+    const dice = () => number('WholeNumber', whole(1), whole(6));
+    expect(check([local('WholeNumber', dice())])).toEqual([]);
+    expect(check([local('Number', dice())])).toEqual([]);
+    expect(check([local('Number', number('Number', num(0.5), whole(2)))])).toEqual([]);
+    // One with decimals isn't whole, and nor can a whole one's ends have any.
+    expect(check([local('WholeNumber', number('Number', whole(1), whole(6)))])).toHaveLength(1);
+    expect(check([local('Number', number('WholeNumber', num(0.5), whole(6)))])).toHaveLength(1);
+    expect(check([local('Text', item(words(text('Boo!'), text('Hello'))))])).toEqual([]);
+    expect(check([local('Number', item(words(text('Boo!'))))])).toHaveLength(1);
+    expect(check([local('Text', item(text('Boo!')))])).toEqual([
+      'That doesn’t fit here. Choose something else.',
+    ]);
+    expect(check([local('Text', item(words()))])).toEqual([
+      'This list is empty, so there’s nothing to choose from. Add something to it.',
+    ]);
+  });
+
+  it('refuses a question’s choices that nobody could choose between (spec 22, 7.1)', () => {
+    const ask = (choices: Expression): Statement => ({
+      ...{ id: id(), kind: 'local', name: 'x', type: story('Text') },
+      value: {
+        ...{ id: id(), kind: 'functionCall', target: cat(), details: {} },
+        callee: { kind: 'story', name: 'getChoiceFromUser' },
+        args: { message: text('Which door?'), choices },
+      },
+    });
+    const list = (...items: Expression[]): Expression => ({
+      ...{ id: id(), kind: 'arrayOf', of: story('Text') },
+      items,
+    });
+    expect(check([ask(list(text('The left door'), text('The right door')))])).toEqual([]);
+    // One being put in, with none of its choices written yet.
+    expect(check([ask({ id: id(), kind: 'none' })])).toEqual([]);
+    expect(check([ask(list({ id: id(), kind: 'none' }, { id: id(), kind: 'none' }))])).toEqual([]);
+    expect(check([ask(list(text('The left door')))])).toEqual([
+      'A question needs at least two choices. Add another one first.',
+    ]);
+    expect(check([ask(list(text('Left'), text('left')))])).toEqual([
+      'Two of the choices read the same. Capitals don’t count. Change one of them.',
+    ]);
+    expect(check([ask(text('Left'))])).toHaveLength(1);
   });
 
   it('gives a whole number from whole sums, but a number from dividing', () => {
@@ -547,6 +610,34 @@ describe('events', () => {
     expect(refuse(withListener({ details }))).toHaveLength(1);
   });
 
+  it('refuses a question to the viewer in an event’s own values, and takes one inside it', () => {
+    const asks = (): Expression => ({
+      id: id(),
+      kind: 'functionCall',
+      target: cat(),
+      callee: { kind: 'story', name: 'getDoubleFromUser' },
+      args: { message: text('How often?') },
+      details: {},
+    });
+    const sum: Expression = {
+      id: id(),
+      kind: 'arithmetic',
+      op: 'add',
+      left: num(1),
+      right: asks(),
+    };
+    for (const seconds of [asks(), sum]) {
+      const found = checkProgram(withListener({ event: 'timer', args: { seconds } }));
+      expect(found).toMatchObject([
+        { key: 'questionInEvent', reason: expect.stringMatching(/Ask it inside the event/) },
+      ]);
+    }
+    const body = [
+      call(cat(), 'move', { direction: choice('MoveDirection', 'up'), amount: asks() }),
+    ];
+    expect(refuse(withListener({ event: 'timer', args: { seconds: num(1) }, body }))).toEqual([]);
+  });
+
   it('gives a handler only what the event gives, and allows a narrower type', () => {
     const param = (name: string, type: TypeRef) =>
       ({ id: id(), kind: 'parameter', name, type, default: null }) as const;
@@ -616,5 +707,36 @@ describe('checking only some methods (canDrop, spec 14 3h)', () => {
     const program = programWith([], { methods: [answer] });
     expect(checkProgram(program, {}, new Set([answer.id]))).toHaveLength(1);
     expect(checkProgram(program, {}, new Set([program.types[0]!.methods[0]!.id]))).toEqual([]);
+  });
+});
+
+describe('the film’s own variables (spec 22, section 2)', () => {
+  const setTo = (field: NodeId, value: Expression): Program => {
+    const p = filmProgram();
+    const node: Statement = {
+      id: nodeId('setfil'),
+      kind: 'assign',
+      target: { id: nodeId('setflt'), kind: 'filmRef', field },
+      value,
+    };
+    return {
+      ...p,
+      types: p.types.map((t) => ({
+        ...t,
+        methods: t.methods.map((m) => (m.id === ids.main ? { ...m, body: [node] } : m)),
+      })),
+    };
+  };
+  const words: Expression = { id: nodeId('wordsx'), kind: 'text', value: 'a' };
+
+  it('are used as their type says', () => {
+    expect(checkProgram(filmProgram())).toHaveLength(checkProgram(sampleProgram()).length);
+    // The sample's own two problems aren't in what's compared.
+    const check = (p: Program) => checkProgram(p).filter((x) => x.node !== ids.answer);
+    expect(check(setTo(filmIds.name, words))).toEqual([]);
+    expect(check(setTo(filmIds.coins, words))).toMatchObject([{ node: 'setfil' }]);
+    // A film variable's value has its type too.
+    const coins: Expression = { id: nodeId('coinsr'), kind: 'filmRef', field: filmIds.coins };
+    expect(check(setTo(filmIds.found, coins))).toMatchObject([{ node: 'setfil' }]);
   });
 });

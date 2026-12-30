@@ -26,6 +26,7 @@ import type {
   Vec3,
   Watch,
 } from '@storystage/story-api';
+import type { Overlap } from './rods.ts';
 
 export interface Speech {
   readonly text: string;
@@ -182,7 +183,10 @@ export interface ViewerMoves {
    */
   putBack(): boolean;
 
-  /** Done: lets go. If it had been moved, and is on something, this fires `dropped`. */
+  /**
+   * Done: lets go. If it had been moved, and is on something, this fires `dropped`. So does Done
+   * after a pause that let go of it, if it's still where these calls left it.
+   */
   putDown(): void;
 
   /** Where an object is, in facts for a sentence. Throws `unknown_object`. */
@@ -210,6 +214,12 @@ export interface Stage {
    * report.
    */
   preload(setup: SceneSetup): Promise<void>;
+
+  /**
+   * Ends a crossfade that's still going: the scene before goes now, and the new one is seen whole.
+   * Going back in the scene doesn't bring it back. With none going, it does nothing.
+   */
+  endCrossfade(): void;
 
   /**
    * What the last `load` couldn't find, in set-up order: the backdrop's parts, then each object's
@@ -248,6 +258,16 @@ export interface Stage {
 
   /** Answers a question at `query.at`, without moving the scene from its last `seek`. */
   answer(query: StageQuery): StageQueryResult;
+
+  /**
+   * How far two characters are in each other after the last `seek`, by the head, neck and trunk of
+   * each: a hand held, or an arm round somebody, doesn't count. Null if they aren't, if either has
+   * no joints of its own to go by, such as a prop or a stand-in, or if either has faded out, as
+   * nobody can see it. For the automatic check's
+   * note; the scene isn't changed, and no program can ask it. Working out a model's shape is left
+   * until the first time it's asked for, so ask only about two that are touching.
+   */
+  overlap(a: ObjectId, b: ObjectId): Overlap | null;
 
   /** Listens for clicks, keys, collisions and proximity. Returns a function that stops listening. */
   onEvent(listener: (event: StageEvent) => void): () => void;
@@ -320,7 +340,10 @@ export interface PoseEvent {
 
 /** What's at a point of the view. */
 export interface Picked {
-  /** The object or marker there, nearest first; null for the ground, the sky or nothing. */
+  /**
+   * What's there, by what's drawn: a marker, which shows through everything, then the nearest
+   * object; null for the ground, the sky or nothing.
+   */
   readonly target: EditTarget | null;
   /** Where the point meets the ground (y = 0, or a room's floor) within 256 m; null above it. */
   readonly ground: Vec3 | null;
@@ -392,7 +415,9 @@ export interface EditableStage extends Stage {
 
   /**
    * Listens for a click or tap on the view while editing that didn't start a handle drag, with
-   * what was there, as `pick` gives it. Returns a function that stops listening.
+   * what was there, as `pick` gives it. A press on the turning ring or the resizing knob that never
+   * moves is one only if something other than the chosen thing shows there. Returns a function that
+   * stops listening.
    */
   onTap(listener: (picked: Picked) => void): () => void;
 

@@ -4,7 +4,7 @@ import {
   type HostInterface,
   type PrompterUsage,
 } from '@storystage/host';
-import { memoryClassFolders, memoryFilePicker } from '@storystage/host/testing';
+import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
 import {
   ProductionSaver,
   exampleProduction,
@@ -195,6 +195,20 @@ describe('Pupils and folders (07-ux 9.4)', () => {
     expect(await classes.bin()).toEqual([]);
   });
 
+  it('says so when the bin can’t be emptied, and still shows what’s in it', async () => {
+    const { classes, pupils } = await classOf('Sam');
+    const key = await saveFilm(classes, pupils[0]!.id, 'Kite');
+    await (await classes.folder(pupils[0]!.id)).remove(key);
+    const emptyBin = () => Promise.reject(new Error('locked'));
+    render(<ClassSetup host={hostWith({ ...classes, emptyBin })} />);
+    await screen.findByRole('row', { name: 'Open Sam’s folder' });
+    await userEvent.click(await within(bin()).findByRole('button', { name: 'Empty the bin' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Empty the bin?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Empty the bin' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('That couldn’t be done');
+    expect(within(bin()).getByText('Kite')).toBeTruthy();
+  });
+
   it('won’t remove the pupil whose folder is open, nor bin the open film', async () => {
     const { classes, pupils } = await classOf('Sam');
     const key = await saveFilm(classes, pupils[0]!.id, 'Kite');
@@ -205,6 +219,352 @@ describe('Pupils and folders (07-ux 9.4)', () => {
     expect(
       screen.getByRole('button', { name: 'Move to the bin: Kite' }).hasAttribute('disabled'),
     ).toBe(true);
+  });
+});
+
+/**
+ * Films that are there but can't be opened (issue 1496; spec 05 section 6.2), made as they happen:
+ * a record cut off part-way, one another program holds, and one from a newer StoryStage.
+ */
+describe('films StoryStage can’t open', () => {
+  type State = 'damaged' | 'held' | 'newer';
+
+  async function classWith(...names: string[]) {
+    const store = memoryStore();
+    const held = new Set<string>();
+    let locked = false;
+    const classes = memoryClassFolders(undefined, undefined, {
+      ...store,
+      read: (path) =>
+        held.has(path.join('/')) ? Promise.reject(new Error('held')) : store.read(path),
+      list: (path) =>
+        locked && path[0] === 'bin' ? Promise.reject(new Error('held')) : store.list(path),
+    });
+    const pupils = [];
+    for (const name of names) pupils.push(await classes.addPupil(name));
+    const spoil = async (area: 'pupils' | 'bin', pupil: string, key: string, state: State) => {
+      const meta = [area, pupil, key, 'meta.json'];
+      if (state === 'held') return void held.add(meta.join('/'));
+      await store.write(
+        meta,
+        new TextEncoder().encode(state === 'newer' ? '{"layout":99}' : '{"layout":1,"na'),
+      );
+    };
+    return {
+      classes,
+      ids: pupils.map((p) => p.id),
+      spoil,
+      letGo: () => held.clear(),
+      lockBin: (on: boolean) => (locked = on),
+      /** A film in the pupil's folder, or the bin, that can't be opened. */
+      async film(area: 'pupils' | 'bin', pupil: string, state: State) {
+        const key = await saveFilm(classes, pupil, 'Lost');
+        if (area === 'bin') await (await classes.folder(pupil)).remove(key);
+        await spoil(area, pupil, key, state);
+      },
+    };
+  }
+
+  /** The page, once it has read the class. */
+  const show = async (classes: ClassFolders) => {
+    const page = render(<ClassSetup host={hostWith(classes)} />);
+    await screen.findByRole('region', { name: 'The bin' });
+    return page;
+  };
+  const openSam = async () =>
+    userEvent.click(await screen.findByRole('row', { name: 'Open Sam’s folder' }));
+  const removeBox = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    return screen.findByRole('dialog', { name: 'Remove Sam?' });
+  };
+  const emptyBox = async () => {
+    await userEvent.click(await within(bin()).findByRole('button', { name: 'Empty the bin' }));
+    return screen.findByRole('dialog', { name: 'Empty the bin?' });
+  };
+  const paragraphs = (box: HTMLElement) =>
+    [...box.querySelectorAll('.st-dialog-text')].map((p) => p.textContent);
+
+  it('counts one in the pupil’s folder, and says so before the pupil is removed', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('pupils', ids[0]!, 'damaged');
+    await show(classes);
+    const row = await screen.findByRole('row', { name: 'Open Sam’s folder' });
+    expect(row.textContent).toContain('1 film');
+    await openSam();
+    expect(screen.queryByText('No films yet.')).toBeNull();
+    expect(screen.getByText('A film StoryStage can’t open')).toBeTruthy();
+    const box = await removeBox();
+    expect(paragraphs(box)).toEqual([
+      'Sam comes off the class list. StoryStage can’t open their film, but it goes to the bin too. You can put them back from the bin.',
+    ]);
+    await userEvent.click(within(box).getByRole('button', { name: 'Remove' }));
+
+    // The bin says it's there, under the pupil and by itself, whose own Restore waits for theirs.
+    expect(await within(bin()).findByText('1 film · Removed this minute')).toBeTruthy();
+    const listed = within(bin()).getByText('A film StoryStage can’t open').closest('li')!;
+    expect(listed.textContent).toContain('Sam’s (removed)');
+    expect(
+      within(listed)
+        .getByRole('button', { name: /^Restore/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(within(bin()).queryByText('No films yet.')).toBeNull();
+    await userEvent.click(within(bin()).getByRole('button', { name: 'Restore Sam' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(await (await classes.folder(ids[0]!)).unread()).toHaveLength(1);
+  });
+
+  it('restores one from the bin, as it is (step 2)', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'damaged');
+    await show(classes);
+    await userEvent.click(
+      await within(bin()).findByRole('button', { name: 'Restore A film StoryStage can’t open' }),
+    );
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(await (await classes.folder(ids[0]!)).unread()).toMatchObject([{ state: 'damaged' }]);
+  });
+
+  it('lists one kept from before the class list, and moves it with the rest (step 2)', async () => {
+    const store = memoryStore();
+    const classes = memoryClassFolders(undefined, undefined, store);
+    const device = await classes.openDevice();
+    const { key } = await device.write(null, 'Lost', new TextEncoder().encode('x'));
+    await store.write(['pupils', 'device', key, 'meta.json'], new TextEncoder().encode('{'));
+    await classes.close();
+    const sam = await classes.addPupil('Sam');
+    await show(classes);
+    const card = await screen.findByRole('region', {
+      name: 'Films kept from before the class list',
+    });
+    expect(within(card).getByText('A film StoryStage can’t open')).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: 'Move these films to…' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sam' }));
+    expect(await screen.findByText('Moved 1 film to Sam’s folder.')).toBeTruthy();
+    expect(await (await classes.folder(sam.id)).unread()).toHaveLength(1);
+  });
+
+  it('counts them beside the ones it can open, and one that’s only held as usual', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await saveFilm(classes, ids[0]!, 'Kite');
+    await film('pupils', ids[0]!, 'damaged');
+    await film('pupils', ids[0]!, 'newer');
+    await film('pupils', ids[0]!, 'held');
+    await show(classes);
+    await openSam();
+    expect(paragraphs(await removeBox())).toEqual([
+      'Sam comes off the class list, and their 2 films go to the bin. 2 more films go to the bin too, but StoryStage can’t open them. You can put them back from the bin.',
+      'StoryStage can’t open 1 film just now, but it’s probably fine: another program may be using it.',
+    ]);
+  });
+
+  it('says so when a pupil’s films couldn’t be checked, and still lets them be removed', async () => {
+    const { classes } = await classWith('Sam');
+    const folder = async (id: string) => ({
+      ...(await classes.folder(id)),
+      unread: () => Promise.reject(new Error('locked')),
+    });
+    await show({ ...classes, folder });
+    // Not "0 films": it doesn't know.
+    expect(screen.getByRole('row', { name: 'Open Sam’s folder' }).textContent).not.toMatch(/film/);
+    await openSam();
+    expect(screen.queryByText('No films yet.')).toBeNull();
+    const box = await removeBox();
+    expect(paragraphs(box)).toEqual([
+      'Sam comes off the class list, and any films they have go to the bin. You can put them back from the bin.',
+      'StoryStage couldn’t check their films just now. To check first, choose Cancel, and try again in a moment.',
+    ]);
+    await userEvent.click(within(box).getByRole('button', { name: 'Remove' }));
+    expect(await within(bin()).findByText(/Removed this minute/)).toBeTruthy();
+    expect(await classes.pupils()).toEqual([]);
+  });
+
+  it('never says the bin is empty over one, and says what emptying it deletes', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'damaged');
+    await show(classes);
+    const box = await emptyBox();
+    expect(within(bin()).queryByText('The bin is empty.')).toBeNull();
+    expect(paragraphs(box)).toEqual([
+      '1 film that StoryStage can’t open will be deleted. This can’t be undone.',
+      'To ask us about it first, choose Cancel, and email feedback@storystage.org.',
+    ]);
+    await userEvent.click(within(box).getByRole('button', { name: 'Empty the bin' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(await classes.unreadInBin()).toEqual([]);
+  });
+
+  it('says how to keep films from a newer StoryStage, and ones another program holds', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'newer');
+    await film('bin', ids[0]!, 'newer');
+    const { unmount } = await show(classes);
+    expect(paragraphs(await emptyBox())).toEqual([
+      '2 films that StoryStage can’t open will be deleted. This can’t be undone.',
+      'They were made with a newer StoryStage. To keep them, choose Cancel, then update StoryStage to open them.',
+    ]);
+    unmount();
+
+    await film('bin', ids[0]!, 'damaged');
+    await film('bin', ids[0]!, 'held');
+    await show(classes);
+    expect(paragraphs(await emptyBox())).toEqual([
+      'The film in the bin will be deleted. 3 more films, which StoryStage can’t open, will be deleted too. This can’t be undone.',
+      'Some were made with a newer StoryStage. To keep them all, choose Cancel, then update StoryStage. If any still won’t open, email feedback@storystage.org.',
+      'StoryStage can’t open 1 film just now, but it’s probably fine: another program may be using it. To keep it, choose Cancel. To check again, close other programs first.',
+    ]);
+    expect(within(bin()).getAllByText('A film made with a newer StoryStage')).toHaveLength(2);
+    expect(within(bin()).getByText('A film StoryStage can’t open just now')).toBeTruthy();
+  });
+
+  it('shows the box again, and deletes nothing, when there’s one it hadn’t said', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    const kite = await saveFilm(classes, ids[0]!, 'Kite');
+    await (await classes.folder(ids[0]!)).remove(kite);
+    await show(classes);
+    const first = await emptyBox();
+    expect(paragraphs(first)).toEqual([
+      'The film in the bin will be deleted. This can’t be undone.',
+    ]);
+    await film('bin', ids[0]!, 'damaged');
+    await userEvent.click(within(first).getByRole('button', { name: 'Empty the bin' }));
+    await screen.findByText(/has just found more films/);
+    const again = screen.getByRole('dialog', { name: 'Empty the bin?' });
+    expect(paragraphs(again)).toEqual([
+      'Nothing has been deleted yet. StoryStage has just found more films it can’t open, so please check this again.',
+      'The film in the bin will be deleted. 1 more film, which StoryStage can’t open, will be deleted too. This can’t be undone.',
+      'To ask us about it first, choose Cancel, and email feedback@storystage.org.',
+    ]);
+    expect(await classes.bin()).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(within(again).getByRole('button', { name: 'Empty the bin' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+  });
+
+  // S1's ask: without the list, `emptyBin` checks nothing and deletes films nobody was told of.
+  it('always tells the bin which films it showed: none, some, and after it asked again', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    const emptyBin = vi.fn(classes.emptyBin);
+    const binKite = async () =>
+      (await classes.folder(ids[0]!)).remove(await saveFilm(classes, ids[0]!, 'Kite'));
+    const press = async (box: HTMLElement) =>
+      userEvent.click(within(box).getByRole('button', { name: 'Empty the bin' }));
+    await binKite();
+    await show({ ...classes, emptyBin });
+
+    // Only films it can open, then one it can't that turns up as the button is pressed.
+    const box = await emptyBox();
+    await film('bin', ids[0]!, 'damaged');
+    await press(box);
+    expect(emptyBin).toHaveBeenLastCalledWith([]);
+    await screen.findByText(/has just found more films/);
+    await press(screen.getByRole('dialog', { name: 'Empty the bin?' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(emptyBin).toHaveBeenCalledTimes(2);
+    expect(emptyBin.mock.lastCall![0]).toMatchObject([{ pupil: ids[0]!, state: 'damaged' }]);
+  });
+
+  it('tells the bin of the films it can’t open that the box showed first time', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'damaged');
+    await film('bin', ids[0]!, 'newer');
+    const emptyBin = vi.fn(classes.emptyBin);
+    await show({ ...classes, emptyBin });
+    const box = await emptyBox();
+    await userEvent.click(within(box).getByRole('button', { name: 'Empty the bin' }));
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(emptyBin.mock.calls).toHaveLength(1);
+    expect(emptyBin.mock.lastCall![0]!.map(({ key }) => key)).toHaveLength(2);
+  });
+
+  it('counts a film another program has let go of since the page was opened', async () => {
+    const { classes, ids, film, letGo } = await classWith('Sam');
+    await film('bin', ids[0]!, 'held');
+    await show(classes);
+    expect(await within(bin()).findByText('A film StoryStage can’t open just now')).toBeTruthy();
+    letGo();
+    expect(paragraphs(await emptyBox())).toEqual([
+      'The film in the bin will be deleted. This can’t be undone.',
+    ]);
+    // And the list behind the box has caught up.
+    expect(await within(bin()).findByText('Lost')).toBeTruthy();
+  });
+
+  it('counts a film another program takes between looking for such films and listing them', async () => {
+    const { classes, ids, spoil } = await classWith('Sam');
+    const key = await saveFilm(classes, ids[0]!, 'Kite');
+    let taken = false;
+    const folder = async (id: string) => {
+      const real = await classes.folder(id);
+      return {
+        ...real,
+        async unread() {
+          const found = await real.unread();
+          if (!taken) await spoil('pupils', id, key, 'held');
+          taken = true;
+          return found;
+        },
+      };
+    };
+    await show({ ...classes, folder });
+    await openSam();
+    expect(screen.queryByText('No films yet.')).toBeNull();
+    expect(screen.getByText('A film StoryStage can’t open just now')).toBeTruthy();
+  });
+
+  it('won’t empty a bin it can’t look in: only Cancel and Try again', async () => {
+    const { classes, ids, lockBin } = await classWith('Sam');
+    const kite = await saveFilm(classes, ids[0]!, 'Kite');
+    await (await classes.folder(ids[0]!)).remove(kite);
+    await show(classes);
+    await within(bin()).findByText('Kite');
+    lockBin(true);
+    const box = await emptyBox();
+    expect(paragraphs(box)).toEqual([
+      'StoryStage couldn’t check the bin just now, so it may hold films that aren’t listed. Nothing has been deleted. Try again in a moment.',
+    ]);
+    expect(within(box).queryByRole('button', { name: 'Empty the bin' })).toBeNull();
+    lockBin(false);
+    await userEvent.click(within(box).getByRole('button', { name: 'Try again' }));
+    await screen.findByText(/The film in the bin will be deleted/);
+  });
+
+  it('says the bin couldn’t be checked, not that it’s empty', async () => {
+    const { classes } = await classWith('Sam');
+    const unreadInBin = () => Promise.reject(new Error('locked'));
+    await show({ ...classes, unreadInBin });
+    expect(
+      await within(bin()).findByText(
+        'StoryStage couldn’t check the bin just now, so some films may not be listed. Try again in a moment.',
+      ),
+    ).toBeTruthy();
+    expect(within(bin()).queryByText('The bin is empty.')).toBeNull();
+  });
+
+  it('says which films Collect left, and whose they are', async () => {
+    const { classes, ids, film } = await classWith('Sam', 'Ana', 'Jo');
+    await saveFilm(classes, ids[0]!, 'Kite');
+    await film('pupils', ids[0]!, 'damaged');
+    const collect = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Collect…' }));
+      await waitFor(() =>
+        expect(within(collectCard()).getByRole('status').textContent).toContain('Collected'),
+      );
+      return within(collectCard()).getByRole('status').textContent;
+    };
+    const { unmount } = await show(classes);
+    expect(await collect()).toBe(
+      'Collected 1 film. 1 film wasn’t collected, because StoryStage can’t open it. It’s still on this device. It belongs to Sam.',
+    );
+    unmount();
+
+    await film('pupils', ids[1]!, 'newer');
+    await film('pupils', ids[1]!, 'newer');
+    await film('pupils', ids[2]!, 'held');
+    await show(classes);
+    expect(await collect()).toBe(
+      'Collected 1 film. 3 films weren’t collected, because StoryStage can’t open them. They’re still on this device. They belong to Sam and Ana. Some were made with a newer StoryStage. Update StoryStage, then collect again. 1 film wasn’t collected, because StoryStage can’t open it just now. Close other programs, then collect again.',
+    );
   });
 });
 

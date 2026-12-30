@@ -185,7 +185,8 @@ for (const theme of ['dark', 'light'] as const)
     // Chosen, a block has a second outline over its own.
     const path = block.locator(':scope > .blocklyPath').first();
     await block.locator(':scope > .ss-ai-mark').click();
-    await expect(path).toHaveAttribute('aria-label', /^AI, The penguin/);
+    await expect(path).toHaveAttribute('aria-label', /^The penguin/);
+    await expect(path).toHaveAttribute('aria-roledescription', 'statement, Made with AI');
 
     // Typed into a box of the same lines; Enter finishes, and it's one step.
     await words.click();
@@ -303,7 +304,7 @@ test('Repeat… says what it changed where a screen reader can hear it, past its
   await expect(editor).toBeVisible();
   const region = page.locator('.pr > p[aria-live="polite"]');
   await expect(region).toContainText('Step 2 added.');
-  await expect(region).toContainText("so now it doesn't.");
+  await expect(region).toContainText('so now it doesn’t.');
   // The dialog makes the page behind it inert, which silences a live region inside it.
   expect(await region.evaluate((p) => p.closest('[inert], [aria-hidden="true"]') === null)).toBe(
     true,
@@ -373,6 +374,8 @@ test('a repeat holds the steps after it, indented, and moves with them (6.8)', a
   await page.keyboard.press('ArrowRight');
   await expect(plan.getByRole('button', { name: 'Move step 2' })).toBeFocused();
   await page.keyboard.press('Enter');
+  // Picked up once focus has gone from the handle to a drop place: an arrow before that is lost.
+  await expect(plan.getByRole('button', { name: 'Move step 2' })).not.toBeFocused();
   // React Aria's first drop place is just after step 1, where it is now; the next is before it.
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');

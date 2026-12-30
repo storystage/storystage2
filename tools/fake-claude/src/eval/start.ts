@@ -26,6 +26,7 @@ import {
   frameId,
   lineId,
   withFilmKind,
+  withMarkerFields,
   type Frame,
   type PackedModel,
   type Production,
@@ -351,6 +352,17 @@ export function openStart(start: EvalProduction, request = ''): OpenedStart {
     }
   }
   p = { ...p, manifest: { ...p.manifest, models } };
+
+  // Markers go in every scene, each with its field in the code (spec 04, section 6.12).
+  if (start.markers) {
+    const markers = start.markers.map(({ name, position, turn_degrees = 0 }) => {
+      const half = (turn_degrees * Math.PI) / 360;
+      const rotation = { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) };
+      return { id: name, transform: { position, rotation, scale: ONE } };
+    });
+    const marked = p.scenes.map((s) => ({ ...s, setup: { ...s.setup, markers } }));
+    p = { ...p, ...withMarkerFields(p.program, marked) };
+  }
 
   // The program's lines go in the request's scene's method.
   const current = ids.get(sceneFor(start, request) ?? '') ?? p.scenes[0]?.id ?? ('' as SceneId);

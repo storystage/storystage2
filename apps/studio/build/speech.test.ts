@@ -1,14 +1,14 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { shippedSpeech, speechContentType } from './speech.ts';
+import { testFolder } from './test-folder.ts';
 
 /** A fetched `.speech/` folder, as `pnpm speech:fetch` lays it out. */
 function fetched() {
-  const folder = mkdtempSync(join(tmpdir(), 'speech-'));
+  const folder = testFolder('speech-');
   mkdirSync(join(folder, 'kokoro', 'voices'), { recursive: true });
   mkdirSync(join(folder, 'ort'));
   writeFileSync(join(folder, 'kokoro', 'model_quantized.onnx'), 'model');
@@ -63,7 +63,7 @@ describe('shippedSpeech', () => {
   it('copies kokoro/ and ort/ into dist/speech/ for the browser build, but not for Tauri', () => {
     const folder = fetched();
     const build = (tauri: boolean, command = 'build') => {
-      const out = mkdtempSync(join(tmpdir(), 'dist-'));
+      const out = testFolder('dist-');
       const plugin = shippedSpeech(folder);
       (plugin.configResolved as (c: unknown) => void)({
         root: out,

@@ -19,6 +19,7 @@ export const PLAN_TOOLS = ['propose_plan', 'revise_plan'] as const;
 /** Change the production, or (`code_frame`) start building an agreed plan. */
 export const CHANGE_TOOLS = [
   'add_model',
+  'add_variable',
   'set_property',
   'insert_statement',
   'insert_control',

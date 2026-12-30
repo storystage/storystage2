@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -14,6 +13,7 @@ import {
   wasmInWorker,
   workerFingerprint,
 } from './aac-encoder.ts';
+import { testFolder } from './test-folder.ts';
 
 /** The WebAssembly's SHA-256, as the package's README gives it for v1.66.8 (S1's check). */
 const WASM_SHA256 = '023cd419e4cf6d95ca3342f0d5b5e0ee3678bef3c393bc1bf7a8fa94f2a33b0f';
@@ -43,7 +43,7 @@ function middleware() {
 
 /** Runs the plugin's build step into a new folder; `tauri` as Tauri's own build does. */
 function build(tauri: boolean) {
-  const outDir = mkdtempSync(join(tmpdir(), 'aac-dist-'));
+  const outDir = testFolder('aac-dist-');
   if (tauri) process.env.TAURI_ENV_PLATFORM = 'windows';
   const plugin = shippedAacEncoder();
   (plugin.configResolved as (c: unknown) => void)({

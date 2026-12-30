@@ -1,17 +1,20 @@
 /**
  * Listeners (WP6.2, `docs/spec/02-story-api.md` section 6). The router starts what starts by
  * itself, matches stage events to listeners, and applies `multipleEventPolicy` and
- * `heldKeyPolicy`. It also works out what the stage has to watch for proximity and view events
- * (`Stage.watch`), which `serve` sends the main thread (`docs/spec/18-runtime.md`, section 5).
+ * `heldKeyPolicy`. It also works out what the stage has to watch for proximity and view events, and
+ * what the viewer may move (`Stage.watch`), which `serve` sends the main thread
+ * (`docs/spec/18-runtime.md`, section 5).
  */
 import type { ListenerDecl, NodeId, TypeDecl } from '@storystage/ast';
 import {
+  eventDefault,
   micros,
   objectId,
   type ObjectId,
   type StageEvent,
   type Watch,
 } from '@storystage/story-api';
+import { strandOf } from './chance.ts';
 import type { Interpreter } from './interpreter.ts';
 import { RuntimeFault, type Scheduler, type Task } from './scheduler.ts';
 import { isEnumValue, isObjectValue, sameValue, type ObjectValue, type Value } from './values.ts';
@@ -27,6 +30,8 @@ interface Armed {
   readonly held: string;
   running: number;
   readonly queue: Values[];
+  /** How often it has run for each object, or pair of them. */
+  readonly runs: Map<string, number>;
 }
 
 const ARROWS: Readonly<Record<string, { move: string; turn: string }>> = {
@@ -103,10 +108,14 @@ export class EventRouter {
         listener,
         args,
         details,
-        policy: enumValue(details.multipleEventPolicy, 'ignore'),
+        policy: enumValue(
+          details.multipleEventPolicy,
+          String(eventDefault(listener.event, 'multipleEventPolicy')),
+        ),
         held: enumValue(details.heldKeyPolicy, 'fireMultiple'),
         running: 0,
         queue: [],
+        runs: new Map(),
       });
     }
     this.onWatch(this.armed.flatMap((armed) => this.watchOf(armed)));
@@ -137,6 +146,8 @@ export class EventRouter {
       case 'viewEnter':
       case 'viewExit':
         return [{ kind: 'view', objects: this.names(args.set, listener.id) }];
+      case 'letViewerMove':
+        return [{ kind: 'viewerMove', objects: this.names(args.objects, listener.id) }];
       default:
         return [];
     }
@@ -158,7 +169,11 @@ export class EventRouter {
       return;
     }
     armed.running++;
-    this.scheduler.spawn(this.handle(armed, values));
+    const who = Object.values(values).flatMap((v) => (isObjectValue(v) ? [v.id] : []));
+    const name = `${armed.listener.id}(${who.join()})`;
+    const run = (armed.runs.get(name) ?? 0) + 1;
+    armed.runs.set(name, run);
+    this.scheduler.spawn(this.handle(armed, values), strandOf(`${name}#${run}`));
   }
 
   private *handle(armed: Armed, values: Values): Task<void> {
@@ -208,6 +223,17 @@ export class EventRouter {
         });
         break;
       }
+      case 'dropped':
+        this.dropped(event.object, event.onto);
+        break;
+      case 'drag':
+        // No block listens for it: the player needs it, as the viewer taking part.
+        break;
+      case 'steer':
+      case 'button':
+      case 'buttonRelease':
+        // Their events aren't run yet (spec 22, section 5.2; S2).
+        break;
     }
   }
 
@@ -261,6 +287,24 @@ export class EventRouter {
         { duration: ARROW_MOVE.seconds },
       ),
     );
+  }
+
+  /**
+   * What the viewer let go of, on the first of `onto` that a block names with it (spec 23, section
+   * 9): so a chest in front of a house counts before the house, and a table no block names doesn't
+   * count at all. Every block that names those two runs. Never the other way round.
+   */
+  private dropped(name: string, onto: readonly string[]): void {
+    const object = this.object(name);
+    const named = this.armed.filter(
+      ({ listener, args }) => listener.event === 'droppedOn' && inSet(args.objects, object),
+    );
+    const target = onto
+      .map((each) => this.object(each))
+      .find((each) => named.some(({ args }) => inSet(args.onto, each)));
+    if (!target) return;
+    for (const armed of named)
+      if (inSet(armed.args.onto, target)) this.trigger(armed, { object, target });
   }
 
   private pair(event: string, a: string, b: string, also: (armed: Armed) => boolean): void {

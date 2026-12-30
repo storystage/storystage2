@@ -7,7 +7,7 @@
  * draws fades and crossfades) on 8 Nov 2026, and with S2 (the runtime's `sceneChange` message).
  */
 import type { Program } from '@storystage/ast';
-import { isViewerEvent, type Micros } from '@storystage/story-api';
+import { findEvent, isViewerEvent, type Micros } from '@storystage/story-api';
 import { isInteractive } from './film-kind.ts';
 import type { Production, SceneId, Transition } from './types.ts';
 
@@ -92,8 +92,9 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
 
 /**
  * Whether a scene waits on the viewer: the film is interactive, and the scene's type listens for a
- * click or a key (`VIEWER_EVENTS`). "When the cat is clicked, go to scene 2" must wait for the
- * click, and "move the penguin with the arrow keys" for someone to steer it. Such a scene ends only
+ * click, a key or something the viewer moves (`VIEWER_EVENTS`). "When the cat is clicked, go to
+ * scene 2" must wait for the click, "move the penguin with the arrow keys" for someone to steer it,
+ * and "let the viewer move the key" for someone to move it. Such a scene ends only
  * at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped. An export has no viewer,
  * so there it ends at its length (spec 03, rule 11), and the export's window says so.
  *
@@ -101,31 +102,44 @@ const CUT: Transition = { kind: 'cut', duration: 0 };
  * nothing does.
  */
 export function waitsForViewer(program: Program, p: Production, scene: SceneId): boolean {
-  const { clicks, keys } = viewerActs(program, p, scene);
-  return clicks || keys;
+  const { clicks, keys, moves, joystick } = viewerActs(program, p, scene);
+  return clicks || keys || moves || joystick;
 }
 
 /**
- * What a scene that waits on the viewer listens for: clicks (on the screen or an object), keys, or
- * both, so the studio can say which. Neither in a scene that doesn't wait. `clickFirst`: its code
- * looks for Space, Enter or another key that reaches the picture only once it's been clicked.
+ * What a scene that waits on the viewer listens for: clicks (on the screen or an object), keys,
+ * things the viewer moves (spec 23), the joystick and its buttons (spec 22, 5.2), or more than one of them, so the studio can say which. None in
+ * a scene that doesn't wait. `clickFirst`: its code looks for Space, Enter or another key that
+ * reaches the picture only once it's been clicked.
  */
 export function viewerActs(
   program: Program,
   p: Production,
   scene: SceneId,
-): { readonly clicks: boolean; readonly keys: boolean; readonly clickFirst: boolean } {
-  if (!isInteractive(p)) return { clicks: false, keys: false, clickFirst: false };
+): {
+  readonly clicks: boolean;
+  readonly keys: boolean;
+  readonly moves: boolean;
+  readonly joystick: boolean;
+  readonly clickFirst: boolean;
+} {
+  if (!isInteractive(p))
+    return { clicks: false, keys: false, moves: false, joystick: false, clickFirst: false };
   const method = p.scenes.find((s) => s.id === scene)?.method;
   const type = program.types.find((t) => t.methods.some((m) => m.id === method));
   const events = (type?.listeners ?? []).map((l) => l.event).filter(isViewerEvent);
-  const click = (event: string) => event.startsWith('clickOn');
+  const from = new Set(events.map((e): string | undefined => findEvent(e)?.from));
   return {
-    clicks: events.some(click),
-    keys: events.some((e) => !click(e)),
+    clicks: from.has('click'),
+    keys: from.has('key'),
+    moves: from.has('drag') || from.has('dropped'),
+    joystick: events.some((e) => JOYSTICK_EVENTS.includes(e)),
     clickFirst: events.includes('keyPress') && namesOtherKey(type),
   };
 }
+
+/** By name, as they have one `from` until the stage has its events for them (WP27.4). */
+const JOYSTICK_EVENTS: readonly string[] = ['steerWithJoystick', 'buttonPress'];
 
 /** The keys the studio passes to the picture without a click on it (`useViewerKeys`). */
 const PASSED_KEYS = /^(?:[a-z]|digit[0-9]|left|right|up|down)$/;

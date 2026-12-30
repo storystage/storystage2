@@ -6,6 +6,7 @@ import {
   type CollectFolder,
   type CollectPicker,
   type CollectedFile,
+  type UnopenedState,
 } from './collect.ts';
 import { exampleProduction } from './example.ts';
 import { readArchive } from './archive.ts';
@@ -42,6 +43,9 @@ function fakeClass(pupils: { id: string; name: string; films: string[] }[]) {
       const folder: CollectFolder = {
         async list() {
           return [...store].map(([key, { name }]) => ({ key, name }));
+        },
+        async unread() {
+          return [];
         },
         async read(key) {
           return store.get(key)!.bytes;
@@ -95,7 +99,12 @@ describe('collectClass', () => {
       { id: 'b', name: 'Kai', films: ['Space'] },
     ]);
     const { picker, collected } = fakePicker();
-    expect(await collectClass(classes, picker)).toEqual({ ok: true, count: 3 });
+    expect(await collectClass(classes, picker)).toEqual({
+      ok: true,
+      count: 3,
+      unopened: [],
+      unchecked: false,
+    });
     expect(collected.map((f) => `${f.folder}/${f.file}`)).toEqual([
       'Amara/The Ice.storystage',
       'Amara/Lost.storystage',
@@ -150,6 +159,158 @@ describe('collectClass', () => {
     expect(handedBack).toMatchObject({ written: 1 });
   });
 
+  // Issue 1496: a film that can't be opened was left behind without a word.
+  it("says which films it left because they can't be opened, and collects the rest", async () => {
+    const { classes } = fakeClass([
+      { id: 'a', name: 'Amara', films: ['The Ice'] },
+      { id: 'b', name: 'Kai', films: ['Space'] },
+      { id: 'c', name: 'Mei', films: ['Lost'] },
+    ]);
+    const listed = (await (await classes.folder('a')).list())[0]!.key;
+    const wrapped: CollectClass = {
+      ...classes,
+      async folder(id) {
+        const folder = await classes.folder(id);
+        if (id === 'c') return { ...folder, unread: () => Promise.reject(new Error('locked')) };
+        if (id === 'b') return folder;
+        return {
+          ...folder,
+          // The second can be opened by the time the films are listed, so it's collected.
+          unread: async () => [
+            { key: 'gone', state: 'damaged' },
+            { key: listed, state: 'held' },
+          ],
+        };
+      },
+    };
+    const { picker, collected } = fakePicker();
+    expect(await collectClass(wrapped, picker)).toEqual({
+      ok: true,
+      count: 3,
+      unopened: [{ pupil: 'Amara', state: 'damaged' }],
+      unchecked: true,
+    });
+    expect(collected).toHaveLength(3);
+  });
+
+  // S8's review of #1519: another program can take a film as well as let one go.
+  it('says so when a film is taken between looking for such films and listing them', async () => {
+    const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['The Ice', 'Lost'] }]);
+    let looks = 0;
+    const wrapped: CollectClass = {
+      ...classes,
+      async folder(id) {
+        const folder = await classes.folder(id);
+        const [first] = await folder.list();
+        return {
+          ...folder,
+          unread: async () => (++looks === 1 ? [] : [{ key: first!.key, state: 'held' }]),
+          list: async () => (await folder.list()).filter((film) => film.key !== first!.key),
+        };
+      },
+    };
+    expect(await collectClass(wrapped, fakePicker().picker)).toEqual({
+      ok: true,
+      count: 1,
+      unopened: [{ pupil: 'Amara', state: 'held' }],
+      unchecked: false,
+    });
+  });
+
+  /** The class, with these pupils' folders changed. */
+  const changed = (
+    classes: CollectClass,
+    how: (id: string, folder: CollectFolder) => Partial<CollectFolder> | Error,
+  ): CollectClass => ({
+    ...classes,
+    async folder(id) {
+      const folder = await classes.folder(id);
+      const change = how(id, folder);
+      if (change instanceof Error) throw change;
+      return { ...folder, ...change };
+    },
+  });
+  const hostError = (code: string) => Object.assign(new Error(`Files: ${code}`), { code });
+
+  // One film that another program held stopped the whole class's Collect.
+  it('collects the rest when a film fails as it is read, and says whose it was', async () => {
+    const { classes } = fakeClass([
+      { id: 'a', name: 'Amara', films: ['Pip', 'Pip', 'The Ice'] },
+      { id: 'b', name: 'Kai', films: ['Space'] },
+    ]);
+    const [first] = await (await classes.folder('a')).list();
+    const failing = (code: string, after: UnopenedState | null) =>
+      changed(classes, (_id, folder) => {
+        let tried = false;
+        return {
+          unread: async () => (tried && after ? [{ key: first!.key, state: after }] : []),
+          read: (key) => {
+            if (key !== first!.key) return folder.read(key);
+            tried = true;
+            return Promise.reject(hostError(code));
+          },
+        };
+      });
+    // What the folder says of it by then comes first. One that has gone isn't called damaged.
+    for (const [code, after, state] of [
+      ['locked', null, 'held'],
+      ['unreadable', null, 'damaged'],
+      ['internal', null, 'damaged'],
+      ['unreadable', 'newer', 'newer'],
+      ['not_found', 'held', 'held'],
+      ['not_found', null, null],
+    ] as const) {
+      const { picker, collected } = fakePicker();
+      expect(await collectClass(failing(code, after), picker)).toEqual({
+        ok: true,
+        count: 3,
+        unopened: state ? [{ pupil: 'Amara', state }] : [],
+        unchecked: false,
+      });
+      expect(collected.map((c) => `${c.folder}/${c.file}`)).toEqual([
+        'Amara/Pip.storystage',
+        'Amara/The Ice.storystage',
+        'Kai/Space.storystage',
+      ]);
+    }
+  });
+
+  it("carries on past a pupil's folder that can't be opened or listed, and says so", async () => {
+    const { classes } = fakeClass([
+      { id: 'a', name: 'Amara', films: ['The Ice'] },
+      { id: 'b', name: 'Kai', films: ['Space'] },
+      { id: 'c', name: 'Mei', films: ['Lost'] },
+    ]);
+    const { picker, collected } = fakePicker();
+    const outcome = await collectClass(
+      changed(classes, (id) =>
+        id === 'a'
+          ? hostError('locked')
+          : id === 'b'
+            ? { list: () => Promise.reject(hostError('internal')) }
+            : {},
+      ),
+      picker,
+    );
+    expect(outcome).toEqual({ ok: true, count: 1, unopened: [], unchecked: true });
+    expect(collected.map((c) => c.folder)).toEqual(['Mei']);
+  });
+
+  it("doesn't ask for a folder when no film could be read", async () => {
+    const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['The Ice'] }]);
+    const picker: CollectPicker = {
+      collect: () => Promise.reject(new Error('asked')),
+      handBack: async () => [],
+    };
+    const held = changed(classes, () => ({ read: () => Promise.reject(hostError('locked')) }));
+    expect(await collectClass(held, picker)).toEqual({
+      ok: true,
+      count: 0,
+      unopened: [{ pupil: 'Amara', state: 'held' }],
+      unchecked: false,
+    });
+  });
+
   it("gives the host's error code back", async () => {
     const { classes } = fakeClass([{ id: 'a', name: 'Amara', films: ['x'] }]);
     const picker: CollectPicker = {
@@ -169,7 +330,12 @@ describe('handBackClass', () => {
       { id: 'b', name: 'sam', films: [] },
     ]);
     const { picker, collected } = fakePicker();
-    expect(await collectClass(classes, picker)).toEqual({ ok: true, count: 3 });
+    expect(await collectClass(classes, picker)).toEqual({
+      ok: true,
+      count: 3,
+      unopened: [],
+      unchecked: false,
+    });
     const back = fakePicker(collected.map((f) => ({ ...f }))).picker;
     expect(await handBackClass(classes, back)).toEqual({ written: 3, skipped: [] });
     const names = [...folders.get('a')!.values()].map((v) => v.name);
@@ -244,12 +410,12 @@ describe('handBackClass', () => {
         {
           folder: 'Amara',
           file: 'Bad.storystage',
-          reason: "This isn't a file StoryStage can open.",
+          reason: 'This isn’t a file StoryStage can open.',
         },
         {
           folder: 'Zed',
           file: 'Film.storystage',
-          reason: "There's no pupil called Zed in this class.",
+          reason: 'There’s no pupil called Zed in this class.',
         },
       ]);
   });

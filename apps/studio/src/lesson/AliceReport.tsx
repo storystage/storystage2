@@ -4,11 +4,14 @@
  * kind (models, set-up, blocks…) with the count of each, every gap with what it was in Alice,
  * where, and why. A world with no gaps says so in one line. Then every model of The Sims 2's that
  * was swapped for Backstage's closest, the same ones together. An `.a3w` brings its models and
- * sounds with it (decision 0095), so what came in is listed too, last.
+ * sounds with it (decision 0095), so what came in is listed too, last. A loop that would stop the
+ * film has a button that puts a short wait in it (9.8).
  */
 import type { GapKind, ImportReport } from '@storystage/a3p-import';
+import type { NodeId } from '@storystage/ast';
 import type { FilmKind } from '@storystage/production';
 import { Button, Dialog } from '@storystage/ui';
+import { useEffect, useRef, useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
 
 /** The order the report's groups are shown in. */
@@ -20,6 +23,7 @@ export function AliceReport({
   report,
   models = [],
   sounds = [],
+  waits,
   onClose,
 }: {
   title: string;
@@ -30,6 +34,8 @@ export function AliceReport({
   models?: readonly string[];
   /** The names of its sounds that came in. */
   sounds?: readonly string[];
+  /** Adding a short wait to one of its loops, in the film as it is now. */
+  waits?: LoopWaits;
   onClose: () => void;
 }) {
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
@@ -43,9 +49,7 @@ export function AliceReport({
     >
       <div className="al-report">
         <p className="al-summary">
-          {report.dragged && filmKind === 'linear'
-            ? words.t('alice.onlyDragged')
-            : `${words.t(`alice.${filmKind}`)} ${words.t('alice.changeKind')}`}
+          {`${words.t(`alice.${filmKind}`)} ${words.t('alice.changeKind')}`}
         </p>
         {kinds.length === 0 ? (
           report.swaps.length === 0 && <p className="al-summary">{words.t('alice.allCame')}</p>
@@ -62,9 +66,14 @@ export function AliceReport({
                     .filter((g) => g.kind === kind)
                     .map((g, i) => (
                       <li key={`${kind}-${i}`}>
-                        <span className="al-what">{g.what}</span>
-                        <span className="al-where">{g.where}</span>
+                        <span id={`al-${kind}-${i}`} className="al-line">
+                          <span className="al-what">{g.what}</span>{' '}
+                          <span className="al-where">{g.where}</span>
+                        </span>
                         <span className="al-why">{g.why}</span>
+                        {g.loop && waits && (
+                          <ShortWait loop={g.loop} waits={waits} line={`al-${kind}-${i}`} />
+                        )}
                       </li>
                     ))}
                 </ul>
@@ -86,6 +95,45 @@ export function AliceReport({
       </div>
     </Dialog>
   );
+}
+
+export interface LoopWaits {
+  /** Whether the loop would still stop the film, as it is now. */
+  readonly needed: (loop: NodeId) => boolean;
+  readonly add: (loop: NodeId) => void;
+}
+
+/** The button for one loop, then what it did. It's back if the loop needs a wait again. */
+function ShortWait({ loop, waits, line }: { loop: NodeId; waits: LoopWaits; line: string }) {
+  const [pressed, setPressed] = useState(false);
+  const needed = waits.needed(loop);
+  const said = useRef<HTMLSpanElement>(null);
+  const done = pressed && !needed;
+  // The button that had the focus has gone.
+  useEffect(() => {
+    if (done) said.current?.focus();
+  }, [done]);
+  if (needed)
+    return (
+      <span className="al-wait">
+        <Button
+          variant="secondary"
+          icon="hourglass_empty"
+          aria-describedby={line}
+          onPress={() => {
+            setPressed(true);
+            waits.add(loop);
+          }}
+        >
+          {words.t('alice.wait.add')}
+        </Button>
+      </span>
+    );
+  return done ? (
+    <span ref={said} tabIndex={-1} className="al-waited">
+      {words.t('alice.wait.added')}
+    </span>
+  ) : null;
 }
 
 /** Each swap once, with how many objects had it: nothing at all when there were none. */

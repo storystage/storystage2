@@ -19,18 +19,24 @@ import { words } from '../strings.ts';
 import { useStageFold } from './folds.ts';
 import type { Studio } from '../studio.ts';
 import type { NodeId } from '@storystage/ast';
-import { removeObject, withObject, type SceneRefusal } from '@storystage/production';
+import {
+  canChangeModel,
+  removeObject,
+  withObject,
+  type SceneRefusal,
+} from '@storystage/production';
 import { Button, NeutralNote } from '@storystage/ui';
 import {
   FIELD_LIMITS,
   fieldOf,
   nudgeObject,
-  removeMarker,
   withField,
   withMarker,
   withObjectTransform,
   type SetupField,
 } from './setup.ts';
+import { MarkerButtons } from './MarkerButtons.tsx';
+import { removeMarker } from './markers.ts';
 import { refusalWords } from './refusals.ts';
 import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
 import { LightPanel } from './LightPanel.tsx';
@@ -96,6 +102,7 @@ export function ObjectsPanel({
   lightOf = () => null,
   takesPaint = () => true,
   isPerson = () => false,
+  onAnother,
   poseStage = null,
   poseShown = 0,
 }: {
@@ -112,6 +119,8 @@ export function ObjectsPanel({
   takesPaint?: (object: SceneObjectSetup) => boolean;
   /** A person, whose paint colours their skin and hair too: the panel says so (D). */
   isPerson?: (object: SceneObjectSetup) => boolean;
+  /** Opens Backstage to choose another model for an object, by its name. */
+  onAnother?: ((name: string) => void) | undefined;
   /** Says a pick-up and a put-down to a screen reader. */
   onAnnounce?: (words: string) => void;
   /** What's chosen, here or on the stage: an object's name, or `marker:` and a marker's id. */
@@ -236,13 +245,7 @@ export function ObjectsPanel({
   const remove = (e: Entry) => {
     const name = e.name;
     const label = words.t('production.objects.removeStep', { name });
-    if (!e.object) {
-      studio.commit(label, removeMarker(studio.production, scene, name));
-      setRefusal(null);
-      onChoose(null);
-      return;
-    }
-    const result = removeObject(p, scene, name, label);
+    const result = (e.object ? removeObject : removeMarker)(p, scene, name, label);
     if (!result.ok) return setRefusal({ name, refusal: result.refusal });
     const done = studio.step(result.step);
     if (!done.ok) return setRefusal({ name, refusal: { code: 'refused', reason: done.reason } });
@@ -352,6 +355,34 @@ export function ObjectsPanel({
               }
               isDisabled={readOnly}
               onChoose={(id) => entry.object && paint(entry.object, id)}
+            />
+          )}
+          {!readOnly && onAnother && entry.object && canChangeModel(entry.object) && (
+            <div className="pr-object-another">
+              <Button
+                variant="quiet"
+                icon="category"
+                aria-label={words.t('production.another.buttonNamed', { name: entry.name })}
+                onPress={() => {
+                  setRefusal(null);
+                  onAnother(entry.name);
+                }}
+              >
+                {words.t('production.another.button')}
+              </Button>
+            </div>
+          )}
+          {!readOnly && !entry.object && (
+            <MarkerButtons
+              studio={studio}
+              scene={scene}
+              name={entry.name}
+              transform={entry.transform}
+              onRenamed={(name) => {
+                setRefusal(null);
+                onChoose(`${MARKER_KEY}${name}`);
+              }}
+              onAnnounce={onAnnounce}
             />
           )}
           {!readOnly && (

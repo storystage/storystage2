@@ -8,17 +8,36 @@
  */
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
-import { SPEEDS, startRuntimeWorker, type RuntimeWorker } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { SPEEDS, startRuntimeWorker, type Missing, type RuntimeWorker } from '@storystage/playback';
+import {
+  hasControls,
+  sceneControls,
+  sceneKeys,
+  viewerActs,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
 import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, Segmented } from '@storystage/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
+import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
+import { MoveBadges } from '../moving/MoveBadges.tsx';
+import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
 import { words } from '../strings.ts';
 import {
@@ -27,6 +46,7 @@ import {
   rehearseSounds,
   type SceneSounds,
 } from '../sound/rehearseSounds.ts';
+import { MissingNote } from './MissingNote.tsx';
 import { ViewPad } from './ViewPad.tsx';
 import { IDLE, Rehearsal, type RehearsalState, type Speaker } from './rehearsal.ts';
 import { weatherOutside } from './weather.ts';
@@ -181,6 +201,13 @@ export default function SceneView(props: SceneViewProps) {
   });
   // Counts each time the set-up has been shown, so what asks the stage about it asks again.
   const [shown, setShown] = useState(0);
+  // The scene it was last shown for: while another loads, the stage still has this one.
+  const [shownScene, setShownScene] = useState<SceneId | null>(null);
+  /**
+   * What that set-up couldn't find. Kept while it loads again after a change, and through a run,
+   * so the note doesn't come and go, moving the code below.
+   */
+  const [lost, setLost] = useState<readonly Missing[]>([]);
   const [looking, setLooking] = useState(false);
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
@@ -259,16 +286,22 @@ export default function SceneView(props: SceneViewProps) {
       );
     slot.set(rehearsal);
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
+    // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
+    let gone = false;
     void models
       .prepare(setup ? setupModels(setup) : [])
-      .then(() => rehearsal.showSetup())
+      .then(() => (gone ? undefined : rehearsal.showSetup()))
       .then(() => {
+        if (gone) return;
         setShown((n) => n + 1);
+        setShownScene(scene);
+        setLost(stage.missing());
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
       })
       .catch((e: unknown) => {
+        if (gone) return;
         logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
       });
@@ -279,6 +312,7 @@ export default function SceneView(props: SceneViewProps) {
     };
     frame = requestAnimationFrame(tick);
     return () => {
+      gone = true;
       changed.current = { scene, running: rehearsal.active, production };
       cancelAnimationFrame(frame);
       if (slot.get() === rehearsal) slot.set(null);
@@ -304,6 +338,22 @@ export default function SceneView(props: SceneViewProps) {
 
   useViewerKeys({ host: canvasRef, production, scene, playing: state.status === 'playing' });
 
+  const hasKeys = useMemo(() => {
+    const { arrows, others } = sceneKeys(production, scene);
+    return arrows.length + others.length > 0 || hasControls(sceneControls(production, scene));
+  }, [production, scene]);
+  // Moving things as the scene plays (spec 23): a new strip for each run.
+  const moves = useMemo(
+    () => viewerActs(production.program, production, scene).moves,
+    [production, scene],
+  );
+  const [moveShown, setMoveShown] = useState(NOT_SHOWN);
+  const [run, setRun] = useState({ n: 0, starting: false });
+  const starting = state.status === 'starting';
+  if (run.starting !== starting) setRun({ n: run.n + (starting ? 1 : 0), starting });
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const toControls = useCallback(() => controlsRef.current?.querySelector('button')?.focus(), []);
+
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
   const editable = editableOf(stage);
   const idle = state.status === 'idle';
@@ -311,6 +361,24 @@ export default function SceneView(props: SceneViewProps) {
   useEffect(() => {
     editable?.editing(idle && canEdit);
   }, [editable, idle, canEdit]);
+  // Learn's guided films check which view is chosen, and that Look around's has moved.
+  useEffect(() => {
+    if (!active) return;
+    screenSignals.view({ scene, looking });
+    return () => screenSignals.view(null);
+  }, [active, scene, looking]);
+  const lookedFrom = useRef<Transform | null>(null);
+  /** After a drag, a wheel, a key or a button: tells Learn, if Look around's view has moved. */
+  const sayLooked = (nearest = false) => {
+    if (!editable || !looking) return;
+    const at = editable.viewTransform();
+    const from = lookedFrom.current;
+    // Zoom in when it's as close as it goes: the learner has done what the step asks.
+    if (from && sameTransform(from, at)) return void (nearest && screenSignals.wentCloser(scene));
+    lookedFrom.current = at;
+    screenSignals.lookedAround(scene);
+    if (from && movedCloser(from, at)) screenSignals.wentCloser(scene);
+  };
   /** Before a run: no handles, and Camera view. */
   const quiet = () => {
     editable?.editing(false);
@@ -398,68 +466,91 @@ export default function SceneView(props: SceneViewProps) {
     void rehearsal()?.toHere(node);
   };
   const running = state.status === 'playing' || state.status === 'paused';
+  // The stage is there before its set-up is: until then there's no camera to look with or move.
+  const ready = editable !== null && shownScene === scene;
   const unavailable = props.unavailable ?? (stage ? null : words.t('production.sceneView.loading'));
+
+  const speed = {
+    label: words.t('production.rehearse.speed'),
+    options: SPEEDS.map((s) => ({ id: String(s), label: words.t(SPEED_WORD[s]) })),
+    value: String(state.speed),
+  };
 
   return (
     <section className="pr-scene" aria-label={words.t('production.sceneView')}>
       <div className="pr-scene-band">
         <h2 className="pr-scene-title">{props.title}</h2>
-        <div className="pr-scene-controls">
-          {state.status === 'idle' && (
-            <>
-              <Button
-                variant="primary"
-                icon="play_arrow"
-                iconFilled
-                isDisabled={unavailable !== null}
-                onPress={() => {
-                  setHint(null);
-                  quiet();
-                  screenSignals.rehearsed(props.scene);
-                  void rehearsal()?.start();
-                }}
-              >
-                {words.t('production.rehearse')}
-              </Button>
-              <Button
-                variant="secondary"
-                icon="flag"
-                isDisabled={unavailable !== null}
-                onPress={toHere}
-              >
-                {words.t('production.rehearse.toHere')}
-              </Button>
-            </>
-          )}
-          {running && (
-            <>
-              {state.status === 'playing' ? (
-                <Button variant="secondary" icon="pause" onPress={() => rehearsal()?.pause()}>
-                  {words.t('production.rehearse.pause')}
-                </Button>
-              ) : (
-                <Button variant="secondary" icon="play_arrow" onPress={() => rehearsal()?.play()}>
-                  {words.t('production.rehearse.play')}
-                </Button>
-              )}
-              <Segmented
-                label={words.t('production.rehearse.speed')}
-                options={SPEEDS.map((s) => ({ id: String(s), label: words.t(SPEED_WORD[s]) }))}
-                value={String(state.speed)}
-                onChange={(s) => rehearsal()?.setSpeed(Number(s))}
-              />
-            </>
-          )}
-          {(running || state.status === 'ended') && (
-            <Button variant="secondary" icon="replay" onPress={() => void rehearsal()?.start()}>
+        <div className="pr-scene-swap">
+          <Room>
+            <Button variant="primary" icon="play_arrow" iconFilled>
+              {words.t('production.rehearse')}
+            </Button>
+            <Button variant="secondary" icon="flag">
+              {words.t('production.rehearse.toHere')}
+            </Button>
+          </Room>
+          <Room>
+            <Button variant="secondary" icon="pause">
+              {words.t('production.rehearse.pause')}
+            </Button>
+            <Button variant="secondary" icon="replay">
               {words.t('production.rehearse.restart')}
             </Button>
-          )}
-          {state.status !== 'idle' && (
-            <Button variant="stop" icon="stop" onPress={() => void rehearsal()?.stop()}>
+            <Button variant="stop" icon="stop">
               {words.t('production.rehearse.stop')}
             </Button>
-          )}
+          </Room>
+          <div className="pr-scene-controls" ref={controlsRef}>
+            {state.status === 'idle' && (
+              <>
+                <Button
+                  variant="primary"
+                  icon="play_arrow"
+                  iconFilled
+                  isDisabled={unavailable !== null}
+                  onPress={() => {
+                    setHint(null);
+                    quiet();
+                    screenSignals.rehearsed(props.scene);
+                    void rehearsal()?.start();
+                  }}
+                >
+                  {words.t('production.rehearse')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  icon="flag"
+                  isDisabled={unavailable !== null}
+                  onPress={toHere}
+                >
+                  {words.t('production.rehearse.toHere')}
+                </Button>
+              </>
+            )}
+            {running && (
+              <>
+                {state.status === 'playing' ? (
+                  <Button variant="secondary" icon="pause" onPress={() => rehearsal()?.pause()}>
+                    {words.t('production.rehearse.pause')}
+                  </Button>
+                ) : (
+                  <Button variant="secondary" icon="play_arrow" onPress={() => rehearsal()?.play()}>
+                    {words.t('production.rehearse.play')}
+                  </Button>
+                )}
+              </>
+            )}
+            {(running || state.status === 'ended') && (
+              <Button variant="secondary" icon="replay" onPress={() => void rehearsal()?.start()}>
+                {words.t('production.rehearse.restart')}
+              </Button>
+            )}
+            {state.status !== 'idle' && (
+              <Button variant="stop" icon="stop" onPress={() => void rehearsal()?.stop()}>
+                {words.t('production.rehearse.stop')}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
       {state.status === 'idle' && props.unavailable && (
@@ -482,7 +573,20 @@ export default function SceneView(props: SceneViewProps) {
           })();
         }}
       >
-        <div ref={canvasRef} className="pr-canvas" />
+        <div
+          ref={canvasRef}
+          className="pr-canvas"
+          onPointerUp={() => sayLooked()}
+          onKeyUp={() => sayLooked()}
+          onWheel={() => sayLooked()}
+        />
+        {moves && stage && !idle && (
+          <MoveBadges
+            viewer={stage.viewer}
+            playing={state.status === 'playing' && !state.question}
+            {...moveShown}
+          />
+        )}
         {state.speech.length > 0 && (
           <div className="pr-captions">
             {state.speech.map((s, i) => (
@@ -503,7 +607,74 @@ export default function SceneView(props: SceneViewProps) {
             ))}
           </div>
         )}
+        {/* Move the view: over the foot of the picture, while nothing plays. */}
+        <ViewPad
+          isDisabled={!ready || !idle || (!looking && !(canEdit && props.onCameraStepped))}
+          onMove={(step) => {
+            if (!editable) return;
+            if (looking) {
+              editable.viewStep(step);
+              return sayLooked(step === 'zoomIn');
+            }
+            // Camera view: the scene's camera moves live while held, and is written once let go.
+            const last = carried.current;
+            const still = last && sameTransform(last.transform, editable.viewTransform());
+            const { transform, around } = editable.steppedCamera(
+              step,
+              still ? last.around : undefined,
+            );
+            editable.setObject(CAMERA, { transform });
+            carried.current = { transform: editable.viewTransform(), around };
+            held.current = { step: held.current?.step ?? step, transform };
+          }}
+          onMoveEnd={() => {
+            const hold = held.current;
+            held.current = null;
+            if (hold) props.onCameraStepped?.(hold.transform, hold.step);
+          }}
+        />
       </DropZone>
+      {/*
+       * The row under the picture. Its space is there before a run, so the page doesn't move as one
+       * starts. A question has it while it's asked: the film waits for nothing else.
+       */}
+      {moves &&
+        (stage && !idle ? (
+          <MoveStrip
+            hidden={!!state.question}
+            key={run.n}
+            viewer={stage.viewer}
+            scene={scene}
+            playing={state.status === 'playing'}
+            ended={state.status === 'ended'}
+            onShow={setMoveShown}
+            onFocusHome={toControls}
+          />
+        ) : (
+          <div className="pr-move-room" hidden={!!state.question} />
+        ))}
+      {state.question && (
+        <QuestionBox
+          key={state.question.id}
+          {...state.question}
+          onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
+        />
+      )}
+      {hasKeys &&
+        (idle ? (
+          // The space for its button, so the Code editor doesn't move as a run starts.
+          <div className="ss-keys-room" />
+        ) : (
+          <SceneKeyButtons
+            host={canvasRef}
+            production={production}
+            scene={scene}
+            playing={state.status === 'playing'}
+            away={state.question !== null}
+            onControl={(act) => rehearsal()?.control(act)}
+            onPause={() => rehearsal()?.pause()}
+          />
+        ))}
       {/*
        * Always there, so the Code editor below doesn't move as the stage gets ready or a run starts.
        * ProductionStage's loading placeholder copies this toolbar: a control added here goes there too.
@@ -511,7 +682,7 @@ export default function SceneView(props: SceneViewProps) {
       <div className="pr-scene-tools">
         <Segmented
           label={words.t('production.view.label')}
-          isDisabled={!idle || !editable}
+          isDisabled={!idle || !ready}
           options={[
             { id: 'camera', label: words.t('production.view.camera') },
             { id: 'look', label: words.t('production.view.look') },
@@ -520,6 +691,7 @@ export default function SceneView(props: SceneViewProps) {
           onChange={(v) => {
             editable?.lookAround(v === 'look');
             setLooking(v === 'look');
+            lookedFrom.current = editable?.viewTransform() ?? null;
           }}
         />
         {editable && idle && looking && canEdit && props.onMoveCamera && (
@@ -531,15 +703,31 @@ export default function SceneView(props: SceneViewProps) {
             {words.t('production.view.moveCamera')}
           </Button>
         )}
-        {editable && idle && canEdit && props.onAddMarker && (
-          <Button
-            variant="secondary"
-            icon="keep"
-            onPress={() => props.onAddMarker?.(editable.viewTransform())}
-          >
-            {words.t('production.view.addMarker')}
-          </Button>
-        )}
+        {/*
+         * Speed while a scene plays, and while none does, Add a marker here: there from the start,
+         * and off until the set-up is shown. Coming then, it moved the page.
+         */}
+        <div className="pr-scene-swap">
+          <Room>
+            <Button variant="secondary" icon="keep">
+              {words.t('production.view.addMarker')}
+            </Button>
+          </Room>
+          <Room>
+            <Segmented {...speed} onChange={() => {}} />
+          </Room>
+          {idle && canEdit && props.onAddMarker && (
+            <Button
+              variant="secondary"
+              icon="keep"
+              isDisabled={!ready}
+              onPress={() => editable && props.onAddMarker?.(editable.viewTransform())}
+            >
+              {words.t('production.view.addMarker')}
+            </Button>
+          )}
+          {!idle && <Segmented {...speed} onChange={(s) => rehearsal()?.setSpeed(Number(s))} />}
+        </div>
         {props.onSetUp && (
           <Button variant="secondary" icon="groups" isDisabled={!idle} onPress={props.onSetUp}>
             {words.t('production.fromStoryboard.button')}
@@ -560,29 +748,6 @@ export default function SceneView(props: SceneViewProps) {
           <span role="status">{outside && words.t(`production.view.outside.${outside}`)}</span>
         </p>
       </div>
-      {/* Move the view: always there, so nothing below moves as the stage gets ready. */}
-      <ViewPad
-        isDisabled={!editable || !idle || (!looking && !(canEdit && props.onCameraStepped))}
-        onMove={(step) => {
-          if (!editable) return;
-          if (looking) return void editable.viewStep(step);
-          // Camera view: the scene's camera moves live while held, and is written once let go.
-          const last = carried.current;
-          const still = last && sameTransform(last.transform, editable.viewTransform());
-          const { transform, around } = editable.steppedCamera(
-            step,
-            still ? last.around : undefined,
-          );
-          editable.setObject(CAMERA, { transform });
-          carried.current = { transform: editable.viewTransform(), around };
-          held.current = { step: held.current?.step ?? step, transform };
-        }}
-        onMoveEnd={() => {
-          const hold = held.current;
-          held.current = null;
-          if (hold) props.onCameraStepped?.(hold.transform, hold.step);
-        }}
-      />
       {problem && <NeutralNote>{problem}</NeutralNote>}
       {props.silentLines && <NeutralNote>{props.silentLines}</NeutralNote>}
       {hint && <NeutralNote>{hint}</NeutralNote>}
@@ -595,11 +760,25 @@ export default function SceneView(props: SceneViewProps) {
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
       {state.notReached && <NeutralNote>{words.t('production.rehearse.notReached')}</NeutralNote>}
-      {/* A sound the film hasn't got is its bar's "Missing sound", in the Sound view. */}
-      {state.missing.some((m) => m.kind !== 'sound') && (
-        <NeutralNote>{words.t('production.rehearse.missing')}</NeutralNote>
-      )}
+      <MissingNote
+        production={production}
+        scene={scene}
+        missing={shownScene === scene ? [...lost, ...state.missing] : state.missing}
+      />
     </section>
+  );
+}
+
+/**
+ * Room for controls that come and go: the same ones, unseen and out of reach. Without it the row
+ * they're in changed its number of lines as a scene started to play and as it ended, and moved
+ * the picture and the code (27 Dec 2026).
+ */
+function Room({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="pr-scene-controls" style={{ visibility: 'hidden' }} aria-hidden="true" inert>
+      {children}
+    </div>
   );
 }
 

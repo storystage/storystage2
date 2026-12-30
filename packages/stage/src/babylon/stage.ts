@@ -12,6 +12,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/Engines/Extensions/engine.readTexture.js';
 import { Layer } from '@babylonjs/core/Layers/layer.js';
+import { FloatingOriginCurrentScene } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides.js';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { Ray as PickRay } from '@babylonjs/core/Culling/ray.core.js';
@@ -59,6 +60,8 @@ import {
   FAR as VIEW_FAR,
   MARKER_BOX,
   markerFillsView,
+  nearestMarker,
+  rayHitsMarker,
   boxPoints,
   groundPoint,
   rayHitsBox,
@@ -100,6 +103,7 @@ import { hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
 import { add, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
+import { isCore, overlap, type Overlap, type Rod } from '../rods.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
 import { ViewerMover } from '../viewer-moves.ts';
@@ -115,8 +119,10 @@ import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { QUALITY, type Quality, type Renderer } from './quality.ts';
+import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
+import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
 /** A camera with no rotation looks along +Z. */
@@ -222,6 +228,8 @@ export class BabylonStage implements EditableStage {
   private library: ModelLibrary | null = null;
   private camera: FreeCamera | null = null;
   private views = new Map<ObjectId, ObjectView>();
+  /** What `overlap` has worked out of the scene as it's shown now. */
+  private readonly cores = new Map<ObjectId, readonly Rod[]>();
   private owners = new Map<AbstractMesh, ObjectId>();
   private showSky: ShowSky | null = null;
   private showFade: ((amount: number) => void) | null = null;
@@ -491,8 +499,11 @@ export class BabylonStage implements EditableStage {
   /**
    * Babylon.js gets a model's face shapes right only from the second drawing of them, so the
    * first frame with a face showed none (seen on Seed-san), and the live loop drew a cut-out's
-   * first fades without blending while that shader compiled. Draws every face shape a little,
-   * and then none, and each cut-out part faded, unseen, as a scene loads.
+   * first fades without blending while that shader compiled. Gets the shaders of every part faded
+   * ready as a scene loads, and draws every face shape a little, and then none, unseen.
+   *
+   * Without a face, one part is drawn for all that share shaders. Drawing every part took eight
+   * buffers for each on WebGPU, about 7,900 for a scene of 945 parts (S4 found it, 29 Dec 2026).
    */
   private async warm(scene: Scene): Promise<void> {
     const views = [...this.views.values()].filter((v) => v.needsWarming);
@@ -500,11 +511,19 @@ export class BabylonStage implements EditableStage {
     const unseen = new RenderTargetTexture('warm', { width: 16, height: 16 }, scene, {
       generateMipMaps: false,
     });
+    const meshes = views.flatMap((v) => v.meshes);
+    const faces = meshes.filter((m) => m.morphTargetManager);
     try {
-      unseen.renderList = scene.meshes.slice();
       unseen.activeCamera = this.camera;
       for (const warm of [true, false]) {
         for (const view of views) view.warm(warm);
+        if (warm) {
+          shadersOf(meshes, unseen);
+          await readyOrGone(scene);
+          if (scene.isDisposed || scene !== this.scene) return;
+          unseen.renderList = [...new Set([...faces, ...oneOfEach(meshes, unseen)])];
+        } else unseen.renderList = faces;
+        if (unseen.renderList.length === 0) continue;
         unseen.render();
         await readyOrGone(scene);
         if (scene.isDisposed || scene !== this.scene) return;
@@ -607,6 +626,21 @@ export class BabylonStage implements EditableStage {
     return this.timeline.answer(query, this.touching);
   }
 
+  overlap(a: ObjectId, b: ObjectId): Overlap | null {
+    return overlap(this.coreOf(a), this.coreOf(b));
+  }
+
+  /** The head, neck and trunk of a character, as it's posed now. None if it can't be seen. */
+  private coreOf(object: ObjectId): readonly Rod[] {
+    let core = this.cores.get(object);
+    if (!core) {
+      const view = this.views.get(object);
+      core = view?.shows() ? view.rods().filter(isCore) : [];
+      this.cores.set(object, core);
+    }
+    return core;
+  }
+
   onEvent(listener: (event: StageEvent) => void): () => void {
     this.listeners.add(listener);
     // Nothing keeps track of who's touching while nobody is listening.
@@ -639,6 +673,9 @@ export class BabylonStage implements EditableStage {
     }
     this.watches = structuredClone(watches);
     this.viewer.watch(watches);
+    // Measured now, not in the middle of the film as they first sit down.
+    for (const w of watches)
+      if (w.kind === 'view') for (const id of w.objects) this.views.get(id)?.jointBoxes().next();
     this.notice(false);
   }
 
@@ -691,9 +728,11 @@ export class BabylonStage implements EditableStage {
     await looksReady(scene, this.film);
     // A load meanwhile replaced the scene: the frame is the new one's.
     if (scene !== this.scene) return this.renderFrame();
-    if (this.leaving) {
-      await readyOrGone(this.leaving.scene);
-      await looksReady(this.leaving.scene, this.leaving.film);
+    // Kept, as the crossfade may end meanwhile.
+    const { leaving } = this;
+    if (leaving) {
+      await readyOrGone(leaving.scene);
+      await looksReady(leaving.scene, leaving.film);
       if (scene !== this.scene) return this.renderFrame();
       this.drawLeaving();
     }
@@ -816,6 +855,7 @@ export class BabylonStage implements EditableStage {
     const close = () => {
       this.dropPreloaded();
       this.engine.dispose();
+      this.forget();
     };
     if (this.underWay.size === 0) return close();
     const closeOnce = () => {
@@ -883,6 +923,7 @@ export class BabylonStage implements EditableStage {
     }
     const seen = this.visible(
       new Set(this.watches.flatMap((w) => (w.kind === 'view' ? w.objects : []))),
+      announce ? this.inView : undefined,
     );
     if (announce) {
       for (const [pair, [a, b]] of touching)
@@ -905,7 +946,7 @@ export class BabylonStage implements EditableStage {
   }
 
   /** Which of these objects the camera can see any part of. Faded away is out of sight. */
-  private visible(objects: ReadonlySet<ObjectId>): Set<ObjectId> {
+  private visible(objects: ReadonlySet<ObjectId>, held?: ReadonlySet<ObjectId>): Set<ObjectId> {
     const out = new Set<ObjectId>();
     if (!this.camera || objects.size === 0) return out;
     // Never nearer than it's drawn: Look around may have it see further. When an object has gone
@@ -921,13 +962,26 @@ export class BabylonStage implements EditableStage {
       this.camera.getViewMatrix(true).multiply(this.camera.getProjectionMatrix(true)),
     );
     for (const id of objects) {
-      const meshes = this.views.get(id)?.meshes ?? [];
-      const showing = (m: AbstractMesh) => {
-        if (!m.isEnabled() || m.visibility <= 0) return false;
-        m.computeWorldMatrix(true);
-        return m.isInFrustum(planes);
-      };
-      if (meshes.some(showing)) out.add(id);
+      const view = this.views.get(id);
+      const drawn = (view?.meshes ?? []).filter((m) => m.isEnabled() && m.visibility > 0);
+      if (!view || drawn.length === 0) continue;
+      for (const m of drawn) m.computeWorldMatrix(true);
+      const off = view.hipsOff();
+      const seen =
+        off && unlikeStanding(off) > 0
+          ? showsInView(
+              planes,
+              () =>
+                drawn.map((m) => {
+                  const { centerWorld, radiusWorld } = m.getBoundingInfo().boundingSphere;
+                  return { middle: centerWorld, radius: radiusWorld };
+                }),
+              view.jointBoxes(),
+              off,
+              held?.has(id),
+            )
+          : drawn.some((m) => m.isInFrustum(planes));
+      if (seen) out.add(id);
     }
     return out;
   }
@@ -940,7 +994,33 @@ export class BabylonStage implements EditableStage {
 
   private dropScene(scene: Scene | null, library: ModelLibrary | null): void {
     library?.dispose();
+    // Its drawing order knows every object, and Babylon.js's compiled shaders keep a dropped scene.
+    scene?.setRenderingOrder(0);
     scene?.dispose();
+  }
+
+  /**
+   * Lets go of what a closed stage drew. A page can keep hold of the stage itself (React keeps a
+   * component's last state), and Babylon.js of the last scene drawn: about 50 MB for seven people.
+   */
+  private forget(): void {
+    this.library = null;
+    this.camera = null;
+    this.timeline = new Timeline();
+    this.views = new Map();
+    this.owners = new Map();
+    this.shapes = new Map();
+    this.cores.clear();
+    this.overhead = [];
+    this.watches = [];
+    this.showSky = null;
+    this.showFade = null;
+    this.glow = null;
+    this.shadows = null;
+    this.lamps = null;
+    this.particles = null;
+    this.film = null;
+    FloatingOriginCurrentScene.getScene = () => undefined;
   }
 
   private dropPreloaded(): void {
@@ -956,6 +1036,10 @@ export class BabylonStage implements EditableStage {
     target.dispose();
     this.dropScene(scene, library);
     this.leaving = null;
+  }
+
+  endCrossfade(): void {
+    this.dropLeaving();
   }
 
   /**
@@ -1005,6 +1089,7 @@ export class BabylonStage implements EditableStage {
 
   /** Copies the timeline's state onto the scene. */
   private show(): void {
+    this.cores.clear();
     showScene({
       timeline: this.timeline,
       views: this.views,
@@ -1228,11 +1313,14 @@ export class BabylonStage implements EditableStage {
     }
     // A press that never became a drag is a tap; so is a press on the chosen object itself.
     // A press to pan (Shift or the right button) chooses nothing.
-    const tapped = (g.kind === 'press' && !g.pan) || (g.kind === 'drag' && g.handle === 'move');
-    if (tapped && this.isEditing) {
-      const picked = this.pick(x, y);
-      for (const l of [...this.tapListeners]) l(picked);
-    }
+    if (!this.isEditing || (g.kind === 'press' && g.pan)) return;
+    const picked = this.pick(x, y);
+    // On the ring or the knob, it's a tap on whatever else shows there: they cross other things
+    // (S5). Over bare ground, or its own object, nothing changes.
+    const { target } = picked;
+    const handle = g.kind === 'drag' && g.handle !== 'move';
+    if (handle && (!target || sameTarget(target, g.target))) return;
+    for (const l of [...this.tapListeners]) l(picked);
   }
 
   /** A pointer the browser took back: a drag ends where it got to. */
@@ -1358,7 +1446,7 @@ export class BabylonStage implements EditableStage {
     for (const [mesh, id] of this.owners) {
       if (!mesh.skeleton || !mesh.isEnabled() || this.skinned.get(mesh) === now) continue;
       const box = this.views.get(id)?.box;
-      if (ray && box && rayHitsBox(ray, grown(box), this.timeline.transform(id)) === null) continue;
+      if (ray && box && rayHitsBox(ray, grown(box), this.timeline.drawn(id)) === null) continue;
       mesh.skeleton.prepare(true);
       mesh.refreshBoundingInfo({ applySkeleton: true, applyMorph: true });
       this.skinned.set(mesh, now);
@@ -1384,7 +1472,7 @@ export class BabylonStage implements EditableStage {
     const middle = view.jointPlace(limb.middle);
     const end = view.jointPlace(limb.end);
     if (!root || !middle || !end)
-      throw new StageError('unknown_joint', `${object} can't be posed by its ${handle}.`);
+      throw new StageError('unknown_joint', `${object} can’t be posed by its ${handle}.`);
     return { root, middle, end };
   }
 
@@ -1466,8 +1554,11 @@ export class BabylonStage implements EditableStage {
     return viewRay(pose, lens, width, height, x, y);
   }
 
-  /** The nearest object (or, while editing, marker) along a ray, by what's drawn. */
-  private hit(ray: Ray): { target: EditTarget; distance: number } | null {
+  /**
+   * What a ray lands on, by what's drawn: while editing, a lamp and then a marker, as they're drawn
+   * over everything, and otherwise the nearest object. `past` the markers for what is behind them.
+   */
+  private hit(ray: Ray, past = false): { target: EditTarget; distance: number } | null {
     let nearest: { target: EditTarget; distance: number } | null = null;
     // The lamps first: they're drawn over everything, so one inside a lantern can be chosen.
     if (this.isEditing)
@@ -1477,18 +1568,26 @@ export class BabylonStage implements EditableStage {
           nearest = { target: { object }, distance };
       }
     if (nearest) return nearest;
-    if (this.scene) {
-      this.placeForPicking(this.scene, ray);
-      const hit = this.meshHit(this.scene, ray);
-      if (hit) nearest = { target: { object: hit.object }, distance: hit.distance };
+    const on = this.isEditing && !past ? nearestMarker(ray, this.markersShown()) : null;
+    if (on) return { target: { marker: on.marker }, distance: on.distance };
+    if (!this.scene) return null;
+    this.placeForPicking(this.scene, ray);
+    const hit = this.meshHit(this.scene, ray);
+    return hit && { target: { object: hit.object }, distance: hit.distance };
+  }
+
+  /**
+   * How far along a ray a press takes hold of the chosen thing, or null if it isn't on it. The
+   * chosen marker is held wherever it shows, and the chosen object through a marker over it, so
+   * somebody standing on their marker can still be dragged by the feet.
+   */
+  private holds(ray: Ray, chosen: EditTarget): number | null {
+    if ('marker' in chosen) {
+      const marker = this.markersShown().get(chosen.marker);
+      return marker ? rayHitsMarker(ray, marker) : null;
     }
-    if (this.isEditing)
-      for (const [marker, pose] of this.markersShown()) {
-        const distance = rayHitsBox(ray, MARKER_BOX, { ...pose, scale: v(1, 1, 1) });
-        if (distance !== null && (!nearest || distance < nearest.distance))
-          nearest = { target: { marker }, distance };
-      }
-    return nearest;
+    const hit = this.hit(ray, true);
+    return hit && sameTarget(hit.target, chosen) ? hit.distance : null;
   }
 
   /** The markers there are to see and to pick: not one that would fill the view. */
@@ -1515,7 +1614,7 @@ export class BabylonStage implements EditableStage {
     }
     const view = this.views.get(target.object);
     if (!view) return null;
-    const transform = this.timeline.transform(target.object);
+    const transform = this.timeline.drawn(target.object);
     // A light has no size of its own to change.
     const light = this.timeline.isLight(target.object);
     const at = light ? { ...transform, scale: v(1, 1, 1) } : transform;
@@ -1554,9 +1653,8 @@ export class BabylonStage implements EditableStage {
     });
     // The knob as drawn, then the thing itself, then the handles' reach, from outside the thing.
     if (onKnob(chosen.places, view, x, y)) return begin('resize', chosen.places.ring.centre);
-    const hit = this.hit(ray);
-    if (hit && sameTarget(hit.target, target))
-      return begin('move', add(ray.origin, scale(ray.direction, hit.distance)));
+    const held = this.holds(ray, target);
+    if (held !== null) return begin('move', add(ray.origin, scale(ray.direction, held)));
     if (onSmall(chosen.box, chosen.transform, view, x, y, this.reach)) {
       const middle = boxPoints(chosen.box, chosen.transform)[8]!;
       const { x: dx, y: dy, z: dz } = sub(middle, ray.origin);
@@ -1939,7 +2037,7 @@ function showScene(s: Showing): void {
   const state = s.timeline.current();
   for (const [id, view] of s.views) {
     const shown = s.timeline.shown(id);
-    view.show(state.get(id)!, s.timeline.transform(id), {
+    view.show(state.get(id)!, s.timeline.drawn(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),
       ...(shown.joints ? { joints: shown.joints } : {}),
@@ -1967,7 +2065,7 @@ function showScene(s: Showing): void {
 function reachOf(timeline: Timeline, views: ReadonlyMap<ObjectId, ObjectView>, from: Vec3): number {
   return reachFrom(
     from,
-    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.transform(id))),
+    [...views].flatMap(([id, view]) => boxPoints(view.box, timeline.drawn(id))),
   );
 }
 

@@ -4,7 +4,8 @@
  * use `@storystage/ast/testing`.
  */
 import { nodeId } from './ids.ts';
-import type { Expression, Program, Statement } from './nodes.ts';
+import type { Expression, FieldDecl, Program, Statement } from './nodes.ts';
+import { SCHEMA_VERSION } from './version.ts';
 
 export const ids = {
   scene: nodeId('scene1'),
@@ -77,7 +78,7 @@ export function sampleProgram(): Program {
     items: [catRef()],
   });
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: SCHEMA_VERSION,
     types: [
       {
         id: ids.scene,
@@ -322,6 +323,44 @@ export function sampleProgram(): Program {
           },
         ],
       },
+    ],
+  };
+}
+
+export const filmIds = {
+  coins: nodeId('coinsv'),
+  name: nodeId('namesv'),
+  found: nodeId('foundv'),
+  setCoins: nodeId('setcoi'),
+} as const;
+
+/** The sample with film variables: a number, words, and a yes or no, one of them set in "hop". */
+export function filmProgram(): Program {
+  const p = sampleProgram();
+  const field = (id: FieldDecl['id'], name: string, type: string, initial: Expression) =>
+    ({ id, kind: 'field', name, type: { kind: 'story', name: type }, initial }) as const;
+  const count: Statement = {
+    id: filmIds.setCoins,
+    kind: 'assign',
+    target: { id: exprId(), kind: 'filmRef', field: filmIds.coins },
+    value: {
+      id: exprId(),
+      kind: 'arithmetic',
+      op: 'add',
+      left: { id: exprId(), kind: 'filmRef', field: filmIds.coins },
+      right: whole(1),
+    },
+  };
+  return {
+    ...p,
+    types: p.types.map((t) => ({
+      ...t,
+      methods: t.methods.map((m) => (m.id === ids.hop ? { ...m, body: [...m.body, count] } : m)),
+    })),
+    variables: [
+      field(filmIds.coins, 'coins', 'WholeNumber', whole(0)),
+      field(filmIds.name, 'word', 'Text', { id: exprId(), kind: 'text', value: 'hello' }),
+      field(filmIds.found, 'found', 'Boolean', { id: exprId(), kind: 'boolean', value: false }),
     ],
   };
 }

@@ -30,6 +30,13 @@ import {
 import { filmKindFor } from './film-kind.ts';
 import { readFountain, writeFountain, type FountainProblem } from './fountain.ts';
 import { withMarkerFields } from './markers.ts';
+import { jointBlocksTheOtherWay } from './older-joints.ts';
+import {
+  posesTheOtherWay,
+  turnedRoundIn,
+  type LeftAsItWas,
+  type TurnedRound,
+} from './turned-round.ts';
 import {
   FORMAT_VERSION,
   SAFE_ID,
@@ -288,19 +295,24 @@ export function wholeFilm(
 
 // ---- Opening ---------------------------------------------------------------------------------
 
-const DAMAGED = "This file can't be opened: part of it is damaged.";
-const TOO_OLD = "This film was made with a very old StoryStage, so this one can't open it.";
-const NOT_A_FILM = "This isn't a StoryStage film.";
+const DAMAGED = 'This file can’t be opened: part of it is damaged.';
+const TOO_OLD = 'This film was made with a very old StoryStage, so this one can’t open it.';
+const NOT_A_FILM = 'This isn’t a StoryStage film.';
 const TOO_BIG = 'This film is too big to open.';
 const NEWER =
   'This film was made with a newer StoryStage. You can watch it and read its code, but not change it. Update StoryStage to change it.';
 const TOO_NEW =
-  "This film was made with a newer StoryStage, and this one can't open it. Update StoryStage to open it.";
+  'This film was made with a newer StoryStage, and this one can’t open it. Update StoryStage to open it.';
 
 /** A film's program and its scenes, which a step up may have to change together. */
 export interface ProgramAndScenes {
   readonly program: Program;
   readonly scenes: readonly Scene[];
+}
+
+/** What a step up gives: the two, and what may look different in the film (`mayLookDifferent`). */
+export interface SteppedUp extends ProgramAndScenes {
+  readonly left?: readonly LeftAsItWas[];
 }
 
 /**
@@ -309,7 +321,8 @@ export interface ProgramAndScenes {
  * `frame`, where a step has one, changes each frame file as read, before its shape is checked.
  * `program`, where a step has one, changes the opened program, with the scenes beside it, once
  * every part's shape has been checked and before the references between them are. `parts` is the
- * same for a step that changes the scenes too. `film`, where a step has one, changes the manifest
+ * same for a step that changes the scenes too, or that goes by which models were turned round
+ * (`turned-round.ts`). `film`, where a step has one, changes the manifest
  * again once the program is known.
  * Each version that adds only optional fields has a step that changes nothing else.
  */
@@ -318,7 +331,11 @@ export interface FormatMigration {
   readonly manifest: (m: Partial<ProductionManifest>) => Partial<ProductionManifest>;
   readonly frame?: (f: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   readonly program?: (program: Program, scenes: readonly Scene[]) => Program;
-  readonly parts?: (program: Program, scenes: readonly Scene[]) => ProgramAndScenes;
+  readonly parts?: (
+    program: Program,
+    scenes: readonly Scene[],
+    turnedRound: TurnedRound,
+  ) => SteppedUp;
   readonly film?: (m: ProductionManifest, program: Program) => ProductionManifest;
 }
 
@@ -437,7 +454,30 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // 1.20.0 has each marker of a scene as a field of its type, `Marker`, so blocks can use it
   // (WP7.21): an older film's markers get theirs.
   '1.19.0': { to: '1.20.0', manifest: (m) => m, parts: withMarkerFields },
+  // 1.21.0 is one version for everything the next release adds (spec 03 section 1.2). Until that
+  // release is out, whatever only adds goes into it with no raise of its own. A change to what
+  // older films already hold never goes here: a film saved as 1.21.0 before it would miss it.
+  '1.20.0': { to: '1.21.0', manifest: (m) => m },
+  // 1.22.0 has the joints of models that face away turning the right way (issue 1441): an older
+  // film's blocks and poses go the other way, so that it looks as it did. Blocks aimed at a joint
+  // changed with it, in every film (issue 1488), and a film that has one says so.
+  '1.21.0': { to: '1.22.0', manifest: (m) => m, parts: jointsTheOtherWay },
 };
+
+/** 1.21.0 to 1.22.0: the joints' blocks, then their saved poses, look as they did. */
+function jointsTheOtherWay(
+  program: Program,
+  scenes: readonly Scene[],
+  turnedRound: TurnedRound,
+): SteppedUp {
+  const blocks = jointBlocksTheOtherWay(program, scenes, turnedRound);
+  const poses = posesTheOtherWay(scenes, turnedRound);
+  return {
+    program: blocks.program,
+    scenes: poses.scenes,
+    left: [...blocks.left, ...poses.left],
+  };
+}
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */
 function namesUnderAHeading<M extends object>(m: M): M {
@@ -542,6 +582,11 @@ export type OpenedProduction =
        * nothing was. `openProduction` always gives it; a production made some other way may not.
        */
       readonly dropped?: readonly string[];
+      /**
+       * For `migrated`: what may look different from before, each thing once for each reason, for
+       * the one message as the film opens (issues 1441 and 1488). Left out when nothing may.
+       */
+      readonly mayLookDifferent?: readonly LeftAsItWas[];
     }
   | {
       readonly status: 'broken';
@@ -576,7 +621,7 @@ const FOUNTAIN_WORDS: Readonly<Record<FountainProblem['code'], string>> = {
   tooManyLines: 'its script has too many lines',
   lineTooLong: 'a line in its script is too long',
   headingTooLong: 'a scene heading in its script is too long',
-  nameTooLong: "a speaker's name in its script is too long",
+  nameTooLong: 'a speaker’s name in its script is too long',
 };
 
 /**
@@ -735,7 +780,7 @@ export function openProduction(
     if (source !== null) {
       const result = readFountain(source, freshIds());
       if (!result.ok)
-        return broken(`This film can't be opened: ${FOUNTAIN_WORDS[result.problem.code]}.`, [
+        return broken(`This film can’t be opened: ${FOUNTAIN_WORDS[result.problem.code]}.`, [
           `script.fountain: ${result.problem.code}`,
         ]);
       script = result.script.lines;
@@ -745,10 +790,16 @@ export function openProduction(
   if (problems.length > 0 || program === null) return broken(unread, problems);
   // The program of an older file is brought up to date as its frames were, with its scenes
   // beside it, before the references between them are checked.
-  const upToDate = programSteps.reduce<ProgramAndScenes>((at, up) => up(at.program, at.scenes), {
-    program,
-    scenes: readScenes,
-  });
+  const turnedRound = turnedRoundIn(manifest.models, (path) => entries.get(path));
+  const mayLook = new Map<string, LeftAsItWas>();
+  const upToDate = programSteps.reduce<ProgramAndScenes>(
+    (at, up) => {
+      const next = up(at.program, at.scenes, turnedRound);
+      for (const l of next.left ?? []) mayLook.set(JSON.stringify([l.scene, l.object, l.why]), l);
+      return next;
+    },
+    { program, scenes: readScenes },
+  );
   program = upToDate.program;
   const { scenes } = upToDate;
   for (const up of filmSteps) manifest = up(manifest, program);
@@ -825,5 +876,8 @@ export function openProduction(
     message: status === 'readOnly' ? NEWER : null,
     original: status === 'migrated' ? whole() : null,
     dropped,
+    ...(status === 'migrated' && mayLook.size > 0
+      ? { mayLookDifferent: [...mayLook.values()] }
+      : {}),
   };
 }

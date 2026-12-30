@@ -38,6 +38,7 @@ export const ICON_NAMES = [
   'description',
   'download',
   'drag_indicator',
+  'drag_pan', // Move things, and the badge on what can be moved (spec 23)
   'draw',
   'edit',
   'edit_off', // the Prompter never writes the story (10b)

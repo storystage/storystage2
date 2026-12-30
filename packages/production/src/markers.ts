@@ -11,6 +11,7 @@ import {
   type TypeRef,
 } from '@storystage/ast';
 import type { SceneSetup } from '@storystage/story-api';
+import { sameEachTime } from './same-each-time.ts';
 import type { Scene } from './types.ts';
 
 type Marker = SceneSetup['markers'][number];
@@ -26,19 +27,9 @@ export const isMarkerField = (field: FieldDecl): boolean =>
 const NAME = /^\p{L}[\p{L}\p{N}_]*$/u;
 const NAME_MAX = 60;
 
-/**
- * Numbers for new ids that are the same each time, so an older film opened twice, or on two
- * devices, gets the same fields with the same ids (mulberry32).
- */
-function sameEachTime(): () => number {
-  let a = 0x6d61726b;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** Whether the code could have `name` as it is. */
+export const isCodeName = (name: string): boolean =>
+  NAME.test(name) && [...name].length <= NAME_MAX;
 
 /**
  * The next free name after `wanted`, whatever its capitals: `marker2` where something else is
@@ -70,7 +61,7 @@ function sceneWithFields(
     // It has its field already: the first marker of that name does.
     if (free.delete(marker.id)) return marker;
     // Nothing could name a marker in code before, so one may have a name something else has.
-    const good = NAME.test(marker.id) && [...marker.id].length <= NAME_MAX && !used.has(marker.id);
+    const good = isCodeName(marker.id) && !used.has(marker.id);
     const name = good ? marker.id : freeName(marker.id, taken);
     taken.add(name);
     used.add(name);
@@ -93,7 +84,7 @@ export function withMarkerFields(
   scenes: readonly Scene[],
 ): { readonly program: Program; readonly scenes: readonly Scene[] } {
   if (scenes.every((s) => s.setup.markers.length === 0)) return { program, scenes };
-  const mint = idMinter(program, sameEachTime());
+  const mint = idMinter(program, sameEachTime(0x6d61726b));
   const changed = new Map<string, { type: TypeDecl; markers: readonly Marker[] }>();
   const next = scenes.map((scene) => {
     const type = program.types.find((t) => t.methods.some((m) => m.id === scene.method));

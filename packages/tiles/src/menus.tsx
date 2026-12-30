@@ -8,13 +8,12 @@
 import { idMinter, indexProgram } from '@storystage/ast';
 import type { Expression, NodeId, Program } from '@storystage/ast';
 import {
-  answer,
+  answerAt,
   cascadeFor,
   describer,
   detailsToAdd,
   isJoint,
   menuFor,
-  rangeAt,
   type MenuAction,
   type Ask,
   type CascadeOptions,
@@ -26,7 +25,7 @@ import {
   VARIABLE_TYPES,
   wantedAt,
 } from '@storystage/story-api/editing';
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Button,
   Dialog,
@@ -69,6 +68,44 @@ function useCloseUnlessActed(onClose: () => void) {
       if (!acted.current) onClose();
     },
   };
+}
+
+/**
+ * Puts focus on the item a menu opens on. React Aria marks that item, but leaves focus on the menu
+ * when it was opened by a key's or a screen reader's click, or as another menu closed: then Enter
+ * chose nothing. Two frames on, React Aria has moved focus where it's going to.
+ */
+function useItemFocus() {
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (menu.current && document.activeElement === menu.current)
+          menu.current.querySelector<HTMLElement>('[data-focused]')?.focus();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return menu;
+}
+
+/**
+ * Puts focus in a box's field as it opens, if React Aria hasn't. In the Claude app's browser
+ * (28 Dec 2026) the second "Other words…" in a row left focus on the box, so what was typed went
+ * nowhere. Edge didn't do it, so no test can show it.
+ */
+function useFieldFocus() {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const box = field.current?.closest('.tl-ask');
+        if (box && !box.contains(document.activeElement)) field.current!.focus();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return field;
 }
 
 /** Everything a menu's popover takes but its anchor, which is passed straight in as `triggerRef`. */
@@ -114,8 +151,16 @@ export interface ValueMenuProps extends Anchored {
   readonly offerMaths?: boolean;
 }
 
-/** The kinds the maths and tests put in. */
-const OPERATORS: ReadonlySet<string> = new Set(['arithmetic', 'compare', 'logic', 'not', 'join']);
+/** The kinds the maths, chance and tests put in. */
+const OPERATORS: ReadonlySet<string> = new Set([
+  'arithmetic',
+  'compare',
+  'logic',
+  'not',
+  'join',
+  'randomNumber',
+  'randomItem',
+]);
 
 /** `choices` without the maths and tests, and without a group they leave empty. */
 function withoutOperators(choices: readonly Choice[]): Choice[] {
@@ -197,6 +242,7 @@ export function ValueMenu(props: ValueMenuProps) {
       : ({ selectionMode: 'none' } as const);
 
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   const pick = (key: string) => {
     close.acted();
     if (key === REMOVE) return (props.onRemoveItem ?? props.onRemoveDetail)?.();
@@ -255,6 +301,7 @@ export function ValueMenu(props: ValueMenuProps) {
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={props.label}>
       <Menu
+        ref={menu}
         aria-label={props.label}
         autoFocus={chosen ? true : 'first'}
         {...marked(chosen, '')}
@@ -297,11 +344,12 @@ export interface AskProps extends Anchored {
 export function AskValue(props: AskProps) {
   const { program, place, ask, label, anchor } = props;
   const anchorRef = useRef(anchor);
+  const field = useFieldFocus();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = answer(ask, text, idMinter(program), rangeAt(program, place));
+    const result = answerAt(program, place, ask, text, idMinter(program));
     if (result.ok) props.onAnswer(result.value);
     else setProblem(result.reason);
   };
@@ -320,7 +368,11 @@ export function AskValue(props: AskProps) {
             autoFocus
           >
             <Label className="tl-ask-label">{label}</Label>
-            <Input className="tl-ask-input" inputMode={ask === 'text' ? 'text' : 'decimal'} />
+            <Input
+              ref={field}
+              className="tl-ask-input"
+              inputMode={ask === 'text' ? 'text' : 'decimal'}
+            />
           </TextField>
           {problem ? (
             <p role="alert" className="tl-ask-problem">
@@ -360,9 +412,11 @@ export function RowMenu(props: RowMenuProps) {
     return t('rowMenu', { what: node ? describer(props.program).short(node) : '' });
   }, [props.program, props.node]);
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={name}>
       <Menu
+        ref={menu}
         aria-label={name}
         autoFocus="first"
         onAction={(k) => {
@@ -388,9 +442,11 @@ export function DetailMenu(props: DetailMenuProps) {
     [props.program, props.node],
   );
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={t('addDetail')}>
       <Menu
+        ref={menu}
         aria-label={t('addDetail')}
         autoFocus="first"
         onAction={(k) => {
@@ -417,7 +473,9 @@ export function variableNameProblem(name: string, taken: readonly string[]): str
   if (name === '') return t('variable.noName');
   if (name.length > NAME_MAX) return t('variable.long');
   if (!NAME.test(name)) return t('variable.badName');
-  if (taken.includes(name)) return t('variable.taken', { name });
+  // "Coins" and "coins" can't be told apart in a menu read aloud, and one may be the film's.
+  if (taken.some((x) => x.toLowerCase() === name.toLowerCase()))
+    return t('variable.taken', { name });
   return null;
 }
 
@@ -433,6 +491,7 @@ export interface NewVariableProps extends Anchored {
  */
 export function NewVariable(props: NewVariableProps) {
   const anchorRef = useRef(props.anchor);
+  const field = useFieldFocus();
   const [name, setName] = useState('');
   const [type, setType] = useState<VariableType>('Number');
   const [problem, setProblem] = useState<string | null>(null);
@@ -458,7 +517,7 @@ export function NewVariable(props: NewVariableProps) {
             autoFocus
           >
             <Label className="tl-ask-label">{t('variable.name')}</Label>
-            <Input className="tl-ask-input" />
+            <Input ref={field} className="tl-ask-input" />
           </TextField>
           {problem ? (
             <p role="alert" className="tl-ask-problem">
@@ -495,9 +554,11 @@ export interface ChooseVariableProps extends Anchored {
 export function ChooseVariable(props: ChooseVariableProps) {
   const anchorRef = useRef(props.anchor);
   const close = useCloseUnlessActed(props.onClose);
+  const menu = useItemFocus();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={t('assign.title')}>
       <Menu
+        ref={menu}
         aria-label={t('assign.title')}
         autoFocus="first"
         onAction={(k) => {

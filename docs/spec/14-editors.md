@@ -55,8 +55,8 @@ For the object the learner has chosen (a scene object, a joint, or the scene its
     | Questions | size | `getWidth`, `getHeight`, `getDepth` |
     | Questions | appearance | `getPaint`, `getBackPaint`, `getOpacity`, `getValue` |
     | Questions | where things are | `getDistanceTo`, `isFacing`, `isCollidingWith`, `getVehicle`, and `isAbove` and its family |
-    | Questions | ask the audience | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`. Not offered until something runs them (spec 02, section 3) |
-    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0) |
+    | Questions | ask the audience | `getChoiceFromUser`, `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser`. Not offered until something runs them (spec 02, section 3) |
+    | Questions | chance | `getRandomWholeNumber` (the scene's; Story API 0.13.0). Not offered any more: only films that have it use it. Chance is on no object now (section 2.3, item 9) |
     | Questions | sky and light | `getAtmosphereColor`, `getFromAboveLightColor`, `getFromBelowLightColor`, `getFogDensity` |
     | Questions | light | `getBrightness`, `getColor`, `getReach` |
     | Questions | camera | `getVerticalViewingAngle` |
@@ -83,7 +83,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 |---|---|
 | A class (`Biped`, `Thing`) | The scene's objects of that class, by name; then for each jointed one, a submenu of its joints; then `this` where it fits |
 | A value type (`MoveDirection`) | Its values, in its words |
-| `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
+| `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number; 0, 0.25, 0.5, 0.75, 1 where only 0 to 1 works, as for opacity, since 28 Dec 2026), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
 | `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
@@ -94,7 +94,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 2. **A slot keeps a sensible default** where Alice has one (an `amount` of 1, a `direction` of forward), so a block is never left with an empty slot after the cascade. A value's menu opens on the value there now, ticked. If that's in a group ("chop", in "work and tools"), it opens on the group, and the group's own menu on the value, both ticked (S5's request, 23 Dec 2026).
 3. **"add detail ▾"** lists the details the block hasn't been given, each opening its own cascade. A detail only the script sets (`fromScript`: the speak line's `line`, `06-speech.md` section 4.1) is never listed, and where a block has one, both editors show it as the words "from the script" (`words.fromScript`), not a value to change: Tiles as words in the row, Blocks as a fixed block that carries the line's id.
 4. **Turning arrows on left and right** (owner, 16 Nov 2026, after Blockly's appearance guide and Blockly Games' maze): a turn's or a roll's left is drawn "left ↺" and its right "right ↻" (U+21BA, U+21BB), in both editors (on Tiles' pill and Blocks' value chip) and in the shared menus, as children often mix the two up. `arrowOf(type, value)` and `Choice.arrow` give the arrow. It is drawn only: a screen reader reads ↺ as "anticlockwise open circle arrow", so names, undo labels and the text view keep the plain words, and a speech-control user still says "left".
-5. **A listener's keys or objects are chosen one at a time** (the owner, 24 Nov 2026, after S5 found in #672 that no editor could put a key in the list). Its detail's menu offers each key or object, and choosing one makes a list of one ("when space bar is pressed"). **"or ▾"** after the last adds another ("when W or up arrow is pressed"), offering those not chosen yet; an item's menu offers the others not chosen, and **Take … out**. Taking the last one out takes the detail out, so the editors never leave an empty list, which would never run. The shared edits are `itemChange` (change, add past the last, or take out with `null`), `addItemPlace` (where "or ▾" adds) and `listDetailOf` (story-api `editing`), each one undo step named by the item: "Add up arrow to when W is pressed", "Take W out of when W or up arrow is pressed".
+5. **A listener's keys or objects are chosen one at a time** (the owner, 24 Nov 2026, after S5 found in #672 that no editor could put a key in the list). Its detail's menu offers each key or object, and choosing one makes a list of one ("when space bar is pressed"). **"or ▾"** after the last adds another ("when W or up arrow is pressed"), offering those not chosen yet; an item's menu offers the others not chosen, and **Take … out**. Taking the last one out takes the detail out, so the editors never leave an empty list, which would never run. The shared edits are `itemChange` (change, add past the last, or take out with `null`), `addItemPlace` (where "or ▾" adds) and `listenerListOf` (story-api `editing`), each one undo step named by the item: "Add up arrow to when W is pressed", "Take W out of when W or up arrow is pressed". **It's the same for a list the event can't do without** (Dec 2026, for spec 23): what the viewer moves, what's dropped on what, what touches what. Those can't be taken out as a detail can, so taking the last object out leaves the place to be filled. "Let the viewer move" has "and" between its objects, not "or", as it's for all of them (`listJoin`).
 6. **Maths and tests, as Alice's menus offer them** (the owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9; workplan 7.18). A number's menu ends with a **maths** group, "??? + ???", "??? − ???", "??? × ???", "??? ÷ ???" and "remainder of ??? ÷ ???" (no ÷ in a whole number, so it stays whole, and each side of one in a whole number is whole too). A true-or-false value's menu ends with **compare** ("??? = ???", "??? ≠ ???", "??? < ???", "??? ≤ ???", "??? > ???", "??? ≥ ???") and **and, or, not** ("??? and ???", "??? or ???", "not ???"). Words end with "??? joined to ???". Chosen, each asks for its sides in turn (`emptySlots` gives `left` and `right`, or `not`'s `value`), "first value" then "second value", as a block put in asks for its values, and goes in as one step when the last is chosen; Escape part way changes nothing. A side can be another of them ("2 = 1 + 1"), asked for in its place. A side of = or ≠ takes any value (a number, words, true or false, any variable here) until the other side is chosen, then that side's kind; a side of "joined to" takes any value, so "You guessed " joined to a number reads as one line. Nested ones are drawn in brackets: "(guesses = 3) and (number ≠ secret)". **Tiles** offers them in every value's menu (`ValueMenu`'s `offerMaths`). **Blocks** (S5) has them in its palette as well, with the same words, and in every value menu it opens (a block put in, add detail, and a listener's "or ▾"), each asking for its sides in its place (`askSides`).
 7. **A choice can have a picture of itself** (the owner's choice of 18 Dec 2026): a small moving picture beside each of `doMove`'s moves, each `way` of walking and each gesture, as a move is hard to choose from words alone.
    - **Where it comes from:** the editor's host gives `pictureOf(type, value)`, which answers with the addresses of a square moving picture and one still frame of it, or null. `cascadeFor` puts it on the choice as `Choice.picture`, in submenus too. The Story API holds no pictures and no paths. A choice without one shows its words, as before.
@@ -102,6 +102,11 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **How it's shown:** 48 px square, before the words, with room kept for it while it loads. The words name the choice, so the picture's `alt` is empty, or a screen reader would say them twice.
    - **When it moves:** only while its choice has the focus, which the pointer takes with it, or is held down by a finger. Otherwise it's the still, as a whole menu of moving pictures is too much for some learners (WCAG 2.2.2). With reduced motion it's always the still.
    - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. So does a paint's, as its choices are of two types, the colours and "original colours" (24 Dec 2026), and Blockly's drop-down lists one type. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
+8. **A typed number is checked against its place's limit,** the same in both editors (`rangeAt`, `answer`): opacity takes 0 to 1, a duration 0 or more, a size more than 0. Tiles checks it as "Other number…" is answered. In Blocks, where a number is typed in its own box, one that won't do shows Blockly's warning mark; leaving the box puts the number back and says why, with the shared refusal (S5, 28 Dec 2026, after S6 found that Blocks didn't check). A number a film already holds past its limit is left as it is, so Blockly's own `min` and `max` aren't used: they'd change it as the film opens.
+9. **Chance** (the owner's choice of 27 Dec 2026; spec 22, section 7.3). A number's menu has a group **random** after maths: "random whole number from ??? to ???", "random number with decimals from ??? to ???" (not where a whole number must go) and "random item from ???". Any other value's menu ends with "random item from ???" by itself, as a group of one would only be another step. The palette has the group for every object, after maths.
+   - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 1" and "item 2". The program check refuses taking the last one out.
+   - **Not in an event's heading,** which is set once, **nor for a sound, a scene or an animation.** Which sounds a film needs, and which scenes it can go to, are read from the blocks themselves.
+   - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Both editors have this.
 
 ### 2.4 Labels
 
@@ -112,10 +117,10 @@ Every step's undo label is written from the Story API's words, naming what chang
 | Function | What it does |
 |---|---|
 | `palette(program, target, self, tab)` | Section 2.1: groups of blocks, each with its `callee` and its words with `???` |
-| `newCall`, `newControl`, `newLocal`, `newAssign` | A new block from the palette or the control bar, with every value empty (`none`). A variable is made once it has a name and a type, and an assignment once it has its variable |
+| `newCall`, `newControl`, `newLocal`, `newAssign`, `newSetItem` | A new block from the palette or the control bar, with every value empty (`none`). A variable is made once it has a name and a type, and an assignment once it has its variable |
 | `namesAt(program, place)`, `freshName`, `readyFor` | The variables a block at a place would see (with whether each may be changed); a name numbered until it's free; a new loop given an item name that's free where it goes |
 | `canDrop(program, place, candidate)` | Section 2.2: the edits and their label, or the reason it can't go there. `candidate` is a new statement or value, or `{existing: id}` to move a statement |
-| `emptySlots`, `cascadeFor`, `answer`, `rangeAt` | Section 2.3: what to ask, the menu for each value, a typed value checked against its limit |
+| `emptySlots`, `cascadeFor`, `answer`, `rangeAt`, `noteAt` | Section 2.3: what to ask, the menu for each value, a typed value checked against its limit, and what a menu always says above its choices |
 | `detailsToAdd` | The details a block can still take, for "add detail ▾" |
 | `itemChange`, `addItemPlace`, `listDetailOf` | Section 2.3, item 5: one of a list's items changed, added past the last, or taken out (a listener's last takes its detail out); where "or ▾" adds; whether a list is a listener's keys or objects |
 | `labelFor(program, edit)` | Section 2.4 |
@@ -154,8 +159,29 @@ The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene th
 1. **In the code it's a field of the scene's type with a starting value** (`FieldDecl.initial`), as Alice's scene properties are and as Alice files bring them in. The scene's objects are fields too, with no starting value: their set-up says where they start. `isSceneVariable` tells them apart. The runtime starts each from its value when the scene starts and keeps it until the scene ends.
 2. **What it holds:** a number, a whole number, words, or true or false (`SCENE_VARIABLE_TYPES`, the inputs' first four). Its starting value is a fixed value of that kind (0, 0, empty words, false unless the learner gives one); a random start is set in code instead ("set secret to random whole number from 1 to 9" in When the scene starts).
 3. **Its name** follows an input's rules, and mustn't be the name of anything else in the scene, an object, a method, another variable, or a name inside its code, in any case (`sceneVariableNameProblem`).
-4. **In scope in every method and listener of the scene,** after the method's own locals, loop items and inputs (`scopeAt`, `namesAt` with `field: true`). A value's menu offers it as other variables are offered; read, it's the scene's field (`variableValue`: `fieldRef` on `this`), shown by its name. "set" offers it among the variables it may change, and sets it as the scene's field (`newAssign(id, mint, true)`).
+4. **In scope in every method and listener of the scene,** after the method's own locals, loop items and inputs (`scopeAt`, `namesAt` with `field: true`). A value's menu offers it as other variables are offered; read, it's the scene's field (`variableValue`: `fieldRef` on `this`), shown by its name. "set" offers it among the variables it may change, and sets it as the scene's field (`newAssign`, given what `namesAt` says of it).
 5. **Made, renamed, restarted and removed** by the studio's "Add a scene variable…" (S5, beside the methods, as the inputs menu is), each one undo step: `addSceneVariable`, `renameSceneVariable` (what reads it follows by id), `restartSceneVariable` (what it starts as) and `removeSceneVariable`, which is refused while the code uses it, with the values that do (`usedBy`), as an input in use is.
+
+### 2.7.1 A list that a scene remembers
+
+Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2026). The shared model is built (S6). Neither editor has the "set item" block yet, and the studio has no way to make a list (S5).
+
+1. **In the code it's a scene's field that holds a list** and has a starting value: `isSceneList`, never `isSceneVariable`, so nothing that expects one value is handed a list. `sceneListsOf` gives a scene's.
+2. **Made** by `addSceneList`, with 1 to 100 items of one of a scene variable's four kinds (`MOST_ITEMS`, `itemCountFits`, `blankItems`). `restartSceneList` changes what it starts as, how many included, in one step. `startingItems` gives those items, or `null` when they can't be changed: a list of objects, or one whose start is worked out. `renameSceneVariable` and `removeSceneVariable` take a list too.
+3. **In the menus,** `scopeAt` and `namesAt` give it as they give a scene variable. A value's menu has "an item of squares" for each list that holds what goes there, and a number's has "how many in squares". Not in an event's heading, which is set once.
+4. **Which item** counts from 0. The menu offers the numbers the list starts with, up to 9, then "Other whole number…", variables and maths. It takes nothing below 0. `noteAt` gives the line that the menu always shows above its choices: "A list counts from 0, so its first item is item 0."
+5. **"set item … of … to …"** is `newSetItem`, for a list from `listsToSetAt`. It asks which item, then what to. The program has no new kind of node for it: it's an `assign` to an `arrayItem`.
+6. **A loop takes any list** while nothing inside it uses its item. `canDrop` then gives the item the list's own kind in the same step, so nobody is asked for it. Once a block inside uses the item, the menu offers only lists that fit, and a drop that would break a block is refused.
+7. **Setting a whole list** offers the others of its kind, and "A new list", which starts with two items to fill.
+
+### 2.8 The film's variables, and a score the viewer sees
+
+Workplan 27.1, [spec 22](22-games-and-rides.md) sections 2 and 2.1. The shared model is built (S6, 28 Dec 2026). The dialog where one is made is the studio's (S5), and isn't yet.
+
+1. **In every menu a scene variable is in,** after the scene's own: `scopeAt` and `namesAt` give it with `film: true`, a value reads it as a `filmRef` (`variableValue`), and "set" sets it. It's shown by its name, like any other. Code in a class's own methods can use it too.
+2. **Made** by `addFilmVariable`. The scene variables' own functions rename, restart and remove either kind, and `sceneVariableUses` finds what uses either, in any scene.
+3. **No two names the same** (S6 and S7, 28 Dec 2026), whatever their capitals, as they'd look the same in a menu. `filmVariableNameProblem` refuses a name that any scene or class uses, for an object, a variable, a method, or anything inside its code. A film variable's name is refused for a new scene variable, an input, a variable made in a method, and a new method (S5). A new object, or a marker, moves on to the next number: "coins2" (`objectName`). A film can still hold two the same: an object that names itself, a scene from another film, or an event that gives "key". So nothing should depend on it.
+4. **"Show on the screen"** is `showVariable(program, variable, words)`, with `null` to stop. `canShow` says which can be: a scene's or the film's, never a class's own. `viewerWords` makes the first words from the name ("hasKey": "Has key"). They're 1 to 30 letters and spaces (`shownProblem`), as a score has one line. The program check holds to the same rules.
 
 ## 3. Option C, the tile editor
 
@@ -295,7 +321,7 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 ### 3j. The mark "made with AI"
 
-**Designed on 26 Dec 2026 by S6 for the first update; nothing is built, and no code starts until the public Windows installer is out.** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
+**Designed on 26 Dec 2026 by S6. S2's part, S4's, `aiWords` and Tiles (S6), and Blocks with the list of scene variables (S5) are built (28 Dec), and so are Learn's tip (S5) and the marks in the starters and class films (29 Dec). The Prompter marks what it builds (S7, 29 Dec).** What is marked, what counts as a change and how it's saved are in `01-ast.md` section 4.7. This section is how both editors show it.
 
 1. **Two marks, never both on one block.**
 
@@ -332,7 +358,11 @@ The contract's `highlight(marks, kind)` takes each node with its words, `{node, 
 
 At 100% text the badge is 35 px wide, 56 px with a pencil and 146 px with the words. The pencil measured was a font character, so S5 measures the drawn one when Blocks is built. The last row assumes that Android enlarges the blocks' own words, which nobody has checked. A 1366 px window at 200% zoom shows the "too narrow" note, so there are no blocks to see. In Tiles every badge fitted at every size tried, on a second line where it had to.
 
-**Not tried yet:** a real tablet, a screen reader, the light theme, notes, the badge beside a procedure's title, and the pencil in Tiles. The pencil must stay clear at 150% and 200% text, in both themes and on a switched-off block.
+**As built in Blocks** (S5, 28 Dec): the badge is 35 px wide, and 59 px with the drawn pencil, 3 px more than the font character. Looked at in Edge in both themes, on a block, a note, a switched-off block and beside the scene's title. On a switched-off block the badge was the block's usual white, which can't be seen on the light theme's panel. "add detail ▾" already had that fault there, and a typed value's words had it in the dark theme, so all three now take the quiet colour of the block's other words. The app's text size doesn't change the blocks, so it doesn't change the badge.
+
+**As built in Tiles** (S6, 28 Dec): the same badge, after "add detail ▾", in the row's own text colour. It's on a box's own row and beside the method's title too, and stays upright on a note, whose words lean. A row that's marked isn't drawn afresh, so focus stays. Looked at in Edge with every kind of statement marked, on switched-off rows too. Tiles has the same light surfaces in both themes, and the app's text size doesn't change it, so neither changes the badge.
+
+**Not tried yet:** a real tablet, a screen reader, and the page zoomed to 150% and 200%.
 
 **Who builds what,** after the installer, in this order:
 
@@ -372,9 +402,11 @@ Workplan 7.11, written by S6 on 17 Nov 2026 before its code. The switch sits in 
    - **A choice StoryStage hasn't got** (a move "sideways") is no bar: Blocks shows it as it's written, keeps it, and lists it with the others until the learner chooses another.
    - **The class has Blocks only:** it points to Show as text instead, unless that's on already.
    - **Tiles, or the text, can't show it either:** the same calm message, with no button. The storyboard, stage and sounds go on.
-   - **For now, each message says that none of the film's code can be changed.** While a film holds such a block, the edit session refuses every other change to its code (`validateEdited`), and the learner sees no reason. Both are for the first update (S6, S5). When a change is refused only for what it does itself, these words come out.
-   - **A film from Alice** (`manifest.origin`) also says how to put it right: open the world again, which makes a new film.
+   - **The rest can still be changed,** and the message says so where the scene has other code to go to. An edit is refused only for a problem it adds (spec 01, section 4.5), so one bad block doesn't lock the film's code.
+   - **A film from Alice** (`manifest.origin`) also says what to do if the learner can't put it right: open the world again, which makes a new film.
    - It's tried again whenever the program, the method or the editor changes. A screen reader hears the message once as it appears, and it takes focus only if focus was in the editor or on its button.
+9. **A change that isn't made says so** (7.20; words by D, 26 Dec 2026). A note over the code, said aloud once, reads "That change wasn’t made." and then the reason. `refusedWords` in the shared editing model puts the two together, so both editors say the same. Where the reason says enough by itself, it's shown alone. The note goes after eight seconds, or when something is moved.
+   - **A block with a problem isn't copied,** by Copy or Duplicate, as a copy would be one problem more (`copyProblem`). The learner hears it as they copy, and whether the problem is the block's own or in a block inside it. What was copied before stays to paste.
 
 ## 5. Parity through the interfaces
 

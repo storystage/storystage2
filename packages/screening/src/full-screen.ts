@@ -7,13 +7,37 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 /** Full screen that goes again this soon was dropped, not left by the viewer. */
 export const DROPPED_WITHIN_MS = 500;
-/** The same, where the window never became as big as the screen: a slow device takes longer. */
+/**
+ * The same, where the window never became as big as the screen: a slow device takes longer. Past
+ * `DROPPED_WITHIN_MS` it's counted in pictures drawn (`onceDrawnFor`), not by a timer.
+ */
 export const SMALL_WITHIN_MS = 3_000;
 /** How long a request may go without an answer. */
 export const NO_ANSWER_MS = 2_000;
 
 /** Sizes are rounded where the screen's scale isn't a whole number. */
 const ROUNDING_PX = 2;
+
+/** The most one picture counts for, in ms: a longer wait is the page held up. */
+const PICTURE_COUNTS_MS = 250;
+
+/**
+ * Calls `then` once the page has been drawing for `ms`. A page is told of full screen just before
+ * it draws, so one held up (as when a stage starts on a slow device) hasn't been told yet, while a
+ * timer goes off first. Returns a function that stops it.
+ */
+function onceDrawnFor(view: Window, ms: number, then: () => void): () => void {
+  let left = ms;
+  let last: number | undefined;
+  const draw = (now: number) => {
+    if (last !== undefined) left -= Math.min(now - last, PICTURE_COUNTS_MS);
+    last = now;
+    if (left <= 0) then();
+    else next = view.requestAnimationFrame(draw);
+  };
+  let next = view.requestAnimationFrame(draw);
+  return () => view.cancelAnimationFrame(next);
+}
 
 /** Asks for full screen, and calls `fill` if it isn't given. Returns a function that stops looking. */
 function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
@@ -26,6 +50,7 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   /** The window has been as big as the screen, so full screen is real, or can't be told by size. */
   let whole = false;
   let check: ReturnType<typeof setTimeout> | undefined;
+  let stopCounting: (() => void) | undefined;
   const measure = () => {
     whole ||=
       Math.max(view.outerWidth, view.innerWidth) >= view.screen.width - ROUNDING_PX &&
@@ -33,6 +58,7 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   };
   const stop = () => {
     clearTimeout(check);
+    stopCounting?.();
     view.removeEventListener('resize', measure);
     page.removeEventListener('fullscreenchange', look);
     over = true;
@@ -55,7 +81,7 @@ function askForFullScreen(player: HTMLElement, fill: () => void): () => void {
   const settleIfWhole = () => {
     early = false;
     if (whole || !given()) settle();
-    else check = setTimeout(settle, SMALL_WITHIN_MS - DROPPED_WITHIN_MS);
+    else stopCounting = onceDrawnFor(view, SMALL_WITHIN_MS - DROPPED_WITHIN_MS, settle);
   };
   function look() {
     if (over) return;

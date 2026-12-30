@@ -4,6 +4,7 @@ import { exampleProduction } from '@storystage/production';
 import { contrastRatio } from '../../../packages/ui/src/contrast.ts';
 import {
   blocklyKey,
+  blocksDragBelow,
   blocksFocusBlock,
   flyoutBlock,
   flyoutScrolledTo,
@@ -314,6 +315,68 @@ test('a question dragged from the palette marks the values it fits, and a miss s
   await expect(undoButton(page)).toHaveText(/^Undo: Add how long to /);
 });
 
+test('a timer reads “every … seconds” in Blocks, and a question goes in it', async ({ page }) => {
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /^every .* seconds$/ }).click();
+  const timer = page.locator('.pr-workspace .ss_listener');
+  await expect(timer).toBeVisible();
+  // Its words were "every {seconds} seconds", with the value after them.
+  const x = async (at: Locator) => (await at.boundingBox())!.x;
+  const word = (name: string) =>
+    timer.locator(':scope > .blocklyLabelField').filter({ hasText: new RegExp(`^${name}$`) });
+  const seconds = timer.locator('.ss_none');
+  expect(await x(word('every'))).toBeLessThan(await x(seconds));
+  expect(await x(seconds)).toBeLessThan(await x(word('seconds')));
+
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const question = flyoutBlock(page, 'getHeight');
+  await flyoutScrolledTo(page, question);
+  const from = (await question.boundingBox())!;
+  const to = (await seconds.boundingBox())!;
+  await page.mouse.move(from.x + from.height / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + to.height / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(timer.locator('.ss_storyfn_getHeight')).toBeVisible();
+  await expect(undoButton(page)).toHaveText(/height/);
+});
+
+test('a question to the viewer won’t go into how often a timer goes, and says so (27.6)', async ({
+  page,
+}) => {
+  // S6: it's read before the scene starts, when nobody can answer yet.
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /^every .* seconds$/ }).click();
+  await expect(undoButton(page)).toHaveText(/^Undo: Add /);
+  const added = await undoButton(page).textContent();
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const seconds = page.locator('.pr-workspace .ss_listener .ss_none');
+  const question = flyoutBlock(page, 'getDoubleFromUser');
+  await flyoutScrolledTo(page, question);
+  const from = (await question.boundingBox())!;
+  const to = (await seconds.boundingBox())!;
+  await page.mouse.move(from.x + 12, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + 14, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('.pr-workspace .ss-drop-note')).toContainText(
+    'A question can’t go here, because StoryStage works this out before the scene starts. Ask it inside the event instead.',
+  );
+  await expect(undoButton(page)).toHaveText(added!);
+  // Still empty, and still asking to be chosen.
+  await expect(seconds).toHaveText(/^\?\?\?choose/);
+});
+
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
   page,
 }) => {
@@ -432,6 +495,70 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
   await expect(dialog).toBeHidden();
   await page.keyboard.press('Control+z');
   await expect(marker).toHaveCount(0);
+});
+
+test('a marker is put on the ground and named, and the penguin turns to face it (7.21)', async ({
+  page,
+}) => {
+  // 23 to 26 s on GitHub, most of it two accessibility checks and a rehearsal: a slower machine
+  // passed the usual 30 s.
+  test.setTimeout(90_000);
+  await openCode(page);
+  await page.getByRole('button', { name: 'Add a marker here' }).click();
+  const fields = page.getByRole('group', { name: 'Where marker1 is' });
+  await fields.getByRole('button', { name: 'Put on the ground' }).click();
+  await expect(fields.getByRole('textbox', { name: 'y (m)' })).toHaveValue('0');
+  await fields.getByRole('button', { name: 'Put on the ground' }).click();
+  await expect(fields.getByRole('status')).toHaveText('marker1 is already on the ground.');
+  await expect(fields.getByRole('status')).toBeInViewport();
+  await fields.getByRole('button', { name: 'Rename' }).click();
+  const box = page.getByRole('textbox', { name: 'Name for this marker' });
+  await expect(box).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // The old name is selected, so typing takes its place.
+  await page.keyboard.type('by the door');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('p[data-live-announcer]')).toHaveText(
+    'marker1 is now called byTheDoor.',
+  );
+  await expect(
+    page.getByRole('group', { name: 'Where byTheDoor is' }).getByRole('button', { name: 'Rename' }),
+  ).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Nothing is done by a marker, so it isn't in Blocks for.
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  const whose = page.locator('.sb-popover').getByRole('option');
+  await expect(whose.filter({ hasText: 'fox' })).toHaveCount(1);
+  await expect(whose.filter({ hasText: 'byTheDoor' })).toHaveCount(0);
+  await whose.filter({ hasText: 'penguin' }).click();
+
+  // A block goes to it by its name.
+  const turn = flyoutBlock(page, 'turnToFace');
+  await flyoutScrolledTo(page, turn);
+  await blocksDragBelow(page, turn, block(page, main.body.at(-1)!.id));
+  await page.getByRole('menuitem', { name: 'byTheDoor', exact: true }).click();
+  await expect(undoButton(page)).toHaveText(/turn to face byTheDoor/);
+
+  // It can't be removed while the block faces it.
+  await page.getByRole('button', { name: 'Remove byTheDoor from the scene' }).click();
+  await expect(page.getByText('byTheDoor stays: one block in the code uses it.')).toBeVisible();
+
+  // It plays. Rehearse to here leaves the block marked. A whole rehearsal marks it for a moment,
+  // which a machine that froze for the 3 s scene never saw (27 Dec 2026). By its id, as a block's
+  // text has every block below it too.
+  const view = page.getByRole('region', { name: 'Scene view' });
+  const turned = page.locator(
+    '.pr-workspace .blocklyBlockCanvas:not(.blocklyFlyout *) .ss_story_turnToFace',
+  );
+  await turned.click({ position: { x: 8, y: 8 } });
+  await view.getByRole('button', { name: 'Rehearse to here' }).click();
+  await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const marked = page.locator('.pr-workspace .ss-highlight-rehearse');
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toHaveAttribute('data-id', (await turned.getAttribute('data-id'))!);
+  await view.getByRole('button', { name: 'Stop' }).click();
+  await expect(view.getByRole('button', { name: 'Rehearse', exact: true })).toBeVisible();
 });
 
 test('the Code editor is as tall as what it holds, however short the window', async ({ page }) => {
@@ -821,6 +948,89 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
   await expect(view.locator('canvas')).toBeInViewport({ ratio: 1 });
 });
 
+// The controls took another line as the scene started, and one fewer as it ended, so the picture
+// went down by 58 px and then up by 93 under the eyes of whoever was watching it (27 Dec 2026).
+test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openCode(page);
+  const view = page.getByRole('region', { name: 'Scene view' });
+  const press = (name: string) => view.getByRole('button', { name, exact: true }).click();
+  const shows = (name: string) =>
+    expect(view.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 15_000 });
+  // From the scene view's own top, as a press can scroll the page.
+  const places = () =>
+    page.evaluate(() => {
+      const top = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect().top;
+      return ['.pr-scene-view', '.pr-scene-tools', '.pr-code'].map((selector) =>
+        Math.round(top(selector) - top('.pr-scene')),
+      );
+    });
+  await expect(view.getByRole('button', { name: 'Rehearse to here' })).toBeEnabled();
+  // At a small laptop's height the cards beside the picture are what the code starts below.
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 900],
+    [1180, 900],
+    [1366, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await shows('Rehearse');
+    const before = await places();
+    const still = (when: string) =>
+      expect.poll(places, `${when} at ${width} × ${height}`).toEqual(before);
+    await press('Rehearse');
+    await shows('Pause');
+    await still('playing');
+    // Ended: Restart and Stop, and no Pause.
+    await expect(view.getByRole('button', { name: 'Pause' })).toHaveCount(0, { timeout: 15_000 });
+    await still('ended');
+    await press('Stop');
+    await shows('Rehearse');
+    await still('stopped');
+  }
+});
+
+// Blockly lets go of the chosen block as focus leaves it for the button, so this said "Choose a
+// block in the code first" to anyone who had (27 Dec 2026).
+for (const how of ['mouse', 'keyboard'] as const)
+  test(`Rehearse to here stops at the block chosen in Blocks, by ${how} (07-ux 7.4)`, async ({
+    page,
+  }) => {
+    await openCode(page);
+    const view = page.getByRole('region', { name: 'Scene view' });
+    const toHere = view.getByRole('button', { name: 'Rehearse to here' });
+    await expect(toHere).toBeEnabled();
+    const chosen = main.body[0]!.id;
+    await block(page, chosen).click({ position: { x: 8, y: 8 } });
+    if (how === 'mouse') await toHere.click();
+    else await toHere.press('Enter');
+    await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(view.getByText(/^Choose a block in the code first/)).toHaveCount(0);
+    const marked = page.locator('.pr-workspace .ss-highlight-rehearse');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute('data-id', chosen);
+    await view.getByRole('button', { name: 'Stop' }).click();
+
+    // Nothing is chosen once the empty part of the code is pressed.
+    const empty = page.locator('.pr-workspace .blocklyMainBackground');
+    const { width } = (await empty.boundingBox())!;
+    await empty.click({ position: { x: width - 40, y: 40 } });
+    await toHere.click();
+    await expect(view.getByText(/^Choose a block in the code first/)).toBeVisible();
+  });
+
+test('Rehearse to here stops at the statement chosen in Tiles (07-ux 7.4)', async ({ page }) => {
+  await openCode(page);
+  await page.locator('.pr-editor-switch .ss-segment', { hasText: 'Tiles' }).click();
+  await page.getByRole('button', { name: 'Show me Tiles' }).click();
+  await page.locator('.pr-tiles [data-statement]').first().focus();
+  const view = page.getByRole('region', { name: 'Scene view' });
+  await view.getByRole('button', { name: 'Rehearse to here' }).click();
+  await expect(view.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(page.locator('.pr-tiles .tl-hl-rehearse')).toHaveCount(1);
+});
+
 test('Rehearse pauses, plays on at half speed and starts again (07-ux 7.4)', async ({ page }) => {
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });
@@ -872,7 +1082,8 @@ test('Check this frame plays the scene on a hidden stage and lists what it found
 test('the view moves by its buttons: Look around’s own, and the scene’s camera as undo steps', async ({
   page,
 }) => {
-  // 07-ux 7.2 (the owner, 24 Nov 2026): slide, circle round, tilt and zoom, as buttons.
+  // 07-ux 7.2 (the owner, 24 Nov and 29 Dec 2026): slide, circle round, tilt and zoom, as arrows
+  // over the foot of the picture.
   await openCode(page);
   const pad = page.getByRole('toolbar', { name: 'Move the view' });
   await expect(pad.getByRole('button')).toHaveCount(10);
@@ -898,6 +1109,27 @@ test('the view moves by its buttons: Look around’s own, and the scene’s came
   for (const name of ['Slide left', 'Rise and look down', 'Zoom out'])
     await pad.getByRole('button', { name }).click();
   await expect(undoButton(page)).toHaveText('Undo: Zoom the camera in');
+
+  // On the picture, each 44 px or more to press, right to a quarter's corner.
+  const picture = (await page.locator('.pr-canvas').boundingBox())!;
+  for (const button of await pad.getByRole('button').all()) {
+    const it = (await button.boundingBox())!;
+    expect(Math.min(it.width, it.height)).toBeGreaterThanOrEqual(44);
+    expect(it.y).toBeGreaterThan(picture.y);
+    expect(it.y + it.height).toBeLessThanOrEqual(picture.y + picture.height + 1);
+  }
+  const up = (await pad.getByRole('button', { name: 'Slide up' }).boundingBox())!;
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.ariaLabel,
+    [up.x + 8, up.y + 3],
+  );
+  expect(under).toBe('Slide up');
+
+  // The film has the whole picture while it plays.
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(pad).toBeHidden();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(pad).toBeVisible();
 });
 
 test('the Shadows switch takes the scene’s shadows off the view, one undo step each way', async ({
@@ -977,6 +1209,45 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   await expect(header()).toHaveAccessibleName(/^Begin stack, when an arrow key is pressed,/);
   // Focus goes to the listener, not lost with the list (S6's review).
   await expect.poll(() => focusedBlock(page)).toBeTruthy();
+});
+
+test('what the viewer moves is chosen in Blocks, one after another, with no place for blocks', async ({
+  page,
+}) => {
+  // Spec 23, sections 3 and 6.
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Make this film interactive' }).click();
+  await page.getByRole('menuitem', { name: /^let the viewer move/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  const header = () => page.getByRole('figure', { name: /^Begin stack, let the viewer move/ });
+  await expect(header()).toHaveAccessibleName(/let the viewer move, \?\?\?/);
+  await page.getByRole('button', { name: 'choose what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await page.getByRole('button', { name: 'and, add another to what the viewer moves' }).click();
+  await expect(page.getByRole('menuitem', { name: 'penguin' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'fox' }).click();
+  await expect(
+    page.getByRole('tab', { name: 'let the viewer move penguin and fox' }),
+  ).toBeVisible();
+  await expect(header()).toHaveAccessibleName(/let the viewer move, .*penguin, and, .*fox/);
+
+  await undoButton(page).click();
+  await expect(page.getByRole('tab', { name: 'let the viewer move penguin' })).toBeVisible();
+
+  // A drop that nothing in the scene can cause says so, until the viewer can move the thing.
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /is dropped on/ }).click();
+  await page.getByRole('button', { name: 'choose what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'fox' }).click();
+  await page.getByRole('button', { name: 'choose what it’s dropped on' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await expect(page.getByRole('tab', { name: 'when fox is dropped on penguin' })).toBeVisible();
+  const never = page.getByText('The viewer can’t move fox, so this never runs.');
+  await expect(never).toBeVisible();
+  await page.getByRole('button', { name: 'or, add another to what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await expect(never).toHaveCount(0);
 });
 
 test('Use on a sky sets it, with its light, and Undo puts the old one back', async ({ page }) => {

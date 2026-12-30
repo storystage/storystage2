@@ -1,19 +1,30 @@
 import {
   indexProgram,
   type Expression,
+  type FieldDecl,
   type ListenerDecl,
   type MethodDecl,
   type NodeId,
   type TypeRef,
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
-import { isInteractive, type Production, type SceneId } from '@storystage/production';
-import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
+import {
+  asksIn,
+  isInteractive,
+  isMarkerField,
+  rideOf,
+  controlKeys,
+  sceneKeys,
+  type Production,
+  type SceneId,
+} from '@storystage/production';
+import { STORY_WORDS, findEvent, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
   describer,
   isSceneScript,
   methodTitle,
+  neverRuns,
   takesParameters,
   type PaletteTab,
 } from '@storystage/story-api/editing';
@@ -194,7 +205,7 @@ const isCamera = (f: { readonly type: TypeRef }) =>
  * keeps every set-up object's start in the scene's set-up, not the code (spec 03). A scene
  * variable always has one (7.18), and has no blocks of its own to offer in "Blocks for".
  */
-const isObjectField = (f: { readonly initial: unknown }) => f.initial === null;
+const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f);
 
 /**
  * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
@@ -315,7 +326,7 @@ export function CodeEditor({
       ]
     : [
         { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
-        // The scene's objects and its camera, not its variables.
+        // The scene's objects and its camera, not its variables, nor its markers, which do nothing.
         ...(type?.fields ?? []).filter(isObjectField).map((f) => ({
           id: f.id as string,
           name: f.name,
@@ -348,12 +359,39 @@ export function CodeEditor({
   if (open === null) return null;
   const m = methods.find((x) => x.id === open)!;
   const linear = !isInteractive(p);
+  const asks = asksIn(m);
+  // Beside an event for keys: whether a viewer without a keyboard has a button for each (spec 22).
+  const used = m.kind === 'listener' && findEvent(m.event)?.from === 'key' && sceneKeys(p, scene);
+  const buttons = used ? used.arrows.length + used.others.length : 0;
+  const needsKeyboard = !used
+    ? null
+    : buttons < used.named
+      ? words.t('keys.tooMany', { n: used.named })
+      : buttons === 0 && used.anyKey
+        ? words.t('keys.none')
+        : null;
+  // A keyboard has the joystick's arrow buttons then, by Tab: every scene can be played with one.
+  const noKeysToSteer =
+    m.kind === 'listener' &&
+    m.event === 'steerWithJoystick' &&
+    controlKeys(p, scene).steer.size === 0;
+  // A rider that's moved leaves its vehicle behind, which can be meant (D).
+  const moves =
+    m.kind !== 'listener'
+      ? null
+      : m.event === 'moveWithArrowKeys'
+        ? 'riding.arrowKeys'
+        : m.event === 'steerWithJoystick'
+          ? 'riding.joystick'
+          : null;
+  const ride = moves && m.kind === 'listener' ? rideOf(p, scene, m.args.object) : null;
   const drawn = () => {
     cantShow.current = null;
   };
   const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
     <CantShow
       what={what}
+      others={methods.length > 1}
       alice={p.manifest.origin === 'alice'}
       takeFocus={takeFocus}
       onSeeInTiles={() => {
@@ -527,6 +565,12 @@ export function CodeEditor({
             )}
           </div>
         )}
+        {/* Tiles says this itself, under the event's name (S6). */}
+        {shown === 'blocks' && m.kind === 'listener' && neverRuns(p.program, m) && (
+          <div className="fk-note">
+            <NeutralNote>{neverRuns(p.program, m)}</NeutralNote>
+          </div>
+        )}
         {/* Beside Tabs, not in it: React Aria draws what's in Tabs twice, once hidden. A new
             method's panel is a new one, as React Aria's was. */}
         <div
@@ -591,6 +635,43 @@ export function CodeEditor({
             </div>
           )}
         </div>
+        {needsKeyboard && (
+          <div className="fk-note">
+            <NeutralNote>{needsKeyboard}</NeutralNote>
+          </div>
+        )}
+        {noKeysToSteer && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.noneToSteer')}</NeutralNote>
+          </div>
+        )}
+        {ride && moves && (
+          <div className="fk-note">
+            <NeutralNote>{words.t(moves, ride)}</NeutralNote>
+          </div>
+        )}
+        {/* How to name the joystick's button, for both editors: neither has room for a hint. */}
+        {m.kind === 'listener' && m.event === 'buttonPress' && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.buttonWords')}</NeutralNote>
+          </div>
+        )}
+        {/* Under the code, so a question put in doesn't move the blocks as it lands. */}
+        {asks && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('production.question.about')}</NeutralNote>
+            {linear && (
+              <>
+                <NeutralNote>{words.t('filmKind.questionOff')}</NeutralNote>
+                {onInteractive && (
+                  <Button variant="secondary" onPress={onInteractive}>
+                    {words.t('filmKind.makeInteractive')}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
       {picking && shelf && (
         <Suspense fallback={null}>

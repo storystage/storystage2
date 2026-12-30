@@ -100,7 +100,7 @@ describe('PrompterRunner: plans (spec 04, sections 6.1 to 6.3)', () => {
     const { run } = setUp();
     const result = run('propose_plan', { steps: [step({}), step({ actor: 'owl' })] });
     expect(result).toMatchObject({ ok: false, error: 'bad_argument' });
-    expect(result.ok || result.message).toMatch(/step 2: There's no owl in this scene yet/);
+    expect(result.ok || result.message).toMatch(/step 2: There’s no owl in this scene yet/);
   });
 
   it('revises a plan in place, and refuses one it never showed', () => {
@@ -386,9 +386,9 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
     ).toMatchObject({ error: 'not_in_plan' });
   });
 
-  it('refuses a question to the viewer, which nothing runs yet (section 3.1, decision 0100)', () => {
+  it('refuses a question to the viewer, which it can’t plan yet (section 3.1, decision 0100)', () => {
     const { runner, run, now, original } = setUp();
-    const why = "StoryStage can't ask the viewer a question during a film yet";
+    const why = 'You can’t build a question to the viewer yet';
     // As a plan's step: refused before the plan is shown.
     const asked = run('propose_plan', {
       steps: [step({ action: 'getStringFromUser', details: [{ name: 'message', value: 'Hi?' }] })],
@@ -457,7 +457,8 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
   it('offers no click or key in a linear film, and leaves its kind to the learner (decision 0097)', () => {
     const linear = exampleFilm();
     const { runner, run, now, original } = setUp('s2', linear);
-    const why = 'This film is linear, so nothing in it waits for a click or a key.';
+    const why =
+      'This film is linear, so nothing in it waits for a click, a key or an answer, or for the viewer to move something.';
     // A plan with a click is refused before it's shown, with where the learner can switch.
     const plan = run('propose_plan', {
       steps: [step({ kind: 'when', actor: 'penguin', action: 'clickOnObject', target: '' })],
@@ -797,7 +798,7 @@ describe('PrompterRunner: stage_scene (spec 04, section 3.2)', () => {
     runner.begin('set the stage', agreed([stageStep]));
     expect(run('stage_scene', stage())).toMatchObject({
       ok: true,
-      summary: 'Placed owl from the storyboard.',
+      summary: 'From the storyboard: placed owl.',
     });
     runner.end();
     expect(calls).toEqual(['s2: Set up Forest, night from the storyboard']);
@@ -805,6 +806,63 @@ describe('PrompterRunner: stage_scene (spec 04, section 3.2)', () => {
     expect(session.history()).toHaveLength(1);
     session.undo();
     expect(session.production()).toEqual(before);
+  });
+
+  it('names the ground, sky and lighting it changed, by their Backstage names, and no others', () => {
+    const night = { sky: 'storystage/Sky/night', lighting: 'storystage/Lighting/night' };
+    const floor = { ground: 'storystage/Ground/darkForestFloor' };
+    /** The answer when the studio's step sets this backdrop, with or without the owl. */
+    const answer = (backdrop: object, owl: boolean, camera?: object) => {
+      const { runner, run } = setUp('s2', exampleProduction(), {
+        stageFromStoryboard: (p, scene, label) => {
+          const placed = owl
+            ? owlFromStoryboard()(p, scene, label)
+            : { ok: true as const, step: { label, production: p, edits: [], inverses: [] } };
+          if (!placed.ok) return placed;
+          const production = {
+            ...placed.step.production,
+            scenes: placed.step.production.scenes.map((s) =>
+              s.id === scene
+                ? {
+                    ...s,
+                    setup: {
+                      ...s.setup,
+                      backdrop: { ...s.setup.backdrop, ...backdrop },
+                      camera: { ...s.setup.camera, ...camera },
+                    },
+                  }
+                : s,
+            ),
+          } as Production;
+          return { ok: true, step: { ...placed.step, production } };
+        },
+      });
+      runner.begin('set the stage', agreed([stageStep]));
+      const result = run('stage_scene', stage());
+      runner.end();
+      expect(result).toMatchObject({ ok: true });
+      return (result as { summary: string }).summary;
+    };
+
+    expect(answer({}, true)).toBe('From the storyboard: placed owl.');
+    expect(answer(night, false)).toBe(
+      'From the storyboard: set the sky to Night with its lighting.',
+    );
+    expect(answer(floor, false)).toBe('From the storyboard: set the ground to Dark forest floor.');
+    expect(answer({ ...floor, ...night }, true)).toBe(
+      'From the storyboard: placed owl; set the ground to Dark forest floor; set the sky to Night with its lighting.',
+    );
+    expect(answer({ sky: 'storystage/Sky/night' }, true)).toBe(
+      'From the storyboard: placed owl; set the sky to Night.',
+    );
+    // A backdrop Backstage has no name for, a lighting by itself, and the camera.
+    expect(answer({ ground: 'other/Ground/lawn' }, false)).toBe(
+      'From the storyboard: changed the ground.',
+    );
+    expect(answer({ lighting: 'storystage/Lighting/night' }, false)).toBe(
+      'From the storyboard: changed the lighting.',
+    );
+    expect(answer({}, false, { fieldOfView: 12 })).toBe('From the storyboard: moved the camera.');
   });
 
   it('says when there is nothing to place, changing nothing', () => {
@@ -924,7 +982,7 @@ describe('PrompterRunner: what characters say (spec 04, section 6.5)', () => {
     const refused = run('propose_plan', { steps: [free, funny] });
     expect(refused).toMatchObject({ ok: false, error: 'bad_argument' });
     expect(refused.ok || refused.message).toContain(
-      "step 2: Words in the film come from the script or the learner's own words. Ask the learner what they should be.",
+      'step 2: Words in the film come from the script or the learner’s own words. Ask the learner what they should be.',
     );
     expect(runner.plan('p1')).toBeUndefined();
     expect(run('propose_plan', { steps: [free] })).toMatchObject({ ok: true });

@@ -41,6 +41,7 @@ const reportOf = (log: ProblemLog) =>
   problemReport({
     when: '2026-12-24T12:00:00.000Z',
     version: '1.0.0',
+    browserVersion: '0.1.3',
     environment,
     policy: BROWSER_POLICY,
     selftest: null,

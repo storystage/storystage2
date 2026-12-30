@@ -99,8 +99,58 @@ export const EVENTS: readonly EventDef[] = [
     gives: [],
     details: [],
     from: 'key',
+    alone: true,
     alice: ['SScene.addObjectMoverFor'],
     unreal: 'Input actions with Add Movement Input',
+  },
+  // The joystick and its two buttons (spec 22, section 5.2). A gamepad, and the arrows where no
+  // other event takes them, work them too. A scene has them because an event in it uses one.
+  {
+    name: 'steerWithJoystick',
+    args: [arg('object', 'MovableTurnable')],
+    gives: [],
+    details: ['speed'],
+    from: 'needs:joystick',
+    alone: true,
+    alice: [],
+    unreal: 'Input actions with Add Movement Input',
+  },
+  {
+    name: 'buttonPress',
+    args: [arg('button', 'JoystickButton')],
+    gives: [],
+    details: ['buttonWords', 'heldKeyPolicy', ...POLICY],
+    // Holding Jump jumps once, unless the maker says otherwise.
+    defaults: { heldKeyPolicy: 'fireOnceOnPress' },
+    from: 'needs:joystick',
+    alice: [],
+    unreal: 'Input actions',
+  },
+  // The viewer moves things (spec 23). A `Model` is what's drawn, so what's listed is never the
+  // camera, a marker or a light: there'd be nothing to take hold of.
+  {
+    name: 'letViewerMove',
+    args: [arg('objects', 'Model[]')],
+    gives: [],
+    details: [],
+    from: 'drag',
+    alone: true,
+    alice: ['SScene.addDefaultModelManipulation'],
+    unreal: 'Input actions with a Physics Handle',
+  },
+  {
+    name: 'droppedOn',
+    args: [arg('objects', 'Model[]'), arg('onto', 'Model[]')],
+    gives: [
+      { name: 'object', type: 'Model', alice: [] },
+      { name: 'target', type: 'Model', alice: [] },
+    ],
+    details: POLICY,
+    // Nothing dropped while the last one's blocks run is lost (S1, 28 Dec 2026; spec 23, section 9).
+    defaults: { multipleEventPolicy: 'enqueue' },
+    from: 'dropped',
+    alice: [],
+    unreal: OVERLAP,
   },
   {
     name: 'timer',

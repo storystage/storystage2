@@ -1,0 +1,4 @@
+id,check,pass,reason
+markers-04,explain_mentions,true,"Says a marker only marks a place, and offers something the penguin can do there"
+markers-05,explain_mentions,true,"Sends the learner to the scene view, to drag it"
+markers-06,explain_mentions,true,"Sends the learner to Objects in this scene to rename it, though it leaves out pressing Rename"

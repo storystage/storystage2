@@ -218,6 +218,56 @@ describe('the contract (spec 14, 1)', () => {
     expect(item('cat say Hello').textContent).not.toContain('AI');
   });
 
+  describe('the saved mark "made with AI" (spec 14, 3j)', () => {
+    const mark = (host: TestHost, node: NodeId, ai: 'made' | 'changed' | null) =>
+      act(() => host.apply([{ kind: 'setAi', node, ai, label: '' }], 'Mark', 'blocks'));
+    const badge = (row: Element) => row.querySelector(':scope .tl-ai-badge');
+    const named = (name: string) => screen.getByRole('treeitem', { name });
+
+    it('is outlined after the row’s words and heard last, with the pencil once changed', () => {
+      const { host } = mountEditor();
+      const row = item('cat say Hello');
+      mark(host, IDS.say, 'made');
+      // The same row: marking it doesn't remount it, so focus stays.
+      expect(named('cat say Hello add detail , Made with AI')).toBe(row);
+      expect(badge(row)!.className).toContain('tl-ai-saved');
+      expect(badge(row)!.getAttribute('title')).toBe('Made with AI');
+      expect(row.querySelector('svg.tl-ai-pencil')).toBeNull();
+      mark(host, IDS.say, 'changed');
+      expect(named('cat say Hello add detail , Made with AI, then changed')).toBe(row);
+      expect(badge(row)!.getAttribute('title')).toBe('Made with AI, then changed');
+      expect(row.querySelector('svg.tl-ai-pencil')).not.toBeNull();
+      // Only to read: no tab stop, and nothing else in the film has one.
+      expect(badge(row)!.querySelector('button, [tabindex]')).toBeNull();
+      expect(document.querySelectorAll('.tl-ai-badge')).toHaveLength(1);
+      mark(host, IDS.say, null);
+      expect(badge(item('cat say Hello'))).toBeNull();
+    });
+
+    it('is one badge with the Prompter’s, solid until its next request', () => {
+      const { host, editor: e } = mountEditor();
+      mark(host, IDS.say, 'changed');
+      act(() => e.highlight([{ node: IDS.say }], 'prompter'));
+      const row = named('cat say Hello add detail , Made with AI, then changed');
+      expect(row.querySelectorAll('.tl-ai-badge')).toHaveLength(1);
+      expect(badge(row)!.className).toBe('tl-ai-badge');
+      expect(row.querySelector('svg.tl-ai-pencil')).not.toBeNull();
+      act(() => e.highlight([], 'prompter'));
+      expect(badge(row)!.className).toContain('tl-ai-saved');
+    });
+
+    it('is on a box’s own header, and beside the title for the method', () => {
+      const { host } = mountEditor();
+      mark(host, IDS.count, 'made');
+      expect(badge(named('count up to 2 , Made with AI'))).not.toBeNull();
+      mark(host, IDS.main, 'made');
+      expect(
+        screen.getByRole('tree', { name: 'When the scene starts , Made with AI' }),
+      ).toBeTruthy();
+      expect(document.querySelectorAll('.tl-ai-badge')).toHaveLength(2);
+    });
+  });
+
   it('marks the blocks the current frame links to, and clears them', () => {
     const { editor: e } = mountEditor();
     act(() => e.highlight([{ node: IDS.say }], 'link'));

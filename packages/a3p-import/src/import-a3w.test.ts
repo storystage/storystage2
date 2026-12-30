@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { simsThing } from './sims.ts';
 import { importAlicePlayerWorld, type A3wImportOptions } from './import-a3w.ts';
 import { readA3wParts } from './read-a3w.ts';
+import { drawFirstFrame } from './first-frame.ts';
 import { addAliceSounds } from './sounds.ts';
 import {
   modelClass,
@@ -107,7 +108,12 @@ describe('importAlicePlayerWorld', () => {
       ['class/Quadruped/tiger', 'alice-gallery'],
       ['class/Biped/robot', 'not-sure'],
     ]);
-    const withSounds = await addAliceSounds(r, async () => 1);
+    // Its own models are drawn on the first frame, from the sketches that came with them.
+    const withModels = await drawFirstFrame(r.production, r.modelFiles, async () => null);
+    const drawn = withModels.frames[0]!.sketches;
+    expect(drawn.map((s) => s.item)).toEqual(['class/Quadruped/tiger', 'class/Biped/robot']);
+    expect(drawn.every((s) => s.facing === 'front' && s.pose === null)).toBe(true);
+    const withSounds = await addAliceSounds({ ...r, production: withModels }, async () => 1);
     const file = await saveProduction(withSounds.production, {
       audio: new Map(),
       models: r.modelFiles,
@@ -185,7 +191,7 @@ describe('importAlicePlayerWorld', () => {
     expect(cast(r)).toMatchObject({ it0: { standIn: expect.any(String) } });
     expect(r.report.gaps).toMatchObject([{ kind: 'model', what: 'the boulder' }]);
     expect(r.report.gaps[0]!.why).toBe(
-      "Its 3D model isn't in the Alice file. A labelled stand-in takes its place.",
+      'Its 3D model isn’t in the Alice file. A labelled stand-in takes its place.',
     );
     expect(r.modelFiles.size).toBe(0);
   });
@@ -384,11 +390,30 @@ describe('the world’s own sounds (decision 0095, point 5)', () => {
     expect(report.gaps).toEqual([]);
   });
 
-  it('say so when one played quieter or louder', async () => {
-    const r = await opened(world(play(', volume: 0.5')));
+  it('keep how loud each one played, on the block that plays it (11.13)', async () => {
+    const r = await opened(
+      world(
+        ['', ', volume: 0.5', ', volume: 0.0', ', volume: 0.999'].map((v) => play(v)).join('\n'),
+      ),
+    );
+    expect(r.report.gaps).toEqual([]);
+    const volumes = r.production.program.types[0]!.methods.flatMap((m) => m.body).map(
+      (s) => (s as unknown as { details: { volume?: { value: number } } }).details.volume?.value,
+    );
+    expect(volumes).toEqual([undefined, 0.5, 0, undefined]);
+    // One sound, however loud it plays.
+    expect(r.sounds).toHaveLength(1);
+  });
+
+  it('say so when one played louder than it was recorded, which a block can’t', async () => {
+    const r = await opened(world(play(', volume: 1.5')));
     expect(r.report.gaps).toMatchObject([
       { kind: 'value', what: 'the volume of the sound dog bark' },
     ]);
+    expect(r.production.program.types[0]!.methods.flatMap((m) => m.body)).toMatchObject([
+      { details: {} },
+    ]);
+    expect(JSON.stringify(r.production.program)).not.toContain('"volume"');
   });
 
   it('leave the block needing a sound when this device can’t play one, and say why', async () => {
@@ -422,7 +447,7 @@ describe('the world’s own sounds (decision 0095, point 5)', () => {
   it('refuse a sound that isn’t in the file, or isn’t a sound', async () => {
     const r = await opened(world(play(), new Uint8Array([1, 2, 3])));
     const { report } = await addAliceSounds(r, async () => 1);
-    expect(report.gaps[0]!.why).toContain("isn't an MP3, WAV or M4A");
+    expect(report.gaps[0]!.why).toContain('isn’t an MP3, WAV or M4A');
   });
 
   it('stay within the file’s length, whatever part Alice asked for', async () => {

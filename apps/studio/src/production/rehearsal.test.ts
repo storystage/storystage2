@@ -536,6 +536,18 @@ describe('Rehearsal and the set-up shown when the scene view opens', () => {
     expect(rehearsal.state.status).toBe('playing');
   });
 
+  it('leaves the picture alone when its set-up loads after it’s been disposed', async () => {
+    const { rehearsal, stage } = rehearse(withSceneOne([say(words('Hi'))]));
+    const open = holdNextLoad(stage);
+    const seek = vi.spyOn(stage, 'seek');
+    const shown = rehearsal.showSetup();
+    // The learner goes to another scene, which has the stage from now on.
+    rehearsal.dispose();
+    open();
+    await shown;
+    expect(seek).not.toHaveBeenCalled();
+  });
+
   it('can be stopped while it waits, and never starts', async () => {
     const p = withSceneOne([say(words('Hi'))]);
     const { rehearsal, stage, ended } = rehearse(p);
@@ -734,5 +746,97 @@ describe('Rehearsal’s music and sounds (decision 0076, S3’s LiveSounds)', ()
     await none.frames(30);
     expect(none.rehearsal.state.status).toBe('ended');
     quiet.mockRestore();
+  });
+});
+
+describe('a question to the viewer (spec 22, section 7)', () => {
+  const ask = (): Expression => ({
+    id: id(),
+    kind: 'functionCall',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'getStringFromUser' },
+    args: { message: words('Your name?') },
+    details: {},
+  });
+  const film = (...after: Statement[]) =>
+    withFilmKind(withSceneOne([say(words('one')), say(ask()), ...after]), 'interactive');
+  const said = (r: Rehearsal) => r.state.speech.map((s) => s.text);
+
+  it('holds the run until it’s answered, and then goes on', async () => {
+    const { rehearsal, frames } = rehearse(film());
+    await rehearsal.start();
+    await frames(3);
+    expect(rehearsal.state).toMatchObject({
+      status: 'playing',
+      question: { kind: 'words', message: 'Your name?' },
+    });
+    expect(rehearsal.time()).toBe(1);
+    const { id: asked } = rehearsal.state.question!;
+    expect(rehearsal.answer(asked, true)).toBe(false);
+    rehearsal.pause();
+    rehearsal.play();
+    await frames(1);
+    expect(rehearsal.time()).toBe(1);
+    expect(rehearsal.answer(asked, 'Ada')).toBe(true);
+    expect(rehearsal.state.question).toBeNull();
+    await frames(0.5);
+    expect(said(rehearsal)).toEqual(['Ada']);
+    await frames(5);
+    expect(rehearsal.state.status).toBe('ended');
+    // Its length is the learner's answer's, so it isn't given as the scene's.
+    expect(rehearsal.state.played).toBeNull();
+  });
+
+  it('is closed by Stop', async () => {
+    const { rehearsal, frames } = rehearse(film());
+    await rehearsal.start();
+    await frames(2);
+    expect(rehearsal.state.question).not.toBeNull();
+    await rehearsal.stop();
+    expect(rehearsal.state).toMatchObject({ status: 'idle', question: null });
+  });
+
+  it('gets its empty answer on the way to a block, by Rehearse to here', async () => {
+    const here = say(words('three'));
+    const { rehearsal } = rehearse(film(here));
+    await rehearsal.toHere(here.id);
+    expect(rehearsal.state).toMatchObject({ status: 'paused', question: null, notReached: false });
+    expect(rehearsal.time()).toBeGreaterThanOrEqual(2);
+  });
+
+  it('is asked at the block itself, by Rehearse to here', async () => {
+    const here = say(ask());
+    const { rehearsal, frames } = rehearse(film(here));
+    await rehearsal.toHere(here.id);
+    expect(rehearsal.state).toMatchObject({
+      status: 'paused',
+      question: { message: 'Your name?' },
+    });
+    rehearsal.play();
+    rehearsal.answer(rehearsal.state.question!.id, 'Bea');
+    await frames(0.5);
+    expect(said(rehearsal)).toEqual(['Bea']);
+  });
+});
+
+describe('the variables the viewer sees (spec 22, section 2.1)', () => {
+  it('are on the screen while the scene runs, and go with Stop', async () => {
+    const p = withFilmKind(withSceneOne([say(words('one'))]), 'interactive');
+    const variables = [
+      {
+        id: nodeId('coinsv'),
+        kind: 'field' as const,
+        name: 'coins',
+        type: { kind: 'story' as const, name: 'Number' as const },
+        initial: { id: nodeId('coins0'), kind: 'number' as const, value: 2 },
+        shown: 'Coins',
+      },
+    ];
+    const { rehearsal, frames } = rehearse({ ...p, program: { ...p.program, variables } });
+    await rehearsal.start();
+    await frames(0.5);
+    expect(rehearsal.state.shown).toEqual([{ id: 'coinsv', words: 'Coins', value: 2 }]);
+    await rehearsal.stop();
+    expect(rehearsal.state.shown).toEqual([]);
   });
 });

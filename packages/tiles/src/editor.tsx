@@ -29,7 +29,10 @@ import {
 import {
   canDrop,
   changeFor,
+  copyProblem,
   describer,
+  inEventAlone,
+  listenerListOf,
   emptySlots,
   namesAt,
   newAssign,
@@ -52,6 +55,7 @@ import {
   type ValuePlace,
   questionPlaces,
   readyFor,
+  refusedWords,
   valuePlacesIn,
   word,
 } from '@storystage/story-api/editing';
@@ -216,6 +220,8 @@ export class TileEditor implements CodeEditor {
   private moving: MovingState | null = null;
   private clipboard: Statement | null = null;
   private refocus = false;
+  /** Whether focus goes to the event's heading next, after a choice in it. */
+  private toHeading = false;
   /** The palette's object (a field's id, or `this`) and tab. */
   private target = 'this';
   private tab: PaletteTab = 'actions';
@@ -238,7 +244,7 @@ export class TileEditor implements CodeEditor {
   private picking = false;
   /** Learn's "Show me where": a dashed drop line and its words (decision 0077). */
   private hint: DropHint | null = null;
-  /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
+  /** Why a question went back or a change wasn't made, shown over the code until `NOTE_MS` pass or something is moved. */
   private note: string | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
   /** The objects that had joints when the rows were last drawn (`refreshJoints`). */
@@ -380,18 +386,30 @@ export class TileEditor implements CodeEditor {
     const host = this.host;
     if (!host) return false;
     if (!change.ok) {
-      if (change.reason) host.announce(change.reason);
+      if (change.reason) this.refuse(change.reason);
       return false;
     }
-    if (change.focus) this.focusKey = change.focus;
+    const was = this.focusKey;
+    if (change.focus) this.focusKey = change.focusAt ?? change.focus;
     this.refocus = true;
     const before = host.program();
     const result = host.apply(change.edits, change.label, this.id);
-    host.announce(result.ok ? change.label : result.reason);
+    if (!result.ok) {
+      // Nothing went anywhere, so neither does the learner.
+      this.focusKey = was;
+      this.refuse(result.reason);
+      return false;
+    }
+    host.announce(change.label);
     // A change reaches the editor as the host's notice, which draws it; drawing again here would
-    // draw a long method twice for one edit (spec 14, 3h). Only a refusal is drawn here.
+    // draw a long method twice for one edit (spec 14, 3h).
     if (host.program() === before) this.render();
-    return result.ok;
+    return true;
+  }
+
+  /** A change that wasn't made: says so and why, over the code and aloud, once (spec 14, 4.9). */
+  private refuse(reason: string): void {
+    this.say(refusedWords(reason));
   }
 
   private statementAt(key: FocusKey): Statement | null {
@@ -405,6 +423,8 @@ export class TileEditor implements CodeEditor {
    */
   private rowAction(node: NodeId, action: MenuAction, anchor: Element): void {
     this.menu = null;
+    // Back to the row, whether or not the change can be made.
+    this.refocus = true;
     switch (action.kind) {
       case 'switch':
         void this.act('toggle', node);
@@ -450,11 +470,18 @@ export class TileEditor implements CodeEditor {
           !!statement &&
           this.apply(moveBy(program, statement.id, action === 'moveUp' ? -1 : 1, this.options))
         );
-      case 'copy':
+      case 'copy': {
         if (!statement) return false;
+        const problem = copyProblem(program, statement.id);
+        if (problem !== null) {
+          // What was copied before stays, as nothing was copied now.
+          this.refuse(problem);
+          return true;
+        }
         this.clipboard = statement;
         host.announce(t('copied', { what: describer(program, this.options)(statement) }));
         return true;
+      }
       case 'paste': {
         if (!this.clipboard) {
           host.announce(t('nothingCopied'));
@@ -497,6 +524,7 @@ export class TileEditor implements CodeEditor {
     const where = whereIs(program, node);
     if (!where || this.method === null) return false;
     const stops = placesIn(program, this.method);
+    if (stops.length === 0) return false;
     const here = placeKey(place(where.parent, where.slot, where.index));
     const at = stops.find((p) => placeKey(p) === here) ?? null;
     this.moving = { node, at, stops };
@@ -625,6 +653,8 @@ export class TileEditor implements CodeEditor {
   private insertControl(kind: BarKind): void {
     const program = this.host!.program();
     if (this.method === null) return;
+    // Said before a question is asked for a tile that couldn't go in (spec 23, section 3).
+    if (inEventAlone(program, this.method)) return this.say(word('drop.eventAlone'));
     const at = insertionPlace(program, this.method, this.focusKey);
     if (asksFirst(kind)) return this.askFirst(kind, at);
     this.begin(newControl(kind, idMinter(program)), at);
@@ -704,7 +734,9 @@ export class TileEditor implements CodeEditor {
     anchor.scrollIntoView({ block: 'nearest' });
     const label =
       slot.param !== undefined
-        ? word(`param.${slot.param}`)
+        ? slot.slot === 'items'
+          ? t('slot.itemAt', { n: String(Number(slot.param) + 1) })
+          : word(`param.${slot.param}`)
         : pending.node.kind === 'local'
           ? pending.node.name
           : t(`slot.${slot.slot}`);
@@ -758,6 +790,9 @@ export class TileEditor implements CodeEditor {
           // A question dropped where it can't go goes back, and says why (the owner's choice of
           // 30 Nov): before, nothing on screen did, and it looked broken.
           this.say(word(fits && fits.size > 0 ? 'drop.questionHere' : 'drop.questionNowhere'));
+        } else if (drop && node && this.method && inEventAlone(this.host!.program(), this.method)) {
+          // There's no place for it to be over, so nothing on screen would say why it went back.
+          this.say(word('drop.eventAlone'));
         } else this.render();
       },
     };
@@ -877,12 +912,20 @@ export class TileEditor implements CodeEditor {
     this.render();
   }
 
+  /** Whether a place is in the open event's heading: a value of its own, or an item of its list. */
+  private inHeading(program: Program, at: ValuePlace): boolean {
+    if (indexOf(program).get(at.node)?.node.kind === 'listener') return true;
+    return at.slot === 'items' && listenerListOf(program, at.node) !== null;
+  }
+
   private chose(value: Expression, at: ValuePlace): void {
     this.menu = null;
     // "??? + ???" and the other maths and tests ask for their sides first, as a block put in
     // does (7.18); anything else goes straight in.
     if (emptySlots(value).length > 0) return this.begin(value, at);
-    this.apply(setValue(this.host!.program(), at, value, this.options));
+    const program = this.host!.program();
+    this.toHeading = this.inHeading(program, at);
+    this.apply(setValue(program, at, value, this.options));
   }
 
   /**
@@ -946,9 +989,9 @@ export class TileEditor implements CodeEditor {
           names={menu.names}
           onClose={nothing}
           onChoose={(variable) => {
-            // A scene variable is set as the scene's field (7.18), any other as the method's.
-            const field = menu.names.some((v) => v.id === variable && v.field);
-            this.answered(newAssign(variable, idMinter(program), field), menu.at);
+            // It says whose it is: the method's, the scene's (7.18) or the film's (27.1).
+            const held = menu.names.find((v) => v.id === variable);
+            this.answered(newAssign(variable, idMinter(program), held), menu.at);
           }}
         />
       );
@@ -1037,6 +1080,7 @@ export class TileEditor implements CodeEditor {
           ? {
               onRemoveItem: () => {
                 this.menu = null;
+                this.toHeading = this.inHeading(program, menu.place);
                 this.apply(removeItem(program, menu.place, this.options));
               },
             }
@@ -1193,7 +1237,13 @@ export class TileEditor implements CodeEditor {
       const target = key
         ? this.element?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
         : null;
-      (target ?? this.element?.querySelector<HTMLElement>('[tabindex="0"]'))?.focus();
+      // A choice in an event's heading leaves focus there, at its last pill, where another object
+      // is added, not up at its tab (24 Nov 2026's "or ▾"; spec 23).
+      const header = this.toHeading
+        ? [...(this.element?.querySelectorAll<HTMLElement>('.tl-title .tl-pill') ?? [])].at(-1)
+        : undefined;
+      this.toHeading = false;
+      (header ?? target ?? this.element?.querySelector<HTMLElement>('[tabindex="0"]'))?.focus();
     }
   }
 }

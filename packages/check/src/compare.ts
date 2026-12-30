@@ -15,11 +15,21 @@ import type {
 } from '@storystage/production';
 import type { BackstageId, Micros, StandIn, Transform } from '@storystage/story-api';
 import { facing, figureOnPicture, heightOnPicture, type OnPicture, type View } from './geometry.ts';
+import type { Overlapping } from './overlaps.ts';
 import type { FrameSpan } from './spans.ts';
 import { plural, t } from './strings.ts';
 
 /** Flags first, then notes, then passed items, so every view lists them the same way. */
 export const ITEM_ORDER: readonly CheckOutcome[] = ['flag', 'note', 'passed'];
+
+/**
+ * How the id of a note about two characters in each other starts. Saved films hold it, and only it
+ * tells the note from other positions, so it mustn't change.
+ */
+const OVERLAP = 'overlap:';
+/** It's that note, which the Screening room lists with the flags. */
+export const isOverlap = (item: Pick<CheckItem, 'id' | 'outcome'>): boolean =>
+  item.outcome === 'note' && item.id.startsWith(OVERLAP);
 
 // ---- What the runner gives for a frame -------------------------------------------------------
 
@@ -75,7 +85,13 @@ export interface SilentSound {
 }
 
 export interface FrameRun {
+  /** With only the sketches that say where something goes (`plannedSketches`). */
   readonly frame: Frame;
+  /**
+   * Whether the frame still has sketches an Alice import drew (spec 19, section 8). It isn't a
+   * picture of the shot yet, so what's on screen and not on it says nothing.
+   */
+  readonly importDrew?: boolean;
   /** The scene's place in the running order, and the frame's number ("2.1"). */
   readonly sceneNumber: number;
   readonly frameNumber: string;
@@ -112,6 +128,10 @@ export interface FrameRun {
    * frame run built before decision 0076 (staging's tests, say) still compares, with none.
    */
   readonly silent?: readonly SilentSound[];
+  /** The scene's sounds with no part to play: they stop before they start. */
+  readonly empty?: readonly SilentSound[];
+  /** Who's in whom at the frame's end (`overlapsAt`), deepest first. */
+  readonly overlapping?: readonly Overlapping[];
   /** The scene card's cast: a sketch of one of them is a character, even with no object for it. */
   readonly cast: readonly (BackstageId | StandIn)[];
 }
@@ -379,7 +399,7 @@ export function compareFrame(run: FrameRun): CheckItem[] {
     }
 
   // Characters on screen that the sketch hasn't got. A light can't be seen (S3, 26 Dec).
-  for (const c of unsketched)
+  for (const c of run.importDrew ? [] : unsketched)
     if (onScreen(c) && !c.light)
       add({
         id: `extra:${c.object}`,
@@ -517,6 +537,18 @@ export function compareFrame(run: FrameRun): CheckItem[] {
         },
   );
 
+  // Two characters in each other. Saved as a position: with a kind of its own, a StoryStage before
+  // this one would drop the frame's whole result when it opens the film.
+  const nameFor = (id: string) => run.characters.find((c) => c.object === id)?.name ?? id;
+  for (const { a, b, node } of run.overlapping ?? [])
+    add({
+      id: `${OVERLAP}${a}+${b}`,
+      kind: 'position',
+      outcome: 'note',
+      words: t('overlap.note', { name: nameFor(a), other: nameFor(b) }),
+      ...(node ? { node } : {}),
+    });
+
   // Problems while it runs.
   if (
     run.error &&
@@ -544,21 +576,26 @@ export function compareFrame(run: FrameRun): CheckItem[] {
       outcome: 'note',
       words: plural('missingJoints.note', joints.length, { name: object, joints: names(joints) }),
     });
-  // A sound the film hasn't got: a note where it plays, once for each block (decision 0076).
-  const silentBlocks = new Set<string>();
-  for (const s of run.silent ?? []) {
-    if (s.start < run.span.start || s.start >= run.span.end) continue;
-    const key = s.node ?? `${s.sound}@${s.start}`;
-    if (silentBlocks.has(key)) continue;
-    silentBlocks.add(key);
-    add({
-      id: `silentSound:${key}`,
-      kind: 'missing',
-      outcome: 'note',
-      words: t('silentSound.note'),
-      ...(s.node ? { node: s.node } : {}),
-    });
-  }
+  // A sound the film hasn't got (decision 0076), and one whose block leaves no part of it to play
+  // (11.13): a note where it plays, once for each block.
+  const soundNotes = (sounds: readonly SilentSound[], key: 'silentSound' | 'emptySound') => {
+    const noted = new Set<string>();
+    for (const s of sounds) {
+      if (s.start < run.span.start || s.start >= run.span.end) continue;
+      const block = s.node ?? `${s.sound}@${s.start}`;
+      if (noted.has(block)) continue;
+      noted.add(block);
+      add({
+        id: `${key}:${block}`,
+        kind: 'missing',
+        outcome: 'note',
+        words: t(`${key}.note`),
+        ...(s.node ? { node: s.node } : {}),
+      });
+    }
+  };
+  soundNotes(run.silent ?? [], 'silentSound');
+  soundNotes(run.empty ?? [], 'emptySound');
 
   return items.sort((a, b) => ITEM_ORDER.indexOf(a.outcome) - ITEM_ORDER.indexOf(b.outcome));
 }

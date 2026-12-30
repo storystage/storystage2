@@ -8,12 +8,16 @@ import { applyAll, copyNode, EditRefused, idMinter, isStatement } from '@storyst
 import type { EditOperation, Expression, NodeId, Program, Statement } from '@storystage/ast';
 import {
   canDrop,
+  copyProblem,
   itemChange,
   labelFor,
+  listenerListOf,
   type StatementPlace,
   type ValuePlace,
   type WordsOptions,
+  word,
 } from '@storystage/story-api/editing';
+import { addKey } from './parts.ts';
 import { indexOf, place, whereIs } from './places.ts';
 import { t } from './words.ts';
 
@@ -24,6 +28,8 @@ export type Change =
       readonly label: string;
       /** Where keyboard focus goes once the change has been made. */
       readonly focus?: NodeId;
+      /** Where focus goes when it isn't to a node: a list's "add ▾". */
+      readonly focusAt?: string;
     }
   | { readonly ok: false; readonly reason: string };
 
@@ -102,10 +108,13 @@ export function copyOf(program: Program, statement: Statement): Statement {
   return copyNode(statement, idMinter(program));
 }
 
+/** Refused if the statement has a problem: a copy would be one problem more (spec 14, 4.9). */
 export function duplicate(program: Program, id: NodeId, words: WordsOptions = {}): Change {
   const node = statementOf(program, id);
   const where = whereIs(program, id);
   if (!node || !where) return gone();
+  const problem = copyProblem(program, id);
+  if (problem !== null) return refused(problem);
   return putAt(
     program,
     place(where.parent, where.slot, where.index + 1),
@@ -126,8 +135,8 @@ export function moveBy(
   const holder = indexOf(program).get(where.parent)?.node as unknown as Record<string, Statement[]>;
   const length = holder[where.slot]?.length ?? 0;
   const index = where.index + delta;
-  if (index < 0) return refused(t('top'));
-  if (index >= length) return refused(t('bottom'));
+  if (index < 0) return refused(word('menu.top'));
+  if (index >= length) return refused(word('menu.bottom'));
   return single(
     program,
     { kind: 'move', node: id, parent: where.parent, slot: where.slot, index },
@@ -155,7 +164,15 @@ export function setValue(
  */
 function setItem(program: Program, at: ValuePlace, value: Expression, words: WordsOptions): Change {
   const change = itemChange(program, at.node, Number(at.param), value, words);
-  return change.ok ? { ...change, focus: at.node } : change;
+  if (!change.ok) return change;
+  // After "add ▾", focus stays on it, to add another. An event's "or ▾" is its list's own pill.
+  const list = indexOf(program).get(at.node)?.node;
+  const added = list?.kind === 'arrayOf' && Number(at.param) === list.items.length;
+  return {
+    ...change,
+    focus: at.node,
+    ...(added && !listenerListOf(program, at.node) ? { focusAt: addKey(at.node) } : {}),
+  };
 }
 
 /**

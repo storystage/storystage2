@@ -1050,7 +1050,8 @@ async function scenePictures(
 
 /**
  * WP8.3: the sky's colour, top left, through a one-second crossfade from the grass template's
- * light blue sky to the moon's near black: at its start, half way and at its end.
+ * light blue sky to the moon's near black: at its start, half way and at its end. Then one that
+ * `endCrossfade` ends as it starts: the new sky at once, and still after going on and back.
  */
 async function crossfadeSky() {
   const stage = await offscreenStage();
@@ -1069,6 +1070,14 @@ async function crossfadeSky() {
   const out: number[][] = [await pixel()];
   await stage.load(setup('moon'), { crossfade: micros(1) });
   for (const t of [0, 0.5, 1]) {
+    stage.seek(micros(t));
+    out.push(await pixel());
+  }
+  await stage.load(setup('grass'));
+  await stage.load(setup('moon'), { crossfade: micros(1) });
+  stage.seek(micros(0));
+  stage.endCrossfade();
+  for (const t of [0, 0.5, 0]) {
     stage.seek(micros(t));
     out.push(await pixel());
   }

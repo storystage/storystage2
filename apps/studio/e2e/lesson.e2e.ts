@@ -88,6 +88,73 @@ test('without a class list, films are kept in the device’s own folder', async 
   await expect(page.getByRole('menuitem', { name: 'Switch pupil' })).toHaveCount(0);
 });
 
+/** Starts writing the class list, then leaves the page before it's closed. */
+async function leaveWhileWriting(page: Page, fresh: boolean) {
+  await page.goto('/?example');
+  await page.evaluate(async (first) => {
+    const root = await navigator.storage.getDirectory();
+    const classes = await root.getDirectoryHandle('classes');
+    if (first) await classes.removeEntry('class.json');
+    const file = await classes.getFileHandle('class.json', { create: true });
+    await (await file.createWritable()).write('{"version":1,"pupils":[]}');
+  }, fresh);
+  await page.goto('/');
+}
+
+/** Every file kept on the device but the class list, by its path, with its bytes as text. */
+function filmFiles(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(async () => {
+    const found: Record<string, string> = {};
+    const look = async (folder: FileSystemDirectoryHandle, path: string) => {
+      const all = folder as unknown as {
+        values(): AsyncIterable<FileSystemFileHandle | FileSystemDirectoryHandle>;
+      };
+      for await (const each of all.values()) {
+        if (each.kind === 'directory') await look(each, `${path}${each.name}/`);
+        else if (each.name !== 'class.json') {
+          const bytes = new Uint8Array(await (await each.getFile()).arrayBuffer());
+          found[path + each.name] = bytes.join(',');
+        }
+      }
+    };
+    await look(await navigator.storage.getDirectory(), '');
+    return found;
+  });
+}
+
+const classListBytes = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const classes = await root.getDirectoryHandle('classes');
+    return (await (await classes.getFileHandle('class.json')).getFile()).size;
+  });
+
+test('a page closed during the class list’s first save leaves the films there to open', async ({
+  page,
+}) => {
+  await startWithClass(page, []);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Owl Night');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  const before = await filmFiles(page);
+  expect(Object.keys(before).some((name) => name.endsWith('.storystage'))).toBe(true);
+
+  await leaveWhileWriting(page, true);
+  expect(await classListBytes(page)).toBe(0);
+  await expect(page.getByRole('heading', { name: 'My films' })).toBeVisible();
+  await page.getByRole('row', { name: /Owl Night/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Owl Night');
+  expect(await filmFiles(page)).toEqual(before);
+});
+
+test('a page closed during a later save of the class list leaves the names as they were', async ({
+  page,
+}) => {
+  await startWithClass(page, ['Sam', 'Ana']);
+  await expect(page.getByRole('row', { name: 'Sam' })).toBeVisible();
+  await leaveWhileWriting(page, false);
+  await expect(page.getByRole('grid', { name: 'Names' }).getByRole('row')).toHaveCount(2);
+});
+
 // The owner's choice of 8 Dec (#1105): with no class list, My films moves a film to the bin, and
 // it comes back from Settings' bin. In a class only the teacher bins films (PS1).
 test('without a class list, a film goes to the bin from My films, and comes back', async ({
@@ -137,7 +204,7 @@ test('Open an Alice world… runs S6’s worker, which refuses a file that isn�
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('not a zip'),
   });
-  await expect(page.getByText("This isn't a file StoryStage can open.")).toBeVisible({
+  await expect(page.getByText('This isn’t a file StoryStage can open.')).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeVisible();
@@ -149,17 +216,25 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
   const { smallPlayerWorld } = await import('@storystage/a3p-import/testing-a3w');
   await startWithClass(page, ['Sam']);
   await page.getByRole('row', { name: 'Sam' }).click();
-  await page.getByRole('button', { name: /^Film:/ }).click();
-  await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
-  await page.getByLabel('An Alice world to open').setInputFiles({
-    name: 'player.a3w',
-    mimeType: 'application/octet-stream',
-    buffer: Buffer.from(await smallPlayerWorld()),
-  });
+  const buffer = Buffer.from(await smallPlayerWorld());
+  const openWorld = async () => {
+    await page.getByRole('button', { name: /^Film:/ }).click();
+    await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
+    await page
+      .getByLabel('An Alice world to open')
+      .setInputFiles({ name: 'player.a3w', mimeType: 'application/octet-stream', buffer });
+  };
+  await openWorld();
   // The world's own sound and the learner's own model need a licence before the film opens.
   const asks = page.getByRole('dialog', { name: 'Where did these come from?' });
   await expect(asks).toBeVisible({ timeout: 60_000 });
   await asks.getByRole('button', { name: 'Not sure about the rest' }).click();
+  // Cancelled, then opened again: it's all still answered (9.8).
+  await asks.getByRole('button', { name: 'Cancel' }).click();
+  await expect(asks).toHaveCount(0);
+  await openWorld();
+  await expect(asks).toBeVisible({ timeout: 60_000 });
+  await expect(asks.getByText('Not answered yet')).toHaveCount(0);
   await asks.getByRole('button', { name: 'Open the film' }).click();
   // The real worker, picture tools and sound decoder: nothing is left out.
   const report = page.getByRole('dialog', { name: 'From Alice: player' });
@@ -170,6 +245,15 @@ test('an Alice Player export opens with its own models and sounds (decision 0095
   await expect(report.getByRole('region', { name: /^Sounds that came across/ })).toBeVisible();
   await report.getByRole('button', { name: 'Start working' }).click();
   await expect(page.getByRole('button', { name: 'Film: player · Sam' })).toBeVisible();
+  // Something to write over, and a first frame with the world's own models drawn on it.
+  await expect(page.getByLabel('Logline', { exact: true })).toHaveValue(
+    'Who wants what and what stands in their way?',
+  );
+  await expect(page.getByLabel('Synopsis', { exact: true })).toHaveValue(
+    'What happens, from the beginning to the end?',
+  );
+  for (const name of ['Tiger', 'Robot'])
+    await expect(page.getByRole('option', { name: new RegExp(`^${name}, `) })).toBeVisible();
   // Saved with its models and sound: it opens whole after a reload.
   await page.reload();
   await page.getByRole('row', { name: 'Sam' }).click();
@@ -265,4 +349,154 @@ test('an Alice world opens as a new film, with what didn’t come across', async
   await page.getByRole('button', { name: 'Film: small · Sam' }).click();
   await page.getByRole('menuitem', { name: 'My films' }).click();
   await expect(page.getByRole('row', { name: /small/ })).toBeVisible();
+});
+
+test('a film whose record is damaged can be looked at, and kept as a new film', async ({
+  page,
+}) => {
+  await startWithClass(page, ['Sam']);
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill('The Lost Kite');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  // The record cut off part-way, as a failing disk leaves it (issue 1496).
+  await page.goto('/?example');
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const pupils = await (await root.getDirectoryHandle('classes')).getDirectoryHandle('pupils');
+    const sam = await pupils.getDirectoryHandle('sam');
+    for await (const key of (sam as unknown as { keys(): AsyncIterable<string> }).keys()) {
+      const film = await sam.getDirectoryHandle(key);
+      const writable = await (await film.getFileHandle('meta.json')).createWritable();
+      await writable.write('{"layout":1,"na');
+      await writable.close();
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await expect(page.getByRole('heading', { name: 'Sam’s films' })).toBeVisible();
+  await page.getByRole('row', { name: 'A film StoryStage can’t open' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'StoryStage can’t open this film' }),
+  ).toBeFocused();
+  expect(await seriousIssues(page)).toEqual([]);
+
+  await page
+    .getByRole('button', { name: /^Look at the version saved/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: 'The Lost Kite' })).toBeFocused();
+  await expect(page.getByText(/goes to the bin/)).toBeInViewport();
+  expect(await seriousIssues(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Keep this version' }).click();
+  await expect(page.getByRole('button', { name: 'Film: The Lost Kite · Sam' })).toBeVisible();
+  await expect(page.getByText(/^This is your new film/)).toBeVisible();
+
+  // Next time it's an ordinary film, and the damaged one isn't there.
+  await page.reload();
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await expect(page.getByRole('row')).toHaveCount(2);
+  await page.getByRole('row', { name: /The Lost Kite/ }).click();
+  await expect(page.getByRole('button', { name: 'Film: The Lost Kite · Sam' })).toBeVisible();
+});
+
+// With no class list a film's card has Move to the bin on it, and a damaged film's was in the middle
+// of the card: a press on the card put away the film somebody wanted to look at (S8's Windows run).
+test('a press on a damaged film’s card opens its page, never its bin button', async ({ page }) => {
+  await startWithClass(page, []);
+  await page.getByRole('textbox', { name: 'Title' }).fill('The Lost Kite');
+  await expect(page.getByRole('status')).toHaveText('Saved', { timeout: 10_000 });
+  await page.goto('/?example');
+  await page.evaluate(async () => {
+    const damage = async (folder: FileSystemDirectoryHandle): Promise<void> => {
+      const inside = folder as unknown as { values(): AsyncIterable<FileSystemHandle> };
+      for await (const handle of inside.values()) {
+        if (handle.kind === 'directory') await damage(handle as FileSystemDirectoryHandle);
+        else if (handle.name === 'meta.json') {
+          const writable = await (handle as FileSystemFileHandle).createWritable();
+          await writable.write('{"layout":1,"na');
+          await writable.close();
+        }
+      }
+    };
+    await damage(await navigator.storage.getDirectory());
+  });
+  const card = page.getByRole('row', { name: 'A film StoryStage can’t open' });
+  const bin = card.getByRole('button', { name: /^Move to the bin/ });
+  for (const textSize of [1, 1.25, 1.5]) {
+    await page.evaluate(
+      (size) =>
+        localStorage.setItem(
+          'storystage.appearance',
+          JSON.stringify({ theme: 'dark', textSize: size }),
+        ),
+      textSize,
+    );
+    await page.goto('/');
+    await expect(bin).toBeVisible();
+    // The narrowest a card can be, a usual one, and one alone on its row.
+    for (const width of [240, 297, 450, 916]) {
+      await card.evaluate((el, w) => (el.style.width = `${w}px`), width);
+      const [whole, button] = [(await card.boundingBox())!, (await bin.boundingBox())!];
+      const middle = { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2 };
+      const over =
+        middle.x >= button.x - 4 &&
+        middle.x <= button.x + button.width + 4 &&
+        middle.y >= button.y - 4 &&
+        middle.y <= button.y + button.height + 4;
+      expect.soft(over, `${width}px at ${textSize}`).toBe(false);
+    }
+  }
+  await page.reload();
+  await expect(bin).toBeVisible();
+  await card.click();
+  await expect(
+    page.getByRole('heading', { name: 'StoryStage can’t open this film' }),
+  ).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Look at the version saved/ })).not.toHaveCount(0);
+});
+
+test('a loop that would stop an Alice world gets a short wait, and the film plays on (9.8)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const { playerArchive } = await import('@storystage/a3p-import/testing-a3w');
+  const code = `    while (true) {
+    }`;
+  await startWithClass(page, ['Sam']);
+  await page.getByRole('row', { name: 'Sam' }).click();
+  await page.getByRole('button', { name: /^Film:/ }).click();
+  await page.getByRole('menuitem', { name: 'Open an Alice world…' }).click();
+  await page.getByLabel('An Alice world to open').setInputFiles({
+    name: 'endless.a3w',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(
+      playerArchive({ scene: { fields: '  SSphere ball <- new SSphere();', code } }),
+    ),
+  });
+  const report = page.getByRole('dialog', { name: 'From Alice: endless' });
+  await expect(report).toBeVisible({ timeout: 60_000 });
+  const add = report.getByRole('button', { name: 'Add a short wait' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const said = report.getByText(/^StoryStage added a wait of 0\.1 seconds/);
+  await expect(said).toBeFocused();
+  await expect(add).toHaveCount(0);
+  expect(await seriousIssues(page)).toEqual([]);
+  await report.getByRole('button', { name: 'Start working' }).click();
+
+  const stops = page.getByText(/^This loop goes round and round/);
+  await page.getByRole('tab', { name: 'Production stage' }).click();
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.waitForTimeout(3_000);
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await expect(stops).toHaveCount(0);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  // Without the wait it stops, so the test would notice.
+  await page.getByRole('button', { name: /^Undo/ }).click();
+  await expect(page.getByText('Undone: Add a short wait to a loop')).toBeAttached();
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(stops.first()).toBeVisible({ timeout: 30_000 });
 });
