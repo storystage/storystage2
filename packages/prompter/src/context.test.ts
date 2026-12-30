@@ -207,6 +207,77 @@ describe('<production_data> (section 2.6)', () => {
   });
 });
 
+describe('the rule: nothing new in a film is sent until it’s named (section 2.6)', () => {
+  /** `value` with a field nobody knows in every object, as a later StoryStage's film may have. */
+  const withNew = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(withNew)
+      : value !== null && typeof value === 'object'
+        ? {
+            ...Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withNew(v)])),
+            somethingNew: 'Wilhelmina-birthday.jpg',
+          }
+        : value;
+
+  it('leaves out a new field, wherever a film has it, and sends all it did before', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.scenes;
+    const { objects } = first!.setup;
+    const board = { standIn: 'Notice board', shape: 'billboard', size: { x: 1, y: 1, z: 0.1 } };
+    const film = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        models: [
+          {
+            folder: 'robot',
+            item: {
+              id: 'class/Biped/robot',
+              section: 'cast',
+              class: 'Biped',
+              displayName: 'Robot',
+            },
+          },
+        ],
+      },
+      storyboard: {
+        ...p.storyboard,
+        arc: { template: { curriculum: 'tale' }, parts: ['start'] },
+        cards: p.storyboard.cards.map((c) => ({ ...c, cast: [...c.cast, board] })),
+      },
+      frames: p.frames.map((f) => ({
+        ...f,
+        sketches: f.sketches.map((s) => ({ ...s, item: board })),
+      })),
+      scenes: [
+        {
+          ...first!,
+          setup: {
+            ...first!.setup,
+            backdrop: { ...first!.setup.backdrop, fog: 0.5 },
+            objects: [
+              { ...objects[0]!, model: board, light: { colour: 'red', reach: 3 } },
+              ...objects.slice(1),
+            ],
+            markers: [{ id: 'marker1', transform: objects[0]!.transform }],
+          },
+        },
+        ...rest,
+      ],
+    } as unknown as Production;
+    // Its code is sent as a program's text, which has its own rules.
+    const { program, ...others } = film;
+    const later = { ...(withNew(others) as object), program } as Production;
+    const place = { scene: s1, open: null };
+    expect(productionData(later, place)).toEqual(productionData(film, place));
+    expect(storyboardData(later, place)).toEqual(storyboardData(film, place));
+    // What a film can have of each is in there, so the test means something.
+    const sent = safeJson([productionData(film, place), storyboardData(film, place)]);
+    for (const part of ['Notice board', '"curriculum":"tale"', '"fog":0.5', '"colour":"red"'])
+      expect(sent).toContain(part);
+  });
+});
+
 describe('<storyboard_data> (section 2.6)', () => {
   it('holds the story, the script and the frames, with sketches as data', () => {
     const data = storyboardData(exampleProduction(), { scene: s1 });

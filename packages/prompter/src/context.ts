@@ -122,10 +122,19 @@ function placement(t: Transform): JsonObject {
 }
 
 /**
- * A model as it's sent: its Backstage id, or what a stand-in is called, its shape and its size. Each
- * part is named here, so that nothing the film's file keeps of a billboard's pictures can go along:
- * not a picture, nor its file's name, nor the name a learner gave it (the owner, 30 Dec 2026). Any of
- * them can be a child's name.
+ * The parts of `from` named in `parts`, and nothing else it holds. The rule (spec 04, section 2.6):
+ * nothing new in a film goes to Claude until it's named in this file.
+ */
+function only<T extends object>(from: T, parts: readonly (keyof T & string)[]): JsonObject {
+  return Object.fromEntries(
+    parts.flatMap((part) => (from[part] === undefined ? [] : [[part, from[part] as Json]])),
+  );
+}
+
+/**
+ * A model as it's sent: its Backstage id, or what a stand-in is called, its shape and its size. So
+ * nothing the film's file keeps of a billboard's pictures can go along: not a picture, nor its file's
+ * name, nor the name a learner gave it (the owner, 30 Dec 2026). Any of them can be a child's name.
  */
 function modelSent(model: SceneObjectSetup['model']): Json {
   if (typeof model === 'string') return model;
@@ -165,7 +174,9 @@ function object(
     ...(o.paint !== undefined ? { paint: o.paint } : {}),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
     // A light's own values, where its set-up changes its item's; and whether it gives any light.
-    ...(o.light && Object.keys(o.light).length > 0 ? { light: o.light as JsonObject } : {}),
+    ...(o.light && Object.keys(o.light).length > 0
+      ? { light: only(o.light, ['colour', 'brightness', 'reach', 'coneDegrees']) }
+      : {}),
     ...(dark.has(String(o.id)) ? { shines: false } : {}),
   };
 }
@@ -192,7 +203,7 @@ function setupData(setup: SceneSetup): JsonObject {
   const { camera } = setup;
   const dark = darkLights(setup.objects);
   return {
-    backdrop: setup.backdrop as JsonObject,
+    backdrop: only(setup.backdrop, ['ground', 'sky', 'lighting', 'fog']),
     objects: setup.objects.map((o) => object(o, camera, dark)),
     camera: {
       ...placement(camera.transform),
@@ -333,8 +344,15 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
   return {
     // Empty while they're still what an Alice import put there: nobody's story yet (#1609).
     ...ownStory(p.storyboard),
-    arc: arc as unknown as Json,
-    cards: cards as unknown as Json,
+    arc: {
+      template:
+        typeof arc.template === 'string' ? arc.template : only(arc.template, ['curriculum']),
+      parts: [...arc.parts],
+    },
+    cards: cards.map((c) => ({
+      ...only(c, ['id', 'heading', 'arcPart', 'retakeNotes']),
+      cast: c.cast.map(modelSent),
+    })),
     script: p.script.filter((l) => keep(l.scene)).map(line),
     frames: frames.map((f) => frame(p, f, numberOf(f), keep(f.scene))),
   };
