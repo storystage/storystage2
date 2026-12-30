@@ -14,6 +14,7 @@ import {
   importPicture,
   withPicture,
   type PictureImport,
+  type PictureRefusal,
   type Production,
   type RedrawnPicture,
 } from '@storystage/production';
@@ -28,10 +29,21 @@ export interface WithAlicePictures {
   readonly report: ImportReport;
 }
 
+/** Why a side is plain, by `importPicture`'s code: its own words are for somebody choosing one. */
+const WHY: Readonly<Record<PictureRefusal | 'missing', string>> = {
+  tooBig: 'It’s too big to bring in',
+  notPicture: 'It isn’t a PNG, JPEG or WebP picture',
+  wontOpen: 'It won’t open on this device',
+  filmFull: 'The film has all the pictures it can hold',
+  missing: 'The Alice file hasn’t got it',
+};
+
 /**
  * An imported world with its billboards' pictures. `redraw` is `importPicture`'s: it draws one
- * afresh, here. `allowed` is the school's switch for adding pictures (`pictures.add`): off, none
- * come in, and the report says so.
+ * afresh, here, in its own proportions. Alice stretches a picture to its board; here it's as big as
+ * fits, with the board's colour in any space left over, so it's never distorted (the owner, 30 Dec
+ * 2026). `allowed` is the school's switch for adding pictures (`pictures.add`): off, none come in,
+ * and the report says so.
  */
 export async function addAlicePictures(
   {
@@ -67,12 +79,11 @@ export async function addAlicePictures(
       drawn.set(bytes, made);
     }
     if (!made?.ok) {
-      const why = made?.message ?? 'The Alice file hasn’t got this picture in it.';
       gaps.push({
         kind: 'value',
         what: nameOf(picture),
         where,
-        why: `${why} So the billboard is plain there.`,
+        why: `${WHY[made?.code ?? 'missing']}, so the billboard is plain there.`,
       });
       continue;
     }
@@ -102,9 +113,12 @@ export async function addAlicePictures(
   };
 }
 
+const boardOf = (p: Production, name: string) =>
+  p.scenes[0]!.setup.objects.find((o) => o.id === name)!;
+
 /** `p` with `name`'s model as in `was`: Alice's own size for the board, not the picture's. */
 const withSizeOf = (p: Production, was: Production, name: string): Production => {
-  const model = was.scenes[0]!.setup.objects.find((o) => o.id === name)!.model;
+  const { model } = boardOf(was, name);
   return {
     ...p,
     scenes: p.scenes.map((s, i) =>

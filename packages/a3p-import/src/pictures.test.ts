@@ -1,5 +1,5 @@
 import { pictureSize } from '@storystage/backstage';
-import { openProduction, saveProduction } from '@storystage/production';
+import { FILM_PICTURE_LIMITS, openProduction, saveProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import {
   arg,
@@ -24,8 +24,8 @@ import { aliceArchive, type ArchiveResource } from './testing.ts';
 // a made-up child's name for their files.
 
 const be32 = (v: number) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
-/** A whole PNG, as its chunks: nothing here decodes it. */
-const png = (width: number, height: number) => {
+/** A whole PNG, as its chunks: nothing here decodes it. `note` is hidden in it, as a camera's are. */
+const png = (width: number, height: number, note = '') => {
   const chunk = (name: string, data: number[]) => [
     ...be32(data.length),
     ...[...name].map((c) => c.charCodeAt(0)),
@@ -35,6 +35,12 @@ const png = (width: number, height: number) => {
   return new Uint8Array([
     ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
     ...chunk('IHDR', [...be32(width), ...be32(height), 8, 6, 0, 0, 0]),
+    ...(note
+      ? chunk(
+          'tEXt',
+          [...note].map((c) => c.charCodeAt(0)),
+        )
+      : []),
     ...chunk('IDAT', [1, 2, 3, 4]),
     ...chunk('IEND', []),
   ]);
@@ -80,10 +86,14 @@ const set = (of: AliceNode, name: string, value: AliceNode) =>
 
 async function opened(
   calls: AliceNode[],
-  { resources = files, allowed = true }: { resources?: ArchiveResource[]; allowed?: boolean } = {},
+  {
+    resources = files,
+    allowed = true,
+    boards = [sign, poster],
+  }: { resources?: ArchiveResource[]; allowed?: boolean; boards?: AliceNode[] } = {},
 ) {
   const r = importAliceWorld(
-    aliceArchive(world([camera, sign, poster], calls), undefined, resources),
+    aliceArchive(world([camera, ...boards], calls), undefined, resources),
     {
       fileName: 'show.a3p',
     },
@@ -106,6 +116,7 @@ describe('addAlicePictures', () => {
     ]);
     const [wide, tall] = r.production.manifest.pictures!;
     expect([wide, tall]).toMatchObject([
+      // In its own proportions, whatever its board's (3 by 1).
       { width: 40, height: 20, licence: 'not-sure', label: 'A picture' },
       { width: 10, height: 30, licence: 'not-sure', label: 'A picture' },
     ]);
@@ -153,6 +164,36 @@ describe('addAlicePictures', () => {
     expect(r.production.manifest.pictures).toHaveLength(1);
     expect(r.files.size).toBe(1);
     expect(r.poster.frontPicture).toBe(r.sign.backPicture);
+  });
+
+  it('keeps only the fresh drawing, so a photo’s place and date never reach the film', async () => {
+    const note = 'GPS 51.4934N 0.0098W 2026:12:30';
+    const photo = png(40, 20, note);
+    const text = (bytes: Uint8Array) => String.fromCharCode(...bytes);
+    expect(text(photo)).toContain(note);
+    const r = await opened([set(sign, 'setPaint', pictureOf(WIDE))], {
+      resources: [file(WIDE, 'a.png', photo)],
+    });
+    expect(r.sign).toHaveProperty('frontPicture');
+    expect([...r.files.values()].map(text)).toEqual([text(png(40, 20))]);
+    expect(JSON.stringify([r.production, r.report])).not.toMatch(/GPS|51\.4934|2026:12/);
+  });
+
+  it('says which billboards are plain when the film is full', async () => {
+    const most = FILM_PICTURE_LIMITS.pictures;
+    const ids = Array.from({ length: most + 1 }, (_, i) => `picture-${i}`);
+    const boards = ids.map((_, i) => board(`board${i}`));
+    const r = await opened(
+      boards.map((b, i) => set(b, 'setPaint', pictureOf(ids[i]!))),
+      { boards, resources: ids.map((id, i) => file(id, `${id}.png`, png(8 + i, 8))) },
+    );
+    expect(r.production.manifest.pictures).toHaveLength(most);
+    expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
+      [
+        `the picture on board${most}`,
+        'The film has all the pictures it can hold, so the billboard is plain there.',
+      ],
+    ]);
   });
 
   it('goes by the last of a side’s paints', async () => {
@@ -204,11 +245,11 @@ describe('addAlicePictures', () => {
     expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
       [
         'the picture on sign’s back',
-        'That file isn’t a PNG, JPEG or WebP picture. So the billboard is plain there.',
+        'It isn’t a PNG, JPEG or WebP picture, so the billboard is plain there.',
       ],
       [
         'the picture on poster’s back',
-        'The Alice file hasn’t got this picture in it. So the billboard is plain there.',
+        'The Alice file hasn’t got it, so the billboard is plain there.',
       ],
     ]);
   });
