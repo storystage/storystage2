@@ -41,6 +41,10 @@ export function namesAt(program: Program, at: StatementPlace): readonly NameInSc
   return scopeAt(looked, PROBE);
 }
 
+/** The lists a block at `at` could change an item of: "set item … of … to …" (27.9). */
+export const listsToSetAt = (program: Program, at: StatementPlace): readonly NameInScope[] =>
+  namesAt(program, at).filter((v) => v.assignable && v.type.kind === 'array');
+
 /** `base` if nothing in `taken` has it, whatever its capitals, else `base2`, `base3` and so on. */
 export function freshName(base: string, taken: Iterable<string>): string {
   const names = new Set([...taken].map((name) => name.toLowerCase()));
