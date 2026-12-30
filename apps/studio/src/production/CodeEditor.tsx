@@ -355,6 +355,8 @@ export function CodeEditor({
   // The method and editor last said not to show, so trying again after a change to another part of
   // the film doesn't say it again.
   const cantShow = useRef<string | null>(null);
+  /** The block asked for has been brought into view: once, not as the editor is drawn again. */
+  const brought = useRef(false);
   // See it in Tiles was pressed, which takes its button away.
   const [seeing, setSeeing] = useState<NodeId | null>(null);
   if (open === null) return null;
@@ -388,6 +390,15 @@ export function CodeEditor({
   const ride = moves && m.kind === 'listener' ? rideOf(p, scene, m.args.object) : null;
   const drawn = () => {
     cantShow.current = null;
+    if (!reveal || brought.current) return;
+    brought.current = true;
+    // The code often starts below the page's foot, and Blockly shows a block without moving the
+    // page. A frame later, once the editor has its height.
+    requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      panel?.scrollIntoView?.({ block: 'nearest' });
+      panel?.querySelector('.blocklySelected')?.scrollIntoView?.({ block: 'nearest' });
+    });
   };
   const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
     <CantShow

@@ -772,11 +772,11 @@ export default function SceneView(props: SceneViewProps) {
       {/* Not as it plays: coming then, they'd push the code down. */}
       {!going(state) &&
         state.noItems.map((n) => (
-          <NeutralNote key={n.node}>
-            {n.words}
+          <div key={n.node} className="fk-note">
+            <NeutralNote>{n.words}</NeutralNote>
             {props.onGoToBlock && (
               <Button
-                variant="quiet"
+                variant="secondary"
                 icon="extension"
                 aria-label={words.t('production.check.blockFor', { words: n.words })}
                 onPress={() => props.onGoToBlock?.(n.node)}
@@ -784,7 +784,7 @@ export default function SceneView(props: SceneViewProps) {
                 {words.t('production.check.block')}
               </Button>
             )}
-          </NeutralNote>
+          </div>
         ))}
       {state.next && (
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
