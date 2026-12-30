@@ -4,19 +4,14 @@
 // the film back. Then it sends a file too big for one message, and reads it back too.
 //
 //   node apps/desktop/scripts/android-saves-check.mjs <folder for screenshots>
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from '@playwright/test';
+import { adb, closedWithPlayServices, ID, pid, sleep } from './android-app.mjs';
 
-const ID = 'org.storystage.storystage2';
 const OUT = process.argv[2] ?? '.';
 const TITLE = `Saved on Android ${Date.now()}`;
 const LOGLINE = `A line from the emulator ${Date.now()}`;
-
-const adb = (...args) =>
-  execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** This script couldn't join the app, which says nothing about the app: worth another try. */
 class NotJoined extends Error {}
@@ -36,14 +31,6 @@ let failed = false;
 const result = (ok, line) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${line}`);
   failed ||= !ok;
-};
-
-const pid = () => {
-  try {
-    return Number(adb('shell', 'pidof', ID).trim());
-  } catch {
-    return 0; // It isn't running.
-  }
 };
 
 let device;
@@ -120,17 +107,6 @@ const bigFile = (page) =>
     return { kind, length: back.length, same };
   });
 
-/**
- * How often Android has closed the app because Google Play services restarted, as they do to update
- * themselves on a new emulator. Android's web view asks them for a font as it opens (spec 05
- * section 4.5), which ties the app to them for a moment. It says nothing about saving.
- */
-const closedWithPlayServices = () =>
-  adb('logcat', '-d', '-s', 'ActivityManager')
-    .split('\n')
-    .filter((line) => line.includes(`:${ID}/`) && line.includes('com.google.android.gms'))
-    .filter((line) => /Killing \d+:.*depends on provider/.test(line)).length;
-
 let page;
 async function check() {
   page = await start();
@@ -154,12 +130,12 @@ async function check() {
 }
 
 for (let tries = 1; ; tries++) {
-  const before = closedWithPlayServices();
+  const before = closedWithPlayServices().length;
   try {
     await check();
     break;
   } catch (error) {
-    const taken = closedWithPlayServices() > before;
+    const taken = closedWithPlayServices().length > before;
     if (tries < 3 && !failed && (taken || error instanceof NotJoined)) {
       const why = taken
         ? 'Google Play services restarted and took the app with them'
