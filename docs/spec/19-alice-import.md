@@ -161,6 +161,7 @@ Everything above can still miss something, and one statement mustn't lose the le
 5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
 6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
 7. **A name used twice is changed,** and reported. Alice lets a procedure or a function have an object's name, and a film can't: it's called "theEnd2" instead, and everything that calls it still does, as calls go by id. Before 30 December 2026 one such name had the whole world refused as damaged, as it did 3 of 34 downloaded worlds.
+8. **A variable made inside a block and used after it** is made just before that block instead, and reported (`src/reach.ts`; 30 December 2026). In Alice a variable lasts until its procedure ends; here it goes when its block does (spec 01), so each statement that used it became a note. One made of plain values, and not in a loop, moves as it is. Any other starts as 0, no words, false, or the same thing if that can be looked up there, and is given its value where Alice gave it. It isn't taken out of a `do together`, where Alice stops at such a use too.
 
 ### 5.5 Loops that would stop the film
 
@@ -238,6 +239,7 @@ An imported world has code but no story yet, so its storyboard starts with somet
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
 | Section 5.3a: a scene's own variables, Alice's hidden methods, and a class's variable used from the scene | `packages/a3p-import/src/scene-variables.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
+| Section 5.4: variables made in one block and used after it, and those it leaves as they were | `packages/a3p-import/src/reach.test.ts` | Unit |
 | Section 5.3b: a question about a part, asked of the whole; and those that keep the part | `packages/a3p-import/src/parts.test.ts` | Unit |
 | Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
