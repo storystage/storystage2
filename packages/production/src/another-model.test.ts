@@ -233,7 +233,7 @@ describe('changeModel', () => {
         params: [
           {
             id: param,
-            kind: 'param' as const,
+            kind: 'parameter' as const,
             name: 'who',
             type: { kind: 'story' as const, name },
             default: null,
