@@ -430,6 +430,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **"Gamepad ready."** is said once, when the browser reports it. A browser reports one only after a button on it is pressed, so any help says to press one (S8).
 - **If it's lost while a film plays, the film pauses:** "The gamepad has disconnected, so the film is paused." Only if it had been used in that film.
 - **Only gamepads the browser knows the layout of** (`mapping: "standard"`), as on others a button could be anywhere. If that's the only one there, the line under the picture says so: "This gamepad won't work here. Use the joystick on the screen instead.", or the buttons, or Show buttons if they're hidden (D). Settings says to try its cable or USB receiver. The same gamepad can be known by its cable and not over Bluetooth (S1, 29 Dec 2026).
+- **Tried with one gamepad (the owner's GameSir Nova Lite 2, 30 Dec 2026),** on Windows in Chrome 159: by cable, by USB receiver and over Bluetooth it had the standard layout, with the same numbers for everything a film uses. Bluetooth gave one more button, which does nothing here. Another gamepad may differ, so a cable is still the surest.
 - **Where a page may not ask for gamepads,** as in another site's frame, there are none, and the film plays on.
 - **A small push counts as none** (0.15 of the way), as a worn stick never rests in the middle.
 - **Nothing about the gamepad is kept or sent,** its name included.
