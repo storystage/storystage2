@@ -10,12 +10,15 @@
  * The film's own variables (27.1; spec 22, section 2) are made and kept in the same way, with a
  * menu of their own: any scene uses them, and they last from one scene to the next. Either kind can
  * be shown to the viewer as a score (section 2.1), with the maker's words beside it.
+ *
+ * A scene's can hold a list too (27.9; section 2.2): "squares: a list of 9 whole numbers". A list of
+ * objects, or one whose start is worked out, comes only from an import: it can be renamed and
+ * removed, but its start can't be changed here.
  */
 import {
   idMinter,
   indexProgram,
   type EditOperation,
-  type Expression,
   type FieldDecl,
   type ListenerDecl,
   type MethodDecl,
@@ -27,6 +30,7 @@ import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import {
   AI_PENCIL,
   addFilmVariable,
+  addSceneList,
   addSceneVariable,
   aiWords,
   canShow,
@@ -36,12 +40,15 @@ import {
   isFilmVariableName,
   removeSceneVariable,
   renameSceneVariable,
+  restartSceneList,
   restartSceneVariable,
+  sceneListsOf,
   sceneVariableNameProblem,
   sceneVariablesOf,
   showVariable,
   shownProblem,
   shownProblemWords,
+  startingItems,
   viewerWords,
   word as storyWord,
 } from '@storystage/story-api/editing';
@@ -51,13 +58,11 @@ import {
   Icon,
   NeutralNote,
   SCORE_LIMIT,
-  Segmented,
-  TextField,
   Toggle,
   messages,
   useThemeStyle,
 } from '@storystage/ui';
-import { useId, type FormEvent } from 'react';
+import { useEffect, useId, useRef, type FormEvent } from 'react';
 import {
   Button as AriaButton,
   Header,
@@ -71,7 +76,10 @@ import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
 import { classWords } from './characters.ts';
 import { listWords } from './inputWords.ts';
+import { NEW_LIST, listItems, listStartOf, type ListStart } from './listStart.ts';
 import { GIVES, type Gives } from './newMethodEdits.ts';
+import { Choices, ListFields, StartField } from './StartField.tsx';
+import { FIRST_START, startText, startValue, typeName } from './startValues.ts';
 
 /** What the dialog is doing: adding one, renaming one, changing its start, or saying it's used. */
 export type VariableDialog = (
@@ -81,11 +89,15 @@ export type VariableDialog = (
       readonly of: 'scene' | 'film';
       readonly name: string;
       readonly type: Gives;
-      readonly start: string;
-    } & Showing)
+    } & Starting &
+      Showing)
   | ({ readonly kind: 'show'; readonly variable: FieldDecl } & Showing)
   | { readonly kind: 'rename'; readonly variable: FieldDecl; readonly name: string }
-  | { readonly kind: 'restart'; readonly variable: FieldDecl; readonly start: string }
+  | ({
+      readonly kind: 'restart';
+      readonly variable: FieldDecl;
+      readonly type: Gives;
+    } & Starting)
   | {
       readonly kind: 'used';
       readonly name: string;
@@ -93,9 +105,17 @@ export type VariableDialog = (
       readonly at: NodeId | null;
     }
 ) & {
-  /** Add, Rename or Change was pressed, so what won't do says why. */
-  readonly tried?: boolean;
+  /** How often Add, Rename or Change was pressed: once it was, what won't do says why. */
+  readonly tried?: number;
+  /** Whether a list's items show, to change one by itself. */
+  readonly unfolded?: boolean;
 };
+
+/** What it starts as: a list's items, or one thing, which is what each item would start as. */
+interface Starting {
+  readonly asList: boolean;
+  readonly start: ListStart;
+}
 
 /** Whether the viewer sees it, and beside which words: `null` for its name's, until they're changed. */
 interface Showing {
@@ -109,81 +129,25 @@ export const newVariable = (of: 'scene' | 'film'): VariableDialog => ({
   of,
   name: '',
   type: 'WholeNumber',
-  start: '0',
+  asList: false,
+  start: { ...NEW_LIST, each: '0' },
   shows: false,
   shown: null,
 });
 
-const typeName = (type: TypeRef): Gives | null =>
-  type.kind === 'story' && (GIVES as readonly string[]).includes(type.name)
-    ? (type.name as Gives)
-    : null;
-
-/** A row of choices with its label seen above it, as New's Gives back has (`pr-new-gives`). */
-function Choices<K extends string>(props: {
-  label: string;
-  options: readonly { id: K; label: string }[];
-  value: K;
-  onChange: (value: K) => void;
-}) {
-  return (
-    <div className="pr-new-gives">
-      <span className="ss-field-label" aria-hidden="true">
-        {props.label}
-      </span>
-      <Segmented {...props} />
-    </div>
-  );
-}
-
-/** What a starting value is typed as: "0", "2.5", the words, or "true". */
-function startText(value: Expression | null): string {
-  if (!value) return '';
-  switch (value.kind) {
-    case 'number':
-    case 'wholeNumber':
-      return String(value.value);
-    case 'text':
-      return value.value;
-    case 'boolean':
-      return value.value ? 'true' : 'false';
-    default:
-      return '';
+/** Changing what `variable` starts as, or `null` for a list whose start can't be changed here. */
+function restartOf(variable: FieldDecl): VariableDialog | null {
+  if (variable.type.kind !== 'array') {
+    const type = typeName(variable.type);
+    const start = { ...NEW_LIST, each: startText(variable.initial) };
+    return type && { kind: 'restart', variable, type, asList: false, start };
   }
-}
-
-/** The start box's first value for a type: 0, no words, or false (S6's `startingValue`). */
-const FIRST_START: Record<Gives, string> = {
-  Number: '0',
-  WholeNumber: '0',
-  Text: '',
-  Boolean: 'false',
-};
-
-/** The starting value as typed, or why it won't do. */
-function startValue(
-  type: Gives,
-  typed: string,
-  mint: () => NodeId,
-): { value: Expression } | { problem: string } {
-  const id = mint();
-  const t = typed.trim();
-  // A number too long to keep exactly is refused in the same words: past a safe whole number, or
-  // so long it reads as Infinity, which the program can't hold (S6's review of #916).
-  switch (type) {
-    case 'WholeNumber':
-      return /^-?\d+$/.test(t) && Number.isSafeInteger(Number(t))
-        ? { value: { id, kind: 'wholeNumber', value: Number(t) } }
-        : { problem: words.t('production.sceneVariable.wholeOnly') };
-    case 'Number':
-      return /^-?(\d+(\.\d*)?|\.\d+)$/.test(t) && Number.isFinite(Number(t))
-        ? { value: { id, kind: 'number', value: Number(t) } }
-        : { problem: words.t('production.sceneVariable.numberOnly') };
-    case 'Text':
-      return { value: { id, kind: 'text', value: typed } };
-    case 'Boolean':
-      return { value: { id, kind: 'boolean', value: t === 'true' } };
-  }
+  const type = typeName(variable.type.of);
+  const items = startingItems(variable);
+  if (!type || !items) return null;
+  // An import's empty list has nothing to show, but can be given some.
+  const start = items.length > 0 ? listStartOf(items) : { ...NEW_LIST, each: FIRST_START[type] };
+  return { kind: 'restart', variable, type, asList: true, start };
 }
 
 /** The mark "made with AI" beside a scene variable (spec 14, 3j), as Blocks draws it on a block. */
@@ -207,6 +171,14 @@ function SavedAiMark({ variable }: { readonly variable: FieldDecl }) {
 
 /** "guesses: whole number, starts as 0", as D words it (words in quotes, or "starts with no words"). */
 export function sceneVariableWords(variable: FieldDecl): string {
+  if (variable.type.kind === 'array') {
+    const { name, initial, type } = variable;
+    if (initial?.kind !== 'arrayOf') return words.t('production.sceneList.listedOther', { name });
+    const n = initial.items.length;
+    return n === 0
+      ? words.t('production.sceneList.listedEmpty', { name })
+      : words.plural(`production.sceneList.listed.${typeName(type.of) ?? 'Objects'}`, n, { name });
+  }
   const type = typeName(variable.type);
   const start = variable.initial;
   // No words is said so, not shown as empty quotes (D's review of #916).
@@ -336,8 +308,13 @@ export function SceneVariables({
   part,
 }: SceneVariablesProps) {
   const themeStyle = useThemeStyle();
-  const tried = open?.tried === true;
+  const tried = (open?.tried ?? 0) > 0;
   const aboutId = useId();
+  // What won't do says why, and has the focus: a list's item may be far down.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (open?.tried) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [open?.tried]);
   const isFilms = (v: FieldDecl) => filmVariablesOf(program).some((f) => f.id === v.id);
 
   const apply = (edits: readonly EditOperation[], label: string) => {
@@ -385,19 +362,17 @@ export function SceneVariables({
     open?.kind === 'add'
       ? open.of === 'film'
       : open !== null && open.kind !== 'used' && isFilms(open.variable);
-  const startType: Gives | null =
-    open?.kind === 'add'
-      ? open.type
-      : open?.kind === 'restart'
-        ? typeName(open.variable.type)
-        : null;
+  const startingAs = open?.kind === 'add' || open?.kind === 'restart' ? open : null;
+  const mint = idMinter(program);
   const starting =
-    startType && (open?.kind === 'add' || open?.kind === 'restart')
-      ? startValue(startType, open.start, idMinter(program))
+    startingAs && !startingAs.asList
+      ? startValue(startingAs.type, startingAs.start.each, mint)
       : null;
   const startProblem = starting && 'problem' in starting ? starting.problem : null;
+  const list = startingAs?.asList ? listItems(startingAs.start, startingAs.type, mint) : null;
 
-  const showing = open?.kind === 'add' || open?.kind === 'show' ? open : null;
+  // A list can't be shown on the screen.
+  const showing = (open?.kind === 'add' && !open.asList) || open?.kind === 'show' ? open : null;
   const shownName = open?.kind === 'show' ? open.variable.name : chosen;
   const shownWords = showing ? (showing.shown ?? viewerWords(shownName)) : '';
   const shownWrong = showing?.shows ? shownProblem(shownWords) : null;
@@ -408,7 +383,14 @@ export function SceneVariables({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!open || open.kind === 'used') return;
-    setOpen({ ...open, tried: true });
+    setOpen({
+      ...open,
+      tried: (open.tried ?? 0) + 1,
+      // An item that won't do has to be seen.
+      ...(list && 'changed' in list && Object.keys(list.changed).length > 0
+        ? { unfolded: true }
+        : {}),
+    });
     if (open.kind === 'show') {
       if (shownWrong) return;
       const change = showVariable(program, open.variable.id, open.shows ? shownWords : null);
@@ -426,23 +408,29 @@ export function SceneVariables({
       if (renamed.length === 0 || apply(renamed, label)) show(null);
       return;
     }
-    if (!starting || !('value' in starting)) return;
+    const value = starting && 'value' in starting ? starting.value : null;
+    const items = list && 'items' in list ? list.items : null;
+    if (!value && !items) return;
     if (open.kind === 'add' && (problem || shownWrong)) return;
     if (open.kind === 'restart') {
       const label = fill(storyWord('sceneVariable.restarted'), { name: open.variable.name });
-      const restarted = restartSceneVariable(program, open.variable.id, starting.value, label);
+      const restarted = items
+        ? restartSceneList(program, open.variable.id, items, label, mint)
+        : restartSceneVariable(program, open.variable.id, value!, label);
       if (restarted && apply(restarted, label)) show(null);
       return;
     }
     const holds: TypeRef = { kind: 'story', name: open.type };
     const label = fill(storyWord(`${open.of}Variable.added`), { name: chosen });
-    const added = films
-      ? addFilmVariable(program, chosen, holds, starting.value, label)
-      : addSceneVariable(program, type, chosen, holds, starting.value, label);
+    const added = items
+      ? addSceneList(program, type, chosen, holds, items, label, mint)
+      : films
+        ? addFilmVariable(program, chosen, holds, value!, label)
+        : addSceneVariable(program, type, chosen, holds, value!, label);
     if (!added) return;
     // Shown from the start, so making it is one step to undo.
     const edits = added.edits.map((e) =>
-      open.shows && e.kind === 'declare' && e.node.id === added.id && e.node.kind === 'field'
+      showing?.shows && e.kind === 'declare' && e.node.id === added.id && e.node.kind === 'field'
         ? { ...e, node: { ...e.node, shown: shownWords.trim() } }
         : e,
     );
@@ -461,48 +449,6 @@ export function SceneVariables({
           : open?.kind === 'show'
             ? words.t('production.shown.title', { name: open.variable.name })
             : words.t('production.variable.inUseTitle', { name: open?.name ?? '' });
-
-  /** What it starts as: a number box, a box for words, or true and false. */
-  const startField = (start: string, change: (start: string) => void) => {
-    if (!startType) return null;
-    if (startType === 'Boolean')
-      return (
-        <Choices
-          label={words.t('production.sceneVariable.starts')}
-          options={(['false', 'true'] as const).map((b) => ({
-            id: b,
-            label: storyWord(`words.${b}`),
-          }))}
-          value={start === 'true' ? 'true' : 'false'}
-          onChange={change}
-        />
-      );
-    if (startType === 'Text')
-      return (
-        <SpokenField
-          field="production.sceneVariable.starts"
-          label={words.t('production.sceneVariable.starts')}
-          description={words.t('production.sceneVariable.startsText')}
-          value={start}
-          onChange={change}
-        />
-      );
-    return (
-      <TextField
-        label={words.t('production.sceneVariable.starts')}
-        description={
-          tried && startProblem
-            ? startProblem
-            : words.t(`production.${films ? 'film' : 'scene'}Variable.startsNumber`)
-        }
-        isInvalid={tried && startProblem !== null}
-        validationBehavior="aria"
-        inputMode={startType === 'WholeNumber' ? 'numeric' : 'decimal'}
-        value={start}
-        onChange={change}
-      />
-    );
-  };
 
   /** The Show on the screen switch, and the words beside the value once it's on. */
   const showField = (at: Showing, change: (next: Showing) => void) => (
@@ -558,8 +504,7 @@ export function SceneVariables({
               const variable = variables.find((v) => k.endsWith(`:${v.id}`));
               if (!variable) return;
               if (k.startsWith('rename:')) show({ kind: 'rename', variable, name: variable.name });
-              else if (k.startsWith('restart:'))
-                show({ kind: 'restart', variable, start: startText(variable.initial) });
+              else if (k.startsWith('restart:')) show(restartOf(variable));
               else if (k.startsWith('show:'))
                 show({
                   kind: 'show',
@@ -578,7 +523,9 @@ export function SceneVariables({
                 </Header>
                 {(
                   [
-                    ['restart', words.t('production.sceneVariable.restart')],
+                    ...(restartOf(variable)
+                      ? [['restart', words.t('production.sceneVariable.restart')] as const]
+                      : []),
                     ...(canShow(program, variable.id)
                       ? [['show', words.t('production.shown.item')] as const]
                       : []),
@@ -606,7 +553,7 @@ export function SceneVariables({
   if (part === 'menu')
     return (
       <>
-        {menu('scene', sceneVariablesOf(program, type))}
+        {menu('scene', [...sceneVariablesOf(program, type), ...sceneListsOf(program, type)])}
         {menu('film', filmVariablesOf(program))}
       </>
     );
@@ -641,7 +588,7 @@ export function SceneVariables({
         </div>
       ) : (
         open && (
-          <form className="pr-new-form" onSubmit={submit}>
+          <form className="pr-new-form" onSubmit={submit} ref={form}>
             {open.kind === 'add' && (
               <p className="pr-new-note">{words.t(`production.${open.of}Variable.note`, { n })}</p>
             )}
@@ -665,22 +612,65 @@ export function SceneVariables({
                 autoFocus
               />
             )}
+            {open.kind === 'add' && open.of === 'scene' && (
+              <Choices
+                label={words.t('production.sceneList.oneOrList')}
+                options={[
+                  { id: 'one', label: words.t('production.sceneList.one') },
+                  { id: 'list', label: words.t('production.sceneList.list') },
+                ]}
+                value={open.asList ? 'list' : 'one'}
+                onChange={(id) => setOpen({ ...open, asList: id === 'list' })}
+              />
+            )}
             {open.kind === 'add' && (
               <Choices
-                label={words.t('production.inputHoldsOnly')}
+                label={words.t(
+                  open.asList ? 'production.sceneList.holds' : 'production.inputHoldsOnly',
+                )}
                 options={GIVES.map((g) => ({
                   id: g,
                   label: words.t(`production.gives.${g}` as WordKey),
                 }))}
                 value={open.type}
-                onChange={(t) => setOpen({ ...open, type: t, start: FIRST_START[t] })}
+                onChange={(t) =>
+                  setOpen({
+                    ...open,
+                    type: t,
+                    start: { ...open.start, each: FIRST_START[t], changed: {} },
+                  })
+                }
               />
             )}
-            {(open.kind === 'add' || open.kind === 'restart') &&
-              startField(open.start, (start) => setOpen({ ...open, start }))}
-            {(open.kind === 'add' || open.kind === 'show') &&
-              showField(open, (next) => setOpen({ ...open, ...next }))}
-            <div className="sb-dialog-actions">
+            {startingAs &&
+              (startingAs.asList ? (
+                <ListFields
+                  type={startingAs.type}
+                  list={startingAs.start}
+                  problems={tried ? list : null}
+                  onChange={(start) => setOpen({ ...startingAs, start })}
+                  unfolded={open.unfolded === true}
+                  onUnfold={(unfolded) => setOpen({ ...startingAs, unfolded })}
+                />
+              ) : (
+                <StartField
+                  type={startingAs.type}
+                  field="production.sceneVariable.starts"
+                  label={words.t('production.sceneVariable.starts')}
+                  help={words.t(
+                    startingAs.type === 'Text'
+                      ? 'production.sceneVariable.startsText'
+                      : `production.${films ? 'film' : 'scene'}Variable.startsNumber`,
+                  )}
+                  problem={tried ? startProblem : null}
+                  value={startingAs.start.each}
+                  onChange={(each) =>
+                    setOpen({ ...startingAs, start: { ...startingAs.start, each } })
+                  }
+                />
+              ))}
+            {showing && showField(showing, (next) => setOpen({ ...showing, ...next }))}
+            <div className="sb-dialog-actions" data-keep={startingAs?.asList || undefined}>
               <Button
                 variant="primary"
                 icon={open.kind === 'add' ? 'add' : undefined}

@@ -4,6 +4,7 @@ import {
   API_CLASSES,
   catalogText,
   isBuilt,
+  isOffered,
   checkCall,
   classChain,
   classOfType,
@@ -501,8 +502,15 @@ describe('catalogText', () => {
     expect(text).toContain('MoveDirection: left, right, up, down, forward, backward');
   });
 
-  it('has every block something runs, the questions to the viewer included', () => {
-    for (const e of ENTRIES.filter(isBuilt)) expect(text, e.name).toContain(` ${e.name}(`);
+  it('has every block on offer, the questions to the viewer included', () => {
+    for (const e of ENTRIES.filter(isOffered)) expect(text, e.name).toContain(` ${e.name}(`);
+  });
+
+  it('leaves out the scene’s own random number, as the editors do, though films still play it', () => {
+    expect(text).not.toContain('getRandomWholeNumber');
+    const replaced = ENTRIES.filter((e) => isBuilt(e) && !isOffered(e)).map((e) => e.name);
+    expect(replaced).toEqual(['getRandomWholeNumber']);
+    expect(findEntry('Scene', 'getRandomWholeNumber')).toBeDefined();
   });
 
   it('lists each event’s settings, typed, with its own keys (27 Nov 2026)', () => {

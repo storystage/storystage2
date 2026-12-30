@@ -35,6 +35,7 @@ import {
   objectId,
   type StageCommand,
   type StageQuery,
+  type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
@@ -607,6 +608,35 @@ describe('the runtime’s messages', () => {
           : [],
       );
       expect(steers).toEqual(['s1 1', 's3 1']);
+    });
+
+    it('takes what it steers along for as long as it’s pushed', async () => {
+      const base = withSceneOne([say('waiting')]);
+      const who = base.program.types[0]!.fields.find((f) => f.name === 'penguin')!;
+      const [first, ...rest] = base.program.types;
+      const types = [
+        { ...first!, listeners: [listener('steerWithJoystick', [], { object: the(who.id) })] },
+        ...rest,
+      ];
+      const program = { ...base.program, types };
+      const at = new Map<number, Vec3>();
+      await play(withFilmKind({ ...base, program }, filmKindFor(program)), {
+        viewer: true,
+        seconds: 3,
+        at: (t, playback, stage) => {
+          at.set(t, stage.transform(objectId(who.name)).position);
+          if (t === micros(0.5)) playback.control({ kind: 'steer', across: 0, forwards: 1 });
+          if (t === micros(1.5)) playback.control({ kind: 'steer', across: 0, forwards: 0 });
+        },
+      });
+      const far = (from: number, to: number) => {
+        const [a, b] = [at.get(micros(from))!, at.get(micros(to))!];
+        return Math.hypot(b.x - a.x, b.z - a.z);
+      };
+      expect(far(0.1, 0.5)).toBe(0);
+      expect(far(0.5, 1)).toBeGreaterThan(0.2);
+      expect(far(1, 1.5)).toBeGreaterThan(0.2);
+      expect(far(2, 2.5)).toBe(0);
     });
 
     it('paused, passes on no push, but a joystick let go', async () => {

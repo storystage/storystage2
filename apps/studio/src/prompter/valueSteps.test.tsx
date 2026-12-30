@@ -44,6 +44,7 @@ const step = (s: Partial<PlanStep> = {}, details: Record<string, string> = {}): 
   ...s,
 });
 const move = () => step();
+const YES_OR_NO = 'getBooleanFromUser';
 const pressed = step({ kind: 'when', actor: 'this', action: 'numberKeyPress' });
 const clicked = step({ kind: 'when', actor: 'penguin', action: 'clickOnObject' });
 const make = (name: string, type = 'WholeNumber', value = '0') =>
@@ -345,6 +346,32 @@ describe('Change step on a decision', () => {
     const { change } = await planned(GATE);
     const dialog = await change(6);
     expect(dialog.queryByRole('option', { name: /No question/ })).toBeNull();
+  });
+
+  it('shows the old random number in a plan that asks it already, and offers it nowhere else', async () => {
+    const dice = { a: '1', b: '6', is: 'equal', value: '6' };
+    const { panel, change, user, save } = await planned([
+      ask('if', 1, 'this', dice, { action: 'getRandomWholeNumber' }),
+      move(),
+      ask('if', 1, 'this', { message: 'Shall we go?', is: 'true' }, { action: YES_OR_NO }),
+      move(),
+    ]);
+    expect(panel.state.plan!.problems).toEqual([]);
+    let dialog = await change(1);
+    expect(chosen(list(dialog, 'Question'))).toBe('random whole number from');
+    await user.selectOptions(list(dialog, 'Comparison'), 'greater');
+    await save();
+    expect(panel.state.plan!.steps[0]).toMatchObject({
+      action: 'getRandomWholeNumber',
+      details: expect.arrayContaining([
+        { name: 'a', value: '1' },
+        { name: 'b', value: '6' },
+        { name: 'is', value: 'greater' },
+      ]),
+    });
+    expect(panel.state.plan!.problems).toEqual([]);
+    dialog = await change(3);
+    expect(dialog.queryByRole('option', { name: /random/ })).toBeNull();
   });
 
   // Every list against the plan check: nothing a learner can choose is refused.

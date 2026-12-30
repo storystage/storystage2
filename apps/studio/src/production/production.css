@@ -214,6 +214,43 @@
   gap: 8px;
   align-items: flex-start;
 }
+/* A list's items (27.9), folded away: each one's name beside its box, one under another. */
+.pr-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.pr-list-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 12px;
+  align-self: stretch;
+}
+.pr-list-rows[hidden] {
+  display: none;
+}
+.pr-list-rows > :is(.ss-field, .pr-new-gives) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 4px 12px;
+  align-items: center;
+}
+.pr-list-rows > .ss-field > :not(.ss-field-label) {
+  grid-column: 2;
+}
+/* Tab brings a row up clear of Add and Cancel, which stay in sight below it. */
+.pr-list-rows :is(input, button) {
+  scroll-margin-block: calc(96px * var(--ss-text-size, 1));
+}
+.sb-dialog-actions[data-keep] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 12px;
+  background: var(--ss-dialog);
+}
 /* New's inputs (7.14): each a name, what it holds, and Take out, then "Add an input (parameter)…". */
 .pr-new-inputs {
   display: flex;
