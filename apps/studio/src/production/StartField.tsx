@@ -91,6 +91,7 @@ export function ListFields({
   onUnfold: (unfolded: boolean) => void;
 }) {
   const rowsId = useId();
+  const fromZeroId = useId();
   const wrong = problems && 'changed' in problems ? problems : null;
   const keeps = words.t('production.sceneList.keeps');
   return (
@@ -113,7 +114,6 @@ export function ListFields({
         value={list.each}
         onChange={(each) => onChange({ ...list, each })}
       />
-      <p className="pr-new-note">{storyWord('cascade.fromZero')}</p>
       <div className="pr-list-items">
         <Button
           variant="quiet"
@@ -124,11 +124,16 @@ export function ListFields({
         >
           {words.t('production.sceneList.single')}
         </Button>
+        {/* Beside the rows it's about, and there while they're folded away (D's words). */}
+        <p id={fromZeroId} className="pr-new-note">
+          {storyWord('cascade.fromZero')}
+        </p>
         <div
           id={rowsId}
           className="pr-list-rows"
           role="group"
           aria-label={words.t('production.sceneList.single')}
+          aria-describedby={fromZeroId}
           hidden={!unfolded}
         >
           {unfolded &&

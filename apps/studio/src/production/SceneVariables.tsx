@@ -625,7 +625,9 @@ export function SceneVariables({
             )}
             {open.kind === 'add' && (
               <Choices
-                label={words.t('production.inputHoldsOnly')}
+                label={words.t(
+                  open.asList ? 'production.sceneList.holds' : 'production.inputHoldsOnly',
+                )}
                 options={GIVES.map((g) => ({
                   id: g,
                   label: words.t(`production.gives.${g}` as WordKey),

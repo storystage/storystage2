@@ -108,6 +108,8 @@ const wholes =
 describe('a list that a scene remembers', () => {
   it('is made with two answers, and says in the menu what it is', async () => {
     const { user, retype, dialog } = await newList();
+    expect(within(dialog).getByRole('radiogroup', { name: 'One thing, or a list?' })).toBeTruthy();
+    // Said even while the rows it's about are folded away.
     expect(within(dialog).getByText(COUNTS)).toBeTruthy();
     expect(within(dialog).getByText(KEEPS)).toBeTruthy();
     // The rows are folded away, so there are no more stops on the way to Add.
@@ -194,7 +196,7 @@ describe('a list that a scene remembers', () => {
 
   it('holds text or true and false too', async () => {
     const { user, retype, dialog } = await newList();
-    const holds = within(dialog).getByRole('radiogroup', { name: 'What it holds' });
+    const holds = within(dialog).getByRole('radiogroup', { name: 'What each item holds' });
     await user.click(within(holds).getByRole('radio', { name: 'True or false' }));
     await retype(box(dialog, 'Name'), 'found');
     await user.click(within(dialog).getByRole('button', { name: 'Change single items' }));
