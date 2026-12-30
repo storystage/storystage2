@@ -305,20 +305,28 @@ export class ScreeningPlayer {
         ...(signal ? { signal } : {}),
       });
       if (this.disposed) return null;
-      this.captionList = captionsFor(timeline.lines, this.options.production.script);
-      // A film that stops with an error says so at once, not only when play gets there.
-      const error =
-        timeline.end.kind === 'error'
-          ? { words: timeline.end.words, node: timeline.end.error.node }
-          : null;
-      this.set({ timeline, time: 0, error });
-      return timeline;
+      return this.measured(timeline);
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return null;
       throw e;
     } finally {
       stage.dispose();
     }
+  }
+
+  /**
+   * The film as it was measured before, for one that hasn't changed: a new stage for it needn't
+   * measure it again (`prepare`).
+   */
+  measured(timeline: Timeline): Timeline {
+    this.captionList = captionsFor(timeline.lines, this.options.production.script);
+    // A film that stops with an error says so at once, not only when play gets there.
+    const error =
+      timeline.end.kind === 'error'
+        ? { words: timeline.end.words, node: timeline.end.error.node }
+        : null;
+    this.set({ timeline, time: 0, error });
+    return timeline;
   }
 
   /**
@@ -334,6 +342,11 @@ export class ScreeningPlayer {
   /** Plays from a place that was saved: its scene again, from where that begins. */
   async playFrom(place: PlaceToPlay): Promise<void> {
     await this.begin(place, () => this.move(place, true));
+  }
+
+  /** Whether this play is the viewer's own, from the beginning or a saved place, and not ended. */
+  get playIsOwn(): boolean {
+    return this.isOwn;
   }
 
   /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
@@ -747,7 +760,7 @@ export class ScreeningPlayer {
   }
 
   /** Whether the viewer or chance decides what happens, so measuring the film can't tell it all. */
-  private isLive(timeline: Timeline): boolean {
+  isLive(timeline: Timeline): boolean {
     const { production } = this.options;
     return timeline.scenes.some((s) => s.waits) || asksViewer(production) || hasChances(production);
   }
