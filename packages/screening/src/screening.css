@@ -96,6 +96,10 @@
   top: max(10px, env(safe-area-inset-top));
   right: max(10px, env(safe-area-inset-right));
 }
+/* Leave full screen has the corner, so the score is under it. */
+.sr-player[data-filled] .ss-score {
+  top: max(66px, calc(env(safe-area-inset-top) + 56px));
+}
 .sr-player-label {
   position: absolute;
   top: 10px;
