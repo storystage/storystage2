@@ -94,7 +94,7 @@ type VariableQuestion =
       readonly kind: 'assign';
       readonly names: readonly NameInScope[];
       readonly anchor: Element;
-      readonly answer: (variable: NodeId | null) => void;
+      readonly answer: (chosen: { readonly id: NodeId; readonly item?: true } | null) => void;
     };
 
 export default function BlocksPanel({
@@ -185,9 +185,9 @@ export default function BlocksPanel({
             kind: 'assign',
             names,
             anchor,
-            answer: (id) => {
+            answer: (chosen) => {
               setVariable(null);
-              resolve(id);
+              resolve(chosen);
             },
           });
         }),
@@ -323,7 +323,7 @@ export default function BlocksPanel({
         <ChooseVariable
           anchor={variable.anchor}
           names={variable.names}
-          onChoose={(id) => variable.answer(id)}
+          onChoose={(id) => variable.answer({ id })}
           onClose={() => variable.answer(null)}
         />
       )}

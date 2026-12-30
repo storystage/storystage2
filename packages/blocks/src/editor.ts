@@ -35,6 +35,7 @@ import {
   listenerListOf,
   namesAt,
   newAssign,
+  newSetItem,
   newLocal,
   refusedWords,
   word,
@@ -255,12 +256,13 @@ export interface BlocksEditorOptions extends FilmSoundWords {
   }) => Promise<{ readonly name: string; readonly type: VariableType } | null>;
   /**
    * The set block's question, as it's dropped (the shared `ChooseVariable`): which of the
-   * variables there that may change. `null` for Escape, which cancels the drop.
+   * variables there that may change, or, with `item`, that one of that list's items changes (27.9).
+   * `null` for Escape, which cancels the drop.
    */
   readonly chooseVariable?: (request: {
     readonly names: readonly NameInScope[];
     readonly anchor: Element | null;
-  }) => Promise<NodeId | null>;
+  }) => Promise<{ readonly id: NodeId; readonly item?: true } | null>;
 }
 
 /** What a variable may hold, as the variable block's question offers it. */
@@ -796,7 +798,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     host.announce(result.label);
     // A value chosen in place is a new node: drawn again with its new id, focus on it if it had it.
-    if (result.renewed.size > 0) {
+    // A loop whose item changed kind is drawn again too, as its block still says the old one.
+    if (result.renewed.size > 0 || result.edits.some((e) => e.kind === 'retype')) {
       const was = Blockly.getFocusManager().getFocusedNode();
       // Its ▾, when that has the focus: Enter then opens it again.
       const field = was instanceof Blockly.Field ? was : null;
@@ -831,11 +834,12 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       host.announce(WORDS['editor.nothingToSet']!);
       return null;
     }
-    const variable = await options.chooseVariable?.({ names: settable, anchor });
-    if (!variable) return null;
+    const chosen = await options.chooseVariable?.({ names: settable, anchor });
+    if (!chosen) return null;
     // It says whose it is: the method's, the scene's (7.18; spec 14, 2.7) or the film's (27.1).
-    const held = settable.find((v) => v.id === variable);
-    return { ...fresh, node: newAssign(variable, mint, held) };
+    const held = settable.find((v) => v.id === chosen.id);
+    const node = (chosen.item ? newSetItem : newAssign)(chosen.id, mint, held);
+    return { ...fresh, node };
   }
 
   async function dropped(dropping: Fresh) {

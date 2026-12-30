@@ -164,14 +164,14 @@ The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene th
 
 ### 2.7.1 A list that a scene remembers
 
-Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2026). The shared model is built (S6). Neither editor has the "set item" block yet, and the studio has no way to make a list (S5).
+Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2026). The shared model is built (S6). Blocks puts in "set item" once the set block's question offers it (`ChooseVariable`, S6), Tiles doesn't have it yet, and the studio has no way to make a list (S5).
 
 1. **In the code it's a scene's field that holds a list** and has a starting value: `isSceneList`, never `isSceneVariable`, so nothing that expects one value is handed a list. `sceneListsOf` gives a scene's.
 2. **Made** by `addSceneList`, with 1 to 100 items of one of a scene variable's four kinds (`MOST_ITEMS`, `itemCountFits`, `blankItems`). `restartSceneList` changes what it starts as, how many included, in one step. `startingItems` gives those items, or `null` when they can't be changed: a list of objects, or one whose start is worked out. `renameSceneVariable` and `removeSceneVariable` take a list too.
 3. **In the menus,** `scopeAt` and `namesAt` give it as they give a scene variable. A value's menu has "an item of squares" for each list that holds what goes there, and a number's has "how many in squares". Not in an event's heading, which is set once.
 4. **Which item** counts from 0. The menu offers the numbers the list starts with, up to 9, then "Other whole number…", variables and maths. It takes nothing below 0. `noteAt` gives the line that the menu always shows above its choices: "A list counts from 0, so its first item is item 0."
 5. **"set item … of … to …"** is `newSetItem`, for a list from `listsToSetAt`. It asks which item, then what to. The program has no new kind of node for it: it's an `assign` to an `arrayItem`.
-6. **A loop takes any list** while nothing inside it uses its item. `canDrop` then gives the item the list's own kind in the same step, so nobody is asked for it. Once a block inside uses the item, the menu offers only lists that fit, and a drop that would break a block is refused.
+6. **A loop takes any list** while nothing inside it uses its item. `canDrop` then gives the item the list's own kind in the same step, so nobody is asked for it. Once a block inside uses the item, the menu offers only lists that fit, and a drop that would break a block is refused. A list dragged by hand into a loop in Blocks follows the same rule (`editsFor` asks `canDrop`).
 7. **Setting a whole list** offers the others of its kind, and "A new list", which starts with two items to fill.
 
 ### 2.8 The film's variables, and a score the viewer sees
