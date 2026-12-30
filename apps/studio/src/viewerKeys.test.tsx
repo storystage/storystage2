@@ -3,7 +3,7 @@ import { exampleProduction, sceneId, withFilmKind, type Production } from '@stor
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { useViewerKeys } from './viewerKeys.ts';
+import { sendFromButton, useViewerKeys } from './viewerKeys.ts';
 
 // A scene that listens for keys hears them straight after Play, without a click on the picture
 // first, which could set off its own click block (D's find, 25 Dec 2026).
@@ -67,6 +67,17 @@ describe('useViewerKeys', () => {
     // An arrow would scroll the page too.
     expect(fireEvent.keyDown(document.body, { key: 'ArrowLeft' })).toBe(false);
     expect(heard).toEqual(['keydown g', 'keyup g', 'keydown 7', 'keydown ArrowLeft']);
+  });
+
+  it('lets go once of an on-screen Space that the space bar presses', () => {
+    const { heard } = show(film('keyPress'));
+    const [picture, pause] = [screen.getByLabelText('picture'), screen.getByText('Pause')];
+    fireEvent.keyDown(pause, { key: ' ' });
+    sendFromButton(picture, 'keydown', ' ');
+    // The button hears the bar let go after the window does, and says so itself.
+    fireEvent.keyUp(pause, { key: ' ' });
+    sendFromButton(picture, 'keyup', ' ');
+    expect(heard).toEqual(['keydown  ', 'keyup  ']);
   });
 
   it('passes them from the button that leaves a player filling the window', () => {

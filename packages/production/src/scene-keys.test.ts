@@ -7,6 +7,7 @@ import {
   filmHasKeys,
   hasControls,
   MOST_KEY_BUTTONS,
+  needsKeyboard,
   sceneControls,
   sceneKeys,
 } from './scene-keys.ts';
@@ -130,6 +131,15 @@ describe('the keys a scene uses (spec 22, 5.1)', () => {
     expect(found.others).toEqual(twelve.slice(0, MOST_KEY_BUTTONS));
     expect(found.arrows).toHaveLength(4);
     expect(found.named).toBe(16);
+  });
+
+  it('needs a keyboard only for a key that no button presses', () => {
+    const needs = (...l: ListenerDecl[]) => needsKeyboard(film(l), scene);
+    const twelve = on('keyPress', { keys: list(...'abcdefghijkl') });
+    const e = on('keyPress', { keys: list('e') });
+    expect([needs(), needs(e), needs(twelve)]).toEqual([false, false, true]);
+    // An event for any key hears the button for E too.
+    expect([needs(on('keyPress')), needs(on('keyPress'), e)]).toEqual([true, false]);
   });
 
   it('has the numbers from 1 where there isn’t room for all ten', () => {

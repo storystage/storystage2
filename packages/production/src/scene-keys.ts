@@ -172,6 +172,13 @@ export interface ControlButton {
   readonly repeats: boolean;
 }
 
+/** Whether `scene` has a key that only a keyboard can press, as none of its buttons does. */
+export function needsKeyboard(p: Production, scene: SceneId): boolean {
+  const { arrows, others, named, anyKey } = sceneKeys(p, scene);
+  const shown = arrows.length + others.length;
+  return named > shown || (anyKey && shown === 0);
+}
+
 /** The joystick and buttons a scene has, because an event in it uses them (spec 22, 5.2). */
 export interface SceneControls {
   readonly joystick: boolean;

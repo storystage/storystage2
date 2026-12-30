@@ -32,6 +32,8 @@
   "roughCut.waiting.movesBothClickFirst": "This scene is waiting for the viewer. Click, tap or drag something in the picture, or use Move things. To use a key, click the picture first.",
   "roughCut.waiting.movesControls": "This scene is waiting for the viewer. Drag something in the picture, or use the controls under it.",
   "roughCut.waiting.movesControlsClicks": "This scene is waiting for the viewer. Click, tap or drag something in the picture, or use the controls under it.",
+  "roughCut.waiting.movesControlsAndKeys": "This scene is waiting for the viewer. Drag something in the picture, use the controls under it, or press a key.",
+  "roughCut.waiting.movesEverything": "This scene is waiting for the viewer. Click, tap or drag something in the picture, use the controls under it, or press a key.",
   "roughCut.order": "Running order",
   "roughCut.card.move": "Move scene {n}",
   "roughCut.card.length": "{time}",

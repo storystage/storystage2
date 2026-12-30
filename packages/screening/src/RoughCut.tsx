@@ -3,6 +3,7 @@ import type { CaptionText } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import {
   moveScene,
+  needsKeyboard,
   viewerActs,
   type FrameId,
   type Production,
@@ -366,11 +367,17 @@ function MakingVoices({ left }: { readonly left: number }) {
 function waitingFor(p: Production, scene: SceneId): string {
   const { clicks, keys, moves, joystick, clickFirst } = viewerActs(p.program, p, scene);
   const first = keys && clickFirst;
-  // Move things and the buttons for keys are among the controls under the picture.
-  if (moves && joystick)
+  // Move things and the buttons for keys are among the controls under the picture, so a key is
+  // named only where it has no button.
+  if (moves && joystick) {
+    if (needsKeyboard(p, scene))
+      return words.t(
+        clicks ? 'roughCut.waiting.movesEverything' : 'roughCut.waiting.movesControlsAndKeys',
+      );
     return words.t(
       clicks ? 'roughCut.waiting.movesControlsClicks' : 'roughCut.waiting.movesControls',
     );
+  }
   if (joystick && clicks)
     return words.t(keys ? 'roughCut.waiting.everything' : 'roughCut.waiting.controlsAndClicks');
   if (joystick)

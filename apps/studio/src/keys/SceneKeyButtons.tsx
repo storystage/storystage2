@@ -11,6 +11,7 @@ import { browserKey, keyName } from '@storystage/stage';
 import { STORY_WORDS } from '@storystage/story-api';
 import { KeyButtons, STEER_KEYS, type KeyButton, type KeyButtonsChoice } from '@storystage/ui';
 import { words } from '../strings.ts';
+import { sendFromButton } from '../viewerKeys.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { watchPads } from './gamepad.ts';
 import { pressing } from './pressing.ts';
@@ -166,7 +167,7 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
     const key = browserKey(name);
     if (!canvas || key === null) return;
     sending.current = true;
-    canvas.dispatchEvent(new KeyboardEvent(type, { key }));
+    sendFromButton(canvas, type, key);
     sending.current = false;
   };
   const pressed = (key: string, down: boolean) => {
