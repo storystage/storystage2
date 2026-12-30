@@ -923,7 +923,7 @@ export class TileEditor implements CodeEditor {
     this.menu = {
       kind: 'value',
       place: pill.place,
-      label: pill.label,
+      label: pill.asks ?? pill.label,
       anchor,
       ...(detail ? { detail } : {}),
       ...(item ? { item: true as const } : {}),

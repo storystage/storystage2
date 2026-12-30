@@ -32,6 +32,8 @@ export type Part =
       readonly arrow: string | null;
       /** The parameter or detail, in words, for screen readers ("amount"). */
       readonly label: string;
+      /** What its menu is called, when that isn't its label: "item 2", for the one being added. */
+      readonly asks?: string;
       readonly node: NodeId;
       /** What finds it on the page, when `node` is another pill's: a list's "add ▾". */
       readonly key?: string;
@@ -163,6 +165,7 @@ function innerOf(e: Expression, describe: Describer, self: TypeRef): Part[] | nu
         text: t('addToList'),
         arrow: '▾',
         label: t('addItem', { detail: t('slot.items') }),
+        asks: t('slot.itemAt', { n: String(e.items.length) }),
         node: e.id,
         key: addKey(e.id),
         place: placeIn(e.id, 'items', String(e.items.length)),
