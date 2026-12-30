@@ -1,12 +1,13 @@
 # Story starters
 
-The seven story starters (workplan 16.10 and 16.12, decisions 0080, 0081 and 0103), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
+The nine story starters (workplan 16.10, 16.12 and 16.14, decisions 0080, 0081, 0103 and 0108), built from Backstage with the production's own steps and the Story API's real blocks. New film offers them, bundled with the app (S5, WP16e). storystage.org's Resources page describes them, but doesn't offer the files (0081, changed 23 Dec 2026).
 
 | Starter | Who builds it |
 |---|---|
 | The Owl and the Key, Granny's Visitor, The Longship Comes Home | S1 (WP16d) |
 | Who Took the Apple?, Splashdown, Under the Waves | S3 (WP16f) |
 | The Balloon or the Boat? | S4, to D's plan (WP16h) |
+| The Missing Observatory Lens, Spaceship: The Three Trials | S4, from the owner's review chat (WP16n) |
 
 The same builder makes the teacher pack's **class films** (16.9, decision 0077; S4 builds them, D specifies and checks them in `docs/curriculum/teacher-pack/class-films.md`). A teacher opens one with Open a film… and shares it with the class; New film doesn't offer them. They are in `src/class-films.ts`, with the films in `src/class-films/`. `src/lists.ts` pairs each list with its folder, and says whether New film offers it.
 
@@ -47,13 +48,15 @@ A starter is a `StarterSpec` in `src/starters/<id>.ts`, added to `STARTERS` in `
   - `speak(object, n, frame)` is "speak line" for line `n` (from 1) of the scene's script. The line must be the object's character's. It carries the line's id, as the palette's "from the script" group does, so the check can match it to the script. It lasts as long as its voice, so it gets no reading time.
   - `play(object, soundId, frame)` plays a sound from the shelf, by its Backstage id. A shelf sound plays whole, so pick a short one for a block inside a loop.
   - `own(object, procedure, frame)` calls a procedure of the object's own class (below).
+  - `run(procedure, frame)` calls one of the scene's own procedures (`SceneSpec.procedures`), which take no values here. A procedure can call only those listed before it. A click and a key that do the same thing run the same one.
   - `local(name, type, value)` declares a local variable, and `setLocal` and `localVar` set and read it. It lasts until the end of the block it's declared in, and the builder refuses it anywhere else.
-  - The values are `minus`, `plus`, `plusWhole` (for a count that stays a whole number), `greater`, `less`, `equal` and `join`. `random(a, b)` is "random whole number from a to b", made as the palette makes it. `given(name)` is a value the listener gives, such as the number key's `number`.
+  - The values are `minus`, `plus`, `plusWhole` (for a count that stays a whole number), `greater`, `less`, `equal`, `both` ("both … and …") and `join`. `random(a, b)` is "random whole number from a to b", made as the palette makes it. `given(name)` is a value the listener gives, such as the number key's `number`.
 - **Characters' own classes:** a film's `classes` makes each one as the studio does when a learner adds a procedure to a character (decision 0074, `classFor`). Each is named after the model and extends its Story API class, and every object of the model in every scene is of it. Its `procedures` are built from `this`'s blocks: the rabbit's `hop`.
 - **Films with no code:** `code: 'none'`, made by `toCode(spec, id, unstaged)`. It keeps the storyboard, script, stage and classes, and has no scene code, variables or music, so its frames link to no block. The objects that `unstaged` names, for a scene, stay off its stage, so the studio offers "Set up this scene from your storyboard?" when it opens. A film is finished otherwise, and every frame of a finished film links to a block.
 - **Music:** a scene's `music` is the cues on its Sound view timeline, written with `withSceneMusic` as the Sound view writes them.
 - **New film's picture:** `pictureAt` is needed only for a list New film offers.
 - **Events:** a scene's `listeners`, such as `{ event: 'clickOnObject', details: { setOfVisuals: 'cat' }, body: [...] }`. An exported film can't click, so a film's story runs from "When the scene starts". Listeners are extras a learner tries in the file.
+- **Films to play:** `played.test.ts` plays the scenes that wait for a viewer, with clicks and keys at set times: the right ways, the wrong ones, and quick taps. A listener ignores a new tap while its last one's blocks still run, but two listeners run side by side. So a tap that changes a variable another tap tests should change it before anything that takes time, or hold a "ready" variable while it runs.
 - **Refused blocks:** a block that isn't in the Story API for that object's class is refused. So would one the stage can't play yet (`NOT_ON_STAGE` in `build.ts`), which would stop the film and the automatic check with it; there are none now.
 - **Backdrops:** the starter's `backdrop` is every scene's, unless a scene has its own. A backdrop with no `ground` is space: the template's sky and light with nothing underfoot (Splashdown's middle scene).
 - **Words on screen:** a say or think of written words lasts its `readingTime`, 2 s and half a second for each word over four, unless its details give a `duration` (D, 4 Dec). An exported film shows a say as a caption, and a think as a thought, "OWL (thinks): …" with its words in italics (S2, #1018).
