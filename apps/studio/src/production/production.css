@@ -807,7 +807,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 12px;
+}
+/* Narrower at the sides, so they all fit on one line on a small laptop. */
+.pr-scene-tools .ss-button {
+  padding: 0 12px;
 }
 .pr-in-shot {
   /* A line of its own, kept while it's empty, so nothing below moves when it's filled. */
@@ -1313,6 +1317,36 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
+}
+/* A track (spec 24): what it's like, then all of it or one of its points. */
+.pr-track {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pr-track > .pr-object-fields,
+.pr-track > .pr-picker {
+  align-self: stretch;
+}
+.pr-track-direction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.pr-track-moves,
+.pr-track-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.pr-track-shape {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 /* Its words need the panel's whole width. */
 .pr-object-another {

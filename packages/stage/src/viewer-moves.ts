@@ -62,6 +62,7 @@ interface Reference {
 interface Press {
   readonly id: number;
   readonly object: ObjectId;
+  readonly finger: boolean;
   readonly slop: number;
   x: number;
   y: number;
@@ -215,7 +216,7 @@ export class ViewerMover implements ViewerMoves {
     if (object === null) return false;
     const slop = finger ? FINGER_SLOP : DRAG_SLOP;
     const way = wayOf(keys);
-    this.press = { id, object, slop, x, y, way, from: null, last: null, over: false };
+    this.press = { id, object, finger, slop, x, y, way, from: null, last: null, over: false };
     this.origin = { x, y };
     this.options.pointed?.();
     return true;
@@ -491,7 +492,8 @@ export class ViewerMover implements ViewerMoves {
   /** What the mouse is over: worked out once a frame, however often the mouse moved. */
   private lookUnder(): void {
     const { press, mouse } = this;
-    if (press && !press.over) this.setOver(press.object);
+    // A finger is over nothing until it drags: a frame can come in the middle of a tap.
+    if (press && !press.over && (press.from || !press.finger)) this.setOver(press.object);
     else this.setOver(mouse && this.on ? this.under(mouse.x, mouse.y, false) : null);
   }
 

@@ -5,6 +5,7 @@
 import {
   indexProgram,
   isFilmValue,
+  isNewerProgram,
   validateProgram,
   type NodeId,
   type TypeDecl,
@@ -182,7 +183,9 @@ export function serve(
   };
 
   const load = (message: ToRuntime & { type: 'load' }) => {
-    const problems = validateProgram(message.program);
+    // A newer film opens to watch, checked as `openProgram` checks it: what this build doesn't know
+    // is skipped here, and a block it can't play stops the film there (`not_built`).
+    const problems = validateProgram(message.program, { lenient: isNewerProgram(message.program) });
     const owner = indexProgram(message.program).get(message.entry);
     if (problems.length > 0 || owner?.node.kind !== 'method' || owner.parent === null) {
       post({ type: 'error', error: fault('protocol', problems[0]?.message ?? 'No such method.') });

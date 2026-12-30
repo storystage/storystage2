@@ -8,6 +8,7 @@
 
 mod computer;
 mod copies;
+mod kept;
 
 use std::error::Error;
 use std::ffi::OsString;
@@ -27,6 +28,7 @@ use tokio::time::timeout;
 
 pub use computer::{clear_installer_copies, free_space, installer_is_running, metered};
 pub use copies::{Alone, Copies};
+pub use kept::KeptFiles;
 
 pub type Failure = Box<dyn Error + Send + Sync>;
 

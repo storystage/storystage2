@@ -13,6 +13,7 @@ import {
   type Renderer,
   type RendererChoice,
 } from './quality.ts';
+import { COMES_BACK_WITHIN, whenLost } from './lost.ts';
 import { BabylonStage, SUPERSAMPLE } from './stage.ts';
 
 export { BabylonStage };
@@ -151,7 +152,12 @@ async function webgpuEngine(
   // Loaded only when it's tried, so a WebGL2 device never downloads it.
   const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine.js');
   if (!(await WebGPUEngine.IsSupportedAsync)) return null;
-  const engine = new WebGPUEngine(canvas, { antialias, stencil: false });
+  // A lost device isn't brought back here: a new stage is made (`whenLost`).
+  const engine = new WebGPUEngine(canvas, {
+    antialias,
+    stencil: false,
+    doNotHandleContextLost: true,
+  });
   try {
     await engine.initAsync();
     return engine;
@@ -191,6 +197,7 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
   });
   engine.setHardwareScalingLevel(offscreen ? 1 / SUPERSAMPLE : settings.scale);
   const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen, roofs });
+  whenLost(engine, () => stage.graphicsGone(), offscreen ? 0 : COMES_BACK_WITHIN);
   if (!offscreen && 'addEventListener' in canvas && 'clientWidth' in canvas)
     listenTo(canvas, stage, engine);
   return stage;

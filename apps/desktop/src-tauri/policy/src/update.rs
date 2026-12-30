@@ -5,6 +5,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use serde::Deserialize;
+use serde_json::{json, Value};
 
 use crate::{is_version, UpdateChannel, UpdatePolicy};
 
@@ -152,6 +153,39 @@ pub fn should_move(
     }
 }
 
+/// The manifest's entry for the setup .exe on Windows.
+const SETUP: &str = "windows-x86_64-nsis";
+
+/// The small installer in that entry (4.10). Tauri's updater ignores it.
+#[derive(Deserialize)]
+struct Small {
+    url: String,
+    signature: String,
+    bytes: u64,
+    /// The kept number it was built for.
+    kept: String,
+}
+
+/// The manifest with the build's small installer in the full one's place, if it has one for the
+/// kept files this app has.
+pub fn with_small(manifest: &Value, kept: &str) -> Option<Value> {
+    let small = manifest.get("platforms")?.get(SETUP)?.get("small")?;
+    let small: Small = serde_json::from_value(small.clone()).ok()?;
+    if small.kept != kept {
+        return None;
+    }
+    let mut manifest = manifest.clone();
+    manifest["platforms"][SETUP] =
+        json!({ "url": small.url, "signature": small.signature, "bytes": small.bytes });
+    Some(manifest)
+}
+
+/// Whether `offered` is a newer version than `installed`. Going back always takes the full
+/// installer (4.10).
+pub fn is_newer(installed: &str, offered: &str) -> bool {
+    matches!((parts(installed), parts(offered)), (Some(from), Some(to)) if to > from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,6 +200,37 @@ mod tests {
     }
 
     const STABLE: UpdateChannel = UpdateChannel::Stable;
+
+    #[test]
+    fn a_small_installer_takes_the_full_ones_place_only_for_the_same_kept_files() {
+        let full = json!({ "url": "https://a/full.exe", "signature": "F", "bytes": 600 });
+        let mut entry = full.clone();
+        entry["small"] =
+            json!({ "url": "https://a/small.exe", "signature": "S", "bytes": 16, "kept": "ab" });
+        let manifest = json!({
+            "version": "1.0.1",
+            "rollout": 10,
+            "platforms": { "windows-x86_64": full, SETUP: entry },
+        });
+        let small = with_small(&manifest, "ab").unwrap();
+        let mut expected = manifest.clone();
+        expected["platforms"][SETUP] =
+            json!({ "url": "https://a/small.exe", "signature": "S", "bytes": 16 });
+        assert_eq!(small, expected, "nothing else changes");
+        assert_eq!(with_small(&manifest, "cd"), None);
+        assert_eq!(with_small(&small, "ab"), None, "a build with no small one");
+        let mut broken = manifest;
+        broken["platforms"][SETUP]["small"]["bytes"] = json!("16");
+        assert_eq!(with_small(&broken, "ab"), None);
+        assert_eq!(with_small(&json!([]), "ab"), None);
+    }
+
+    #[test]
+    fn a_newer_version_is_known_by_its_numbers() {
+        assert!(is_newer("1.0.9", "1.0.10"));
+        assert!(!is_newer("1.0.1", "1.0.1") && !is_newer("1.0.10", "1.0.9"));
+        assert!(!is_newer("1.0.0", "1.0") && !is_newer("", "1.0.0"));
+    }
 
     #[test]
     fn each_channel_has_its_own_file() {
