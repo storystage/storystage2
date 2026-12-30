@@ -1621,6 +1621,20 @@ describe('ScreeningTab', () => {
       expect(button()!.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('is closed again by Start again, which plays the film anew without Play (27.2)', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Start again' }));
+      const question = await screen.findByRole('group', {
+        name: /^Start again from the beginning/,
+      });
+      await user.click(within(question).getByRole('button', { name: 'Start again' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('isn’t there, nor its space, in a film with nothing to move', async () => {
       harness();
       await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
