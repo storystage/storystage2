@@ -70,6 +70,7 @@ import {
   dragKind,
   asNewLight,
   facingCamera,
+  freeInFront,
   inFrontOfCamera,
   inTheView,
   withCamera,
@@ -727,7 +728,10 @@ export function ProductionStage({
     if (!setup || !shape) return;
     const camera = setup.camera.transform;
     const cls = classOfShape(shape);
-    const at = inFrontOfCamera(camera, setup.objects.length);
+    const at = freeInFront(
+      camera,
+      setup.objects.map((o) => o.transform),
+    );
     put(
       {
         model,

@@ -1558,6 +1558,9 @@
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
+  /* Room for the words box's focus ring, which scrolling would cut off. */
+  margin: -4px;
+  padding: 4px;
 }
 
 /*
