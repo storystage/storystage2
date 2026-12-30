@@ -18,14 +18,24 @@ function startWorker() {
   return { port: main, terminate: () => undefined };
 }
 
-/** What a viewer does: an object to click (`owl`), a key (`key:digit1`) or a place (`at:0.2`). */
+/**
+ * What a viewer does: an object to click (`owl`), a key pressed and let go (`key:digit1`), a key
+ * down, which comes again while it's held (`down:digit1`), or a place (`at:0.2`).
+ */
 async function playScene(spec: StarterSpec, name: string, acts: readonly [number, string][]) {
   const production = buildStarter(spec);
   const index = spec.scenes.findIndex((s) => s.name === name);
   const scene = production.scenes[index]!;
-  const events = acts.map(([seconds, act]): StageEvent => {
+  const events = acts.flatMap(([seconds, act]): StageEvent | StageEvent[] => {
     const at = micros(seconds);
-    if (act.startsWith('key:')) return { kind: 'key', key: act.slice(4), at };
+    if (act.startsWith('key:')) {
+      const key = act.slice(4);
+      return [
+        { kind: 'key', key, at },
+        { kind: 'keyRelease', key, at: micros(seconds + 0.1) },
+      ];
+    }
+    if (act.startsWith('down:')) return { kind: 'key', key: act.slice(5), at };
     if (act.startsWith('at:'))
       return { kind: 'click', object: null, x: Number(act.slice(3)), y: 0.5, at };
     const place = spec.scenes[index]!.objects.findIndex((o) => o.name === act);
@@ -180,6 +190,17 @@ describe('Spaceship: The Three Trials, played', () => {
       [9.4, 'gold'],
       // Once it's copied, one more tap can't start the signal again.
       [9.6, 'blue'],
+    ]);
+    expect(run.said).not.toContain('Not that one. Watch again!');
+    expect(run.went).toEqual(['rocks']);
+  });
+
+  it('trial 1: a key held too long answers once', async () => {
+    const run = await playScene(spaceshipTrials, 'signal', [
+      ...[9, 9.5, 9.7, 9.9].map((at): [number, string] => [at, 'down:digit2']),
+      [10.1, 'key:digit2'],
+      [11, 'key:digit3'],
+      [13, 'key:digit1'],
     ]);
     expect(run.said).not.toContain('Not that one. Watch again!');
     expect(run.went).toEqual(['rocks']);

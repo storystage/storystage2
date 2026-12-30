@@ -97,11 +97,15 @@ const CHOICES = [
   ['bell', 'digit6', 'ringBell'],
 ] as const;
 
-/** Each choice by click or tap, and the same procedure by its number key. */
+/** Each choice by click or tap, and the same procedure by its number key, once a press. */
 const choices: readonly ListenerSpec[] = CHOICES.flatMap(
   ([object, key, procedure]): readonly ListenerSpec[] => [
     { event: 'clickOnObject', details: { setOfVisuals: object }, body: [run(procedure)] },
-    { event: 'numberKeyPress', details: { keys: key }, body: [run(procedure)] },
+    {
+      event: 'numberKeyPress',
+      details: { keys: key, heldKeyPolicy: 'fireOnceOnPress' },
+      body: [run(procedure)],
+    },
   ],
 );
 

@@ -76,9 +76,10 @@ const clicked = (object: string, procedure: string): ListenerSpec => ({
   details: { setOfVisuals: object },
   body: [run(procedure)],
 });
-const pressed = (key: string, procedure: string): ListenerSpec => ({
-  event: 'numberKeyPress',
-  details: { keys: key },
+/** Once a press: a key held a moment too long would be a second answer, and a wrong one. */
+const pressed = (key: string, procedure: string, event = 'numberKeyPress'): ListenerSpec => ({
+  event,
+  details: { keys: key, heldKeyPolicy: 'fireOnceOnPress' },
   body: [run(procedure)],
 });
 
@@ -365,8 +366,8 @@ export const spaceshipTrials: StarterSpec = {
         call('this', 'goToScene', ['fuel'], {}, 'f3-2'),
       ],
       listeners: [
-        { event: 'arrowKeyPress', details: { keys: 'left' }, body: [run('goLeft')] },
-        { event: 'arrowKeyPress', details: { keys: 'right' }, body: [run('goRight')] },
+        pressed('left', 'goLeft', 'arrowKeyPress'),
+        pressed('right', 'goRight', 'arrowKeyPress'),
         {
           event: 'clickOnScreen',
           body: [when(less(given('x'), 0.5), [run('goLeft')], [run('goRight')])],
