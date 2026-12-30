@@ -16,6 +16,7 @@ import {
   type Production,
 } from '@storystage/production';
 import {
+  RUNTIME_ERROR_CODES,
   inMemoryPorts,
   serve,
   type FromRuntime,
@@ -42,7 +43,7 @@ import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
 import { Playback, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
-import { errorWords, noItemWords } from './words.ts';
+import { ERROR_WORDS, NEWER_WORDS, errorWords, noItemWords } from './words.ts';
 
 // ---- A production to play --------------------------------------------------------------------
 
@@ -936,15 +937,20 @@ describe('the runtime’s messages', () => {
   it('stopped by a list with nothing to give, says why in the error', async () => {
     const squares = squaresOf(0);
     const read = item(squares, 9);
-    const { events } = await play(
-      withSceneOne([squares, say({ id: id(), kind: 'join', left: text('>'), right: read })]),
-      { mode: 'rehearse' },
-    );
+    const film = withSceneOne([
+      squares,
+      say({ id: id(), kind: 'join', left: text('>'), right: read }),
+    ]);
+    const { events } = await play(film, { mode: 'rehearse' });
     expect(events.filter((e) => e.kind === 'noItem')).toEqual([]);
     expect(events.find((e) => e.kind === 'error')).toMatchObject({
       error: { code: 'bad_value', node: read.id },
       words: 'squares is empty, so it has no item 9. The film stopped.',
     });
+    // Nobody can fill the list in a film from a newer StoryStage, which is only to watch.
+    const newer = { ...film, program: { ...film.program, schemaVersion: '99.0.0' } };
+    const { events: watched } = await play(newer, { mode: 'rehearse' });
+    expect(watched.find((e) => e.kind === 'error')).toMatchObject({ words: NEWER_WORDS });
   });
 
   it("reports a scene the stage can't load as an error in plain words, and ends", async () => {
@@ -1397,6 +1403,58 @@ describe('dispose', () => {
   });
 });
 
+describe('a film from a newer StoryStage', () => {
+  const later = (p: Production, what: 'format' | 'program'): Production =>
+    what === 'format'
+      ? { ...p, manifest: { ...p.manifest, formatVersion: '99.0.0' } }
+      : { ...p, program: { ...p.program, schemaVersion: '99.0.0' } };
+  const juggle = (): Statement => ({
+    id: id(),
+    kind: 'call',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'juggle' },
+    args: {},
+    details: {},
+  });
+  const words = (events: readonly PlaybackEvent[]) =>
+    events.flatMap((e) => (e.kind === 'error' ? [e.words] : []));
+
+  it('plays to its end with a field this version does not know', async () => {
+    const p = later(exampleProduction(), 'program');
+    const types = p.program.types.map((t) => ({ ...t, fromLater: true }));
+    const { events } = await play({ ...p, program: { ...p.program, types } });
+    expect(words(events)).toEqual([]);
+    expect(scenes(events)).toHaveLength(3);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it.each(['format', 'program'] as const)(
+    'says to update StoryStage at a block it can’t play, as nobody can take it out: a newer %s',
+    async (what) => {
+      const { events, stage } = await play(later(withSceneOne([say('One'), juggle()]), what));
+      expect(said(stage)).toEqual(['One']);
+      expect(words(events)).toEqual([NEWER_WORDS]);
+    },
+  );
+
+  it.each(RUNTIME_ERROR_CODES)('gives nobody a change to make in a film to watch: %s', (code) => {
+    const error = {
+      code,
+      node: null,
+      at: 0,
+      ...(code === 'stage' ? { stageCode: 'unknown_model' as const } : {}),
+    };
+    // These two are StoryStage's own, and Play may put them right.
+    const own = code === 'protocol' || code === 'internal';
+    expect(errorWords(error, true)).toBe(own ? errorWords(error) : NEWER_WORDS);
+  });
+
+  it('says to take it out in a film of this version', async () => {
+    const { events } = await play(withSceneOne([juggle()]));
+    expect(words(events)).toEqual([ERROR_WORDS.not_built]);
+  });
+});
+
 describe('noItemWords', () => {
   const words = (did: NoItem['did'], length: number, name: string | null = 'squares') =>
     noItemWords({ node: nodeId('n00000'), place: 9, length, did, at: 0 }, name);
@@ -1450,6 +1508,7 @@ describe('errorWords', () => {
       ...codes.map((code) => errorWords({ code, node: null, at: 0 })),
       ...stageCodes.map((stageCode) => errorWords({ code: 'stage', node: null, at: 0, stageCode })),
       errorWords({ code: 'stage', node: null, at: 0 }),
+      NEWER_WORDS,
     ];
     for (const words of all) {
       expect(words).toMatch(/\.$/);

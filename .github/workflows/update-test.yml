@@ -59,6 +59,8 @@ jobs:
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
 
+      - name: List the files a small update leaves alone (spec 05, 4.10)
+        run: node apps/desktop/scripts/kept-files.mjs
       - name: Make two update keys, to be thrown away
         run: |
           mkdir -p "$STORYSTAGE_UPDATE_TEST"
@@ -73,6 +75,7 @@ jobs:
           build() { # the version, and its kinds of installer
             pnpm --filter @storystage/desktop tauri build --bundles "$2" \
               --config ../studio/e2e/desktop/tauri.conf.json \
+              --config src-tauri/resources/kept/tauri.json \
               --config '{"version":"'"$1"'"}' \
               --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}' \
               -- --locked
@@ -113,6 +116,10 @@ jobs:
               "releases/v$version" "$version.json"
             mv "$version.json" "releases/v$version/latest.json"
           done
+          # In a small installer's place (spec 05, 4.10): it's downloaded and checked, and never run.
+          small=releases/v0.0.2/small-stand-in.exe
+          { printf MZ; head -c 3000000 /dev/urandom; } > "$small"
+          sign ours 0.0.2 "$small"
           ls -l . releases/*
 
       # From here until the hosts file goes back, this computer can't reach GitHub.

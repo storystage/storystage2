@@ -179,8 +179,8 @@ export interface Copy {
   pid: number;
 }
 
-export const launch = (program = installed()!.program) =>
-  spawn(program, [], { stdio: 'ignore', detached: true });
+export const launch = (program = installed()!.program, words: string[] = []) =>
+  spawn(program, words, { stdio: 'ignore', detached: true });
 
 export async function start(program?: string, others: Copy[] = []): Promise<Copy> {
   const pid = launch(program).pid!;

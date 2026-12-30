@@ -479,9 +479,76 @@ The Windows setup .exe writes over the files of the version before. It never rem
 **No public version has dropped one:** 0.1.1, 0.1.2 and 0.1.4 only added files (30 Dec 2026). **So for now there's only a check** (`scripts/dropped-files.mjs`; S1, 30 Dec). It compares the Backstage with that of every public version, which are the repository's `v…` tags, and the speech files with the list in `apps/desktop/public-files.json`.
 
 - **A file is missing:** CI and the release stop, and say what to do. Put it back, or add its name to `dropped` in that list.
-- **A name is on `dropped`:** the release stops, until the installer can delete it.
+- **A name is on `dropped`:** the release stops, until the installer can delete it. Once it can, the names stay on the list for good, as somebody may update straight from 0.1.1 years later.
 
 **The deleting comes soon after the bigger release,** and before anything is dropped, so that nobody has to write it on the day a model must go. The full installer, and the remover, delete exactly the files on `dropped`, all under `backstage\` and `speech\`, and then the folders that are left empty. Never a whole folder, a name with `..` or a full path, or anything through a link out of the install folder. A person's own file put there stays.
+
+### 4.10 Small updates
+
+For the setup .exe on Windows (15.11; S1 agreed the design, 30 Dec 2026). Nearly all of its 616 MB installer is the Backstage and the speech files, the **kept files**, which most updates don't change. A small update leaves them out, and is about 17 MB. The .msi and the Mac always get the full one.
+
+**The kept files** are everything under `backstage\` and `speech\` in the install folder. Each build has a list of them, with each one's size, and the **kept number**: one SHA-256 over every path, size and SHA-256, in order of path. `scripts/kept-files.mjs` writes both just before the build. The list and the number are built into the app; a build made without them takes full updates only. The full installer also leaves the number in `kept-files.txt`, beside the app. The small one only reads it, so it always tells what the last full one left.
+
+**In the manifest,** a build that has a small installer says so inside its `windows-x86_64-nsis` entry. Tauri's updater, and versions before this one, ignore it:
+
+| Field of `small` | What it is |
+|---|---|
+| `url`, `signature`, `bytes` | As for the full one. The signature carries the version too (4.5) |
+| `kept` | The kept number it needs |
+
+**What decides whether to update doesn't change** (4.3): `rollout`, `withdrawn`, a held version and the buttons are about the build, whichever installer brings it. Only then does the app choose. It takes the small one if all of these are true, and otherwise the full one:
+
+1. The build is newer than the installed one. Going back always takes the full one.
+2. `kept` is the app's own kept number. So it doesn't matter how many versions were skipped.
+3. Every kept file is there, at its right size. This reads sizes only. A damaged file of the right size is no worse than before the update.
+4. No small update to that version has failed here: the installer didn't finish, or the download failed its signature check. This is kept in `updates.json`, with the version. A full update to that version, once installed, clears it, and so does any other version.
+
+The size people see is the one they will download, so it differs between computers.
+
+**The small installer** is made from the same program as the full one, in the same release job, by running Tauri's bundler again with our copy of its template (`windows/small.nsi`). It lists every kept file for the remover, but doesn't hold them. It has three checks of its own, which its signature covers, while the manifest isn't signed. It goes on only if all three are true, and otherwise stops with nothing changed:
+
+- it was started as an update. Somebody who runs it by hand would get StoryStage without its Backstage, so a box tells them, in D's words below;
+- `kept-files.txt` in the install folder holds the number it was built for;
+- the installed version is not newer than its own. The full installer does allow that, because a rollback needs it (4.3), so a changed manifest can still offer an older full build, as 4.5 says.
+
+**Its box,** titled "StoryStage update", for somebody who runs it by hand:
+
+> This file only updates a StoryStage that’s already installed, and it can’t be used by itself. Nothing on this computer has changed.
+>
+> To install StoryStage, go to storystage.org/download
+>
+> If you already have StoryStage, open it, go to Settings and choose Check for updates. In newer versions, it’s under Checks & updates.
+
+**If the small installer stops, or doesn't finish,** the app has already closed itself. So that StoryStage doesn't vanish in the middle of a lesson:
+
+- **It opens again by itself** after Close and update now: still the old version, with the films as they were. The installer opens it, both when a check stops it and when copying a file fails. It shows no message of its own, as Tauri's template would for an older version.
+- **It tells the app that it stopped,** with `--update-stopped`. Otherwise the app would close itself again: one that starts while an installer is running stands aside for it. With that word it waits up to 10 seconds for the installer to end, and stands aside only if it's still running then. The app that opens is the old one, so the version before the first small update must have this already. `now.update.ts` tries it, with another program in the installer's place.
+- **The app says that the update didn't finish,** and offers it again on My films and in Settings. It's the full one now, with its size.
+- **Try again gives the size,** as it may be a much bigger download than the first. After a small one that failed, its signature check included, it says why: "This time StoryStage will download everything again, so it’s bigger."
+- **It downloads nothing without being asked,** unless Update automatically is on. Then it tries once more by itself, as it does today after any failed update, and that's the full download.
+- **If the installer is ended from outside,** or the computer loses power, nothing opens the app, as today with a full one. After Update when I close it stays closed too. In both, it says so when it's next opened.
+
+**On GitHub's release page** its name begins `update-only`, so that nobody takes it for the download, and the page says which file to choose. No page of ours links to it.
+
+**The release stops if** the program in the two installers differs, or in a signed build differs in anything but its code signature, which carries the time; the small one holds a kept file, or its remover's list differs from the full one's; or a file in it isn't signed (4.5).
+
+**A dropped file** (4.9) changes the kept number, so the version that drops one is always a full update.
+
+**Tried on GitHub's Windows computers** (30 Dec 2026, with throwaway builds of the real app, unsigned, before any of this was built into the app):
+
+| | Full | Small |
+|---|---|---|
+| Size | 616.8 MB | 16.5 MB |
+| Kept files inside it | 12,901 | None |
+| Time to make, on top of the build | | 21 s |
+| Time to install | 65 s | 2 s |
+
+- The program was the same in both, byte for byte. Tauri writes the kind of installer into it, and puts it back afterwards.
+- A small one over the full one left as many files as before, 12,904. A kept file changed by hand stayed as it was.
+- An older small one over a newer one stopped, with nothing changed. So did one run by hand, one with nothing installed, and one for another Backstage.
+- Removed after a small update, nothing was left but the film.
+
+**Done when** the update test (`update-test.yml`) covers a small update; a full one after it; a skipped version; a small one that stops, with the old version open again by itself, the film whole, the full one offered with its size, and nothing downloaded until it's pressed; that full one installed; a changed `kept`; and the app removed after a small update, with nothing left but the films.
 
 ## 5. Speech models
 

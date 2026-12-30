@@ -25,6 +25,7 @@ import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import { firstFrame } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
+import { soundParts, type SoundFile } from './sound-parts.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
 
 export interface ImportOptions extends WorldOptions, ReadA3pOptions {
@@ -183,7 +184,20 @@ export function importAliceWorld(bytes: Uint8Array, options: ImportOptions = {})
     return refuse('badXml');
   }
 
-  return ifWhole(importDecodedWorld(alice, options));
+  // Its own sounds, by the id the code calls each one. The page puts them in the film.
+  const files = new Map(
+    read.file.resources.flatMap((r): [string, SoundFile][] =>
+      r.bytes && r.className.endsWith('.AudioResource')
+        ? [[r.uuid, { name: r.name || 'sound', path: r.entryName }]]
+        : [],
+    ),
+  );
+  const sounds = soundParts((id) => files.get(id) ?? null);
+  const result = importDecodedWorld(alice, options, { sound: sounds.sound });
+  const bytesOf = new Map(
+    read.file.resources.flatMap((r) => (r.bytes ? [[r.entryName, r.bytes] as const] : [])),
+  );
+  return ifWhole({ ...result, sounds: sounds.all(bytesOf) });
 }
 
 /**
@@ -198,7 +212,7 @@ export const ifWhole = (result: Extract<ImportResult, { ok: true }>): ImportResu
 export function importDecodedWorld(
   alice: AliceNode,
   options: ImportOptions = {},
-  /** What an `.a3w` carries besides: its models, packed for the film, and its sounds. */
+  /** What the file carries besides: its own sounds and, in an `.a3w`, its models, packed. */
   carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
 ): Extract<ImportResult, { ok: true }> {
   const world = importSetUp(alice, {

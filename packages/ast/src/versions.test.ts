@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { EditSession } from './session.ts';
 import { sampleProgram } from './testing.ts';
 import { SCHEMA_VERSION } from './version.ts';
-import { compareVersions, MIGRATIONS, openProgram, type Migration } from './versions.ts';
+import {
+  compareVersions,
+  isNewerProgram,
+  MIGRATIONS,
+  openProgram,
+  type Migration,
+} from './versions.ts';
 
 const raw = (version = SCHEMA_VERSION) => ({ ...sampleProgram(), schemaVersion: version });
 
@@ -15,6 +21,20 @@ describe('compareVersions', () => {
     ['1.10.0', '1.9.0', 1],
   ])('%s against %s', (a, b, expected) => {
     expect(Math.sign(compareVersions(a, b))).toBe(expected);
+  });
+});
+
+describe('isNewerProgram', () => {
+  it.each([
+    [raw('99.0.0'), true],
+    [raw(), false],
+    [raw('1.0.0'), false],
+    [raw('soon'), false],
+    [{ types: [] }, false],
+    [null, false],
+    ['99.0.0', false],
+  ])('%#', (value, newer) => {
+    expect(isNewerProgram(value)).toBe(newer);
   });
 });
 

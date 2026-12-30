@@ -10,8 +10,10 @@
  */
 import {
   SETTABLE_PROPERTIES,
+  choiceArg,
   holdable,
   isDecision,
+  objectArgs,
   settingWords,
   type PlanStep,
   type StepBlock,
@@ -99,19 +101,31 @@ function shownFor(block: StepBlock | undefined, draft: PlanStep): Shown[] {
   return [...inputs, ...extra];
 }
 
+/** An event's settings that Change step shows, left out of the step when they're empty. */
+const OPTIONAL = ['buttonWords', 'speed'] as const;
+const OPTIONAL_HINTS = {
+  buttonWords: 'prompter.step.buttonHint',
+  speed: 'prompter.step.speedHint',
+} as const;
+
 /** The detail a change step's value is in: by the property's name, or as `value` (S7's check). */
 const changeDetail = (step: PlanStep) =>
   step.details.find((d) => d.name === 'value') ? 'value' : step.action;
 
-/** A when step's event: how many objects it's about, and the number it takes, if any. */
+/**
+ * A when step's event: how many objects it's about, the number it takes, if any, and what else it
+ * has the learner choose: which of the joystick's buttons, and the settings either can go without.
+ */
 function eventOf(step: PlanStep) {
   const event = findEvent(step.action);
   if (!event) return null;
-  const objects = event.args.filter((a) => a.type !== 'Number');
+  const objects = objectArgs(event);
   return {
     who: event.details.includes('setOfVisuals') || objects.length > 0,
     meets: objects.length === 2,
     number: event.args.find((a) => a.type === 'Number')?.name ?? null,
+    choice: choiceArg(event) ?? null,
+    optional: OPTIONAL.filter((name) => event.details.includes(name)),
   };
 }
 
@@ -223,7 +237,9 @@ export function StepEditor({
         ? setTypes(draft, choices)
         : (name: string) =>
             block?.inputs.find((i) => i.name === name)?.type ?? DETAILS[name]?.type ?? null;
-    const details = draft.details.map((d) => filledNumber(d, typeOf(d.name), step.details));
+    const details = draft.details
+      .filter((d) => d.value.trim() !== '' || !event?.optional.some((name) => name === d.name))
+      .map((d) => filledNumber(d, typeOf(d.name), step.details));
     const { actor, action, target } = draft;
     if (decides)
       return onSave({ actor, action, target, details, holds: inChain ? step.holds : holds });
@@ -408,6 +424,35 @@ export function StepEditor({
             onChange={(value) => set({ details: withDetail(draft.details, event.number!, value) })}
           />
         )}
+        {event?.choice && (
+          <Setting
+            shown={{
+              name: event.choice.name,
+              words: settingWords(event.choice.name),
+              type: event.choice.type,
+              objects: null,
+              choose: true,
+            }}
+            value={draft.details.find((d) => d.name === event.choice!.name)?.value ?? ''}
+            onChange={(value) =>
+              set({ details: withDetail(draft.details, event.choice!.name, value) })
+            }
+          />
+        )}
+        {event?.optional.map((name) => (
+          <Setting
+            key={name}
+            shown={{
+              name,
+              words: settingWords(name),
+              type: DETAILS[name]!.type,
+              objects: null,
+              help: words.t(OPTIONAL_HINTS[name]),
+            }}
+            value={draft.details.find((d) => d.name === name)?.value ?? ''}
+            onChange={(value) => set({ details: withDetail(draft.details, name, value) })}
+          />
+        ))}
         {draft.line !== '' && world.lines.length > 0 && (
           <div className="pm-field" data-text>
             <label htmlFor={ids.line}>{words.t('prompter.step.line')}</label>

@@ -32,8 +32,21 @@ export const STAGE_WORDS: Readonly<Record<StageErrorCode, string>> = {
   bad_argument: 'The stage can’t do what this block asks. Check what you’ve put in its spaces.',
 };
 
-/** The error in plain words, for the learner. */
-export function errorWords(error: RuntimeError): string {
+/**
+ * For a film from a newer StoryStage, which is only to watch, wherever it stops (with D and S1): a
+ * block, a choice or a model this one hasn't got, or a limit that has gone up since. It can't tell
+ * those from a mistake of the film's own for certain, so the words are true of both.
+ */
+export const NEWER_WORDS =
+  'This film was made with a newer StoryStage, and this one can’t play the rest of it. Update StoryStage, or ask your teacher to.';
+
+/**
+ * The error in plain words, for the learner. `newer`: the film was made with a newer StoryStage, so
+ * nobody can change it here, and the other words say what to change. If the fault is the film's own,
+ * the newer StoryStage says so. StoryStage's own two faults keep their words.
+ */
+export function errorWords(error: RuntimeError, newer = false): string {
+  if (newer && error.code !== 'protocol' && error.code !== 'internal') return NEWER_WORDS;
   if (error.code === 'stage')
     return error.stageCode === undefined ? STAGE_WORDS.bad_argument : STAGE_WORDS[error.stageCode];
   return ERROR_WORDS[error.code];
