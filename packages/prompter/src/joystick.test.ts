@@ -166,6 +166,12 @@ describe('steering with the joystick', () => {
     expect(listen(steer({}, { actor: 'camera' }), ['camera']).event).toBe('steerWithJoystick');
   });
 
+  it('takes the plan its instructions advise for a maze, as no wall stops it', () => {
+    const touches = step({ kind: 'when', action: 'collisionStart', target: 'fox' });
+    const back = step({ action: 'moveTo', target: 'camera' }, { duration: '0' });
+    expect(says([steer(), touches, back])).toEqual([]);
+  });
+
   it('has a speed that’s a number more than 0', () => {
     for (const speed of ['fast', '0', '-2', '{score}', ''])
       expect(says([steer({ speed })])).toEqual(['The speed has to be a number more than 0.']);
