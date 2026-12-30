@@ -229,6 +229,24 @@ function paintOf(e: AliceNode | null): string | null {
   return null;
 }
 
+/** A picture, as paint. */
+const isPicture = (e: AliceNode | null): boolean => {
+  const made = e?.type === 'InstanceCreation' ? nodeProp(e, 'constructor')?.java : null;
+  return made?.kind === 'constructor' && made.declaringClass.endsWith('.ImageSource');
+};
+
+/**
+ * Alice writes where every joint is when somebody's size changes, which is nothing to report. A
+ * learner who moves joints by hand moves a few.
+ */
+const EVERY_JOINT = 10;
+
+/** The object that a part belongs to: `alice` for `this.alice.getHead()`. */
+const partOf = (part: AliceNode): string | null => {
+  const whole = nodeProp(part, 'expression');
+  return whole?.type === 'FieldAccess' ? textProp(nodeProp(whole, 'field') ?? whole, 'name') : null;
+};
+
 /** A colour as `#rrggbb`, whether Alice names it or it's mixed. */
 function hexOf(e: AliceNode | null): string | null {
   const paint = paintOf(e);
@@ -419,6 +437,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const reported = new Set<string>();
   let cameraName: string | null = null;
   let groundName: string | null = null;
+  /** Properties of the scene's that didn't come in, each reported already. */
+  const leftOut = new Set<string>();
 
   for (const f of listProp(sceneType, 'fields')) {
     const name = textProp(f, 'name') ?? '';
@@ -438,6 +458,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         where,
         why: 'StoryStage has no kind of object like it, so it was left out.',
       });
+      leftOut.add(name);
       continue;
     }
     const storyClass = apiClass as StoryClass;
@@ -510,6 +531,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     }
     return s;
   };
+  /** The joints turned and moved in Alice's scene editor, by the object that has them. */
+  const posed = new Map<string, { turned: number; moved: number }>();
   const asCode: AliceNode[] = [];
   const asCodeGaps = new Map<AliceNode, ImportGap>();
   /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
@@ -539,6 +562,15 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const onScene = target?.type === 'ThisExpression';
     const argument = (i: number) =>
       nodeProp(listProp(call, 'requiredArguments')[i] ?? call, 'expression');
+    if (onField !== null && leftOut.has(onField)) continue;
+    const joint = /^set(Orientation|Position)RelativeToVehicle$/.exec(name)?.[1];
+    const poser = joint && target?.type === 'MethodInvocation' ? partOf(target) : null;
+    if (poser !== null) {
+      const so = posed.get(poser) ?? { turned: 0, moved: 0 };
+      so[joint === 'Orientation' ? 'turned' : 'moved']++;
+      posed.set(poser, so);
+      continue;
+    }
     const isMarker = onField !== null && markerNames.has(onField);
     const s = onField ? stateIn(isMarker ? markers : state, onField) : null;
 
@@ -642,6 +674,17 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         });
       continue;
     }
+    // No paint: it's as it was made.
+    if (s && /^set(Back)?Paint$/.test(name) && argument(0)?.type === 'NullLiteral') continue;
+    if (s && /^set(Back)?Paint$/.test(name) && isPicture(argument(0))) {
+      gap({
+        kind: 'setUp',
+        what: `the picture on ${words(onField!)}${name === 'setBackPaint' ? '’s back' : ''}`,
+        where,
+        why: 'StoryStage can’t paint something with a picture yet, so it’s plain.',
+      });
+      continue;
+    }
     if (s && name === 'setPaint') {
       const paint = paintOf(argument(0));
       if (paint) {
@@ -673,6 +716,23 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     };
     asCodeGaps.set(statement, kept);
     gap(kept);
+  }
+
+  for (const [name, { turned, moved }] of posed) {
+    if (turned > 0)
+      gap({
+        kind: 'setUp',
+        what: `${words(name)}’s pose`,
+        where,
+        why: 'Some of its joints were turned in Alice’s scene editor. StoryStage doesn’t bring that in yet, so it starts in its usual pose. You can pose it again on the Production stage.',
+      });
+    else if (moved < EVERY_JOINT)
+      gap({
+        kind: 'setUp',
+        what: `${words(name)}’s joints`,
+        where,
+        why: 'Some of them were moved in Alice’s scene editor. In StoryStage a joint turns, but it doesn’t move, so they’re in their usual places.',
+      });
   }
 
   // ---- The sky, lights and fog ----

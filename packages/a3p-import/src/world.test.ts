@@ -690,6 +690,47 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(made('STorus', ['setInnerRadius', 1], ['setOuterRadius', 3])).toEqual([6, 2, 6, 1]);
   });
 
+  it('says once that somebody’s pose, or a picture, didn’t come in, with no notes in the script', () => {
+    const part = (getter: string) =>
+      call(on(cat), 'SQuadruped', getter).props['expression'] as AliceNode;
+    const at = (getter: string, x: number) =>
+      call(part(getter), 'SJoint', 'setPositionRelativeToVehicle', make('Position', x, 0, 0));
+    const says = (...calls: AliceNode[]) => {
+      const { asCode, gaps } = importSetUp(world([cat], calls), {
+        findModel: () => backstageId('Quadruped/Cat/AbyssinianCat'),
+      });
+      expect(asCode).toEqual([]);
+      return gaps.map((g) => g.what);
+    };
+    const turned = call(
+      part('getHead'),
+      'SJoint',
+      'setOrientationRelativeToVehicle',
+      make('Orientation', 0, 0, 0, 1),
+    );
+    expect(says(turned, turned, at('getHead', 1))).toEqual(['cat’s pose']);
+    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
+    // Alice writes them all when the cat is made bigger, and nothing is lost.
+    expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);
+
+    const picture = make('ImageSource');
+    const none = n('NullLiteral');
+    expect(says(call(on(cat), 'SModel', 'setPaint', picture))).toEqual(['the picture on cat']);
+    expect(says(call(on(cat), 'SBillboard', 'setBackPaint', picture))).toEqual([
+      'the picture on cat’s back',
+    ]);
+    expect(says(call(on(cat), 'SBillboard', 'setBackPaint', none))).toEqual([]);
+  });
+
+  it('says nothing more of an object that was left out', () => {
+    const room = field('room', javaType('SRoom'), create(javaType('SRoom')));
+    const { asCode, gaps } = importSetUp(
+      world([room], [call(on(room), 'SRoom', 'setFloorPaint', constant('Color', 'RED'))]),
+    );
+    expect(asCode).toEqual([]);
+    expect(gaps.map((g) => g.what)).toEqual(['room, Alice’s SRoom']);
+  });
+
   it('gives the backdrop a sky, lighting and fog Backstage has, and keeps others as code', () => {
     const scene = (name: string, value: AliceNode) =>
       call(n('ThisExpression'), 'SScene', name, value);
