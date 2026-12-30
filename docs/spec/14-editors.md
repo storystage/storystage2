@@ -164,7 +164,7 @@ The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene th
 
 ### 2.7.1 A list that a scene remembers
 
-Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2026). The shared model is built (S6). Both editors have "set item" (S6, S5), and the studio has no way to make a list yet (S5).
+Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2026). The shared model is built (S6). Both editors have "set item" (S6, S5), and the studio makes a list (S5).
 
 1. **In the code it's a scene's field that holds a list** and has a starting value: `isSceneList`, never `isSceneVariable`, so nothing that expects one value is handed a list. `sceneListsOf` gives a scene's.
 2. **Made** by `addSceneList`, with 1 to 100 items of one of a scene variable's four kinds (`MOST_ITEMS`, `itemCountFits`, `blankItems`). `restartSceneList` changes what it starts as, how many included, in one step. `startingItems` gives those items, or `null` when they can't be changed: a list of objects, or one whose start is worked out. `renameSceneVariable` and `removeSceneVariable` take a list too.
@@ -173,6 +173,11 @@ Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2
 5. **"set item … of … to …"** is `newSetItem`, for a list from `listsToSetAt`. It asks which item, then what to. The program has no new kind of node for it: it's an `assign` to an `arrayItem`. It's a tile in Tiles' bar and a block in Blocks' palette, after "set", there only while the method can change a list. With one list it doesn't ask which; with more, it does.
 6. **A loop takes any list** while nothing inside it uses its item. `canDrop` then gives the item the list's own kind in the same step, so nobody is asked for it. Once a block inside uses the item, the menu offers only lists that fit, and a drop that would break a block is refused. A list dragged by hand into a loop in Blocks follows the same rule (`editsFor` asks `canDrop`).
 7. **Setting a whole list** offers the others of its kind, and "A new list", which starts with two items to fill. "set", in both editors, offers each list and then "an item of squares", which makes the same block as "set item" (`ChooseVariable` with `offerItems`).
+8. **The studio's window (S5, 30 Dec 2026):** New ▸ **Scene variable…** asks **One thing, or a list?** For a list it asks what each item holds, how many items there are and what each starts as.
+   - **Change single items** opens a row for each, folded at first. "Each item starts as" changes only the rows nobody has changed by hand, and a row keeps what was typed until Add. If a row is wrong, Add opens the fold and goes to the first wrong one.
+   - **Change what it starts as…** opens the same window. How many items there are can change, in one undo step. What they hold can't.
+   - **A list from an Alice world** can have more than 100 items. It can keep them or have fewer, never more. A list of objects, or one whose start is worked out, has only Rename and Remove.
+   - **Tried with 100 items** at 1024 × 700 with text at 150%, by keyboard alone: each row shows as Tab reaches it, and Add and Cancel stay in sight.
 
 ### 2.8 The film's variables, and a score the viewer sees
 
