@@ -240,6 +240,11 @@ jobs:
         run: pnpm -w run speech:fetch
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: No file that a public Windows version has is missing (spec 05, 4.9)
+        if: matrix.name == 'windows'
+        run: >-
+          node apps/desktop/scripts/dropped-files.mjs --backstage .backstage
+          --speech .speech --speech apps/desktop/src-tauri/resources/speech
       # Windows: signed with a throwaway certificate through the release's own sign command, then
       # every file is checked, so a file Tauri leaves unsigned fails here, not after the launch
       # (0085). The artifacts are signed by "StoryStage CI test", which no other machine trusts.

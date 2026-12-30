@@ -29,6 +29,7 @@ import {
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
+import { filmPlaces } from '@storystage/progress';
 import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
@@ -43,6 +44,7 @@ import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
+import { placeKeeper, type PlaceKeeper } from './useSavedPlace.ts';
 
 /** No shipped Backstage folder and no class: stand-ins only, as in a test. */
 const host: HostInterface = {
@@ -138,6 +140,7 @@ function harness(
     decodeSound?: ScreeningTabProps['decodeSound'];
     exportOptions?: ScreeningTabProps['exportOptions'];
     canMake4K?: ScreeningTabProps['canMake4K'];
+    savedPlace?: PlaceKeeper;
     /** The shipped Backstage's sound shelf. */
     shelf?: ScreeningTabProps['models']['shelf'];
     /** Whether the tab starts open; the App is there either way. */
@@ -201,6 +204,7 @@ function harness(
         {...(over.sounds ? { sounds: over.sounds } : {})}
         {...(over.soundOut ? { soundOut: over.soundOut } : {})}
         {...(over.canMake4K ? { canMake4K: over.canMake4K } : {})}
+        {...(over.savedPlace ? { savedPlace: over.savedPlace } : {})}
         {...(over.decodeSound ? { decodeSound: over.decodeSound } : {})}
         exportOptions={over.exportOptions ?? FAKE_ENCODING}
       />
@@ -1616,6 +1620,51 @@ describe('ScreeningTab', () => {
       await user.keyboard('{Home}');
       await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
       await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is closed again by Start again, which plays the film anew without Play (27.2)', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Start again' }));
+      const question = await screen.findByRole('group', {
+        name: /^Start again from the beginning/,
+      });
+      await user.click(within(question).getByRole('button', { name: 'Start again' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is closed again by Carry on, which is a new run too (27.2)', async () => {
+      const user = userEvent.setup();
+      const production = withMoving();
+      const place = (await filmPlaces(production)).place(production.scenes[0]!.id, {})!;
+      const savedPlace = placeKeeper(
+        {
+          progress: () => Promise.resolve(place),
+          saveProgress: () => Promise.resolve(true),
+          clearProgress: () => Promise.resolve(),
+        },
+        () => 'film',
+        { keptIn: 'browser', off: null, keepFilm: null },
+      );
+      const { made } = harness({ production, savedPlace });
+      await user.click(await screen.findByRole('button', { name: 'Play' }));
+      const question = await screen.findByRole('group', { name: /^Somebody has played this/ });
+      const { stage } = made.find((m) => !m.hidden)!;
+      const watch = () =>
+        act(() => {
+          stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+          stage.seek(micros(1));
+        });
+      watch();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(within(question).getByRole('button', { name: 'Carry on' }));
       await screen.findByRole('button', { name: 'Pause' });
       watch();
       expect(button()!.getAttribute('aria-expanded')).toBe('false');

@@ -348,6 +348,146 @@ describe('the automatic check (WP11 done-when)', () => {
     ]);
   });
 
+  describe("a list item that isn't there (spec 22, section 2.2)", () => {
+    const WHOLE = { kind: 'story', name: 'WholeNumber' } as const;
+    const whole = (id: string, value: number): Expression => ({
+      id: nodeId(id),
+      kind: 'wholeNumber',
+      value,
+    });
+    const squares = (length: number): Statement => ({
+      id: nodeId('listdec'),
+      kind: 'local',
+      name: 'squares',
+      type: { kind: 'array', of: WHOLE },
+      value: {
+        id: nodeId('listval'),
+        kind: 'arrayOf',
+        of: WHOLE,
+        items: Array.from({ length }, (_, i) => whole(`listit${i}`, 0)),
+      },
+    });
+    /** "set item … of squares to 1", with no time of its own. */
+    const set = (index: Expression): Statement => ({
+      id: nodeId('listset'),
+      kind: 'assign',
+      target: {
+        id: nodeId('listtgt'),
+        kind: 'arrayItem',
+        array: { id: nodeId('listref'), kind: 'variableRef', variable: nodeId('listdec') },
+        index,
+      },
+      value: whole('listone', 1),
+    });
+    const itemsFor = async (production: Production) => {
+      await settle();
+      const result = await checkFrame({
+        production,
+        stage: new FakeStage(),
+        startWorker: workers().start,
+        frame: F1,
+      });
+      return result.items.filter((i) => i.outcome === 'flag' || i.id.startsWith('noItem:'));
+    };
+    const note = {
+      id: 'noItem:listset',
+      kind: 'missing',
+      outcome: 'note',
+      words: 'There’s no item 9 in squares, so nothing changed. Its items go from 0 to 8.',
+      node: 'listset',
+    };
+
+    it('is a note at its block, even as the last thing in the scene', async () => {
+      const talk = say('Here is the key.', 6);
+      const nine = set(whole('listnin', 9));
+      expect(await itemsFor(film({ body: [squares(9), nine, talk] }))).toEqual([note]);
+      expect(await itemsFor(film({ body: [squares(9), talk, nine] }))).toEqual([note]);
+    });
+
+    it('where it stops the film, says so in the problem', async () => {
+      const read: Statement = {
+        id: nodeId('listget'),
+        kind: 'local',
+        name: 'one',
+        type: WHOLE,
+        value: {
+          id: nodeId('listrea'),
+          kind: 'arrayItem',
+          array: { id: nodeId('listref'), kind: 'variableRef', variable: nodeId('listdec') },
+          index: whole('listnin', 9),
+        },
+      };
+      const items = await itemsFor(film({ body: [squares(0), say('Here is the key.', 6), read] }));
+      expect(items).toEqual([
+        {
+          id: 'problem',
+          kind: 'problem',
+          outcome: 'flag',
+          words: 'squares is empty, so it has no item 9. The film stopped.',
+          node: 'listrea',
+        },
+      ]);
+    });
+
+    it("isn't noted where the place may come from an answer nobody could give", async () => {
+      const talk = say('Here is the key.', 6);
+      const answer: Expression = {
+        id: nodeId('listask'),
+        kind: 'functionCall',
+        target: { id: nodeId('listths'), kind: 'this' },
+        callee: { kind: 'story', name: 'getIntegerFromUser' },
+        args: { message: { id: nodeId('listmsg'), kind: 'text', value: 'Which square?' } },
+        details: {},
+      };
+      const lessOne = (left: Expression): Expression => ({
+        id: nodeId('listsub'),
+        kind: 'arithmetic',
+        op: 'subtract',
+        left,
+        right: whole('listsuo', 1),
+      });
+      const asked = film({ body: [squares(9), set(lessOne(answer)), talk] });
+      expect(await itemsFor(withFilmKind(asked, 'interactive'))).toEqual([]);
+
+      // Nor where an earlier scene may have kept that answer in one of the film's own variables.
+      const kept: Expression = { id: nodeId('listkep'), kind: 'filmRef', field: nodeId('listvar') };
+      const p = withFilmKind(film({ body: [squares(9), set(lessOne(kept)), talk] }), 'interactive');
+      const variable = {
+        id: nodeId('listvar'),
+        kind: 'field' as const,
+        name: 'square',
+        type: WHOLE,
+        initial: whole('listini', 0),
+      };
+      const withVariable = {
+        ...p,
+        program: { ...p.program, schemaVersion: '1.1.0', variables: [variable] },
+      } as Production;
+      expect(await itemsFor(withVariable)).toMatchObject([{ id: 'noItem:listset' }]);
+      const [first, second, ...rest] = withVariable.program.types;
+      const keep: Statement = {
+        id: nodeId('listkee'),
+        kind: 'assign',
+        target: { id: nodeId('listket'), kind: 'filmRef', field: nodeId('listvar') },
+        value: answer,
+      };
+      const [method, ...methods] = second!.methods;
+      const asking = {
+        ...second!,
+        methods: [{ ...method!, body: [...method!.body, keep] }, ...methods],
+      };
+      const asks = {
+        ...withVariable,
+        program: { ...withVariable.program, types: [first!, asking, ...rest] },
+      } as Production;
+      expect(await itemsFor(asks)).toEqual([]);
+      // In a linear film nobody is ever asked, so the viewers' film has that 0 too.
+      expect(await itemsFor(withFilmKind(asks, 'linear'))).toMatchObject([
+        { id: 'noItem:listset' },
+      ]);
+    });
+  });
+
   it('flags a missing character', async () => {
     expect(await flagsFor(film({ noFox: true }))).toMatchObject([
       { kind: 'onScreen', words: 'Fox isn’t on screen at the end of this frame', sketch: 'k2' },
