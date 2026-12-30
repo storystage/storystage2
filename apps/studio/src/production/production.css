@@ -795,65 +795,123 @@
   }
 }
 
-/*
- * Move the view (07-ux 7.2): four groups, each one bar of 44 px icon buttons under its word, as
- * the segmented controls are drawn, so the ten read as four controls. In a row that wraps only
- * on a narrow window. Under the view, so it never covers a handle.
- */
+/* Move the view (07-ux 7.2): over the foot of the picture, taking no room of their own. */
 .pr-view-pad {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
+  justify-content: center;
+  pointer-events: none;
 }
-.pr-view-pad-group {
+/* Gone while a run plays or the stage loads, but still here, so a hold ends as it should. */
+.pr-view-pad[data-off] {
+  visibility: hidden;
+}
+/* Out of the way while something is dragged on the picture. */
+.pr-canvas:active ~ .pr-view-pad {
+  opacity: 0.25;
+}
+/* Four quarters, 88 px across, so each arrow has 44 px to press and looks much smaller. */
+.pr-view-cluster {
+  position: relative;
+  width: 88px;
+  height: 88px;
+}
+.pr-view-arrow {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  pointer-events: none;
+}
+.pr-view-arrow[data-side='left'],
+.pr-view-arrow[data-side='right'] {
+  height: 88px;
+}
+.pr-view-arrow[data-side='up'],
+.pr-view-arrow[data-side='down'] {
+  width: 88px;
+}
+.pr-view-arrow[data-side='right'] {
+  left: 44px;
+}
+.pr-view-arrow[data-side='down'] {
+  top: 44px;
+}
+.pr-view-arrow:not([data-side='zoom']) > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 88px;
+  height: 88px;
+  overflow: visible;
+}
+.pr-view-arrow[data-side='right'] > svg {
+  left: -44px;
+}
+.pr-view-arrow[data-side='down'] > svg {
+  top: -44px;
+}
+.pr-view-quarter {
+  fill: transparent;
+  pointer-events: all;
+}
+/* Light with a dark edge in both themes: what's behind them is the scene. */
+.pr-view-glyph {
+  fill: var(--ss-on-picture);
+  stroke: var(--ss-on-picture-edge);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.pr-view-zoom {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-.pr-view-pad-label {
-  padding-left: 4px;
-  font-size: calc(13px * var(--ss-text-size, 1));
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--ss-muted);
-}
-.pr-view-pad-buttons {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 12px;
-  background: var(--ss-field);
-  box-shadow: inset 0 0 0 1px var(--ss-line-1);
-}
-.pr-view-pad .ss-button {
   width: 44px;
-  padding: 0;
-  border-radius: 10px;
-  color: var(--ss-text-2);
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
 }
-.pr-view-pad .ss-button[data-hovered] {
-  color: var(--ss-text);
-  background: var(--ss-panel-3);
+.pr-view-zoom .pr-view-arrow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--ss-on-picture);
+  pointer-events: auto;
+  filter: drop-shadow(0 0 1px var(--ss-on-picture-edge))
+    drop-shadow(0 0 1px var(--ss-on-picture-edge)) drop-shadow(0 0 1px var(--ss-on-picture-edge));
 }
-/* Held: amber, as the view moves. */
-.pr-view-pad .ss-button[data-pressed] {
-  color: var(--ss-amber-text);
-  background: var(--ss-amber-tint);
-  translate: none;
+.pr-view-arrow[data-hovered] .pr-view-glyph,
+.pr-view-arrow[data-pressed] .pr-view-glyph,
+.pr-view-arrow[data-focus-visible] .pr-view-glyph {
+  fill: var(--ss-amber);
 }
-/* While a run plays or the stage loads, the bar is quiet as a whole. */
-.pr-view-pad .ss-button[data-disabled] {
-  color: var(--ss-unavailable-text);
-  background: transparent;
+.pr-view-zoom .pr-view-arrow[data-hovered],
+.pr-view-zoom .pr-view-arrow[data-pressed],
+.pr-view-zoom .pr-view-arrow[data-focus-visible] {
+  color: var(--ss-amber);
 }
-@media (prefers-reduced-motion: reduce) {
-  .pr-view-pad .ss-button {
-    transition: none;
-  }
+/* From the keyboard: a ring round the arrow, light in dark, so it shows on any scene. */
+.pr-view-arrow[data-focus-visible] {
+  z-index: 1;
+  border-radius: 12px;
+  outline: 3px solid var(--ss-on-picture);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--ss-on-picture-edge);
+}
+/* The name of what a finger holds, over the arrows, where the finger doesn't cover it. */
+.pr-view-touched {
+  position: absolute;
+  bottom: 92px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: calc(14px * var(--ss-text-size, 1));
+  font-weight: 700;
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
 }
 /* A button's words, as it's hovered or focused: drawn in a portal, so it brings the theme. */
 .ss-root.pr-tooltip {
@@ -879,7 +937,11 @@
   position: relative;
   align-self: center;
   width: 100%;
-  max-width: calc(clamp(180px, 34vh, 440px) * 16 / 9);
+  /*
+   * By its height: a third of the window. On a small laptop it's nearer half, up to the 336 px that
+   * fit there without moving the code, as the arrows take no room under it (the owner, 29 Dec).
+   */
+  max-width: calc(clamp(180px, max(34vh, min(44vh, 336px)), 440px) * 16 / 9);
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
