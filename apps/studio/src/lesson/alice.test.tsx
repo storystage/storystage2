@@ -69,6 +69,7 @@ function moonWalk(gaps: boolean): ImportResult {
     modelFiles: new Map(),
     broughtModels: [],
     sounds: [],
+    pictures: [],
   };
 }
 

@@ -1,0 +1,215 @@
+import { pictureSize } from '@storystage/backstage';
+import { openProduction, saveProduction } from '@storystage/production';
+import { describe, expect, it } from 'vitest';
+import {
+  arg,
+  constant,
+  create,
+  field,
+  invoke,
+  javaMethod,
+  javaType,
+  make,
+  n,
+  on,
+  statement,
+  world,
+} from './alice-testing.ts';
+import type { AliceNode } from './decode.ts';
+import { importAliceWorld } from './import.ts';
+import { addAlicePictures } from './pictures.ts';
+import { aliceArchive, type ArchiveResource } from './testing.ts';
+
+// The pictures on a world's billboards (spec 19, section 4; spec 03, section 1.9). Made-up ones, and
+// a made-up child's name for their files.
+
+const be32 = (v: number) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+/** A whole PNG, as its chunks: nothing here decodes it. */
+const png = (width: number, height: number) => {
+  const chunk = (name: string, data: number[]) => [
+    ...be32(data.length),
+    ...[...name].map((c) => c.charCodeAt(0)),
+    ...data,
+    ...[0, 0, 0, 0],
+  ];
+  return new Uint8Array([
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    ...chunk('IHDR', [...be32(width), ...be32(height), 8, 6, 0, 0, 0]),
+    ...chunk('IDAT', [1, 2, 3, 4]),
+    ...chunk('IEND', []),
+  ]);
+};
+/** The browser's drawing: the same picture, and how many it was asked for. */
+const drawing = () => {
+  let times = 0;
+  const redraw = async (bytes: Uint8Array) => {
+    times++;
+    const { width, height } = pictureSize(bytes)!;
+    return { bytes: png(width, height), width, height };
+  };
+  return { redraw, times: () => times };
+};
+
+const WIDE = '48cd89db-2159-46f3-be0b-a4ce4ca28b8f';
+const TALL = '5b0f7f0e-6c1c-4a53-9d2b-0d0f0b7f3c11';
+const file = (uuid: string, name: string, bytes?: Uint8Array): ArchiveResource => ({
+  uuid,
+  name,
+  path: `resources/${name}`,
+  kind: 'Image',
+  ...(bytes ? { bytes } : {}),
+});
+const files = [
+  file(WIDE, 'Zebedee at home.png', png(40, 20)),
+  file(TALL, 'zebedee2.png', png(10, 30)),
+];
+
+const pictureOf = (uuid: string) => {
+  const made = make('ImageSource');
+  return {
+    ...made,
+    props: { ...made.props, requiredArguments: [arg(n('ResourceExpression', { resource: uuid }))] },
+  };
+};
+const camera = field('camera', javaType('SCamera'));
+const board = (name: string) => field(name, javaType('SBillboard'), create(javaType('SBillboard')));
+const sign = board('sign');
+const poster = board('poster');
+const set = (of: AliceNode, name: string, value: AliceNode) =>
+  statement(invoke(on(of), javaMethod('SBillboard', name), [value]));
+
+async function opened(
+  calls: AliceNode[],
+  { resources = files, allowed = true }: { resources?: ArchiveResource[]; allowed?: boolean } = {},
+) {
+  const r = importAliceWorld(
+    aliceArchive(world([camera, sign, poster], calls), undefined, resources),
+    {
+      fileName: 'show.a3p',
+    },
+  );
+  if (!r.ok) throw new Error(r.problem.message);
+  const { redraw, times } = drawing();
+  const added = await addAlicePictures(r, redraw, allowed);
+  const objects = Object.fromEntries(
+    added.production.scenes[0]!.setup.objects.map((o) => [o.id, o]),
+  );
+  return { ...added, sign: objects['sign']!, poster: objects['poster']!, times: times() };
+}
+
+describe('addAlicePictures', () => {
+  it('puts each picture on its side, the board keeping Alice’s size, and the film opens again', async () => {
+    const r = await opened([
+      set(sign, 'setPaint', pictureOf(WIDE)),
+      set(sign, 'setBackPaint', pictureOf(TALL)),
+      set(sign, 'setSize', make('Size', 3, 1, 0.5)),
+    ]);
+    const [wide, tall] = r.production.manifest.pictures!;
+    expect([wide, tall]).toMatchObject([
+      { width: 40, height: 20, licence: 'not-sure', label: 'A picture' },
+      { width: 10, height: 30, licence: 'not-sure', label: 'A picture' },
+    ]);
+    expect(r.sign).toMatchObject({
+      frontPicture: wide!.id,
+      backPicture: tall!.id,
+      model: { shape: 'billboard', size: { x: 3, y: 1, z: 0.01 } },
+    });
+    expect(r.poster).not.toHaveProperty('frontPicture');
+    expect(r.report.gaps).toEqual([]);
+    const again = openProduction(
+      saveProduction(r.production, { audio: new Map(), models: new Map(), pictures: r.files }),
+    );
+    if (again.status !== 'ok') throw new Error('It didn’t open again.');
+    expect(again.picturesLost).toBeUndefined();
+    expect(again.production.scenes).toEqual(r.production.scenes);
+    expect([...again.files.pictures!.keys()].sort()).toEqual([...r.files.keys()].sort());
+  });
+
+  it('never has the name of a picture’s file, in the film or the report', async () => {
+    const paints = [
+      set(sign, 'setPaint', pictureOf(WIDE)),
+      set(poster, 'setPaint', pictureOf(TALL)),
+    ];
+    for (const r of [
+      await opened(paints),
+      await opened(paints, { allowed: false }),
+      await opened(paints, {
+        resources: [
+          file(WIDE, 'Zebedee at home.png'),
+          file(TALL, 'zebedee2.png', new Uint8Array([1])),
+        ],
+      }),
+    ])
+      expect(JSON.stringify([r.production, r.report, [...r.files.keys()]])).not.toMatch(/zebedee/i);
+  });
+
+  it('draws a picture once, however many billboards wear it, and the film holds it once', async () => {
+    const r = await opened([
+      set(sign, 'setPaint', pictureOf(WIDE)),
+      set(sign, 'setBackPaint', pictureOf(WIDE)),
+      set(poster, 'setPaint', pictureOf(WIDE)),
+    ]);
+    expect(r.times).toBe(1);
+    expect(r.production.manifest.pictures).toHaveLength(1);
+    expect(r.files.size).toBe(1);
+    expect(r.poster.frontPicture).toBe(r.sign.backPicture);
+  });
+
+  it('goes by the last of a side’s paints', async () => {
+    const red = constant('Color', 'RED');
+    const painted = await opened([
+      set(sign, 'setPaint', pictureOf(WIDE)),
+      set(sign, 'setPaint', red),
+      set(poster, 'setPaint', red),
+      set(poster, 'setPaint', pictureOf(WIDE)),
+    ]);
+    expect(painted.sign).toMatchObject({ paint: 'red' });
+    expect(painted.sign).not.toHaveProperty('frontPicture');
+    // Round a picture and behind it, Alice's board is white.
+    expect(painted.poster).toHaveProperty('frontPicture');
+    expect(painted.poster).not.toHaveProperty('paint');
+  });
+
+  it('leaves the pictures out where the school has switched adding them off, and says so once', async () => {
+    const front = set(sign, 'setPaint', pictureOf(WIDE));
+    const one = await opened([front], { allowed: false });
+    expect(one.times).toBe(0);
+    expect(one.production.manifest).not.toHaveProperty('pictures');
+    expect(one.report.gaps).toEqual([
+      {
+        kind: 'value',
+        what: 'the picture on sign',
+        where: 'show',
+        why: 'Your school has switched off adding pictures, so it’s plain.',
+      },
+    ]);
+    const two = await opened([front, set(poster, 'setPaint', pictureOf(TALL))], { allowed: false });
+    expect(two.report.gaps.map((g) => g.what)).toEqual(['the pictures on 2 billboards']);
+    expect(two.report.counts.value).toBe(1);
+    // Nothing to say where there were none.
+    expect((await opened([], { allowed: false })).report.gaps).toEqual([]);
+  });
+
+  it('says which billboard is plain when its picture can’t come in, and brings the rest', async () => {
+    const r = await opened(
+      [
+        set(sign, 'setBackPaint', pictureOf(WIDE)),
+        set(poster, 'setPaint', pictureOf(TALL)),
+        set(poster, 'setBackPaint', pictureOf('nowhere')),
+      ],
+      { resources: [file(WIDE, 'a.png', new Uint8Array([1, 2, 3])), files[1]!] },
+    );
+    expect(r.poster).toHaveProperty('frontPicture');
+    expect(r.sign).not.toHaveProperty('backPicture');
+    expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
+      [
+        'the picture on sign’s back',
+        'That file isn’t a PNG, JPEG or WebP picture. So the billboard is plain there.',
+      ],
+      [
+        'the picture on poster’s back',
+        'The Alice file hasn’t got this picture in it. So the billboard is plain there.',
+      ],
+    ]);
+  });
+});

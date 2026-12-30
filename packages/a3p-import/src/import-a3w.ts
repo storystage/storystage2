@@ -10,7 +10,6 @@ import { importAliceModels } from '@storystage/backstage-import/alice-models';
 import { packFolder, type ImportTools } from '@storystage/backstage-import';
 import type { PackedModel } from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
-import type { ImportGap } from './gaps.ts';
 import {
   ifWhole,
   importDecodedWorld,
@@ -63,7 +62,7 @@ export async function importAlicePlayerWorld(
   const inBackstage = (key: string, variant: string): BackstageId | null =>
     (options.models?.get(`${key}/${variant}`)?.id ?? null) as BackstageId | null;
   const asked = new Map<A3wModel, Set<string>>();
-  importSetUp(file.program, {
+  const { pictures: worn } = importSetUp(file.program, {
     findModel: (key, variant) => {
       const at = inBackstage(key, variant) ? null : modelFor(file, key, variant);
       if (at) asked.set(at.model, (asked.get(at.model) ?? new Set()).add(at.look));
@@ -85,7 +84,7 @@ export async function importAlicePlayerWorld(
         new Set([...looks].map((l) => m.files.get(l) ?? '')),
       ]),
     ),
-    new Set(file.sounds.values()),
+    new Set([...file.sounds.values(), ...worn.flatMap(({ key }) => file.pictures.get(key) ?? [])]),
     limits,
   );
   if ('code' in parts) return { ok: false, problem: parts };
@@ -140,6 +139,12 @@ export async function importAlicePlayerWorld(
   const heights = new Map([...inFile.values()].map((m) => [m.id, m.height]));
   for (const m of options.models?.values() ?? [])
     if (m.height && m.height > 0) heights.set(m.id as BackstageId, m.height);
+  const pictures = new Map(
+    [...file.pictures].flatMap(([name, path]) => {
+      const content = parts.others.get(path);
+      return content ? [[name, content] as const] : [];
+    }),
+  );
   const result = importDecodedWorld(
     file.program,
     {
@@ -156,26 +161,13 @@ export async function importAlicePlayerWorld(
           ? 'It’s one of The Sims 2’s models, which StoryStage can’t use.'
           : null),
     },
-    { models: packed, sound: sounds.sound },
+    { models: packed, sound: sounds.sound, pictures },
   );
 
-  // The world's own pictures come later (decision 0095, point 5): the report lists them.
-  const pictures = file.pictures.map((name): ImportGap => ({
-    kind: 'value',
-    what: `the picture ${name}`,
-    where: result.production.manifest.title,
-    why: 'StoryStage doesn’t bring in a world’s own pictures yet, so what wore it has its usual look.',
-  }));
-  const gaps = [...result.report.gaps, ...pictures];
   return ifWhole({
     ...result,
-    report: {
-      ...result.report,
-      gaps,
-      counts: { ...result.report.counts, value: result.report.counts.value + pictures.length },
-    },
     modelFiles,
     broughtModels,
-    sounds: sounds.all(parts.sounds),
+    sounds: sounds.all(parts.others),
   });
 }

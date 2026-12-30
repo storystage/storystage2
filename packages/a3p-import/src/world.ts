@@ -103,6 +103,16 @@ export interface WorldSetUp {
   readonly gaps: readonly ImportGap[];
   /** Each object whose model was swapped, in the order the scene has them. */
   readonly swaps: readonly AliceSwap[];
+  /** The billboards that start with a picture, for `addAlicePictures`. */
+  readonly pictures: readonly WornPicture[];
+}
+
+/** A picture of the world's own on one side of a billboard. */
+export interface WornPicture {
+  readonly object: string;
+  readonly side: 'front' | 'back';
+  /** What the code calls it: its id in an `.a3p`'s list, its name in an `.a3w`. Never shown. */
+  readonly key: string;
 }
 
 /** Why a call of the set-up's that no block could hold either is a note (`asCodeGaps`). */
@@ -245,6 +255,13 @@ function paintOf(e: AliceNode | null): string | null {
 const isPicture = (e: AliceNode | null): boolean => {
   const made = e?.type === 'InstanceCreation' ? nodeProp(e, 'constructor')?.java : null;
   return made?.kind === 'constructor' && made.declaringClass.endsWith('.ImageSource');
+};
+
+/** What the file calls a picture: its id in an `.a3p`'s list of them, its name in an `.a3w`. */
+const pictureKey = (e: AliceNode): string => {
+  const [given] = listProp(e, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
+  if (given?.type === 'StringLiteral') return textProp(given, 'value') ?? '';
+  return (given?.type === 'ResourceExpression' && textProp(given, 'resource')) || '';
 };
 
 /**
@@ -465,6 +482,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     }
   >();
   const swaps: AliceSwap[] = [];
+  const worn = new Map<string, WornPicture>();
   /** How many of each line's people there are so far, as they take turns. */
   const turns = new Map<string, number>();
   const swapFor = (match: SimsMatch): BackstageId | null => {
@@ -732,6 +750,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         });
       continue;
     }
+    if (s && /^set(Back)?Paint$/.test(name) && classes.get(onField!) === 'Billboard') {
+      const side = name === 'setPaint' ? 'front' : 'back';
+      const given = argument(0);
+      // The last one counts, a picture or a colour.
+      worn.delete(`${onField!} ${side}`);
+      if (given && isPicture(given)) {
+        worn.set(`${onField!} ${side}`, { object: onField!, side, key: pictureKey(given) });
+        // Behind a picture, Alice's board is white.
+        s[side === 'front' ? 'paint' : 'backPaint'] = null;
+        continue;
+      }
+    }
     // No paint: it's as it was made.
     if (s && /^set(Back)?Paint$/.test(name) && argument(0)?.type === 'NullLiteral') continue;
     if (s && /^set(Back)?Paint$/.test(name) && isPicture(argument(0))) {
@@ -739,7 +769,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         kind: 'setUp',
         what: `the picture on ${words(onField!)}${name === 'setBackPaint' ? '’s back' : ''}`,
         where,
-        why: 'StoryStage can’t paint something with a picture yet, so it’s plain.',
+        why: 'StoryStage can only put a picture on a billboard, so it’s plain.',
       });
       continue;
     }
@@ -1047,5 +1077,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     sizes: unsized,
     gaps,
     swaps,
+    pictures: [...worn.values()].filter(({ object }) =>
+      objectSetups.some((o) => o.id === object && typeof o.model !== 'string'),
+    ),
   };
 }

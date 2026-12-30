@@ -9,7 +9,7 @@
  * It's read twice, on purpose. The first pass unpacks the text: the code and the models'
  * manifests. That's enough to see whether the world has any of The Sims 2's models, and if it
  * has, the file is refused there, before one byte of any model is unpacked. The second pass
- * (`readA3wParts`) unpacks only the models the import asks for, and the world's sounds.
+ * (`readA3wParts`) unpacks only the models the import asks for, and the world's sounds and pictures.
  */
 import { ARCHIVE_LIMITS, readArchive, readJson, type ArchiveLimits } from '@storystage/production';
 import type { AliceNode } from './decode.ts';
@@ -48,8 +48,8 @@ export interface A3wFile {
   readonly models: readonly A3wModel[];
   /** The world's own sounds: each one's name, as the code has it, and its place in the file. */
   readonly sounds: ReadonlyMap<string, string>;
-  /** The names of the world's own pictures. */
-  readonly pictures: readonly string[];
+  /** The world's own pictures: each one's name, as the code has it, and its place in the file. */
+  readonly pictures: ReadonlyMap<string, string>;
 }
 
 export type ReadA3wResult =
@@ -184,14 +184,14 @@ export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
     const { program } = decodeTweedle({ classes, folders });
     const references = objects(isObject(root.value) ? root.value['resources'] : []);
     const sounds = new Map<string, string>();
+    const pictures = new Map<string, string>();
     for (const r of references) {
-      // The code names a sound just so, spaces and all.
+      // The code names a sound or a picture just so, spaces and all.
       const name = typeof r['name'] === 'string' ? r['name'] : '';
-      if (text(r['type']) === 'audio' && !sounds.has(name)) sounds.set(name, text(r['file']));
+      const kind = text(r['type']);
+      const files = kind === 'audio' ? sounds : kind === 'image' ? pictures : null;
+      if (files && !files.has(name)) files.set(name, text(r['file']));
     }
-    const pictures = references
-      .filter((r) => text(r['type']) === 'image')
-      .map((r) => text(r['name']));
     return { ok: true, file: { version, program, models, sounds, pictures } };
   } catch (e) {
     if (!(e instanceof TweedleRefused)) throw e;
@@ -202,12 +202,12 @@ export function readA3w(bytes: Uint8Array, options: ReadA3pOptions = {}): ReadA3
 export interface A3wParts {
   /** Each model's files, by its folder and then by their names inside it, as its manifest has. */
   readonly models: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>>;
-  /** The sounds, by their place in the file. */
-  readonly sounds: ReadonlyMap<string, Uint8Array>;
+  /** The sounds and the pictures, by their place in the file. */
+  readonly others: ReadonlyMap<string, Uint8Array>;
 }
 
 /**
- * The second pass: the models' files in `folders` and the sounds at `places`, unpacked. Only the
+ * The second pass: the models' files in `folders`, and the sounds and pictures at `places`, unpacked. Only the
  * looks the world uses are: Alice's own bamboo comes with two that wear a Sims 2 picture.
  */
 export function readA3wParts(
@@ -228,11 +228,11 @@ export function readA3wParts(
   const models = new Map<string, Map<string, Uint8Array>>(
     [...folders.keys()].map((f) => [f, new Map()]),
   );
-  const sounds = new Map<string, Uint8Array>();
+  const others = new Map<string, Uint8Array>();
   for (const [name, content] of archive.entries) {
     const folder = folderOf(name);
-    if (folder === '') sounds.set(name, content);
+    if (folder === '') others.set(name, content);
     else models.get(folder)!.set(name.slice(folder.length), content);
   }
-  return { models, sounds };
+  return { models, others };
 }

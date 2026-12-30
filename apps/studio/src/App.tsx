@@ -16,6 +16,7 @@ import {
   openFromFolder,
   openFromPicker,
   openProduction,
+  redrawPicture,
   saveCopy,
   type FilmKind,
   type OpenedProduction,
@@ -762,21 +763,33 @@ function StudioApp({
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
       const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
       if (stopped) return;
+      const { addAlicePictures } = await import('@storystage/a3p-import/pictures');
+      const pictured = await addAlicePictures(
+        { ...added, pictures: result.pictures },
+        redrawPicture,
+        host.policy.pictures.add,
+      );
+      if (stopped) return;
       // The world's models, drawn on its first frame. The class's are read from the device first.
       const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
       await prepare(
-        added.production.storyboard.cards.flatMap((c) =>
+        pictured.production.storyboard.cards.flatMap((c) =>
           c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
         ),
       ).catch(() => undefined);
-      const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
+      const production = await drawFirstFrame(pictured.production, result.modelFiles, (id) =>
         drawingOf(sketchSource, id),
       );
       if (stopped) return;
       const world: AliceWorld = {
         production,
-        files: { audio: new Map(), models: result.modelFiles, sounds: added.files },
-        report: added.report,
+        files: {
+          audio: new Map(),
+          models: result.modelFiles,
+          sounds: added.files,
+          pictures: pictured.files,
+        },
+        report: pictured.report,
         models: result.broughtModels.map((m) => m.name),
       };
       const asks = asksOf(world.production, result.broughtModels, added.files);

@@ -11,6 +11,7 @@
     "./a3w": "./src/import-a3w.ts",
     "./first-frame": "./src/first-frame.ts",
     "./models": "./src/models.ts",
+    "./pictures": "./src/pictures.ts",
     "./sounds": "./src/sounds.ts",
     "./testing": "./src/testing.ts",
     "./testing-a3w": "./src/testing-a3w.ts"
