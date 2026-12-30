@@ -12,7 +12,7 @@ The versions of the `.storystage` file (`formatVersion` in `manifest.json`), new
 - **Blocks aimed at a joint, and `place`, changed in every film** (issue 1488), so nothing is done to them, but an older film says which of its scenes may look different.
 - **`mayLookDifferent`** on the opened film holds all of that, each thing once for each reason. It's left out when nothing may look different.
 - **A frame's saved check** goes stale in a scene whose film was changed this way, so it's checked again.
-- **A build before 1.22.0** opens the film to look at, not to edit, and bends those joints the wrong way.
+- **A build before 1.22.0** opens the film to look at, not to edit. If it can play the film, it bends those joints the wrong way. If the film has anything from 1.21.0 in its code, a build before that can't play it (see below).
 
 ## 1.21.0
 
@@ -21,8 +21,8 @@ Not released yet. One version for everything the next release adds to a film. An
 - **Until the release is out,** a change that only adds something goes in here, with a line below, and doesn't raise the version. Once it's out, 1.21.0 is closed.
 - **A change to what older films already hold** gets a version of its own, with its migration. A film saved as 1.21.0 before that change was merged would otherwise never be changed.
 - **Migrating** changes nothing but the version.
-- **A build before 1.21.0** opens the film to look at, not to edit. If the film uses something the build doesn't know in its code, it may not open, and the message says to update.
-- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at.
+- **A build before 1.21.0** opens the film to look at, not to edit. **It can't play one with anything new in its code,** and the mark "made with AI" is enough: Play stops with "Something went wrong inside StoryStage" (tried in 0.1.4 on 30 December, with three starters). Its player checks the code strictly, though opening doesn't, and builds already out can't be changed. If the build can't read something new in the code, the film may not open, and the message says to update.
+- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at, and can't play them.
 
 What it adds:
 
