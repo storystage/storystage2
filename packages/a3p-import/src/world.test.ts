@@ -210,6 +210,35 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
   });
 
+  it('names a model from its maker’s own gallery, which the file only names, once each', () => {
+    const own = (name: string, model: string) => {
+      const made = make('resources.DynamicPropResource');
+      const called = ['A', 'B'].map(() => arg(n('StringLiteral', { value: model })));
+      const superCall = n('SuperConstructorInvocationStatement', {
+        constructor: n('NamedUserConstructor', {}),
+        requiredArguments: [arg({ ...made, props: { ...made.props, requiredArguments: called } })],
+      });
+      const constructor = n('NamedUserConstructor', {
+        body: n('ConstructorBlockStatement', { constructorInvocationStatement: superCall }),
+      });
+      return field(
+        name,
+        userType(model, propType),
+        n('InstanceCreation', { constructor, requiredArguments: [] }),
+      );
+    };
+    const w = importSetUp(
+      world([own('a', 'RoadBend'), own('b', 'RoadBend'), own('c', 'Bridge')], []),
+    );
+    expect(w.setup.objects.map((o) => o.model)).toEqual([
+      { standIn: 'Road bend' },
+      { standIn: 'Road bend' },
+      { standIn: 'Bridge' },
+    ]);
+    expect(w.gaps.map((g) => g.what)).toEqual(['the road bend', 'the bridge']);
+    expect(w.gaps[0]!.why).toMatch(/^It’s from its maker’s own gallery/);
+  });
+
   it('says why a model is a stand-in: one that copies a brand isn’t only missing', () => {
     const why = (cls: string) => {
       const type = userType('Thing', javaType('SProp'));

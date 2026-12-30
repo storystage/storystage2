@@ -333,11 +333,32 @@ const firstArgument = (initializer: AliceNode | null): AliceNode | null => {
  * (`new Alice(AliceResource.DEFAULT)`), or, from Alice 3.3, in its class's constructor
  * (`ZumaRock() { super(ZumaRockResource.DEFAULT) }`), so the constructors are followed up.
  */
-function resourceOf(
+const resourceOf = (initializer: AliceNode | null) => madeFrom(initializer, resourceIn);
+
+/**
+ * What the maker called a model from a gallery of their own (`new DynamicPropResource("Road", …)`),
+ * which stays on their computer: the world has only its name.
+ */
+const makersModel = (initializer: AliceNode | null) =>
+  madeFrom(initializer, (args) => {
+    for (const argument of args) {
+      const given = nodeProp(argument, 'expression');
+      const made = given && nodeProp(given, 'constructor')?.java;
+      if (made?.kind !== 'constructor' || !/\.Dynamic\w*Resource$/.test(made.declaringClass))
+        continue;
+      const called = nodeProp(listProp(given!, 'requiredArguments')[0] ?? argument, 'expression');
+      return (called?.type === 'StringLiteral' && textProp(called, 'value')?.trim()) || null;
+    }
+    return null;
+  });
+
+/** What `read` finds in the arguments an object is made with, or in its class's constructors. */
+function madeFrom<T>(
   initializer: AliceNode | null,
-): { key: string; name: string; variant: string } | null {
+  read: (args: readonly AliceNode[]) => T | null,
+): T | null {
   if (!initializer || initializer.type !== 'InstanceCreation') return null;
-  const direct = resourceIn(listProp(initializer, 'requiredArguments'));
+  const direct = read(listProp(initializer, 'requiredArguments'));
   if (direct) return direct;
   const seen = new Set<AliceNode>();
   for (
@@ -355,7 +376,7 @@ function resourceOf(
       'constructorInvocationStatement',
     );
     if (!invocation) return null;
-    const found = resourceIn(listProp(invocation, 'requiredArguments'));
+    const found = read(listProp(invocation, 'requiredArguments'));
     if (found) return found;
   }
   return null;
@@ -548,8 +569,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const isText = aliceClass === 'STextModel';
     // Alice's `SBox`, `SBillboard` and the rest, which the stage draws as they are.
     const simple = !resource && aliceClass ? (SHAPES[aliceClass.slice(1)] ?? null) : null;
-    const label = simple?.label ?? sims?.what ?? words(resource?.name ?? shape ?? name);
-    const once = sims?.line ?? key ?? label;
+    const theirs = resource ? null : makersModel(initializer);
+    const label = simple?.label ?? sims?.what ?? words(resource?.name ?? theirs ?? shape ?? name);
+    const once = sims?.line ?? (theirs ? label : (key ?? label));
     if (!found && !simple && !isText && !reported.has(once)) {
       reported.add(once);
       gap({
@@ -562,7 +584,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
             ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
             : sims
               ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-              : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
+              : theirs
+                ? 'It’s from its maker’s own gallery, and the Alice file hasn’t got it, so a labelled stand-in takes its place.'
+                : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
     objects.set(name, {
