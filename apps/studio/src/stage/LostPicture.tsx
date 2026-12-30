@@ -30,14 +30,18 @@ export function LostPicture({
   else if (back)
     said = [
       words.t('picture.back'),
-      ...(back.played
-        ? [words.t(place === 'film' ? 'picture.back.play' : 'picture.back.rehearse')]
-        : []),
+      ...(back.restarts
+        ? [words.t('picture.back.restarts')]
+        : back.played
+          ? [words.t(place === 'film' ? 'picture.back.play' : 'picture.back.rehearse')]
+          : []),
     ];
+  // Somebody part-way through a game sees that it begins again, until they go on.
+  const seen = up || (back?.restarts ?? false);
   return (
-    <div ref={note} className={up ? 'ss-lost' : undefined}>
-      <div className={up ? 'ss-lost-note' : undefined}>
-        <div role="status" className={up ? undefined : 'ss-visually-hidden'}>
+    <div ref={note} className={up ? 'ss-lost' : seen ? 'ss-lost ss-lost-back' : undefined}>
+      <div className={seen ? 'ss-lost-note' : undefined}>
+        <div role="status" className={seen ? undefined : 'ss-visually-hidden'}>
           {said.join(' ')}
         </div>
         {up && (

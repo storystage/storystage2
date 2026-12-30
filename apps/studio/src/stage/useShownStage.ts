@@ -35,14 +35,19 @@ export interface ShownPicture {
   /** `null` until it's made, and once its graphics have gone. */
   readonly stage: ShownStage | null;
   readonly trouble: NoPicture | null;
-  /** The picture has come back after it was lost, and whether anything played when it went. */
-  readonly back: { readonly played: boolean } | null;
+  /**
+   * The picture has come back after it was lost: whether anything played when it went, and whether
+   * the film begins again, as one the viewer changes does.
+   */
+  readonly back: { readonly played: boolean; readonly restarts: boolean } | null;
   /** The note over the picture, so the focus isn't lost with its button. */
   readonly note: RefObject<HTMLDivElement | null>;
   /** Makes a new stage, when the learner asks: never by itself. */
   again(): void;
-  /** The view says its picture shows. */
-  shown(): void;
+  /** The view says its picture shows, and whether its film begins again. */
+  shown(restarts?: boolean): void;
+  /** The learner has gone on, so what was said as the picture came back goes. */
+  goneOn(): void;
   /** The view says it couldn't be shown. */
   notShown(): void;
 }
@@ -74,7 +79,8 @@ export function useShownStage(options: ShownStageOptions): ShownPicture {
 
   const notShown = useCallback(() => {
     const was = lost.current;
-    if (!was) return;
+    // Only for a picture that was asked for: what failed as the graphics went says nothing new.
+    if (!was?.coming) return;
     // "Saved" is said only when it is, so the film is saved before the words show.
     let said = false;
     const say = (saved: boolean) => {
@@ -139,15 +145,16 @@ export function useShownStage(options: ShownStageOptions): ShownPicture {
     setTurn((n) => n + 1);
   }, []);
 
-  const shown = useCallback(() => {
+  const shown = useCallback((restarts = false) => {
     const was = lost.current;
     if (!was) return;
     lost.current = null;
     // Before the button goes, and the focus with it.
     if (note.current?.contains(document.activeElement)) now.current.focusHome();
     setTrouble(null);
-    setBack({ played: was.played });
+    setBack({ played: was.played, restarts });
   }, []);
+  const goneOn = useCallback(() => setBack(null), []);
 
-  return { stage, trouble, back, note, again, shown, notShown };
+  return { stage, trouble, back, note, again, shown, goneOn, notShown };
 }

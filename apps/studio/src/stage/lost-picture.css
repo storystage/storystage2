@@ -19,3 +19,9 @@
   margin: auto;
   text-align: center;
 }
+/* The picture is back, with something to see: along its top, and clicks go through to it. */
+.ss-lost-back {
+  bottom: auto;
+  max-height: 100%;
+  pointer-events: none;
+}

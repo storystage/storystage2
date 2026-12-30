@@ -311,6 +311,8 @@ export default function SceneView(props: SceneViewProps) {
       })
       .catch((e: unknown) => {
         if (gone) return;
+        // The note over the picture says it.
+        if (e instanceof Error && e.name === 'GraphicsLost') return;
         logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
         picture.notShown();

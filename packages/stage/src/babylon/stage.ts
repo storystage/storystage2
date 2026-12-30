@@ -266,6 +266,8 @@ export class BabylonStage implements EditableStage {
   /** Whether the device's graphics have gone for good. */
   private gone = false;
   private readonly goneListeners = new Set<() => void>();
+  /** How many times they've gone, WebGL's that came back included. */
+  private losses = 0;
   /** What the last `load` couldn't find (spec 03 section 1.3). */
   private lost: readonly Missing[] = [];
   /** A scene that will probably come next, its models loading (WP8.2). */
@@ -322,6 +324,7 @@ export class BabylonStage implements EditableStage {
     this.models = models;
     this.renderer = renderer;
     this.quality = quality;
+    engine.onContextLostObservable.add(() => void this.losses++);
   }
 
   /**
@@ -337,7 +340,7 @@ export class BabylonStage implements EditableStage {
   }
 
   async preload(setup: SceneSetup): Promise<void> {
-    if (!this.closed) await this.building(this.prefetch(setup));
+    if (!this.closed) await this.unlessGone(this.building(this.prefetch(setup)));
   }
 
   private async prefetch(setup: SceneSetup): Promise<void> {
@@ -370,7 +373,7 @@ export class BabylonStage implements EditableStage {
    * one asked for once the stage is disposed, as a view that has closed can still ask.
    */
   async load(setup: SceneSetup, options: LoadOptions = {}): Promise<void> {
-    if (!this.closed) await this.building(this.loadScene(setup, options));
+    if (!this.closed) await this.unlessGone(this.building(this.loadScene(setup, options)));
   }
 
   private async loadScene(setup: SceneSetup, options: LoadOptions): Promise<void> {
@@ -748,20 +751,44 @@ export class BabylonStage implements EditableStage {
     if (this.gone || goneNow(this.engine)) throw new GraphicsLost();
   }
 
-  async renderFrame(): Promise<FrameImage> {
+  /**
+   * `work`, or `GraphicsLost` as soon as they go for good: on a lost device a scene never gets
+   * ready, and whoever waited, such as the automatic check, would wait for ever (found by S2).
+   */
+  private unlessGone<T>(work: Promise<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const stop = this.onGraphicsLost(() => reject(new GraphicsLost()));
+      work.then(
+        (made) => {
+          stop();
+          resolve(made);
+        },
+        (e: unknown) => {
+          stop();
+          reject(e instanceof Error ? e : new Error(String(e)));
+        },
+      );
+    });
+  }
+
+  renderFrame(): Promise<FrameImage> {
+    return this.unlessGone(this.drawFrame());
+  }
+
+  private async drawFrame(): Promise<FrameImage> {
     this.stillDraws();
     const scene = this.loaded();
     // A material can need a new shader part-way through a film (spike 1.4, rule 5).
     await readyOrGone(scene);
     await looksReady(scene, this.film);
     // A load meanwhile replaced the scene: the frame is the new one's.
-    if (scene !== this.scene) return this.renderFrame();
+    if (scene !== this.scene) return this.drawFrame();
     // Kept, as the crossfade may end meanwhile.
     const { leaving } = this;
     if (leaving) {
       await readyOrGone(leaving.scene);
       await looksReady(leaving.scene, leaving.film);
-      if (scene !== this.scene) return this.renderFrame();
+      if (scene !== this.scene) return this.drawFrame();
       this.drawLeaving();
     }
     const drawnWidth = this.engine.getRenderWidth();
@@ -800,14 +827,43 @@ export class BabylonStage implements EditableStage {
   /**
    * WP5.7: the scene at `at`, drawn into a picture of its own. The scene goes back to its last
    * `seek` before the picture is read, so a live frame drawn meanwhile shows the right time, and
-   * no events fire.
+   * no events fire. If WebGL goes meanwhile and comes back, it's drawn again, never blank.
    */
   async picture(at: Micros, width: number, height: number): Promise<FrameImage> {
+    for (;;) {
+      await this.backAgain();
+      const { losses } = this;
+      const kept = () => losses === this.losses && !this.gone && !goneNow(this.engine);
+      try {
+        const image = await this.unlessGone(this.drawPicture(at, width, height));
+        if (kept()) return image;
+      } catch (e) {
+        if (kept()) throw e;
+      }
+    }
+  }
+
+  /** Waits for WebGL to come back, where it has gone and may. */
+  private async backAgain(): Promise<void> {
+    if (this.gone || (this.offscreen && goneNow(this.engine))) throw new GraphicsLost();
+    if (!goneNow(this.engine)) return;
+    const { onContextRestoredObservable: restored } = this.engine;
+    let told: ReturnType<typeof restored.add> | undefined;
+    try {
+      await this.unlessGone(
+        new Promise<void>((back) => void (told = restored.addOnce(() => back()))),
+      );
+    } finally {
+      restored.remove(told ?? null);
+    }
+  }
+
+  private async drawPicture(at: Micros, width: number, height: number): Promise<FrameImage> {
     const scene = this.loaded();
     checkPictureSize(width, height);
     await readyOrGone(scene);
     await looksReady(scene, this.film);
-    if (scene !== this.scene) return this.picture(at, width, height);
+    if (scene !== this.scene) return this.drawPicture(at, width, height);
     // Smoothed edges, as an export's frames are: drawn bigger with no multisampling, which a GPU
     // doesn't repeat exactly, then averaged. A picture too big for that is drawn as asked.
     const most = this.engine.getCaps().maxTextureSize;

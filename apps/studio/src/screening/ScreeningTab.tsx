@@ -169,6 +169,8 @@ interface Kept {
   readonly shelf: ModelSourceHandle['shelf'];
   readonly timeline: Timeline;
   readonly time: number;
+  /** It was part-way through, and begins again: the viewer's answers and score went with it. */
+  readonly restarts: boolean;
 }
 
 /** Without the App's save, nothing says that the film is saved. */
@@ -310,16 +312,21 @@ export function ScreeningTab(props: ScreeningTabProps) {
       if (!player) return false;
       const { timeline, time, playing, starting } = player.state;
       player.pause();
+      // Compare's still would take the film back to a frame it has moved on from.
+      if (movedSince.current) setChosen(null);
       // A film the viewer changes begins again: a jump along it doesn't know this viewer's answers.
       if (timeline)
-        setKept(
-          (k) =>
-            k ?? {
-              film: playable,
-              shelf: models.shelf,
-              timeline,
-              time: player.isLive(timeline) ? 0 : time,
-            },
+        setKept((k) =>
+          // Lost again before it showed: the place it was going to.
+          k?.film === playable && k.shelf === models.shelf
+            ? k
+            : {
+                film: playable,
+                shelf: models.shelf,
+                timeline,
+                time: player.isLive(timeline) ? 0 : time,
+                restarts: player.isLive(timeline) && time > 0,
+              },
         );
       return playing || starting !== null;
     },
@@ -402,7 +409,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       // Lost and back again, the film is as it was measured: measuring would take more graphics.
       .then(() => (from ? next.measured(from.timeline) : next.prepare(stop.signal)))
       // A measure that worked clears what an earlier one said.
-      .then((timeline) => {
+      .then(async (timeline) => {
         if (!timeline) return;
         setProblem(null);
         // How long each scene is now. In a film that stopped short, a scene may only seem to end.
@@ -411,12 +418,15 @@ export function ScreeningTab(props: ScreeningTabProps) {
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
         // The first frame shows at once, not a black picture until Play; Compare starts on it.
         // After a loss, it's where the film was, or where the learner has chosen since.
-        return next.seek(from ? (keptNow.current?.time ?? from.time) : 0).then(() => {
-          if (stop.signal.aborted) return;
-          setReady(next);
-          setKept(null);
-          picture.shown();
-        });
+        const place = () => (from ? (keptNow.current?.time ?? from.time) : 0);
+        let at: number;
+        do await next.seek((at = place()));
+        while (!stop.signal.aborted && place() !== at);
+        if (stop.signal.aborted) return;
+        setReady(next);
+        const restarts = at === 0 && from !== null && !!keptNow.current?.restarts;
+        setKept(null);
+        picture.shown(restarts);
       })
       .catch((e: unknown) => {
         // The learner left, or changed the film, part-way: nothing is wrong (S6's find).
@@ -809,7 +819,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
             {words.t(inTauri() ? 'screening.noStage.app' : 'screening.noStage')}
           </NeutralNote>
         )}
-        {problem && <NeutralNote>{problem}</NeutralNote>}
+        {problem && !noPicture && <NeutralNote>{problem}</NeutralNote>}
         {models.refused.length > 0 && (
           <NeutralNote>
             {words.t('screening.refused')}
@@ -834,6 +844,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onPlayPause={() => {
             // Play asks for the picture back first. It plays with the next press.
             if (noPicture) return picture.again();
+            picture.goneOn();
             const player = slot.get();
             if (going) player?.pause();
             else {
@@ -857,8 +868,10 @@ export function ScreeningTab(props: ScreeningTabProps) {
             if (noPicture) {
               // The picture comes back there.
               setKept((k) => k && { ...k, time: t });
+              setChosen(null);
               return picture.again();
             }
+            picture.goneOn();
             movedSince.current = true;
             if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
