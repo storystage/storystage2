@@ -3,6 +3,7 @@ import { IDENTITY, type Transform, type Vec3 } from '@storystage/story-api';
 import { SHADOW, shadowDirection } from './babylon/shadows.ts';
 import { boxPoints } from './editing.ts';
 import { cross, dot, sub, unit, v } from './math.ts';
+import { offGround, railsOf } from './rails.ts';
 import {
   SHADOW_REACH,
   farthest,
@@ -11,6 +12,7 @@ import {
   type Region,
   type Seen,
 } from './shadow-fit.ts';
+import { trackCurve } from './track.ts';
 
 const PIXELS = 2048;
 const sun = shadowDirection(SHADOW);
@@ -113,6 +115,71 @@ describe('the part of a scene its shadow map covers', () => {
     }
     expect(grew).toBeCloseTo(Math.SQRT2);
     expect(softest).toBeLessThan(1.02);
+  });
+});
+
+describe('beside a railway', () => {
+  /** The rails of a straight track beside the person, `metres` long and `y` off the ground. */
+  const rails = (metres: number, y = 0) => {
+    const track = [-1, 1].map((end) => ({ position: v(2.4, y, (end * metres) / 2) }));
+    const { metal, wood } = railsOf(trackCurve({ points: track, looped: false }), {
+      gauge: 1.4,
+      looped: false,
+    });
+    const { tall, low } = offGround([...metal.positions, ...wood.positions]);
+    return { tall: farthest(sun, tall), low: farthest(sun, low) };
+  };
+  const person = boxPoints(block, IDENTITY);
+  const from = seen(v(0, 1.6, -5));
+  /** How soft an edge is, in cm (`shadows.ts`). */
+  const soft = (r: Region) => Math.max(2.5, 150 * r.pixel);
+
+  it('keeps a person’s shadow nearly as crisp as with no rails, however long they are', () => {
+    expect(soft(fitShadow(sun, person, from, PIXELS)!)).toBe(2.5);
+    const { tall, low } = rails(200);
+    expect(tall).toEqual([]);
+    const near = fitShadow(sun, person, from, PIXELS, low)!;
+    expect(Math.max(near.width, near.height)).toBeLessThan(35);
+    expect(soft(near)).toBeLessThan(3.5);
+    // Counted as far as everything else, they made it more than twice as soft.
+    const far = fitShadow(sun, [...person, ...low], from, PIXELS)!;
+    expect(Math.max(far.width, far.height)).toBeGreaterThan(65);
+    expect(soft(far)).toBeGreaterThan(6);
+  });
+
+  it('counts a raised track, and the posts under it, as far as anything else', () => {
+    const { tall, low } = rails(200, 3);
+    // Only the feet of its posts are on the ground.
+    const all = fitShadow(sun, [...person, ...tall, ...low], from, PIXELS)!;
+    expect(fitShadow(sun, [...person, ...tall], from, PIXELS, low)).toEqual(all);
+  });
+
+  it('gets no softer all at once as the camera turns to it or goes along it', () => {
+    const { low } = rails(200);
+    const looking = (at: Vec3, angle: number): Seen => ({
+      ...seen(at),
+      forward: v(Math.sin(angle), 0, Math.cos(angle)),
+      right: v(-Math.cos(angle), 0, Math.sin(angle)),
+    });
+    for (const camera of [
+      (i: number) => looking(v(0, 1.6, -5), (i / 1200) * 2 * Math.PI),
+      (i: number) => looking(v(2.4, 2.2, i / 15 - 40), 0),
+      (i: number) => looking(v(-4, 1.6, i / 15 - 40), Math.PI / 2),
+    ]) {
+      let last: Region | null = null;
+      for (let i = 0; i < 1200; i++) {
+        const from = camera(i);
+        const beside = at(from.at.x + 3 * from.forward.x, 0, from.at.z + 3 * from.forward.z);
+        const r = fitShadow(sun, boxPoints(block, beside), from, PIXELS, low)!;
+        if (last) expect(Math.abs(r.pixel / last.pixel - 1)).toBeLessThan(0.02);
+        last = r;
+      }
+    }
+  });
+
+  it('draws no map where rails are the only thing and none are near', () => {
+    const { low } = rails(20);
+    expect(fitShadow(sun, [], seen(v(900, 1.6, 0)), PIXELS, low)).toBeNull();
   });
 });
 
