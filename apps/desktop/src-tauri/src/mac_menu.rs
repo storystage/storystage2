@@ -1,7 +1,7 @@
 //! The Mac's menu bar: Tauri's own, but with a Quit that closes the window, so the film is saved
 //! first (closing.rs, spec 05 section 6.7). The system's own Quit item ends the app at once.
 //!
-//! Quit in the Dock, and shutting down, don't come this way: macOS ends the app itself.
+//! Quit in the Dock, signing out and shutting down don't come this way (mac_quit.rs).
 
 use tauri::menu::{Menu, MenuEvent, MenuItem, MenuItemKind};
 use tauri::{AppHandle, Manager, Wry};

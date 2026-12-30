@@ -64,7 +64,7 @@ mod desktop {
     }
 
     /// A minimised window can be closed from the taskbar. A question in it must be seen.
-    fn bring_back(app: &AppHandle) {
+    pub fn bring_back(app: &AppHandle) {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.unminimize();
             let _ = window.set_focus();
@@ -149,7 +149,7 @@ mod desktop {
 
     /// Asks the studio to save because the session is ending. The number to wait for, or `None` if
     /// there's nothing to lose.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn session_ending(app: &AppHandle) -> Option<u64> {
         let closing = app.state::<Closing>();
         let (turn, studio) = {
@@ -162,12 +162,12 @@ mod desktop {
         Some(turn)
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn session_answer(app: &AppHandle, turn: u64) -> Option<Answer> {
         app.state::<Closing>().lock().waiting.session_answer(turn)
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn session_gave_up(app: &AppHandle, turn: u64) {
         app.state::<Closing>().lock().waiting.session_gave_up(turn);
     }
@@ -182,7 +182,9 @@ mod desktop {
 
 #[cfg(desktop)]
 pub use desktop::{requested, Closing};
-#[cfg(windows)]
+#[cfg(target_os = "macos")]
+pub use desktop::bring_back;
+#[cfg(any(windows, target_os = "macos"))]
 pub use desktop::{session_answer, session_ending, session_gave_up};
 
 /// The studio starts listening. It hears a number each time the window is asked to close, and

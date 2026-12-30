@@ -16,6 +16,8 @@ mod key_dialog;
 mod links;
 #[cfg(target_os = "macos")]
 mod mac_menu;
+#[cfg(target_os = "macos")]
+mod mac_quit;
 mod picker;
 mod prompter;
 #[cfg(windows)]
@@ -111,6 +113,8 @@ pub fn run() {
             links::main_window(app)?;
             #[cfg(windows)]
             session_end::watch(app.handle());
+            #[cfg(target_os = "macos")]
+            mac_quit::watch(app.handle());
             Ok(())
         })
         .on_window_event(|_window, _event| {
