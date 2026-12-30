@@ -13,7 +13,14 @@ import type {
   PlacedSketch,
   ScriptLine,
 } from '@storystage/production';
-import type { BackstageId, Micros, StandIn, Transform } from '@storystage/story-api';
+import {
+  sameModel,
+  modelKeyOf,
+  type BackstageId,
+  type Micros,
+  type StandIn,
+  type Transform,
+} from '@storystage/story-api';
 import { facing, figureOnPicture, heightOnPicture, type OnPicture, type View } from './geometry.ts';
 import type { Overlapping } from './overlaps.ts';
 import type { FrameSpan } from './spans.ts';
@@ -162,9 +169,6 @@ export const UNFLIPPED_FACES: 'left' | 'right' = 'left';
 
 const VIEWS: readonly View[] = ['front', 'threeQuarter', 'side', 'back'];
 
-const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn) =>
-  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
-
 /** Words compared as captions compare them: case, spacing and end marks aside. */
 function sameWords(a: string, b: string): boolean {
   const plain = (text: string) => {
@@ -250,7 +254,7 @@ function match(
       !cast.some((c) => sameModel(c, s.item))
     )
       continue;
-    const key = typeof s.item === 'string' ? s.item : `standIn:${s.item.standIn}`;
+    const key = modelKeyOf(s.item);
     models.set(key, [...(models.get(key) ?? []), s]);
   }
   const x = (c: Seen) => pictured.get(c)!.x;

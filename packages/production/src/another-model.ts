@@ -14,14 +14,14 @@ import {
 } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
 import {
-  shapeOf,
+  sameModel,
   typeOfClass,
   type BackstageId,
   type SceneObjectSetup,
   type StandIn,
-  type Vec3,
 } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
+import { underside } from './underside.ts';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStep } from './scenes.ts';
 import {
@@ -38,10 +38,6 @@ type Item = Pick<
   BackstageItem,
   'id' | 'section' | 'class' | 'joints' | 'defaultSize' | 'glows' | 'light'
 >;
-
-/** Whether two are the same model: the same Backstage id, or stand-ins with the same label. */
-export const sameModel = (a: Model, b: Model): boolean =>
-  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** The least and most an object's size can be on the Production stage: its scale. */
 export const OBJECT_SIZE = { min: 0.1, max: 10 } as const;
@@ -183,27 +179,6 @@ export function changeModel(
   };
 }
 
-/**
- * Where the new model stands. A model stands on its origin, and a ball or a ring has its own at its
- * centre (format 1.21.0): so it goes to the ball's underside, or it would float. That's along
- * the ball's own way down, as the model is turned as the ball was.
- */
-function standingPlace({
-  model,
-  transform: { position, rotation: q, scale },
-}: SceneObjectSetup): Vec3 {
-  if (typeof model === 'string' || !model.size) return position;
-  const shape = shapeOf(model);
-  if (shape !== 'ball' && shape !== 'ring') return position;
-  // Half its height, along its own way down.
-  const down = -(model.size.y * scale.y) / 2;
-  return {
-    x: position.x + 2 * (q.x * q.y - q.w * q.z) * down,
-    y: position.y + (1 - 2 * (q.x * q.x + q.z * q.z)) * down,
-    z: position.z + 2 * (q.y * q.z + q.w * q.x) * down,
-  };
-}
-
 /** The set-up entry with its new model: as tall as it is now if it can be, with what still fits. */
 function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now']) {
   // A stand-in with no size says nothing of how tall the thing is, so the model's own height counts.
@@ -227,7 +202,8 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
     class: item.class,
     transform: {
       ...object.transform,
-      position: standingPlace(object),
+      // A ball's or a ring's origin is its centre, and a model's is its underside.
+      position: underside(object.model, object.transform),
       scale: { x: scale.x * by, y: scale.y * by, z: scale.z * by },
     },
   };
