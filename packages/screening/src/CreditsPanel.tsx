@@ -1,4 +1,5 @@
 import { licenceAddress, type CreditBlock } from '@storystage/export';
+import type { Timeline } from '@storystage/playback';
 import { TEXT_LIMITS, type CreditSection, type FilmOwnCredits } from '@storystage/production';
 import { Button, NeutralNote, TextField } from '@storystage/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +25,8 @@ export type MandatoryCredits =
       readonly kind: 'ready';
       readonly blocks: readonly CreditBlock[];
       readonly roll: readonly CreditBlock[];
+      /** The film as the export will play it. */
+      readonly film?: Timeline;
     }
   /** The film stops with an error, so it can't be exported and has no last scene to follow. */
   | { readonly kind: 'stops' }
