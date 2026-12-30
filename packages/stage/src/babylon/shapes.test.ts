@@ -21,7 +21,14 @@ const SIZE = { x: 2, y: 0.5, z: 1 };
 
 const setup = (model: StandIn): SceneSetup => ({
   backdrop: {},
-  objects: [{ id: it1, model, class: 'Prop', transform: IDENTITY }],
+  objects: [
+    {
+      id: it1,
+      model,
+      class: model.shape === 'billboard' ? 'Billboard' : 'Prop',
+      transform: IDENTITY,
+    },
+  ],
   camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -5 } } },
   markers: [],
 });
@@ -42,16 +49,19 @@ describe('a simple shape', () => {
     return { stage, meshes };
   }
 
-  it.each(STAND_IN_SHAPES)('%s: fills its box, with no nose and no label', async (shape) => {
-    const { meshes } = await drawn({ standIn: 'A thing', shape, size: SIZE });
-    expect(meshes.map((m) => m.name)).toEqual([`it ${shape}`]);
-    const box = standInBox(SIZE, shape);
-    const { minimumWorld: min, maximumWorld: max } = meshes[0]!.getBoundingInfo().boundingBox;
-    for (const side of ['x', 'y', 'z'] as const) {
-      expect(min[side]).toBeCloseTo(box.min[side], 2);
-      expect(max[side]).toBeCloseTo(box.max[side], 2);
-    }
-  });
+  it.each(STAND_IN_SHAPES.filter((s) => s !== 'billboard'))(
+    '%s: fills its box, with no nose and no label',
+    async (shape) => {
+      const { meshes } = await drawn({ standIn: 'A thing', shape, size: SIZE });
+      expect(meshes.map((m) => m.name)).toEqual([`it ${shape}`]);
+      const box = standInBox(SIZE, shape);
+      const { minimumWorld: min, maximumWorld: max } = meshes[0]!.getBoundingInfo().boundingBox;
+      for (const side of ['x', 'y', 'z'] as const) {
+        expect(min[side]).toBeCloseTo(box.min[side], 2);
+        expect(max[side]).toBeCloseTo(box.max[side], 2);
+      }
+    },
+  );
 
   it('stands on its origin, but for a ball, a disc and a ring, which are centred on it', () => {
     const up = (shape: (typeof STAND_IN_SHAPES)[number]) => {
@@ -76,6 +86,46 @@ describe('a simple shape', () => {
       { x: 1, y: NaN, z: 1 },
     ])
       expect(() => standInBox(size, 'ball')).toThrow('more than 0');
+  });
+
+  it('is a board, whose back is as its front until it’s painted, and takes a while to change', async () => {
+    const board: StandIn = { standIn: 'Sign', shape: 'billboard', size: SIZE };
+    const { stage, meshes } = await drawn(board, [
+      { object: it1, kind: 'paint', paint: '#ff0000' },
+      { object: it1, kind: 'opacity', to: 0.5 },
+    ]);
+    const colours = () =>
+      meshes.map((m) => (m.material as StandardMaterial).diffuseColor.toHexString());
+    expect(meshes.map((m) => m.name)).toEqual(['it front', 'it back']);
+    expect(meshes.map((m) => m.visibility)).toEqual([0.5, 0.5]);
+    expect(colours()).toEqual(['#FF0000', '#FF0000']);
+    // Together they fill the box, front and back.
+    const depths = meshes.map((m) => {
+      const { minimumWorld: min, maximumWorld: max } = m.getBoundingInfo().boundingBox;
+      return [min.z, max.z];
+    });
+    [0, 0.005, -0.005, 0].forEach((z, i) => expect(depths.flat()[i]).toBeCloseTo(z, 5));
+    stage.schedule([cmd(1, 2, { object: it1, kind: 'backPaint', paint: '#0000ff' })]);
+    stage.seek(micros(2));
+    expect(colours()).toEqual(['#FF0000', '#800080']);
+    stage.seek(micros(4));
+    expect(colours()).toEqual(['#FF0000', '#0000FF']);
+    stage.schedule([cmd(5, 0, { object: it1, kind: 'backPaint', paint: null })]);
+    stage.seek(micros(6));
+    expect(colours()).toEqual(['#FF0000', '#FF0000']);
+  });
+
+  it('starts with the back its set-up gives it, and only a billboard does', async () => {
+    const at = micros(0);
+    const back = async (cls: 'Billboard' | 'Prop') => {
+      const stage = new FakeStage();
+      const plain = setup({ standIn: 'Sign', shape: 'billboard' });
+      const [sign] = plain.objects;
+      await stage.load({ ...plain, objects: [{ ...sign!, class: cls, backPaint: 'blue' }] });
+      return stage.answer({ kind: 'look', object: it1, at }).value;
+    };
+    expect(await back('Billboard')).toMatchObject({ paint: null, backPaint: 'blue' });
+    expect(await back('Prop')).toMatchObject({ backPaint: null });
   });
 
   it('is a labelled block when it has no shape, or one from a newer StoryStage', async () => {
