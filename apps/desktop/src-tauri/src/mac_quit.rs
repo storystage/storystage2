@@ -67,13 +67,16 @@ extern "C-unwind" fn should_terminate(_: &AnyObject, _: Sel, _: &AnyObject) -> u
     let Some(app) = APP.get() else { return NOW };
     let Some(window) = app.get_webview_window("main") else { return NOW };
     if !session_is_ending() {
+        eprintln!("quit: only the app");
         let _ = window.close();
         return CANCEL;
     }
     let Some(turn) = closing::session_ending(app) else { return NOW };
     // On a thread of its own: macOS runs the main one in a mode of its own until it's answered.
     std::thread::spawn(move || {
+        let start = Instant::now();
         let answer = wait(app, turn);
+        eprintln!("quit: the session is ending, and the studio said {answer:?} after {:?}", start.elapsed());
         let _ = app.run_on_main_thread(move || reply(app, answer));
     });
     LATER
@@ -96,6 +99,7 @@ fn wait(app: &AppHandle, turn: u64) -> Option<Answer> {
 
 fn reply(app: &AppHandle, answer: Option<Answer>) {
     let Some(main) = MainThreadMarker::new() else { return };
+    eprintln!("quit: answered macOS");
     NSApplication::sharedApplication(main)
         .replyToApplicationShouldTerminate(answer == Some(Answer::Close));
     match answer {
