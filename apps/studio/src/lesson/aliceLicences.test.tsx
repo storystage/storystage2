@@ -190,18 +190,18 @@ describe('a world’s pictures (S1, 30 Dec 2026)', () => {
   }
   const licences = (p: Production) => usedPictures(p).map((c) => c.licence);
 
-  it('is one question, last, and its answer is every picture’s', async () => {
+  it('is one question, first, and its answer is every picture’s', async () => {
     const user = userEvent.setup();
     const { asks, onDone, dialog } = askAbout(pictured(3));
-    expect(asks.map((a) => a.name)).toEqual(['Rocket', 'Rain', '3 pictures']);
-    await user.click(row(/^Rocket/));
-    await user.click(row(/^3 pictures In the Alice world Not answered yet/));
+    expect(asks.map((a) => a.name)).toEqual(['3 pictures', 'Rocket', 'Rain']);
+    // Open at once, so nobody can answer the rest without seeing what it says about people.
+    expect(dialog.getByText(/^If any of them shows a person, ask a teacher/)).toBeTruthy();
+    expect(row(/^3 pictures In the Alice world Not answered yet/)).toBeTruthy();
     expect(
       dialog.getByText(
         'This answer is for all 3 pictures. If they came from different places, choose “Not sure”. You can change it for each picture later, under Objects in this scene.',
       ),
     ).toBeTruthy();
-    expect(dialog.getByText(/^If any of them shows a person, ask a teacher/)).toBeTruthy();
     await user.click(dialog.getByText('CC BY-NC', { exact: true }));
     expect(
       dialog.getByText(

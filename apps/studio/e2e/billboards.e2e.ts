@@ -1,6 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { demoProduction, saveProduction } from '../../../packages/production/src/index.ts';
+import {
+  addObject,
+  demoProduction,
+  importPicture,
+  saveProduction,
+  withPicture,
+} from '../../../packages/production/src/index.ts';
+import { IDENTITY, STARTING_SIZE } from '../../../packages/story-api/src/index.ts';
 import { openSettings } from './openSettings.ts';
 import { openFilm, savedBytes, savedFilm } from './parity/film.ts';
 
@@ -18,8 +25,7 @@ const SIZES = [
   },
 ] as const;
 
-/** A photo as a camera makes it: a JPEG with words of the camera's own beside the picture. */
-async function photo(page: Page, width: number, height: number): Promise<Buffer> {
+async function jpeg(page: Page, width: number, height: number): Promise<Buffer> {
   const url = await page.evaluate(
     ([w, h]) => {
       const canvas = document.createElement('canvas');
@@ -34,7 +40,12 @@ async function photo(page: Page, width: number, height: number): Promise<Buffer>
     },
     [width, height],
   );
-  const made = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+}
+
+/** A photo as a camera makes it: a JPEG with words of the camera's own beside the picture. */
+async function photo(page: Page, width: number, height: number): Promise<Buffer> {
+  const made = await jpeg(page, width, height);
   const words = Buffer.from('Exif\0\0TAKEN-AT-HOME');
   const length = Buffer.alloc(2);
   length.writeUInt16BE(words.length + 2);
@@ -195,4 +206,49 @@ test('a picture shows in its billboard’s settings, never on a frame, in My fil
   await openSettings(page, 'Class set-up');
   await expect(page.getByRole('region', { name: 'The bin' })).toContainText('The Gallery');
   expect(await filmPictures(page)).toBe(0);
+});
+
+// Only an Alice world gives a shape a picture, so the film is made as the import leaves one.
+test('a shape’s picture can be taken off, and the keyboard keeps its place', async ({ page }) => {
+  test.setTimeout(90_000);
+  const start = demoProduction();
+  const scene = start.scenes[0]!.id;
+  const model = { standIn: 'Ball', shape: 'ball', size: STARTING_SIZE.ball } as const;
+  const added = addObject(
+    start,
+    scene,
+    { model, class: 'Prop', name: 'ball', transform: IDENTITY },
+    'Add',
+  );
+  if (!added.ok) throw new Error(added.refusal.code);
+  const bytes = new Uint8Array(await jpeg(page, 400, 300));
+  const picked = { size: bytes.length, read: () => Promise.resolve(bytes) };
+  const made = await importPicture(start, picked, () =>
+    Promise.resolve({ bytes, width: 400, height: 300 }),
+  );
+  if (!made.ok) throw new Error(made.message);
+  const film = withPicture(added.step.production, scene, 'ball', 'front', made.picture);
+  if ('code' in film) throw new Error(film.code);
+  const pictures = new Map([[`pictures/${made.picture.file}`, made.bytes]]);
+
+  await openFilm(
+    page,
+    saveProduction(film, { audio: new Map(), models: new Map(), pictures }),
+    'Blocks',
+  );
+  const objects = page.getByRole('region', { name: 'Objects in this scene' });
+  const unfold = objects.getByRole('button', { name: /^Unfold/ });
+  if (await unfold.isVisible()) await unfold.click();
+  await objects.getByRole('option', { name: /^ball/ }).click();
+  const row = objects.getByRole('group', { name: 'Picture', exact: true });
+  await expect(row.getByRole('img', { name: 'A picture' })).toBeVisible();
+  await expect(row.getByRole('button', { name: /^(Add|Change)/ })).toHaveCount(0);
+  await row.scrollIntoViewIfNeeded();
+  expect(await faults(page, '.pr-objects')).toEqual([]);
+
+  await row.getByRole('button', { name: 'Remove picture from ball' }).press('Enter');
+  await expect(row).toHaveCount(0);
+  await expect(objects.getByRole('group', { name: 'Where ball is' })).toBeFocused();
+  await page.keyboard.press('Control+z');
+  await expect(row.getByRole('img', { name: 'A picture' })).toBeVisible();
 });

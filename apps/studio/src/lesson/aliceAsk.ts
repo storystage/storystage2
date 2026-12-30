@@ -76,6 +76,8 @@ export function asksOf(
   files: ReadonlyMap<string, Uint8Array>,
 ): readonly AliceAsk[] {
   return [
+    // First, so it's open as the window comes: it says to ask an adult if one shows a person.
+    ...picturesOf(p),
     ...models
       .filter((m) => m.origin === 'own')
       .map(({ id, name, maker }): AliceAsk => ({
@@ -85,7 +87,6 @@ export function asksOf(
         ...(maker ? { maker } : {}),
       })),
     ...soundsOf(p, files),
-    ...picturesOf(p),
   ];
 }
 
