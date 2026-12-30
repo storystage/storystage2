@@ -50,7 +50,8 @@ async function playScene(spec: StarterSpec, name: string, acts: readonly [number
     };
     if (callee?.name === 'goToScene' && run.blocks.some((b) => b.node === id))
       went.add(
-        spec.scenes[production.scenes.findIndex((s) => JSON.stringify(args).includes(s.id))]!.name,
+        spec.scenes[production.scenes.findIndex((s) => JSON.stringify(args).includes(`"${s.id}"`))]!
+          .name,
       );
     Object.values(node).forEach(find);
   };
@@ -68,18 +69,20 @@ describe('The Missing Observatory Lens, played', () => {
   const play = (acts: readonly [number, string][]) => playScene(missingLens, 'clues', acts);
   const last = (said: readonly string[]) => said.at(-1);
 
-  it('won’t let anybody be named with no clue, or with only one', async () => {
-    const wait = typeset('Not yet! Look at the telescope and the lantern first.');
+  const wait = typeset('Not yet! Look at the telescope and the lantern first.');
+
+  it('won’t let anybody be named with no clue', async () => {
     expect(last((await play([[8, 'bell']])).said)).toBe(wait);
-    for (const clue of ['telescope', 'box', 'lantern']) {
-      const run = await play([
-        [8, clue],
-        [14, 'bell'],
-        [20, 'owl'],
-      ]);
-      expect(run.said).toContain(wait);
-      expect(run.went).toEqual([]);
-    }
+  });
+
+  it.each(['telescope', 'box', 'lantern'])('nor with only one, the %s', async (clue) => {
+    const run = await play([
+      [8, clue],
+      [14, 'bell'],
+      [20, 'owl'],
+    ]);
+    expect(run.said).toContain(wait);
+    expect(run.went).toEqual([]);
   });
 
   it('goes to the ending when Owl is named, by click', async () => {
@@ -94,8 +97,8 @@ describe('The Missing Observatory Lens, played', () => {
 
   it('plays the same by the number keys alone', async () => {
     const run = await play([
-      [8, 'key:digit2'],
-      [15, 'key:digit1'],
+      [8, 'key:digit1'],
+      [15, 'key:digit2'],
       [21, 'key:digit6'],
       [27, 'key:digit5'],
     ]);
@@ -257,5 +260,14 @@ describe('Spaceship: The Three Trials, played', () => {
       [15.2, 'green'],
     ]);
     expect(won.went).toEqual(['launch']);
+  });
+
+  it('trial 3: the same crystal counts again a second later', async () => {
+    const run = await playScene(spaceshipTrials, 'fuel', [
+      [11, 'purple'],
+      [12.1, 'green'],
+      [13.2, 'green'],
+    ]);
+    expect(run.went).toEqual(['launch']);
   });
 });

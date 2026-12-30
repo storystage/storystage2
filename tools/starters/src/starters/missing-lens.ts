@@ -87,10 +87,10 @@ const bell: ObjectSpec = {
   scale: 1.4,
 };
 
-/** What the viewer can choose: the object, its number key and what happens. */
+/** What the viewer can choose: the object, its number key and what happens, from the left of the picture. */
 const CHOICES = [
-  ['telescope, box', 'digit1', 'lookAtTelescope'],
-  ['lantern', 'digit2', 'lookAtLantern'],
+  ['lantern', 'digit1', 'lookAtLantern'],
+  ['telescope, box', 'digit2', 'lookAtTelescope'],
   ['cat', 'digit3', 'askCat'],
   ['parrot', 'digit4', 'askParrot'],
   ['owl', 'digit5', 'askOwl'],
@@ -124,7 +124,7 @@ export const missingLens: StarterSpec = {
     'Maryam wants to watch the shooting stars, but somebody has borrowed the lens from her telescope. The viewer looks at two clues and talks to Cat, Parrot and Owl. Each clue rules somebody out. When the viewer has both, they ring the bell and name who has the lens, and everybody watches the sky together.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   filmKind: 'interactive',
-  pictureAt: 1,
+  pictureAt: 46.6,
   backdrop: { template: 'sunset', ground: 'grass' },
   scenes: [
     {
@@ -245,14 +245,14 @@ export const missingLens: StarterSpec = {
         // is big enough for a small finger on a tablet.
         // Looking down a little lifts everybody above the captions.
         call('camera', 'turn', ['forward', 0.022], { duration: 0 }, 'f2-1'),
-        call('maryam', 'say', ['Click things to find clues. Click friends to talk.'], {}, 'f2-1'),
+        call('maryam', 'say', ['Click or tap things for clues, and friends to talk.'], {}, 'f2-1'),
         call('maryam', 'say', ['Then ring the bell to say who has it!'], {}, 'f2-2'),
       ],
       listeners: choices,
       frames: [
         {
           name: 'f2-1',
-          caption: 'Two clues and three friends. Click them, or press 1 to 5.',
+          caption: 'Two clues and three friends. Click or tap them, or press 1 to 5.',
           shot: 'wide',
           seconds: 5,
           sketches: [
@@ -283,7 +283,7 @@ export const missingLens: StarterSpec = {
         { text: 'The viewer looks for clues and talks to Cat, Parrot and Owl.' },
         {
           character: 'Maryam',
-          text: 'Click things to find clues. Click friends to talk.',
+          text: 'Click or tap things for clues, and friends to talk.',
           frame: 'f2-1',
         },
         { character: 'Maryam', text: 'Then ring the bell to say who has it!', frame: 'f2-2' },
@@ -301,7 +301,7 @@ export const missingLens: StarterSpec = {
           name: 'star',
           model: backstageId('storystage/Prop/fireball'),
           class: 'Prop',
-          at: [9, 6.5, 18],
+          at: [9, 4.6, 18],
           scale: 0.35,
         },
       ],
@@ -312,7 +312,13 @@ export const missingLens: StarterSpec = {
         call('camera', 'frameShot', ['wide', 'telescope, cat'], { duration: 0 }, 'f3-2'),
         call('maryam', 'say', ['Thank you, Owl. Next time, just ask!'], {}, 'f3-2'),
         together(
-          call('star', 'move', ['right', 18], { duration: 4 }, 'f3-2'),
+          call(
+            'star',
+            'move',
+            ['right', 18],
+            { duration: 4, animationStyle: 'beginAndEndAbruptly' },
+            'f3-2',
+          ),
           call('maryam', 'say', ['Look! A shooting star!'], {}, 'f3-2'),
         ),
         call('this', 'fadeToBlack', [], {}, 'f3-2'),

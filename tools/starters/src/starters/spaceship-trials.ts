@@ -30,6 +30,7 @@ import {
   random,
   run,
   set,
+  inOrder,
   together,
   variable,
   when,
@@ -143,10 +144,10 @@ const add = (crystalName: string, amount: number): readonly Code[] => [
   when(variable('ready'), [
     set('ready', false),
     set('fuel', plusWhole('$fuel', amount)),
-    ...hop(crystalName),
     when(
       equal('$fuel', 10),
       [
+        ...hop(crystalName),
         play('kofi', RIGHT),
         call('kofi', 'say', ['Exactly 10! Full power!']),
         call('this', 'goToScene', ['launch']),
@@ -155,12 +156,19 @@ const add = (crystalName: string, amount: number): readonly Code[] => [
         when(
           greater('$fuel', 10),
           [
+            ...hop(crystalName),
             play('kofi', WRONG),
             call('kofi', 'say', [join('Too much! That made ', '$fuel')], { duration: 2.5 }),
             set('fuel', 0),
             call('kofi', 'say', ['The tank is empty again.']),
           ],
-          [call('kofi', 'say', [join('Fuel: ', '$fuel')], { duration: 1 })],
+          // Together, so the next tap has only a second to wait.
+          [
+            together(
+              inOrder(...hop(crystalName)),
+              call('kofi', 'say', [join('Fuel: ', '$fuel')], { duration: 1 }),
+            ),
+          ],
         ),
       ],
     ),
@@ -181,7 +189,7 @@ export const spaceshipTrials: StarterSpec = {
     parts: ['setup', 'conflict', 'challenge', 'climax', 'resolution'],
   },
   filmKind: 'interactive',
-  pictureAt: 1,
+  pictureAt: 66,
   backdrop: { template: 'moon', ground: 'moon' },
   scenes: [
     {
@@ -258,7 +266,7 @@ export const spaceshipTrials: StarterSpec = {
         call('camera', 'turn', ['forward', 0.022], { duration: 0 }, 'f2-1'),
         call('kofi', 'say', ['Trial 1. Watch the crystals.'], {}, 'f2-1'),
         run('showSignal', 'f2-1'),
-        call('kofi', 'say', ['Now copy them. Click, or press 1, 2 and 3.'], {}, 'f2-2'),
+        call('kofi', 'say', ['Now copy them. Click or tap, or use keys 1 to 3.'], {}, 'f2-2'),
       ],
       listeners: [
         clicked('gold', 'tapGold'),
@@ -297,7 +305,11 @@ export const spaceshipTrials: StarterSpec = {
       script: [
         { text: 'Three crystals hop, one after another.' },
         { character: 'Kofi', text: 'Trial 1. Watch the crystals.', frame: 'f2-1' },
-        { character: 'Kofi', text: 'Now copy them. Click, or press 1, 2 and 3.', frame: 'f2-2' },
+        {
+          character: 'Kofi',
+          text: 'Now copy them. Click or tap, or use keys 1 to 3.',
+          frame: 'f2-2',
+        },
       ],
     },
     {
@@ -414,7 +426,7 @@ export const spaceshipTrials: StarterSpec = {
         call('camera', 'turn', ['forward', 0.022], { duration: 0 }, 'f4-1'),
         call('kofi', 'say', ['Trial 3. The tank needs exactly 10.'], {}, 'f4-1'),
         call('kofi', 'say', ['The big crystal gives 4. The small one gives 3.'], {}, 'f4-2'),
-        call('kofi', 'say', ['Click them, or press 4 or 3.'], {}, 'f4-2'),
+        call('kofi', 'say', ['Click or tap them, or press 4 or 3.'], {}, 'f4-2'),
       ],
       listeners: [
         clicked('purple', 'addFour'),
@@ -454,7 +466,7 @@ export const spaceshipTrials: StarterSpec = {
           text: 'The big crystal gives 4. The small one gives 3.',
           frame: 'f4-2',
         },
-        { character: 'Kofi', text: 'Click them, or press 4 or 3.', frame: 'f4-2' },
+        { character: 'Kofi', text: 'Click or tap them, or press 4 or 3.', frame: 'f4-2' },
       ],
     },
     {
@@ -464,7 +476,8 @@ export const spaceshipTrials: StarterSpec = {
       objects: [
         kofi(1.6, 5),
         rocket(-1.4, 9),
-        // An effect comes from the middle of a thing, so the smoke is this stone's, on the ground.
+        // An effect comes from a thing's middle and is sized by it, so the launch's smoke is made by
+        // this stone, on the ground, and much bigger than it.
         {
           name: 'stone',
           model: ROCK,
@@ -482,7 +495,7 @@ export const spaceshipTrials: StarterSpec = {
         call('camera', 'frameShot', ['wide', 'rocket'], { duration: 0 }, 'f5-2'),
         together(
           play('rocket', RUMBLE, 'f5-2'),
-          call('stone', 'makeEffect', ['smoke'], { effectSize: 1.5, keepGoingFor: 3 }, 'f5-2'),
+          call('stone', 'makeEffect', ['smoke'], { effectSize: 16, keepGoingFor: 3 }, 'f5-2'),
           call(
             'rocket',
             'move',
