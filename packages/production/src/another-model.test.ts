@@ -317,6 +317,50 @@ describe('changeModel', () => {
     expect(side.z).toBeCloseTo(1.5);
   });
 
+  it('leaves a ball alone when the learner’s own stand-in called Ball gets a model, and back', () => {
+    const { transform } = objectOf(exampleProduction());
+    const own: StandIn = { standIn: 'Ball' };
+    const ball: StandIn = { standIn: 'Ball', shape: 'ball' };
+    const one = withThing('Prop', own, transform);
+    const both = addObject(
+      one,
+      s1,
+      { name: 'Ball', class: 'Prop', model: ball, transform },
+      'Add ball',
+    );
+    if (!both.ok) throw new Error(both.refusal.code);
+    const base = both.step.production;
+    const frame = base.frames.find((f) => f.scene === s1)!;
+    const p: Production = {
+      ...base,
+      storyboard: {
+        ...base.storyboard,
+        cards: base.storyboard.cards.map((c) => (c.id === s1 ? { ...c, cast: [own, ball] } : c)),
+      },
+      frames: base.frames.map((f) =>
+        f === frame
+          ? {
+              ...f,
+              sketches: [own, ball].map((o, i) => ({ ...f.sketches[0]!, id: `ball${i}`, item: o })),
+            }
+          : f,
+      ),
+    };
+    const seen = (q: Production) => [
+      q.storyboard.cards.find((c) => c.id === s1)!.cast,
+      q.frames.find((f) => f.id === frame.id)!.sketches.map((k) => k.item),
+    ];
+    const next = aProp.item.id;
+    expect(seen(done(p, s1, 'thing', aProp).step.production)).toEqual([
+      [next, ball],
+      [next, ball],
+    ]);
+    expect(seen(done(p, s1, 'ball', aProp).step.production)).toEqual([
+      [own, next],
+      [own, next],
+    ]);
+  });
+
   it('leaves a billboard’s back colour behind, and the film still opens (format 1.21.0)', () => {
     const { transform } = objectOf(exampleProduction());
     const plain = withThing('Billboard', { standIn: 'Sign', shape: 'billboard' }, transform);
