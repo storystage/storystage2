@@ -1410,6 +1410,7 @@
   "update.upToDate": "StoryStage is up to date.",
   "update.onItsWay": "There’s a newer version, but it isn’t available for this device yet.",
   "update.available": "There’s a new version: StoryStage {version}.",
+  "update.nowFull": "This time StoryStage will download everything again, so it’s bigger.",
   "update.size": "It’s a {size} download. You can keep working while it downloads.",
   "update.new": "What’s new",
   "update.replacement": "There’s a problem with the version of StoryStage on this device.",

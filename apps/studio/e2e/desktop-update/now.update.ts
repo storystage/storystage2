@@ -145,41 +145,90 @@ test('Opened again as soon as it closes to update, that copy stands aside', asyn
   await filmIsWhole(await openedAgain('0.0.2'));
 });
 
-test('An installer that stops opens the old version again, which stays open', async () => {
-  await begin('0.0.1');
-  const app = await start();
-  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
-  await close(app);
-  // As it's left when Close and update now starts the installer.
-  const left = join(DATA, 'updates.json');
-  const trying = { version: '0.0.2', tries: 1, told: false };
-  const was = JSON.parse(readFileSync(left, 'utf8')) as object;
-  writeFileSync(left, JSON.stringify({ ...was, trying }));
+/** What a small installer that stops opens the app with (spec 05 section 4.10). */
+const STOPPED = ['--update-stopped'];
+const UPDATES = join(DATA, 'updates.json');
 
-  // In the installer's place, where Tauri's updater puts it: another program, for ten seconds.
+/** As Close and update now leaves things when it starts the installer. */
+function updateUnderWay() {
+  const trying = { version: '0.0.2', tries: 1, told: false, small: true };
+  const was = JSON.parse(readFileSync(UPDATES, 'utf8')) as object;
+  writeFileSync(UPDATES, JSON.stringify({ ...was, trying }));
+}
+
+/** In the installer's place, where Tauri's updater puts it: another program, for some seconds. */
+function installerFor(seconds: number) {
   const folder = join(tmpdir(), 'StoryStage 2-0.0.2-updater-aB3xYz');
   mkdirSync(folder, { recursive: true });
   const program = join(folder, 'StoryStage 2-0.0.2-installer.exe');
   cpSync(process.execPath, program);
   utimesSync(program, new Date(), new Date());
-  const installer = spawn(program, ['-e', 'setTimeout(() => {}, 10_000)'], { stdio: 'ignore' });
+  const script = `setTimeout(() => {}, ${seconds * 1000})`;
+  const installer = spawn(program, ['-e', script], { stdio: 'ignore' });
   let running = true;
-  installer.once('exit', () => (running = false));
+  const ended = new Promise<void>((done) =>
+    installer.once('exit', () => {
+      running = false;
+      done();
+    }),
+  );
+  return { running: () => running, ended };
+}
 
-  // Opened by a person meanwhile, it stands aside.
-  const eager = launch();
-  expect(await new Promise((done) => eager.once('exit', done))).toBe(0);
-  expect(running).toBe(true);
+/** How a copy that's opened, and closes itself, ended. */
+const closesItself = (words?: string[]) =>
+  new Promise((done) => launch(undefined, words).once('exit', done));
 
-  // Opened by the installer, it waits for it to end. Then it says what happened.
-  launch(undefined, ['--update-stopped']);
+test('An installer that stops opens the old version again, which stays open', async () => {
+  await begin('0.0.1');
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await close(app);
+  updateUnderWay();
+
+  // One that hasn't ended ten seconds later is no installer that stopped: the app stands aside.
+  const long = installerFor(20);
+  const since = Date.now();
+  expect(await closesItself(STOPPED)).toBe(0);
+  expect(Date.now() - since).toBeGreaterThan(9_000);
+  expect(long.running()).toBe(true);
+  await long.ended;
+
+  // Opened by a person as it runs, the app stands aside at once. Opened by the installer, it waits
+  // for it to end, then says what happened.
+  const short = installerFor(8);
+  expect(await closesItself()).toBe(0);
+  expect(short.running()).toBe(true);
+  launch(undefined, STOPPED);
   const page = await thePage();
-  expect(running).toBe(false);
+  expect(short.running()).toBe(false);
   await expect(says(page, NOT_UPDATED)).toBeVisible({ timeout: 60_000 });
-  await expect(says(page, /^It’s a \d+ MB download\./)).toBeVisible();
+  await expect(says(page, /so it’s bigger\. It’s a \d+ MB download\./)).toBeVisible();
   expect(github.files().filter((name) => name.endsWith('.exe'))).toEqual([]);
   expect(installed()?.version).toBe('0.0.1');
   await filmIsWhole(page);
+});
+
+test('With no installer running, the word it opens the app with changes nothing', async () => {
+  await begin('0.0.1');
+  const app = await start();
+  await expect(says(app.page, NEW)).toBeVisible({ timeout: 60_000 });
+  await close(app);
+  // No update was under way, so there's nothing to say, and nothing to write down.
+  const before = readFileSync(UPDATES, 'utf8');
+  let pid = launch(undefined, STOPPED).pid!;
+  let page = await thePage();
+  await expect(says(page, NEW)).toBeVisible({ timeout: 60_000 });
+  await expect(says(page, NOT_UPDATED)).toHaveCount(0);
+  await close({ page, pid });
+  expect(readFileSync(UPDATES, 'utf8')).toBe(before);
+
+  // One was, and the installer has gone already: it opens without waiting for it.
+  updateUnderWay();
+  pid = launch(undefined, STOPPED).pid!;
+  page = await thePage();
+  await expect(says(page, NOT_UPDATED)).toBeVisible({ timeout: 60_000 });
+  await close({ page, pid });
 });
 
 test('With a second copy open, neither is closed for the update until the other one is', async () => {

@@ -507,16 +507,24 @@ The size people see is the one they will download, so it differs between compute
 
 **The small installer** is made from the same program as the full one, in the same release job, by running Tauri's bundler again with our copy of its template (`windows/small.nsi`). It lists every kept file for the remover, but doesn't hold them. It has three checks of its own, which its signature covers, while the manifest isn't signed. It goes on only if all three are true, and otherwise stops with nothing changed:
 
-- it was started as an update. Somebody who runs it by hand would get StoryStage without its Backstage, so it tells them, in D's words, to use the full one;
+- it was started as an update. Somebody who runs it by hand would get StoryStage without its Backstage, so a box tells them, in D's words below;
 - `kept-files.txt` in the install folder holds the number it was built for;
 - the installed version is not newer than its own. The full installer does allow that, because a rollback needs it (4.3), so a changed manifest can still offer an older full build, as 4.5 says.
+
+**Its box,** titled "StoryStage update", for somebody who runs it by hand:
+
+> This file only updates a StoryStage that’s already installed, and it can’t be used by itself. Nothing on this computer has changed.
+>
+> To install StoryStage, go to storystage.org/download
+>
+> If you already have StoryStage, open it and choose Check for updates in Settings.
 
 **If the small installer stops, or doesn't finish,** the app has already closed itself. So that StoryStage doesn't vanish in the middle of a lesson:
 
 - **It opens again by itself** after Close and update now: still the old version, with the films as they were. The installer opens it, both when a check stops it and when copying a file fails. It shows no message of its own, as Tauri's template would for an older version.
 - **It tells the app that it stopped,** with `--update-stopped`. Otherwise the app would close itself again: one that starts while an installer is running stands aside for it. With that word it waits up to 10 seconds for the installer to end, and stands aside only if it's still running then. The app that opens is the old one, so the version before the first small update must have this already. `now.update.ts` tries it, with another program in the installer's place.
 - **The app says that the update didn't finish,** and offers it again on My films and in Settings. It's the full one now, with its size.
-- **Try again gives the size,** as it may be a much bigger download than the first.
+- **Try again gives the size,** as it may be a much bigger download than the first. After a small one that failed, its signature check included, it says why: "This time StoryStage will download everything again, so it’s bigger."
 - **It downloads nothing without being asked,** unless Update automatically is on. Then it tries once more by itself, as it does today after any failed update, and that's the full download.
 - **If the installer is ended from outside,** or the computer loses power, nothing opens the app, as today with a full one. After Update when I close it stays closed too. In both, it says so when it's next opened.
 

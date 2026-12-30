@@ -83,6 +83,8 @@ pub struct Shown {
     pub bytes: Option<u64>,
     pub notes: String,
     pub reason: String,
+    /// The small installer to this version failed here, so this is the full one (4.10).
+    pub after_small: bool,
 }
 
 /// `UpdateState`.
@@ -322,6 +324,7 @@ impl Flow {
         self.small = false;
         if let Some(offer) = &mut self.offer {
             offer.bytes = self.full_bytes;
+            offer.after_small = true;
             self.kept.small_failed = Some(offer.version.clone());
         }
     }
@@ -411,8 +414,8 @@ impl Flow {
         };
         let replacement = kind == Kind::Replacement;
         let same = self.offer.as_ref().is_some_and(|offer| offer.version == found.version);
-        let small =
-            found.small.filter(|_| self.kept.small_failed.as_deref() != Some(found.version));
+        let after_small = self.kept.small_failed.as_deref() == Some(found.version);
+        let small = found.small.filter(|_| !after_small);
         let same_installer = self.small == small.is_some();
         self.small = small.is_some();
         self.full_bytes = found.bytes;
@@ -422,6 +425,7 @@ impl Flow {
             bytes: small.or(found.bytes),
             notes: if replacement { String::new() } else { plain_text(found.notes) },
             reason: if replacement { self.withdrawn.clone().unwrap_or_default() } else { String::new() },
+            after_small,
         });
         if same && self.phase == Phase::Ready {
             if same_installer {
@@ -923,6 +927,10 @@ mod tests {
         (flow.takes_small(), flow.state(NOW).offer.unwrap().bytes)
     }
 
+    fn after_small(flow: &Flow) -> bool {
+        flow.state(NOW).offer.unwrap().after_small
+    }
+
     fn small_ready() -> Flow {
         let mut flow = start(Kept::default());
         look_small(&mut flow, "1.0.1");
@@ -938,6 +946,7 @@ mod tests {
         assert_eq!(takes(&flow), (true, Some(16)));
         look(&mut flow, "1.0.1");
         assert_eq!(takes(&flow), (false, Some(600)), "a kept file has gone since");
+        assert!(!after_small(&flow), "it never failed");
     }
 
     #[test]
@@ -950,11 +959,13 @@ mod tests {
         let state = next.state(NOW);
         assert!(state.notice && state.error == Some(Code::InstallFailed));
         assert_eq!(takes(&next), (false, Some(600)));
+        assert!(after_small(&next));
         let mut later = start(next.kept().clone());
         look_small(&mut later, "1.0.1");
         assert_eq!(takes(&later), (false, Some(600)), "at each start");
         look_small(&mut later, "1.0.2");
         assert_eq!(takes(&later), (true, Some(16)), "another build");
+        assert!(!after_small(&later));
     }
 
     #[test]
@@ -987,6 +998,7 @@ mod tests {
         flow.download(true).unwrap();
         flow.download_failed(Code::CheckFailed, None);
         assert_eq!(takes(&flow), (false, Some(600)));
+        assert!(after_small(&flow));
         let mut flow = small_ready();
         flow.start_install(false).unwrap();
         assert!(flow.install_ended());

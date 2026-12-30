@@ -247,7 +247,10 @@ function Choice({
         </p>
       )}
       {saysSize && offer && offer.bytes !== null && (
-        <p className="st-note">{words.t('update.size', { size: sizeWords(offer.bytes) })}</p>
+        <p className="st-note">
+          {phase === 'failed' && offer.afterSmall && `${words.t('update.nowFull')} `}
+          {words.t('update.size', { size: sizeWords(offer.bytes) })}
+        </p>
       )}
       {phase === 'downloading' && offer && (
         <Progress state={state} offer={offer} onCancel={() => ask(updates.cancel)} />

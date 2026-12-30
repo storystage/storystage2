@@ -21,6 +21,7 @@ const OFFER = {
   bytes: 615_000_000,
   notes: 'More animals.\nA faster export.',
   reason: '',
+  afterSmall: false,
 } as const;
 const STARTER = {
   id: 'splashdown',
@@ -196,10 +197,15 @@ describe('an update on My films', () => {
   it('says the size before trying again, as it may be a bigger download', async () => {
     const updates = pretendUpdates(HERE);
     await start(updates);
-    const size = () => inRow().queryByText(/^It’s a .* download\./);
+    const size = () => inRow().queryByText(/^It’s a 615 MB download\./);
+    const bigger = () => inRow().queryByText(/so it’s bigger\. It’s a 615 MB download\./);
     for (const error of ['install_failed', 'check_failed'] as const) {
       await act(async () => updates.set({ phase: 'failed', error }));
       expect(size()).toBeTruthy();
+      expect(bigger()).toBeNull();
+      await act(async () => updates.set({ offer: { ...OFFER, afterSmall: true } }));
+      expect(bigger()).toBeTruthy();
+      await act(async () => updates.set({ offer: OFFER }));
     }
     await act(async () => updates.set({ phase: 'failed', error: 'offline' }));
     expect(size()).toBeNull();

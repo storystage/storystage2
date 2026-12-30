@@ -226,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn versions_compare_as_numbers() {
+    fn a_newer_version_is_known_by_its_numbers() {
         assert!(is_newer("1.0.9", "1.0.10"));
         assert!(!is_newer("1.0.1", "1.0.1") && !is_newer("1.0.10", "1.0.9"));
         assert!(!is_newer("1.0.0", "1.0") && !is_newer("", "1.0.0"));
