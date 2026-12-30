@@ -636,3 +636,90 @@ test('a keyboard alone can steer where the scene’s own events have its keys (s
   await page.keyboard.up('Enter');
   await expect.poll(told).toEqual(['steer 0 0']);
 });
+
+/** Each move the film's code has asked the stage for since the last look, in metres. */
+async function watchMoves(page: Page) {
+  await page.addInitScript(() => {
+    const moves: number[] = [];
+    Object.assign(window, { moves });
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args);
+        this.addEventListener('message', ({ data }) => {
+          for (const c of data?.type === 'commands' ? data.commands : [])
+            if (c.kind === 'translate') moves.push(Math.hypot(c.by.x, c.by.y, c.by.z));
+        });
+      }
+    };
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { moves: number[] }).moves.splice(0)) as Promise<
+      number[]
+    >;
+}
+
+test('a held arrow moves things steadily until it’s let go, and a tap is one step (spec 22, 5.2)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const moved = await watchMoves(page);
+  const arrows = film((say) => {
+    const { target } = say('') as Extract<Statement, { kind: 'call' }>;
+    const args = { object: target! };
+    const event = 'moveWithArrowKeys';
+    return [{ id: id(), kind: 'listener', event, args, details: {}, params: [], body: [] }];
+  });
+  await openFilm(page, arrows, 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await expect(button('Play')).toBeEnabled({ timeout: 60_000 });
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await page.locator('.sr-canvas canvas').focus();
+  await moved();
+
+  const ways = {
+    keyboard: [() => page.keyboard.down('ArrowUp'), () => page.keyboard.up('ArrowUp')],
+    'on the screen': [
+      async () => {
+        await button('Up arrow').hover();
+        await page.mouse.down();
+      },
+      () => page.mouse.up(),
+    ],
+  } as const;
+  for (const [way, [down, up]] of Object.entries(ways)) {
+    await down();
+    await up();
+    await expect.poll(moved, way).toEqual([0.25]);
+    await down();
+    await page.waitForTimeout(1_500);
+    await up();
+    // What was on its way as it was let go.
+    await page.waitForTimeout(300);
+    const [step, ...on] = await moved();
+    expect(step, way).toBe(0.25);
+    expect(new Set(on), way).toEqual(new Set([0.125]));
+    const metres = on.length * 0.125;
+    // 2.5 metres a second for 1.25 seconds, and longer where the computer is busy: never 19 in 3.
+    expect(metres, way).toBeGreaterThan(2);
+    expect(metres, way).toBeLessThan(6);
+    await page.waitForTimeout(500);
+    expect(await moved(), way).toEqual([]);
+  }
+
+  // Paused with a key still down, and let go where the picture can't hear it.
+  await page.locator('.sr-canvas canvas').focus();
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(500);
+  await button('Pause').click();
+  await page.keyboard.up('ArrowUp');
+  await button('Play').click();
+  await page.waitForTimeout(300);
+  await moved();
+  await page.waitForTimeout(500);
+  expect(await moved()).toEqual([]);
+});
