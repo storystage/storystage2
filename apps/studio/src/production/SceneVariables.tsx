@@ -6,6 +6,10 @@
  * 0") with Rename, Change what it starts as and Remove. Each change is one undo step, from S6's
  * shared edits (`addSceneVariable` and the rest, #912), so Blocks and Tiles both see it. One the
  * code still uses can't be removed, and a dialog says where. D wrote the words.
+ *
+ * The film's own variables (27.1; spec 22, section 2) are made and kept in the same way, with a
+ * menu of their own: any scene uses them, and they last from one scene to the next. Either kind can
+ * be shown to the viewer as a score (section 2.1), with the maker's words beside it.
  */
 import {
   idMinter,
@@ -22,14 +26,23 @@ import {
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import {
   AI_PENCIL,
+  addFilmVariable,
   addSceneVariable,
   aiWords,
+  canShow,
   fill,
+  filmVariableNameProblem,
+  filmVariablesOf,
+  isFilmVariableName,
   removeSceneVariable,
   renameSceneVariable,
   restartSceneVariable,
   sceneVariableNameProblem,
   sceneVariablesOf,
+  showVariable,
+  shownProblem,
+  shownProblemWords,
+  viewerWords,
   word as storyWord,
 } from '@storystage/story-api/editing';
 import {
@@ -37,12 +50,14 @@ import {
   Dialog,
   Icon,
   NeutralNote,
+  SCORE_LIMIT,
   Segmented,
   TextField,
+  Toggle,
   messages,
   useThemeStyle,
 } from '@storystage/ui';
-import type { FormEvent } from 'react';
+import { useId, type FormEvent } from 'react';
 import {
   Button as AriaButton,
   Header,
@@ -54,27 +69,50 @@ import {
 } from 'react-aria-components';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words, type WordKey } from '../strings.ts';
+import { classWords } from './characters.ts';
 import { listWords } from './inputWords.ts';
 import { GIVES, type Gives } from './newMethodEdits.ts';
 
 /** What the dialog is doing: adding one, renaming one, changing its start, or saying it's used. */
 export type VariableDialog = (
-  | { readonly kind: 'add'; readonly name: string; readonly type: Gives; readonly start: string }
+  | ({
+      readonly kind: 'add';
+      /** The scene's, or the whole film's. */
+      readonly of: 'scene' | 'film';
+      readonly name: string;
+      readonly type: Gives;
+      readonly start: string;
+    } & Showing)
+  | ({ readonly kind: 'show'; readonly variable: FieldDecl } & Showing)
   | { readonly kind: 'rename'; readonly variable: FieldDecl; readonly name: string }
   | { readonly kind: 'restart'; readonly variable: FieldDecl; readonly start: string }
-  | { readonly kind: 'used'; readonly words: string; readonly at: NodeId | null }
+  | {
+      readonly kind: 'used';
+      readonly name: string;
+      readonly words: string;
+      readonly at: NodeId | null;
+    }
 ) & {
   /** Add, Rename or Change was pressed, so what won't do says why. */
   readonly tried?: boolean;
 };
 
+/** Whether the viewer sees it, and beside which words: `null` for its name's, until they're changed. */
+interface Showing {
+  readonly shows: boolean;
+  readonly shown: string | null;
+}
+
 /** A new variable's dialog: a whole number to start, starting at 0, named for the learner to change. */
-export const NEW_VARIABLE: VariableDialog = {
+export const newVariable = (of: 'scene' | 'film'): VariableDialog => ({
   kind: 'add',
+  of,
   name: '',
   type: 'WholeNumber',
   start: '0',
-};
+  shows: false,
+  shown: null,
+});
 
 const typeName = (type: TypeRef): Gives | null =>
   type.kind === 'story' && (GIVES as readonly string[]).includes(type.name)
@@ -187,6 +225,27 @@ export function sceneVariableWords(variable: FieldDecl): string {
   });
 }
 
+/**
+ * The scene that already shows as many values as a picture has room for, so `variable` (or a new one
+ * of `of`) can't join them; else `null`. One of the film's shows in every scene.
+ */
+function fullScene(
+  program: Program,
+  scenes: readonly NodeId[],
+  scene: NodeId,
+  film: boolean,
+  variable: NodeId | null,
+): NodeId | null {
+  const count = (fields: readonly FieldDecl[]) =>
+    fields.filter((f) => f.shown !== undefined && f.id !== variable).length;
+  const everywhere = count(filmVariablesOf(program));
+  return (
+    (film ? scenes : [scene]).find(
+      (s) => everywhere + count(sceneVariablesOf(program, s)) >= SCORE_LIMIT,
+    ) ?? null
+  );
+}
+
 /** The methods and listeners that hold `uses`, once each, in the order they're found. */
 function holdersOf(program: Program, uses: readonly NodeId[]): (MethodDecl | ListenerDecl)[] {
   const index = indexProgram(program);
@@ -201,6 +260,42 @@ function holdersOf(program: Program, uses: readonly NodeId[]): (MethodDecl | Lis
   return [...found.values()];
 }
 
+/**
+ * Where in the film `uses` are, in words: its scenes in their order ("scene 2"), then its
+ * characters' own moves ("penguin’s waddle").
+ */
+function placesOf(program: Program, scenes: readonly NodeId[], uses: readonly NodeId[]): string[] {
+  const index = indexProgram(program);
+  const inScenes = new Set<number>();
+  const inMoves = new Set<string>();
+  for (const use of uses) {
+    let method: MethodDecl | null = null;
+    let at = index.get(use);
+    while (at && at.node.kind !== 'type') {
+      if (at.node.kind === 'method') method = at.node;
+      at = at.parent ? index.get(at.parent) : undefined;
+    }
+    if (at?.node.kind !== 'type') continue;
+    const place = scenes.indexOf(at.node.id);
+    if (place >= 0) inScenes.add(place + 1);
+    else
+      inMoves.add(
+        method
+          ? words.t('production.filmVariable.inMove', {
+              model: classWords(at.node),
+              name: method.name,
+            })
+          : words.t('production.filmVariable.elsewhere'),
+      );
+  }
+  return [
+    ...[...inScenes]
+      .sort((a, b) => a - b)
+      .map((s) => words.t('filmKind.toLinear.sceneOnly', { n: s })),
+    ...inMoves,
+  ];
+}
+
 export interface SceneVariablesProps {
   host: EditorHost;
   /** The program as the Code editor shows it. */
@@ -209,6 +304,8 @@ export interface SceneVariablesProps {
   type: NodeId;
   /** The scene's number, for the words. */
   n: number;
+  /** Every scene's class, in the film's order, so a scene is its place in it. */
+  scenes: readonly NodeId[];
   /** The dialog open, if any: New opens it to add one. */
   dialog: VariableDialog | null;
   onDialog: (dialog: VariableDialog | null) => void;
@@ -230,6 +327,7 @@ export function SceneVariables({
   program,
   type,
   n,
+  scenes,
   dialog: open,
   onDialog: setOpen,
   nameOf,
@@ -239,7 +337,8 @@ export function SceneVariables({
 }: SceneVariablesProps) {
   const themeStyle = useThemeStyle();
   const tried = open?.tried === true;
-  const variables = sceneVariablesOf(program, type);
+  const aboutId = useId();
+  const isFilms = (v: FieldDecl) => filmVariablesOf(program).some((f) => f.id === v.id);
 
   const apply = (edits: readonly EditOperation[], label: string) => {
     const result = host.apply(edits, label, source);
@@ -250,17 +349,21 @@ export function SceneVariables({
   const show = (next: VariableDialog | null) => setOpen(next);
 
   const remove = (variable: FieldDecl) => {
-    const label = fill(storyWord('sceneVariable.removed'), { name: variable.name });
+    const label = fill(storyWord(`${isFilms(variable) ? 'film' : 'scene'}Variable.removed`), {
+      name: variable.name,
+    });
     const removed = removeSceneVariable(program, variable.id, label);
     if (!removed) return;
     if ('usedBy' in removed) {
-      const holders = holdersOf(program, removed.usedBy).map(nameOf);
+      const holders = isFilms(variable)
+        ? placesOf(program, scenes, removed.usedBy)
+        : holdersOf(program, removed.usedBy).map(nameOf);
       const said = words.t('production.sceneVariable.inUse', {
         name: variable.name,
         methods: listWords(holders),
       });
       host.announce(said);
-      show({ kind: 'used', words: said, at: removed.usedBy[0] ?? null });
+      show({ kind: 'used', name: variable.name, words: said, at: removed.usedBy[0] ?? null });
       return;
     }
     apply(removed.edits, label);
@@ -270,10 +373,18 @@ export function SceneVariables({
   const chosen = naming ? open.name.trim() : '';
   const problem =
     open?.kind === 'add'
-      ? sceneVariableNameProblem(program, type, chosen)
+      ? open.of === 'film'
+        ? filmVariableNameProblem(program, chosen)
+        : sceneVariableNameProblem(program, type, chosen)
       : open?.kind === 'rename'
-        ? sceneVariableNameProblem(program, type, chosen, open.variable.id)
+        ? isFilms(open.variable)
+          ? filmVariableNameProblem(program, chosen, open.variable.id)
+          : sceneVariableNameProblem(program, type, chosen, open.variable.id)
         : null;
+  const films =
+    open?.kind === 'add'
+      ? open.of === 'film'
+      : open !== null && open.kind !== 'used' && isFilms(open.variable);
   const startType: Gives | null =
     open?.kind === 'add'
       ? open.type
@@ -286,13 +397,27 @@ export function SceneVariables({
       : null;
   const startProblem = starting && 'problem' in starting ? starting.problem : null;
 
+  const showing = open?.kind === 'add' || open?.kind === 'show' ? open : null;
+  const shownName = open?.kind === 'show' ? open.variable.name : chosen;
+  const shownWords = showing ? (showing.shown ?? viewerWords(shownName)) : '';
+  const shownWrong = showing?.shows ? shownProblem(shownWords) : null;
+  const full = showing
+    ? fullScene(program, scenes, type, films, open?.kind === 'show' ? open.variable.id : null)
+    : null;
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!open || open.kind === 'used') return;
     setOpen({ ...open, tried: true });
+    if (open.kind === 'show') {
+      if (shownWrong) return;
+      const change = showVariable(program, open.variable.id, open.shows ? shownWords : null);
+      if (change && (change.length === 0 || apply(change, change[0]!.label!))) show(null);
+      return;
+    }
     if (open.kind === 'rename') {
       if (problem) return;
-      const label = fill(storyWord('sceneVariable.renamed'), {
+      const label = fill(storyWord(`${films ? 'film' : 'scene'}Variable.renamed`), {
         old: open.variable.name,
         name: chosen,
       });
@@ -301,33 +426,41 @@ export function SceneVariables({
       if (renamed.length === 0 || apply(renamed, label)) show(null);
       return;
     }
-    if (!starting || !('value' in starting) || (open.kind === 'add' && problem)) return;
+    if (!starting || !('value' in starting)) return;
+    if (open.kind === 'add' && (problem || shownWrong)) return;
     if (open.kind === 'restart') {
       const label = fill(storyWord('sceneVariable.restarted'), { name: open.variable.name });
       const restarted = restartSceneVariable(program, open.variable.id, starting.value, label);
       if (restarted && apply(restarted, label)) show(null);
       return;
     }
-    const label = fill(storyWord('sceneVariable.added'), { name: chosen });
-    const added = addSceneVariable(
-      program,
-      type,
-      chosen,
-      { kind: 'story', name: open.type },
-      starting.value,
-      label,
+    const holds: TypeRef = { kind: 'story', name: open.type };
+    const label = fill(storyWord(`${open.of}Variable.added`), { name: chosen });
+    const added = films
+      ? addFilmVariable(program, chosen, holds, starting.value, label)
+      : addSceneVariable(program, type, chosen, holds, starting.value, label);
+    if (!added) return;
+    // Shown from the start, so making it is one step to undo.
+    const edits = added.edits.map((e) =>
+      open.shows && e.kind === 'declare' && e.node.id === added.id && e.node.kind === 'field'
+        ? { ...e, node: { ...e.node, shown: shownWords.trim() } }
+        : e,
     );
-    if (added && apply(added.edits, label)) show(null);
+    if (apply(edits, label)) show(null);
   };
 
   const title =
     open?.kind === 'add'
-      ? words.t('production.sceneVariable.title')
+      ? words.t(`production.${open.of}Variable.title`)
       : open?.kind === 'rename'
-        ? words.t('production.sceneVariable.renameTitle', { name: open.variable.name })
+        ? words.t(`production.${films ? 'film' : 'scene'}Variable.renameTitle`, {
+            name: open.variable.name,
+          })
         : open?.kind === 'restart'
           ? words.t('production.sceneVariable.restartTitle', { name: open.variable.name })
-          : words.t('production.sceneVariable.remove').replace(/…$/, '');
+          : open?.kind === 'show'
+            ? words.t('production.shown.title', { name: open.variable.name })
+            : words.t('production.variable.inUseTitle', { name: open?.name ?? '' });
 
   /** What it starts as: a number box, a box for words, or true and false. */
   const startField = (start: string, change: (start: string) => void) => {
@@ -358,7 +491,9 @@ export function SceneVariables({
       <TextField
         label={words.t('production.sceneVariable.starts')}
         description={
-          tried && startProblem ? startProblem : words.t('production.sceneVariable.startsNumber')
+          tried && startProblem
+            ? startProblem
+            : words.t(`production.${films ? 'film' : 'scene'}Variable.startsNumber`)
         }
         isInvalid={tried && startProblem !== null}
         validationBehavior="aria"
@@ -369,70 +504,111 @@ export function SceneVariables({
     );
   };
 
+  /** The Show on the screen switch, and the words beside the value once it's on. */
+  const showField = (at: Showing, change: (next: Showing) => void) => (
+    <div className="pr-shown">
+      <Toggle
+        isSelected={at.shows}
+        isDisabled={full !== null && !at.shows}
+        aria-describedby={aboutId}
+        onChange={(shows) => change({ ...at, shows })}
+      >
+        {words.t('production.shown.switch')}
+      </Toggle>
+      <p id={aboutId} className="pr-new-note">
+        {full === null
+          ? words.t('production.shown.help')
+          : words.t('production.shown.full', { n: scenes.indexOf(full) + 1 })}
+      </p>
+      {at.shows && (
+        <SpokenField
+          field="production.shown.words"
+          label={words.t('production.shown.words')}
+          description={tried && shownWrong ? shownProblemWords(shownWrong, shownName) : undefined}
+          isInvalid={tried && shownWrong !== null}
+          validationBehavior="aria"
+          value={shownWords}
+          onChange={(shown) => change({ ...at, shown })}
+        />
+      )}
+    </div>
+  );
+
+  /** The scene's variables, or the film's, each with what can be done to it. */
+  const menu = (of: 'scene' | 'film', variables: readonly FieldDecl[]) => {
+    const name = words.t(`production.${of}Variable.menuIn`, { n });
+    if (variables.length === 0) return null;
+    return (
+      <MenuTrigger key={of}>
+        <AriaButton className="pr-new" aria-label={name}>
+          <Icon name="category" size={20} />
+          {words.t(`production.${of}Variable.menu`)}
+          <Icon name="arrow_drop_down" size={20} />
+        </AriaButton>
+        <Popover
+          className="ss-root sb-popover pr-new-popover"
+          style={themeStyle}
+          placement="bottom end"
+        >
+          <Menu
+            className="sb-menu"
+            aria-label={name}
+            onAction={(key) => {
+              const k = String(key);
+              const variable = variables.find((v) => k.endsWith(`:${v.id}`));
+              if (!variable) return;
+              if (k.startsWith('rename:')) show({ kind: 'rename', variable, name: variable.name });
+              else if (k.startsWith('restart:'))
+                show({ kind: 'restart', variable, start: startText(variable.initial) });
+              else if (k.startsWith('show:'))
+                show({
+                  kind: 'show',
+                  variable,
+                  shows: variable.shown !== undefined,
+                  shown: variable.shown ?? null,
+                });
+              else remove(variable);
+            }}
+          >
+            {variables.map((variable) => (
+              <MenuSection key={variable.id}>
+                <Header className="pr-new-heading">
+                  {sceneVariableWords(variable)}
+                  <SavedAiMark variable={variable} />
+                </Header>
+                {(
+                  [
+                    ['restart', words.t('production.sceneVariable.restart')],
+                    ...(canShow(program, variable.id)
+                      ? [['show', words.t('production.shown.item')] as const]
+                      : []),
+                    ['rename', words.t(`production.${of}Variable.rename`)],
+                    ['remove', words.t(`production.${of}Variable.remove`)],
+                  ] as const
+                ).map(([does, said]) => (
+                  <MenuItem
+                    key={does}
+                    id={`${does}:${variable.id}`}
+                    className="sb-menu-item"
+                    textValue={`${said} ${variable.name}`}
+                  >
+                    {said}
+                  </MenuItem>
+                ))}
+              </MenuSection>
+            ))}
+          </Menu>
+        </Popover>
+      </MenuTrigger>
+    );
+  };
+
   if (part === 'menu')
     return (
-      variables.length > 0 && (
-        <MenuTrigger>
-          <AriaButton
-            className="pr-new"
-            aria-label={words.t('production.sceneVariable.menuIn', { n })}
-          >
-            <Icon name="category" size={20} />
-            {words.t('production.sceneVariable.menu')}
-            <Icon name="arrow_drop_down" size={20} />
-          </AriaButton>
-          <Popover
-            className="ss-root sb-popover pr-new-popover"
-            style={themeStyle}
-            placement="bottom end"
-          >
-            <Menu
-              className="sb-menu"
-              aria-label={words.t('production.sceneVariable.menuIn', { n })}
-              onAction={(key) => {
-                const k = String(key);
-                const variable = variables.find((v) => k.endsWith(`:${v.id}`));
-                if (!variable) return;
-                if (k.startsWith('rename:'))
-                  show({ kind: 'rename', variable, name: variable.name });
-                else if (k.startsWith('restart:'))
-                  show({ kind: 'restart', variable, start: startText(variable.initial) });
-                else remove(variable);
-              }}
-            >
-              {variables.map((variable) => (
-                <MenuSection key={variable.id}>
-                  <Header className="pr-new-heading">
-                    {sceneVariableWords(variable)}
-                    <SavedAiMark variable={variable} />
-                  </Header>
-                  <MenuItem
-                    id={`restart:${variable.id}`}
-                    className="sb-menu-item"
-                    textValue={`${words.t('production.sceneVariable.restart')} ${variable.name}`}
-                  >
-                    {words.t('production.sceneVariable.restart')}
-                  </MenuItem>
-                  <MenuItem
-                    id={`rename:${variable.id}`}
-                    className="sb-menu-item"
-                    textValue={`${words.t('production.sceneVariable.rename')} ${variable.name}`}
-                  >
-                    {words.t('production.sceneVariable.rename')}
-                  </MenuItem>
-                  <MenuItem
-                    id={`remove:${variable.id}`}
-                    className="sb-menu-item"
-                    textValue={`${words.t('production.sceneVariable.remove')} ${variable.name}`}
-                  >
-                    {words.t('production.sceneVariable.remove')}
-                  </MenuItem>
-                </MenuSection>
-              ))}
-            </Menu>
-          </Popover>
-        </MenuTrigger>
-      )
+      <>
+        {menu('scene', sceneVariablesOf(program, type))}
+        {menu('film', filmVariablesOf(program))}
+      </>
     );
 
   return (
@@ -467,7 +643,7 @@ export function SceneVariables({
         open && (
           <form className="pr-new-form" onSubmit={submit}>
             {open.kind === 'add' && (
-              <p className="pr-new-note">{words.t('production.sceneVariable.note', { n })}</p>
+              <p className="pr-new-note">{words.t(`production.${open.of}Variable.note`, { n })}</p>
             )}
             {(open.kind === 'add' || open.kind === 'rename') && (
               <SpokenField
@@ -476,7 +652,10 @@ export function SceneVariables({
                 description={
                   tried && problem
                     ? // The scene's words for a name, as New's procedure has (D, 2 Dec).
-                      words.t(`production.name.${problem}` as WordKey, { n, name: chosen })
+                      words.t(
+                        `production.name.${problem === 'taken' && (films || isFilmVariableName(program, chosen)) ? 'takenInFilm' : problem}` as WordKey,
+                        { n, name: chosen },
+                      )
                     : words.t('production.sceneVariable.nameHint')
                 }
                 isInvalid={tried && problem !== null}
@@ -499,6 +678,8 @@ export function SceneVariables({
             )}
             {(open.kind === 'add' || open.kind === 'restart') &&
               startField(open.start, (start) => setOpen({ ...open, start }))}
+            {(open.kind === 'add' || open.kind === 'show') &&
+              showField(open, (next) => setOpen({ ...open, ...next }))}
             <div className="sb-dialog-actions">
               <Button
                 variant="primary"

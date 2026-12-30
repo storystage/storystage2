@@ -133,9 +133,11 @@ const dropped = () => {
 };
 
 const stage = () => {
+  const waiting = Object.entries(STAGE_NEEDS);
+  if (waiting.length + STAGE_CHANGES.length === 0) return 'Nothing is waiting: every block runs.';
   const needs = table(
     ['Need', 'What it asks for', 'Blocks'],
-    Object.entries(STAGE_NEEDS).map(([name, what]) => {
+    waiting.map(([name, what]) => {
       const users = [
         ...ENTRIES.filter((e) => e.runs === `needs:${name}`).map((e) => e.name),
         ...EVENTS.filter((e) => e.from === `needs:${name}`).map((e) => e.name),

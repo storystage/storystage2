@@ -203,6 +203,13 @@ export interface Caster {
   readonly reach: Box;
 }
 
+/** Something of the scene's own that casts a shadow and never moves by itself, as rails do. */
+export interface Still {
+  readonly meshes: readonly AbstractMesh[];
+  /** Its furthest points along and across a light that shines `along`. */
+  reach(along: Vec3): readonly Vec3[];
+}
+
 /** A scene's shadows, moved to match the scene before each drawing. */
 export interface Shadows {
   fit(timeline: Timeline, camera: FreeCamera, width: number, height: number): void;
@@ -212,6 +219,7 @@ export class MappedShadows implements Shadows {
   private readonly light: DirectionalLight;
   private readonly shade: Shade;
   private readonly casters: readonly Caster[];
+  private readonly still: Still | null;
   private readonly look: ShadowLook;
   private region: Region | null = null;
   /** While a frame is drawn, a shadow not ready yet is missed, and its surface isn't. */
@@ -224,8 +232,10 @@ export class MappedShadows implements Shadows {
     casters: readonly Caster[],
     surfaces: Iterable<StandardMaterial>,
     look: ShadowLook,
+    still: Still | null = null,
   ) {
     this.casters = casters;
+    this.still = still;
     this.look = look;
     const { x, y, z } = shadowDirection(look);
     const light = new DirectionalLight('shadows', new Vector3(x, y, z), scene);
@@ -241,7 +251,7 @@ export class MappedShadows implements Shadows {
     generator.transparencyShadow = true;
     generator.enableSoftTransparentShadow = true;
     const map = generator.getShadowMap()!;
-    map.renderList = casters.flatMap((c) => [...c.meshes]);
+    map.renderList = [...casters, ...(still ? [still] : [])].flatMap((c) => [...c.meshes]);
     // A skin off the picture is posed for its shadow, which may be on it.
     map.onBeforeRenderObservable.add(() => {
       for (const mesh of map.renderList!) mesh.skeleton?.prepare();
@@ -281,9 +291,14 @@ export class MappedShadows implements Shadows {
     const right = Vector3.Cross(forward, up);
     this.region = fitShadow(
       light.direction,
-      this.casters.flatMap(({ object, reach }) =>
-        timeline.current().get(object)!.opacity > 0 ? boxPoints(reach, timeline.drawn(object)) : [],
-      ),
+      [
+        ...this.casters.flatMap(({ object, reach }) =>
+          timeline.current().get(object)!.opacity > 0
+            ? boxPoints(reach, timeline.drawn(object))
+            : [],
+        ),
+        ...(this.still?.reach(light.direction) ?? []),
+      ],
       { at, forward, up, right, tall: Math.tan(camera.fov / 2), wide: width / height },
       MAP,
     );

@@ -51,8 +51,8 @@ export interface NewMethodProps {
   character?: Character | null;
   /** The editor showing, which the edits come from. */
   source?: EditorId;
-  /** Opens the dialog for a new scene variable (7.18), offered when given. */
-  onNewSceneVariable?: () => void;
+  /** Opens the dialog for a new variable, the scene's (7.18) or the film's (27.1), offered when given. */
+  onNewVariable?: (of: 'scene' | 'film') => void;
   /**
    * Makes the film interactive, given in a linear film (0097): the events that wait for its viewer
    * aren't offered, and this is where they'd be.
@@ -85,7 +85,7 @@ export function NewMethod({
   onAdded,
   character = null,
   source = 'blocks',
-  onNewSceneVariable,
+  onNewVariable,
   onInteractive,
 }: NewMethodProps) {
   const themeStyle = useThemeStyle();
@@ -167,7 +167,7 @@ export function NewMethod({
     : null;
   // A character's name problems say whose: "penguin already has a block called say."
   const problemKey =
-    problem && forCharacter && problem !== 'empty' && problem !== 'shape' && problem !== 'long'
+    forCharacter && (problem === 'taken' || problem === 'builtIn')
       ? `production.name.${problem}By`
       : `production.name.${problem}`;
   const problems = inputProblems(inputs);
@@ -230,7 +230,8 @@ export function NewMethod({
             onAction={(key) => {
               const k = String(key);
               if ((MAKING as readonly string[]).includes(k)) start(k as Making);
-              else if (k === 'sceneVariable') onNewSceneVariable?.();
+              else if (k === 'sceneVariable') onNewVariable?.('scene');
+              else if (k === 'filmVariable') onNewVariable?.('film');
               else if (k === 'interactive') {
                 switching.current = true;
                 onInteractive?.();
@@ -244,9 +245,14 @@ export function NewMethod({
               <MenuItem id="function" className="sb-menu-item">
                 {words.t('production.newFunction')}
               </MenuItem>
-              {onNewSceneVariable && (
+              {onNewVariable && (
                 <MenuItem id="sceneVariable" className="sb-menu-item">
                   {words.t('production.newSceneVariable')}
+                </MenuItem>
+              )}
+              {onNewVariable && (
+                <MenuItem id="filmVariable" className="sb-menu-item">
+                  {words.t('production.newFilmVariable')}
                 </MenuItem>
               )}
             </MenuSection>

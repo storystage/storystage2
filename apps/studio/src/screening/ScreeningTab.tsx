@@ -50,7 +50,7 @@ import {
 } from '@storystage/screening';
 import '@storystage/screening/styles.css';
 import { LiveSounds } from '@storystage/sound';
-import { Button, NeutralNote, QuestionBox } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox, Score } from '@storystage/ui';
 import {
   useCallback,
   useEffect,
@@ -818,6 +818,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           player={
             <>
               <div ref={canvasRef} className="sr-canvas" />
+              <Score shown={state.shown} />
               {moves && stage && run > 0 && !ended && (
                 <MoveBadges
                   viewer={stage.viewer}

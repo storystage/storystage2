@@ -328,7 +328,7 @@ export const ENTRIES: readonly ApiEntry[] = [
       duration: 'worked out from the speed',
       animationStyle: 'the same speed from start to finish',
     },
-    runs: 'needs:goAlong',
+    runs: 'command:goAlong',
     unreal: 'Spline component, and Set Actor Transform at a distance along it',
   }),
 
@@ -614,11 +614,10 @@ export const ENTRIES: readonly ApiEntry[] = [
 ];
 
 /**
- * What each `needs:` asks of the stage contract. The rest of WP4.3's needs are in the contract
- * now; these wait for their own work packages.
+ * What each `needs:` asks of the stage contract. A block or an event whose work isn't done says what
+ * it waits for here, and nothing offers it until then (`isBuilt`, `OFFERED_EVENTS`).
  */
 export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  goAlong: 'Go along one of the scene’s tracks (spec 24, section 3)',
   joystick:
     'The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2)',
 };

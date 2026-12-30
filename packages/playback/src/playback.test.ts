@@ -7,6 +7,8 @@ import {
   type Statement,
 } from '@storystage/ast';
 import {
+  TRACK_TYPE,
+  checkReferences,
   exampleProduction,
   filmKindFor,
   sceneId,
@@ -1329,6 +1331,70 @@ describe('errorWords', () => {
       expect(words).toMatch(/\.$/);
       expect(words).not.toMatch(/\b(ast|node|field|invocation|edit|token|schema|api|sorry)\b/i);
     }
+  });
+});
+
+describe('a track (spec 24)', () => {
+  /** Scene 1 with a straight railway of 10 m, and its penguin sent along it. */
+  const withRailway = (details: Record<string, number> = {}): Production => {
+    const railway = nodeId('railwayf');
+    const p = withSceneOne([
+      {
+        id: id(),
+        kind: 'call',
+        target: the(PENGUIN),
+        callee: { kind: 'story', name: 'goAlong' },
+        args: { track: the(railway) },
+        details: Object.fromEntries(
+          Object.entries(details).map(([name, value]) => [
+            name,
+            { id: id(), kind: 'number', value },
+          ]),
+        ),
+      },
+      say('Here!'),
+    ]);
+    const [first, ...types] = p.program.types;
+    const field = { ...first!.fields[0]!, id: railway, name: 'railway', initial: null };
+    const fields = [...first!.fields, { ...field, type: TRACK_TYPE }];
+    const track = {
+      id: objectId('railway'),
+      looped: false,
+      points: [{ position: { x: 0, y: 0, z: 0 } }, { position: { x: 0, y: 0, z: 10 } }],
+    };
+    return {
+      ...p,
+      program: { ...p.program, types: [{ ...first!, fields }, ...types] },
+      scenes: p.scenes.map((s, i) =>
+        i === 0 ? { ...s, setup: { ...s.setup, tracks: [track] } } : s,
+      ),
+    };
+  };
+  const play = async (details?: Record<string, number>) => {
+    const production = withRailway(details);
+    expect(checkReferences(production)).toEqual([]);
+    const stage = new FakeStage();
+    const sent: StageCommand[] = [];
+    const schedule = stage.schedule.bind(stage);
+    stage.schedule = (commands) => {
+      sent.push(...commands);
+      schedule(commands);
+    };
+    await measure({ production, stage, port: runtime(), seed: 1 });
+    const [go, line] = ['goAlong', 'say'].map((kind) => sent.find((c) => c.kind === kind)!);
+    expect(line!.start).toBe(go!.duration);
+    return go!;
+  };
+
+  it('is gone along by the block, which waits for the way there and all of the track', async () => {
+    const usual = await play();
+    expect(usual).toMatchObject({ object: 'penguin', track: 'railway', start: 0 });
+    // Ten metres and the way to its start, so five times as fast takes a fifth of the time.
+    const slow = await play({ speed: 1 });
+    const fast = await play({ speed: 5 });
+    expect(slow.duration).toBeGreaterThan(micros(10));
+    expect(fast.duration).toBeCloseTo(slow.duration / 5, -1);
+    expect((await play({ duration: 3 })).duration).toBe(micros(3));
   });
 });
 

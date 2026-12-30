@@ -3,7 +3,14 @@ import { IDENTITY, type Transform, type Vec3 } from '@storystage/story-api';
 import { SHADOW, shadowDirection } from './babylon/shadows.ts';
 import { boxPoints } from './editing.ts';
 import { cross, dot, sub, unit, v } from './math.ts';
-import { SHADOW_REACH, fitShadow, patchUnder, type Region, type Seen } from './shadow-fit.ts';
+import {
+  SHADOW_REACH,
+  farthest,
+  fitShadow,
+  patchUnder,
+  type Region,
+  type Seen,
+} from './shadow-fit.ts';
 
 const PIXELS = 2048;
 const sun = shadowDirection(SHADOW);
@@ -53,6 +60,20 @@ describe('the part of a scene its shadow map covers', () => {
     const wide = { min: v(-500, 0, -500), max: v(500, 1, 500) };
     const r = fitShadow(sun, boxPoints(wide, IDENTITY), seen(v(0, 1.6, -5)), PIXELS)!;
     expect(Math.max(r.width, r.height)).toBeLessThan(4 * SHADOW_REACH);
+  });
+
+  it('is the same for the furthest points of something as for them all', () => {
+    const points = Array.from({ length: 300 }, (_, i) =>
+      v(12 * Math.sin(i), (i % 7) / 3, 5 + 9 * Math.cos(i * 1.3)),
+    );
+    const few = farthest(
+      sun,
+      points.flatMap(({ x, y, z }) => [x, y, z]),
+    );
+    expect(few).toHaveLength(6);
+    const from = seen(v(0, 1.6, -5));
+    expect(fitShadow(sun, few, from, PIXELS)).toEqual(fitShadow(sun, points, from, PIXELS));
+    expect(farthest(sun, [])).toEqual([]);
   });
 
   it('is nothing when nothing casts, or only things far off', () => {
