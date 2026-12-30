@@ -102,6 +102,20 @@ describe('a button is its key', () => {
   });
 });
 
+describe('the arrows’ rows', () => {
+  it.each([
+    [['left', 'right'], true],
+    [['left', 'down', 'right'], true],
+    [['up'], true],
+    [['up', 'left', 'right'], false],
+    [['up', 'down'], false],
+  ])('%s: in one row is %s', (names, oneRow) => {
+    strip({ keys: names.map((name) => key(name)) });
+    const arrows = document.querySelector('.ss-keys-arrows')!;
+    expect(arrows.hasAttribute('data-one-row')).toBe(oneRow);
+  });
+});
+
 describe('Press again to stop', () => {
   const stay = { choice: { shown: true, stay: true } };
 

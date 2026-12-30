@@ -50,7 +50,9 @@ describe('palette', () => {
   });
 
   it('leaves out a block nothing runs yet, so no film stops at one', () => {
-    expect(ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name)).toEqual(['goAlong']);
+    expect(ENTRIES.filter((e) => !isBuilt(e)).map((e) => e.name)).toEqual([]);
+    // How the next one that waits is told apart.
+    expect(isBuilt({ ...ENTRIES[0]!, runs: 'needs:something' })).toBe(false);
     // Everything else is run: by the story library, or by the runtime itself.
     for (const e of ENTRIES.filter(isBuilt))
       expect(e.runs === 'runtime' || Object.hasOwn(STORY_LIBRARY, e.name), e.name).toBe(true);

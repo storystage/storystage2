@@ -200,6 +200,14 @@
   flex-direction: column;
   gap: 16px;
 }
+.pr-shown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pr-shown .pr-new-note {
+  margin: 0;
+}
 .pr-new-gives {
   display: flex;
   flex-direction: column;
