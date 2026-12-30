@@ -347,17 +347,6 @@
 .al-line {
   display: contents;
 }
-.al-wait {
-  /* Room for the focus ring, which the list would cut off. */
-  margin: 6px 0 4px 5px;
-}
-.al-waited {
-  margin-top: 6px;
-  font-size: calc(15px * var(--ss-text-size, 1));
-}
-.al-waited:focus {
-  outline: none;
-}
 .al-came {
   margin: 0;
   padding-left: 22px;

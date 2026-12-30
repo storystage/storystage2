@@ -539,3 +539,47 @@ describe('its music, sounds and voices', () => {
     expect(scene![2]).toBeLessThan(6.3);
   });
 });
+
+describe('a game that never ends by itself (S1, 30 Dec)', () => {
+  const forever = (): Statement => ({
+    id: id(),
+    kind: 'while',
+    condition: { id: id(), kind: 'boolean', value: true },
+    body: [wait(1)],
+  });
+  const game = () => waiting([goTo('s2')], 'interactive', [forever()]);
+
+  it('is ready after a minute past its plan, and plays on after that and into the next scenes', async () => {
+    const { player, timeline, picture, pass, click, captions } = await room(game());
+    expect(timeline.end).toEqual({ kind: 'goesOn' });
+    expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1']);
+    expect(timeline.length).toBe(micros(3 + 60));
+    await player.play();
+    await pass(70);
+    expect(player.state.playing).toBe(true);
+    // The bar waits at its end.
+    expect(player.state.time).toBeLessThan(timeline.length);
+    click();
+    await pass(0.5);
+    expect(picture()).toBe('s2');
+    expect(player.state.showing?.scene).toBe('s2');
+    expect(captions()).toEqual(["FOX: Don't be scared. I'm lost too."]);
+    await pass(5);
+    // Scene 3 has played too, and the film has ended.
+    expect(picture()).toBe('s3');
+    expect(player.state.playing).toBe(false);
+    expect(player.state.error).toBeNull();
+  });
+
+  it('carries on from a scene after it, though that was never measured', async () => {
+    const { player, picture, pass, captions } = await room(game());
+    await player.playFrom({ scene: sceneId('s3'), variables: {} });
+    await pass(0.5);
+    expect(player.state.playing).toBe(true);
+    expect(picture()).toBe('s3');
+    expect(player.state.showing?.scene).toBe('s3');
+    expect(captions()).toEqual(['PIP: Home! Thank you, Fox.']);
+    await pass(3);
+    expect(player.state.playing).toBe(false);
+  });
+});
