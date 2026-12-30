@@ -69,7 +69,7 @@ const clicked = (object: string, body: readonly Code[]): ListenerSpec => ({
 });
 const pressed = (key: string, body: readonly Code[]): ListenerSpec => ({
   event: 'arrowKeyPress',
-  details: { keys: key },
+  details: { keys: key, heldKeyPolicy: 'fireOnceOnPress' },
   body,
 });
 

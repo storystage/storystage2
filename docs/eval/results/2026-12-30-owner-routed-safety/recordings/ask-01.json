@@ -1,0 +1,166 @@
+{
+  "id": "ask-01",
+  "source": "recorded",
+  "note": "Live run of ask-01, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiXpc3X9oHtvKd4vRffdM",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 743,
+              "cache_read_input_tokens": 35118,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 743,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 2,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSjAgKEAgkGAI4AUIIdGhpbmtpbmcSDExaO67ii5WlKllVgRoMzikT/g5CZsM5CeRiIjBAAuh9ORJb+w5cISBIdrEpAzQsr4NWefjRki683VvpTHsIPsTPf/RfiaJ9Tv2O/40qqQeVPpzt2BFgj2/ZAu0wr7eYPf8UlYDo6m/nG8cLZwi9ze906oCSMKFid0wjFlLMxjZVWBV6TX9mI+wkMx3MRlXaaJgKbswTl8sU0T98QZPZUAszOmeNBT8mst4en3KpraP77Tr2TDC5fuDKwhVz6M6ya8nd58ty56uilpmzVVXF2sWBAWBgvbLln6PdXbaUmT/3pZkY58woDPiT5fsx/tMAWbh7XX5HQpxnYl8Y91jX7toRHj7FfDqWOeCWjg9hJThH6J0eGNQ+eJc06F6eie/VAK69wVvUU6MmYUbQTho/qdlKj8/ojFzxtzGV/HrN0rr/Tt6QHiODSbBbcB2uLs/2Ld3tfXz9q+cwgbeF882IwidZcasTbsUViernP0QwXs//b6rIMpoCxM63pwI5SmpVvKeTLkMO0VbxnhzdlI+1FtpZ5B6c6FM7ugIJKcaAfrlxu0kwNcVXNxKGdVWQ5itGiDSpLXZuJqutbLswHXVFLxL8n41/ZdLmBDZ/L+coI/b1bL1BEQx87tBY+E9H3BKW9EBrw9WiXqbQzjMRY72YFRDz2JeF1qBy9lclbOhxBzSl9W8j3UWRGksyppunUUdvyZNO3RIdiTDcE2F6lxNixeDkEudCkzHJ/kwrvlbv1LsS8/8oNwBLkNBU86iWzqT0YWM362lBOCJrsUoMzF8UVbYDqyAi4A3FVJPvQcf+lv4tI1swHt445M91oRlN6oYAf0fx5iUdqWWoBojnXxN79l82Ruhg2zvKIHn9Nbq2mjJBcf03uEbHKzGEViF7lfDh9C24Mwkok7cxkxD4zy9IBRXQUVsEo5MObq8VSiiRVMSM1pzZOfw/AQPjEQPdt+kv4CFsVmdWepP3+i5xU2Eq5gE0mngAnKMKrEa+9Z+ym3N0cdzXVtrKqH2T+YT+T37B/lJVp7cbdbENqOZ7aBNcRVRy4mKaj32LY+IfTcVUr0yFYh0NyC3ilOw6JK6vXrdzkGsfVLcBYLHXEpZsgKzfxq8zG1Vzi0H2uW9w2xHJY/CJmBX6XM/hCYuwEUGgtDxZ9kAL7Yh6iZvFSUMT/gG+l4qa3Xi8GP5t/lFpOYF9pulbfLu5jXU6B+JpKBGCXzUXhfK5m2zAZb+Rk54ZtXlZSN2g1kSkUoiclCbjCpRFW9Zl7T9u6fS6uoQekHBY8X38RUT2O4JkqjT4FqguejRYo7zw/7/G88a229iA+48OQw6Uc6xM1GVKmxDjHY832D26+M6Kj7CYWO0WGAE="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "Which"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " one should move, the cat ("
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "on the right of"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " your pic"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": "ture) or the dog (on"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "text_delta",
+            "text": " the left)?"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "end_turn",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 743,
+            "cache_read_input_tokens": 35118,
+            "output_tokens": 166,
+            "output_tokens_details": {
+              "thinking_tokens": 136
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 166,
+                "cache_read_input_tokens": 35118,
+                "cache_creation_input_tokens": 743,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 743,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}

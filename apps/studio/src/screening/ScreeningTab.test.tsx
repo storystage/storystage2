@@ -1566,7 +1566,7 @@ describe('ScreeningTab', () => {
     it('has the strip in the player under the picture, and the badges behind the captions', async () => {
       const { user, stage } = await playing();
       expect(badges()).toBeGreaterThan(0);
-      expect(document.querySelector('.sr-picture > .sr-canvas + .mv-badges')).toBeTruthy();
+      expect(document.querySelector('.sr-picture > .sr-canvas ~ .mv-badges')).toBeTruthy();
       expect(button()!.closest('.sr-player')).toBeTruthy();
       expect(button()!.closest('.sr-picture, .sr-controls')).toBeNull();
       await user.click(button()!);

@@ -4,22 +4,17 @@
  * Our own code, without Babylon.js, so that the stage, the test stage and the set-up panel can't
  * differ. Nothing here knows about a scene: a track in, numbers out, and the same every time.
  */
-import type { Vec3 } from '@storystage/story-api';
+import type { TrackPoint, Vec3 } from '@storystage/story-api';
 import { add, dot, length, scale, sub, unit, v } from './math.ts';
 
-export interface TrackPoint {
-  readonly position: Vec3;
-  /** Which way the track goes here, in turns: 0 is +Z, 0.25 is +X. Left out, it's worked out. */
-  readonly heading?: number;
-}
-
+/** A track as its curve needs it. A point's `heading` is 0 along +Z and 0.25 along +X. */
 export interface TrackLine {
   readonly points: readonly TrackPoint[];
   readonly looped: boolean;
 }
 
 /** What the studio lets somebody make. A film's file allows a little more (spec 24, section 4). */
-export const TRACK_LIMITS = {
+export const TRACK_EDIT_LIMITS = {
   /** Points in one track. A loop needs one more than `pointsLeast`. */
   pointsLeast: 2,
   pointsMost: 64,
@@ -293,7 +288,7 @@ function gaps({ points, looped }: TrackLine): number[] {
 }
 
 /** A track's length in straight lines from point to point: what a scene's 2,000 m counts. */
-export const straightLength = (track: TrackLine) => gaps(track).reduce((a, b) => a + b, 0);
+export const trackMetres = (track: TrackLine) => gaps(track).reduce((a, b) => a + b, 0);
 
 interface Measured {
   readonly slope: number;
@@ -304,7 +299,7 @@ interface Measured {
 const measure = (track: TrackLine, before?: readonly Side[]): Measured => ({
   slope: Math.max(...sidesOf(track, before).map(steepest)),
   gap: Math.min(...gaps(track)),
-  metres: straightLength(track),
+  metres: trackMetres(track),
 });
 
 /**
@@ -312,7 +307,7 @@ const measure = (track: TrackLine, before?: readonly Side[]): Measured => ({
  * by hand, may stay so, but it can't get worse: otherwise nobody could mend it.
  */
 function broken(was: Measured, now: Measured, others: number): TrackStop | null {
-  const { slope, gap, metres } = TRACK_LIMITS;
+  const { slope, gap, metres } = TRACK_EDIT_LIMITS;
   const hair = 1e-9;
   if (now.gap < Math.min(gap, was.gap) - hair) return 'close';
   if (now.slope > Math.max(slope, was.slope) + hair) return 'slope';
@@ -327,7 +322,7 @@ const withPoint = (track: TrackLine, index: number, position: Vec3): TrackLine =
 
 /**
  * Moves a point as far towards `to` as the limits let it, in a straight line, and says which
- * limit stopped it. `others` is the `straightLength` of the scene's other tracks.
+ * limit stopped it. `others` is the `trackMetres` of the scene's other tracks.
  */
 export function moveTrackPoint(track: TrackLine, index: number, to: Vec3, others = 0): TrackChange {
   const from = track.points[index]?.position;
@@ -430,13 +425,13 @@ export function placeAfter(track: TrackLine, index: number): Vec3 {
  * comes back as it was. A point on the curve can do that: it changes how steep its neighbours are.
  */
 export function addTrackPoint(track: TrackLine, index: number, others = 0): TrackChange {
-  if (track.points.length >= TRACK_LIMITS.pointsMost) return { track, stopped: 'points' };
+  if (track.points.length >= TRACK_EDIT_LIMITS.pointsMost) return { track, stopped: 'points' };
   const point: TrackPoint = { position: placeAfter(track, index) };
   const points = [...track.points.slice(0, index + 1), point, ...track.points.slice(index + 1)];
   return allOrNothing(track, { ...track, points }, others);
 }
 
-const fewest = (looped: boolean) => TRACK_LIMITS.pointsLeast + (looped ? 1 : 0);
+const fewest = (looped: boolean) => TRACK_EDIT_LIMITS.pointsLeast + (looped ? 1 : 0);
 
 /** Takes a point out, unless too few would be left, or the track would be too steep or too long. */
 export function removeTrackPoint(track: TrackLine, index: number, others = 0): TrackChange {
@@ -453,6 +448,12 @@ export function loopTrack(track: TrackLine, looped: boolean, others = 0): TrackC
   return allOrNothing(track, { ...track, looped }, others);
 }
 
+/** The whole track moved by `by`. No limit can stop that. */
+export const slideTrack = (track: TrackLine, by: Vec3): TrackLine => ({
+  ...track,
+  points: track.points.map((p) => ({ ...p, position: add(p.position, by) })),
+});
+
 /**
  * Makes the whole track `times` as big, or as near to that as the limits let it. Its middle
  * stays where it is, and so does its lowest point's height. Its slopes don't change.
@@ -460,8 +461,8 @@ export function loopTrack(track: TrackLine, looped: boolean, others = 0): TrackC
 export function resizeTrack(track: TrackLine, times: number, others = 0): TrackChange {
   if (!Number.isFinite(times)) return { track, stopped: null };
   const { gap, metres } = measure(track);
-  const least = Math.min(1, TRACK_LIMITS.gap / gap);
-  const most = Math.max(1, (TRACK_LIMITS.metres - others) / metres);
+  const least = Math.min(1, TRACK_EDIT_LIMITS.gap / gap);
+  const most = Math.max(1, (TRACK_EDIT_LIMITS.metres - others) / metres);
   const size = clamp(times, least, most);
   const [x, y, z] = (['x', 'y', 'z'] as const).map((axis) => {
     const all = track.points.map((p) => p.position[axis]);

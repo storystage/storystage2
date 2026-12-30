@@ -13,7 +13,7 @@
   "tiles.slot.target": "what changes",
   "tiles.slot.left": "first value",
   "tiles.slot.right": "second value",
-  "tiles.slot.index": "position",
+  "tiles.slot.index": "which item",
   "tiles.slot.item": "item",
   "tiles.slot.itemAt": "item {n}",
   "tiles.slot.from": "from",
@@ -57,6 +57,7 @@
   "tiles.control.eachTogether": "each in together",
   "tiles.control.variable": "variable",
   "tiles.control.assign": "set",
+  "tiles.control.setItem": "set item",
   "tiles.control.comment": "note",
   "tiles.variable.title": "A new variable",
   "tiles.variable.name": "Its name",
@@ -71,6 +72,8 @@
   "tiles.variable.badName": "A name starts with a letter, and has only letters, digits and _ in it.",
   "tiles.variable.taken": "{name} is already used here. Choose another name.",
   "tiles.assign.title": "Which variable to set",
+  "tiles.setItem.title": "Which list",
+  "tiles.setItem.none": "There’s no list here to change.",
   "tiles.assign.none": "There’s no variable here to set. Put in a variable above it first.",
   "tiles.rowMenu": "Menu for {what}"
 }

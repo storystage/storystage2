@@ -12,6 +12,7 @@ import {
   micros,
   objectId,
   type SceneSetup,
+  type TrackSetup,
   type Transform,
   type Vec3,
 } from '@storystage/story-api';
@@ -97,6 +98,79 @@ export function describeEditableStageContract(
       expect(stage.pick(x, y).target).toEqual({ marker: 'door' });
       stage.setMarker('door', at(0, 1, 0));
       expect(stage.pick(x, y).target).toBeNull();
+    });
+
+    describe('tracks (spec 24)', () => {
+      // Across the view, through where the cat stands, and on past the dog.
+      const line = (z: number, more: Partial<TrackSetup> = {}): TrackSetup => ({
+        id: 'line',
+        looped: false,
+        points: [-3, 0, 3].map((x) => ({ position: { x, y: 0, z } })),
+        ...more,
+      });
+      const withTrack = async (track: TrackSetup) => {
+        const stage = await loaded({ ...SETUP, tracks: [track] });
+        stage.editing(true);
+        return stage;
+      };
+      const pickAt = (stage: EditableStage, p: Vec3) => {
+        const { x, y } = onView(p);
+        return stage.pick(x, y).target;
+      };
+
+      it('picks a line while editing, and what stands in front of it', async () => {
+        const stage = await withTrack(line(0.8));
+        expect(pickAt(stage, { x: 0.2, y: 0, z: 0.8 })).toEqual({ track: 'line' });
+        // The line goes on behind the cat.
+        expect(pickAt(stage, { x: -1.13, y: 0, z: 0.8 })).toEqual({ object: cat });
+        // A line in front of the cat's feet is nearer than the cat.
+        stage.setTrack('line', line(-0.6));
+        expect(pickAt(stage, { x: -1, y: 0, z: -0.6 })).toEqual({ track: 'line' });
+        stage.editing(false);
+        expect(pickAt(stage, { x: 0.2, y: 0, z: -0.6 })).toBeNull();
+      });
+
+      it('picks rails anywhere across them', async () => {
+        const stage = await withTrack(line(0));
+        const between = { x: 0.2, y: 0, z: -1 };
+        expect(pickAt(stage, between)).toBeNull();
+        stage.setTrack('line', line(0, { rails: { gauge: 2 } }));
+        expect(pickAt(stage, between)).toEqual({ track: 'line' });
+      });
+
+      it('picks the points of the chosen track alone', async () => {
+        const stage = await withTrack(line(-0.6));
+        const middle = { x: 0, y: 0, z: -0.6 };
+        expect(pickAt(stage, middle)).toEqual({ track: 'line' });
+        stage.choose({ track: 'line' });
+        expect(pickAt(stage, middle)).toEqual({ track: 'line', point: 1 });
+      });
+
+      it('keeps a track chosen without a point that has gone, and refuses one it has not', async () => {
+        const stage = await withTrack(line(-0.6));
+        stage.choose({ track: 'line', point: 2 });
+        for (const target of [{ track: 'other' }, { track: 'line', point: 3 }])
+          expect(() => stage.choose(target)).toThrow(StageError);
+        const two = { ...line(-0.6), points: line(-0.6).points.slice(0, 2) };
+        stage.setTrack('line', two);
+        // Its points still have handles, so it's still chosen.
+        expect(pickAt(stage, { x: 0, y: 0, z: -0.6 })).toEqual({ track: 'line', point: 1 });
+        await stage.load({ ...SETUP, tracks: [two] });
+        expect(pickAt(stage, { x: 0, y: 0, z: -0.6 })).toEqual({ track: 'line', point: 1 });
+      });
+
+      it('refuses a track that could not be drawn, and keeps the one it had', async () => {
+        const stage = await withTrack(line(0.8));
+        const bad: Omit<TrackSetup, 'id'>[] = [
+          { ...line(0), points: line(0).points.slice(0, 1) },
+          { ...line(0), looped: true, points: line(0).points.slice(0, 2) },
+          line(NaN),
+          line(0, { rails: { gauge: 0 } }),
+        ];
+        for (const track of bad) expect(() => stage.setTrack('line', track)).toThrow(StageError);
+        expect(() => stage.setTrack('other', line(0))).toThrow(StageError);
+        expect(pickAt(stage, { x: 0.2, y: 0, z: 0.8 })).toEqual({ track: 'line' });
+      });
     });
 
     it('picks what is behind a marker the view is inside, until the view moves off', async () => {

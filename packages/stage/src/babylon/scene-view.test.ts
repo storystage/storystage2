@@ -263,6 +263,17 @@ describe("the Babylon.js stage's scene view", () => {
     expect(stage.transform(cat)).toEqual(start);
   });
 
+  it('puts it back to where the whole drag began, though Shift was pressed on the way', async () => {
+    const { stage } = await editing();
+    stage.choose({ object: cat });
+    const start = stage.transform(cat);
+    stage.pointerDown(CAT.x, CAT.y);
+    stage.pointerMove(CAT.x - 60, CAT.y);
+    stage.pointerMove(CAT.x - 60, CAT.y - 30, { shift: true });
+    expect(stage.cancelDrag()).toBe(true);
+    expect(stage.transform(cat)).toEqual(start);
+  });
+
   it('leaves the pointer alone while neither editing nor looking around', async () => {
     const stage = new BabylonStage(headlessEngine());
     await stage.load(SETUP);

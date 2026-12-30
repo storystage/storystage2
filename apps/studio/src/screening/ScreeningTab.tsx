@@ -56,6 +56,7 @@ import {
   NeutralNote,
   PlaceLine,
   QuestionBox,
+  Score,
   StartAgainQuestion,
 } from '@storystage/ui';
 import {
@@ -880,6 +881,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           player={
             <>
               <div ref={canvasRef} className="sr-canvas" />
+              <Score shown={state.shown} />
               {moves && stage && run > 0 && !ended && (
                 <MoveBadges
                   viewer={stage.viewer}

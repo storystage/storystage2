@@ -54,5 +54,21 @@
     "logline": "A Viking crew rows home with news of a new land.",
     "picture": "longship.webp",
     "filmKind": "linear"
+  },
+  {
+    "id": "missing-observatory-lens",
+    "title": "The Missing Observatory Lens",
+    "ages": [8, 11],
+    "logline": "The telescope’s lens has gone, just before the shooting stars. The viewer finds the clues and names who has it.",
+    "picture": "missing-observatory-lens.webp",
+    "filmKind": "interactive"
+  },
+  {
+    "id": "spaceship-trials",
+    "title": "Spaceship: The Three Trials",
+    "ages": [9, 13],
+    "logline": "Kofi’s rocket has no power. The viewer must pass three trials to start it and take him home.",
+    "picture": "spaceship-trials.webp",
+    "filmKind": "interactive"
   }
 ]

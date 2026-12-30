@@ -9,6 +9,7 @@ import {
   withMarkerFields,
   type Production,
 } from '@storystage/production';
+import type { TrackSetup } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { productionData } from './context.ts';
 import type { PlanStep } from './plans.ts';
@@ -256,5 +257,32 @@ describe('what the Prompter is sent', () => {
     const p = film();
     const data = JSON.stringify(productionData(p, { scene: sceneId('s2') }));
     expect(data).toContain('"markers":[{"id":"marker1","position":[2,0,3]}]');
+  });
+
+  it('names each track, with its ends and its length, and none of the points between (spec 24)', () => {
+    const at = (x: number, y: number, z: number) => ({ position: { x, y, z } });
+    const setupWith = (tracks: readonly TrackSetup[]) => {
+      const p = film();
+      const scenes = p.scenes.map((s) =>
+        s.id === 's2' ? { ...s, setup: { ...s.setup, tracks } } : s,
+      );
+      const data = productionData({ ...p, scenes }, { scene: sceneId('s2') });
+      return data.setup as { tracks?: unknown };
+    };
+    const tracks: TrackSetup[] = [
+      { id: 'hill', points: [at(0, 0, 0), at(3, 0, 4), at(3, 0, 10.004)], looped: false },
+      {
+        id: 'railway',
+        points: [at(1, 0, 1), at(5, 0, 1), at(5, 0, 4)],
+        looped: true,
+        rails: { gauge: 0.6 },
+      },
+    ];
+    expect(setupWith(tracks).tracks).toEqual([
+      { id: 'hill', start: [0, 0, 0], end: [3, 0, 10], metres: 11 },
+      { id: 'railway', start: [1, 0, 1], looped: true, metres: 12, rails: true },
+    ]);
+    // Nothing at all where there are none, so other films' requests don't grow.
+    expect(setupWith([])).not.toHaveProperty('tracks');
   });
 });

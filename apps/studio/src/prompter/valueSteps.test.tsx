@@ -249,7 +249,7 @@ describe('Change step on a decision', () => {
     expect(chosen(who)).toBe('the number pressed');
     expect([...who.querySelectorAll('optgroup')].map((g) => g.label)).toEqual([
       'In this scene',
-      'Scene variables',
+      'Variables',
       'From what just happened',
     ]);
     // Only its value can be asked about, so there's no Question to choose.
@@ -371,6 +371,9 @@ describe('Change step on a decision', () => {
       const dialog = await change(4);
       await user.selectOptions(list(dialog, 'Who or what'), '{model}');
       await user.selectOptions(list(dialog, 'Question'), q.name);
+      // Only the learner can say what the viewer is asked, so it starts empty.
+      if (q.name === 'getBooleanFromUser')
+        await user.type(dialog.getByRole('textbox', { name: 'What to ask' }), 'Shall we go?');
       await save();
       for (const p of panel.state.plan!.problems) refused.push(`{model} ${q.name}: ${p.message}`);
     }
@@ -389,7 +392,7 @@ describe('Change step on a variable, and on setting one', () => {
     const starts = dialog.getByRole('spinbutton', { name: 'What it starts as' });
     await user.clear(starts);
     await user.type(starts, '2.5');
-    expect(dialog.queryByRole('checkbox')).toBeNull();
+    expect(dialog.queryByRole('checkbox', { name: /^At the same time/ })).toBeNull();
     expect(dialog.queryByRole('spinbutton', { name: 'How many times' })).toBeNull();
     await save();
     expect(panel.state.plan!.steps[0]).toMatchObject({
@@ -449,10 +452,10 @@ describe('Change step on a variable, and on setting one', () => {
       'Set score to a random whole number from 1 to 6.',
     );
 
-    // One that holds true or false can only be set, so it's only asked what to.
+    // One that holds true or false can't be added to, nor be a random number.
     dialog = await change(4);
-    await user.selectOptions(list(dialog, 'Scene variable'), 'open');
-    expect(dialog.queryByRole('combobox', { name: 'Does what' })).toBeNull();
+    await user.selectOptions(list(dialog, 'Variable'), 'open');
+    expect(offered(list(dialog, 'Does what'))).toEqual(['Set it to a value', 'Ask the viewer']);
     await user.selectOptions(list(dialog, 'Value'), 'false');
     await save();
     expect(panel.state.plan!.steps[3]).toMatchObject({
@@ -460,6 +463,128 @@ describe('Change step on a variable, and on setting one', () => {
       details: [{ name: 'to', value: 'false' }],
     });
     expect(panel.state.plan!.problems).toEqual([]);
+  });
+});
+
+describe('Change step on what the viewer sees and is asked (WP27.1, WP27.6)', () => {
+  const detailsOf = (panel: PrompterPanel<StudioSource>, i: number) =>
+    Object.fromEntries(panel.state.plan!.steps[i]!.details.map((d) => [d.name, d.value]));
+  const coins = (details = {}) =>
+    step({ kind: 'variable', actor: 'this', action: 'coinsFound' }, details);
+  const question = (details: Record<string, string>, action = 'way') =>
+    step({ kind: 'set', actor: 'this', action }, details);
+
+  it('keeps which scenes it’s for, and what the viewer sees, when what it holds changes', async () => {
+    const { panel, change, user, save } = await planned([
+      coins({ type: 'WholeNumber', value: '3', for: 'film', shown: 'Coins' }),
+    ]);
+    const dialog = await change(1);
+    await user.selectOptions(list(dialog, 'What it holds'), 'Number');
+    await save();
+    expect(detailsOf(panel, 0)).toEqual({
+      type: 'Number',
+      value: '3',
+      for: 'film',
+      shown: 'Coins',
+    });
+    expect(panel.state.plan!.problems).toEqual([]);
+  });
+
+  it('makes a variable for the whole film, and shows it with words of the learner’s', async () => {
+    const { panel, change, user, save } = await planned([
+      coins({ type: 'WholeNumber', value: '0' }),
+    ]);
+    let dialog = await change(1);
+    expect(chosen(list(dialog, 'Which scenes'))).toBe('This scene');
+    expect(dialog.queryByRole('textbox', { name: 'Words the viewer sees' })).toBeNull();
+    await user.selectOptions(list(dialog, 'Which scenes'), 'The whole film');
+    await user.click(dialog.getByRole('checkbox', { name: 'Show on the screen' }));
+    await save();
+    // With no words typed, it's the variable's name.
+    expect(panel.state.plan!.steps[0]!.words).toBe(
+      'Make a film variable, coinsFound: a whole number that starts as 0, shown on the screen as “Coins found”.',
+    );
+    dialog = await change(1);
+    await user.type(dialog.getByRole('textbox', { name: 'Words the viewer sees' }), 'Gold');
+    await save();
+    expect(detailsOf(panel, 0)).toMatchObject({ for: 'film', shown: 'Gold' });
+    expect(panel.state.plan!.problems).toEqual([]);
+    dialog = await change(1);
+    await user.click(dialog.getByRole('checkbox', { name: 'Show on the screen' }));
+    await save();
+    expect(detailsOf(panel, 0)).not.toHaveProperty('shown');
+  });
+
+  it('asks the viewer, by typing or by choosing, and the check passes each', async () => {
+    const { panel, change, user, save } = await planned([
+      make('way', 'Text', ''),
+      question({ to: 'left' }),
+    ]);
+    let dialog = await change(2);
+    await user.selectOptions(list(dialog, 'Does what'), 'Ask the viewer');
+    const asked = dialog.getByRole('textbox', {
+      name: 'What to ask',
+      description:
+        'Ask about the story, not the player. Don’t ask for a name, an age or anything private.',
+    });
+    await user.type(asked, 'Which way?');
+    expect(chosen(list(dialog, 'How they answer'))).toBe('They type an answer');
+    await save();
+    expect(detailsOf(panel, 1)).toEqual({ ask: 'Which way?' });
+    expect(panel.state.plan!.problems).toEqual([]);
+
+    dialog = await change(2);
+    await user.selectOptions(list(dialog, 'How they answer'), 'They choose from 3 answers');
+    for (const [i, words] of ['the forest', 'the cave', 'home'].entries())
+      await user.type(dialog.getByRole('textbox', { name: `Choice ${i + 1}` }), words);
+    await save();
+    expect(panel.state.plan!.steps[1]!.words).toBe(
+      'Ask the viewer “Which way?”, with “the forest”, “the cave” or “home” to choose from, and set way to the answer.',
+    );
+    expect(panel.state.plan!.problems).toEqual([]);
+
+    // Fewer keeps the first ones, and typing takes them all out.
+    dialog = await change(2);
+    await user.selectOptions(list(dialog, 'How they answer'), 'They choose from 2 answers');
+    await save();
+    expect(detailsOf(panel, 1)).toEqual({
+      ask: 'Which way?',
+      choice1: 'the forest',
+      choice2: 'the cave',
+    });
+    dialog = await change(2);
+    await user.selectOptions(list(dialog, 'How they answer'), 'They type an answer');
+    await save();
+    expect(detailsOf(panel, 1)).toEqual({ ask: 'Which way?' });
+  });
+
+  it('keeps the question for another variable, with choices only where it holds text', async () => {
+    const { panel, change, user, save } = await planned([
+      make('way', 'Text', ''),
+      make('age'),
+      question({ ask: 'Which way?', choice1: 'left', choice2: 'right' }),
+    ]);
+    const dialog = await change(3);
+    await user.selectOptions(list(dialog, 'Variable'), 'age');
+    expect(dialog.queryByRole('combobox', { name: 'How they answer' })).toBeNull();
+    await save();
+    expect(detailsOf(panel, 2)).toEqual({ ask: 'Which way?' });
+    expect(panel.state.plan!.problems).toEqual([]);
+  });
+
+  it('offers neither in a linear film, and still shows one a plan has', async () => {
+    const { change, user } = await planned(
+      [make('way', 'Text', ''), question({ to: 'left' }), question({ ask: 'Which way?' })],
+      withFilmKind(exampleProduction(), 'linear'),
+    );
+    let dialog = await change(1);
+    expect(dialog.queryByRole('checkbox', { name: 'Show on the screen' })).toBeNull();
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    dialog = await change(2);
+    expect(dialog.queryByRole('combobox', { name: 'Does what' })).toBeNull();
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    dialog = await change(3);
+    expect(chosen(list(dialog, 'Does what'))).toBe('Ask the viewer');
   });
 });
 

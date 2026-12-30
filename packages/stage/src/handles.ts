@@ -182,23 +182,23 @@ export function handleAt(
   for (let i = 1; i < ring.length; i++) {
     const a = ring[i - 1];
     const b = ring[i];
-    if (a && b && toSegment(x, y, a, b) <= reach.ring) return 'turn';
+    if (a && b && toSegment(x, y, a, b).off <= reach.ring) return 'turn';
   }
   return null;
 }
 
-/** How far a point is from a line segment, in the view's pixels. */
-function toSegment(
+/** How far a point is from a line segment, in the view's pixels, and which part of it is nearest. */
+export function toSegment(
   x: number,
   y: number,
   a: { x: number; y: number },
   b: { x: number; y: number },
-): number {
+): { readonly off: number; readonly part: number } {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const along = dx * dx + dy * dy;
   const t = along === 0 ? 0 : Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / along));
-  return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+  return { off: Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy)), part: t };
 }
 
 /** Where a ray meets the level plane at `height`, within reach; null if it doesn't. */

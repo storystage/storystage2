@@ -1,4 +1,5 @@
 import { applyAll, validateProgram, type NodeId } from '@storystage/ast';
+import { addFilmVariable } from '@storystage/story-api/editing';
 import { exampleProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import {
@@ -32,6 +33,14 @@ describe('New in the Code editor (7.2)', () => {
     expect(nameProblem(p.program, type, 'say', 'Flyer')).toBe('builtIn');
     expect(nameProblem(p.program, type, 'waddle', 'Flyer')).toBeNull();
     expect(nameProblem(p.program, type, 'say')).toBeNull();
+  });
+
+  it('won’t take the name of one of the film’s variables, whatever its capitals (27.1)', () => {
+    const added = addFilmVariable(p.program, 'coins', { kind: 'story', name: 'WholeNumber' })!;
+    const program = applyAll(p.program, added.edits).program;
+    expect(nameProblem(program, type, 'coins')).toBe('takenInFilm');
+    expect(nameProblem(program, type, 'Coins')).toBe('takenInFilm');
+    expect(nameProblem(program, type, 'coin')).toBeNull();
   });
 
   it('adds a procedure after the scene’s methods, valid and empty', () => {

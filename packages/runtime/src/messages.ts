@@ -28,7 +28,7 @@ import type { ChanceSeed } from './chance.ts';
 import type { Answer, Question } from './questions.ts';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 8;
+export const RUNTIME_PROTOCOL = 9;
 
 export type RunMode =
   /**
@@ -88,6 +88,15 @@ export type ToRuntime =
   | { readonly type: 'speed'; readonly speed: number; readonly t0: number }
   | { readonly type: 'stop' }
   | { readonly type: 'event'; readonly event: StageEvent }
+  /**
+   * What the viewer was already holding down as the scene began, sent at `loaded`: the next of each
+   * is a repeat, not a new press. Protocol 9.
+   */
+  | {
+      readonly type: 'held';
+      readonly keys: readonly string[];
+      readonly buttons: readonly (1 | 2)[];
+    }
   | {
       readonly type: 'answer';
       readonly id: number;
@@ -236,6 +245,7 @@ const TO_TYPES = new Set<string>([
   'speed',
   'stop',
   'event',
+  'held',
   'answer',
   'viewer',
   'reply',

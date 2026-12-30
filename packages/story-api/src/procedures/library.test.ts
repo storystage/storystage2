@@ -501,6 +501,41 @@ describe('procedures', () => {
     ]);
   });
 
+  it('go along a track over the time the stage says, at one speed (spec 24)', () => {
+    const asked: StageQuery[] = [];
+    const natural = (q: StageQuery): StageQueryResult => {
+      asked.push(q);
+      return { kind: 'naturalDuration', value: micros(12.5) };
+    };
+    const go = { object: 'cat', kind: 'goAlong', track: 'line' };
+    const plain = { args: { track: obj('line') } };
+    const { sent, waits } = run('goAlong', plain, natural);
+    expect(sent).toEqual([{ ...go, duration: micros(12.5), style: 'beginAndEndAbruptly' }]);
+    expect(asked).toEqual([{ kind: 'naturalDuration', action: go, at: micros(3) }]);
+    expect(waits.at(-1)).toEqual({ kind: 'sleep', duration: micros(12.5) });
+
+    // Its speed and the rest are in the question too, as they change the answer.
+    const details = {
+      speed: 3,
+      laps: 2,
+      trackDirection: choice('TrackDirection', 'backwards'),
+      faceAlong: false,
+      animationStyle: choice('AnimationStyle', 'beginGentlyAndEndAbruptly'),
+    };
+    const all = { ...go, speed: 3, laps: 2, backwards: true, faceAlong: false };
+    expect(run('goAlong', { ...plain, details }, natural).sent).toEqual([
+      { ...all, duration: micros(12.5), style: 'beginGentlyAndEndAbruptly' },
+    ]);
+    expect(asked[1]).toMatchObject({ action: all });
+    // The usual values say no more than none.
+    const usual = { trackDirection: choice('TrackDirection', 'forwards'), faceAlong: true };
+    expect(run('goAlong', { ...plain, details: usual }, natural).sent).toEqual(sent);
+    // Given how long it takes, it asks nothing.
+    expect(run('goAlong', { ...plain, details: { duration: 4 } }).sent).toEqual([
+      { ...go, duration: micros(4), style: 'beginAndEndAbruptly' },
+    ]);
+  });
+
   it('change the weather, half as heavy as it can be unless told', () => {
     const rain = { target: obj(SCENE), args: { weather: choice('Weather', 'rain') } };
     const sent = { object: SCENE, kind: 'weather', weather: 'rain', style: 'beginAndEndGently' };
@@ -557,6 +592,10 @@ describe('procedures', () => {
     const smoke = { effect: choice('ParticleEffect', 'smoke') };
     const bad: [string, Partial<StoryCall>][] = [
       ['makeEffect', { args: { effect: choice('ParticleEffect', 'fire') } }],
+      ['goAlong', {}],
+      ['goAlong', { args: { track: obj('line') }, details: { speed: 0 } }],
+      ['goAlong', { args: { track: obj('line') }, details: { laps: 0 } }],
+      ['goAlong', { args: { track: obj('line') }, details: { duration: -1 } }],
       ['makeEffect', { args: smoke, details: { keepGoingFor: 0 } }],
       ['makeEffect', { args: smoke, details: { effectSize: 0 } }],
       ['makeEffect', { args: smoke, details: { effectColor: 'cheese' } }],
