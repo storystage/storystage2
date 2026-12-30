@@ -353,7 +353,8 @@ export class ScreeningPlayer {
 
   /** Whether this play is the viewer's own, from the beginning or a saved place, and not ended. */
   get playIsOwn(): boolean {
-    return this.isOwn;
+    // So is one that's still getting going, or couldn't from its saved place.
+    return this.isOwn || this.carried !== null || this.moving?.fresh === true;
   }
 
   /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
