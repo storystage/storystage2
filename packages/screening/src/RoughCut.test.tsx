@@ -400,11 +400,13 @@ describe('RoughCut', () => {
     const stops = (n: number) => timeline({ scenes: scenes.slice(0, n), end: { kind: 'goesOn' } });
     setup({ timeline: stops(1) });
     expect(
-      screen.getByText(/^Scene 1 may never end by itself.*you can’t jump to the scenes after it/),
+      screen.getByText(/^Scene 1 may go on for as long as somebody plays.*jump to later scenes\.$/),
     ).toBeTruthy();
     cleanup();
     setup({ timeline: stops(3) });
-    expect(screen.getByText(/^Scene 3 may never end by itself.*The film plays on\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Scene 3 may go on for as long as somebody plays.*The film plays on\.$/),
+    ).toBeTruthy();
     expect(screen.queryByText(/longer than 10 minutes/)).toBeNull();
   });
 });

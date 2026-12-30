@@ -243,10 +243,15 @@ describe('ExportDialog', () => {
 
   it('takes a game measured part-way to be as long as a film can be (S1, 30 Dec)', () => {
     const part: Timeline = { ...timeline(), lines: [], end: { kind: 'goesOn' } };
+    const later =
+      'Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.';
     setup({ timeline: part, fourK: true });
+    expect(screen.getByText(later)).toBeTruthy();
+    cleanup();
+    setup({ timeline: part, fourK: true, workingOut: true });
     expect(
       screen.getByText(
-        'Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.',
+        'StoryStage is working out how long the film will be. Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.',
       ),
     ).toBeTruthy();
     // What's said in the part not measured isn't known, so the captions are still offered.

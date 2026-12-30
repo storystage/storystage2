@@ -34,6 +34,8 @@ export interface ExportDialogProps {
    * whose measuring stopped early (`goesOn`), the film as the export will play it, once that's known.
    */
   readonly timeline: Timeline | null;
+  /** While how long such a film will be is still being worked out. */
+  readonly workingOut?: boolean;
   /** The film's whole credits, for its length; left out until they're known. */
   readonly credits?: readonly CreditBlock[] | null;
   /**
@@ -215,6 +217,7 @@ export function ExportDialog(props: ExportDialogProps) {
           ))}
         {cutAt >= 0 && (
           <NeutralNote>
+            {unsure && props.workingOut && <>{words.t('export.workingOut')} </>}
             {words.t(
               unsure
                 ? 'export.mayBeTooLong'

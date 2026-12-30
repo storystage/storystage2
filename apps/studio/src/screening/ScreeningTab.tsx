@@ -836,6 +836,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
           onOpenChange={setExportOpen}
           production={production}
           timeline={exportTimeline}
+          workingOut={mandatory.kind === 'working'}
           refusals={
             exportOpen ? distributionProblems(production, models.item, props.settableModels) : []
           }
