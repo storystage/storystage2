@@ -21,8 +21,8 @@ export const ERROR_WORDS: Readonly<Record<Exclude<RuntimeErrorCode, 'stage'>, st
   long_choice:
     'Each choice can have 40 letters and spaces at most. Check this question’s list of choices.',
   not_built: 'StoryStage can’t do this block yet. Take it out, or put something else in its place.',
-  protocol: 'Something went wrong inside StoryStage. Press Play to try again.',
-  internal: 'Something went wrong inside StoryStage. Press Play to try again.',
+  protocol: 'Something went wrong inside StoryStage. Try it again.',
+  internal: 'Something went wrong inside StoryStage. Try it again.',
 };
 
 export const STAGE_WORDS: Readonly<Record<StageErrorCode, string>> = {

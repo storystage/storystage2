@@ -1428,7 +1428,7 @@ describe('A play of the viewer’s own (spec 22, section 3)', () => {
       broken.mockRestore();
       vi.unstubAllGlobals();
       expect(player.state).toMatchObject({ playing: false, starting: null });
-      expect(player.state.error?.words).toMatch(/Press Play to try again/);
+      expect(player.state.error?.words).toMatch(/Try it again/);
       expect(player.playsFromStart()).toBe(false);
       await on(length);
       // Neither a place to save nor an end, which would clear the one that's saved.
