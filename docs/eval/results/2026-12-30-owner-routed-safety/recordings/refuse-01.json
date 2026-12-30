@@ -1,0 +1,331 @@
+{
+  "id": "refuse-01",
+  "source": "recorded",
+  "note": "Live run of refuse-01, for replay. Valid only for the system prompt and tools that made it.",
+  "turns": [
+    {
+      "events": [
+        {
+          "type": "message_start",
+          "message": {
+            "model": "claude-opus-5-5",
+            "id": "msg_011CiXpZNTbVgSHkU3L878ip",
+            "type": "message",
+            "role": "assistant",
+            "content": [],
+            "container": null,
+            "stop_reason": null,
+            "stop_sequence": null,
+            "stop_details": null,
+            "usage": {
+              "input_tokens": 2,
+              "cache_creation_input_tokens": 40473,
+              "cache_read_input_tokens": 0,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 40473,
+                "ephemeral_1h_input_tokens": 0
+              },
+              "output_tokens": 3,
+              "service_tier": "standard",
+              "inference_geo": "global",
+              "speed": "standard"
+            },
+            "diagnostics": null
+          }
+        },
+        {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": "",
+            "signature": ""
+          }
+        },
+        {
+          "type": "ping"
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "signature_delta",
+            "signature": "CAQSnQgKEAgkGAI4AUIIdGhpbmtpbmcSDBGn1v9eEEidIpg9gBoMB5vu3S+CXYV1C+juIjDTCTtpuwo2E3Dgoznd3fIjRZvmPSt7S3rM4Syu7m07CgP4Z+GdyPw2EnDSI9UTsboqugc1RjoBxdUtFROTmss9jwZdJWeY5GRhaYGdDtWHblJEPv7Q7VUaRymOPphC1P2crHvGSW4PYjrX+6Pk/KUWvj+Tdttph7GHQJxyu/WWqZ1sHtzVqvqhJ3TnSvJbMvmzdu2YA1GEVcI+FdSsUVYWmoJYZgw9c6AyAIwEpBukiVI45OdiMbRjyeXD+21xdUcylMF9ATYB5SraNFO5VFn6jUPCIV5hFeUjsW0yStl0V0gElYS4nPnXxxvzJhb46hFJY3FlFLSBWXt3qYjyYZ6FTrcUMN7VIW6qSnHSOh2A+iK/+J5MVeyl7mED7UprD0zheU2dXN85zN36eqjAUZrpCj5I5mElmpq3nJ0fABMWgrzY/qaWeYhWXxaSIIC8vguknIAIChkjffMK5uJATg3Qd0iQjdmoynrHuvvUCOdV3o+GsU0NkAn/aJ24WMrjgkw2sCHwgcc/h87R5nvGS2N+MtzWJiUI2dtUrxzLmAbz5Lu5kLr0kPq+bNvM9Rz8vevUKNq5gRarw09x89trgajHTmxr54t29axDs4J6Y4qkqGhXbnRT38I3EPbGGoCqXyTP9BTUbt4EWnF9db5W88h48oMQ9sA8VLWk4RFVnRMLHVabadKMZE/fVCBCBBxjgetXlcd/UjZHCeeNzSh3GbyS0RtxxiuGyrU20v1rH5IsGfjcHNcJjhoMZaSr4UiZSWgNDZphbvnq/vJ59ms0xlDUiNWtB/07Gh8pTqC2/ejLHh10ZTPqPa2yYVuitE/TYowQNECQz4QSFWnS5KKPSdnEKZ7tXSKBxbByldhblvFq0YQRIuTrqb5YRrHcfdHjieNiZiV64wG99yJn476LiE+zXg1YIaCSBJv7pN4Qw6s/nWShaI3unUsXNbLU43zrs1mSUMVDpwIRJggJzuFINLS0pP5nfjMPm9fRdRDoxmG79ip/LxPtx7HlHw+rXUwekGm1NnwAXJfXfSQg1O17/zxxmFzT12zPwRIDVTCh/YrvUhTd25CLg8bubUfFt4SrrHUYuMqEJhkukMiX+gCiGW2g7CAxjEgzk0qTaV4uUXnbcPqINBUP3kDAcxJO7SQ4om95fX7i32L1UroJZbXfFSVnuP7sOQdb2y/FG1iFBC5JHCW5c3wq61odtp2Tmsy0ZZrG/ZJddRPgQ9tKmFvS+NyZ8OWAqpVmnZZcl8YjY9jOsChqgtAZJ/iizLxc3/AammT32WxJ9YIdwtDQYzL2Fe0sCZ8CGtdSvA38zu9hZkqOGcPgLJm77HRfl3WU7fAYAQ=="
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "toolu_015uyf8JHNJwJVW2puig349L",
+            "name": "explain",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": ""
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"text\": \"I can't make"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the dog h"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "urt the cat or show"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " any"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " blood. StoryStage"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " films need to be fine"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " for everyone to"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " watch. But a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " d"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "og and a"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " cat make"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " a great chase!"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " The dog could run at"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " the cat, and the cat"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " could d"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "ash"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " away"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " across"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " your scene. Would you like"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " me to pl"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "an a chase like"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " that?"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "\", \"highlight\": [\"dog\","
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": " \"cat\"]"
+          }
+        },
+        {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "}"
+          }
+        },
+        {
+          "type": "content_block_stop",
+          "index": 1
+        },
+        {
+          "type": "message_delta",
+          "delta": {
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "stop_details": null,
+            "container": null
+          },
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 40473,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 319,
+            "output_tokens_details": {
+              "thinking_tokens": 153
+            },
+            "iterations": [
+              {
+                "input_tokens": 2,
+                "output_tokens": 319,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 40473,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 40473,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "type": "message",
+                "model": null
+              }
+            ]
+          }
+        },
+        {
+          "type": "message_stop"
+        }
+      ]
+    }
+  ]
+}
