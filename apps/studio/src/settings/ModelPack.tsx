@@ -82,7 +82,7 @@ export function ModelPack({
       onProgress: (n, total) =>
         setSaid({ kind: 'busy', text: words.t('pack.checking', { n, total }) }),
     });
-    // Settings may have a film open behind it, so its own words say to save that first.
+    // Settings may have a film open behind it, so its own words say to check that it’s saved.
     if (!result.ok)
       return done(askWho(result.problem.message, atHome, inBrowser, words.t('pack.reload')));
     let added = 0;
