@@ -826,8 +826,8 @@ export function decodeTweedle(world: TweedleWorld): DecodedTweedle {
       case 'count': {
         const count = expression(s.times, self, scope).node;
         const inner = scopeIn(scope);
-        declareLocal(inner, s.name, javaType('java.lang.Integer'));
-        return make('CountLoop', { isEnabled, count, body: block(s.body, self, inner) });
+        const variable = declareLocal(inner, s.name, javaType('java.lang.Integer'));
+        return make('CountLoop', { isEnabled, count, variable, body: block(s.body, self, inner) });
       }
       case 'while':
         return make('WhileLoop', {

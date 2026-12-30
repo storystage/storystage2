@@ -1,6 +1,6 @@
 import { applyAll, nodeId, serializeProgram, type TypeDecl } from '@storystage/ast';
-import { exampleProduction, type Production } from '@storystage/production';
-import { backstageId } from '@storystage/story-api';
+import { addObject, exampleProduction, type Production } from '@storystage/production';
+import { IDENTITY, backstageId } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -53,6 +53,24 @@ describe('a character in the Code editor (0074)', () => {
     expect(characterOf(p, s1, fieldNamed(p, s1, 'penguin').id, () => null)!.model.name).toBe(
       'penguin',
     );
+  });
+
+  it('names 3D text’s class Text, not after its words, and the film still checks', () => {
+    const model = { standIn: 'Find the treasure before dark', shape: 'text' } as const;
+    const added = addObject(
+      p,
+      s1,
+      { model, class: 'Text', name: 'text', transform: IDENTITY },
+      'Add',
+    );
+    if (!added.ok) throw new Error(added.refusal.code);
+    const q = added.step.production;
+    const text = characterOf(q, s1, fieldNamed(q, s1, 'text').id, named)!;
+    expect(text.model).toEqual({ name: 'text', storyClass: 'Text' });
+    const made = newCharacterMethod(q.program, text.model, text.fields, 'grow', null, [], 'Add')!;
+    const program = applyAll(q.program, made.edits).program;
+    expect(program.types.at(-1)!.name).toBe('Text');
+    expect(checkProgram(program)).toEqual(checkProgram(p.program));
   });
 
   it('names a packed model this device hasn’t checked as the film does', () => {

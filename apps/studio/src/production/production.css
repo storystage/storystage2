@@ -1318,6 +1318,10 @@
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
 }
+/* 3D text's words take the whole row. */
+.pr-object-words {
+  grid-column: 1 / -1;
+}
 /* A track (spec 24): what it's like, then all of it or one of its points. */
 .pr-track {
   display: flex;
@@ -1535,6 +1539,28 @@
 .pr-backstage-name {
   font-weight: 700;
   text-align: center;
+}
+/* 3D shapes: all six at once, so they need no list that draws only some. */
+.pr-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pr-shapes .pr-backstage-item {
+  cursor: default;
+}
+.pr-add-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  /* Room for the words box's focus ring, which scrolling would cut off. */
+  margin: -4px;
+  padding: 4px;
 }
 
 /*

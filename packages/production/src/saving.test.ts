@@ -6,7 +6,7 @@ import {
   ProductionSaver,
   copyName,
   fitName,
-  nameSounds,
+  nameKeptFiles,
   openFromFolder,
   openFromPicker,
   openUnreadVersion,
@@ -15,6 +15,8 @@ import {
   type CopyPicker,
   type SaveFolder,
 } from './saving.ts';
+import { addObject } from './objects.ts';
+import { importPicture, withPicture } from './picture.ts';
 import { soundHash, withSound } from './sound.ts';
 import { frameId, type Production, type SoundClip } from './types.ts';
 
@@ -94,13 +96,17 @@ function fakeFolder(options: { fail?: string; delay?: () => Promise<void> } = {}
       const add = opts?.kept?.add ?? [];
       added.push(add.map((a) => a.name));
       const have = production === null ? [] : keptHere(production);
-      if (!uses.every((n) => /^sound-[0-9a-f]{32}\.(mp3|wav|m4a)$/.test(n)))
+      if (
+        !uses.every((n) =>
+          /^(sound-[0-9a-f]{32}\.(mp3|wav|m4a)|picture-[0-9a-f]{32}\.(png|jpg))$/.test(n),
+        )
+      )
         throw fileError('invalid');
       if (!add.every((a) => uses.includes(a.name))) throw fileError('invalid');
       if (!uses.every((n) => have.includes(n) || add.some((a) => a.name === n)))
         throw fileError('not_found');
       for (const a of add)
-        if (!have.includes(a.name) && `sound-${await soundHash(a.bytes)}` !== a.name.split('.')[0])
+        if (!have.includes(a.name) && (await soundHash(a.bytes)) !== a.name.split(/[-.]/)[1])
           throw fileError('invalid');
       writes.push({ key, backup: opts?.backup });
       const k = key ?? `production-${next++}`;
@@ -283,6 +289,26 @@ describe('openFromFolder', () => {
     expect(await openFromFolder(fakeFolder().folder, 'nothing')).toMatchObject({
       status: 'unavailable',
       problem: { code: 'not_found' },
+    });
+  });
+
+  it('says a film from a newer StoryStage is one, on opening and on saving', async () => {
+    const newer = () => Promise.reject(Object.assign(new Error('newer'), { code: 'newer' }));
+    const { folder } = fakeFolder();
+    const problem = {
+      code: 'newer',
+      message:
+        'This film was made with a newer StoryStage, and this one can’t open or change it. Update StoryStage, or ask your teacher to.',
+    };
+    expect(await openFromFolder({ ...folder, read: newer }, 'a')).toEqual({
+      status: 'unavailable',
+      problem,
+    });
+    // As when another tab of the browser has a newer StoryStage open.
+    const saver = new ProductionSaver({ ...folder, write: newer, kept: newer }, { key: 'a' });
+    expect(await saver.save(exampleProduction(), NO_FILES, 'asked')).toEqual({
+      ok: false,
+      problem,
     });
   });
 });
@@ -548,13 +574,13 @@ describe('sounds kept once in the folder (spec 03, section 1.4.1)', () => {
       manifest: { ...film.production.manifest, formatVersion: '1.9.0' },
     };
     const names = new Map<string, string>();
-    await nameSounds(older, film.files, names);
+    await nameKeptFiles(older, film.files, names);
     const packed = packVersion(older, film.files, names);
     const { folder } = fakeFolder();
     const { key } = await folder.write(null, 'Older', packed.bytes, {
       kept: {
         uses: packed.uses,
-        add: [...packed.sounds].map(([name, bytes]) => ({ name, bytes })),
+        add: [...packed.kept].map(([name, bytes]) => ({ name, bytes })),
       },
     });
     const opened = await openFromFolder(folder, key);
@@ -604,5 +630,106 @@ describe('Save a copy and Open', () => {
   it('names a copy of an untitled film', () => {
     expect(copyName(titled('   '))).toBe('My film.storystage');
     expect(copyName(titled('a/b\\c.'))).toBe('a b c.storystage');
+  });
+});
+
+describe('a film with pictures on its billboards (format 1.21.0)', () => {
+  /** A PNG of `side` by 10 pixels, as its chunks. */
+  const png = (side: number) =>
+    new Uint8Array([
+      ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+      ...[0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, side, 0, 0, 0, 10, 8, 6, 0, 0, 0],
+      ...[0, 0, 0, 0],
+      ...[0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0],
+    ]);
+  const scene = p.scenes[0]!.id;
+  const board = addObject(
+    p,
+    scene,
+    {
+      model: { standIn: 'sign', shape: 'billboard' },
+      class: 'Billboard',
+      name: 'sign',
+      transform: {
+        position: { x: 0, y: 0, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
+      },
+    },
+    'Add sign',
+  );
+  if (!board.ok) throw new Error('No billboard.');
+  const blank = board.step.production;
+  const film = async (bytes: Uint8Array) => {
+    const made = await importPicture(
+      blank,
+      { size: bytes.length, read: async () => bytes },
+      async (b) => ({ bytes: b, width: b[19]!, height: 10 }),
+    );
+    if (!made.ok) throw new Error(made.message);
+    const production = withPicture(blank, scene, 'sign', 'front', made.picture);
+    if ('code' in production) throw new Error(production.code);
+    return {
+      production,
+      files: { ...NO_FILES, pictures: new Map([[`pictures/${made.picture.file}`, bytes]]) },
+    };
+  };
+
+  it('keeps each picture once beside its versions, and opens with it', async () => {
+    const { production, files } = await film(png(40));
+    const { folder, saved, added } = fakeFolder();
+    const saver = new ProductionSaver(folder, { key: null });
+    await saver.save(production, files, 'asked');
+    await saver.save(production, files, 'asked');
+    expect(added.map((a) => a.length)).toEqual([1, 0]);
+    expect(saved.get('production-1')!.current.kept).toMatchObject([/^picture-/]);
+    const opened = await openFromFolder(folder, 'production-1');
+    expect(opened).toMatchObject({ status: 'ok', production });
+    expect(await readWholeFilm(folder, 'production-1')).toEqual(saveProduction(production, files));
+  });
+
+  it('puts back a picture taken off before the last save (Undo)', async () => {
+    const { production, files } = await film(png(40));
+    const { folder, saved } = fakeFolder();
+    const saver = new ProductionSaver(folder, { key: null });
+    await saver.save(production, files, 'auto');
+    const without = withPicture(production, scene, 'sign', 'front', null) as Production;
+    await saver.save(without, files, 'auto');
+    // Autosaves alone keep no earlier version, so the picture has left the device's folder too.
+    expect(saved.get('production-1')!.sounds.size).toBe(0);
+    expect(await saver.save(production, files, 'auto')).toMatchObject({ ok: true });
+    const opened = await openFromFolder(folder, 'production-1');
+    expect(opened).toMatchObject({ status: 'ok', production });
+  });
+
+  it('opens the film without a picture that has gone or been changed, never as damaged', async () => {
+    const { production, files } = await film(png(40));
+    for (const spoil of ['gone', 'changed'] as const) {
+      const { folder, saved } = fakeFolder();
+      await new ProductionSaver(folder, { key: null }).save(production, files, 'auto');
+      const { sounds } = saved.get('production-1')!;
+      const [name] = sounds.keys();
+      if (spoil === 'gone') sounds.delete(name!);
+      else sounds.set(name!, png(41));
+      const opened = await openFromFolder(folder, 'production-1');
+      if (opened.status !== 'ok') throw new Error(opened.status);
+      expect(opened.picturesLost).toMatchObject([{ object: 'sign', side: 'front' }]);
+      expect(opened.production.manifest).not.toHaveProperty('pictures');
+      const saver = new ProductionSaver(folder, opened);
+      expect(await saver.save(opened.production, opened.files, 'auto')).toMatchObject({ ok: true });
+    }
+  });
+
+  it('says a folder that can’t be read just now can’t be, and loses nothing', async () => {
+    const { production, files } = await film(png(40));
+    const { folder } = fakeFolder();
+    await new ProductionSaver(folder, { key: null }).save(production, files, 'auto');
+    const locked: SaveFolder = {
+      ...folder,
+      readKept: async () => {
+        throw fileError('locked');
+      },
+    };
+    expect(await openFromFolder(locked, 'production-1')).toMatchObject({ status: 'unavailable' });
   });
 });

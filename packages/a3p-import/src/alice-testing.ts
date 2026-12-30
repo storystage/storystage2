@@ -14,7 +14,12 @@ export const javaType = (name: string) =>
   n(
     'JavaType',
     {},
-    { java: { kind: 'type', name: name.includes('.') ? name : `org.lgna.story.${name}` } },
+    {
+      java: {
+        kind: 'type',
+        name: name.includes('.') || name === 'void' ? name : `org.lgna.story.${name}`,
+      },
+    },
   );
 
 export const userType = (

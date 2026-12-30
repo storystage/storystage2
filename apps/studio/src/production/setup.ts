@@ -255,6 +255,30 @@ export function inFrontOfCamera(camera: Transform, nth = 0): Transform {
   return facingCamera(camera, { x, y: 0, z });
 }
 
+/** The nearest of those places to the middle with nothing within a metre of it on the ground. */
+export function freeInFront(camera: Transform, taken: readonly Transform[]): Transform {
+  const near = (at: Transform) =>
+    taken.some(({ position: p }) => Math.hypot(p.x - at.position.x, p.z - at.position.z) < 1);
+  for (let nth = 0; nth < taken.length; nth++) {
+    const at = inFrontOfCamera(camera, nth);
+    if (!near(at)) return at;
+  }
+  return inFrontOfCamera(camera, taken.length);
+}
+
+/**
+ * Where new 3D text goes, `tall` metres a line: in the middle of the camera's view, facing it, as a
+ * sign or a score is there to be read, and on the ground at the edge it could be missed. Each one
+ * after the first goes under the last, down to the ground.
+ */
+export function inTheView(camera: Transform, tall: number, nth = 0): Transform {
+  const ahead = rotate(camera.rotation, { x: 0, y: 0, z: 1 });
+  const [x, y, z] = (['x', 'y', 'z'] as const).map(
+    (k) => camera.position[k] + ahead[k] * ADD_DISTANCE,
+  ) as [number, number, number];
+  return facingCamera(camera, { x, y: Math.max(0, y - tall / 2 - nth * tall * 1.5), z });
+}
+
 /**
  * Where a model dropped from Backstage goes: the point of the ground under the pointer (the
  * stage's `pick`), facing the camera, at its own size.
