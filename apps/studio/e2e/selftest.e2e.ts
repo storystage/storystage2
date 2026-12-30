@@ -99,8 +99,9 @@ test('the scene state step compares WebGL2 with WebGPU, frame for frame', async 
     console.log(report);
     // A frame that differs between the renderers always fails. WebGPU in software on CI's Linux
     // runner sometimes can't upload a texture while a scene loads (copyExternalImageToTexture), or
-    // loses its device there (`GraphicsLost`), before any frame is compared: that's the stage's, and noted here, not failed (CI's software
-    // WebGPU isn't a reference device; on a device the self-test fails it).
+    // loses its device there (`GraphicsLost`), before any frame is compared: that's the stage's, and
+    // noted here, not failed (CI's software WebGPU isn't a reference device; on a device the
+    // self-test fails it).
     expect(report).not.toMatch(/differed from WebGL2/);
     if (stopped.length > 0) console.log(stopped.join('\n'));
     const fault = stopped.find((s) => s.includes('GPU') || s.includes('GraphicsLost'));
