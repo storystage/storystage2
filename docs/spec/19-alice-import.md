@@ -149,10 +149,11 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 
 > **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
 
-1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by one.
+1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
 2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
-3. **It goes through the program once,** so no file can make it take long.
-4. **None of the 54 worlds S6 has gets it:** none changes an item of a list.
+3. **It doesn't notice a list inside a list.** That's rare, and no menu here makes one.
+4. **It goes through the program once,** so no file can make it take long.
+5. **None of the 54 worlds S6 has gets it:** none changes an item of a list.
 
 ## 6. Events
 

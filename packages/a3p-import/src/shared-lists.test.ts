@@ -2,6 +2,7 @@ import {
   nodeId,
   validateProgram,
   type Expression,
+  type FieldDecl,
   type MethodDecl,
   type NodeId,
   type Program,
@@ -47,7 +48,7 @@ const setAll = (v: { id: NodeId }, value: Expression): Statement => ({
 const input = (name: string) =>
   ({ id: id(), kind: 'parameter', name, type: LIST, default: null }) as const;
 
-function named(body: Statement[], more: MethodDecl[] = []): string[] {
+function named(body: Statement[], more: MethodDecl[] = [], fields: FieldDecl[] = []): string[] {
   const program: Program = {
     schemaVersion: SCHEMA_VERSION,
     types: [
@@ -56,7 +57,7 @@ function named(body: Statement[], more: MethodDecl[] = []): string[] {
         kind: 'type',
         name: 'Scene1',
         extends: { kind: 'story', name: 'Scene' },
-        fields: [],
+        fields,
         methods: [
           { id: id(), kind: 'method', name: 'script', returns: null, params: [], body },
           ...more,
@@ -107,25 +108,97 @@ describe('lists that an Alice world shares (spec 19, 5.6)', () => {
     expect(named([start(list(0, 0))], [mark])).toEqual([]);
   });
 
-  it('names one that a function gives back', () => {
-    const kept = variable('kept', list(1, 2));
-    const give: MethodDecl = {
+  /** A function that gives back `value`, after what's in `body`. */
+  const giving = (name: string, value: Expression, ...body: Statement[]): MethodDecl => ({
+    id: id(),
+    kind: 'method',
+    name,
+    returns: LIST,
+    params: [],
+    body: [...body, { id: id(), kind: 'return', value }],
+  });
+  const ask = (f: MethodDecl): Expression => ({
+    id: id(),
+    kind: 'functionCall',
+    target: { id: id(), kind: 'this' },
+    callee: { kind: 'user', method: f.id },
+    args: {},
+    details: {},
+  });
+
+  it('names one that a function gives back from a variable of the scene’s, by way of another too', () => {
+    const board: FieldDecl = {
       id: id(),
-      kind: 'method',
-      name: 'give',
-      returns: LIST,
-      params: [],
-      body: [kept, { id: id(), kind: 'return', value: read(kept) }],
+      kind: 'field',
+      name: 'board',
+      type: LIST,
+      initial: list(0, 0),
     };
-    const got = variable('got', {
+    const field = (): Expression => ({
       id: id(),
-      kind: 'functionCall',
+      kind: 'fieldRef',
       target: { id: id(), kind: 'this' },
-      callee: { kind: 'user', method: give.id },
-      args: {},
-      details: {},
+      field: board.id,
     });
-    expect(named([got, setItem(read(got))], [give])).toEqual(['the list got, Scene1.script']);
+    const give = giving('give', field());
+    const pass = giving('pass', ask(give));
+    for (const f of [give, pass]) {
+      const got = variable('got', ask(f));
+      expect(named([got, setItem(read(got))], [give, pass], [board])).toEqual([
+        'the list got, Scene1.script',
+      ]);
+      expect(named([got, setItem(field())], [give, pass], [board])).toEqual([
+        'the list board, Scene1.script',
+      ]);
+    }
+    // Nothing takes what it gives, so nothing shares it.
+    expect(named([setItem(field())], [give], [board])).toEqual([]);
+  });
+
+  it('names nothing when a function makes a new list', () => {
+    const make = giving('make', list(1, 2));
+    const kept = variable('kept', list(1, 2));
+    const fill = giving('fill', read(kept), kept, setItem(read(kept)));
+    for (const f of [make, fill]) {
+      const got = variable('got', ask(f));
+      expect(named([got, setItem(read(got))], [f])).toEqual([]);
+    }
+  });
+
+  it('names one a function made, where something else in it had the list too', () => {
+    const board: FieldDecl = {
+      id: id(),
+      kind: 'field',
+      name: 'board',
+      type: LIST,
+      initial: list(),
+    };
+    const kept = variable('kept', list(1, 2));
+    const keep: Statement = {
+      id: id(),
+      kind: 'assign',
+      target: {
+        id: id(),
+        kind: 'fieldRef',
+        target: { id: id(), kind: 'this' },
+        field: board.id,
+      },
+      value: read(kept),
+    };
+    const give = giving('give', read(kept), kept, keep);
+    const got = variable('got', ask(give));
+    expect(named([got, setItem(read(got))], [give], [board])).toEqual([
+      'the list got, Scene1.script',
+    ]);
+  });
+
+  it('looks at each once, though functions give one another’s lists in a ring', () => {
+    const [one, two] = [id(), id()];
+    const call = (method: NodeId): Expression => ({ ...ask({ id: method } as MethodDecl) });
+    const a: MethodDecl = { ...giving('one', call(two)), id: one };
+    const b: MethodDecl = { ...giving('two', call(one)), id: two };
+    const got = variable('got', call(one));
+    expect(named([got, setItem(read(got))], [a, b])).toEqual([]);
   });
 
   it('says nothing of a list nobody changes, one nobody shares, or blocks switched off', () => {
