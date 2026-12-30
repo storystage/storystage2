@@ -186,11 +186,18 @@ describe('a loop that would stop the film', () => {
   it('takes time only when a test says so, as in an Alice world that watches for a touch', () => {
     expect(look([loop(bool(true), when(above(), [say()]))])).toEqual(NAMED);
     expect(look([loop(bool(true), when(above(), [say()]), when(below(), [say()]))])).toEqual(NAMED);
+  });
+
+  // Each of these plays a loop to the most a film may do at once, so only a few go in one test.
+  it('takes time only when a test inside it says so, whatever the test goes by', () => {
     expect(look([loop(bool(true), loop(above(), say()))])).toEqual(NAMED);
     const d = done();
     expect(look([d, loop(not(read(d)), when(above(), [say(), give(d, bool(true))]))])).toEqual(
       NAMED,
     );
+  });
+
+  it('takes time only when a variable made inside it says so', () => {
     const near = variable('near', above(), BOOLEAN);
     expect(look([loop(bool(true), near, when(read(near), [say()]))])).toEqual(NAMED);
   });
