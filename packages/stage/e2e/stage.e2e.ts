@@ -1120,6 +1120,30 @@ test('3D text reads the right way round from its front and its back', async ({ p
   expect(problems).toEqual([]);
 });
 
+test("a billboard's picture is whole and the right way round, and cut out where it's see-through", async ({
+  page,
+}) => {
+  const problems = await open(page);
+  for (const renderer of ['webgl2', 'auto'])
+    for (const side of ['front', 'back']) {
+      const seen = (cutOut: boolean) => call<object>(page, 'picturedBoard', renderer, side, cutOut);
+      expect.soft({ renderer, side, ...(await seen(false)) }).toEqual({
+        renderer,
+        side,
+        its: ['scenery green red', 'blue green scenery'],
+        other: ['scenery green', 'green scenery'],
+      });
+      // Its other side is cut to the same outline, which is the other way round from there.
+      expect.soft({ renderer, side, ...(await seen(true)) }).toEqual({
+        renderer,
+        side,
+        its: ['scenery red', 'scenery'],
+        other: ['scenery', 'green scenery'],
+      });
+    }
+  expect(problems).toEqual([]);
+});
+
 test('a stage closed while it loads, or asked to load once closed, says nothing', async ({
   page,
 }) => {

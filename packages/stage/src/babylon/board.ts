@@ -28,6 +28,13 @@ import { ObjectView, type Motion } from './view.ts';
 /** Alice's boards are white until they're painted. */
 const WHITE = { r: 1, g: 1, b: 1 };
 
+/**
+ * Daylight gives something upright 63 to 68% of its colour, whichever way it faces, which made
+ * photos dull. So a picture is this much brighter: its own colours by day, and dimmer at night.
+ */
+const BRIGHTER = 1.5;
+const PICTURE = { r: BRIGHTER, g: BRIGHTER, b: BRIGHTER };
+
 const SIDES = ['front', 'back'] as const;
 type Side = (typeof SIDES)[number];
 export type BoardPictures = { readonly [S in Side]?: ScenePicture | undefined };
@@ -116,7 +123,7 @@ function boxPart(name: string, { x, y, z }: Vec3, which: Side | 'edges', scene: 
 
 /** A surface with a picture on it, cut out where that can be seen through. */
 function pictured(name: string, texture: Texture, scene: Scene): StandardMaterial {
-  const surface = plainMaterial(name, WHITE, scene);
+  const surface = plainMaterial(name, PICTURE, scene);
   surface.diffuseTexture = texture;
   if (texture.hasAlpha) {
     surface.transparencyMode = Material.MATERIAL_ALPHATEST;
@@ -170,7 +177,7 @@ class BoardView extends ObjectView {
       ? Color3.Lerp(painted(blend.from), painted(backPaint), blend.amount)
       : painted(backPaint);
     for (const { surface, picture, outline } of [front, back]) {
-      if (picture) picture.surface.diffuseColor = Color3.White();
+      if (picture) picture.surface.diffuseColor = color3(PICTURE);
       if (outline) outline.surface.diffuseColor = surface.diffuseColor;
     }
     this.arrange({ front: state.picture !== null, back: state.backPicture !== null });

@@ -308,6 +308,8 @@ function StudioApp({
   // Learn or Settings over the panels: the Screening room pauses under them.
   const [overlayOpen, setOverlayOpen] = useState(false);
   const overlayShown = useRef<Overlay | null>(null);
+  // The bytes of the pictures on the film's billboards, kept with the studio as its sounds are.
+  const filmPictures = useMemo(() => new FilmPictures(), []);
   // One model source for every stage, and the running export, above the tabs (S5's review of
   // #317), so an export goes on when the learner changes tab, and stops when the studio closes.
   // A study task's film is in memory only, with the shipped Backstage's models (spec 14 6.4).
@@ -315,6 +317,7 @@ function StudioApp({
     host,
     studio.production,
     studio.inTask ? NO_FILES : (film?.files ?? NO_FILES),
+    { pictures: filmPictures },
   );
   // Models' own sketches for the Storyboard (WP10.9): the cast's class models are read from the
   // device first, as a stage reads them, and drawn again once they are.
@@ -430,8 +433,6 @@ function StudioApp({
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
-  // The same for the pictures on its billboards.
-  const filmPictures = useMemo(() => new FilmPictures(), []);
   const pictures = useMemo(
     () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
     [filmPictures, host],

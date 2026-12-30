@@ -38,10 +38,11 @@ import {
   type ImportWorker,
 } from '@storystage/backstage-import/worker-client';
 import type { HostInterface } from '@storystage/host';
-import { ZIP_LAYOUT, type Production, type ProductionFiles } from '@storystage/production';
+import type { Production, ProductionFiles } from '@storystage/production';
 import type { ModelSource } from '@storystage/stage/babylon';
 import type { BackstageId } from '@storystage/story-api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FilmPictures } from '../picture/filmPictures.ts';
 import { startImportWorker } from '../settings/importWorker.ts';
 
 export type RefusedModel = FilmCheckResult['refused'][number];
@@ -116,6 +117,8 @@ const NO_CREDITS: ShippedCredits = { models: [], sounds: [] };
 export const SHELF_KEPT_BYTES = 32 * 1024 * 1024;
 
 export interface ModelSourceOptions {
+  /** The open film's pictures, for its billboards: those it came with, and those added since. */
+  readonly pictures?: FilmPictures;
   /** For tests: how the shipped Backstage's `backstage.json` is fetched. */
   readonly fetch?: typeof globalThis.fetch;
   /** For tests: how many bytes of shelf files are kept (`SHELF_KEPT_BYTES`). */
@@ -259,10 +262,10 @@ export function useModelSource(
   } | null>(null);
   const { pictures } = production.manifest;
   const latest = useRef({ models, packed, startWorker });
-  const filmPictures = useRef({ pictures, files: files.pictures });
+  const onBillboards = useRef({ pictures, files: options.pictures });
   useEffect(() => {
-    filmPictures.current = { pictures, files: files.pictures };
-  }, [pictures, files.pictures]);
+    onBillboards.current = { pictures, files: options.pictures };
+  }, [pictures, options.pictures]);
   useEffect(() => {
     latest.current = { models, packed, startWorker };
     // Another film: its models are checked when a stage next asks.
@@ -320,9 +323,9 @@ export function useModelSource(
           null,
         // The film's own pictures, on its billboards.
         picture: (id: string) => {
-          const { pictures: list, files: bytes } = filmPictures.current;
-          const file = list?.find((p) => p.id === id)?.file;
-          return file === undefined ? null : (bytes?.get(`${ZIP_LAYOUT.pictures}${file}`) ?? null);
+          const { pictures: list, files: kept } = onBillboards.current;
+          const picture = list?.find((p) => p.id === id);
+          return (picture && kept?.bytes(picture)) ?? null;
         },
       },
       item: (id: BackstageId) =>
