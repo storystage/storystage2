@@ -231,8 +231,9 @@ function eventSettings(event: EventDef): string {
 
 /**
  * Every block that something runs, as compact text for the system prompt. It must stay under
- * 40,000 tokens. The questions to the viewer stay out until the Prompter can plan one (spec 04,
- * section 6.13): their words are the learner's, and a linear film has nobody to ask.
+ * 40,000 tokens. The questions to the viewer are in, whatever the film's kind, as this text is the
+ * same for every film: the Prompter's `notOffered` refuses them in a linear one (spec 04, section
+ * 6.13).
  */
 export function catalogText(): string {
   const lines: string[] = [

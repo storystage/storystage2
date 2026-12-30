@@ -102,7 +102,7 @@ export function stepQuestions(actor: string, stage: Stage, interactive: boolean)
   const cls = splitJoint(actor) ? 'Joint' : classOn(stage, actor);
   if (!cls || !canAct(cls)) return own;
   const asked = entriesOf(cls).flatMap((entry) => {
-    // Only what the plan check takes: no question to the viewer yet.
+    // Only what the plan check takes: no question to the viewer in a linear film.
     if (entry.kind !== 'function' || notOffered(entry, interactive) !== null) return [];
     // Any other answer of the viewer's is kept in a variable first, by a set step.
     if (isViewerQuestion(entry.name) && !asksYesOrNo(entry.name)) return [];
