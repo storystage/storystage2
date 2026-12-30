@@ -28,6 +28,12 @@ interface Push {
   readonly forwards: number;
 }
 
+/** The runs that `multipleEventPolicy` weighs against each other. */
+interface Turns {
+  running: number;
+  readonly queue: Values[];
+}
+
 interface Armed {
   readonly listener: ListenerDecl;
   readonly args: Values;
@@ -35,8 +41,8 @@ interface Armed {
   readonly policy: string;
   /** For key and button events: `fireMultiple`, `fireOnceOnPress` or `fireOnceOnRelease`. */
   readonly held: string;
-  running: number;
-  readonly queue: Values[];
+  /** One for the whole listener (`''`), or for each object that's clicked, by its name. */
+  readonly turns: Map<string, Turns>;
   /** How often it has run for each object, or pair of them. */
   readonly runs: Map<string, number>;
 }
@@ -154,8 +160,7 @@ export class EventRouter {
           details.heldKeyPolicy,
           String(eventDefault(listener.event, 'heldKeyPolicy')),
         ),
-        running: 0,
-        queue: [],
+        turns: new Map(),
         runs: new Map(),
       });
     }
@@ -208,24 +213,27 @@ export class EventRouter {
     }
   }
 
-  private trigger(armed: Armed, values: Values): void {
-    if (armed.running > 0 && armed.policy !== 'combine') {
-      if (armed.policy === 'enqueue') armed.queue.push(values);
+  /** `whose`: the object whose own turns these are, or `''` for the listener's. */
+  private trigger(armed: Armed, values: Values, whose = ''): void {
+    let turns = armed.turns.get(whose);
+    if (!turns) armed.turns.set(whose, (turns = { running: 0, queue: [] }));
+    if (turns.running > 0 && armed.policy !== 'combine') {
+      if (armed.policy === 'enqueue') turns.queue.push(values);
       return;
     }
-    armed.running++;
+    turns.running++;
     const who = Object.values(values).flatMap((v) => (isObjectValue(v) ? [v.id] : []));
     const name = `${armed.listener.id}(${who.join()})`;
     const run = (armed.runs.get(name) ?? 0) + 1;
     armed.runs.set(name, run);
-    this.scheduler.spawn(this.handle(armed, values), strandOf(`${name}#${run}`));
+    this.scheduler.spawn(this.handle(armed, values, whose, turns), strandOf(`${name}#${run}`));
   }
 
-  private *handle(armed: Armed, values: Values): Task<void> {
+  private *handle(armed: Armed, values: Values, whose: string, turns: Turns): Task<void> {
     yield* this.interpreter.runListener(armed.listener, this.type.id, values);
-    armed.running--;
-    const next = armed.queue.shift();
-    if (next) this.trigger(armed, next);
+    turns.running--;
+    const next = turns.queue.shift();
+    if (next) this.trigger(armed, next, whose);
   }
 
   private each(event: string, fire: (armed: Armed) => void): void {
@@ -302,7 +310,8 @@ export class EventRouter {
     this.each('clickOnObject', (armed) => {
       const { setOfVisuals } = armed.details;
       if (setOfVisuals === undefined || inSet(setOfVisuals, model))
-        this.trigger(armed, { model, x, y });
+        // Each object answers its own clicks: the fox, while the penguin still talks (the owner, 30 Dec).
+        this.trigger(armed, { model, x, y }, name);
     });
   }
 
