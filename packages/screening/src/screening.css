@@ -91,6 +91,12 @@
   gap: 8px;
   min-height: 44px;
 }
+/* A question about a saved place. The picture stays the same size, so a long one scrolls. */
+.sr-cover {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+}
 .sr-leave {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
@@ -139,6 +145,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
+}
+/* With large text its buttons take two rows. */
+.sr-controls:has(> :nth-child(4)) {
+  flex-wrap: wrap;
 }
 .sr-time {
   flex: 1;

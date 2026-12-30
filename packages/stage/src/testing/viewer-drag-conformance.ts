@@ -159,6 +159,32 @@ export function describeViewerDragContract(
       ]);
     });
 
+    it('takes no hold of a marker, and drops nothing on one', async () => {
+      // One on its own, and one where the cat is let go. Each is asked for as well as the cat.
+      const [alone, under] = [objectId('alone'), objectId('under')];
+      const markers = [
+        { id: alone, transform: at(1, 0.5, 2) },
+        { id: under, transform: at(-1, 0.5, 1) },
+      ];
+      const { viewer, events, frame, place, middle } = await playing({ ...ABOVE, markers }, [
+        ...[alone, under, cat],
+      ]);
+      const spot = await playing(withCrate(at(1, 0, 2)), [crate]);
+      const there = spot.middle(crate);
+      expect(viewer.pointerDown(there.x, there.y)).toBe(false);
+      expect(viewer.neighbours(cat)).toEqual([dog]);
+      const from = middle();
+      const moved = { ...ABOVE.objects[0]!, transform: at(-1, 0, 1) };
+      const to = (await playing({ ...ABOVE, objects: [moved] })).middle();
+      viewer.pointerDown(from.x, from.y);
+      viewer.pointerMove(to.x, to.y);
+      frame();
+      viewer.pointerUp();
+      close(place().z, 1, 1);
+      // It moved, and was dropped on nothing.
+      expect(events).toMatchObject([{ kind: 'drag', object: cat }]);
+    });
+
     it('drops a small thing on a big one it has slid behind, before what is further in front', async () => {
       // Along the ground, over the middle of the crate in the picture, the pin is behind it. A
       // pole stands nearer the camera, in line with them both.

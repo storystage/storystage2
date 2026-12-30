@@ -87,3 +87,13 @@ export {
   type MoveThing,
   type MoveThingsProps,
 } from './MoveThings.tsx';
+export {
+  CarryOnQuestion,
+  PlaceLine,
+  StartAgainQuestion,
+  type CarryOnQuestionProps,
+  type PlaceKeptIn,
+  type PlaceLineProps,
+  type PlaceNews,
+  type StartAgainQuestionProps,
+} from './SavedPlace.tsx';

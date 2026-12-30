@@ -294,7 +294,12 @@
   background: var(--ss-field);
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
+/*
+ * Each choice holds its own unseen control (position: relative): placed by the page instead, it
+ * always counted as in sight, so a long window didn't scroll as Tab moved down it (30 Dec 2026).
+ */
 .ss-segment {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -325,6 +330,7 @@
 
 /* Toggle: 52 × 30; on is amber with a dark knob. */
 .ss-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -370,6 +376,7 @@
 
 /* Check box: 26 px, radius 7; checked is amber with a check mark. */
 .ss-checkbox {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -421,6 +428,7 @@
   font-weight: 700;
 }
 .ss-radio-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1035,6 +1043,78 @@
   box-shadow:
     0 0 0 2px var(--ss-surface),
     0 0 0 5px var(--ss-focus);
+}
+
+/* Where somebody had got to (spec 22, section 3): the questions that cover the picture. */
+.ss-place-cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  padding: 20px;
+  color: var(--ss-text);
+  background: var(--ss-panel-1);
+  --ss-surface: var(--ss-panel-1);
+}
+.ss-place-back {
+  align-self: flex-start;
+}
+.ss-place-words {
+  max-width: 28em;
+  margin: 0;
+  font-size: calc(18px * var(--ss-text-size, 1));
+  line-height: 1.35;
+  text-align: center;
+}
+.ss-place-words:focus {
+  outline: none;
+}
+/* Both the same size, as neither is pushed. */
+.ss-place-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: calc(400px * var(--ss-text-size, 1));
+}
+.ss-place-choices .ss-button {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  white-space: normal;
+}
+/* What it says about saving, under everything else. It's always there, and takes no room empty. */
+.ss-place-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--ss-text);
+}
+.ss-place-line:has(.ss-button) {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ss-panel-2);
+  --ss-surface: var(--ss-panel-2);
+}
+.ss-place-answers {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ss-place-line > [role='status'] {
+  min-width: 0;
+  line-height: 1.35;
+  /* Its buttons go under it rather than squeeze it. */
+  flex: 1 1 18em;
 }
 
 /* Move things (spec 23, section 4): the button, and its strip under the picture. */

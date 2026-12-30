@@ -63,11 +63,11 @@ type Block = Generator<StoryWait, Value, unknown>;
 // ---- Reading a call's values -------------------------------------------------------------
 
 const isObject = (v: Value): v is ObjectValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'object';
+  typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'object';
 const isEnum = (v: Value): v is EnumValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'enum';
+  typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'enum';
 const isJoint = (v: Value | undefined): v is JointValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'joint';
+  typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'joint';
 
 function number(v: Value | undefined, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v))

@@ -56,6 +56,8 @@ export {
   type TrackShape,
   type TrackStop,
 } from './track.ts';
+/** How far a press moves before it's a drag, in pixels: a mouse's, and a finger's. */
+export { DRAG_SLOP, FINGER_SLOP } from './viewer-moves.ts';
 /** The most placed lights a scene draws: the first ones in its set-up (WP26.5). */
 export { LAMPS_MOST } from './lamps.ts';
 export {

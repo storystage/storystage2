@@ -19,6 +19,7 @@ import {
   inMemoryPorts,
   serve,
   type FromRuntime,
+  type NoItem,
   type Port,
   type Timers,
   type ToRuntime,
@@ -34,13 +35,14 @@ import {
   objectId,
   type StageCommand,
   type StageQuery,
+  type Vec3,
 } from '@storystage/story-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
 import { Playback, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
-import { errorWords } from './words.ts';
+import { errorWords, noItemWords } from './words.ts';
 
 // ---- A production to play --------------------------------------------------------------------
 
@@ -61,6 +63,28 @@ const say = (words: string | Expression): Statement => ({
   details: {},
 });
 
+const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
+/** A list of whole numbers called squares, and an item of it. */
+const WHOLE = { kind: 'story', name: 'WholeNumber' } as const;
+const squaresOf = (length: number) =>
+  ({
+    id: id(),
+    kind: 'local',
+    name: 'squares',
+    type: { kind: 'array', of: WHOLE },
+    value: {
+      id: id(),
+      kind: 'arrayOf',
+      of: WHOLE,
+      items: Array.from({ length }, () => whole(0)),
+    },
+  }) as const;
+const item = (list: { readonly id: NodeId }, place: number): Expression => ({
+  id: id(),
+  kind: 'arrayItem',
+  array: { id: id(), kind: 'variableRef', variable: list.id },
+  index: whole(place),
+});
 const goTo = (scene: string): Statement => ({
   id: id(),
   kind: 'call',
@@ -586,6 +610,35 @@ describe('the runtime’s messages', () => {
       expect(steers).toEqual(['s1 1', 's3 1']);
     });
 
+    it('takes what it steers along for as long as it’s pushed', async () => {
+      const base = withSceneOne([say('waiting')]);
+      const who = base.program.types[0]!.fields.find((f) => f.name === 'penguin')!;
+      const [first, ...rest] = base.program.types;
+      const types = [
+        { ...first!, listeners: [listener('steerWithJoystick', [], { object: the(who.id) })] },
+        ...rest,
+      ];
+      const program = { ...base.program, types };
+      const at = new Map<number, Vec3>();
+      await play(withFilmKind({ ...base, program }, filmKindFor(program)), {
+        viewer: true,
+        seconds: 3,
+        at: (t, playback, stage) => {
+          at.set(t, stage.transform(objectId(who.name)).position);
+          if (t === micros(0.5)) playback.control({ kind: 'steer', across: 0, forwards: 1 });
+          if (t === micros(1.5)) playback.control({ kind: 'steer', across: 0, forwards: 0 });
+        },
+      });
+      const far = (from: number, to: number) => {
+        const [a, b] = [at.get(micros(from))!, at.get(micros(to))!];
+        return Math.hypot(b.x - a.x, b.z - a.z);
+      };
+      expect(far(0.1, 0.5)).toBe(0);
+      expect(far(0.5, 1)).toBeGreaterThan(0.2);
+      expect(far(1, 1.5)).toBeGreaterThan(0.2);
+      expect(far(2, 2.5)).toBe(0);
+    });
+
     it('paused, passes on no push, but a joystick let go', async () => {
       expect(
         await heard((p) => {
@@ -854,6 +907,44 @@ describe('the runtime’s messages', () => {
       words: 'This block got something it can’t use. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it("says in words which list item isn't there, and goes on", async () => {
+    const squares = squaresOf(9);
+    const nine = item(squares, 9);
+    const set: Statement = { id: id(), kind: 'assign', target: item(squares, -1), value: whole(1) };
+    const body = [squares, say({ id: id(), kind: 'join', left: text('>'), right: nine }), set];
+    const { events, stage } = await play(withSceneOne([...body, say('on')]), { mode: 'rehearse' });
+    expect(said(stage)).toEqual(['>0', 'on']);
+    const { id: node } = nine;
+    expect(events.filter((e) => e.kind === 'noItem')).toEqual([
+      {
+        kind: 'noItem',
+        scene: 's1',
+        noItem: { node, place: 9, length: 9, did: 'gave0', at: 0 },
+        words: 'There’s no item 9 in squares, so this block gave 0. Its items go from 0 to 8.',
+      },
+      {
+        kind: 'noItem',
+        scene: 's1',
+        noItem: { node: set.id, place: -1, length: 9, did: 'nothing', at: 1_000_000 },
+        words: 'There’s no item -1 in squares, so nothing changed. Its items go from 0 to 8.',
+      },
+    ]);
+  });
+
+  it('stopped by a list with nothing to give, says why in the error', async () => {
+    const squares = squaresOf(0);
+    const read = item(squares, 9);
+    const { events } = await play(
+      withSceneOne([squares, say({ id: id(), kind: 'join', left: text('>'), right: read })]),
+      { mode: 'rehearse' },
+    );
+    expect(events.filter((e) => e.kind === 'noItem')).toEqual([]);
+    expect(events.find((e) => e.kind === 'error')).toMatchObject({
+      error: { code: 'bad_value', node: read.id },
+      words: 'squares is empty, so it has no item 9. The film stopped.',
+    });
   });
 
   it("reports a scene the stage can't load as an error in plain words, and ends", async () => {
@@ -1303,6 +1394,39 @@ describe('dispose', () => {
     expect(playback.ended()).toBe(true);
     // The example's made-up backdrop is reported missing as it loads; nothing comes after dispose.
     expect(events.map((e) => e.kind).filter((k) => k !== 'missing')).toEqual(['scene']);
+  });
+});
+
+describe('noItemWords', () => {
+  const words = (did: NoItem['did'], length: number, name: string | null = 'squares') =>
+    noItemWords({ node: nodeId('n00000'), place: 9, length, did, at: 0 }, name);
+
+  it('says what the block did, and which items there are (spec 22, section 2.2)', () => {
+    expect(words('gave0', 9)).toBe(
+      'There’s no item 9 in squares, so this block gave 0. Its items go from 0 to 8.',
+    );
+    expect(words('gaveNoWords', 9)).toBe(
+      'There’s no item 9 in squares, so this block gave no words. Its items go from 0 to 8.',
+    );
+    expect(words('gaveFalse', 9)).toBe(
+      'There’s no item 9 in squares, so this block gave false. Its items go from 0 to 8.',
+    );
+    expect(words('nothing', 1)).toBe(
+      'There’s no item 9 in squares, so nothing changed. Its only item is item 0.',
+    );
+    expect(words('stopped', 3)).toBe(
+      'There’s no item 9 in squares, so the film stopped. Its items go from 0 to 2.',
+    );
+    expect(words('nothing', 0)).toBe('squares is empty, so it has no item 9. Nothing changed.');
+  });
+
+  it('says "this list" for one with no name', () => {
+    expect(words('gave0', 2, null)).toBe(
+      'There’s no item 9 in this list, so this block gave 0. Its items go from 0 to 1.',
+    );
+    expect(words('stopped', 0, null)).toBe(
+      'This list is empty, so it has no item 9. The film stopped.',
+    );
   });
 });
 

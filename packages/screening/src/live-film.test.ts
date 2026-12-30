@@ -358,6 +358,18 @@ describe('a jump while the joystick is pushed (spec 22, section 5.2)', () => {
     expect(steers(stage)).toEqual(['0.6: 1']);
   });
 
+  it('goes on steering when it’s carried on from a saved place', async () => {
+    const { player, stage, pass, picture } = await room(both());
+    await player.play();
+    await pass(0.2);
+    player.control({ kind: 'steer', across: 0, forwards: 1 });
+    stage.calls.length = 0;
+    await player.playFrom({ scene: sceneId('s2'), variables: {} });
+    await pass(0.2);
+    expect(picture()).toBe('s2');
+    expect(steers(stage).at(-1)).toMatch(/: 1$/);
+  });
+
   it('is the film as measured again, once the joystick has been let go', async () => {
     const { player, pass } = await room(film());
     await player.play();
