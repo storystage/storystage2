@@ -18,16 +18,17 @@ const adb = (...args) =>
   execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-class Stuck extends Error {}
+/** This script couldn't join the app, which says nothing about the app: worth another try. */
+class NotJoined extends Error {}
 /**
  * `work`, or an error that names it once it has taken too long. Joining the app has no limit of its
  * own, and hung once with the app open and well (30 Dec 2026).
  */
-const within = (seconds, doing, work) =>
+const within = (seconds, doing, work, Late = NotJoined) =>
   Promise.race([
     work,
     sleep(seconds * 1000).then(() => {
-      throw new Stuck(`${doing} took more than ${seconds} seconds`);
+      throw new Late(`${doing} took more than ${seconds} seconds`);
     }),
   ]);
 
@@ -144,7 +145,8 @@ async function check() {
   await film(page).waitFor();
   const read = await logline(page).inputValue();
   result(read === LOGLINE, `a film is there after the app is ended and started again ("${read}")`);
-  const big = await within(120, 'the big file', bigFile(page));
+  // The app's own work, so running out of time here is a fault, and never tried again.
+  const big = await within(120, 'the big file', bigFile(page), Error);
   result(
     big.same,
     `${big.length} bytes went in and came out the same (bytes arrive as ${big.kind})`,
@@ -158,7 +160,7 @@ for (let tries = 1; ; tries++) {
     break;
   } catch (error) {
     const taken = closedWithPlayServices() > before;
-    if (tries < 3 && !failed && (taken || error instanceof Stuck)) {
+    if (tries < 3 && !failed && (taken || error instanceof NotJoined)) {
       const why = taken
         ? 'Google Play services restarted and took the app with them'
         : error.message;
