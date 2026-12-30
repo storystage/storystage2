@@ -38,7 +38,7 @@ import {
   type ImportWorker,
 } from '@storystage/backstage-import/worker-client';
 import type { HostInterface } from '@storystage/host';
-import type { Production, ProductionFiles } from '@storystage/production';
+import { ZIP_LAYOUT, type Production, type ProductionFiles } from '@storystage/production';
 import type { ModelSource } from '@storystage/stage/babylon';
 import type { BackstageId } from '@storystage/story-api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -257,7 +257,12 @@ export function useModelSource(
     made: DisposableBackstage | null;
     live: boolean;
   } | null>(null);
+  const { pictures } = production.manifest;
   const latest = useRef({ models, packed, startWorker });
+  const filmPictures = useRef({ pictures, files: files.pictures });
+  useEffect(() => {
+    filmPictures.current = { pictures, files: files.pictures };
+  }, [pictures, files.pictures]);
   useEffect(() => {
     latest.current = { models, packed, startWorker };
     // Another film: its models are checked when a stage next asks.
@@ -313,6 +318,12 @@ export function useModelSource(
           film.current?.find(id) ??
           classView.current?.backstage.find(id) ??
           null,
+        // The film's own pictures, on its billboards.
+        picture: (id: string) => {
+          const { pictures: list, files: bytes } = filmPictures.current;
+          const file = list?.find((p) => p.id === id)?.file;
+          return file === undefined ? null : (bytes?.get(`${ZIP_LAYOUT.pictures}${file}`) ?? null);
+        },
       },
       item: (id: BackstageId) =>
         shipped.current?.item(id) ??

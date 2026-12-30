@@ -273,6 +273,9 @@ export interface ObjectState {
   paintBlend: Blend | null;
   backPaint: string | null;
   backPaintBlend: Blend | null;
+  /** A billboard's pictures, by their ids in the film: null for none, or once a block has painted over it. */
+  picture: string | null;
+  backPicture: string | null;
   text: string | null;
   speech: Speech | null;
   vehicle: ObjectId | null;
@@ -376,8 +379,13 @@ type Resolved =
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
   | { kind: 'opacity'; from: number; to: number }
-  | { kind: 'paint'; from: string | null; to: string | null }
-  | { kind: 'backPaint'; from: string | null; to: string | null }
+  /** `picture` is the one it shows from now on, in place of its paint. */
+  | {
+      kind: 'paint' | 'backPaint';
+      from: string | null;
+      to: string | null;
+      picture: string | null;
+    }
   | { kind: 'text'; text: string }
   | { kind: 'say'; speech: Speech }
   | { kind: 'vehicle'; vehicle: ObjectId | null; shift: Vec3; turn: Quat }
@@ -1658,6 +1666,19 @@ export class Timeline {
     return hashState(this.state);
   }
 
+  /**
+   * What a "paint" does to a side. A colour takes the place of its picture, and "original" brings it
+   * back with the colour the scene started with round it. The original of a side with no picture is
+   * the model's own.
+   */
+  private painting(object: ObjectId, side: 'front' | 'back', to: string | null) {
+    const start = this.start.get(object)!;
+    const front = side === 'front';
+    const picture = to === null ? (front ? start.picture : start.backPicture) : null;
+    if (picture === null) return { to, picture };
+    return { to: front ? start.paint : start.backPaint, picture };
+  }
+
   private need(object: ObjectId): ObjectState {
     return this.state.get(this.require(this.state, object))!;
   }
@@ -2205,9 +2226,12 @@ export class Timeline {
         case 'opacity':
           return { kind: 'opacity', from: self.opacity, to: c.to };
         case 'paint':
-          return { kind: 'paint', from: self.paint, to: c.paint };
+          return { kind: 'paint', from: self.paint, ...this.painting(c.object, 'front', c.paint) };
         case 'backPaint':
-          return { kind: 'backPaint', from: self.backPaint, to: c.paint };
+          return {
+            ...{ kind: 'backPaint', from: self.backPaint },
+            ...this.painting(c.object, 'back', c.paint),
+          };
         case 'text':
           return { kind: 'text', text: c.text };
         case 'say':
@@ -2938,6 +2962,8 @@ function startingState(
     paintBlend: null,
     backPaint: null,
     backPaintBlend: null,
+    picture: null,
+    backPicture: null,
     effects: null,
     weather: null,
     text: null,
@@ -2972,6 +2998,8 @@ function startingState(
       opacity: o?.opacity ?? 1,
       paint: o?.paint ?? null,
       backPaint: o?.class === 'Billboard' ? (o.backPaint ?? null) : null,
+      picture: o?.class === 'Billboard' ? (o.frontPicture ?? null) : null,
+      backPicture: o?.class === 'Billboard' ? (o.backPicture ?? null) : null,
       text: o?.class === 'Text' ? (o.text ?? null) : null,
       vehicle,
       lamp: light
@@ -3102,11 +3130,14 @@ function apply(
       return;
     case 'paint':
       s.paint = r.to;
-      s.paintBlend = blendOf(r.from, p);
+      // A picture comes and goes at once: there's no colour between it and a paint.
+      s.paintBlend = (s.picture ?? r.picture) ? null : blendOf(r.from, p);
+      s.picture = r.picture;
       return;
     case 'backPaint':
       s.backPaint = r.to;
-      s.backPaintBlend = blendOf(r.from, p);
+      s.backPaintBlend = (s.backPicture ?? r.picture) ? null : blendOf(r.from, p);
+      s.backPicture = r.picture;
       return;
     case 'text':
       s.text = r.text;
@@ -3283,6 +3314,8 @@ export function hashState(state: SceneState): number {
         blend(s.paintBlend),
         s.backPaint === null ? null : `back:${s.backPaint}`,
         blend(s.backPaintBlend),
+        s.picture === null ? null : `picture:${s.picture}`,
+        s.backPicture === null ? null : `backPicture:${s.backPicture}`,
         s.text === null ? null : `text:${s.text}`,
         s.lens === null ? null : `lens:${n(s.lens)}`,
         s.body ? `body:${bodyHash(s.body, n)}` : null,

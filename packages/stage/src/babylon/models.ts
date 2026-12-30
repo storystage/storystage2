@@ -93,6 +93,11 @@ export interface ModelFile {
 /** Where the stage finds a model. The app gives it Backstage (`modelsFromManifest`). */
 export interface ModelSource {
   find(id: BackstageId): ModelFile | null | Promise<ModelFile | null>;
+  /**
+   * The bytes of one of the open film's pictures (`manifest.pictures`), by its id. Without it, or
+   * for one it hasn't got, what the picture is on shows its colour. The stage never writes to them.
+   */
+  picture?(id: string): Uint8Array | null | undefined | Promise<Uint8Array | null | undefined>;
 }
 
 /** Finds models through a manifest, with `folder` the address of the Backstage folder. */

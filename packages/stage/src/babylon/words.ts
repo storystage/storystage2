@@ -17,6 +17,7 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import { TEXT_LETTERS, TEXT_MODEL_LENGTH, type Transform } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import type { ObjectState } from '../timeline.ts';
+import { canvas2d } from './canvas.ts';
 import { plainMaterial } from './materials.ts';
 import { standInParts } from './stand-in.ts';
 import { ObjectView, type Motion, type ViewParts } from './view.ts';
@@ -41,22 +42,6 @@ const linesOf = (text: string) => text.split(/\r\n|\r|\n/);
 /** As much of a text as is drawn. A block's can be far longer. */
 const drawable = (text: string) =>
   text.length > TEXT_MODEL_LENGTH ? [...text].slice(0, TEXT_MODEL_LENGTH).join('') : text;
-
-type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-/** A headless stage has no canvas. */
-function canvas2d(width: number, height: number): Canvas2D | null {
-  const settings: CanvasRenderingContext2DSettings = { willReadFrequently: true };
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    return canvas.getContext('2d', settings) as Canvas2D | null;
-  }
-  return typeof OffscreenCanvas === 'undefined'
-    ? null
-    : new OffscreenCanvas(width, height).getContext('2d', settings);
-}
 
 interface Drawn {
   readonly pixels: Uint8Array;

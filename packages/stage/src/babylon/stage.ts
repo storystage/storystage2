@@ -150,6 +150,8 @@ import { showsInView, unlikeStanding } from './in-view.ts';
 import { GraphicsLost, goneNow } from './lost.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildShape, buildStandIn } from './stand-in.ts';
+import { buildBoard } from './board.ts';
+import { scenePictures, type ScenePictures } from './pictures.ts';
 import { buildWords, wordsReady } from './words.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
@@ -438,7 +440,14 @@ export class BabylonStage implements EditableStage {
       const camera = new FreeCamera('camera', Vector3.Zero(), scene);
       camera.minZ = NEAR;
       camera.maxZ = FAR;
-      const placed = await Promise.all(setup.objects.map((o) => place(o, library, scene, missing)));
+      const pictures = await scenePictures(
+        setup.objects,
+        (id) => this.models.picture?.(id) ?? null,
+        scene,
+      );
+      const placed = await Promise.all(
+        setup.objects.map((o) => place(o, library, scene, missing, pictures)),
+      );
       const objects = new Map(setup.objects.map((o, i) => [o.id, placed[i]!]));
       if (setup.objects.some((o) => o.class === 'Text')) await settledWithin([wordsReady()], 2000);
       const rails = hasRails(setup.tracks) ? new DrawnRails(scene, setup.tracks!) : null;
@@ -2313,7 +2322,10 @@ function placement(setup: SceneSetup): string {
     setup.shadows ?? true,
     hasRails(setup.tracks),
     setup.backdrop,
-    setup.objects.map((o) => [o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)]),
+    setup.objects.map((o) => [
+      ...[o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)],
+      ...[o.frontPicture, o.backPicture],
+    ]),
   ]);
 }
 
@@ -2515,7 +2527,9 @@ function place(
   library: ModelLibrary,
   scene: Scene,
   missing: Missing[],
+  pictures: ScenePictures,
 ): PlacedModel | Promise<PlacedModel> {
+  const on = (side: 'front' | 'back') => pictures.get(object[`${side}Picture`] ?? '');
   const standIn = (label: string, size?: Vec3, shape: StandInShape | null = null): PlacedModel => {
     if (isLight(object)) return placeLight(object.id, PLAIN_LIGHT, scene);
     const skeleton = skeletonOf(object.class);
@@ -2524,9 +2538,11 @@ function place(
     const isText = object.class === 'Text';
     const view = isText
       ? buildWords(object.id, label, scene, box)
-      : shape && shape !== 'text'
-        ? buildShape(object.id, shape, scene, box)
-        : buildStandIn(object.id, label, scene, box);
+      : shape === 'billboard'
+        ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
+        : shape && shape !== 'text'
+          ? buildShape(object.id, shape, scene, box)
+          : buildStandIn(object.id, label, scene, box);
     return {
       view,
       shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size, shape),
