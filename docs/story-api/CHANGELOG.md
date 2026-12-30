@@ -16,7 +16,7 @@ Not released yet. One version for everything the next release of StoryStage adds
 - **`playAudio` has five details,** the first it has had. `volume` ("how loud") goes from 0 to 1, and multiplies the film's own volume for sounds; `fadeIn` and `fadeOut` are in seconds, and are shortened together if they don't fit; `playFrom` and `playTo` ("play from" and "play to") choose the part of the sound that plays, in seconds from its beginning. The block lasts as long as that part. Without them it plays as it always has.
 - **`getChoiceFromUser(message, choices)`,** "ask to choose: Which door? from the left door, the right door": asks the viewer to choose, and gives the words of the one chosen. It's StoryStage's own: Alice has none like it. It takes 2 to 6 choices. As with the other four questions, it works only in an interactive film.
 - **`Track`, and `goAlong(track)`,** "go along track1": anything that can move and turn, the camera too, goes along a line drawn in the scene. A `Track` extends no class: nothing runs on it, and only `goAlong` takes one. It has a `speed` or a `duration`, never both (`notWith`, new on a detail), and `laps`, `trackDirection` and `faceAlong`. `leftOut`, new on a block, says what a detail left out means where it isn't the detail's own default.
-- `getRandomWholeNumber` still works, but the editors don't offer it any more. The program format has random values of its own, on no object, so any object's method can use one.
+- `getRandomWholeNumber` still works, but neither the editors nor the Prompter offers it any more. The program format has random values of its own, on no object, so any object's method can use one.
 
 ## 0.19.0
 

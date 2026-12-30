@@ -686,9 +686,10 @@ export class BabylonStage implements EditableStage {
     return () => this.listeners.delete(listener);
   }
 
-  /** A click on the picture, in its own pixels from the top left. */
+  /** A click on the picture, in its own pixels from the top left. Before there's a scene, nothing. */
   click(x: number, y: number): void {
-    const scene = this.loaded();
+    const { scene } = this;
+    if (!scene) return;
     this.placeForPicking(scene);
     const hit = scene.pick(x, y, (m) => m.isEnabled() && this.owners.has(m));
     const object = hit.pickedMesh ? this.owners.get(hit.pickedMesh)! : null;

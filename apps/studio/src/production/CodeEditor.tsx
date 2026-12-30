@@ -12,6 +12,7 @@ import {
   asksIn,
   isInteractive,
   isMarkerField,
+  isTrackField,
   rideOf,
   controlKeys,
   sceneKeys,
@@ -205,7 +206,7 @@ const isCamera = (f: { readonly type: TypeRef }) =>
  * keeps every set-up object's start in the scene's set-up, not the code (spec 03). A scene
  * variable always has one (7.18), and has no blocks of its own to offer in "Blocks for".
  */
-const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f);
+const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f) && !isTrackField(f);
 
 /**
  * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
@@ -327,7 +328,8 @@ export function CodeEditor({
       ]
     : [
         { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
-        // The scene's objects and its camera, not its variables, nor its markers, which do nothing.
+        // The scene's objects and its camera, not its variables, nor its markers and
+        // tracks, which do nothing.
         ...(type?.fields ?? []).filter(isObjectField).map((f) => ({
           id: f.id as string,
           name: f.name,
@@ -355,6 +357,8 @@ export function CodeEditor({
   // The method and editor last said not to show, so trying again after a change to another part of
   // the film doesn't say it again.
   const cantShow = useRef<string | null>(null);
+  /** The block asked for has been brought into view: once, not as the editor is drawn again. */
+  const brought = useRef(false);
   // See it in Tiles was pressed, which takes its button away.
   const [seeing, setSeeing] = useState<NodeId | null>(null);
   if (open === null) return null;
@@ -388,6 +392,15 @@ export function CodeEditor({
   const ride = moves && m.kind === 'listener' ? rideOf(p, scene, m.args.object) : null;
   const drawn = () => {
     cantShow.current = null;
+    if (!reveal || brought.current) return;
+    brought.current = true;
+    // The code often starts below the page's foot, and Blockly shows a block without moving the
+    // page. A frame later, once the editor has its height.
+    requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      panel?.scrollIntoView?.({ block: 'nearest' });
+      panel?.querySelector('.blocklySelected')?.scrollIntoView?.({ block: 'nearest' });
+    });
   };
   const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
     <CantShow
