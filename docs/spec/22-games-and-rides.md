@@ -91,7 +91,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 3. **Its length stays the same as the film plays.** No block adds an item or takes one away. Setting the whole list to another list can change its length.
 4. **Each variable has its own list.** "Set A to B" copies B, so changing A afterwards leaves B alone, as it does with numbers. The same goes for a method's input: the method gets a copy, and a change to it goes no further. A loop goes through the list as it was when the loop began. Today they all share one list.
 5. **Two lists are equal** if they have the same items in the same order.
-6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or no, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Show me the block**: "There's no item 10 in squares. It has 9." (D). The automatic check reports it too. This also covers item 0 and item 1.5.
+6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or no, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Go to the block**: "There's no item 10 in squares. It has 9." (D). The automatic check reports it too. This also covers item 0 and item 1.5.
 7. **It starts again with its scene,** each time the scene plays, as every scene variable does.
 8. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
 
