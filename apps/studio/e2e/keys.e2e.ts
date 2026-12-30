@@ -679,6 +679,14 @@ test('a held arrow moves things steadily until it’s let go, and a tap is one s
   await button('Play').click();
   await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
   await page.locator('.sr-canvas canvas').focus();
+  // Pause shows a moment before the scene starts, and a key pressed until then moves nothing.
+  const tapped = async () => {
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(200);
+    return (await moved()).length;
+  };
+  await expect.poll(tapped).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
   await moved();
 
   const ways = {
