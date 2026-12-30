@@ -207,6 +207,7 @@ export function ClassSetup({
               />
             )}
             <BinCard
+              inBrowser={host.version === null}
               bin={bin}
               unopened={unopenedInBin}
               removed={removed}
@@ -241,7 +242,7 @@ function CollectCard({
     const outcome = await collectClass(host.classes, host.picker);
     setBusy(false);
     if (outcome.ok) {
-      const left = notCollectedWords(outcome.unopened, outcome.unchecked);
+      const left = notCollectedWords(outcome.unopened, outcome.unchecked, host.version === null);
       return setSaid(
         `${words.plural('settings.collect.done', outcome.count)}${left ? ` ${left}` : ''}`,
       );
@@ -317,6 +318,7 @@ function CollectCard({
 }
 
 function BinCard({
+  inBrowser,
   bin,
   unopened,
   removed,
@@ -325,6 +327,8 @@ function BinCard({
   classes,
   act,
 }: {
+  /** The browser version, where reloading the page is how to update. */
+  inBrowser: boolean;
   bin: readonly BinnedProduction[];
   /** The films in the bin that StoryStage can't open (issue 1496). */
   unopened: Unopened;
@@ -391,6 +395,7 @@ function BinCard({
           unopened: asked.unopened,
           pupils: removed.length,
           models: models.length,
+          inBrowser,
         }),
       ]
     : [words.t('settings.bin.emptyUnchecked')];

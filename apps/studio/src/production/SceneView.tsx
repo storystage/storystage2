@@ -49,6 +49,7 @@ import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import { MoveBadges } from '../moving/MoveBadges.tsx';
 import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
 import { useViewerKeys } from '../viewerKeys.ts';
+import { useAskWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
 import {
   onlyMusicChanged,
@@ -364,6 +365,7 @@ export default function SceneView(props: SceneViewProps) {
   }, [active, stage, slot]);
 
   const state = useSyncExternalStore(slot.subscribe, slot.state);
+  const ask = useAskWho();
 
   useViewerKeys({ host: canvasRef, production, scene, playing: state.status === 'playing' });
 
@@ -474,7 +476,7 @@ export default function SceneView(props: SceneViewProps) {
     if (state.status === before.status && state.error === before.error) return;
     const say: string[] = [];
     if (state.error && state.error !== before.error)
-      say.push(words.t('production.rehearse.stoppedAt', { words: state.error.words }));
+      say.push(words.t('production.rehearse.stoppedAt', { words: ask(state.error.words) }));
     else if (state.status === 'ended' && before.status !== 'ended')
       say.push(
         state.next
@@ -491,7 +493,7 @@ export default function SceneView(props: SceneViewProps) {
       noted.current = state.noItems.length;
     }
     if (say.length > 0) announce.current(say.join(' '));
-  }, [state]);
+  }, [state, ask]);
 
   // Looked up when pressed: the scene's Rehearsal is made after the first render.
   const rehearsal = () => slot.get();
@@ -823,7 +825,7 @@ export default function SceneView(props: SceneViewProps) {
       {hint && <NeutralNote>{hint}</NeutralNote>}
       {state.error && (
         <NeutralNote>
-          {words.t('production.rehearse.stoppedAt', { words: state.error.words })}
+          {words.t('production.rehearse.stoppedAt', { words: ask(state.error.words) })}
         </NeutralNote>
       )}
       {/* Not as it plays: coming then, they'd push the code down. */}
