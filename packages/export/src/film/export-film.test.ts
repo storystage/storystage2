@@ -221,6 +221,38 @@ describe('exportFilm', () => {
     expect(small.encoder.log.config).not.toHaveProperty('steadyBitrate');
   });
 
+  it.each([
+    ['while it’s measured', 1],
+    ['only while it’s drawn', 2],
+  ])(
+    'refuses, and never saves a film that stops, when the stage breaks %s (S4)',
+    async (_, run) => {
+      const { options, encoder } = setup();
+      const stage = new FakeStage();
+      const schedule = stage.schedule.bind(stage);
+      const load = stage.load.bind(stage);
+      let loads = 0;
+      stage.load = async (...args) => {
+        loads++;
+        await load(...args);
+      };
+      // The example has three scenes, so the drawing's first load is the fourth.
+      stage.schedule = (commands) => {
+        if (loads > (run - 1) * 3 && commands.some((c) => c.kind === 'say'))
+          throw new TypeError('Cannot read the shot.');
+        schedule(commands);
+      };
+      vi.stubGlobal('reportError', vi.fn());
+      const refused = await exportFilm({ ...options, stage }).catch((e: unknown) => e);
+      vi.unstubAllGlobals();
+      expect(refused).toBeInstanceOf(FilmRefused);
+      expect((refused as FilmRefused).reasons[0]).toMatch(/went wrong inside StoryStage/);
+      // For the self-test's report, which gives its kind and place.
+      expect((refused as FilmRefused).cause).toBeInstanceOf(TypeError);
+      expect(encoder.log.cancelled).toBe(run === 2);
+    },
+  );
+
   it('refuses a film too long for 4K before drawing it, and makes it at 1080p', async () => {
     await settle();
     // Its credits count too: 3 seconds for every 12 names.

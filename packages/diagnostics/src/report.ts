@@ -72,6 +72,7 @@ function policyLines(p: PolicyInForce): string[] {
     `editor.default: ${p.editor.default}${p.editor.locked ? ' (locked)' : ''}`,
     `storyboard.allowImportedWithoutStoryboard: ${p.storyboard.allowImportedWithoutStoryboard}`,
     `backstage.import: ${p.backstage.import}, backstage.search: ${p.backstage.search}`,
+    `pictures.add: ${p.pictures.add}`,
     `study.enabled: ${p.study.enabled}`,
     `progress.save: ${p.progress.save}`,
     `update.channel: ${p.update.channel}${p.update.pin ? `, pinned to ${p.update.pin}` : ''}`,

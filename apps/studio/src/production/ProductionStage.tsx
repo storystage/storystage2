@@ -70,19 +70,35 @@ import {
   dragKind,
   asNewLight,
   facingCamera,
+  freeInFront,
   inFrontOfCamera,
+  inTheView,
   withCamera,
   withMarker,
 } from './setup.ts';
-import { addObject, objectName, withObject } from '@storystage/production';
+import {
+  addObject,
+  isInteractive,
+  objectName,
+  withObject,
+  type NewObject,
+} from '@storystage/production';
+import { newShape } from '../storyboard/ShapePicture.tsx';
+import { shapeName, shortened } from './ShapeFields.tsx';
 import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
 import { AddTrackDialog } from './AddTrackDialog.tsx';
 import { stoppedWords } from './TrackPanel.tsx';
 import { addTrack, keptDrag, otherMetres, tracksOf, writeTrack, type LookingAt } from './tracks.ts';
 import {
   CAMERA,
+  STARTING_SIZE,
+  TEXT_MODEL_LENGTH,
+  classOfShape,
+  originHeight,
+  shapeOf,
   type BackstageId,
   type ObjectId,
+  type StandIn,
   type Transform,
   type Vec3,
 } from '@storystage/story-api';
@@ -101,6 +117,9 @@ import type { SceneSounds, StudioSoundOut } from '../sound/rehearseSounds.ts';
 const SceneView = lazy(() => import('./SceneView.tsx'));
 // The Sound view loads when it's first chosen (07-ux 7.7).
 const SoundView = lazy(() => import('../sound/SoundView.tsx'));
+
+/** How tall a new 3D text's lines are, in metres, so a short clue fits the camera's view. */
+const TEXT_TALL = 0.3;
 
 /** Backstage's themes for its people, by age. */
 const PEOPLE_THEMES: ReadonlySet<string> = new Set([
@@ -683,15 +702,11 @@ export function ProductionStage({
       setStageNote(null);
       return;
     }
-    const name = objectName(now, scene, item.displayName);
-    if (!name) return;
     // Where it was dropped, or in front of the camera for Add and Enter.
     const at = ground
       ? facingCamera(setup.camera.transform, ground)
       : inFrontOfCamera(setup.camera.transform, setup.objects.length);
-    const result = addObject(
-      now,
-      scene,
+    put(
       {
         model: item.id,
         class: item.class,
@@ -700,16 +715,60 @@ export function ProductionStage({
         type: newObjectType(now, { model: item.id, class: item.class, name: item.displayName }),
         transform: item.light ? asNewLight(at, item.light.kind) : at,
       },
+      ground ? 'dropped' : 'added',
+    );
+  };
+
+  /** A simple shape, on the ground in front of the camera, or 3D text, in the middle of its view. */
+  const addMade = (model: StandIn, name: string, text?: string) => {
+    if (!studio || scene === null) return;
+    const now = studio.production;
+    const setup = now.scenes.find((s) => s.id === scene)?.setup;
+    const shape = shapeOf(model);
+    if (!setup || !shape) return;
+    const camera = setup.camera.transform;
+    const cls = classOfShape(shape);
+    const at = freeInFront(
+      camera,
+      setup.objects.map((o) => o.transform),
+    );
+    put(
+      {
+        model,
+        class: cls,
+        name,
+        type: newObjectType(now, { model, class: cls, name: model.standIn }),
+        transform:
+          cls === 'Text'
+            ? inTheView(camera, TEXT_TALL, setup.objects.filter((o) => o.class === cls).length)
+            : // A ball's own place is its middle: it would be half in the ground.
+              { ...at, position: { ...at.position, y: originHeight(model) } },
+        ...(text === undefined ? {} : { text }),
+      },
+      'added',
+    );
+  };
+
+  /** One new object, as one undo step, chosen so its handles show where it landed. */
+  const put = (object: NewObject, how: 'added' | 'dropped') => {
+    if (!studio || scene === null) return;
+    const name = objectName(studio.production, scene, object.name);
+    if (!name) return;
+    const result = addObject(
+      studio.production,
+      scene,
+      object,
       words.t('production.backstage.addStep', { name }),
     );
     if (!result.ok) return setStageNote(refusalWords(result.refusal, name));
     const done = studio.step(result.step);
     if (!done.ok) return setStageNote(done.reason);
     setStageNote(null);
-    // The new object is chosen, so its handles show where it landed.
     choose({ object: name as ObjectId });
     onAnnounce(
-      words.t(ground ? 'production.backstage.dropped' : 'production.backstage.added', { name }),
+      object.text === undefined
+        ? words.t(`production.backstage.${how}`, { name })
+        : words.t('production.backstage.addedText', { name, words: shortened(object.text) }),
     );
   };
 
@@ -767,6 +826,31 @@ export function ProductionStage({
                 readThumbnail={models.readThumbnail}
                 canAdd={studio.readOnly === null}
                 onUse={(item) => use(item)}
+                textAndShapes={
+                  isInteractive(p)
+                    ? {
+                        onShape: (shape) => {
+                          const model = newShape(shape);
+                          addMade(model, model.standIn);
+                        },
+                        onText: (text) =>
+                          addMade(
+                            {
+                              standIn: words.t('production.backstage.text'),
+                              shape: 'text',
+                              size: { ...STARTING_SIZE.text, y: TEXT_TALL },
+                            },
+                            'text',
+                            text,
+                          ),
+                        shapeLabel: (name) => words.t('production.backstage.addNamed', { name }),
+                        textLabel: words.t('production.backstage.addText'),
+                        textLimit: TEXT_MODEL_LENGTH,
+                        textAtLimit: words.t('production.backstage.textAtLimit'),
+                        multiline: true,
+                      }
+                    : undefined
+                }
               />
             )}
             {scene !== null && models && (
@@ -975,7 +1059,8 @@ export function ProductionStage({
                   modelName={(o) =>
                     typeof o.model === 'string'
                       ? (models.item(o.model)?.displayName ?? null)
-                      : words.t('production.objects.standIn', { kind: o.model.standIn })
+                      : (shapeName(o) ??
+                        words.t('production.objects.standIn', { kind: o.model.standIn }))
                   }
                 />
                 {adding?.scene === scene && (

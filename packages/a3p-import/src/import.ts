@@ -19,7 +19,7 @@ import {
   type Production,
   type SceneCard,
 } from '@storystage/production';
-import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
+import { modelKeyOf, type BackstageId, type StandIn, type Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import { firstFrame } from './first-frame.ts';
@@ -154,11 +154,14 @@ export type ImportResult =
 
 const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 'event', 'unknown'];
 
-/** `wonderland.a3p` is "wonderland"; no name at all is "Alice world". */
+/**
+ * `wonderland.a3p` is "wonderland"; no name at all is "Alice world". An Alice file is a zip, so some
+ * computers save one as `wonderland.a3p.zip` (4 of the owner's own 5, 30 Dec 2026).
+ */
 const titleOf = (fileName: string | undefined) => {
   const base = (fileName ?? '')
     .replace(/^.*[\\/]/, '')
-    .replace(/\.a3[pw]$/i, '')
+    .replace(/\.a3[pw](\.zip)?$/i, '')
     .trim();
   return base === '' ? 'Alice world' : base;
 };
@@ -228,7 +231,7 @@ export function importDecodedWorld(
   const cast: (BackstageId | StandIn)[] = [];
   const seen = new Set<string>();
   for (const object of world.setup.objects) {
-    const key = typeof object.model === 'string' ? object.model : `standIn:${object.model.standIn}`;
+    const key = modelKeyOf(object.model);
     if (seen.has(key)) continue;
     seen.add(key);
     cast.push(object.model);

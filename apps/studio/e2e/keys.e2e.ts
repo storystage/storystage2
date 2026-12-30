@@ -636,3 +636,64 @@ test('a keyboard alone can steer where the scene’s own events have its keys (s
   await page.keyboard.up('Enter');
   await expect.poll(told).toEqual(['steer 0 0']);
 });
+
+for (const editor of ['Blocks', 'Tiles'] as const)
+  test(`a joystick game made from the menus in ${editor} steers in both players (27.4)`, async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const told = await watchControls(page);
+    // Its first scene does nothing yet.
+    await openFilm(
+      page,
+      film(() => []),
+      editor,
+    );
+    const add = async (event: string, open: string, choose: string) => {
+      await page.getByRole('button', { name: 'New in scene 1' }).click();
+      await page.getByRole('menuitem', { name: event, exact: true }).click();
+      await page.locator('.pr-code').getByRole('button', { name: open }).click();
+      await page.getByRole('menuitem', { name: choose, exact: true }).click();
+      await expect(
+        page.getByRole('tab', { name: event.replace('???', choose), exact: true }),
+      ).toBeVisible();
+    };
+    await add('steer ??? with the joystick', 'what moves', 'penguin');
+    await add('when ??? is pressed', 'which button', 'button 1');
+
+    /** Pushes the joystick forwards for a moment, then presses the button. */
+    const steer = async () => {
+      const picture = page.locator('canvas').filter({ visible: true }).first();
+      const stick = page.locator('.ss-joystick').filter({ visible: true });
+      const button = page.getByRole('button', { name: 'Button 1', exact: true });
+      // It takes no push until the film plays.
+      await expect(button).toBeEnabled({ timeout: 30_000 });
+      const before = await picture.screenshot();
+      const { x, y, width, height } = (await stick.boundingBox())!;
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2, y - height);
+      await expect.poll(async () => (await told()).at(-1)).toBe('steer 0 1');
+      await page.waitForTimeout(1_000);
+      await page.mouse.up();
+      await expect.poll(told).toEqual(['steer 0 0']);
+      expect((await picture.screenshot()).equals(before), 'the penguin has moved').toBe(false);
+      await button.click();
+      await expect.poll(told).toEqual(['button 1', 'buttonRelease 1']);
+    };
+
+    const rehearse = page.getByRole('button', { name: 'Rehearse', exact: true });
+    await expect(rehearse).toBeEnabled({ timeout: 60_000 });
+    await rehearse.click();
+    await page.getByRole('button', { name: 'Show buttons' }).click();
+    await steer();
+
+    await page.getByRole('tab', { name: 'Screening room' }).click();
+    const room = page.getByRole('region', { name: 'Rough cut' });
+    const play = room.getByRole('button', { name: 'Play', exact: true });
+    await expect(play).toBeEnabled({ timeout: 60_000 });
+    await play.click();
+    const show = room.getByRole('button', { name: 'Show buttons' });
+    if ((await show.count()) > 0) await show.click();
+    await steer();
+  });

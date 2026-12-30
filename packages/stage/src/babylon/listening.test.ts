@@ -51,7 +51,8 @@ async function onPage(watches: readonly Watch[], setup: SceneSetup = SETUP) {
   /** Whether the page's own answer to it was stopped. */
   const send = (type: string, more: object = {}): boolean => {
     const event = Object.assign(new Event(type, { cancelable: true }), more);
-    canvas.dispatchEvent(event);
+    // The window hears a key let go before the picture does, wherever the focus is by then.
+    (type === 'keyup' ? window : canvas).dispatchEvent(event);
     stage.seek(micros(0.1));
     return event.defaultPrevented;
   };
@@ -91,6 +92,15 @@ describe('the page, as a film plays', () => {
     // The page may say it twice: an on-screen key that a keyboard works does (S1).
     for (const type of ['keydown', 'keyup', 'keyup']) send(type, { key: 'a' });
     expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
+  });
+
+  it('stops hearing keys once its stage has gone', async () => {
+    const { stage, send, heard } = await onPage([]);
+    send('keydown', { key: 'a' });
+    stage.dispose();
+    window.dispatchEvent(Object.assign(new Event('keyup'), { key: 'a' }));
+    window.dispatchEvent(new Event('blur'));
+    expect(heard.map((e) => e.kind)).toEqual(['key']);
   });
 
   const none: readonly (readonly [string, readonly Watch[]])[] = [

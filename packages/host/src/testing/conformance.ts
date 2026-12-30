@@ -794,11 +794,11 @@ export function describeUnreadFilmsContract(
     it('one from a newer StoryStage, which isn’t damaged', async () => {
       const made = await setUp();
       const { key, meta } = await made.film('Newer');
-      await made.inner.write(meta, bytes('{"layout":3,"title":"Newer","versions":[]}'));
+      await made.inner.write(meta, bytes('{"layout":4,"title":"Newer","versions":[]}'));
       expect(await states(made)).toEqual({ [key]: 'newer' });
       // One it can still list is in the list, as it always has been.
       const current = { file: 'v-mabc-x.storystage', savedAt: '2026-12-27', bytes: 1 };
-      const listed = { layout: 3, name: 'Newer', current, backups: [], original: null };
+      const listed = { layout: 4, name: 'Newer', current, backups: [], original: null };
       await made.inner.write(meta, bytes(JSON.stringify(listed)));
       expect(await states(made)).toEqual({});
       expect((await made.folder.list()).map((each) => each.name)).toEqual(['Newer']);
@@ -925,7 +925,7 @@ export function describeUnreadFilmsContract(
       const { key, meta } = await film('Film');
       const version = (await inner.list(meta.slice(0, -1))).find((name) => name.startsWith('v-'))!;
       await failsWith('invalid', () => folder.readUnread(key, version));
-      await inner.write(meta, bytes('{"layout":3,"versions":[]}'));
+      await inner.write(meta, bytes('{"layout":4,"versions":[]}'));
       await failsWith('invalid', () => folder.readUnread(key, version));
       await failsWith('newer', () => folder.remove(key));
       await inner.write(meta, bytes('{'));
