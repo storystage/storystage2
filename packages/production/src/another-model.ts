@@ -14,12 +14,14 @@ import {
 } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
 import {
+  sameModel,
   typeOfClass,
   type BackstageId,
   type SceneObjectSetup,
   type StandIn,
 } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
+import { underside } from './underside.ts';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStep } from './scenes.ts';
 import {
@@ -36,10 +38,6 @@ type Item = Pick<
   BackstageItem,
   'id' | 'section' | 'class' | 'joints' | 'defaultSize' | 'glows' | 'light'
 >;
-
-/** Whether two are the same model: the same Backstage id, or stand-ins with the same label. */
-export const sameModel = (a: Model, b: Model): boolean =>
-  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** The least and most an object's size can be on the Production stage: its scale. */
 export const OBJECT_SIZE = { min: 0.1, max: 10 } as const;
@@ -194,7 +192,7 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   const keepsHeight =
     same !== null && (inside(scale.x * same) || far(scale.x * same) <= far(scale.x));
   const by = same !== null && keepsHeight ? same : 1;
-  const { paint, joints, ...rest } = object;
+  const { paint, backPaint, joints, ...rest } = object;
   const has = new Set<string>(item.joints === 'prop-only' ? [] : item.joints);
   const turned = Object.entries(joints ?? {});
   const fits = item.class === object.class ? turned.filter(([joint]) => has.has(joint)) : [];
@@ -204,6 +202,8 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
     class: item.class,
     transform: {
       ...object.transform,
+      // A ball's or a ring's origin is its centre, and a model's is its underside.
+      position: underside(object.model, object.transform),
       scale: { x: scale.x * by, y: scale.y * by, z: scale.z * by },
     },
   };
@@ -214,6 +214,8 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   const entry: SceneObjectSetup = {
     ...moved,
     ...(paint !== undefined && !item.glows ? { paint } : {}),
+    // Only a billboard has a back, and the film wouldn't open with this on anything else.
+    ...(backPaint !== undefined && item.class === 'Billboard' ? { backPaint } : {}),
     ...(kept ? { joints: kept } : {}),
   };
   const gone = turned.filter(([joint]) => !kept || !Object.hasOwn(kept, joint)).map(([j]) => j);
