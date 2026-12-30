@@ -158,10 +158,14 @@ function cutWords(words: string): string {
 }
 
 /**
- * Which sides of a billboard have a picture, and nothing else about it: not even its id, which is
- * made from its bytes (the owner, 30 Dec 2026). Anything more needs asking D first.
+ * Which sides of a billboard have a picture, or that a shape from an Alice world has one, and nothing
+ * else about it: not even its id, which is made from its bytes (the owner, 30 Dec 2026). Anything
+ * more needs asking D first.
  */
-function pictureSides({ frontPicture, backPicture }: SceneObjectSetup): JsonObject {
+function picturesOn({ class: cls, frontPicture, backPicture }: SceneObjectSetup): JsonObject {
+  // A ball has no front.
+  if (cls !== 'Billboard')
+    return frontPicture === undefined && backPicture === undefined ? {} : { picture: true };
   const sides = [
     ...(frontPicture === undefined ? [] : ['front']),
     ...(backPicture === undefined ? [] : ['back']),
@@ -184,7 +188,7 @@ function object(
     side: pictureSide(camera, o.transform.position),
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),
     ...only(o, ['paint', 'backPaint']),
-    ...pictureSides(o),
+    ...picturesOn(o),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
     // A light's own values, where its set-up changes its item's; and whether it gives any light.
     ...(o.light && Object.keys(o.light).length > 0

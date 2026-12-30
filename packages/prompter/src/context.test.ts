@@ -137,6 +137,13 @@ describe('<production_data> (section 2.6)', () => {
         backPaint: '#00ff00',
         backPicture: 'picture-1',
       },
+      {
+        ...like,
+        id: 'globe',
+        class: 'Prop',
+        model: { standIn: 'Globe', shape: 'ball' },
+        frontPicture: 'picture-1',
+      },
     ];
     const film = {
       ...p,
@@ -151,10 +158,14 @@ describe('<production_data> (section 2.6)', () => {
       `${'🦉'.repeat(200)}…`,
       undefined,
       undefined,
+      undefined,
     ]);
     expect(sent[4]!.model).toEqual({ standIn: 'Hoop', shape: 'ring' });
     expect(sent[5]).toMatchObject({ paint: 'red', backPaint: '#00ff00', pictures: ['back'] });
-    expect(sent[4]).not.toHaveProperty('pictures');
+    expect(sent[4]).not.toHaveProperty('picture');
+    expect(sent[6]).toMatchObject({ picture: true });
+    expect(sent[6]).not.toHaveProperty('pictures');
+    expect(safeJson(data)).not.toContain('picture-1');
     expect(safeJson(data)).not.toContain('</production_data>');
   });
 
