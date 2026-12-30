@@ -17,6 +17,7 @@ import {
   RUNTIME_PROTOCOL,
   isToRuntime,
   type FromRuntime,
+  type NoItem,
   type Port,
   type RunMode,
   type RuntimeError,
@@ -64,6 +65,7 @@ interface Loaded {
   readonly changes: VariableChange[];
   /** The scene's variables that the viewer sees, set since the last flush. */
   readonly shown: VariableChange[];
+  readonly noItems: NoItem[];
 }
 
 const fault = (code: RuntimeError['code'], detail: string): RuntimeError => ({
@@ -123,6 +125,7 @@ export function serve(
     sendRan();
     if (run.changes.length > 0) post({ type: 'variables', changes: run.changes.splice(0) });
     if (run.shown.length > 0) post({ type: 'shown', changes: run.shown.splice(0) });
+    for (const noItem of run.noItems.splice(0)) post({ type: 'noItem', noItem });
     const commands = run.out.splice(0);
     if (commands.length > 0 || !pace)
       post({ type: 'commands', commands, until, sentAt: timers.now() });
@@ -241,6 +244,7 @@ export function serve(
     const out: StageCommand[] = [];
     const changes: VariableChange[] = [];
     const shown: VariableChange[] = [];
+    const noItems: NoItem[] = [];
     /** Adds a change to `list`, in place of the variable's last one at this same moment. */
     const note = (list: VariableChange[]) => (variable: NodeId, value: FilmValue) => {
       const at = scheduler.now;
@@ -260,6 +264,7 @@ export function serve(
       ...(variables === undefined ? {} : { variables }),
       onVariable: note(changes),
       onShown: note(shown),
+      onNoItem: (noItem) => noItems.push(noItem),
       viewer: () => there,
       onBlock: (node, at) => {
         if (node === thereFrom) {
@@ -273,7 +278,7 @@ export function serve(
     const router = new EventRouter(scheduler, interpreter, type, (watches) =>
       post({ type: 'watch', watches }),
     );
-    run = { scheduler, interpreter, router, entry: message.entry, out, changes, shown };
+    run = { scheduler, interpreter, router, entry: message.entry, out, changes, shown, noItems };
     post({ type: 'loaded' });
   };
 

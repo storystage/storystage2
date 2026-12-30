@@ -8,6 +8,7 @@ import {
   indexProgram,
   isFilmValue,
   type Args,
+  type ArrayItem,
   type AstNode,
   type Call,
   type Expression,
@@ -34,7 +35,15 @@ import {
   type StoryContext,
   type StoryLibrary,
 } from './story.ts';
-import { isObjectValue, sameValue, valueText, type ObjectValue, type Value } from './values.ts';
+import type { NoItem } from './messages.ts';
+import {
+  isList,
+  isObjectValue,
+  sameValue,
+  valueText,
+  type ObjectValue,
+  type Value,
+} from './values.ts';
 
 /** What a program may do before StoryStage stops it (WP6.3, threat F7). */
 export const LIMITS = {
@@ -71,6 +80,8 @@ export interface InterpreterOptions {
   readonly onVariable?: (variable: NodeId, value: FilmValue) => void;
   /** One of the scene's variables that the viewer sees has started, or been set, now. */
   readonly onShown?: (variable: NodeId, value: FilmValue) => void;
+  /** A block wanted a list item that isn't there: the first time for each block. */
+  readonly onNoItem?: (noItem: NoItem) => void;
   /** Called as each block (a call statement) starts, at the scene time it starts. */
   readonly onBlock?: (node: NodeId, at: Micros) => void;
   /** Whether somebody can answer a question now. Without it, nobody ever can. */
@@ -177,6 +188,11 @@ export class Interpreter {
   private readonly film: Map<string, FilmValue>;
   private readonly onVariable: InterpreterOptions['onVariable'];
   private readonly onShown: InterpreterOptions['onShown'];
+  private readonly onNoItem: InterpreterOptions['onNoItem'];
+  /** The blocks that have wanted a list item that isn't there. */
+  private readonly saidNoItem = new Set<NodeId>();
+  /** A question has had its empty answer, as nobody can answer it. */
+  private unanswered = false;
   /** Fields with a value of their own, by object and field. */
   private readonly fields = new Map<string, Value>();
   private seq = 0;
@@ -202,6 +218,7 @@ export class Interpreter {
     this.film = new Map(Object.entries(filmValues(program, options.variables)));
     this.onVariable = options.onVariable;
     this.onShown = options.onShown;
+    this.onNoItem = options.onNoItem;
   }
 
   /** The scene's value: the object its methods and listeners run on. */
@@ -335,9 +352,9 @@ export class Interpreter {
     return chanceOf(this.chance, node, this.thread.strand);
   }
 
-  private *listOf(items: Expression, frame: Frame, node: NodeId): Task<Value[]> {
+  private *listOf(items: Expression, frame: Frame, node: NodeId): Task<readonly Value[]> {
     const list = yield* this.value(items, frame);
-    if (!Array.isArray(list)) throw bad(node, 'Expected a list.');
+    if (!isList(list)) throw bad(node, 'Expected a list.');
     return list;
   }
 
@@ -445,23 +462,66 @@ export class Interpreter {
         this.film.set(target.field, value);
         this.onVariable?.(target.field, value);
         return;
-      case 'arrayItem': {
-        const list = yield* this.value(target.array, frame);
-        const index = yield* this.value(target.index, frame);
-        if (!Array.isArray(list) || !this.inList(list, index))
-          throw bad(node, 'No such place in the list.');
-        list[index as number] = value;
+      case 'arrayItem':
+        yield* this.setItem(target, value, frame, node);
         return;
-      }
       default:
         throw new RuntimeFault('internal', node, `Can't assign to a ${target.kind}.`);
     }
   }
 
-  private inList(list: readonly Value[], index: Value): boolean {
-    return (
-      typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < list.length
-    );
+  /**
+   * Sets an item of a list, which may be in another list, by putting a new list in the variable or
+   * field that holds it. Every place is worked out before the list is read, and nothing waits from
+   * there until it's put back, so two strands can each set an item of one list and keep both.
+   */
+  private *setItem(target: ArrayItem, value: Value, frame: Frame, node: NodeId): Task<void> {
+    const places: number[] = [];
+    let held: Expression = target;
+    while (held.kind === 'arrayItem') {
+      places.unshift(numberOf(yield* this.value(held.index, frame), node));
+      held = held.array;
+    }
+    if (held.kind === 'fieldRef') {
+      const object = yield* this.value(held.target, frame);
+      const field = this.declaration(held.field, 'field');
+      const list = this.withItem(yield* this.field(object, field, node), places, value, node);
+      if (list && isObjectValue(object)) this.fields.set(`${object.id}/${held.field}`, list);
+      return;
+    }
+    const list = this.withItem(yield* this.value(held, frame), places, value, node);
+    // An item of what a function gives, say, is in nothing that keeps it.
+    if (list && held.kind === 'variableRef') frame.set(held.variable, list);
+  }
+
+  /** `list` with the item at `places` changed, or `null` if there's no such item. */
+  private withItem(
+    list: Value,
+    [place, ...inside]: readonly number[],
+    value: Value,
+    node: NodeId,
+  ): readonly Value[] | null {
+    if (!isList(list)) throw bad(node, 'Expected a list.');
+    if (!inList(list, place!)) {
+      this.noItem(node, place!, list, 'nothing');
+      return null;
+    }
+    const item = inside.length > 0 ? this.withItem(list[place!]!, inside, value, node) : value;
+    if (inside.length > 0 && item === null) return null;
+    const changed = list.slice();
+    changed[place!] = item;
+    return changed;
+  }
+
+  /**
+   * Says that a block wanted an item that isn't there: the first time for each block. It isn't said
+   * once a question has had its empty answer, as the place may come from that, and a film that's
+   * right for a viewer would seem wrong (spec 22, section 2.2). What stops the film is always said.
+   */
+  private noItem(node: NodeId, place: number, list: readonly Value[], did: NoItem['did']): void {
+    if (did !== 'stopped' && (this.unanswered || this.saidNoItem.has(node))) return;
+    this.saidNoItem.add(node);
+    this.onNoItem?.({ node, place, length: list.length, did, at: this.scheduler.now });
   }
 
   private *values(args: Args, frame: Frame): Task<Record<string, Value>> {
@@ -514,6 +574,7 @@ export class Interpreter {
     for (let loop = innermost; loop; loop = loop.outer)
       if (loop.earlier.has(call.node)) yield { kind: 'never' };
     for (let loop = innermost; loop; loop = loop.outer) loop.turn.add(call.node);
+    this.unanswered = true;
     return emptyAnswer(question.kind);
   }
 
@@ -634,16 +695,17 @@ export class Interpreter {
         return items;
       }
       case 'arrayItem': {
-        const list = yield* this.value(e.array, frame);
-        const index = yield* this.value(e.index, frame);
-        if (!Array.isArray(list) || !this.inList(list, index))
-          throw bad(e.id, 'No such place in the list.');
-        return list[index as number]!;
+        // The place first, as it may take time to work out, and the list can change meanwhile.
+        const place = numberOf(yield* this.value(e.index, frame), e.id);
+        const list = yield* this.listOf(e.array, frame, e.id);
+        if (inList(list, place)) return list[place]!;
+        const instead = INSTEAD[typeof list[0]];
+        this.noItem(e.id, place, list, instead?.did ?? 'stopped');
+        if (!instead) throw bad(e.id, 'No such item in the list.');
+        return instead.value;
       }
       case 'arrayLength': {
-        const list = yield* this.value(e.array, frame);
-        if (!Array.isArray(list)) throw bad(e.id, 'Expected a list.');
-        return list.length;
+        return (yield* this.listOf(e.array, frame, e.id)).length;
       }
       case 'randomNumber': {
         const from = numberOf(yield* this.value(e.from, frame), e.id);
@@ -664,6 +726,16 @@ export class Interpreter {
     }
   }
 }
+
+const inList = (list: readonly Value[], place: number): boolean =>
+  Number.isInteger(place) && place >= 0 && place < list.length;
+
+/** What reading an item that isn't there gives, by what the list holds. Of objects, there's nothing. */
+const INSTEAD: Partial<Record<string, { readonly value: Value; readonly did: NoItem['did'] }>> = {
+  number: { value: 0, did: 'gave0' },
+  string: { value: '', did: 'gaveNoWords' },
+  boolean: { value: false, did: 'gaveFalse' },
+};
 
 const ARITHMETIC = {
   add: (a: number, b: number) => a + b,

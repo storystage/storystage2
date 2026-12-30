@@ -28,7 +28,7 @@ import type { ChanceSeed } from './chance.ts';
 import type { Answer, Question } from './questions.ts';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 9;
+export const RUNTIME_PROTOCOL = 10;
 
 export type RunMode =
   /**
@@ -168,6 +168,11 @@ export type FromRuntime =
    * picked up. Protocol 8.
    */
   | { readonly type: 'shown'; readonly changes: readonly VariableChange[] }
+  /**
+   * A block wanted a list item that isn't there (spec 22, section 2.2). It stops nothing, unless `did`
+   * says so, when the `error` comes next. Sent the first time for each block in a run. Protocol 10.
+   */
+  | { readonly type: 'noItem'; readonly noItem: NoItem }
   | { readonly type: 'error'; readonly error: RuntimeError }
   /**
    * The entry method has finished, or waits for good for an answer nobody can give, with all it
@@ -189,6 +194,18 @@ export type FromRuntime =
    * nothing to watch (WP6.2).
    */
   | { readonly type: 'watch'; readonly watches: readonly Watch[] };
+
+/** What a block did about a list item that isn't there. */
+export interface NoItem {
+  /** The item, where it was read, or the block that would have set it. */
+  readonly node: NodeId;
+  /** The item it wanted, counting from 0. It may be below 0, or not whole. */
+  readonly place: number;
+  /** How many items the list has. */
+  readonly length: number;
+  readonly did: 'gave0' | 'gaveNoWords' | 'gaveFalse' | 'nothing' | 'stopped';
+  readonly at: Micros;
+}
 
 /** A variable's new value, and the scene time it got it. */
 export interface VariableChange {
@@ -260,6 +277,7 @@ const FROM_TYPES = new Set<string>([
   'ran',
   'variables',
   'shown',
+  'noItem',
   'error',
   'finished',
   'stopped',

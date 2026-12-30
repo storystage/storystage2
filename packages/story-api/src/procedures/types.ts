@@ -33,7 +33,7 @@ export interface JointValue {
 
 /** What a running program holds in its variables (`docs/spec/18-runtime.md`, section 2). */
 export type Value =
-  number | string | boolean | null | ObjectValue | EnumValue | JointValue | Value[];
+  number | string | boolean | null | ObjectValue | EnumValue | JointValue | readonly Value[];
 
 /** One call of a block: what it's called on, and its arguments and details by name. */
 export interface StoryCall {

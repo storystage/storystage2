@@ -23,6 +23,7 @@ import {
   type RuntimeWorker,
 } from '@storystage/playback';
 import {
+  asksViewer,
   VIEWER_WAIT,
   plannedSketches,
   waitsForViewer,
@@ -47,6 +48,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import {
+  type NoItemNote,
   compareFrame,
   type NumberedLine,
   type Seen,
@@ -119,6 +121,8 @@ export interface SceneRun {
   readonly silent: readonly SilentSound[];
   /** The sounds with no part to play: their block stops them before they start (11.13). */
   readonly empty: readonly SilentSound[];
+  /** The list items its blocks wanted that aren't there, unless an answer may be why. */
+  readonly noItems: readonly NoItemNote[];
   /**
    * The events `traceScene` was given that never played, because the scene ended before their
    * `at`: so a caller can tell "the code didn't react" from "the click came too late".
@@ -179,6 +183,10 @@ async function runScene(
   let missing: readonly Missing[] = [];
   const silent: SilentSound[] = [];
   const empty: SilentSound[] = [];
+  const noItems: NoItemNote[] = [];
+  // Nobody answers a question here, so a film variable may hold what no viewer would have said. The
+  // runtime sees to the questions of the scene itself.
+  const guessed = usesFilmVariables(production, scene) && asksViewer(production);
   const moves: Move[] = [];
   let now: Micros = 0;
   let own: Micros | null = null;
@@ -215,6 +223,9 @@ async function runScene(
         break;
       case 'missing':
         missing = e.missing;
+        break;
+      case 'noItem':
+        if (!guessed) noItems.push({ node: e.noItem.node, words: e.words, at: e.noItem.at });
         break;
       default:
         break;
@@ -279,6 +290,7 @@ async function runScene(
     missing,
     silent,
     empty,
+    noItems,
     heights,
     moves,
     unplayed: waiting,
@@ -391,16 +403,16 @@ export function numberedLines(production: Production): ReadonlyMap<LineId, Numbe
 }
 
 /**
- * The frame a run's error stopped it in: the one it happened within, or else the last that had
- * any time before it; the first frame when none had (the scene stopped at once). `null` with no
- * error.
+ * The frame something happened in, such as the error that stopped the run: the one it was within,
+ * or else the last that had any time before it; the first frame when none had. `null` with no
+ * frames.
  */
-function stoppedIn(
+function frameAt(
   frames: readonly Frame[],
   spans: ReadonlyMap<FrameId, FrameSpan>,
-  at: Micros | undefined,
+  at: Micros,
 ): FrameId | null {
-  if (at === undefined || frames.length === 0) return null;
+  if (frames.length === 0) return null;
   const span = (f: Frame) => spans.get(f.id)!;
   const within = frames.find((f) => span(f).start <= at && at < span(f).end);
   const before = [...frames]
@@ -439,7 +451,7 @@ async function judge(
   const spoken = withBlocks(production, done);
   const lines = numberedLines(production);
   const results = new Map<FrameId, CheckResult>();
-  const stopped = stoppedIn(frames, spans, done.error?.at);
+  const stopped = done.error && frameAt(frames, spans, done.error.at);
   const fitted = new Set<string>();
 
   for (const frame of frames) {
@@ -523,6 +535,7 @@ async function judge(
         missing: done.missing,
         silent: done.silent,
         empty: done.empty,
+        noItems: done.noItems.filter((n) => frameAt(frames, spans, n.at) === frame.id),
         overlapping,
         cast: card?.cast ?? [],
       });

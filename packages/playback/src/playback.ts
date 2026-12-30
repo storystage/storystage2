@@ -23,6 +23,7 @@ import {
   fitsQuestion,
   type Answer,
   type FromRuntime,
+  type NoItem,
   type Port,
   type Question,
   type RuntimeError,
@@ -34,7 +35,7 @@ import type { Stage } from '@storystage/stage';
 /** Something a scene names that the stage couldn't find. */
 export type Missing = ReturnType<Stage['missing']>[number];
 import { soundLengths, type ShelfLength } from './sounds.ts';
-import { errorWords } from './words.ts';
+import { errorWords, listNameAt, noItemWords } from './words.ts';
 import {
   SCENE,
   StageError,
@@ -138,6 +139,18 @@ export type PlaybackEvent =
    * scene's last report has everything. Play goes on.
    */
   | { readonly kind: 'missing'; readonly scene: SceneId; readonly missing: readonly Missing[] }
+  /**
+   * A block wanted a list item that isn't there, and went on without it: once for each block each
+   * time its scene plays. For the maker, never the viewer. One that stops the film is an `error`,
+   * with these words.
+   */
+  | {
+      readonly kind: 'noItem';
+      readonly scene: SceneId;
+      /** Its `at` is on the film's clock. */
+      readonly noItem: NoItem;
+      readonly words: string;
+    }
   /** Play can't go on: too many scene starts, or a scene that isn't there. */
   | { readonly kind: 'fault'; readonly code: string; readonly message: string }
   /** Play is over: the film ended (after any fade, which the player sends first), or it was stopped. */
@@ -247,6 +260,8 @@ export class Playback {
   private sceneStart: Micros = 0;
   /** How much of the stage's `missing()` the scene has reported, so a missing sound adds to it. */
   private missingReported = 0;
+  /** The list item that wasn't there and stops the film: the runtime says so just before its error. */
+  private stoppedBy: { readonly node: NodeId; readonly words: string } | null = null;
   /** The film time of the frame being worked on. */
   private film: Micros = 0;
   /** After a `load`, everything from the worker is the old scene's until `loaded`. */
@@ -697,6 +712,17 @@ export class Playback {
       case 'shown':
         this.shownAhead.push(...message.changes);
         break;
+      case 'noItem': {
+        const { noItem } = message;
+        const { program } = this.options.production;
+        const words = noItemWords(noItem, listNameAt(program, noItem.node));
+        if (noItem.did === 'stopped') this.stoppedBy = { node: noItem.node, words };
+        else {
+          const at = this.sceneStart + noItem.at;
+          this.emit({ kind: 'noItem', scene, noItem: { ...noItem, at }, words });
+        }
+        break;
+      }
       case 'watch':
         this.options.stage.watch(message.watches);
         break;
@@ -801,8 +827,10 @@ export class Playback {
 
   private fail(message: FromRuntime & { type: 'error' }): void {
     const scene = this.scene;
+    const { error } = message;
+    const why = this.stoppedBy?.node === error.node ? this.stoppedBy : null;
     if (scene !== null)
-      this.emit({ kind: 'error', scene, error: message.error, words: errorWords(message.error) });
+      this.emit({ kind: 'error', scene, error, words: why?.words ?? errorWords(error) });
     this.running = false;
     // The player stops and ends; its `stop` goes to a worker that has already stopped.
     void this.perform(this.player.runtime(message));
