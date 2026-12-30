@@ -404,9 +404,18 @@ function UpdatesCard({
 const wantsALook = (state: UpdateState | null) =>
   !!state && (state.notice || state.withdrawn !== null);
 
-/** On Settings' tab that has the Updates card, while there's something to choose. */
+/**
+ * Whether this version has a fault. Settings opens at Updates then: where there's a class list,
+ * nowhere else says so (spec 05, section 4.3).
+ */
+export const thisVersionHasAFault = (updates: AppUpdates | null): boolean =>
+  !!updates && updates.state().withdrawn !== null;
+
+/** On Settings' tab that has the Updates card, while there's something to choose or a fault. */
 export function UpdateMark({ updates }: { updates: AppUpdates | null }) {
   const state = useUpdateState(updates);
+  if (state && state.withdrawn !== null)
+    return <TabMark icon="error" said={words.t('settings.tab.fault')} />;
   return wantsALook(state) ? (
     <TabMark icon="download" said={words.t('settings.tab.update')} />
   ) : null;

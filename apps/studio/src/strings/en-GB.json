@@ -804,6 +804,7 @@
   "settings.tab.help": "Help & guides",
   "settings.tab.about": "About",
   "settings.tab.update": "an update to look at",
+  "settings.tab.fault": "a problem with this version",
   "settings.tab.device": "a note about this device’s settings",
   "settings.classSetup": "Class set-up",
   "settings.pupilCount.one": "{count} pupil",

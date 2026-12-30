@@ -75,7 +75,13 @@ import { PrompterUseCard } from './settings/PrompterUse.tsx';
 import { SettingsInForceCard, SettingsInForceMark } from './settings/SettingsInForceCard.tsx';
 import { SettingsTabs } from './settings/SettingsTabs.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
-import { UpdateMark, UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
+import {
+  UpdateMark,
+  UpdateNotice,
+  WithUpdates,
+  thisVersionHasAFault,
+  useCloseToUpdate,
+} from './settings/Updates.tsx';
 import { logProblem } from '@storystage/diagnostics';
 import { useAppearance } from './settings/appearance.ts';
 import { lookForFilms, type Unopened } from './settings/unopened.ts';
@@ -850,6 +856,7 @@ function StudioApp({
       />
     ) : null;
 
+  const mustSee = () => (thisVersionHasAFault(host.updates) ? ('checks' as const) : null);
   // The browser version has no Prompter, and its tab says so.
   const prompterCards = (
     <>
@@ -887,6 +894,7 @@ function StudioApp({
               </Button>
               <SettingsTabs
                 start="class"
+                mustSee={mustSee}
                 pages={[
                   {
                     id: 'class',
@@ -1192,6 +1200,7 @@ function StudioApp({
             settings={
               <SettingsTabs
                 start={hasClass ? 'class' : 'access'}
+                mustSee={mustSee}
                 pages={[
                   {
                     id: 'class',

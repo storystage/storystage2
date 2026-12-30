@@ -53,15 +53,20 @@ export const useTabShown = () => useContext(Shown);
 export function SettingsTabs({
   pages,
   start,
+  mustSee,
 }: {
   /** The tabs, in order. One alone has no tab: only its cards. */
   pages: readonly SettingsPage[];
   /** The tab to open on before anybody has chosen one on this device. */
   start: SettingsTab;
+  /** Asked once, as Settings opens: a tab to open on whatever was last chosen, if there is one. */
+  mustSee?: () => SettingsTab | null;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const asked = useSyncExternalStore(settingsCard.subscribe, settingsCard.get);
-  const [tab, setTab] = useState<SettingsTab>(() => asked?.tab ?? lastSettingsTab() ?? start);
+  const [tab, setTab] = useState<SettingsTab>(
+    () => asked?.tab ?? mustSee?.() ?? lastSettingsTab() ?? start,
+  );
   const [seen, setSeen] = useState<SettingsCard | null>(asked);
   if (asked && asked !== seen) {
     setSeen(asked);
