@@ -260,9 +260,7 @@ describe('redrawPicture', () => {
   it('makes our own picture, with nothing a camera wrote in the file', async () => {
     const photo = jpeg(4000, 3000, place);
     expect(new TextDecoder('latin1').decode(photo)).toContain('GPSLatitude');
-    const made = await importPicture(withSign(), file(photo), (b) =>
-      redrawPicture(b, { api: canvas() }),
-    );
+    const made = await importPicture(withSign(), file(photo), (b) => redrawPicture(b, canvas()));
     if (!made.ok) throw new Error(made.message);
     expect(made.picture).toMatchObject({ width: 2048, height: 1536 });
     expect(made.picture.file).toMatch(/\.jpg$/);
@@ -271,7 +269,7 @@ describe('redrawPicture', () => {
 
   it('keeps a see-through picture as a PNG, and a big solid one as a JPEG', async () => {
     const kind = async (from: Uint8Array, api: PictureCanvasApi) =>
-      pictureSize((await redrawPicture(from, { api })).bytes)!.kind;
+      pictureSize((await redrawPicture(from, api)).bytes)!.kind;
     expect(await kind(png(100, 50), canvas(128))).toBe('png');
     expect(await kind(png(100, 50), canvas())).toBe('png');
     const heavy = canvas(255, (_w, type) => (type === 'image/png' ? 3 * 1024 * 1024 : 0));
@@ -280,22 +278,8 @@ describe('redrawPicture', () => {
 
   it('makes one that is too big a file smaller, not refused', async () => {
     const api = canvas(0, (w) => (w > 1200 ? FILM_PICTURE_LIMITS.fileBytes + 1 : 0));
-    const made = await redrawPicture(png(2000, 1000), { api });
+    const made = await redrawPicture(png(2000, 1000), api);
     expect(made).toMatchObject({ width: 1125, height: 563 });
-  });
-
-  it('draws one at its board’s proportions for the Alice import, wide or tall', async () => {
-    const at = async (w: number, h: number, proportions: number) => {
-      const made = await redrawPicture(png(w, h), { api: canvas(), proportions });
-      return [made.width, made.height];
-    };
-    expect(await at(512, 512, 3)).toEqual([1536, 512]);
-    expect(await at(512, 512, 0.25)).toEqual([512, 2048]);
-    expect(await at(300, 100, 3)).toEqual([300, 100]);
-    // Within a film's limit on the longer side, whichever that is.
-    expect(await at(1024, 1024, 4)).toEqual([2048, 512]);
-    expect(await at(1024, 1024, 0.25)).toEqual([512, 2048]);
-    for (const never of [0, -2, NaN, Infinity]) await expect(at(9, 9, never)).rejects.toThrow();
   });
 });
 
