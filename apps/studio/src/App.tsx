@@ -988,7 +988,9 @@ function StudioApp({
       <input
         ref={aliceInput}
         type="file"
-        accept={acceptFor('.a3p,.a3w')}
+        // `.zip` too: a world is one, and some computers add it to the name. S6's import goes by
+        // what's in the file, and refuses any other zip.
+        accept={acceptFor('.a3p,.a3w,.zip')}
         hidden
         aria-label={words.t('alice.file')}
         onChange={(e) => {
