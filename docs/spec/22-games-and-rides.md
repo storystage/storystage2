@@ -78,7 +78,7 @@ A film can count a score, but the viewer can't see it. One of the 20 worlds S6 c
 
 ### 2.2 A list that a scene remembers (27.9, S6)
 
-**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 proposes what follows. S1, S2, S4, S5, S7 and D haven't agreed it yet.
+**A design, not built (30 Dec 2026).** The owner put it in the bigger release (decision 0108). S6 proposes what follows, and it's out for review. **The owner is choosing whether items count from 1 or from 0** (rule 2). It's written here for 1, and the end of this section says what changes for 0.
 
 A learner makes a scene variable that holds a list, such as the nine squares of noughts and crosses. They change one item, read one, count them, and go through them in a loop, in Blocks and in Tiles.
 
@@ -91,9 +91,10 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 3. **Its length stays the same as the film plays.** No block adds an item or takes one away. Setting the whole list to another list can change its length.
 4. **Each variable has its own list.** "Set A to B" copies B, so changing A afterwards leaves B alone, as it does with numbers. The same goes for a method's input: the method gets a copy, and a change to it goes no further. A loop goes through the list as it was when the loop began. Today they all share one list.
 5. **Two lists are equal** if they have the same items in the same order.
-6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or no, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Go to the block**: "There's no item 10 in squares. It has 9." (D). The automatic check reports it too. This also covers item 0 and item 1.5.
+6. **An item that isn't there doesn't stop the film.** Reading one gives 0, no words or no, whichever suits the list. Setting one changes nothing. Rehearse says so, with **Go to the block**: "There's no item 10 in squares. It has 9." (D). The automatic check reports it too. This also covers a number below the first item's, and one that isn't whole. **An older film with this mistake stops there today, and will now play on.** That's meant (S1).
 7. **It starts again with its scene,** each time the scene plays, as every scene variable does.
-8. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
+8. **It isn't a scene variable to the rest of the code** (S7): `isSceneVariable` stays false for a list, and lists have functions of their own, such as `isSceneList`. So nothing that expects one value is handed a list, the Prompter's plans included.
+9. **A film variable still holds no list,** progress saves none, and a list can't be shown on the screen.
 
 **Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. An item that isn't there still stops the film in a list of objects, as there's nothing to give instead.
 
@@ -120,7 +121,9 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 
 **In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
 
-**The Prompter (S7)** reads a list in the film's text, and plans none. A list isn't among the variables that a plan can use, so its instructions don't change.
+**The Prompter (S7)** reads a list in the film's text, as it does already, and plans none. A plan that needs one is refused in plain words: a plan can't use a list yet, and the learner can do that part with blocks. The film's text counts from 0, so if the blocks count from 1, its instructions say so.
+
+**If the owner chooses 0:** there's no `listItem`. The menus offer today's `arrayItem`, "item 0 of squares" is the first item, and the names of a list's spaces in both editors start at "item 0". The numbers show beside the items where a list is made, with one line of help (D). The text view and the blocks then show the same number. All the rest stays as it is here.
 
 **Tests:** every rule above; a film with an old `arrayItem` opens, plays and saves the same; noughts and crosses built by keyboard alone in Blocks and in Tiles, making the same program; a scene played twice starts with the same list; two exports of it are the same.
 
