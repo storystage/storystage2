@@ -8,6 +8,7 @@ import type { KeyStatus, PrompterKey } from '@storystage/prompter';
 import { SETUP_FAILED_WORDS } from '@storystage/prompter';
 import { Button, NeutralNote, messages } from '@storystage/ui';
 import { useEffect, useRef, useState } from 'react';
+import { useSettingsFrom } from '../settings/settingsFrom.ts';
 import { words } from '../strings.ts';
 
 export interface PrompterCardProps {
@@ -34,6 +35,7 @@ export function PrompterCard({
   const [status, setStatus] = useState<KeyStatus | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
   const removing = useRef(false);
+  const from = useSettingsFrom();
 
   useEffect(() => {
     let live = true;
@@ -69,7 +71,11 @@ export function PrompterCard({
         <h2 id="st-prompter-title" className="st-card-title">
           {words.t('setup.card.title')}
         </h2>
-        {off && <NeutralNote>{messages.t('note.prompterOffBySchool')}</NeutralNote>}
+        {off && (
+          <NeutralNote>
+            {messages.t(from === 'school' ? 'note.prompterOffBySchool' : 'note.prompterOffHere')}
+          </NeutralNote>
+        )}
         <p className="st-note" role="status">
           {status === 'present'
             ? words.t('setup.card.present')

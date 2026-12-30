@@ -11,6 +11,7 @@ import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import { Button, Icon, NeutralNote } from '@storystage/ui';
 import { useEffect, useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
+import { useSettingsFrom } from './settingsFrom.ts';
 import { ImportModel } from './ImportModel.tsx';
 import { ModelPack } from './ModelPack.tsx';
 import type { PupilFilms } from './Pupils.tsx';
@@ -110,6 +111,7 @@ export function ClassModelsCard({
 }) {
   const [open, setOpen] = useState(false);
   const canImport = importing !== 'off';
+  const from = useSettingsFrom();
   const ownerName = (owner: string) => pupils.find((p) => p.pupil.id === owner)?.pupil.name;
   return (
     <section className="st-card" aria-labelledby="st-models-title">
@@ -124,7 +126,11 @@ export function ClassModelsCard({
         )}
       </div>
       <p className="st-note">{words.t('models.help')}</p>
-      {!canImport && <NeutralNote>{words.t('models.importOff')}</NeutralNote>}
+      {!canImport && (
+        <NeutralNote>
+          {words.t(from === 'school' ? 'models.importOff' : 'models.importOffHere')}
+        </NeutralNote>
+      )}
       {models.length === 0 ? (
         <p className="st-note">{words.t('models.none')}</p>
       ) : (

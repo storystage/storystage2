@@ -3,6 +3,7 @@ import type { CaptionText } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import {
   moveScene,
+  needsKeyboard,
   viewerActs,
   type FrameId,
   type Production,
@@ -244,7 +245,7 @@ export function RoughCut(props: RoughCutProps) {
           {/* Always there, so a screen reader hears it when it's filled. */}
           <div role="status">
             {voices && <MakingVoices left={voices.of - voices.made} />}
-            {props.waiting && scene && <NeutralNote>{words.t(waitingFor(p, scene))}</NeutralNote>}
+            {props.waiting && scene && <NeutralNote>{waitingFor(p, scene)}</NeutralNote>}
           </div>
           {voices && (
             <div
@@ -362,15 +363,35 @@ function MakingVoices({ left }: { readonly left: number }) {
   );
 }
 
-/** The note for a scene that's waiting, by what it listens for (D's words, 25 Dec 2026). */
-function waitingFor(p: Production, scene: SceneId) {
-  const { clicks, keys, joystick, clickFirst } = viewerActs(p.program, p, scene);
+/** The note for a scene that's waiting, by what it listens for (D's words, 25 and 28 Dec 2026). */
+function waitingFor(p: Production, scene: SceneId): string {
+  const { clicks, keys, moves, joystick, clickFirst } = viewerActs(p.program, p, scene);
+  const first = keys && clickFirst;
+  // Move things and the buttons for keys are among the controls under the picture, so a key is
+  // named only where it has no button.
+  if (moves && joystick) {
+    if (needsKeyboard(p, scene))
+      return words.t(
+        clicks ? 'roughCut.waiting.movesEverything' : 'roughCut.waiting.movesControlsAndKeys',
+      );
+    return words.t(
+      clicks ? 'roughCut.waiting.movesControlsClicks' : 'roughCut.waiting.movesControls',
+    );
+  }
   if (joystick && clicks)
-    return keys ? 'roughCut.waiting.everything' : 'roughCut.waiting.controlsAndClicks';
-  if (joystick) return keys ? 'roughCut.waiting.controlsAndKeys' : 'roughCut.waiting.controls';
-  if (!keys) return 'roughCut.waiting.clicks';
-  if (clicks) return clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both';
-  return clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys';
+    return words.t(keys ? 'roughCut.waiting.everything' : 'roughCut.waiting.controlsAndClicks');
+  if (joystick)
+    return words.t(keys ? 'roughCut.waiting.controlsAndKeys' : 'roughCut.waiting.controls');
+  if (moves) {
+    if (!keys) return words.t(clicks ? 'roughCut.waiting.movesClicks' : 'roughCut.waiting.moves');
+    if (clicks)
+      return words.t(first ? 'roughCut.waiting.movesBothClickFirst' : 'roughCut.waiting.movesBoth');
+    return words.t(first ? 'roughCut.waiting.movesKeysClickFirst' : 'roughCut.waiting.movesKeys');
+  }
+  if (!keys) return words.t('roughCut.waiting.clicks');
+  return clicks
+    ? words.t(first ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both')
+    : words.t(first ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys');
 }
 
 /** "red fox", "fox and penguin", "fox, owl and penguin". */

@@ -18,7 +18,7 @@ import type {
   FramePart,
   VoicedLine,
 } from '@storystage/export';
-import { nodeId, type Statement } from '@storystage/ast';
+import { nodeId, type Expression, type Statement } from '@storystage/ast';
 import {
   inMemoryPorts,
   serve,
@@ -29,9 +29,9 @@ import {
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY } from '@storystage/story-api';
+import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
@@ -1511,6 +1511,122 @@ describe('ScreeningTab', () => {
     expect(names).toHaveProperty('value', 'a'.repeat(40));
     await userEvent.keyboard('{Backspace}');
     expect(screen.queryByText(cut)).toBeNull();
+  });
+
+  describe('moving things (spec 23)', () => {
+    /** The example with a first scene where the viewer can move the penguin and the fox. */
+    function withMoving(): Production {
+      const p = withFilmKind(exampleProduction(), 'interactive');
+      const [first, ...rest] = p.program.types;
+      const items = ['penguin', 'fox'].map((name, i): Expression => {
+        const target = { id: nodeId(`movth${i}`), kind: 'this' as const };
+        const field = first!.fields.find((f) => f.name === name)!.id;
+        return { id: nodeId(`movfi${i}`), kind: 'fieldRef', target, field };
+      });
+      const of = { kind: 'story' as const, name: 'Model' as const };
+      const listener = {
+        id: nodeId('movlis'),
+        kind: 'listener' as const,
+        event: 'letViewerMove',
+        args: { objects: { id: nodeId('movarr'), kind: 'arrayOf' as const, of, items } },
+        details: {},
+        params: [],
+        body: [],
+      };
+      const types = [{ ...first!, listeners: [listener] }, ...rest];
+      return { ...p, program: { ...p.program, types } };
+    }
+    const button = () => screen.queryByRole('button', { name: 'Move things' });
+    const badges = () => document.querySelectorAll('.mv-badge').length;
+    /** The film playing, with the two to move on its stage. */
+    async function playing(before?: (user: UserEvent) => Promise<unknown>) {
+      const user = userEvent.setup();
+      const shown = harness({ production: withMoving() });
+      const play = await screen.findByRole('button', { name: 'Play' });
+      await before?.(user);
+      expect(button()).toBeNull();
+      // Its space is there before a run.
+      expect(document.querySelector('.sr-player .sr-below')).toBeTruthy();
+      await user.click(play);
+      await screen.findByRole('button', { name: 'Pause' });
+      const stage = shown.made.find((m) => !m.hidden)!.stage;
+      const watch = () =>
+        act(() => {
+          stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+          stage.seek(micros(1));
+        });
+      watch();
+      return { ...shown, user, stage, watch };
+    }
+
+    it('has the strip in the player under the picture, and the badges behind the captions', async () => {
+      const { user, stage } = await playing();
+      expect(badges()).toBeGreaterThan(0);
+      expect(document.querySelector('.sr-picture > .sr-canvas + .mv-badges')).toBeTruthy();
+      expect(button()!.closest('.sr-player')).toBeTruthy();
+      expect(button()!.closest('.sr-picture, .sr-controls')).toBeNull();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: /^Move penguin/ }));
+      await user.click(screen.getByRole('button', { name: 'Slide right' }));
+      expect(stage.viewer.held()).toBe('penguin');
+    });
+
+    it('stays open on a pause, switched off, with no badges, and for the rest of the run', async () => {
+      const { user } = await playing();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      expect(badges()).toBe(0);
+      const penguin = screen.getByRole('button', { name: /^Move penguin/ });
+      expect(penguin.getAttribute('aria-disabled')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    // S1's find, 29 Dec 2026: only a run from the start counted as one.
+    it.each([
+      [
+        'a click along the bar',
+        async () => {
+          const bar = screen.getByRole('slider', { name: /film/i });
+          bar.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+          fireEvent.click(bar, { clientX: 20 });
+          await waitFor(() => expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0));
+        },
+      ],
+      [
+        'choosing a later frame',
+        async (user: UserEvent) =>
+          user.click(await screen.findByRole('button', { name: 'Next frame' })),
+      ],
+    ])('is there when the first Play is from part-way in, after %s', async (_, before) => {
+      await playing(before);
+      const bar = screen.getByRole('slider', { name: /film/i });
+      expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+      expect(button()).toBeTruthy();
+      expect(badges()).toBeGreaterThan(0);
+    });
+
+    it('is closed again when the film is played from its start', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      const bar = screen.getByRole('slider', { name: /film/i });
+      bar.focus();
+      await user.keyboard('{Home}');
+      await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
+      await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('isn’t there, nor its space, in a film with nothing to move', async () => {
+      harness();
+      await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+      expect(button()).toBeNull();
+      expect(document.querySelector('.sr-below')).toBeNull();
+    });
   });
 
   it("says so in plain words when this device can't make a stage", async () => {

@@ -16,7 +16,7 @@ The owner, on the order: "Three quick fixes plus improvements already finished a
 | **1.1** | The Microsoft Store, the iPad app, AR design mode, watching in AR, the 8K trial, a flashing check on the finished film, the classroom relay for the Prompter if it's chosen, easier model imports, mouths, hands that grip |
 | **1.2** | Export for MapMap first, then classroom projection and the projection stage; Welsh; the web page pack; Unreal, Unity and Godot; the tilt trial; 15-minute films on more devices; light, camera moves; solid objects, driving, flying and physics, and "goes behind" events, if the owner adopts them |
 | **1.3** | The StoryStage Player, the trail editor, its cards and quizzes, and the rules for public trails; recording your own voices |
-| **2** | Filming in AR, Export to Pixera, the Deep Space room, the trails directory, headsets, several projectors, a timeline, making music, reusing a character, ideas for older learners |
+| **2** | Filming in AR, Export to Pixera, the Deep Space room, the trails directory, headsets (after a trial: [0107](0107-watching-in-vr.md)), several projectors, a timeline, making music, reusing a character, ideas for older learners |
 
 1. **Games no longer wait for the pilot.** They start as soon as the first update is out, and no games code is merged before that.
 2. **Export for MapMap moves to 1.2,** beside the rest of the projection work. It isn't in the first update after all.

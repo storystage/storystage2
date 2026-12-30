@@ -15,6 +15,7 @@ import { Button, Dialog, Toggle } from '@storystage/ui';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { sinceWords } from '../lesson/LessonPages.tsx';
 import { words, type WordKey } from '../strings.ts';
+import { useSettingsFrom } from './settingsFrom.ts';
 
 /** Why Close and update now didn't: an update error, or the studio's own work isn't done. */
 export type UpdateStop = UpdateErrorCode | 'exporting' | 'not_saved';
@@ -334,6 +335,7 @@ function UpdatesCard({
   onCloseToUpdate: CloseToUpdate;
 }) {
   const { phase, managedBy, heldAt, withdrawn } = state;
+  const from = useSettingsFrom();
   const lookable = phase === 'idle' || phase === 'upToDate' || phase === 'onItsWay';
   const replacing = state.offer?.kind === 'replacement' && phase === 'available';
   return (
@@ -351,7 +353,11 @@ function UpdatesCard({
       )}
       {managedBy ? (
         <p className="st-note">
-          {heldAt ? words.t('update.held', { version: heldAt }) : words.t(MANAGER_WORDS[managedBy])}
+          {heldAt
+            ? words.t('update.held', { version: heldAt })
+            : managedBy === 'school' && from !== 'school'
+              ? words.t('update.offHere')
+              : words.t(MANAGER_WORDS[managedBy])}
         </p>
       ) : (
         <>
@@ -403,6 +409,7 @@ export function WithUpdates({
   updates,
   onCloseToUpdate,
   children,
+  top,
   last,
 }: {
   /** The installed version, as About gives it. */
@@ -410,6 +417,8 @@ export function WithUpdates({
   updates: AppUpdates | null;
   onCloseToUpdate: CloseToUpdate;
   children: ReactNode;
+  /** Before every other card, whatever Updates says. */
+  top?: ReactNode;
   last?: ReactNode;
 }) {
   const state = useUpdateState(updates);
@@ -426,6 +435,7 @@ export function WithUpdates({
   );
   return (
     <>
+      {top}
       {first && card}
       {children}
       {!first && card}

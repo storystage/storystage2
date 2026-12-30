@@ -58,14 +58,20 @@ import {
 } from './faces.ts';
 import { ModelRods } from './rods.ts';
 import { ModelTops } from './tops.ts';
+import { dropUnseenPictures, type GltfMaterial } from './unseen-pictures.ts';
 import { seatPlaces } from '../sitting.ts';
 import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
 
 export interface ModelFile {
-  /** Where its glTF file is. */
+  /** Where its glTF file is. Empty for one that comes as its `bytes`. */
   readonly url: string;
+  /**
+   * The file itself, for a model with no address: a film's own, or a class's. The app's security
+   * policy refuses to read one from a `blob:` address (spec 15). The stage never writes to them.
+   */
+  readonly bytes?: Uint8Array;
   /** Its joints, from its Backstage entry. */
   readonly joints: BackstageItem['joints'];
   /**
@@ -106,6 +112,25 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       };
     },
   };
+}
+
+/** What each model given as bytes is called, for as long as something holds those bytes. */
+const names = new WeakMap<Uint8Array, string>();
+let named = 0;
+
+/**
+ * What to load a model from: its address, or the stage's own copy of its bytes. Babylon.js keeps a
+ * model's corners where they are in the bytes it's given, and a film is saved from these, so it
+ * mustn't have them. The copy is also never shared memory, which text can't be read from.
+ *
+ * Its name does what an address does: the next scene's copy of the model finds the pictures this
+ * one's has read already, and shares them. Babylon.js would make up a new name each time.
+ */
+function sourceOf({ url, bytes }: ModelFile): string | Uint8Array {
+  if (!bytes) return url;
+  const name = names.get(bytes) ?? `model-in-memory-${++named}.glb`;
+  names.set(bytes, name);
+  return Object.assign(bytes.slice(), { name });
 }
 
 const noModel = (id: BackstageId) =>
@@ -192,6 +217,7 @@ export class ModelLibrary {
             onParsed: (data: { json: unknown }) => {
               json = data.json as GltfJson;
               table = useBoneTable(json);
+              dropUnseenPictures(json.materials);
             },
             useSRGBBuffers: false,
             // A mesh on several nodes is a mesh for each. An instance can't be given its own
@@ -200,7 +226,7 @@ export class ModelLibrary {
           },
         },
       };
-      const container = await LoadAssetContainerAsync(file.url, this.scene, options);
+      const container = await LoadAssetContainerAsync(sourceOf(file), this.scene, options);
       return { file, container, json, table, rods: new Map() };
     } catch {
       throw noModel(id);
@@ -322,6 +348,8 @@ export class ModelLibrary {
         ({ container }) => container.dispose(),
         () => {},
       );
+    this.loaded.clear();
+    this.found.clear();
   }
 }
 
@@ -619,6 +647,7 @@ function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vecto
 /** What the stage reads from a model's glTF itself: a VRM's nodes, and whether it's VRM 0.x. */
 interface GltfJson {
   readonly nodes?: { name?: string }[];
+  readonly materials?: readonly GltfMaterial[];
   readonly extensions?: { readonly VRM?: unknown };
 }
 

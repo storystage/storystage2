@@ -10,8 +10,11 @@ import { openFilm } from './parity/film.ts';
 const self = (id: string): Expression => ({ id: nodeId(id), kind: 'this' });
 const words = (id: string, value: string): Expression => ({ id: nodeId(id), kind: 'text', value });
 
-/** The demo film, whose first scene asks for a whole number of apples and says it back. */
-function film() {
+/**
+ * The demo film, whose first scene asks for a whole number of apples and says it back. With
+ * `choose`, a fox that isn't hungry has somewhere to choose too.
+ */
+function film(choose = false) {
   const p = demoProduction();
   const first = p.scenes.find((s) => s.id === 's1')!.method;
   const types = p.program.types.map((t) => {
@@ -30,6 +33,16 @@ function film() {
       args: { message: words(`${id}m`, message) },
       details: {},
     });
+    const chooseFrom = (id: string, message: string, choices: string[]): Expression => {
+      const asked = ask(id, 'getChoiceFromUser', message) as Expression & { kind: 'functionCall' };
+      const list: Expression = {
+        id: nodeId(`${id}l`),
+        kind: 'arrayOf',
+        of: { kind: 'story', name: 'Text' },
+        items: choices.map((c, i) => words(`${id}c${i}`, c)),
+      };
+      return { ...asked, args: { ...asked.args, choices: list } };
+    };
     const say = (id: string, text: string): Statement => ({
       id: nodeId(id),
       kind: 'call',
@@ -59,7 +72,23 @@ function film() {
             else: [say('saymor', 'Not enough.')],
           },
         ],
-        else: [say('saynot', 'Then it sleeps.')],
+        else: choose
+          ? [
+              {
+                id: nodeId('sleepif'),
+                kind: 'if',
+                condition: {
+                  id: nodeId('sleepeq'),
+                  kind: 'compare',
+                  op: 'equal',
+                  left: chooseFrom('askcho', 'Where does it sleep?', ['In a den', 'Up a tree']),
+                  right: words('sleepwo', 'Up a tree'),
+                },
+                then: [say('sayclimb', 'Foxes can climb!')],
+                else: [say('sayden', 'Good night.')],
+              },
+            ]
+          : [say('saynot', 'Then it sleeps.')],
       },
     ];
     return { ...t, methods: t.methods.map((m) => (m.id === first ? { ...m, body } : m)) };
@@ -69,8 +98,8 @@ function film() {
 
 const box = (within: Page | Locator) => within.getByRole('group', { name: 'Question' });
 
-async function screeningRoom(page: Page) {
-  await openFilm(page, film(), 'Blocks');
+async function screeningRoom(page: Page, asks = film()) {
+  await openFilm(page, asks, 'Blocks');
   await page.getByRole('tab', { name: 'Screening room' }).click();
   const room = page.getByRole('region', { name: 'Rough cut' });
   const button = (name: string) => room.getByRole('button', { name, exact: true });
@@ -129,6 +158,22 @@ test('it’s asked in full screen, under a picture that’s all still there', as
   await box(room).getByRole('button', { name: 'No' }).click();
   await expect(box(room)).toHaveCount(0);
   await expect(player.getByText('Then it sleeps.')).toBeVisible();
+});
+
+test('a choice is a button for each, and the film goes by the one pressed (7.1)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const { room, button } = await screeningRoom(page, film(true));
+  await button('Play').click();
+  await box(room).getByRole('button', { name: 'No' }).click({ timeout: 30_000 });
+  await expect(box(room).getByText('Where does it sleep?')).toBeFocused();
+  await expect(box(room).getByRole('button')).toHaveText(['In a den', 'Up a tree']);
+  expect((await new AxeBuilder({ page }).include('.ss-question').analyze()).violations).toEqual([]);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(room.getByText('Foxes can climb!')).toBeVisible();
 });
 
 test('Rehearse asks under the scene, and Stop puts the box away', async ({ page }) => {

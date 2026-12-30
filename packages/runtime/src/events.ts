@@ -14,6 +14,7 @@ import {
   type StageEvent,
   type Watch,
 } from '@storystage/story-api';
+import { strandOf } from './chance.ts';
 import type { Interpreter } from './interpreter.ts';
 import { RuntimeFault, type Scheduler, type Task } from './scheduler.ts';
 import { isEnumValue, isObjectValue, sameValue, type ObjectValue, type Value } from './values.ts';
@@ -35,6 +36,8 @@ interface Armed {
   readonly held: string;
   running: number;
   readonly queue: Values[];
+  /** How often it has run for each object, or pair of them. */
+  readonly runs: Map<string, number>;
 }
 
 const ARROWS: Readonly<Record<string, { move: string; turn: string }>> = {
@@ -125,6 +128,7 @@ export class EventRouter {
         ),
         running: 0,
         queue: [],
+        runs: new Map(),
       });
     }
     for (const armed of this.armed)
@@ -182,7 +186,11 @@ export class EventRouter {
       return;
     }
     armed.running++;
-    this.scheduler.spawn(this.handle(armed, values));
+    const who = Object.values(values).flatMap((v) => (isObjectValue(v) ? [v.id] : []));
+    const name = `${armed.listener.id}(${who.join()})`;
+    const run = (armed.runs.get(name) ?? 0) + 1;
+    armed.runs.set(name, run);
+    this.scheduler.spawn(this.handle(armed, values), strandOf(`${name}#${run}`));
   }
 
   private *handle(armed: Armed, values: Values): Task<void> {

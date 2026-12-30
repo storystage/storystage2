@@ -33,7 +33,22 @@ const MOST = 200;
 
 const isEditable = (el: Element | null) =>
   el !== null &&
-  (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable === true);
+  (el.matches('input:not([type="checkbox"], [type="radio"]), textarea, select') ||
+    (el as HTMLElement).isContentEditable === true);
+
+/**
+ * A number as people type one: digits, one sign and one decimal mark, or `null`. A comma is the
+ * decimal mark ("2,5") unless it can only be in thousands: "1,000", and never "0,125".
+ */
+function numberIn(typed: string): number | null {
+  const text = typed.trim().replace('−', '-');
+  const digits = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(text)
+    ? text.replaceAll(',', '')
+    : text.replace(',', '.');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
+  const n = Number(digits);
+  return Number.isFinite(n) ? n : null;
+}
 
 /** What's typed as an answer, or why it won't do. */
 function read(
@@ -41,10 +56,9 @@ function read(
   typed: string,
 ): { readonly answer: string | number } | { readonly problem: string } {
   if (kind === 'words') return { answer: typed };
-  const text = typed.trim().replace(',', '.');
-  if (text === '') return { problem: messages.t('question.nothing') };
-  const n = Number(text);
-  if (!Number.isFinite(n)) return { problem: messages.t('question.notNumber') };
+  if (typed.trim() === '') return { problem: messages.t('question.nothing') };
+  const n = numberIn(typed);
+  if (n === null) return { problem: messages.t('question.notNumber') };
   if (kind === 'wholeNumber' && !Number.isSafeInteger(n))
     return { problem: messages.t('question.notWhole') };
   return { answer: n };

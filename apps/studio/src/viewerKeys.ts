@@ -15,6 +15,18 @@ const PASSED = /^(?:[a-z0-9]|Arrow(?:Left|Right|Up|Down))$/i;
  */
 const CONTROLS = '.sr-controls, .sr-leave, .pr-scene-controls, .ss-keys';
 
+const byButton = new WeakSet<Event>();
+/**
+ * Sends the picture a key that an on-screen button pressed or let go. The button lets go of its own,
+ * so it's never counted as one that a keyboard holds: the space bar on the on-screen Space would let
+ * it go twice.
+ */
+export function sendFromButton(canvas: Element, type: 'keydown' | 'keyup', key: string): void {
+  const event = new KeyboardEvent(type, { key });
+  byButton.add(event);
+  canvas.dispatchEvent(event);
+}
+
 export interface ViewerKeys {
   /** What holds the stage's canvas. */
   readonly host: RefObject<HTMLElement | null>;
@@ -37,6 +49,7 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
     // its own name, as `ArrowUp`.
     const down = new Map<string, string>();
     const pass = (e: KeyboardEvent) => {
+      if (byButton.has(e)) return;
       const canvas = host.current?.querySelector('canvas');
       if (!canvas) return;
       // Shift may have come or gone since the press.

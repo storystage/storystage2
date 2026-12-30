@@ -15,6 +15,7 @@ pub mod bodies;
 pub mod class_zip;
 pub mod closing;
 pub mod credit_links;
+pub mod film_file;
 pub mod picked;
 pub mod report_email;
 

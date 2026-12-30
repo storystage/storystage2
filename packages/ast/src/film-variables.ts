@@ -43,14 +43,17 @@ export const isFilmValue = (value: unknown): value is FilmValue =>
 /**
  * What each of the film's variables holds as a scene begins: what `held` says, where that's the
  * variable's kind of value, or else its start value. So something held for a variable that has since
- * gone, or changed its type, does nothing.
+ * gone, or changed its type, does nothing, and nor does a part of one for a whole number.
  */
 export function filmValues(program: Program, held: Readonly<Record<string, unknown>> = {}) {
   const values: Record<NodeId, FilmValue> = {};
-  for (const { id, initial } of program.variables ?? []) {
+  for (const { id, type, initial } of program.variables ?? []) {
     if (!initial || !('value' in initial) || !isFilmValue(initial.value)) continue;
     const now = Object.hasOwn(held, id) ? held[id] : undefined;
-    values[id] = isFilmValue(now) && typeof now === typeof initial.value ? now : initial.value;
+    const whole = type.kind === 'story' && type.name === 'WholeNumber';
+    const fits =
+      isFilmValue(now) && typeof now === typeof initial.value && (!whole || Number.isInteger(now));
+    values[id] = fits ? now : initial.value;
   }
   return values as FilmValues;
 }

@@ -349,10 +349,13 @@ describe('a jump while the joystick is pushed (spec 22, section 5.2)', () => {
     await pass(0.2);
     player.control({ kind: 'steer', across: 0, forwards: 1 });
     await pass(0.2);
+    // A push counts 0.1 s on, as the film's code runs that far ahead of the picture.
+    expect(steers(stage)).toEqual(['0.3: 1']);
     stage.calls.length = 0;
     await player.seek(micros(0.5));
     await pass(0.2);
-    expect(steers(stage)).toEqual(['0.5: 1']);
+    // So does one that's still held after a jump.
+    expect(steers(stage)).toEqual(['0.6: 1']);
   });
 
   it('is the film as measured again, once the joystick has been let go', async () => {
@@ -447,6 +450,22 @@ describe('its music, sounds and voices', () => {
       },
     } as unknown as Production;
   };
+
+  it('are read with every scene in the running order, as any may come next', async () => {
+    const h = heard();
+    const read: unknown[] = [];
+    const sounds = (): ScreeningSounds => ({
+      ...h.options.sounds(),
+      prepare: async (scenes) => void read.push([...scenes]),
+    });
+    // Measured without a click, scene 1 goes to scene 3; a click may take it to scene 2.
+    const r = await room(waiting([goTo('s2')], 'interactive', [goTo('s3')]), {
+      ...h.options,
+      sounds,
+    });
+    await r.player.play();
+    expect(read).toEqual([['s1', 's2', 's3']]);
+  });
 
   it('start with the scene on the stage, not the ones after it', async () => {
     const h = heard();

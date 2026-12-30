@@ -373,7 +373,8 @@ test('a question to the viewer won’t go into how often a timer goes, and says 
     'A question can’t go here, because StoryStage works this out before the scene starts. Ask it inside the event instead.',
   );
   await expect(undoButton(page)).toHaveText(added!);
-  await expect(seconds).toHaveText('nothing');
+  // Still empty, and still asking to be chosen.
+  await expect(seconds).toHaveText(/^\?\?\?choose/);
 });
 
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
@@ -1179,6 +1180,45 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   await expect(header()).toHaveAccessibleName(/^Begin stack, when an arrow key is pressed,/);
   // Focus goes to the listener, not lost with the list (S6's review).
   await expect.poll(() => focusedBlock(page)).toBeTruthy();
+});
+
+test('what the viewer moves is chosen in Blocks, one after another, with no place for blocks', async ({
+  page,
+}) => {
+  // Spec 23, sections 3 and 6.
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Make this film interactive' }).click();
+  await page.getByRole('menuitem', { name: /^let the viewer move/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  const header = () => page.getByRole('figure', { name: /^Begin stack, let the viewer move/ });
+  await expect(header()).toHaveAccessibleName(/let the viewer move, \?\?\?/);
+  await page.getByRole('button', { name: 'choose what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await page.getByRole('button', { name: 'and, add another to what the viewer moves' }).click();
+  await expect(page.getByRole('menuitem', { name: 'penguin' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'fox' }).click();
+  await expect(
+    page.getByRole('tab', { name: 'let the viewer move penguin and fox' }),
+  ).toBeVisible();
+  await expect(header()).toHaveAccessibleName(/let the viewer move, .*penguin, and, .*fox/);
+
+  await undoButton(page).click();
+  await expect(page.getByRole('tab', { name: 'let the viewer move penguin' })).toBeVisible();
+
+  // A drop that nothing in the scene can cause says so, until the viewer can move the thing.
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /is dropped on/ }).click();
+  await page.getByRole('button', { name: 'choose what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'fox' }).click();
+  await page.getByRole('button', { name: 'choose what it’s dropped on' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await expect(page.getByRole('tab', { name: 'when fox is dropped on penguin' })).toBeVisible();
+  const never = page.getByText('The viewer can’t move fox, so this never runs.');
+  await expect(never).toBeVisible();
+  await page.getByRole('button', { name: 'or, add another to what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await expect(never).toHaveCount(0);
 });
 
 test('Use on a sky sets it, with its light, and Undo puts the old one back', async ({ page }) => {
