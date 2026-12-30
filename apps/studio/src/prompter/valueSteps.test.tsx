@@ -542,6 +542,57 @@ describe('Change step on what the viewer sees and is asked (WP27.1, WP27.6)', ()
     expect(detailsOf(panel, 0)).not.toHaveProperty('shown');
   });
 
+  it('has which button, the words on it and how fast, and leaves out what’s empty', async () => {
+    const press = { kind: 'when', actor: 'scene', action: 'buttonPress' } as const;
+    const { panel, change, user, save } = await planned([
+      step({ kind: 'when', action: 'steerWithJoystick' }),
+      step(press, { button: 'button1' }),
+    ]);
+    let dialog = await change(2);
+    // A button isn't about anybody.
+    expect(dialog.queryByRole('combobox', { name: 'Who' })).toBeNull();
+    const which = list(dialog, 'which button');
+    expect([chosen(which), offered(which)]).toEqual(['button 1', ['button 1', 'button 2']]);
+    await user.selectOptions(which, 'button 2');
+    await user.type(dialog.getByRole('textbox', { name: 'words on the button' }), 'Jump');
+    await save();
+    expect(detailsOf(panel, 1)).toEqual({ button: 'button2', buttonWords: 'Jump' });
+    expect(panel.state.plan!.steps[1]!.words).toBe('When button 2, which says “Jump”, is pressed.');
+
+    dialog = await change(2);
+    await user.clear(dialog.getByRole('textbox', { name: 'words on the button' }));
+    await save();
+    expect(detailsOf(panel, 1)).toEqual({ button: 'button2' });
+
+    dialog = await change(1);
+    await user.type(dialog.getByRole('spinbutton', { name: 'how fast' }), '3');
+    await save();
+    expect(detailsOf(panel, 0)).toEqual({ speed: '3' });
+    dialog = await change(1);
+    await user.clear(dialog.getByRole('spinbutton', { name: 'how fast' }));
+    await save();
+    expect(detailsOf(panel, 0)).toEqual({});
+  });
+
+  it('says to choose a button, where the step has none or one there isn’t', async () => {
+    const press = { kind: 'when', actor: 'scene', action: 'buttonPress' } as const;
+    const { panel, change, user, save } = await planned([
+      step(press),
+      step(press, { button: 'button3' }),
+    ]);
+    for (const n of [1, 2]) {
+      const which = list(await change(n), 'which button');
+      expect([chosen(which), offered(which)]).toEqual([
+        'Choose…',
+        ['Choose…', 'button 1', 'button 2'],
+      ]);
+      await user.selectOptions(which, 'button 1');
+      expect(offered(which)).toEqual(['button 1', 'button 2']);
+      await save();
+      expect(detailsOf(panel, n - 1)).toEqual({ button: 'button1' });
+    }
+  });
+
   it('asks the viewer, by typing or by choosing, and the check passes each', async () => {
     const { panel, change, user, save } = await planned([
       make('way', 'Text', ''),

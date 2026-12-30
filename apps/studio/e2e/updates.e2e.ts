@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { DEV_STUDIO } from './devStudio.ts';
+import { openSettings } from './openSettings.ts';
 
 // Updates people choose, in the desktop apps (15.10; spec 05 section 4.8), against S8's pretend
 // updater: the browser version has none, so a test asks for it before the page loads, on the
@@ -11,6 +12,7 @@ const OFFER = {
   bytes: 615_000_000,
   notes: 'Four new animals.',
   reason: '',
+  afterSmall: false,
 };
 
 const set = (page: Page, state: object) =>
@@ -48,12 +50,12 @@ test('an update is chosen on My films, and waits in Settings during a film', asy
   await page.keyboard.press('Tab');
   await expect(updates.getByRole('button', { name: 'Cancel' })).toBeFocused();
 
-  // Nothing about it while someone works on a film, but Settings has it, first.
+  // Nothing about it while someone works on a film, but Settings has it, first in its tab.
   await film.click();
   await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
   await set(page, { phase: 'ready' });
   await expect(updates).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   await expect(updates).toBeInViewport();
   expect(await issues(page)).toEqual([]);
 

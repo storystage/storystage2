@@ -104,7 +104,7 @@ Backstage's list draws only the models near the ones on screen (#1300). These st
 
 | # | Do | Expect | ✓ |
 |---|---|---|---|
-| 1 | Open **Settings**, go to **Updates**, and choose **Check for updates**. | "There’s a new version: StoryStage …" is said by itself, without your having to look for it. **Update automatically** is read with its explanation. | |
+| 1 | Open **Settings**, go to **Checks & updates**, and choose **Check for updates**. | "There’s a new version: StoryStage …" is said by itself, without your having to look for it. **Update automatically** is read with its explanation. | |
 | 2 | Choose **Download**. Carry on working for a minute, then come back. | That it's downloading is said once. The progress isn't read out again and again. | |
 | 3 | Wait for it to finish. | "StoryStage … is ready." is said. The buttons are read as "Close and update now" and "Update when I close". | |
 | 4 | In the Screening room, export a short film and leave it unsaved. Go back to **Updates** and choose **Close and update now**. | StoryStage stays open. Focus goes to the reason, and it's read: "You have an exported film that isn’t finished or saved yet…". Write down whether "Getting ready to update" is read first, and whether it cuts the reason off. | |
