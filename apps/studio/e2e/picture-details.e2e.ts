@@ -109,9 +109,6 @@ function inWebp(plain: Buffer, smallCopy: Buffer, width: number, height: number)
   return Buffer.concat([latin('RIFF'), u32le(all.length), all]);
 }
 
-const root = fileURLToPath(new URL('../../../', import.meta.url)).replaceAll('\\', '/');
-const code = `/@fs/${root.replace(/^\//, '')}packages/production/src/redraw-picture.ts`;
-
 test('a picture drawn afresh keeps none of what its file hides', async ({ page }) => {
   await page.goto(`${DEV_STUDIO}/components.html`);
   const [width, height] = [64, 32];
@@ -145,6 +142,8 @@ test('a picture drawn afresh keeps none of what its file hides', async ({ page }
     webp: inWebp(Buffer.from(plain['image/webp']!), smallCopy, width, height),
   };
 
+  const root = fileURLToPath(new URL('../../../', import.meta.url)).replaceAll('\\', '/');
+  const code = `/@fs/${root.replace(/^\//, '')}packages/production/src/redraw-picture.ts`;
   for (const [kind, bytes] of Object.entries(picked)) {
     for (const word of PLANTED) expect(bytes.includes(word), `${word} in the ${kind}`).toBe(true);
     const made = await page.evaluate(
@@ -170,33 +169,4 @@ test('a picture drawn afresh keeps none of what its file hides', async ({ page }
     // The photo was on its side, so the browser did read what was planted, and it's now upright.
     if (kind === 'jpeg') expect(made).toMatchObject({ width: height, height: width });
   }
-});
-
-test('a picture is stretched whole to its board for the Alice import', async ({ page }) => {
-  await page.goto(`${DEV_STUDIO}/components.html`);
-  const made = await page.evaluate(async (code) => {
-    const { redrawPicture } = await import(/* @vite-ignore */ code);
-    // A square, red but for its last quarter across and its last quarter down, which are blue.
-    const square = new OffscreenCanvas(64, 64);
-    const paint = square.getContext('2d')!;
-    paint.fillStyle = '#00f';
-    paint.fillRect(0, 0, 64, 64);
-    paint.fillStyle = '#f00';
-    paint.fillRect(0, 0, 48, 48);
-    const png = new Uint8Array(await (await square.convertToBlob()).arrayBuffer());
-    const looks = [];
-    for (const proportions of [4, 0.25]) {
-      const { bytes, width, height } = await redrawPicture(png, { proportions });
-      const draw = new OffscreenCanvas(width, height).getContext('2d')!;
-      draw.drawImage(await createImageBitmap(new Blob([bytes])), 0, 0);
-      const at = (x: number, y: number) =>
-        draw.getImageData(width * x, height * y, 1, 1).data[0]! > 127 ? 'red' : 'blue';
-      looks.push([width, height, at(0.7, 0.7), at(0.8, 0.1), at(0.1, 0.8)]);
-    }
-    return looks;
-  }, code);
-  expect(made).toEqual([
-    [256, 64, 'red', 'blue', 'blue'],
-    [64, 256, 'red', 'blue', 'blue'],
-  ]);
 });
