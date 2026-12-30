@@ -143,6 +143,17 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
 4. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
 
+### 5.6 Lists that two things share
+
+In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
+
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
+
+1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by one.
+2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
+3. **It goes through the program once,** so no file can make it take long.
+4. **None of the 54 worlds S6 has gets it:** none changes an item of a list.
+
 ## 6. Events
 
 `initializeEventListeners`'s `add…Listener` calls become listeners on the scene: `addSceneActivationListener` is `sceneStart`, and every other is matched through the Story API's events' `alice` lists. The lambda's body becomes the listener's body. An event's details come across by name, as a block's do: which objects a click is for (`setOfVisuals`), how a held key is taken and what a second press does. If one of a click's objects can't come across, the click is still for the others and the report names it; if none can, the event answers to a click on anything, and the report says so. Alice's defaults for these are StoryStage's too. `addObjectMoverFor` is `moveWithArrowKeys`, which has no body in either. Alice's starter worlds have exactly one, `sceneStart` calling `myFirstMethod`; since the script method already runs when the scene starts, that listener goes, unreported, when it does nothing else. One that does more stays without its call to `myFirstMethod`, which would run the script a second time, and the report says so; its other blocks run alongside the script.
