@@ -1836,6 +1836,51 @@ describe('ScreeningTab', () => {
       });
     });
 
+    it('lets go of the joystick, so nothing moves by itself once the picture is back', async () => {
+      const control = vi.spyOn(ScreeningPlayer.prototype, 'control');
+      const p = withFilmKind(exampleProduction(), 'interactive');
+      const steer = {
+        id: nodeId('joystk1'),
+        kind: 'listener',
+        event: 'steerWithJoystick',
+      } as const;
+      const who = (t: (typeof p.program.types)[number]): Expression => ({
+        id: nodeId('joystk2'),
+        kind: 'fieldRef',
+        target: { id: nodeId('joystk3'), kind: 'this' },
+        field: t.fields[0]!.id,
+      });
+      const first = p.scenes.find((s) => s.id === p.manifest.runningOrder[0]!.scene)!;
+      const types = p.program.types.map((t) =>
+        t.methods.some((m) => m.id === first.method)
+          ? {
+              ...t,
+              listeners: [
+                { ...steer, args: { object: who(t) }, details: {}, params: [], body: [] },
+              ],
+            }
+          : t,
+      );
+      const production = { ...p, program: { ...p.program, types } };
+      const { shown } = await opened({ production });
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      const player = () => control.mock.contexts.at(-1);
+      fireEvent.keyDown(document.querySelector('canvas')!, { key: 'w' });
+      expect(control).toHaveBeenLastCalledWith({ kind: 'steer', across: 0, forwards: 1 });
+      const was = player();
+      act(() => shown[0]!.lose());
+      expect(control.mock.calls.filter(([c]) => c.kind === 'steer')).toHaveLength(2);
+      expect(control).toHaveBeenLastCalledWith({ kind: 'steer', across: 0, forwards: 0 });
+      await userEvent.click(again());
+      await screen.findByText(/^The picture is back\./);
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      // Nobody has pushed since, though the key is still down.
+      expect(player()).toBe(was);
+      control.mockRestore();
+    });
+
     // With saved places (27.2): the loss is nobody's choice, so it neither saves nor clears one.
     it.each([
       ['one its viewer changes', true],
