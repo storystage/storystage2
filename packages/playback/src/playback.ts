@@ -131,6 +131,8 @@ export type PlaybackEvent =
       readonly error: RuntimeError;
       /** What happened and what to do next, for the learner (6.3). */
       readonly words: string;
+      /** What was thrown, for a fault of StoryStage's own (`internal`). */
+      readonly cause?: unknown;
     }
   /**
    * What the scene couldn't find (`stage.missing()`, spec 03 section 1.3): models shown as
@@ -715,7 +717,8 @@ export class Playback {
    */
   private broke(e: unknown, at: Micros): void {
     if (this.over) return;
-    this.fail({ type: 'error', error: { code: 'internal', node: null, at, detail: String(e) } });
+    const error = { code: 'internal', node: null, at, detail: String(e) } as const;
+    this.fail({ type: 'error', error }, e);
     if (typeof reportError === 'function') reportError(e);
   }
 
@@ -875,12 +878,18 @@ export class Playback {
     this.options.port.post(reply);
   }
 
-  private fail(message: FromRuntime & { type: 'error' }): void {
+  private fail(message: FromRuntime & { type: 'error' }, cause?: unknown): void {
     const scene = this.scene;
     const { error } = message;
     const why = this.stoppedBy?.node === error.node ? this.stoppedBy : null;
     if (scene !== null)
-      this.emit({ kind: 'error', scene, error, words: why?.words ?? errorWords(error) });
+      this.emit({
+        kind: 'error',
+        scene,
+        error,
+        words: why?.words ?? errorWords(error),
+        ...(cause === undefined ? {} : { cause }),
+      });
     this.running = false;
     // The player stops and ends; its `stop` goes to a worker that has already stopped.
     void this.perform(this.player.runtime(message));

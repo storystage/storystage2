@@ -247,6 +247,8 @@ describe('exportFilm', () => {
       vi.unstubAllGlobals();
       expect(refused).toBeInstanceOf(FilmRefused);
       expect((refused as FilmRefused).reasons[0]).toMatch(/went wrong inside StoryStage/);
+      // For the self-test's report, which gives its kind and place.
+      expect((refused as FilmRefused).cause).toBeInstanceOf(TypeError);
       expect(encoder.log.cancelled).toBe(run === 2);
     },
   );

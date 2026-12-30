@@ -1,7 +1,7 @@
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY, micros } from '@storystage/story-api';
+import { STORY_LIBRARY, StageError, micros } from '@storystage/story-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoProduction, sceneId } from '@storystage/production';
 import { reportText } from './report.ts';
@@ -208,6 +208,54 @@ describe('scene state on every renderer (WP18.2)', () => {
     expect(state.detail).toMatch(
       /^On WebGPU, the sample film differed from WebGL2 at frame \d+\.$/,
     );
+  });
+
+  /** Two renderers, the second of which fails to load a scene with `e`. */
+  const stopping = (e: () => Error, first = () => new FakeStage()) => ({
+    ...fake,
+    renderers: [
+      { name: 'WebGL2', makeStage: first },
+      {
+        name: 'WebGPU',
+        makeStage: () => {
+          const stage = new FakeStage();
+          const load = stage.load.bind(stage);
+          let loads = 0;
+          stage.load = async (...args) => {
+            if (++loads === 2) throw e();
+            await load(...args);
+          };
+          return stage;
+        },
+      },
+    ],
+  });
+
+  it('gives a fault’s kind and place, not a difference, when a renderer breaks (S1, 30 Dec)', async () => {
+    vi.stubGlobal('reportError', vi.fn());
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const state = await stateOf(stopping(() => new RangeError('createBuffer failed')));
+    vi.unstubAllGlobals();
+    expect(state.status).toBe('fail');
+    expect(state.detail).toMatch(/^Something went wrong\. \(RangeError at /);
+    // The browser's own words stay in the console.
+    expect(state.detail).not.toContain('createBuffer');
+    expect(log.mock.calls.flat().map(String).join(' ')).toContain('createBuffer failed');
+  });
+
+  it('says what stopped the film on one renderer, when the other went on', async () => {
+    const refused = () => new StageError('unknown_model', 'There is no model called fox.');
+    const state = await stateOf(stopping(refused));
+    expect(state.detail).toBe(
+      'On WebGPU, the sample film stopped, but not on WebGL2. A model in this scene can’t be found. Choose it again in Backstage.',
+    );
+  });
+
+  it('passes a film that stops at the same place on every renderer: that’s the film’s', async () => {
+    const refused = () => new StageError('unknown_model', 'There is no model called fox.');
+    const both = stopping(refused).renderers[1]!;
+    const state = await stateOf({ ...fake, renderers: [both, { ...both, name: 'WebGL2' }] });
+    expect(state.status).toBe('pass');
   });
 
   it('checks the film open in the studio as well as the demo, and never names it', async () => {

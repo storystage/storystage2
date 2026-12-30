@@ -2044,6 +2044,8 @@ describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
     await settle();
     const timeline = await measure({ production: film, stage: stage(), port: runtime(), seed: 1 });
     expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+    // What was thrown goes with it, as nobody else will hear of it.
+    expect(timeline.end).toHaveProperty('cause', broken());
   });
 
   it('says when in the scene it was, for the step a check puts it on', async () => {

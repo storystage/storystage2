@@ -141,8 +141,8 @@ export interface FilmExport {
 /** The export can't start. Each reason is in plain words. */
 export class FilmRefused extends Error {
   readonly reasons: readonly string[];
-  constructor(reasons: readonly string[]) {
-    super(reasons.join(' '));
+  constructor(reasons: readonly string[], cause?: unknown) {
+    super(reasons.join(' '), { cause });
     this.name = 'FilmRefused';
     this.reasons = reasons;
   }
@@ -259,8 +259,8 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
   }
 }
 
-const stopsWith = (words: string) =>
-  new FilmRefused([`The film stops with an error, so it can’t be exported yet. ${words}`]);
+const stopsWith = ({ words, cause }: { readonly words: string; readonly cause?: unknown }) =>
+  new FilmRefused([`The film stops with an error, so it can’t be exported yet. ${words}`], cause);
 
 async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
@@ -270,7 +270,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const timeline = await measureForExport(options).catch((e: unknown) => {
     throw cancelled(e) ? new ExportError('cancelled') : e;
   });
-  if (timeline.end.kind === 'error') throw stopsWith(timeline.end.words);
+  if (timeline.end.kind === 'error') throw stopsWith(timeline.end);
   if (timeline.end.kind === 'fault') throw new FilmRefused([timeline.end.message]);
 
   const title =
@@ -368,7 +368,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   // The measuring got to the end, but the film is only right if the drawing does too.
   let stopped: FilmRefused | null = null;
   playback.on((e) => {
-    if (e.kind === 'error') stopped = stopsWith(e.words);
+    if (e.kind === 'error') stopped = stopsWith(e);
   });
   const seconds = plan.total / 1_000_000;
   try {
