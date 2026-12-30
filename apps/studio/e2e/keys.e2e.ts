@@ -1,0 +1,291 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import { nodeId, type Expression, type ListenerDecl, type Statement } from '@storystage/ast';
+import { demoProduction, saveProduction, withFilmKind } from '@storystage/production';
+import { expect, test, type Page } from '@playwright/test';
+import { openFilm } from './parity/film.ts';
+
+// Buttons for a scene's keys (spec 22 section 5.1), the whole way: a button's press goes to the
+// picture as a key's does, and the film's own events hear it.
+
+let n = 0;
+const id = () => nodeId(`btnkey${++n}`);
+const self = (): Expression => ({ id: id(), kind: 'this' });
+const words = (value: string): Expression => ({ id: id(), kind: 'text', value });
+const choice = (type: string, value: string): Expression => ({
+  id: id(),
+  kind: 'enum',
+  type,
+  value,
+});
+
+/** The demo film, whose first scene only waits for these keys. */
+function film(on: (say: (text: string) => Statement, ask: Statement) => ListenerDecl[]) {
+  const p = demoProduction();
+  const first = p.scenes.find((s) => s.id === 's1')!.method;
+  const types = p.program.types.map((t) => {
+    if (!t.methods.some((m) => m.id === first)) return t;
+    const say = (text: string): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: {
+        id: id(),
+        kind: 'fieldRef',
+        target: self(),
+        field: t.fields.find((f) => f.name === 'penguin')!.id,
+      },
+      callee: { kind: 'story', name: 'say' },
+      args: { text: words(text) },
+      details: { duration: { id: id(), kind: 'number', value: 3 } },
+    });
+    const ask: Statement = {
+      id: id(),
+      kind: 'if',
+      condition: {
+        id: id(),
+        kind: 'functionCall',
+        target: self(),
+        callee: { kind: 'story', name: 'getBooleanFromUser' },
+        args: { message: words('Open the gate?') },
+        details: {},
+      },
+      then: [say('It opens.')],
+      else: [],
+    };
+    return {
+      ...t,
+      listeners: on(say, ask),
+      methods: t.methods.map((m) => (m.id === first ? { ...m, body: [] } : m)),
+    };
+  });
+  return saveProduction(withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive'));
+}
+const onKeys = (keys: string[], held: string, body: Statement[]): ListenerDecl => ({
+  id: id(),
+  kind: 'listener',
+  event: 'keyPress',
+  args: {},
+  details: {
+    keys: {
+      id: id(),
+      kind: 'arrayOf',
+      of: { kind: 'story', name: 'Key' },
+      items: keys.map((k) => choice('Key', k)),
+    },
+    heldKeyPolicy: choice('HeldKeyPolicy', held),
+  },
+  params: [],
+  body,
+});
+/** Space says something as it goes down, and E as it's let go; G asks; the right arrow repeats. */
+const game = () =>
+  film((say, ask) => [
+    onKeys(['space'], 'fireOnceOnPress', [say('Hop!')]),
+    onKeys(['e'], 'fireOnceOnRelease', [say('Let go!')]),
+    onKeys(['g'], 'fireOnceOnPress', [ask]),
+    onKeys(['left', 'right'], 'fireMultiple', []),
+  ]);
+
+/** What has reached the picture since the last look: "ArrowRight down", "ArrowRight up". */
+async function heard(page: Page) {
+  return page.evaluate(() => (window as unknown as { heard: string[] }).heard.splice(0));
+}
+async function listen(page: Page) {
+  await page.evaluate(() => {
+    const kept: string[] = [];
+    (window as unknown as { heard: string[] }).heard = kept;
+    for (const type of ['keydown', 'keyup'] as const)
+      document
+        .querySelector('.sr-canvas canvas')!
+        .addEventListener(type, (e) => kept.push(`${(e as KeyboardEvent).key} ${type.slice(3)}`));
+  });
+}
+
+async function screeningRoom(page: Page) {
+  await openFilm(page, game(), 'Blocks');
+  await page.getByRole('tab', { name: 'Screening room' }).click();
+  const room = page.getByRole('region', { name: 'Rough cut' });
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  await expect(button('Play')).toBeEnabled({ timeout: 60_000 });
+  await listen(page);
+  return { room, button };
+}
+
+test('a button is its key: pressed, held and let go', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { room, button } = await screeningRoom(page);
+  // With a mouse, they're there once they're asked for, before Play too.
+  await expect(button('Space key')).toHaveCount(0);
+  await button('Show buttons').click();
+  await expect(button('Hide buttons')).toBeFocused();
+  await button('Space key').click({ force: true });
+  expect(await heard(page)).toEqual([]);
+
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await expect(button('Space key')).not.toHaveAttribute('aria-disabled');
+  expect((await new AxeBuilder({ page }).include('.ss-keys').analyze()).violations).toEqual([]);
+  await button('Space key').click();
+  await expect(room.getByText('Hop!')).toBeVisible();
+
+  await button('E key').hover();
+  await page.mouse.down();
+  await expect.poll(() => heard(page)).toContain('e down');
+  await expect(room.getByText('Let go!')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(room.getByText('Let go!')).toBeVisible();
+
+  await heard(page);
+  await button('Right arrow').hover();
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  // Slid off it, the press is over.
+  await page.mouse.move(5, 5);
+  const held = await heard(page);
+  await page.mouse.up();
+  expect(held.filter((e) => e === 'ArrowRight down').length).toBeGreaterThan(3);
+  expect(held.at(-1)).toBe('ArrowRight up');
+  await page.waitForTimeout(200);
+  expect(await heard(page)).toEqual([]);
+
+  // A real key works straight after a button, with the focus still on it.
+  await button('Left arrow').click();
+  await heard(page);
+  await page.keyboard.press('ArrowRight');
+  expect(await heard(page)).toEqual(['ArrowRight down', 'ArrowRight up']);
+});
+
+test('one press keeps a key down until another, a pause, or that key itself', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { button, room } = await screeningRoom(page);
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await room.getByText('Press again to stop', { exact: true }).click();
+  const right = button('Right arrow');
+  await right.click();
+  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await expect(room.locator('.ss-keys [role="status"]')).toHaveText('Right arrow is on');
+  await expect.poll(async () => (await heard(page)).length).toBeGreaterThan(3);
+  await right.click();
+  await expect(right).toHaveAttribute('aria-pressed', 'false');
+  expect((await heard(page)).at(-1)).toBe('ArrowRight up');
+
+  await right.click();
+  await page.keyboard.press('ArrowRight');
+  await expect(right).toHaveAttribute('aria-pressed', 'false');
+  // The button lets go before the key goes down, and the key itself comes up again after.
+  expect((await heard(page)).slice(-3)).toEqual([
+    'ArrowRight up',
+    'ArrowRight down',
+    'ArrowRight up',
+  ]);
+
+  await right.click();
+  await button('Pause').click();
+  await expect(right).toHaveAttribute('aria-pressed', 'false');
+  await expect(right).toHaveAttribute('aria-disabled', 'true');
+  expect((await heard(page)).at(-1)).toBe('ArrowRight up');
+});
+
+test('a question takes their place, and gives it back with the focus', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { button, room } = await screeningRoom(page);
+  await button('Show buttons').click();
+  await button('Play').click();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await button('G key').focus();
+  await page.keyboard.press('Enter');
+  const box = room.getByRole('group', { name: 'Question' });
+  await expect(box.getByText('Open the gate?')).toBeFocused();
+  await expect(room.getByRole('group', { name: 'Buttons for this scene' })).toBeHidden();
+  await box.getByRole('button', { name: 'Yes' }).click();
+  await expect(room.getByText('It opens.')).toBeVisible();
+  await expect(button('G key')).toBeFocused();
+});
+
+test('on a touch screen they’re there from the start, and a finger holds one', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL!,
+    viewport: { width: 1180, height: 820 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const { button, room } = await screeningRoom(page);
+  await expect(button('Space key')).toBeVisible();
+  await button('Play').tap();
+  await expect(button('Pause')).toBeVisible({ timeout: 30_000 });
+  await button('Space key').tap();
+  await expect(room.getByText('Hop!')).toBeVisible();
+  expect(await heard(page)).toEqual(['  down', '  up']);
+
+  // A finger's press is kept by what it began on; sliding off still lets go.
+  await button('Right arrow').scrollIntoViewIfNeeded();
+  const at = (await button('Right arrow').boundingBox())!;
+  const x = at.x + at.width / 2;
+  const y = at.y + at.height / 2;
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await page.waitForTimeout(800);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: x + 160, y }],
+  });
+  await expect.poll(async () => (await heard(page)).at(-1)).toBe('ArrowRight up');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await context.close();
+});
+
+test('Rehearse has them under the scene, and the maker hears of keys with no button', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const many = [...'abcdefghijkl', 'up', 'down', 'left', 'right'];
+  await openFilm(
+    page,
+    film((say) => [onKeys(many, 'fireOnceOnPress', [say('Which one?')])]),
+    'Blocks',
+  );
+  const note = page.getByText(/^This scene uses 16 keys, too many to show as buttons\./);
+  await expect(note).toHaveCount(0);
+  await page.getByRole('tab', { name: /pressed/ }).click();
+  await expect(note).toBeVisible();
+
+  const rehearse = page.getByRole('button', { name: 'Rehearse', exact: true });
+  await expect(rehearse).toBeEnabled({ timeout: 60_000 });
+  // The page may scroll to the scene, so the code's place is taken from the scene's.
+  const between = async () =>
+    (await page.locator('.pr-workspace').boundingBox())!.y -
+    (await page.locator('.pr-scene-view').boundingBox())!.y;
+  const before = await between();
+  await rehearse.click();
+  const keys = page.getByRole('group', { name: 'Buttons for this scene' });
+  await expect(keys).toBeVisible();
+  expect(await between()).toBeCloseTo(before, 0);
+  await keys.getByRole('button', { name: 'Show buttons' }).click();
+  // Ten of the twelve letters, and the arrows.
+  await expect(keys.locator('.ss-key')).toHaveCount(14);
+  await keys.getByRole('button', { name: 'J key' }).click();
+  await expect(page.locator('.pr-caption', { hasText: 'Which one?' })).toBeVisible();
+});
+
+test('an event for any key names none, so there’s no button, and the maker hears of it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openFilm(
+    page,
+    film((say) => [{ ...onKeys([], 'fireOnceOnPress', [say('Any!')]), details: {} }]),
+    'Blocks',
+  );
+  await page.getByRole('tab', { name: /pressed/ }).click();
+  await expect(page.getByText('Viewers need a keyboard.', { exact: true })).toBeVisible();
+  const rehearse = page.getByRole('button', { name: 'Rehearse', exact: true });
+  await expect(rehearse).toBeEnabled({ timeout: 60_000 });
+  await rehearse.click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show buttons' })).toHaveCount(0);
+});
