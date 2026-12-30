@@ -967,6 +967,12 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         unsized.set(name, size);
       }
     }
+    // Alice's billboards have no thickness, whatever depth their size says.
+    if (shape === 'Billboard' && typeof model !== 'string' && model.size)
+      model = { ...model, size: { ...model.size, z: STAND_IN_SIZE_MIN } };
+    // Behind, one is white in Alice until it's painted, and here it's as its front if this is left out.
+    const back =
+      s?.backPaint ?? (shape === 'Billboard' && s?.paint && s.paint !== 'white' ? 'white' : null);
     let vehicle =
       s?.vehicle && s.vehicle !== groundName && objects.has(s.vehicle) ? s.vehicle : null;
     // The stage refuses a scene where a ride comes round to its rider, as a damaged file's may.
@@ -989,7 +995,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         ? { opacity: s.opacity }
         : {}),
       ...paintFor(s?.paint ?? null, model),
-      ...(s?.backPaint ? { backPaint: s.backPaint } : {}),
+      ...(back ? { backPaint: back } : {}),
       ...(isText ? { text } : {}),
       ...(vehicle ? { vehicle: vehicle as SceneObjectSetup['id'] } : {}),
     });

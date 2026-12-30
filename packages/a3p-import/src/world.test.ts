@@ -748,6 +748,20 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     );
     expect(asCode).toEqual([]);
     expect(setup.objects[0]).toMatchObject({ paint: 'white', backPaint: 'black' });
+    // Alice's is white behind until it's painted. With none in the set-up, ours is as its front.
+    const back = (...calls: AliceNode[]) =>
+      importSetUp(world([sign], calls)).setup.objects[0]!.backPaint;
+    expect(back(paint('setPaint', 'RED'))).toBe('white');
+    expect(back(paint('setPaint', 'WHITE'))).toBeUndefined();
+    expect(back()).toBeUndefined();
+  });
+
+  it('gives a billboard no thickness, whatever its size says, as Alice draws it with none', () => {
+    const sign = field('sign', javaType('SBillboard'), create(javaType('SBillboard')));
+    const sized = call(on(sign), 'SModel', 'setSize', make('Size', 2, 1, 0.5));
+    expect(importSetUp(world([sign], [sized])).setup.objects[0]!.model).toMatchObject({
+      size: { x: 2, y: 1, z: 0.01 },
+    });
   });
 
   it('says once that somebody’s pose, or a picture, didn’t come in, with no notes in the script', () => {

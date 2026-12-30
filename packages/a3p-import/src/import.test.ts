@@ -122,6 +122,28 @@ describe('importDecodedWorld', () => {
     ]);
   });
 
+  it('keeps Alice’s ball apart from something else its maker called “Ball” (S1’s review)', () => {
+    const shape = field('ball', javaType('SSphere'), create(javaType('SSphere')));
+    const other = field(
+      'somebody',
+      userType('Ball', javaType('SBiped')),
+      create(resource('biped', 'Ball')),
+    );
+    const { production } = importDecodedWorld(world([camera, shape, other], []));
+    const opened = openProduction(saveProduction(production));
+    if (opened.status !== 'ok') throw new Error('It didn’t open again.');
+    const { scenes, storyboard } = opened.production;
+    expect(storyboard.cards[0]!.cast).toMatchObject([
+      { standIn: 'Ball', shape: 'ball' },
+      { standIn: 'Ball' },
+    ]);
+    expect(storyboard.cards[0]!.cast[1]).not.toHaveProperty('shape');
+    expect(scenes[0]!.setup.objects.map((o) => [o.id, o.class])).toEqual([
+      ['ball', 'Prop'],
+      ['somebody', 'Biped'],
+    ]);
+  });
+
   it('takes Backstage’s models as data, for a worker, the variant first', () => {
     const sized = world(
       [camera, cat, tree],
