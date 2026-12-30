@@ -349,6 +349,8 @@ export class Playback {
   set paused(paused: boolean) {
     this.isPaused = paused;
     this.allowMoves();
+    // Nothing the viewer holds goes on by itself afterwards (`EventRouter.rest`).
+    if (paused && !this.over) this.options.port.post({ type: 'pause' });
   }
 
   /** Whether the viewer can move things now. The stage keeps the last answer, a load included. */

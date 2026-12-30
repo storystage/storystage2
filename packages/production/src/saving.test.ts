@@ -291,6 +291,26 @@ describe('openFromFolder', () => {
       problem: { code: 'not_found' },
     });
   });
+
+  it('says a film from a newer StoryStage is one, on opening and on saving', async () => {
+    const newer = () => Promise.reject(Object.assign(new Error('newer'), { code: 'newer' }));
+    const { folder } = fakeFolder();
+    const problem = {
+      code: 'newer',
+      message:
+        'This film was made with a newer StoryStage, and this one can’t open or change it. Update StoryStage, or ask your teacher to.',
+    };
+    expect(await openFromFolder({ ...folder, read: newer }, 'a')).toEqual({
+      status: 'unavailable',
+      problem,
+    });
+    // As when another tab of the browser has a newer StoryStage open.
+    const saver = new ProductionSaver({ ...folder, write: newer, kept: newer }, { key: 'a' });
+    expect(await saver.save(exampleProduction(), NO_FILES, 'asked')).toEqual({
+      ok: false,
+      problem,
+    });
+  });
 });
 
 describe('sounds kept once in the folder (spec 03, section 1.4.1)', () => {

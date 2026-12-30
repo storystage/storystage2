@@ -28,6 +28,7 @@ import {
   type Vec3,
   type Watch,
   jointName,
+  shapeOf,
 } from '@storystage/story-api';
 import type {
   EditEvent,
@@ -192,10 +193,9 @@ export class FakeStage implements EditableStage {
     // Every object is the size of a stand-in, so the fake and the real stage agree on them.
     this.timeline.load(setup, (o) => {
       if (isLight(o)) return lightShape(PLAIN_LIGHT);
-      return standInShape(
-        jointsFor(o.class, o.model),
-        typeof o.model === 'string' ? undefined : o.model.size,
-      );
+      const joints = jointsFor(o.class, o.model);
+      if (typeof o.model === 'string') return standInShape(joints);
+      return standInShape(joints, o.model.size, shapeOf(o.model));
     });
     this.lost = inOrder(setup, lost, (id) => this.timeline.joints(id));
     const humanoids = await humanoidsFor(setup);

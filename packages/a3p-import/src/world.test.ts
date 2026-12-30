@@ -719,6 +719,31 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       make('Orientation', 0, 0, 0, 1),
     );
     expect(says(turned, turned, at('getHead', 1))).toEqual(['cat’s pose']);
+    // Read for `withPoses`, which has the model's file, by Alice's own names for its joints.
+    const pose = (model: boolean, ...calls: AliceNode[]) =>
+      importSetUp(
+        world([cat], calls),
+        model ? { findModel: () => backstageId('Quadruped/Cat/AbyssinianCat') } : {},
+      );
+    const tail = call(
+      part('getTail2'),
+      'SJoint',
+      'setOrientationRelativeToVehicle',
+      make('Orientation', 0.5, -0.5, 0.5, 0.5),
+    );
+    const read = pose(true, turned, tail);
+    expect(read.poses).toEqual([
+      {
+        object: 'cat',
+        turns: new Map([
+          ['HEAD', { x: 0, y: 0, z: 0, w: 1 }],
+          ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
+        ]),
+        gap: read.gaps[0],
+      },
+    ]);
+    // Whatever takes the place of the one Alice posed has other bones.
+    expect(pose(false, turned).poses).toEqual([]);
     expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
     // Alice writes them all when the cat is made bigger, and nothing is lost.
     expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);

@@ -189,6 +189,11 @@ export function Storyboard({
             addToFrame(backstageId(backdropSketchFor(item).id));
           }}
           onStandIn={(name) => addToCast({ standIn: name }, name)}
+          onBillboard={() => {
+            const board = newShape('billboard');
+            const said = addToCast(board, board.standIn);
+            if (said) setAnnouncement(said);
+          }}
           textAndShapes={
             isInteractive(p)
               ? {

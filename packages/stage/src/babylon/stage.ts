@@ -34,10 +34,12 @@ import {
   type StageEvent,
   type StageQuery,
   type StageQueryResult,
+  type StandInShape,
   type TrackSetup,
   type Transform,
   type Watch,
   type Vec3,
+  shapeOf,
 } from '@storystage/story-api';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
@@ -147,7 +149,8 @@ import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
 import { GraphicsLost, goneNow } from './lost.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
-import { buildStandIn } from './stand-in.ts';
+import { buildShape, buildStandIn } from './stand-in.ts';
+import { buildWords, wordsReady } from './words.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
@@ -437,6 +440,7 @@ export class BabylonStage implements EditableStage {
       camera.maxZ = FAR;
       const placed = await Promise.all(setup.objects.map((o) => place(o, library, scene, missing)));
       const objects = new Map(setup.objects.map((o, i) => [o.id, placed[i]!]));
+      if (setup.objects.some((o) => o.class === 'Text')) await settledWithin([wordsReady()], 2000);
       const rails = hasRails(setup.tracks) ? new DrawnRails(scene, setup.tracks!) : null;
       timeline.load(setup, (o) => objects.get(o.id)!.shape);
       const humanoids = await humanoidsFor(setup);
@@ -1083,7 +1087,7 @@ export class BabylonStage implements EditableStage {
     );
     for (const id of objects) {
       const view = this.views.get(id);
-      const drawn = (view?.meshes ?? []).filter((m) => m.isEnabled() && m.visibility > 0);
+      const drawn = view?.seen ?? [];
       if (!view || drawn.length === 0) continue;
       for (const m of drawn) m.computeWorldMatrix(true);
       const off = view.hipsOff();
@@ -2512,15 +2516,24 @@ function place(
   scene: Scene,
   missing: Missing[],
 ): PlacedModel | Promise<PlacedModel> {
-  const standIn = (label: string, size?: Vec3): PlacedModel => {
+  const standIn = (label: string, size?: Vec3, shape: StandInShape | null = null): PlacedModel => {
     if (isLight(object)) return placeLight(object.id, PLAIN_LIGHT, scene);
     const skeleton = skeletonOf(object.class);
+    const box = standInBox(size, shape);
+    // By its class, as 3D text from an Alice world or an older film has no shape.
+    const isText = object.class === 'Text';
+    const view = isText
+      ? buildWords(object.id, label, scene, box)
+      : shape && shape !== 'text'
+        ? buildShape(object.id, shape, scene, box)
+        : buildStandIn(object.id, label, scene, box);
     return {
-      view: buildStandIn(object.id, label, scene, standInBox(size)),
-      shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size),
+      view,
+      shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size, shape),
     };
   };
-  if (typeof object.model !== 'string') return standIn(object.model.standIn, object.model.size);
+  if (typeof object.model !== 'string')
+    return standIn(object.model.standIn, object.model.size, shapeOf(object.model));
   const model = object.model;
   // A model that can't be had, or can't be placed, shows as a stand-in with its name, and the
   // scene plays on: one model never takes the rest of the scene with it.

@@ -28,6 +28,12 @@ interface Push {
   readonly forwards: number;
 }
 
+/** The runs that `multipleEventPolicy` weighs against each other. */
+interface Turns {
+  running: number;
+  readonly queue: Values[];
+}
+
 interface Armed {
   readonly listener: ListenerDecl;
   readonly args: Values;
@@ -35,8 +41,8 @@ interface Armed {
   readonly policy: string;
   /** For key and button events: `fireMultiple`, `fireOnceOnPress` or `fireOnceOnRelease`. */
   readonly held: string;
-  running: number;
-  readonly queue: Values[];
+  /** One for the whole listener (`''`), or for each object that's clicked, by its name. */
+  readonly turns: Map<string, Turns>;
   /** How often it has run for each object, or pair of them. */
   readonly runs: Map<string, number>;
 }
@@ -48,8 +54,30 @@ const ARROWS: Readonly<Record<string, { move: string; turn: string }>> = {
   right: { move: 'right', turn: 'right' },
 };
 
-/** What one press of an arrow does under `moveWithArrowKeys`. */
-const ARROW_MOVE = { amount: 0.25, turns: 0.0625, seconds: 0.25 } as const;
+/** What an arrow does under `moveWithArrowKeys`, in `seconds`. */
+interface ArrowMove {
+  readonly amount: number;
+  readonly turns: number;
+  readonly seconds: number;
+  readonly style: string;
+}
+/** One press, however soon it's let go. */
+const ARROW_STEP: ArrowMove = {
+  amount: 0.25,
+  turns: 0.0625,
+  seconds: 0.25,
+  style: 'beginAndEndGently',
+};
+/**
+ * And while it's still held after that, again and again: 2.5 metres and a quarter turn a second (the
+ * owner, 30 Dec 2026). Short, as one that has begun runs to its end after the key is let go.
+ */
+const ARROW_GOES: ArrowMove = {
+  amount: 0.125,
+  turns: 0.0125,
+  seconds: 0.05,
+  style: 'beginAndEndAbruptly',
+};
 
 /** A press is the first `key` event for a key not already down; a repeat is one after it. */
 type KeyPhase = 'press' | 'repeat' | 'release';
@@ -91,6 +119,8 @@ export class EventRouter {
   private armed: Armed[] = [];
   private readonly down = new Set<string>();
   private readonly buttons = new Set<number>();
+  /** The arrows that keep things going under `moveWithArrowKeys`, until `on` is false. */
+  private readonly going = new Map<string, { on: boolean }>();
   private push: Push = { across: 0, forwards: 0 };
   /** The scene's events have been read. A push held from the scene before can come sooner. */
   private ready = false;
@@ -130,8 +160,7 @@ export class EventRouter {
           details.heldKeyPolicy,
           String(eventDefault(listener.event, 'heldKeyPolicy')),
         ),
-        running: 0,
-        queue: [],
+        turns: new Map(),
         runs: new Map(),
       });
     }
@@ -184,24 +213,27 @@ export class EventRouter {
     }
   }
 
-  private trigger(armed: Armed, values: Values): void {
-    if (armed.running > 0 && armed.policy !== 'combine') {
-      if (armed.policy === 'enqueue') armed.queue.push(values);
+  /** `whose`: the object whose own turns these are, or `''` for the listener's. */
+  private trigger(armed: Armed, values: Values, whose = ''): void {
+    let turns = armed.turns.get(whose);
+    if (!turns) armed.turns.set(whose, (turns = { running: 0, queue: [] }));
+    if (turns.running > 0 && armed.policy !== 'combine') {
+      if (armed.policy === 'enqueue') turns.queue.push(values);
       return;
     }
-    armed.running++;
+    turns.running++;
     const who = Object.values(values).flatMap((v) => (isObjectValue(v) ? [v.id] : []));
     const name = `${armed.listener.id}(${who.join()})`;
     const run = (armed.runs.get(name) ?? 0) + 1;
     armed.runs.set(name, run);
-    this.scheduler.spawn(this.handle(armed, values), strandOf(`${name}#${run}`));
+    this.scheduler.spawn(this.handle(armed, values, whose, turns), strandOf(`${name}#${run}`));
   }
 
-  private *handle(armed: Armed, values: Values): Task<void> {
+  private *handle(armed: Armed, values: Values, whose: string, turns: Turns): Task<void> {
     yield* this.interpreter.runListener(armed.listener, this.type.id, values);
-    armed.running--;
-    const next = armed.queue.shift();
-    if (next) this.trigger(armed, next);
+    turns.running--;
+    const next = turns.queue.shift();
+    if (next) this.trigger(armed, next, whose);
   }
 
   private each(event: string, fire: (armed: Armed) => void): void {
@@ -278,7 +310,8 @@ export class EventRouter {
     this.each('clickOnObject', (armed) => {
       const { setOfVisuals } = armed.details;
       if (setOfVisuals === undefined || inSet(setOfVisuals, model))
-        this.trigger(armed, { model, x, y });
+        // Each object answers its own clicks: the fox, while the penguin still talks (the owner, 30 Dec).
+        this.trigger(armed, { model, x, y }, name);
     });
   }
 
@@ -303,8 +336,27 @@ export class EventRouter {
       moveDirection: enumOf('MoveDirection', arrow.move),
       turnDirection: enumOf('TurnDirection', arrow.turn),
     });
-    // Holding an arrow keeps the object going, as the browser repeats the key.
-    if (phase !== 'release') this.each('moveWithArrowKeys', (armed) => this.arrowMove(armed, key));
+    if (phase === 'release') this.arrowStops(key);
+    // A repeat starts nothing while the arrow is going. After a pause or a new scene it says that the
+    // key is still down, which nothing else does.
+    else if (phase === 'press' || !this.going.has(key)) {
+      const going = { on: true };
+      this.going.set(key, going);
+      this.each('moveWithArrowKeys', (armed) =>
+        this.scheduler.spawn(this.arrow(armed, key, phase === 'press', going)),
+      );
+    }
+  }
+
+  private arrowStops(key: string): void {
+    const going = this.going.get(key);
+    if (going) going.on = false;
+    this.going.delete(key);
+  }
+
+  /** A pause or a question: a key let go meanwhile may never be heard, so no arrow goes on. */
+  rest(): void {
+    for (const key of [...this.going.keys()]) this.arrowStops(key);
   }
 
   /** Every event for this button, like every one for a key: two for the same button both run. */
@@ -356,19 +408,29 @@ export class EventRouter {
     }
   }
 
-  private arrowMove(armed: Armed, key: string): void {
+  /** One step for a press, then on for as long as the arrow is held. */
+  private *arrow(armed: Armed, key: string, step: boolean, going: { on: boolean }): Task<void> {
+    if (step) yield* this.arrowMove(armed, key, ARROW_STEP);
+    while (going.on) {
+      const from = this.scheduler.now;
+      yield* this.arrowMove(armed, key, ARROW_GOES);
+      // A library whose blocks take no time mustn't stop the scene's clock here.
+      if (this.scheduler.now === from)
+        yield { kind: 'sleep', duration: micros(ARROW_GOES.seconds) };
+    }
+  }
+
+  private arrowMove(armed: Armed, key: string, by: ArrowMove): Task<void> {
     const arrow = ARROWS[key]!;
     const forwards = key === 'up' || key === 'down';
-    this.scheduler.spawn(
-      this.interpreter.runStory(
-        forwards ? 'move' : 'turn',
-        armed.listener.id,
-        armed.args.object ?? null,
-        forwards
-          ? { direction: enumOf('MoveDirection', arrow.move), amount: ARROW_MOVE.amount }
-          : { direction: enumOf('TurnDirection', arrow.turn), amount: ARROW_MOVE.turns },
-        { duration: ARROW_MOVE.seconds },
-      ),
+    return this.interpreter.runStory(
+      forwards ? 'move' : 'turn',
+      armed.listener.id,
+      armed.args.object ?? null,
+      forwards
+        ? { direction: enumOf('MoveDirection', arrow.move), amount: by.amount }
+        : { direction: enumOf('TurnDirection', arrow.turn), amount: by.turns },
+      { duration: by.seconds, animationStyle: enumOf('AnimationStyle', by.style) },
     );
   }
 
