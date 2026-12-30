@@ -44,14 +44,22 @@ const SIDES: Partial<Record<StandInShape, readonly (readonly [Side, readonly (ke
     billboard: [
       ['width', ['x']],
       ['height', ['y']],
+      ['thickness', ['z']],
     ],
   };
 /** In metres: from a coin to a field. */
 export const SIDE_LIMITS = { min: 0.01, max: 100, step: 0.1 };
+/** A board starts 1 cm thick. */
+const THICKNESS_STEP = 0.01;
 
 /** An object's shape, or `null` for a model or a labelled outline. */
 export const shapeOfObject = (o: SceneObjectSetup): StandInShape | null =>
-  typeof o.model === 'string' ? null : shapeOf(o.model);
+  typeof o.model === 'string'
+    ? null
+    : // An older film's billboard, from an Alice world, doesn't say its shape.
+      o.class === 'Billboard'
+      ? 'billboard'
+      : shapeOf(o.model);
 
 /** Whether an object has boxes for its own sides, in place of Size. */
 export function hasSides(o: SceneObjectSetup): boolean {
@@ -63,9 +71,7 @@ export function hasSides(o: SceneObjectSetup): boolean {
 export function shapeName(o: SceneObjectSetup): string | null {
   if (o.class === 'Text') return words.t('production.backstage.text');
   const shape = shapeOfObject(o);
-  return shape && shape !== 'text' && shape !== 'billboard'
-    ? words.t(`production.backstage.shape.${shape}`)
-    : null;
+  return shape && shape !== 'text' ? words.t(`production.backstage.shape.${shape}`) : null;
 }
 
 interface Props {
@@ -90,6 +96,7 @@ export function ShapeSides({ studio, scene, object }: Props) {
         value={now}
         limits={{
           ...SIDE_LIMITS,
+          ...(shape === 'billboard' && side === 'thickness' ? { step: THICKNESS_STEP } : {}),
           min: Math.min(SIDE_LIMITS.min, now),
           max: Math.max(SIDE_LIMITS.max, now),
         }}

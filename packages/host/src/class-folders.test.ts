@@ -419,7 +419,7 @@ describe('sounds kept once, on disk (spec 03 1.4.1, spec 05 sections 6.2 and 6.3
       () => folder.keepOriginal(key, bytes('x')),
       () => folder.write(key, 'Film', bytes('v2')),
     ]) {
-      await expect(action()).rejects.toMatchObject({ code: 'unreadable' });
+      await expect(action()).rejects.toMatchObject({ code: 'newer' });
     }
     // Nothing was tidied away, and the bin and back keep what this build doesn't know.
     expect(await store.read(['pupils', pupil.id, key, owl.name])).not.toBeNull();

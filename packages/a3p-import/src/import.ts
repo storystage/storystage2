@@ -25,6 +25,7 @@ import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import { firstFrame } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
+import type { AlicePose } from './poses.ts';
 import { soundParts, type SoundFile } from './sound-parts.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
 
@@ -135,6 +136,8 @@ export type ImportResult =
       readonly ok: true;
       readonly production: Production;
       readonly report: ImportReport;
+      /** Poses from Alice's scene editor, which `withPoses` puts in the set-up. */
+      readonly poses: readonly AlicePose[];
       /**
        * Alice's size, in metres, for each Backstage model Backstage gives no size for. A stand-in
        * carries its own (`StandIn.size`).
@@ -284,6 +287,7 @@ export function importDecodedWorld(
     ok: true,
     production,
     report: { gaps, counts, swaps: world.swaps, waits: built.waits },
+    poses: world.poses,
     sizes: world.sizes,
     modelFiles: new Map(),
     broughtModels: [],

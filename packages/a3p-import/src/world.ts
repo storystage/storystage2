@@ -14,6 +14,7 @@ import {
   ENUMS,
   IDENTITY,
   STORY_CLASSES,
+  TEXT_LETTERS,
   TEXT_MODEL_LENGTH,
   type BackstageId,
   type Quat,
@@ -27,7 +28,8 @@ import {
 import { listProp, nodeProp, textProp, type AliceNode, type AliceValue } from './decode.ts';
 import { STAND_IN_SIZE_MAX } from '@storystage/production';
 import { words, type ImportGap } from './gaps.ts';
-import { upperSnake } from './joints.ts';
+import { jointGetter, upperSnake } from './joints.ts';
+import type { AlicePose } from './poses.ts';
 import { simsPerson, simsThing, type SimsMatch } from './sims.ts';
 
 export interface WorldOptions {
@@ -103,6 +105,8 @@ export interface WorldSetUp {
   readonly gaps: readonly ImportGap[];
   /** Each object whose model was swapped, in the order the scene has them. */
   readonly swaps: readonly AliceSwap[];
+  /** Each of Alice's own models that was posed in its scene editor (`withPoses`). */
+  readonly poses: readonly AlicePose[];
 }
 
 /** Why a call of the set-up's that no block could hold either is a note (`asCodeGaps`). */
@@ -259,6 +263,15 @@ const partOf = (part: AliceNode): string | null => {
   return whole?.type === 'FieldAccess' ? textProp(nodeProp(whole, 'field') ?? whole, 'name') : null;
 };
 
+/** Alice's name for the joint a part is: `LEFT_ELBOW` for `this.alice.getLeftElbow()`. */
+function jointOf(part: AliceNode, cls: StoryClass | undefined): string {
+  const method = nodeProp(part, 'method');
+  const name =
+    method?.java?.kind === 'method' ? method.java.name : textProp(method ?? part, 'name');
+  const joint = cls ? jointGetter(`S${cls}`, name ?? '') : null;
+  return joint?.kind === 'joint' ? joint.alice : upperSnake((name ?? '').replace(/^get/, ''));
+}
+
 /** A colour as `#rrggbb`, whether Alice names it or it's mixed. */
 function hexOf(e: AliceNode | null): string | null {
   const paint = paintOf(e);
@@ -378,12 +391,6 @@ const SHAPES: Readonly<Record<string, { shape: StandInShape; label: string; size
 };
 
 /**
- * How tall a line of the stage's 3D text is, for letters 1 metre in size: Alice gives the letters'
- * size, and `StandIn.size` the line's.
- */
-const TEXT_LINE = 1.28;
-
-/**
  * How tall Alice measures some words to be, for letters 1 metre in size: from the bottom of the
  * lowest letter to the top of the tallest, so "ace" is less than "Ace", and that than "Age".
  */
@@ -399,7 +406,8 @@ function textSize(text: string, size: Vec3 | null): Vec3 {
   // Only the height counts. The width is about what its words come to.
   return {
     x: size && size.x > 0 ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
-    y: TEXT_LINE * letters,
+    // Alice gives the letters' size, and `StandIn.size` the whole line's.
+    y: letters / TEXT_LETTERS,
     z: 0.02 * letters,
   };
 }
@@ -462,6 +470,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       model: SceneObjectSetup['model'];
       flat: number | null;
       shape: string | null;
+      /** It's Alice's own model, not one in its place. */
+      own: boolean;
     }
   >();
   const swaps: AliceSwap[] = [];
@@ -563,6 +573,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       },
       flat: flatWidth(key, variant),
       shape: simple ? aliceClass!.slice(1) : null,
+      own: known !== null,
     });
   }
 
@@ -590,7 +601,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     return s;
   };
   /** The joints turned and moved in Alice's scene editor, by the object that has them. */
-  const posed = new Map<string, { turned: number; moved: number }>();
+  const posed = new Map<
+    string,
+    { turned: number; moved: number; unread: number; turns: Map<string, Quat> }
+  >();
   const asCode: AliceNode[] = [];
   const asCodeGaps = new Map<AliceNode, ImportGap>();
   /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
@@ -624,8 +638,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const joint = /^set(Orientation|Position)RelativeToVehicle$/.exec(name)?.[1];
     const poser = joint && target?.type === 'MethodInvocation' ? partOf(target) : null;
     if (poser !== null) {
-      const so = posed.get(poser) ?? { turned: 0, moved: 0 };
+      const so = posed.get(poser) ?? {
+        turned: 0,
+        moved: 0,
+        unread: 0,
+        turns: new Map<string, Quat>(),
+      };
       so[joint === 'Orientation' ? 'turned' : 'moved']++;
+      const q = joint === 'Orientation' ? numbersOf(argument(0), 'Orientation') : null;
+      if (q?.length === 4) {
+        const [x, y, z, w] = q as [number, number, number, number];
+        so.turns.set(jointOf(target!, objects.get(poser)?.field.storyClass), { x, y, z, w });
+      } else if (joint === 'Orientation') so.unread++;
       posed.set(poser, so);
       continue;
     }
@@ -790,15 +814,21 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     gap(kept);
   }
 
-  for (const [name, { turned, moved }] of posed) {
-    if (turned > 0)
-      gap({
+  const poses: AlicePose[] = [];
+  for (const [name, { turned, moved, unread, turns }] of posed) {
+    if (turned > 0) {
+      const own = objects.get(name)?.own ?? false;
+      const pose: ImportGap = {
         kind: 'setUp',
         what: `${words(name)}’s pose`,
         where,
-        why: 'Some of its joints were turned in Alice’s scene editor. StoryStage doesn’t bring that in yet, so it starts in its usual pose. You can pose it again on the Production stage.',
-      });
-    else if (moved < EVERY_JOINT)
+        why: `Some of its joints were turned in Alice’s scene editor. ${own ? 'That couldn’t be brought in' : 'The model here isn’t the one that was posed'}, so it starts in its usual pose. You can pose it again on the Production stage.`,
+      };
+      gap(pose);
+      // Its bones are the ones Alice posed only if it's Alice's own model.
+      if (own && unread === 0)
+        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose });
+    } else if (moved < EVERY_JOINT)
       gap({
         kind: 'setUp',
         what: `${words(name)}’s joints`,
@@ -1047,5 +1077,6 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     sizes: unsized,
     gaps,
     swaps,
+    poses,
   };
 }

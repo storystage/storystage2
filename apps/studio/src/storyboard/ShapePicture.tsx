@@ -6,11 +6,14 @@ import { STARTING_SIZE, shapeOf, type StandIn, type StandInShape } from '@storys
 import type { ReactNode } from 'react';
 import { words } from '../strings.ts';
 
-/** Not `billboard`, as a thin box does the same: one comes only from an Alice world. */
+/** Not `billboard`, which is in Backstage under Set, in linear films too. */
 export const SHAPES = ['box', 'ball', 'cylinder', 'cone', 'disc', 'ring'] as const;
 export type Shape = (typeof SHAPES)[number];
+/** What has line art here: a billboard's is a plain board, never a picture that's on it. */
+export type Drawn = Shape | 'billboard';
 
-const PICTURES: Record<Shape, ReactNode> = {
+const PICTURES: Record<Drawn, ReactNode> = {
+  billboard: <path d="M9 17h42v33H9zM9 17l4-4h42v33l-4 4M51 17l4-4" />,
   box: <path d="M12 22 32 12l20 10v22L32 54 12 44zM12 22l20 10 20-10M32 32v22" />,
   ball: (
     <>
@@ -35,19 +38,19 @@ const PICTURES: Record<Shape, ReactNode> = {
 };
 
 /** The shape a sketch or a cast member is drawn as here, or `null`: a model, an outline, 3D text. */
-export function shapeDrawn(item: string | StandIn): Shape | null {
+export function shapeDrawn(item: string | StandIn): Drawn | null {
   const shape: StandInShape | null = typeof item === 'string' ? null : shapeOf(item);
-  return SHAPES.find((s) => s === shape) ?? null;
+  return shape === 'text' ? null : shape;
 }
 
 /** A new shape, for the scene's cast or its stage: called what it is, at its starting size. */
-export const newShape = (shape: Shape): StandIn => ({
+export const newShape = (shape: Drawn): StandIn => ({
   standIn: words.t(`production.backstage.shape.${shape}`),
   shape,
   size: STARTING_SIZE[shape],
 });
 
-export function ShapePicture({ shape }: { shape: Shape }) {
+export function ShapePicture({ shape }: { shape: Drawn }) {
   return (
     <svg
       viewBox="0 0 64 64"
