@@ -12,7 +12,7 @@ The Prompter is an **optional AI helper** in the StoryStage apps. It explains, a
 
 - **It never writes the learner's story.** Not the logline, the synopsis, or a line of script. The story coach only asks questions.
 - **Nothing changes until the learner says so.** When it suggests building something, it shows a numbered plan in plain words. Learners can reorder, edit, add or delete steps, and nothing is built until they choose **Build these steps**.
-- **It never sees pictures or hears voices.** It receives text only: the request, the storyboard, the script and the code.
+- **It never sees pictures or hears voices.** It receives text only: the request, the storyboard, the script, the code and what's in the scenes.
 - **It always says it is an AI.** It wears an "AI" badge everywhere, and its colour is used for nothing else.
 
 Learners can always press **Stop**, and **Undo this request** removes everything a request built, in one step.
