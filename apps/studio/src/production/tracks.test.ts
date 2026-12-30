@@ -5,10 +5,10 @@ import {
   trackProblems,
   type Production,
 } from '@storystage/production';
-import { newTrack, trackCurve } from '@storystage/stage';
+import { TRACK_EDIT_LIMITS, newTrack, resizeTrack, trackCurve } from '@storystage/stage';
 import { IDENTITY, type Transform } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sceneType } from './characters.ts';
 import type { NamedStep } from './sceneFields.ts';
 import {
@@ -24,6 +24,7 @@ import {
   slide,
   tracksOf,
   withTrack,
+  writeTrack,
 } from './tracks.ts';
 
 const example = exampleProduction();
@@ -214,5 +215,51 @@ describe('where a new track lands', () => {
 
   it('is a few metres ahead when there’s only sky', () => {
     expect(lookingAt(level, () => null).at).toEqual({ x: 0, y: 0, z: -1 });
+  });
+});
+
+// Each of these gives back a new track with the same numbers (S1's find, 30 Dec).
+describe('a change that a limit stops at once', () => {
+  /** What's committed when `made` is written over `was`. */
+  function written(was: typeof straight, made: typeof straight) {
+    const film = after(addTrack(example, scene, was, false, label));
+    const commit = vi.fn<(label: string, next: Production) => void>();
+    const did = writeTrack({ production: film, commit }, scene, 'track1', 'Move', made, undefined);
+    expect(did).toBe(commit.mock.calls.length > 0);
+    return commit.mock.calls.length;
+  }
+  const high = {
+    ...straight,
+    points: straight.points.map((p) => ({ ...p, position: { ...p.position, y: 50 } })),
+  };
+
+  it('is no step when all of the track is at the edge already', () => {
+    const up = slide(high, { x: 0, y: 1, z: 0 });
+    expect(up.stopped).toBe('edge');
+    expect(written(high, up.track)).toBe(0);
+    expect(written(high, slide(high, { x: 0, y: -1, z: 0 }).track)).toBe(1);
+  });
+
+  it('is no step when the point is at the edge already', () => {
+    const { x, z } = high.points[0]!.position;
+    const up = placePoint(high, 0, { x, y: 51, z }, 0);
+    expect(up.stopped).toBe('edge');
+    expect(written(high, up.track)).toBe(0);
+  });
+
+  it('is no step when the track is as long as it can be', () => {
+    const bigger = resizeTrack(
+      straight,
+      1.1,
+      TRACK_EDIT_LIMITS.metres - trackCurve(straight).length,
+    );
+    expect(bigger.stopped).toBe('length');
+    expect(written(straight, bigger.track)).toBe(0);
+  });
+
+  it('is a step when only the loop or a direction changes', () => {
+    expect(written(circle, { ...circle, looped: false })).toBe(1);
+    const turned = circle.points.map((p, n) => (n === 0 ? { ...p, heading: 0.2 } : p));
+    expect(written(circle, { ...circle, points: turned })).toBe(1);
   });
 });

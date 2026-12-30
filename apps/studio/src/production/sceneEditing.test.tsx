@@ -3,7 +3,7 @@ import { applyAll } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
 import { exampleProduction, isMarkerField, type Production } from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
-import type { Stage } from '@storystage/stage';
+import { newTrack, type Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
 import { CAMERA, STORY_LIBRARY, type ObjectId, type Transform } from '@storystage/story-api';
@@ -19,6 +19,7 @@ import { useStudio, type Studio } from '../studio.ts';
 import { modelFields, sceneType } from './characters.ts';
 import { ProductionStage } from './ProductionStage.tsx';
 import { stageFolds } from './folds.ts';
+import { addTrack } from './tracks.ts';
 
 // Both cards beside the stage start rolled up; these tests use what's in them.
 beforeEach(() => stageFolds.set({ objects: false, check: false }));
@@ -728,7 +729,7 @@ describe('tracks (spec 24, section 6)', () => {
     expect(tracks(studio())[0]!.points[2]!.position.y).toBe(0);
     await press(user, 'Remove this point');
     expect(tracks(studio())[0]!.points).toHaveLength(4);
-    expect(onAnnounce).toHaveBeenCalledWith('Removed point 3. 4 are left.');
+    expect(onAnnounce).toHaveBeenCalledWith('Removed point 3. 4 points are left.');
     await user.click(screen.getByRole('switch', { name: 'Show the rails' }));
     expect(tracks(studio())[0]!.rails).toEqual({ gauge: 2.02 });
     // Undone to where it began, one press at a time.
@@ -802,6 +803,42 @@ describe('tracks (spec 24, section 6)', () => {
     ).toBeTruthy();
   });
 
+  // Undo took back steps with nothing to see (S1's find, 30 Dec).
+  it('makes no step of a press that a limit stops at once, in the panel or in the list', async () => {
+    const line = newTrack('straight', { x: 0, y: 0, z: 0 }, { rails: false });
+    const points = line.points.map((p) => ({ position: { ...p.position, y: 50 } }));
+    const high = addTrack(example, example.scenes[0]!.id, { ...line, points }, false, (n) => n);
+    if (!high.ok) throw new Error(high.refusal.code);
+    const { studio, onAnnounce } = await stage(high.step.production);
+    const user = userEvent.setup();
+    await user.click(within(list()).getByRole('option', { name: /^track1/ }));
+    await press(user, 'Move up');
+    expect(screen.getByText('track1 can’t go any further that way.')).toBeTruthy();
+    expect(studio().undoLabel).toBeNull();
+    act(() =>
+      within(list())
+        .getByRole('option', { name: /^track1/ })
+        .focus(),
+    );
+    await user.keyboard('{Enter}{PageUp}{Enter}');
+    expect(onAnnounce).toHaveBeenLastCalledWith('Put down track1.');
+    expect(studio().undoLabel).toBeNull();
+  });
+
+  it('keeps how far apart the rails were when they’re hidden and shown again', async () => {
+    const { studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Circle');
+    const gap = screen.getByRole('textbox', { name: 'Gap between rails (m)' });
+    await user.clear(gap);
+    await user.type(gap, '1.5{Enter}');
+    const rails = screen.getByRole('switch', { name: 'Show the rails' });
+    await user.click(rails);
+    expect(tracks(studio())[0]).not.toHaveProperty('rails');
+    await user.click(rails);
+    expect(tracks(studio())[0]!.rails).toEqual({ gauge: 1.5 });
+  });
+
   it('starts a direction of its own from the one worked out', async () => {
     const { studio } = await stage();
     const user = userEvent.setup();
@@ -814,7 +851,7 @@ describe('tracks (spec 24, section 6)', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Turn (turns)' }).value).toBe(
       String(heading),
     );
-    await user.click(screen.getByRole('radio', { name: 'Worked out' }));
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
     expect(tracks(studio())[0]!.points[0]).not.toHaveProperty('heading');
   });
 

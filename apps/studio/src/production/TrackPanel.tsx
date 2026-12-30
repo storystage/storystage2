@@ -48,7 +48,7 @@ import {
   otherMetres,
   placePoint,
   tracksOf,
-  withTrack,
+  writeTrack,
   type Change,
   type Stop,
 } from './tracks.ts';
@@ -117,20 +117,22 @@ export function TrackPanel({
       ? words.t('production.track.moveAllStep', { name })
       : words.t('production.track.moveStep', { name, part: moving });
 
+  // How far apart its rails were, for when they're shown again.
+  const [gauge, setGauge] = useState<number>(GAUGE);
+
   // One hold of a button or a key is one undo step.
   const presses = useRef(0);
   const settled = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(settled.current), []);
 
   const write = (label: string, next: TrackSetup, key?: string) =>
-    studio.commit(label, withTrack(studio.production, scene, name, next, next.rails), key);
+    writeTrack(studio, scene, name, label, next, next.rails, key);
 
   /** Writes what a change made of it, and says what stopped it. True if it changed. */
   const change = (label: string, made: Change, said: string | null, key?: string): boolean => {
     onNote(said);
-    if (made.track === track) return false;
-    write(label, { ...track, points: made.track.points, looped: made.track.looped }, key);
-    return true;
+    const { points, looped } = made.track;
+    return write(label, { ...track, points, looped }, key);
   };
   /** A move or a new size, which goes as far as it can. */
   const move = (label: string, made: Change, key?: string) =>
@@ -229,12 +231,13 @@ export function TrackPanel({
         isDisabled={readOnly}
         onChange={(on) => {
           onNote(null);
+          if (track.rails) setGauge(track.rails.gauge);
           const line = { id: name, points: track.points, looped: track.looped };
           write(
             words.t(on ? 'production.track.railsOnStep' : 'production.track.railsOffStep', {
               name,
             }),
-            on ? { ...line, rails: { gauge: GAUGE } } : line,
+            on ? { ...line, rails: { gauge } } : line,
           );
         }}
       >

@@ -23,6 +23,7 @@ import {
   type FieldKind,
   type NamedStep,
 } from './sceneFields.ts';
+import type { Studio } from '../studio.ts';
 import { aheadOf, inFrontOfCamera, nudgePlace } from './setup.ts';
 
 const TRACKS: FieldKind<TrackSetup> = {
@@ -119,6 +120,42 @@ export const withTrack = (
   );
 
 const AXES = ['x', 'y', 'z'] as const;
+
+/** Whether two lines go the same way through the same points, whichever objects hold them. */
+function sameLine(a: TrackLine, b: TrackLine): boolean {
+  const near = (n: number, m: number) => Math.abs(n - m) < 1e-9;
+  return (
+    a.looped === b.looped &&
+    a.points.length === b.points.length &&
+    a.points.every((p, i) => {
+      const q = b.points[i]!;
+      const turned =
+        p.heading === undefined || q.heading === undefined
+          ? p.heading === q.heading
+          : near(p.heading, q.heading);
+      return turned && AXES.every((axis) => near(p.position[axis], q.position[axis]));
+    })
+  );
+}
+
+/**
+ * Writes a change to one of the scene's tracks as a step of undo, and says whether it did. One that
+ * a limit stopped where it was is no step: Undo would have nothing to show for it.
+ */
+export function writeTrack(
+  studio: Pick<Studio, 'production' | 'commit'>,
+  scene: SceneId,
+  id: string,
+  label: string,
+  line: TrackLine,
+  rails: TrackSetup['rails'] | undefined,
+  key?: string,
+): boolean {
+  const was = tracksOf(studio.production, scene).find((t) => t.id === id);
+  if (!was || (sameLine(was, line) && was.rails?.gauge === rails?.gauge)) return false;
+  studio.commit(label, withTrack(studio.production, scene, id, line, rails), key);
+  return true;
+}
 const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 /** A point moved to a place, or as near to it as the limits let it. */

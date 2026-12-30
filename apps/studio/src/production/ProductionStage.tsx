@@ -78,7 +78,7 @@ import { addObject, objectName, withObject } from '@storystage/production';
 import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
 import { AddTrackDialog } from './AddTrackDialog.tsx';
 import { stoppedWords } from './TrackPanel.tsx';
-import { addTrack, tracksOf, withTrack, type LookingAt } from './tracks.ts';
+import { addTrack, tracksOf, writeTrack, type LookingAt } from './tracks.ts';
 import {
   CAMERA,
   type BackstageId,
@@ -888,9 +888,13 @@ export function ProductionStage({
                     // A plus with no room for a point gives the track back as it was.
                     const refused = did === 'addedPoint' && stopped !== null;
                     if (!refused)
-                      studio.commit(
+                      writeTrack(
+                        studio,
+                        scene,
+                        name,
                         words.t(step[did], { name }),
-                        withTrack(studio.production, scene, name, track, track.rails),
+                        track,
+                        track.rails,
                       );
                     choose(target);
                     if (stopped)

@@ -46,7 +46,7 @@ import { NumberBox } from './NumberBox.tsx';
 import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
 import { TrackPanel, stoppedWords } from './TrackPanel.tsx';
-import { nudgeTrack, otherMetres, removeTrack, withTrack } from './tracks.ts';
+import { nudgeTrack, otherMetres, removeTrack, writeTrack } from './tracks.ts';
 
 const OBJECT_FIELDS: readonly SetupField[] = ['x', 'y', 'z', 'turn', 'size'];
 /** A marker has a place and a turn, and no size. */
@@ -272,11 +272,10 @@ export function ObjectsPanel({
       if (!at) return nothing();
       stop();
       trackChoice.onNote(at.stopped && stoppedWords(at.stopped, e.name));
-      return studio.commit(
-        words.t(STEP_WORD[at.kind === 'move' ? 'x' : 'size'], { name: e.name }),
-        withTrack(studio.production, scene, e.name, at.track, e.track.rails),
-        `lift:${scene}:${e.key}:${lifts.current}`,
-      );
+      const label = words.t(STEP_WORD[at.kind === 'move' ? 'x' : 'size'], { name: e.name });
+      const lift = `lift:${scene}:${e.key}:${lifts.current}`;
+      writeTrack(studio, scene, e.name, label, at.track, e.track.rails, lift);
+      return;
     }
     const nudge = camera && nudgeObject(e.transform, k.key, k.shiftKey, camera);
     if (!nudge || (nudge.kind === 'size' && !sized(e))) return nothing();
