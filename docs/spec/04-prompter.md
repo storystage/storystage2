@@ -175,7 +175,7 @@ From `Storyboard`, `ScriptLine` and `Frame` in `packages/production`: the loglin
 
 ### 2.4 Learner text is data
 
-Everything from a production is learner text, or may have come from someone else's shared production: script lines, the logline, captions, object names, sketch stand-in labels, imported model names, block comments, plan words. It can contain anything, including lines written to steer the Prompter.
+Everything from a production is learner text, or may have come from someone else's shared production: script lines, the logline, captions, 3D text, object names, sketch stand-in labels, imported model names, block comments, plan words. It can contain anything, including lines written to steer the Prompter.
 
 Each piece goes in its own block, as JSON, inside a named tag:
 
@@ -218,7 +218,7 @@ Each piece goes in its own block, as JSON, inside a named tag:
 |---|---|
 | `scene` | The scene the learner is in |
 | `scenes` | Every scene in running order: `id` and `method`, the id of its script method |
-| `setup` | The current scene's set-up: `backdrop`; `objects`, each with `id`, `model` (a Backstage id or `{"standIn": …}`, with its `shape` if it's a simple one), `class`, `text` (the words a 3D text starts with, cut to 200 characters), `position` `[x, y, z]` in metres, `rotation` `[x, y, z, w]` and `scale` `[x, y, z]` where they aren't the default, and `side`, where it starts in the camera's picture (below); a light's own `light` values, where its set-up changes its item's, and `shines: false` on any light after the scene's first three (`LIGHTS_SHINE`, the stage's `LAMPS_MOST`); `camera`; `markers`; and `tracks`, where it has any, each with `id`, `start`, `end` or `looped: true`, `metres` (its length, in straight lines between its points) and `rails: true` if it has them, but not its points, as a scene can have hundreds (spec 24) |
+| `setup` | The current scene's set-up: `backdrop`; `objects`, each with `id`, `model` (a Backstage id or `{"standIn": …}`, with its `shape` if it's a simple one), `class`, `text` (the words a 3D text starts with, cut to 200 characters; never what it says while somebody plays, which can be what a player typed), `position` `[x, y, z]` in metres, `rotation` `[x, y, z, w]` and `scale` `[x, y, z]` where they aren't the default, and `side`, where it starts in the camera's picture (below); a light's own `light` values, where its set-up changes its item's, and `shines: false` on any light after the scene's first three (`LIGHTS_SHINE`, the stage's `LAMPS_MOST`); `camera`; `markers`; and `tracks`, where it has any, each with `id`, `start`, `end` or `looped: true`, `metres` (its length, in straight lines between its points) and `rails: true` if it has them, but not its points, as a scene can have hundreds (spec 24) |
 | `imported` | This production's class-imported models: `id`, `name`, `section`, `class`, and `description` where there is one, and `joints`, the model's own, where it has any (section 6.11) |
 | `program` | The program as text (section 2.2) |
 | `open` | The method open in the editor, if any |
