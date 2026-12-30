@@ -247,17 +247,22 @@ A scene is two things, kept in step:
 | `disc` | X and Z: its diameter, lying flat. Y means nothing | Its centre |
 | `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across | Its centre |
 | `billboard` | X: its width. Y: its height, facing the front. Z means nothing | The middle of its bottom edge |
+| `text` | Y: how tall a line of its letters is. X and Z mean nothing | The baseline of its last line, in the middle |
 
 - **The origins are Alice's own,** so what was placed and turned in Alice lands the same here. A side that means nothing still has to be more than 0.
 - **It's never worked out from the label,** as a learner may have called a stand-in "Box".
-- **`billboard` goes only with the class `Billboard`, and the others only with `Prop`,** so a shape never has joints. A film that says otherwise is refused.
+- **`billboard` goes only with the class `Billboard`, `text` only with `Text`, and the others only with `Prop`** (`classOfShape`), so a shape never has joints. A film that says otherwise is refused.
+- **In a card's cast and on a frame,** which have no class of their own, the shape says what the thing is. Set up from storyboard gives it that class, and stands it on the ground (`originHeight`). A stand-in with no shape is a character there, as before.
+- **Two are the same thing** when both label and shape match (`sameModel`), whatever their sizes. So a learner's own stand-in called "Ball" isn't the simple shape.
+- **Any film may hold them,** a linear one too. Offering them only in an interactive film is Backstage's choice, not the format's.
 - **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.
 - **Choosing a real model** takes the shape away with the stand-in, and a back colour with it. A model in a ball's or a ring's place goes to its underside, as a model stands on its origin (`changeModel`).
 - **What the stage makes of odd sizes:** it measures a disc and a billboard as 1 cm thick, whatever the side that means nothing says, and draws a ring's tube no thicker than fits. Neither is refused.
 - **A billboard's back** is `SceneObjectSetup.backPaint`, a colour as `paint` is, on class `Billboard` only. Left out, it's as the front.
 
-**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
+**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. A stand-in of the shape `text` starts with its label as its words, and changing them leaves the label (`addObject`, `withObject`). They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
 
+- **Without the shape `text`,** an object of class `Text` is one from an imported world or an older film. It's drawn in the same way.
 - **Its size:** a line is as tall as the stand-in's `size.y`, and as wide as its words come, centred across and front to back. With no `size`, a line is 1 metre tall. The object's own scale applies in both cases.
 - **Its origin** is the baseline of the last line's letters, with the earlier lines above it, as in Alice.
 

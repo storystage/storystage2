@@ -7,8 +7,18 @@ import {
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
-import { IDENTITY, backstageId, objectId, type Transform } from '@storystage/story-api';
+import {
+  IDENTITY,
+  STAND_IN_SHAPES,
+  TEXT_MODEL_LENGTH,
+  backstageId,
+  classOfShape,
+  objectId,
+  type StandIn,
+  type Transform,
+} from '@storystage/story-api';
 import { exampleProduction } from './example.ts';
+import { openProduction, saveProduction } from './file.ts';
 import {
   OBJECT_LIMIT,
   addObject,
@@ -19,6 +29,7 @@ import {
   withObject,
 } from './objects.ts';
 import { ProductionSession } from './session.ts';
+import { underside } from './underside.ts';
 import { checkReferences, sceneId, type Production } from './types.ts';
 
 const s1 = sceneId('s1');
@@ -332,5 +343,103 @@ describe('setObject and withObject', () => {
       { constructor: nod },
     ] as never[])
       expect(withObject(p, s1, 'penguin', { joints })).toMatchObject({ code: 'refused' });
+  });
+});
+
+describe('3D text and simple shapes (format 1.21.0)', () => {
+  /** The example with one of `model` in scene 1, called `thing`. */
+  const withThing = (model: StandIn, cls: ReturnType<typeof classOfShape>, text?: string) =>
+    done(
+      addObject(
+        exampleProduction(),
+        s1,
+        {
+          name: 'Thing',
+          class: cls,
+          model,
+          transform: here,
+          ...(text === undefined ? {} : { text }),
+        },
+        'Add thing',
+      ),
+    );
+  const thing = (p: Production) => p.scenes[0]!.setup.objects.find((o) => o.id === 'thing')!;
+  const change = (p: Production, what: Parameters<typeof withObject>[3]) => {
+    const next = withObject(p, s1, 'thing', what);
+    if ('code' in next) throw new Error(JSON.stringify(next));
+    return next;
+  };
+
+  it('adds each to a linear film, which opens again with it', () => {
+    for (const shape of STAND_IN_SHAPES) {
+      const p = withThing({ standIn: 'Thing', shape }, classOfShape(shape));
+      expect(p.manifest.filmKind).toBe('linear');
+      expect(checkReferences(p), shape).toEqual([]);
+      const opened = openProduction(saveProduction(p));
+      expect(opened.status, shape).toBe('ok');
+    }
+  });
+
+  it('starts 3D text with its label, or with the words given', () => {
+    const label = { standIn: 'The end', shape: 'text' };
+    expect(thing(withThing(label, 'Text')).text).toBe('The end');
+    expect(thing(withThing(label, 'Text', 'Fin')).text).toBe('Fin');
+    // One with no shape is an imported world's or an older film's, whose words a block may set.
+    expect(thing(withThing({ standIn: 'Sign' }, 'Text'))).not.toHaveProperty('text');
+    expect(thing(withThing({ standIn: 'Ball', shape: 'ball' }, 'Prop'))).not.toHaveProperty('text');
+  });
+
+  it('changes the words as one undo, and leaves the label', () => {
+    const p = withThing({ standIn: 'The end', shape: 'text' }, 'Text');
+    const session = new ProductionSession(p);
+    const step = setObject(p, s1, 'thing', { text: 'Two\nlines' }, 'Change the words');
+    if (!step.ok) throw new Error(step.refusal.code);
+    session.step(step.step, 'test');
+    expect(thing(session.production()).text).toBe('Two\nlines');
+    expect(thing(session.production()).model).toEqual({ standIn: 'The end', shape: 'text' });
+    session.undo();
+    expect(thing(session.production()).text).toBe('The end');
+
+    const most = 'x'.repeat(TEXT_MODEL_LENGTH);
+    expect(thing(change(p, { text: most })).text).toBe(most);
+    expect(thing(change(p, { text: '' })).text).toBe('');
+    expect(withObject(p, s1, 'thing', { text: `${most}x` })).toEqual({
+      code: 'refused',
+      reason: '3D text has at most 1,000 characters.',
+    });
+    expect(withObject(p, s1, 'penguin', { text: 'Hi' })).toMatchObject({ code: 'refused' });
+  });
+
+  it('changes a shape’s size, with a ball still standing where it was', () => {
+    const size = { x: 1, y: 1, z: 1 };
+    const big = { x: 3, y: 3, z: 3 };
+    const box = change(withThing({ standIn: 'Box', shape: 'box', size }, 'Prop'), { size: big });
+    expect(thing(box).model).toEqual({ standIn: 'Box', shape: 'box', size: big });
+    expect(thing(box).transform).toEqual(here);
+
+    const ball = withThing({ standIn: 'Ball', shape: 'ball', size }, 'Prop');
+    const was = thing(ball);
+    const now = thing(change(ball, { size: big }));
+    expect(now.transform.position).toEqual({ x: 1, y: 1, z: 2 });
+    expect(underside(now.model, now.transform)).toEqual(underside(was.model, was.transform));
+    // Moved in the same change, it goes where it's told.
+    expect(thing(change(ball, { size: big, transform: here })).transform).toEqual(here);
+
+    for (const x of [0, -1, 1001, NaN, Infinity])
+      expect(withObject(ball, s1, 'thing', { size: { ...size, x } }), `${x}`).toMatchObject({
+        code: 'refused',
+      });
+    const added = done(
+      addObject(ball, s1, { model: owl, class: 'Flyer', name: 'Owl', transform: here }, 'Add owl'),
+    );
+    expect(withObject(added, s1, 'owl', { size })).toMatchObject({ code: 'refused' });
+  });
+
+  it('paints a billboard’s back, and takes it off', () => {
+    const p = withThing({ standIn: 'Sign', shape: 'billboard' }, 'Billboard');
+    const painted = change(p, { backPaint: 'black' });
+    expect(thing(painted).backPaint).toBe('black');
+    expect(thing(change(painted, { backPaint: null }))).not.toHaveProperty('backPaint');
+    expect(withObject(p, s1, 'penguin', { backPaint: 'black' })).toMatchObject({ code: 'refused' });
   });
 });

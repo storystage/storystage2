@@ -179,6 +179,47 @@ describe('setting the stage from the storyboard', () => {
     expect(heightOnPicture(1, depth, DEFAULT_LENS)).toBeCloseTo(0.3, 2);
   });
 
+  it('places 3D text and shapes as what they are, standing on the ground', () => {
+    const size = { x: 1, y: 1, z: 1 };
+    const p = storyboarded(
+      [
+        sketch('a', { x: 0.2, item: { standIn: 'Ball', shape: 'ball', size } }),
+        sketch('b', { x: 0.4, item: { standIn: 'Box', shape: 'box', size } }),
+        sketch('c', { x: 0.6, item: { standIn: 'The end', shape: 'text' } }),
+        sketch('d', { x: 0.8, item: { standIn: 'Sign', shape: 'billboard', size } }),
+        // The learner's own stand-in with a shape's name is still a character.
+        sketch('e', { x: 0.9, item: { standIn: 'Ball' } }),
+      ],
+      [],
+      'medium',
+    );
+    const plan = storyboardPlan(p, scene, backstage);
+    expect(objects(plan).map((o) => [o.class, o.section, o.transform.position.y])).toEqual([
+      ['Prop', 'props', 0.5],
+      ['Prop', 'props', 0],
+      ['Text', 'props', 0],
+      ['Billboard', 'props', 0],
+      ['Biped', 'cast', 0],
+    ]);
+    const placed = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!placed.ok) throw new Error(placed.refusal.code);
+    const there = placed.step.production.scenes[0]!.setup.objects;
+    expect(there.find((o) => o.class === 'Text')).toMatchObject({ text: 'The end' });
+    // Each is matched to its own sketch, so nothing is placed twice.
+    expect(objects(storyboardPlan(placed.step.production, scene, backstage))).toEqual([]);
+  });
+
+  it('stands a disc or a ring by how wide it is, as it lies flat', () => {
+    const at = (shape: string) => {
+      const model = { standIn: 'Plate', shape, size: { x: 2, y: 0.01, z: 2 } };
+      const p = storyboarded([sketch('a', { item: model })], [], 'medium');
+      const [plate] = objects(storyboardPlan(p, scene, backstage));
+      return inCamera(cameraOf(p), plate!.transform.position).z;
+    };
+    expect(heightOnPicture(2, at('disc'), DEFAULT_LENS)).toBeCloseTo(0.3, 1);
+    expect(heightOnPicture(2, at('ring'), DEFAULT_LENS)).toBeCloseTo(0.3, 1);
+  });
+
   it('keeps a wide shot wide, whatever size the sketch', () => {
     const p = storyboarded([sketch('a', { scale: 3 })], [], 'wide');
     const [knight] = objects(storyboardPlan(p, scene, backstage));
