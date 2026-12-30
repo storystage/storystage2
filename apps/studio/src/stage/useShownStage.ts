@@ -3,6 +3,12 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { ShownStage, StageMaker } from './makeStage.ts';
 import type { ModelSourceHandle } from './useModelSource.ts';
 
+/**
+ * How long the film has to be saved before the words show anyway, in ms: its folder may be on a
+ * network that has gone, and never answer.
+ */
+export const SAVED_WITHIN = 5000;
+
 /** Why a view has no picture. */
 export type NoPicture =
   /** This device can't draw one at all: it never has. */
@@ -70,14 +76,16 @@ export function useShownStage(options: ShownStageOptions): ShownPicture {
     const was = lost.current;
     if (!was) return;
     // "Saved" is said only when it is, so the film is saved before the words show.
-    void now.current
-      .save()
-      .catch(() => false)
-      .then((saved) => {
-        if (!open.current || lost.current !== was) return;
-        was.coming = false;
-        setTrouble({ kind: 'still', saved });
-      });
+    let said = false;
+    const say = (saved: boolean) => {
+      clearTimeout(late);
+      if (said || !open.current || lost.current !== was) return;
+      said = true;
+      was.coming = false;
+      setTrouble({ kind: 'still', saved });
+    };
+    const late = setTimeout(() => say(false), SAVED_WITHIN);
+    now.current.save().then(say, () => say(false));
   }, []);
 
   useEffect(() => {
