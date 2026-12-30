@@ -85,8 +85,7 @@ function portion(v: Value | undefined, what: string): number {
   return n;
 }
 function object(v: Value | undefined, what: string): ObjectId {
-  if (isJoint(v))
-    throw new StoryFault(`${what} is a joint, which can turn, roll and point, but not do this.`);
+  if (isJoint(v)) throw new StoryFault(`${what} is a joint, which can turn, but not do this.`);
   if (v === undefined || !isObject(v)) throw new StoryFault(`${what} must be an object.`);
   return v.id as ObjectId;
 }
@@ -282,6 +281,52 @@ function rotate(q: Quat, p: Vec3): Vec3 {
 }
 const back = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 
+// ---- A joint that faces, points or lines up (spec 02, section 2b, rule 12) -------------------
+// The stage only turns a joint (decision 0051), so each of these works out one turn for it.
+
+const UP: Vec3 = { x: 0, y: 1, z: 0 };
+/** A turn about an axis in the joint's own axes, as it is now. */
+interface JointTurn {
+  readonly axis: Vec3;
+  readonly turns: number;
+}
+
+/** Where a thing is and how it's turned as the block starts. */
+function* placeOf(object: Target, context: StoryContext): Generator<StoryWait, Transform, unknown> {
+  return (yield* ask({ kind: 'transform', object, at: context.now })).value as Transform;
+}
+
+function* turnJoint(call: StoryCall, joint: JointValue, context: StoryContext, by: JointTurn) {
+  return yield* perform(context, {
+    object: joint.object as ObjectId,
+    kind: 'joint',
+    joint: joint.joint as JointName,
+    ...by,
+    ...timing(call),
+  });
+}
+
+/** The shortest turn, in the first's own axes, that makes one way of facing into the other. */
+function turnBetween(from: Quat, to: Quat): JointTurn {
+  const a = back(from);
+  const q = {
+    x: a.w * to.x + a.x * to.w + a.y * to.z - a.z * to.y,
+    y: a.w * to.y - a.x * to.z + a.y * to.w + a.z * to.x,
+    z: a.w * to.z + a.x * to.y - a.y * to.x + a.z * to.w,
+    w: a.w * to.w - a.x * to.x - a.y * to.y - a.z * to.z,
+  };
+  const n = Math.hypot(q.x, q.y, q.z);
+  if (n < 1e-9) return { axis: UP, turns: 0 };
+  const sign = q.w < 0 ? -1 : 1;
+  const axis = { x: (sign * q.x) / n, y: (sign * q.y) / n, z: (sign * q.z) / n };
+  return { axis, turns: Math.atan2(n, sign * q.w) / Math.PI };
+}
+
+/** Which way something goes, seen from above, in turns from +Z; null for straight up or down. */
+const level = (d: Vec3): number | null =>
+  Math.hypot(d.x, d.z) > 1e-9 ? Math.atan2(d.x, d.z) / (2 * Math.PI) : null;
+const wrapTurns = (t: number) => t - Math.round(t);
+
 interface Bounds {
   readonly min: Vec3;
   readonly max: Vec3;
@@ -442,19 +487,44 @@ export const STORY_LIBRARY: StoryLibrary = {
   roll: procedure((call) =>
     turning(call, ROLL_AXES[choice('RollDirection', call.args.direction, 'direction')]),
   ),
-  turnToFace: procedure((call) => ({
-    object: self(call),
-    kind: 'turnToFace',
-    target: thing(call.args.target, 'target'),
-    ...timing(call),
-  })),
-  orientToUpright: procedure((call) => ({
-    object: self(call),
-    kind: 'orient',
-    to: 'upright',
-    ...up(call),
-    ...timing(call),
-  })),
+  turnToFace: function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'turnToFace',
+        target,
+        ...timing(call),
+      });
+    // Only left or right, so a head that's nodding still nods: `pointAt` looks up or down as well.
+    const me = yield* placeOf(thing(call.target, 'The object'), context);
+    const them = yield* placeOf(target, context);
+    const faces = level(rotate(me.rotation, { x: 0, y: 0, z: 1 }));
+    const way = level(sub(them.position, me.position));
+    const turns = faces === null || way === null ? 0 : wrapTurns(way - faces);
+    const axis = rotate(back(me.rotation), UP);
+    return yield* turnJoint(call, call.target, context, { axis, turns });
+  },
+  orientToUpright: function* (call, context) {
+    const by = up(call);
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'orient',
+        to: 'upright',
+        ...by,
+        ...timing(call),
+      });
+    const me = yield* placeOf(thing(call.target, 'The object'), context);
+    const upright = by.up ? rotate((yield* placeOf(by.up, context)).rotation, UP) : UP;
+    // The shortest turn that takes its own up to there: about up × there, or a half turn if it's
+    // upside down.
+    const way = rotate(back(me.rotation), upright);
+    const n = Math.hypot(way.x, way.z);
+    const axis = n > 1e-9 ? { x: way.z / n, y: 0, z: -way.x / n } : { x: 1, y: 0, z: 0 };
+    const turns = Math.atan2(n, way.y) / (2 * Math.PI);
+    return yield* turnJoint(call, call.target, context, { axis, turns });
+  },
   pointAt: function* (call, context) {
     if (!isJoint(call.target))
       return yield* perform(context, {
@@ -486,12 +556,20 @@ export const STORY_LIBRARY: StoryLibrary = {
       ...timing(call),
     });
   },
-  orientTo: procedure((call) => ({
-    object: self(call),
-    kind: 'orient',
-    to: { lineUpWith: thing(call.args.target, 'target') },
-    ...timing(call),
-  })),
+  orientTo: function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'orient',
+        to: { lineUpWith: target },
+        ...timing(call),
+      });
+    const me = yield* placeOf(thing(call.target, 'The object'), context);
+    const them = yield* placeOf(target, context);
+    const by = turnBetween(me.rotation, them.rotation);
+    return yield* turnJoint(call, call.target, context, by);
+  },
   moveToward: procedure((call) => ({
     object: self(call),
     kind: 'moveToward',
@@ -645,14 +723,17 @@ export const STORY_LIBRARY: StoryLibrary = {
   // Alice's does. One the film hasn't got is missing: silent, instant, and the stage lists it.
   // A block can play less of it, at its own volume and with fades (workplan 11.13), and then takes
   // only as long as that. With nothing left to play, it's silent and instant, but not missing.
-  playAudio: (call, context) => {
+  playAudio: function* (call, context) {
+    // A sound nobody has chosen is silent, as one that's missing is (Alice's makers leave it empty
+    // for a method that sometimes has one to play).
+    if (call.args.audioSource === null) return null;
     const sound = words(call.args.audioSource, 'The sound');
     const seconds = Object.hasOwn(context.sounds ?? {}, sound) ? context.sounds![sound]! : null;
     const found = seconds !== null && Number.isFinite(seconds) && seconds > 0;
     // Read for a missing sound too, so a wrong number is a fault either way.
     const { duration, ...part } = playedPart(call, found ? seconds : 0);
-    return perform(context, {
-      object: self(call),
+    return yield* perform(context, {
+      object: isJoint(call.target) ? (call.target.object as ObjectId) : self(call),
       kind: 'sound',
       sound,
       ...(found ? {} : { missing: true as const }),

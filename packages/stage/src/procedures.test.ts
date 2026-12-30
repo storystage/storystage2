@@ -535,6 +535,50 @@ describe('joints, as the runtime gives them (getJoint)', () => {
     close(heading(stage.transform(other).rotation), -0.25);
   });
 
+  it('face a thing by turning left or right only, keeping a nod', async () => {
+    const stage = await loaded();
+    const quarter = { direction: choice('TurnDirection', 'forward'), amount: 0.1 };
+    drive(stage, 'turn', head, quarter);
+    const nod = rotate(headTurn(stage), { x: 0, y: 0, z: 1 }).y;
+    expect(nod).toBeLessThan(-0.5);
+    drive(stage, 'turnToFace', head, { target: obj(other) });
+    close(heading(headTurn(stage)), 0.25);
+    close(rotate(headTurn(stage), { x: 0, y: 0, z: 1 }).y, nod);
+    close(heading(where(stage).rotation), 0);
+  });
+
+  it('turn upright, by the shortest way', async () => {
+    const stage = await loaded();
+    const up = () => rotate(headTurn(stage), { x: 0, y: 1, z: 0 }).y;
+    for (const [by, way] of [
+      ['turn', choice('TurnDirection', 'forward')],
+      ['roll', choice('RollDirection', 'left')],
+    ] as const) {
+      drive(stage, by, head, { direction: way, amount: 0.2 });
+      expect(up()).toBeLessThan(0.5);
+      drive(stage, 'orientToUpright', head, {});
+      close(up(), 1);
+      close(heading(headTurn(stage)), 0);
+    }
+    drive(stage, 'roll', head, { direction: choice('RollDirection', 'left'), amount: 0.5 });
+    drive(stage, 'orientToUpright', head, {});
+    close(up(), 1);
+  });
+
+  it('line up with a thing, whichever way each faces', async () => {
+    const stage = await loaded();
+    drive(stage, 'turn', other, { direction: choice('TurnDirection', 'left'), amount: 0.3 });
+    drive(stage, 'roll', other, { direction: choice('RollDirection', 'left'), amount: 0.1 });
+    drive(stage, 'turn', head, { direction: choice('TurnDirection', 'forward'), amount: 0.2 });
+    drive(stage, 'orientTo', head, { target: obj(other) });
+    const [mine, theirs] = [headTurn(stage), stage.transform(other).rotation];
+    close(
+      Math.abs(mine.x * theirs.x + mine.y * theirs.y + mine.z * theirs.z + mine.w * theirs.w),
+      1,
+    );
+    close(heading(where(stage).rotation), 0);
+  });
+
   it("can't move, which is a fault at the block (decision 0051)", async () => {
     const stage = await loaded();
     expect(() =>

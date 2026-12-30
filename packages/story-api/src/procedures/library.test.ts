@@ -281,6 +281,19 @@ describe('procedures', () => {
     );
   });
 
+  it('play nothing where no sound was chosen, and a joint’s sound from its object', () => {
+    const none = () => {
+      throw new Error('asked the stage');
+    };
+    expect(run('playAudio', { args: { audioSource: null } }, none, { sn1: 4 })).toMatchObject({
+      sent: [],
+      waits: [],
+    });
+    const target = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const made = run('playAudio', { target, args: { audioSource: 'sn1' } }, none, { sn1: 4 });
+    expect(made.sent).toMatchObject([{ object: 'cat', kind: 'sound', sound: 'sn1' }]);
+  });
+
   it('say and think with Alice’s bubble, naming their block', () => {
     const { sent } = run('think', { args: { text: 'Hmm' } });
     expect(sent[0]).toMatchObject({
