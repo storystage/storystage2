@@ -22,7 +22,7 @@ import {
   type Production,
   type ProductionFiles,
 } from '@storystage/production';
-import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
+import { Button, NeutralNote, ThemeRoot, messages, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
@@ -71,9 +71,17 @@ import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { GamepadCard } from './settings/GamepadCard.tsx';
 import { SettingsFromContext, settingsFrom } from './settings/settingsFrom.ts';
-import { SettingsInForceCard } from './settings/SettingsInForceCard.tsx';
+import { PrompterUseCard } from './settings/PrompterUse.tsx';
+import { SettingsInForceCard, SettingsInForceMark } from './settings/SettingsInForceCard.tsx';
+import { SettingsTabs } from './settings/SettingsTabs.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
-import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
+import {
+  UpdateMark,
+  UpdateNotice,
+  WithUpdates,
+  thisVersionHasAFault,
+  useCloseToUpdate,
+} from './settings/Updates.tsx';
 import { logProblem } from '@storystage/diagnostics';
 import { useAppearance } from './settings/appearance.ts';
 import { lookForFilms, type Unopened } from './settings/unopened.ts';
@@ -424,6 +432,11 @@ function StudioApp({
   const filmSounds = useMemo(() => new FilmSounds(), []);
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
+  /** Shows a block in the code, which Sound may be lying over. */
+  const showBlock = (node: NodeId) => {
+    setCodeView('code');
+    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+  };
   // One packer for the host: a new one each render would make every save look new to useSaving.
   const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
   // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
@@ -848,6 +861,15 @@ function StudioApp({
       />
     ) : null;
 
+  const mustSee = () => (thisVersionHasAFault(host.updates) ? ('checks' as const) : null);
+  // The browser version has no Prompter, and its tab says so.
+  const prompterCards = (
+    <>
+      {setup.card ?? <NeutralNote>{messages.t('note.prompterNotInBrowser')}</NeutralNote>}
+      <PrompterUseCard host={host} />
+    </>
+  );
+
   if (phase.kind !== 'studio') {
     return (
       <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
@@ -875,15 +897,38 @@ function StudioApp({
               >
                 {words.t('lesson.backToNames')}
               </Button>
-              <WithUpdates
-                version={host.version}
-                updates={host.updates}
-                onCloseToUpdate={closeToUpdate}
-                top={<SettingsInForceCard policy={host.policy} />}
-              >
-                {setup.card}
-                <ClassSetup host={host} />
-              </WithUpdates>
+              <SettingsTabs
+                start="class"
+                mustSee={mustSee}
+                pages={[
+                  {
+                    id: 'class',
+                    mark: <SettingsInForceMark policy={host.policy} />,
+                    cards: (
+                      <>
+                        <SettingsInForceCard policy={host.policy} />
+                        <ClassSetup host={host} />
+                      </>
+                    ),
+                  },
+                  ...(host.updates
+                    ? [
+                        {
+                          id: 'checks' as const,
+                          mark: <UpdateMark updates={host.updates} />,
+                          cards: (
+                            <WithUpdates
+                              version={host.version}
+                              updates={host.updates}
+                              onCloseToUpdate={closeToUpdate}
+                            />
+                          ),
+                        },
+                      ]
+                    : []),
+                  ...(setup.card ? [{ id: 'prompter' as const, cards: prompterCards }] : []),
+                ]}
+              />
             </main>
           )}
           {phase.kind === 'unavailable' && (
@@ -983,7 +1028,9 @@ function StudioApp({
       <input
         ref={aliceInput}
         type="file"
-        accept={acceptFor('.a3p,.a3w')}
+        // `.zip` too: a world is one, and some computers add it to the name. S6's import goes by
+        // what's in the file, and refuses any other zip.
+        accept={acceptFor('.a3p,.a3w,.zip')}
         hidden
         aria-label={words.t('alice.file')}
         onChange={(e) => {
@@ -1158,35 +1205,75 @@ function StudioApp({
               setMode(next);
             }}
             settings={
-              <WithUpdates
-                version={host.version}
-                updates={host.updates}
-                onCloseToUpdate={closeToUpdate}
-                top={<SettingsInForceCard policy={host.policy} />}
-                last={
-                  <AboutCard
-                    version={host.version}
-                    credits={models.credits}
-                    openLink={host.openLink}
-                  />
-                }
-              >
-                <AccessibilityCard />
-                <TalkToTypeCard host={host} />
-                <VoicesCard studio={phase.kind === 'studio' ? studio : null} voices={voices} />
-                {setup.card}
-                <ClassSetup
-                  host={host}
-                  open={{ pupil: folder?.pupil.id ?? null, film: film?.saver.key ?? null }}
-                />
-                <HelpCard openLink={host.openLink} />
-                <SelfTestCard
-                  models={models}
-                  {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
-                />
-                <GamepadCard />
-                <ReportProblemCard host={host} models={models} />
-              </WithUpdates>
+              <SettingsTabs
+                start={hasClass ? 'class' : 'access'}
+                mustSee={mustSee}
+                pages={[
+                  {
+                    id: 'class',
+                    mark: <SettingsInForceMark policy={host.policy} />,
+                    cards: (
+                      <>
+                        <SettingsInForceCard policy={host.policy} />
+                        <ClassSetup
+                          host={host}
+                          open={{ pupil: folder?.pupil.id ?? null, film: film?.saver.key ?? null }}
+                        />
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'checks',
+                    mark: <UpdateMark updates={host.updates} />,
+                    cards: (
+                      <WithUpdates
+                        version={host.version}
+                        updates={host.updates}
+                        onCloseToUpdate={closeToUpdate}
+                      >
+                        <SelfTestCard
+                          models={models}
+                          {...(phase.kind === 'studio'
+                            ? { film: () => studio.session.production() }
+                            : {})}
+                        />
+                        <GamepadCard />
+                        <ReportProblemCard host={host} models={models} />
+                      </WithUpdates>
+                    ),
+                  },
+                  {
+                    id: 'access',
+                    cards: (
+                      <>
+                        <AccessibilityCard />
+                        <TalkToTypeCard host={host} />
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'voices',
+                    cards: (
+                      <VoicesCard
+                        studio={phase.kind === 'studio' ? studio : null}
+                        voices={voices}
+                      />
+                    ),
+                  },
+                  { id: 'prompter', cards: prompterCards },
+                  { id: 'help', cards: <HelpCard openLink={host.openLink} /> },
+                  {
+                    id: 'about',
+                    cards: (
+                      <AboutCard
+                        version={host.version}
+                        credits={models.credits}
+                        openLink={host.openLink}
+                      />
+                    ),
+                  },
+                ]}
+              />
             }
             panels={{
               storyboard: (
@@ -1221,7 +1308,7 @@ function StudioApp({
                   }
                   studio={studio}
                   voices={voices}
-                  onReveal={(node) => setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }))}
+                  onReveal={showBlock}
                   host={editors}
                   editorDefault={host.policy.editor.default}
                   allowImportedWithoutStoryboard={
@@ -1245,7 +1332,7 @@ function StudioApp({
                   onViewChange={setCodeView}
                   onGoToBlock={(scene, node) => {
                     setPlace({ scene, frame: null });
-                    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                    showBlock(node);
                   }}
                 />
               ),
@@ -1273,7 +1360,7 @@ function StudioApp({
                     onPlayed={sceneLengths.onPlayed}
                     onOpenProductionStage={(node, at) => {
                       if (at) setPlace(at);
-                      setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                      showBlock(node);
                       setMode('production');
                     }}
                   />

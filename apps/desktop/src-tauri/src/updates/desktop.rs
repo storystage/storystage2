@@ -15,11 +15,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use storystage_policy::flow::{AtExit, Code, Flow, Found, Kept, Next, State};
-use storystage_policy::update::{manifest_url, offer, Offer, Rollout};
+use storystage_policy::update::{is_newer, manifest_url, offer, with_small, Offer, Rollout};
 use storystage_policy::{PolicyInForce, UpdatePolicy};
 use storystage_updates::{
     clear, clear_installer_copies, clear_part, free_space, installer_is_running, is_still, metered,
-    read_small, Addresses, Alone, Copies, Failure, Package, Stopped, Whole, LARGEST,
+    read_small, Addresses, Alone, Copies, Failure, KeptFiles, Package, Stopped, Whole, LARGEST,
 };
 use tauri::ipc::Channel;
 use tauri::utils::config::BundleType;
@@ -47,6 +47,15 @@ const SPARE: u64 = 200 * 1024 * 1024;
 /// How long a copy that has just been opened waits for another one's tidying, or its installer.
 const WAIT_FOR_OTHER: Duration = Duration::from_secs(20);
 
+/// The files a small update leaves alone (4.10), as this build has them. Empty in one that takes
+/// full updates only.
+const KEPT_FILES: &str = include_str!(concat!(env!("OUT_DIR"), "/kept_files.txt"));
+
+/// How a small installer that stopped opens the app again (4.10), and how long the app then waits
+/// for it to end.
+const STOPPED: &str = "--update-stopped";
+const WAIT_FOR_STOPPED: Duration = Duration::from_secs(10);
+
 /// What the last look read, kept so that the next start can show it without asking again.
 #[derive(Serialize, Deserialize)]
 struct LastLook {
@@ -55,6 +64,13 @@ struct LastLook {
     manifest: Value,
     /// On a held device, its channel's own file: it says whether the held version was withdrawn.
     channel: Option<Value>,
+}
+
+/// The build an offer is about, with each installer this copy could use. `flow` says which.
+#[derive(Clone)]
+struct Build {
+    full: Update,
+    small: Option<Update>,
 }
 
 pub struct Updates {
@@ -70,7 +86,7 @@ pub struct Updates {
     /// choice never lands last.
     saved: Mutex<Kept>,
     /// The build `flow`'s offer is about.
-    found: Mutex<Option<Update>>,
+    found: Mutex<Option<Build>>,
     studio: Mutex<Option<Channel<State>>>,
     told: Mutex<Option<State>>,
     cancel: Mutex<Option<watch::Sender<bool>>>,
@@ -90,6 +106,12 @@ fn now() -> u64 {
 impl Updates {
     fn package(&self) -> PathBuf {
         self.folder.join("update-download")
+    }
+
+    /// The offer's installer. `flow` is held for it, so that both are about the same build.
+    fn installer(&self, flow: &Flow) -> Option<Update> {
+        let build = lock(&self.found).clone()?;
+        Some(build.small.filter(|_| flow.takes_small()).unwrap_or(build.full))
     }
 
     /// Writes down what's kept, and tells the studio if anything it sees has changed.
@@ -222,7 +244,14 @@ pub fn start(app: &AppHandle) {
     let kept: Kept = read(&kept_in).unwrap_or_default();
     if kept.installing(&installed) {
         let installer = || installer_is_running(&std::env::temp_dir(), &app.package_info().name);
-        if matches!(opened, Opened::Waited | Opened::NotYet) || installer() {
+        // It opened this copy itself, and is about to end (4.10).
+        let stopped = std::env::args_os().any(|word| word == STOPPED);
+        let since = Instant::now();
+        while stopped && installer() && since.elapsed() < WAIT_FOR_STOPPED {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let waited = opened == Opened::Waited && !stopped;
+        if waited || opened == Opened::NotYet || installer() {
             // It would end this copy without asking. It opens the app again, or the person does.
             std::process::exit(0);
         }
@@ -372,6 +401,17 @@ fn announced_size(update: &Update) -> Option<u64> {
     ours.get("bytes")?.as_u64().filter(|bytes| (1..=LARGEST).contains(bytes))
 }
 
+/// The build's small installer, if it has one that fits this copy (4.10).
+async fn small_of(app: &AppHandle, full: &Update) -> Option<Update> {
+    let kept = KeptFiles::read(KEPT_FILES)?;
+    let manifest = with_small(&full.raw_json, kept.number())?;
+    let url = manifest_url(&app.state::<Updates>().policy)?;
+    let small = build_in(app, &url, manifest).ok()?;
+    let folder = std::env::current_exe().ok()?.parent()?.to_owned();
+    let all_there = tauri::async_runtime::spawn_blocking(move || kept.all_in(&folder)).await;
+    all_there.unwrap_or(false).then_some(small)
+}
+
 async fn looked(app: &AppHandle, update: Update, channel: Option<Value>, at: u64) {
     let updates = app.state::<Updates>();
     let read_fields = |value: Value| serde_json::from_value::<Rollout>(value).ok();
@@ -387,6 +427,12 @@ async fn looked(app: &AppHandle, update: Update, channel: Option<Value>, at: u64
     };
     let number = bucket(&updates.folder.join("update-bucket"));
     let offer = offer(&updates.policy, &updates.installed, &update.version, &fields, number);
+    let ours = matches!(offer, Offer::Move | Offer::Replace);
+    let small = if ours && is_newer(&updates.installed, &update.version) {
+        small_of(app, &update).await
+    } else {
+        None
+    };
     let next = {
         let mut flow = lock(&updates.flow);
         let next = flow.looked(
@@ -394,6 +440,7 @@ async fn looked(app: &AppHandle, update: Update, channel: Option<Value>, at: u64
                 offer,
                 version: &update.version,
                 bytes: announced_size(&update),
+                small: small.as_ref().and_then(announced_size),
                 notes: update.body.as_deref().unwrap_or_default(),
                 fields: &channel,
             },
@@ -401,8 +448,7 @@ async fn looked(app: &AppHandle, update: Update, channel: Option<Value>, at: u64
         );
         // A download or an install that began meanwhile keeps the build it's for.
         if !flow.holds_its_build() {
-            let ours = matches!(offer, Offer::Move | Offer::Replace);
-            *lock(&updates.found) = ours.then_some(update);
+            *lock(&updates.found) = ours.then_some(Build { full: update, small });
         }
         next
     };
@@ -435,7 +481,7 @@ async fn go_on(app: &AppHandle, mut next: Next) {
 fn kept_is_good(app: &AppHandle) -> bool {
     let updates = app.state::<Updates>();
     let finished = lock(&updates.flow).kept().finished.clone();
-    let update = lock(&updates.found).clone();
+    let update = updates.installer(&lock(&updates.flow));
     let (Some(finished), Some(update)) = (finished, update) else { return false };
     let whole = Whole { bytes: finished.bytes, sha256: finished.sha256 };
     is_still(&updates.package(), &whole) && is_genuine(&update, &updates.package())
@@ -471,7 +517,7 @@ pub fn download(app: &AppHandle, asked: bool) -> Result<(), Code> {
         if flow.downloading() {
             return Ok(());
         }
-        let update = lock(&updates.found).clone().ok_or(Code::Internal)?;
+        let update = updates.installer(&flow).ok_or(Code::Internal)?;
         flow.download(asked)?;
         let (cancel, cancelled) = watch::channel(false);
         *lock(&updates.cancel) = Some(cancel);
@@ -690,7 +736,7 @@ fn install(
     // The app can't see how the installer does, so what it's trying is on the disk first. A copy
     // opened meanwhile reads that too (`start`).
     updates.changed();
-    let update = lock(&updates.found).clone();
+    let update = updates.installer(&lock(&updates.flow));
     let started = update.is_some_and(|update| {
         // `install` checks the signature on the very bytes it installs: nothing can write to an
         // open `Package`.

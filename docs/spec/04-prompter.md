@@ -153,7 +153,7 @@ The native layer pins `system`, `tools` and the mode messages (section 1.8; spec
 | Content | Where | Fixed for a release? | Budget |
 |---|---|---|---|
 | Instructions (section 2.5, 13.8) | `system` | Yes | |
-| Story API catalog, from WP4 metadata: only the blocks something runs (`isBuilt`) | `system` | Yes | 40,000 tokens; a unit test fails above 45,000 |
+| Story API catalog, from WP4 metadata: only the blocks on offer (`isOffered`): something runs them, and nothing has replaced them | `system` | Yes | 40,000 tokens; a unit test fails above 45,000 |
 | The Backstage index: every **shipped** model, one short line each, by section and class (section 2.7) | `system` | Yes | 12,000 tokens (`CATALOGUE_INDEX_TOKEN_BUDGET`). It's the same text every request, so it caches |
 | Full Backstage lines for the models this request needs (section 2.7) | User turn, `<backstage_data>` | No | 6,000 tokens a turn |
 | Imported models in this class | User turn, as data | No | Part of the production |
@@ -1015,6 +1015,14 @@ A plan that puts an `add`, `change` or `stage` step after a when step isn't show
 - **Never runs:** a drop is refused if nothing in the plan or the scene lets the viewer move any of what's dropped, in the words the editors show beside such a block.
 - **An event's words name who it's about** once a learner has changed its step: "When penguin touches fox." Before, they showed the names in the phrase, `{setA}` and `{setB}`.
 
+**The joystick and its two buttons** (27.4, spec 22, section 5.2; S7, 30 Dec 2026). `steerWithJoystick` and `buttonPress` are when steps, for interactive films:
+
+- **Which button is a choice, not an object.** The step gives it in `button`, `button1` or `button2`, and the build and Plan only hold the event to it. Before, anything an event took that wasn't a number was read as an object.
+- **`buttonWords` is what the button says**, with the Story API's own limit and count (`buttonWordsFit`). It follows section 6.5: the script's words or the learner's, never Claude's, so with none given it's left out and the button shows its number. A name in braces is refused, as the button is there before the scene starts.
+- **`steerWithJoystick` holds no steps**, as `moveWithArrowKeys` doesn't. It takes a `speed`, a number more than 0, which the plan gives only if the learner did. Claude is told what a learner couldn't see from the plan (S3, 30 Dec): somebody in a car is steered by steering the car, and walls don't stop anything. For a maze, it offers what can happen at a wall instead (S1): `collisionStart` takes away a point, or sends the player back to a marker with a `moveTo` of no duration. A walk back would go through the walls, and touch them again. The marker is on the ground, as `moveTo` lifts the player to its height, and clear of the walls. Each wall is an object of its own, as touching goes by the box round a whole object. S3 tried the touch and the jump back on the real stage, with the joystick still pushed (30 Dec).
+- **The plan says both,** as the learner agrees to them: "When button 1, which says “Jump”, is pressed." and "Steer penguin with the joystick, at 3 metres a second."
+- **Change step** has which button, the words on it and how fast. The last two can be left empty. Where the step has no button yet, it says "Choose…".
+
 **No other method.** Blocks go only in the scene's script method and the plan's listeners: never in another of the scene's methods, a learner's procedure or a character's move (7.14). Their bodies are the learner's (6.9).
 
 **A frame's listener.** `code_frame`'s place is always in the script method, so in a frame's plan, the steps after a when step go in that step's listener, not at that place. Each block built there is linked to the frame, as a block the frame built (10.8), though it's inside a listener the build made. The listener itself isn't linked, as links are blocks in a statement list. Until this is built, a block in a new listener isn't linked: the runner counts the new listener as covering it.
@@ -1045,7 +1053,7 @@ When the build's last turn ends, every agreed step must have landed. If one hasn
 Section 6.4 holds an event's objects and number to its step. Three more things:
 
 - **An event's settings are its own, as the catalogue lists them for it** (spec 02, section 6): its `details` without `setOfVisuals`, which is its objects (6.4).
-  - `sceneStart`, `moveWithArrowKeys` and `letViewerMove` take none.
+  - `sceneStart`, `moveWithArrowKeys` and `letViewerMove` take none, `steerWithJoystick` takes `speed`, and `buttonPress` takes `buttonWords` with the two policies.
   - The three key events take `keys`, `heldKeyPolicy` and `multipleEventPolicy` (Story API 0.12.0).
   - Every other event takes only `multipleEventPolicy`.
 
@@ -1208,7 +1216,7 @@ A step keeps the fields it has, and stays flat, as a `repeat` step does (6.8). T
 - **`set`** takes one of four forms: `to`, a value or a name; `by`, a number to add; `lowest` and `highest`, for a random whole number; or `ask`, a question to the viewer (below). The random one is built as the maths menu's random whole number, which is on no object, and ticks for that or for the scene's own block in an older film (`randomEnds` in `progress.ts`). D's words there are "random whole number from … to …", "random number with decimals from … to …" and "random item from …" (spec 22, section 7.3; the owner's yes of 27 Dec 2026). The last two come to a step once that is built.
 - **Types are checked in the plan,** by the build's own rule (6.3): words can't be added to, a number can't be set to true, and only numbers can be "less than" or "greater than", as the program check says. "Is equal to" needs two sides of the same kind: the program check lets a number stand beside a word, and the answer is then always no. Only the plan check refuses that (S6): the studio runs the program check on every edit, so a film that already has one could then not be edited at all. A whole number and a number are the same kind.
 - **Film variables** (27.1; built 29 Dec 2026) are used the same way, by name alone: `{coins}`. A `variable` step makes one with a third setting, `for`, which is `film`; without it, the variable is the scene's: "Make a film variable, coins: a whole number that starts as 0." Its name follows `filmVariableNameProblem`. If the scene and the film each have a variable of one name, as a film made elsewhere could, a step that uses the name is refused, and asks for one to be renamed. It's never guessed.
-- **In Change step** (`ValueSteps.tsx`), a variable has "Which scenes" (this scene, or the whole film) and, in an interactive film, "Show on the screen" with the words the viewer sees. Changing what it holds keeps both. A `set` step can "Ask the viewer", with "How they answer": they type it, or choose from two to six. A new question starts with no words, as only the learner can give them, and the plan asks for some. Beside it is the note agreed for every question block: "Ask about the story, not the player. Don’t ask for a name, an age or anything private." A linear film offers neither, but shows one a plan already has, so it can be taken out.
+- **In Change step** (`ValueSteps.tsx`), a variable has "Which scenes" (this scene, or the whole film) and, in an interactive film, "Show on the screen" with the words the viewer sees. Changing what it holds keeps both. A `set` step can "Ask the viewer", with "How they answer": they type it, or choose from two to six. A new question starts with no words, as only the learner can give them, and the plan asks for some. Beside it is the note agreed for every question block: "Ask about the story, not the player. Don’t ask for a name, an age or anything private." A linear film offers neither, but shows one a plan already has, so it can be taken out. The scene's old random number (`getRandomWholeNumber`) isn't offered in an “If”, as the editors don't offer it (`isOffered`), but a plan that asks it already still shows it, and still builds.
 - **What Claude is told of them:** the program text has them in `Film`, with what each starts as, and `shownToViewer` in `<production_data>` gives the words beside each one the viewer sees. What a play of the film, or saved progress, left in one is never in the production, so it's never sent. Two tests hold that (`never-sent.test.ts` and the studio's `neverSent.test.ts`): the Prompter isn't built from anything that plays a film or keeps a place, and a new part of `<production_data>` has to be added to a list.
 
 - **Lists (27.9) are read, not planned with** (S1, 30 Dec 2026; planning with one comes later). A scene's list is in the program text like any other variable, `board: Text[] = ["X", "O"]`, with the blocks that use it. The text and the blocks both count items from 0 (the owner, 30 Dec 2026; spec 22, section 2.2), and the instructions say so. A plan that would make, change or use one is refused in words that are true: "board holds a list, and a plan can’t use a list yet. The learner can do this part in Blocks or Tiles." The check (`listsUsed`) covers every way to name one, `{board}` and `{board[1]}` in what somebody says too, which would otherwise show the viewer the braces.
@@ -1236,6 +1244,14 @@ Built 29 Dec 2026 (`viewer.ts`):
 - a plan that compares such an answer with words that aren't one of its choices is refused, as that `if` could never be true: "'the let door' isn't one of the choices.";
 - a linear film refuses them, as it does a click (`isViewerQuestion`, `LINEAR_FILM`), and still takes `if`, variables and chance;
 - the prompt says to offer a choice before a typed answer, and never to ask about the player.
+
+#### Tips for games and tracks (27.7)
+
+The instructions give advice only where a film would play wrongly and nothing would say so:
+
+- **Winning at a score:** the if goes straight after each step that changes the score, in the same event. An if at the start of a scene asks once, before anybody has scored.
+- **A track that isn't a loop:** `goAlong` isn't repeated on it, as each go would start with a straight run back through the scenery (spec 24, section 3). It goes forwards and then backwards, or the learner makes the track a loop.
+- **Somebody riding:** a `setVehicle` step first, and then only what they ride on goes along the track.
 
 #### Building, ticks and keeping
 

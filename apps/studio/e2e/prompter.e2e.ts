@@ -5,6 +5,7 @@ import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from './devStudio.ts';
 import { cancelled, said, saidBy, standInVoice } from './standInVoice.ts';
+import { openSettings } from './openSettings.ts';
 
 // The Prompter panel in a browser (07-ux section 2.4; spec 04 sections 4.5 and 6; WP13c), on the
 // studio's development server, where a test can give the Prompter scripted replies
@@ -433,7 +434,7 @@ test('an adult sets the Prompter up from the panel, and removes the key in Setti
   // The panel reads its status again, and is ready.
   await expect(prompter.getByRole('textbox', { name: 'Ask the Prompter' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'The Prompter');
   const card = page.getByRole('region', { name: 'The Prompter' });
   await expect(card.getByText(/a Claude key is in its secure store/)).toBeVisible();
   await card.getByRole('button', { name: 'Remove key' }).click();
@@ -606,7 +607,7 @@ test('Spoken steps speaks in the voice chosen in Settings › Voices (spec 06, 2
 }) => {
   await standInVoice(page, ['Test voice', 'Second voice']);
   await openStage(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Voices');
   const card = page.getByRole('region', { name: 'This device’s voice' });
   const picker = card.getByRole('button', { name: /Voice on this device/ });
   // The system's default is offered first, and used until another is chosen.

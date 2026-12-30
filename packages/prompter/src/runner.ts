@@ -55,6 +55,7 @@ import {
   enumValues,
   findEntry,
   findEvent,
+  isEnumName,
   isViewerEvent,
   typeOfClass,
   type ApiClass,
@@ -1998,6 +1999,10 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         if (typeof input.number !== 'number')
           return fail('bad_argument', `${event.name} needs number.`);
         args[param.name] = { id: mint(), kind: 'number', value: input.number };
+      } else if (isEnumName(param.type)) {
+        // Which of the joystick's buttons, as its step says. The plan check has read it.
+        const value = (step && given(step, param.name)) ?? '';
+        args[param.name] = { id: mint(), kind: 'enum', type: param.type, value };
       } else if (param.type.endsWith('[]')) {
         const names = lists[nextList++] ?? [];
         const refs = names.map((n) => ({ n, ref: objectRef(n, scene, mint) }));
@@ -2045,7 +2050,12 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
           })),
         };
       } else if (eventSettings(event).includes(d.name) && type)
-        details[d.name] = { id: mint(), kind: 'enum', type, value: d.value };
+        details[d.name] =
+          type === 'Number'
+            ? { id: mint(), kind: 'number', value: Number(d.value) }
+            : type === 'Text'
+              ? { id: mint(), kind: 'text', value: d.value.trim() }
+              : { id: mint(), kind: 'enum', type, value: d.value };
     }
     const clicked = event.details.includes('setOfVisuals') ? (lists[0] ?? []) : [];
     if (clicked.length > 0) {

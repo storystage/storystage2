@@ -9,6 +9,7 @@ import {
   canAct,
   classOfType,
   entriesOf,
+  isOffered,
   type FunctionEntry,
   type TypeName,
 } from '@storystage/story-api';
@@ -84,6 +85,11 @@ export interface StepQuestion {
   readonly words: string;
   readonly inputs: readonly StepInput[];
   readonly answer: StepAnswer;
+  /**
+   * Something better has replaced its block (`isOffered`), so it isn't offered. A plan made before
+   * may ask it, and Change step still shows it there.
+   */
+  readonly replaced?: true;
 }
 
 /** A question's settings, without `actor` among their objects: nobody is asked about themselves. */
@@ -115,6 +121,7 @@ export function stepQuestions(actor: string, stage: Stage, interactive: boolean)
             words: shortWords(entry),
             inputs: others(inputsOf(entry, stage), actor),
             answer,
+            ...(isOffered(entry) ? {} : { replaced: true as const }),
           },
         ];
   });
