@@ -840,6 +840,7 @@ export function ProductionStage({
                     if (next !== rehearsed) onRehearsed(next);
                   }}
                   onAnnounce={onAnnounce}
+                  {...(onReveal ? { onGoToBlock: onReveal } : {})}
                   active={active}
                   {...(makeStage ? { makeStage } : {})}
                   {...(startWorker ? { startWorker } : {})}
