@@ -121,6 +121,24 @@ function placement(t: Transform): JsonObject {
   };
 }
 
+/**
+ * A model as it's sent: its Backstage id, or what a stand-in is called, its shape and its size. Each
+ * part is named here, so that nothing the film's file keeps of a billboard's pictures can go along:
+ * not a picture, nor its file's name, nor the name a learner gave it (the owner, 30 Dec 2026). Any of
+ * them can be a child's name.
+ */
+function modelSent(model: SceneObjectSetup['model']): Json {
+  if (typeof model === 'string') return model;
+  const { standIn, shape, size } = model;
+  return {
+    standIn,
+    ...(shape !== undefined ? { shape } : {}),
+    ...(size !== undefined
+      ? { size: { x: round(size.x), y: round(size.y), z: round(size.z) } }
+      : {}),
+  };
+}
+
 /** The most characters of a 3D text's words that are sent: a scene can have many, of 1,000 each. */
 const WORDS_SENT = 200;
 
@@ -137,7 +155,7 @@ function object(
 ): JsonObject {
   return {
     id: o.id,
-    model: o.model as Json,
+    model: modelSent(o.model),
     class: o.class,
     // What a 3D text says as the scene starts. Empty, it shows nothing.
     ...(o.text !== undefined ? { text: cutWords(o.text) } : {}),
@@ -258,7 +276,7 @@ function line(l: ScriptLine): JsonObject {
 function sketch(s: PlacedSketch): JsonObject {
   return {
     id: s.id,
-    item: s.item as Json,
+    item: modelSent(s.item),
     facing: s.facing,
     x: round(s.x),
     y: round(s.y),
