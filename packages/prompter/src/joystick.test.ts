@@ -161,6 +161,11 @@ describe('steering with the joystick', () => {
     expect(listen(steer({ speed: '3' }), ['penguin']).details.speed).toMatchObject({ value: 3 });
   });
 
+  it('can move the camera too', () => {
+    expect(says([steer({}, { actor: 'camera' })])).toEqual([]);
+    expect(listen(steer({}, { actor: 'camera' }), ['camera']).event).toBe('steerWithJoystick');
+  });
+
   it('has a speed that’s a number more than 0', () => {
     for (const speed of ['fast', '0', '-2', '{score}', ''])
       expect(says([steer({ speed })])).toEqual(['The speed has to be a number more than 0.']);
