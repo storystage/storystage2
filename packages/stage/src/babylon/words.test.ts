@@ -116,6 +116,24 @@ describe('3D text', () => {
     expect(pictures.at(-1)!.words).toEqual(['Cat', 'owl']);
   });
 
+  it('changes as a learner types its first words, without building the scene again', async () => {
+    const stage = await shown({ text: 'C' });
+    const before = parts(stage);
+    for (const text of ['Ca', 'Cat', '', 'Cow']) {
+      await stage.load(setup({ text }));
+      expect(parts(stage).words).toBe(before.words);
+      expect(before.words.isEnabled()).toBe(text !== '');
+    }
+    expect(pictures.map((p) => p.words[0])).toEqual(['C', 'Ca', 'Cat', 'Cow']);
+  });
+
+  it('is drawn the same from Backstage, where its shape says what it is', async () => {
+    const model = { standIn: 'Hi', shape: 'text', size: STARTING_SIZE.text };
+    const { words, body } = parts(await shown({ model, text: 'Hi' }));
+    expect([words.isEnabled(), body.isEnabled()]).toEqual([true, false]);
+    expect(size(words).top - size(words).bottom).toBeCloseTo(1);
+  });
+
   it('keeps a very long text in a picture that every device can hold', async () => {
     const { words } = parts(await shown({ text: 'x'.repeat(1000) }));
     expect(pictures.at(-1)!.width).toBe(4096);
@@ -183,15 +201,6 @@ describe('3D text, wherever it’s played', () => {
     vi.unstubAllGlobals();
     expect(without).toEqual([true, true, false, false]);
     expect(withOne).toEqual(without);
-  });
-
-  it('is drawn the same from Backstage, where its shape says what it is', async () => {
-    vi.stubGlobal('OffscreenCanvas', Canvas);
-    const model = { standIn: 'Hi', shape: 'text', size: STARTING_SIZE.text };
-    const { words, body } = parts(await shown({ model, text: 'Hi' }));
-    vi.unstubAllGlobals();
-    expect([words.isEnabled(), body.isEnabled()]).toEqual([true, false]);
-    expect(size(words).top - size(words).bottom).toBeCloseTo(1);
   });
 
   it('starts the same on every stage, and only 3D text starts with words', async () => {
