@@ -538,7 +538,7 @@ describe('pictures on billboards and shapes (format 1.21.0; the owner, 30 Dec 20
     height: 64,
     bytes: 100,
     licence: 'own-work',
-    credit: 'Picture, made for this film',
+    credit: 'Picture, made by our class',
     ...over,
   });
   const BY = { licence: 'CC-BY-4.0', credit: 'Picture by Lee Moss (CC BY 4.0)' } as const;
@@ -577,7 +577,7 @@ describe('pictures on billboards and shapes (format 1.21.0; the owner, 30 Dec 20
         heading: 'Pictures',
         lines: [
           { text: 'Picture by Lee Moss (CC BY 4.0)', licence: expect.anything(), imported: true },
-          { text: 'Picture, made for this film', imported: true },
+          { text: 'Picture, made by our class', imported: true },
         ],
       },
     ]);
@@ -587,7 +587,7 @@ describe('pictures on billboards and shapes (format 1.21.0; the owner, 30 Dec 20
   it('gives the same line once, and leaves out a picture nothing shows', () => {
     const all = [picture('p1'), picture('p2'), picture('p3', BY)];
     expect(credited(showing(all, 'p1', 'p2', 'p1'))).toEqual([
-      { heading: 'Pictures', lines: [{ text: 'Picture, made for this film', imported: true }] },
+      { heading: 'Pictures', lines: [{ text: 'Picture, made by our class', imported: true }] },
     ]);
   });
 
