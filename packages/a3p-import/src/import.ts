@@ -153,11 +153,14 @@ export type ImportResult =
 
 const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 'event', 'unknown'];
 
-/** `wonderland.a3p` is "wonderland"; no name at all is "Alice world". */
+/**
+ * `wonderland.a3p` is "wonderland"; no name at all is "Alice world". An Alice file is a zip, so some
+ * computers save one as `wonderland.a3p.zip` (4 of the owner's own 5, 30 Dec 2026).
+ */
 const titleOf = (fileName: string | undefined) => {
   const base = (fileName ?? '')
     .replace(/^.*[\\/]/, '')
-    .replace(/\.a3[pw]$/i, '')
+    .replace(/\.a3[pw](\.zip)?$/i, '')
     .trim();
   return base === '' ? 'Alice world' : base;
 };

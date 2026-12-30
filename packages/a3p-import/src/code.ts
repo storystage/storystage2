@@ -8,8 +8,16 @@
  * details, events and the event's values come across by name. Everything that couldn't is in the
  * gaps, in plain words.
  */
-import { mapChildren, mintId, SCHEMA_VERSION, walk, type NodeId } from '@storystage/ast';
+import {
+  childrenOf,
+  mapChildren,
+  mintId,
+  SCHEMA_VERSION,
+  walk,
+  type NodeId,
+} from '@storystage/ast';
 import type {
+  AstNode,
   Call,
   Expression,
   FieldDecl,
@@ -46,7 +54,7 @@ import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.
 import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
-import { loopGaps } from './loops.ts';
+import { isChance, loopGaps, NEW_ANSWER } from './loops.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -109,10 +117,32 @@ const ARITHMETIC: Readonly<
   MINUS: 'subtract',
   TIMES: 'multiply',
   REAL_DIVIDE: 'divide',
-  INTEGER_DIVIDE: 'divide',
   REAL_REMAINDER: 'remainder',
   INTEGER_REMAINDER: 'remainder',
 };
+/** The longest value the import writes twice. A file can hold anything, so it can't double for ever. */
+const MOST_REPEATED = 40;
+
+/** Whether a value can be asked for twice in a row and be the same, without the viewer noticing. */
+function canRepeat(value: Expression): boolean {
+  let parts = 0;
+  const same = (node: AstNode): boolean =>
+    ++parts <= MOST_REPEATED &&
+    !isChance(node) &&
+    (node.kind !== 'functionCall' ||
+      (node.callee.kind === 'story' && !NEW_ANSWER.test(node.callee.name))) &&
+    childrenOf(node).every((c) => same(c.node));
+  return same(value);
+}
+
+/** The same value again, each part with an id of its own. */
+const copyOf = <T>(value: T, mint: () => NodeId): T => {
+  if (Array.isArray(value)) return value.map((v) => copyOf(v, mint)) as T;
+  if (typeof value !== 'object' || value === null) return value;
+  const copy = Object.entries(value).map(([key, v]) => [key, copyOf(v, mint)]);
+  return { ...Object.fromEntries(copy), ...('id' in value ? { id: mint() } : {}) } as T;
+};
+
 const COMPARE: Readonly<
   Record<string, 'equal' | 'notEqual' | 'less' | 'lessOrEqual' | 'greater' | 'greaterOrEqual'>
 > = {
@@ -603,6 +633,26 @@ export function buildProgram(
   };
 
   /**
+   * Alice's division of two whole numbers, which leaves out what's over: 7 / 2 is 3. StoryStage's
+   * keeps it, so it's taken off first: (7 - remainder of 7 / 2) / 2. Each side is worked out
+   * twice, so one that could change in between, or a long one, keeps its fraction, reported.
+   */
+  const wholeDivision = (left: Expression, right: Expression): Expression => {
+    const sum = (op: 'divide' | 'remainder' | 'subtract', a: Expression, b: Expression) =>
+      ({ id: mint(), kind: 'arithmetic', op, left: a, right: b }) as const;
+    if (!canRepeat(left) || !canRepeat(right)) {
+      gap({
+        kind: 'value',
+        what: 'a division of whole numbers',
+        why: 'Alice leaves out what’s over, so 7 divided by 2 is 3. StoryStage’s answer is 3.5.',
+      });
+      return sum('divide', left, right);
+    }
+    const over = sum('remainder', copyOf(left, mint), copyOf(right, mint));
+    return sum('divide', sum('subtract', left, over), right);
+  };
+
+  /**
    * Alice's random numbers, which are on no object, as StoryStage's aren't (spec 22, section 7.3).
    * Both ends of a whole one are included (spec 19, 5.3). A random true or false is 1 out of 0 and 1.
    */
@@ -760,6 +810,7 @@ export function buildProgram(
         const [a, b] = [nodeProp(e, 'leftOperand'), nodeProp(e, 'rightOperand')];
         if (asksPaint(left, a) && isWhite(b)) right = originalColours();
         else if (asksPaint(right, b) && isWhite(a)) left = originalColours();
+        if (op === 'INTEGER_DIVIDE') return wholeDivision(left, right);
         if (e.type === 'ArithmeticInfixExpression' && ARITHMETIC[op])
           return { id: mint(), kind: 'arithmetic', op: ARITHMETIC[op], left, right };
         if (e.type === 'RelationalInfixExpression' && COMPARE[op])

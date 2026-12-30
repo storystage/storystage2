@@ -622,6 +622,71 @@ describe('values (spec 19, 5.3)', () => {
     expect(valid(built)).toEqual([]);
   });
 
+  describe('a division of whole numbers, which is a whole number in Alice', () => {
+    const divide = (leftOperand: AliceNode, rightOperand: AliceNode) =>
+      n('ArithmeticInfixExpression', { leftOperand, operator: 'INTEGER_DIVIDE', rightOperand });
+    const move = (amount: AliceNode) =>
+      statement(
+        invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+          constant('MoveDirection', 'FORWARD'),
+          amount,
+        ]),
+      );
+    type Sum = { op?: string; left?: Sum; right?: Sum; value?: number };
+    const answer = (sum: Sum): number => {
+      if (sum.value !== undefined) return sum.value;
+      const [a, b] = [answer(sum.left!), answer(sum.right!)];
+      return { subtract: a - b, divide: a / b, remainder: a % b }[sum.op!]!;
+    };
+    const amount = (built: ReturnType<typeof build>) =>
+      (built.body[0] as unknown as { args: { amount: Sum } }).args.amount;
+
+    it('leaves out what’s over', () => {
+      for (const [a, b] of [
+        [7, 2],
+        [8, 2],
+        [-7, 2],
+        [1, 3],
+      ] as const) {
+        const made = build([move(divide(whole(a), whole(b)))]);
+        expect(answer(amount(made)), `${a} / ${b}`).toBeCloseTo(Math.trunc(a / b), 12);
+        expect(made.built.gaps).toEqual([]);
+        expect(valid(made.built)).toEqual([]);
+      }
+      const twice = build([move(divide(divide(whole(29), whole(3)), whole(2)))]);
+      expect(answer(amount(twice))).toBe(4);
+    });
+
+    it('keeps the fraction, reported, where asking twice could give two answers', () => {
+      const random = invoke(
+        n('TypeExpression'),
+        n(
+          'JavaMethod',
+          {},
+          {
+            java: {
+              kind: 'method',
+              name: 'nextIntegerFrom0ToNExclusive',
+              declaringClass: 'org.lgna.common.RandomUtilities',
+              parameters: [],
+            },
+          },
+        ),
+        [whole(10)],
+      );
+      const made = build([move(divide(random, whole(2)))]);
+      expect(amount(made)).toMatchObject({ op: 'divide', left: { kind: 'randomNumber' } });
+      expect(made.built.gaps).toMatchObject([{ what: 'a division of whole numbers' }]);
+    });
+
+    it('doesn’t grow without end, however many divide each other', () => {
+      let deep = whole(1);
+      for (let i = 0; i < 60; i++) deep = divide(deep, whole(2));
+      const made = build([move(deep)]);
+      expect(JSON.stringify(made.built.program).length).toBeLessThan(100_000);
+    });
+  });
+
   it('reports a value StoryStage doesn’t have, and the block keeps its usual one', () => {
     const { built } = build([
       statement(

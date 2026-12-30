@@ -121,6 +121,8 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
+7. **Dividing whole numbers** gives a whole number in Alice: 7 / 2 is 3. StoryStage keeps the fraction, so what's over is taken off first: (7 − remainder of 7 ÷ 2) ÷ 2. That works each side out twice, so where one is a random number, a question to the viewer, a function of the learner's own or very long, it keeps its fraction and is reported. An Alice Player export (`.a3w`) writes both of Alice's divisions as `/`, so there every one keeps its fraction (30 December 2026).
+
 ### 5.4 The last check
 
 Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):
@@ -161,7 +163,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 
 ## 8. Marking (9.3)
 
-`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type.
+`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p` (or `.a3p.zip`, as some computers save it: it opens like any other); it has one scene, named after the world's scene type.
 
 An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
 
