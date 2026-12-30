@@ -150,8 +150,9 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 - **Only an item of a variable or a field can be set.** No menu offers to set one in what a function gives. In an older film that has it, nothing changes.
 - **Equal lists** have the same length and the same items in order.
 - **A message to the page for an item that isn't there,** the first time for each block in a run, which stops nothing. It has the block's id, the place asked for, the list's length and what the block did. The page finds the list's name in the program. **Only Rehearse and the automatic check show it,** never the Screening room, the Player or an export (S5). It raises the runtime's protocol by one.
-- **The check leaves these notes out once a question has had its empty answer.** Nobody answers a question in the check, so "item (the answer) of squares" would ask for item 0 in a film that has nothing wrong. Rehearse still shows them, as a real person answers there.
+- **The check leaves these notes out once a question has had its empty answer.** Nobody answers a question in the check, and a number answer is then 0. So "item (the answer − 1) of squares", for a viewer who counts from 1, would ask for item −1 in a film that has nothing wrong. Rehearse still shows them, as a real person answers there.
 - **A loop that looks for something can run past the end:** "while item n of squares is 0, add 1 to n" never ends once every item is 0. The film stops with "This loop never ends", and Rehearse shows the note as well, as that's the real reason.
+- **When a read does stop the film,** the note goes first and then the error, with "stopped" as what the block did, so Rehearse can say why.
 - **A place that isn't a number at all** still stops the film.
 
 **In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
