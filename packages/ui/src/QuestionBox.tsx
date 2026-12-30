@@ -33,7 +33,8 @@ const MOST = 200;
 
 const isEditable = (el: Element | null) =>
   el !== null &&
-  (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable === true);
+  (el.matches('input:not([type="checkbox"], [type="radio"]), textarea, select') ||
+    (el as HTMLElement).isContentEditable === true);
 
 /**
  * A number as people type one: digits, one sign and one decimal mark, or `null`. A comma is the
@@ -66,6 +67,8 @@ function read(
 export function QuestionBox({ kind, message, choices, onAnswer }: QuestionBoxProps) {
   const box = useRef<HTMLDivElement>(null);
   const asked = useRef<HTMLParagraphElement>(null);
+  /** Where the focus was as the box came. */
+  const came = useRef<Element | null>(null);
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const why = useId();
@@ -78,15 +81,23 @@ export function QuestionBox({ kind, message, choices, onAnswer }: QuestionBoxPro
    */
   useLayoutEffect(() => {
     const here = box.current!;
-    const before = document.activeElement;
+    // Kept from the first time: React's StrictMode runs this twice, and by then it's in the box.
+    const before = (came.current ??= document.activeElement);
     if (!isEditable(before)) {
       asked.current!.focus({ preventScroll: true });
       here.scrollIntoView?.({ block: 'nearest' });
     }
     return () => {
       if (!here.contains(document.activeElement)) return;
-      if (before instanceof HTMLElement && before.isConnected)
-        before.focus({ preventScroll: true });
+      if (!(before instanceof HTMLElement)) return;
+      const back = () => {
+        if (before.isConnected) before.focus({ preventScroll: true });
+      };
+      back();
+      // Once more when everything is drawn: what it was on may have been put away for the box.
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) back();
+      });
     };
   }, []);
 

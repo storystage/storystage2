@@ -12,15 +12,17 @@ import {
   asksIn,
   isInteractive,
   isMarkerField,
+  sceneKeys,
   type Production,
   type SceneId,
 } from '@storystage/production';
-import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
+import { STORY_WORDS, findEvent, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
   describer,
   isSceneScript,
   methodTitle,
+  neverRuns,
   takesParameters,
   type PaletteTab,
 } from '@storystage/story-api/editing';
@@ -356,6 +358,16 @@ export function CodeEditor({
   const m = methods.find((x) => x.id === open)!;
   const linear = !isInteractive(p);
   const asks = asksIn(m);
+  // Beside an event for keys: whether a viewer without a keyboard has a button for each (spec 22).
+  const used = m.kind === 'listener' && findEvent(m.event)?.from === 'key' && sceneKeys(p, scene);
+  const buttons = used ? used.arrows.length + used.others.length : 0;
+  const needsKeyboard = !used
+    ? null
+    : buttons < used.named
+      ? words.t('keys.tooMany', { n: used.named })
+      : buttons === 0 && used.anyKey
+        ? words.t('keys.none')
+        : null;
   const drawn = () => {
     cantShow.current = null;
   };
@@ -536,6 +548,12 @@ export function CodeEditor({
             )}
           </div>
         )}
+        {/* Tiles says this itself, under the event's name (S6). */}
+        {shown === 'blocks' && m.kind === 'listener' && neverRuns(p.program, m) && (
+          <div className="fk-note">
+            <NeutralNote>{neverRuns(p.program, m)}</NeutralNote>
+          </div>
+        )}
         {/* Beside Tabs, not in it: React Aria draws what's in Tabs twice, once hidden. A new
             method's panel is a new one, as React Aria's was. */}
         <div
@@ -600,6 +618,11 @@ export function CodeEditor({
             </div>
           )}
         </div>
+        {needsKeyboard && (
+          <div className="fk-note">
+            <NeutralNote>{needsKeyboard}</NeutralNote>
+          </div>
+        )}
         {/* Under the code, so a question put in doesn't move the blocks as it lands. */}
         {asks && (
           <div className="fk-note">
