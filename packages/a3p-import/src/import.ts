@@ -115,12 +115,15 @@ export interface AliceSound {
   readonly stop: number | null;
 }
 
-/** A picture on one side of a billboard, as it was in the file (`addAlicePictures` puts it in). */
+/**
+ * A picture on one side of a billboard, or on a simple shape (`front`), as it was in the file
+ * (`addAlicePictures` puts it in).
+ */
 export interface AlicePicture {
-  /** The billboard, as the scene's set-up names it. */
+  /** The billboard or shape, as the scene's set-up names it. */
   readonly object: string;
   readonly side: 'front' | 'back';
-  /** Its file, or null if the Alice file hasn't got it. Billboards with one picture share it. */
+  /** Its file, or null if the Alice file hasn't got it. Things with one picture share it. */
   readonly bytes: Uint8Array | null;
 }
 

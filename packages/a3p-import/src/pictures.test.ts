@@ -189,11 +189,44 @@ describe('addAlicePictures', () => {
     );
     expect(r.production.manifest.pictures).toHaveLength(most);
     expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
-      [
-        `the picture on board${most}`,
-        'The film has all the pictures it can hold, so the billboard is plain there.',
-      ],
+      [`the picture on board${most}`, 'The film has all the pictures it can hold, so it’s plain.'],
     ]);
+  });
+
+  it('puts one on a simple shape, at the shape’s own size, and on no model', async () => {
+    const shape = (name: string, type: string) =>
+      field(name, javaType(type), create(javaType(type)));
+    const ball = shape('ball', 'SSphere');
+    const crate = shape('crate', 'SBox');
+    const cat = field('cat', javaType('SBiped'), create(javaType('SBiped')));
+    const paint = (of: AliceNode, type: string, picture: string) =>
+      statement(invoke(on(of), javaMethod(type, 'setPaint'), [pictureOf(picture)]));
+    const r = await opened(
+      [
+        paint(ball, 'SSphere', WIDE),
+        paint(crate, 'SBox', WIDE),
+        paint(cat, 'SBiped', TALL),
+        statement(
+          invoke(on(ball), javaMethod('SSphere', 'setRadius'), [n('DoubleLiteral', { value: 2 })]),
+        ),
+      ],
+      { boards: [ball, crate, cat] },
+    );
+    const at = Object.fromEntries(r.production.scenes[0]!.setup.objects.map((o) => [o.id, o]));
+    expect(r.times).toBe(1);
+    expect(at['ball']).toMatchObject({
+      frontPicture: r.production.manifest.pictures![0]!.id,
+      model: { shape: 'ball', size: { x: 4, y: 4, z: 4 } },
+    });
+    expect(at['crate']).toMatchObject({ model: { shape: 'box', size: { x: 1, y: 1, z: 1 } } });
+    expect(at['crate']!.frontPicture).toBe(at['ball']!.frontPicture);
+    expect(at['cat']).not.toHaveProperty('frontPicture');
+    expect(r.report.gaps.map((g) => g.what)).toContain('the picture on cat');
+    const again = openProduction(
+      saveProduction(r.production, { audio: new Map(), models: new Map(), pictures: r.files }),
+    );
+    if (again.status !== 'ok') throw new Error('It didn’t open again.');
+    expect(again.production.scenes).toEqual(r.production.scenes);
   });
 
   it('goes by the last of a side’s paints', async () => {
@@ -225,7 +258,7 @@ describe('addAlicePictures', () => {
       },
     ]);
     const two = await opened([front, set(poster, 'setPaint', pictureOf(TALL))], { allowed: false });
-    expect(two.report.gaps.map((g) => g.what)).toEqual(['the pictures on 2 billboards']);
+    expect(two.report.gaps.map((g) => g.what)).toEqual(['the pictures on 2 things']);
     expect(two.report.counts.value).toBe(1);
     // Nothing to say where there were none.
     expect((await opened([], { allowed: false })).report.gaps).toEqual([]);
@@ -243,14 +276,8 @@ describe('addAlicePictures', () => {
     expect(r.poster).toHaveProperty('frontPicture');
     expect(r.sign).not.toHaveProperty('backPicture');
     expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
-      [
-        'the picture on sign’s back',
-        'It isn’t a PNG, JPEG or WebP picture, so the billboard is plain there.',
-      ],
-      [
-        'the picture on poster’s back',
-        'The Alice file hasn’t got it, so the billboard is plain there.',
-      ],
+      ['the picture on sign’s back', 'It isn’t a PNG, JPEG or WebP picture, so the back is plain.'],
+      ['the picture on poster’s back', 'The Alice file hasn’t got it, so the back is plain.'],
     ]);
   });
 });

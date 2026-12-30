@@ -103,11 +103,11 @@ export interface WorldSetUp {
   readonly gaps: readonly ImportGap[];
   /** Each object whose model was swapped, in the order the scene has them. */
   readonly swaps: readonly AliceSwap[];
-  /** The billboards that start with a picture, for `addAlicePictures`. */
+  /** The billboards and simple shapes that start with a picture, for `addAlicePictures`. */
   readonly pictures: readonly WornPicture[];
 }
 
-/** A picture of the world's own on one side of a billboard. */
+/** A picture of the world's own on one side of a billboard, or on a simple shape (`front`). */
 export interface WornPicture {
   readonly object: string;
   readonly side: 'front' | 'back';
@@ -250,6 +250,8 @@ function paintOf(e: AliceNode | null): string | null {
   }
   return null;
 }
+
+const PAINTS = /^set(Back)?Paint$/;
 
 /** A picture, as paint. */
 const isPicture = (e: AliceNode | null): boolean => {
@@ -750,14 +752,16 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         });
       continue;
     }
-    if (s && /^set(Back)?Paint$/.test(name) && classes.get(onField!) === 'Billboard') {
-      const side = name === 'setPaint' ? 'front' : 'back';
+    const side = name === 'setBackPaint' ? 'back' : 'front';
+    const shape = objects.get(onField!)?.shape;
+    // A billboard has two sides, and any other shape one picture, over the whole of it.
+    if (s && PAINTS.test(name) && shape && (side === 'front' || shape === 'Billboard')) {
       const given = argument(0);
       // The last one counts, a picture or a colour.
       worn.delete(`${onField!} ${side}`);
       if (given && isPicture(given)) {
         worn.set(`${onField!} ${side}`, { object: onField!, side, key: pictureKey(given) });
-        // Behind a picture, Alice's board is white.
+        // Behind a picture, Alice's shape is white.
         s[side === 'front' ? 'paint' : 'backPaint'] = null;
         continue;
       }
@@ -769,7 +773,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         kind: 'setUp',
         what: `the picture on ${words(onField!)}${name === 'setBackPaint' ? '’s back' : ''}`,
         where,
-        why: 'StoryStage can only put a picture on a billboard, so it’s plain.',
+        why: 'StoryStage can only put a picture on a billboard or a simple shape, so it looks as it usually does.',
       });
       continue;
     }
