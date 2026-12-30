@@ -173,7 +173,9 @@ export function AnotherModelDialog({
                   onReveal(uses[0]!);
                 }}
               >
-                {words.t('production.check.block')}
+                {words.t(
+                  uses.length > 1 ? 'production.another.firstBlock' : 'production.check.block',
+                )}
               </Button>
             )}
             <Button variant={result.ok ? 'quiet' : 'secondary'} onPress={() => setItem(null)}>

@@ -253,6 +253,25 @@ describe('changeModel', () => {
     });
   });
 
+  it('takes the learner’s class for the new model when it had none of its own (S6)', () => {
+    const { p, cls } = taught();
+    const type = { kind: 'user', type: cls } as const;
+    // The fox's place is taken by a second Flyer that was never taught.
+    const plain = withSetup(withoutBlocks(p), { class: 'Flyer' }, 'fox');
+    const flyer = withTypes(
+      plain,
+      plain.program.types.map((t) => ({
+        ...t,
+        fields: t.fields.map((f) =>
+          f.name === 'fox' ? { ...f, type: { kind: 'story' as const, name: 'Flyer' as const } } : f,
+        ),
+      })),
+    );
+    const change = done(flyer, s1, 'fox', to(item('Flyer'), { type }));
+    expect(fieldOf(change.step.production, s1, 'fox').type).toEqual(type);
+    expect(change.step.edits.map((e) => e.kind)).toEqual(['retype']);
+  });
+
   it('names the blocks that ask for a joint it hasn’t got, on it and in its own moves', () => {
     const q = exampleProduction();
     const [has, hasnt, off] = [point(q, 'head'), point(q, 'leftWing'), point(q, 'tail')];

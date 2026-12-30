@@ -45,8 +45,8 @@ export interface AnotherModel {
   /** The Backstage item it becomes. */
   readonly item: Item;
   /**
-   * The new model's type when its class is another (as `NewObject.type`): the learner's class for
-   * it, or left out for the Story API's own. An object that stays of its class keeps its type.
+   * The new model's type (as `NewObject.type`): the learner's class for it, or left out for the
+   * Story API's own. An object already of a learner's class keeps it while the class is the same.
    */
   readonly type?: TypeRef;
   /** The item it is now, for the height it has: null for a stand-in, or a model that's missing. */
@@ -110,11 +110,13 @@ export function changeModel(
   if (!canChangeModel(object) || !canBeModel(item) || sameModel(object.model, item.id))
     return refuse({ code: 'notThisModel' });
 
-  // The field's type changes only with the class, so a learner's class for it, and its moves, stay.
+  // In the same Story API class, a learner's class for the object stays, with its moves. An object
+  // without one takes the new model's, or that class's moves wouldn't be on it (S6's review).
   const own = p.program.types.find((t) => t.methods.some((m) => m.id === found.method));
   const field = own?.fields.find((f) => f.name === name);
   const edits: EditOperation[] = [];
-  if (field && item.class !== object.class) {
+  const joins = field?.type.kind === 'story' && type?.kind === 'user';
+  if (field && (item.class !== object.class || joins)) {
     const to: TypeRef = type ?? { kind: 'story', name: typeOfClass(item.class) };
     // The caller's mistake, not the learner's, as in `addObject`.
     if (storyAncestor(to, new Map(p.program.types.map((t) => [t.id, t])))?.class !== item.class)

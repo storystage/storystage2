@@ -111,10 +111,10 @@ describe('Choose another model', () => {
     expect(screen.getByText('Its sketch changes on one frame of the storyboard too.')).toBeTruthy();
     expect(studio().production).toBe(before);
 
-    await user.click(screen.getByRole('button', { name: 'Change it' }));
+    await user.click(screen.getByRole('button', { name: 'Change the model' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(object().model).toBe('test/Flyer/owl');
-    expect(said).toEqual(['penguin is now Owl.']);
+    expect(said).toEqual(['penguin has a new model: Owl.']);
     expect(studio().undoLabel).toBe('Change penguin’s model');
 
     // One step, with the storyboard's sketch in it.
@@ -136,11 +136,11 @@ describe('Choose another model', () => {
     await user.click(opener());
     await user.click(choose('Sun'));
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'The colour you gave it goes, as this model gives out its own light.',
-      'Its pose goes. You can pose it again.',
+      'The colour you gave it won’t be kept, as this model glows.',
+      'Its pose won’t be kept. You can pose it again.',
       'Its sketch changes on one frame of the storyboard too.',
     ]);
-    await user.click(screen.getByRole('button', { name: 'Choose a different one' }));
+    await user.click(screen.getByRole('button', { name: 'Choose a different model' }));
     expect(choose('Owl')).toBeTruthy();
     expect(object().paint).toBe('red');
   });
