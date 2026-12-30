@@ -35,13 +35,13 @@ With a pilot teacher if you can, using their own class list (record no names in 
 | 4 | Each pupil finds their name and makes a film with a title of their own. | "Saved" each time. | |
 | 5 | Close everything. Next lesson (or an hour later), each pupil finds their name again. | **…'s films** shows their own film, and opens it as they left it. No one sees anyone else's film. | |
 | 6 | Two pupils share a device and swap: **Film › Switch pupil**. | Each sees only their own films. | |
-| 7 | A pupil deletes a film; the teacher finds it in **Settings › The bin** and puts it back. | It's back in that pupil's films. | |
+| 7 | A pupil deletes a film; the teacher finds it in **Settings › Class set-up › The bin** and puts it back. | It's back in that pupil's films. | |
 
 ## 4. Collect and hand back _(8.4)_
 
 | # | Do | Expect | ✓ |
 |---|---|---|---|
-| 1 | On a pupils' device: **Settings › Collect and hand back › Collect…**, and choose a folder (a USB stick or the school's shared drive). | "Collected … films." The folder has a folder for each pupil, each holding their `.storystage` files. | |
+| 1 | On a pupils' device: **Settings › Class set-up › Collect and hand back › Collect…**, and choose a folder (a USB stick or the school's shared drive). | "Collected … films." The folder has a folder for each pupil, each holding their `.storystage` files. | |
 | 2 | On the teacher's device, **Film › Open a copy…** one of them, add a mark to its logline, and **Save a copy…** back into the same pupil's folder. | The file in that folder is the marked one. | |
 | 3 | Back on the pupils' device: **Hand back…** and choose the same folder. | "Handed back … films." Each pupil finds "… (handed back)" beside their own film, which is unchanged. | |
 | 4 | Put a file that isn't a film in one pupil's folder, and hand back again. | It's listed under **Not handed back**, with the reason. | |
@@ -62,4 +62,4 @@ With a pilot teacher if you can, using their own class list (record no names in 
 
 ## Record
 
-The date, the build, the number and kinds of devices, the set-up time, which steps passed, and for each that didn't, what happened, in the studio's own words. No pupils' names. Then, on each kind of device, run **Settings › Self-test** › **Run the self-test**, and record its last line (`SELFTEST PASS` or `SELFTEST FAIL`); if it fails, paste its report into the results.
+The date, the build, the number and kinds of devices, the set-up time, which steps passed, and for each that didn't, what happened, in the studio's own words. No pupils' names. Then, on each kind of device, run **Settings › Checks & updates › Self-test** › **Run the self-test**, and record its last line (`SELFTEST PASS` or `SELFTEST FAIL`); if it fails, paste its report into the results.

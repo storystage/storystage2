@@ -84,4 +84,4 @@ What CI can't see: a system dialog, another app opening, or a real tablet. Use t
 
 ## Record
 
-For each device: the date, the build, which steps passed, and for each that didn't, what happened, in the studio's own words. Never record your key. Then, on each device, run **Settings › Self-test** › **Run the self-test**, and record its last line (`SELFTEST PASS` or `SELFTEST FAIL`); if it fails, paste its report into the results.
+For each device: the date, the build, which steps passed, and for each that didn't, what happened, in the studio's own words. Never record your key. Then, on each device, run **Settings › Checks & updates › Self-test** › **Run the self-test**, and record its last line (`SELFTEST PASS` or `SELFTEST FAIL`); if it fails, paste its report into the results.

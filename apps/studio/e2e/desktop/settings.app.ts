@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { settingsTab } from '../openSettings.ts';
 
 // What Settings says when this device's settings aren't all in force (spec 05, section 3.9), in the
 // real app with real settings files: who owns one decides whether it's the school's. The browser
@@ -90,7 +91,8 @@ async function openSettings(): Promise<Page> {
       .first()
       .click();
   await button.click({ timeout: 90_000 });
-  await expect(page.getByRole('heading', { name: 'Report a problem' })).toBeVisible();
+  await settingsTab(page, 'Class set-up');
+  await expect(page.getByRole('heading', { name: 'Pupils and folders' })).toBeVisible();
   return page;
 }
 
@@ -125,8 +127,9 @@ test('With no settings file, or a school’s with nothing wrong, Settings has no
   await stop();
   settings(['prompter.enabled=false'], 'administrators');
   page = await openSettings();
-  await expect(page.getByText('The Prompter is switched off by your school.')).toBeVisible();
   await expect(anyCard(page)).toHaveCount(0);
+  await settingsTab(page, 'The Prompter');
+  await expect(page.getByText('The Prompter is switched off by your school.')).toBeVisible();
 });
 
 test('A settings file that can’t be read is said to be, and the school isn’t named', async () => {
@@ -137,6 +140,7 @@ test('A settings file that can’t be read is said to be, and the school isn’t
   await expect(says).toContainText('Line 2: there is no equals sign.');
   await expect(says).toContainText('None');
   await expect(says.getByRole('listitem')).toHaveCount(0);
+  await settingsTab(page, 'The Prompter');
   await expect(page.getByText('The Prompter is off on this device.')).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/your school/i);
 });
@@ -148,9 +152,11 @@ test('A file no administrator made is said to be, with what’s used from it', a
   await expect(says).toBeInViewport();
   await expect(says.getByRole('listitem')).toHaveText(['prompter.enabled', 'editor.locked']);
   await expect(says).toContainText('settings that allow more are ignored');
+  await settingsTab(page, 'The Prompter');
   await expect(page.getByText('The Prompter is off on this device.')).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/your school/i);
   // The problem report follows the same rule.
+  await settingsTab(page, 'Checks & updates');
   await page.getByRole('button', { name: 'Make the report' }).click();
   const report = page.getByLabel('Problem report', { exact: true });
   // It runs its eight checks first.
@@ -175,5 +181,6 @@ test('A misspelt name in a school’s own file is said, and the rest are in use'
   await expect(says).toBeInViewport();
   await expect(says).toContainText('Line 1: unknown setting, ignored.');
   await expect(says.getByRole('listitem')).toHaveText(['prompter.enabled']);
+  await settingsTab(page, 'The Prompter');
   await expect(page.getByText('The Prompter is switched off by your school.')).toBeVisible();
 });

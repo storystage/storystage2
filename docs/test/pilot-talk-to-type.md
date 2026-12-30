@@ -9,7 +9,7 @@
 - **Consent:** the school has agreed, and has asked families in the way its own policy says. A child can say no, or stop at any time.
 - **No recordings:** don't record the child, on any device. StoryStage deletes the sound once it has turned it into words.
 - **No personal details:** write down no names. The child says only the sentences below, not words of their own.
-- **Set up:** open a new film, and turn on Talk to type in **Settings**. Use the **Logline** box in the Storyboard.
+- **Set up:** open a new film, and turn on Talk to type in **Settings › Accessibility**. Use the **Logline** box in the Storyboard.
 
 ## The check
 

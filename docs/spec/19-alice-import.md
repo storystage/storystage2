@@ -81,7 +81,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
     | `setOrientationRelativeToVehicle` | `transform.rotation`, likewise |
     | `setSize` | `transform.scale`: the size over the model's own size from Backstage, by height. Alice's flat terrain, and its blanket laid flat, have no height, so they go by width. For a stand-in, the size itself (see "Needs") |
     | `setScale` (Alice 3.4 and 3.5 write it for a size) | `transform.scale`: it's how many times the model's own size the object is, and Backstage has Alice's models at Alice's size. One of ours in place of a Sims 2 model is scaled from its own size. One scale each way, from the height, as for `setSize`; a model stretched in Alice is reported. A stand-in keeps all three |
-    | `SSphere.setRadius` | A ball's size: twice its radius each way, times its `setScale` |
+    | A shape's `setRadius`, `setBaseRadius`, `setInnerRadius`, `setOuterRadius` and `setLength` | The stand-in's size, times its `setScale`: a cylinder 3 m in radius and 5 m long is 6 by 5 by 6. A shape whose world sets none has Alice's own size for it, mostly 1 m each way. Alice has a ball and a ring round their own middle, and a stand-in stands on its base, so they're moved down by half their height (30 December 2026) |
     | `setPaint` (a `Color`) | `paint`: the colour's name in the Story API's list, else `#rrggbb`. White is left out for a model, as Alice's white leaves it as it was made, and kept for a stand-in. In code the same white becomes "original colours" (`ModelPaint.original`), also where it's compared with `getPaint`. A white held in a variable, or given to a learner's own method, stays white, as it may be meant for the sky or a light |
     | `setOpacity` | `opacity` |
     | `setName` | Nothing: the field's name is the object's id |
@@ -90,6 +90,10 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
     | `SGround.setOpacity`, `SGround.setVehicle` | Nothing, at their defaults; reported otherwise. A ground at opacity 0 can't be seen, so the scene has none |
     | `SScene.setAtmosphereColor`, `setFromAboveLightColor`, `setFromBelowLightColor`, `setFogDensity` | `backdrop.sky` and `backdrop.lighting`, where Backstage has that very colour or pair of lights: it has those of Alice's own starting scenes (`ALICE_SKIES`, `ALICE_LIGHTING`). So the colour is exact, and it's there before the film plays. `backdrop.fog`, always. Any other colour is a statement at the start of the script method, in the nearest colour the Story API names (5.3). Not reported: nothing is lost |
     | `SMarker.setVehicle`, its position and orientation, `setColorId` | A marker in `markers`, named as the field. Its ride, or one on it, is left out, reported: markers stay where they are |
+    | A joint's `setOrientationRelativeToVehicle` | Reported once for each object, as its pose: it starts in its usual one. Bringing the pose in needs how the model's joints rest, which only its file says |
+    | A joint's `setPositionRelativeToVehicle` | Reported once for each object. Ten or more on one object say nothing: Alice writes where every joint is when somebody's size changes |
+    | `setPaint` and `setBackPaint` with a picture | Reported once each: pictures don't come in yet. With no paint (`null`), nothing |
+    | Any call of an object that was left out | Nothing, as the report says that the object was |
     | Any other call | Kept as a statement at the start of the script method, and reported (0069). If no block can hold it either, it's a note there, and the report says that instead |
 
 5. **Axes.** Alice's forward is -Z and StoryStage's is +Z (`02-story-api.md` section 1). The whole world turns half a turn about Y: a position `(x, y, z)` becomes `(-x, y, -z)`, and an orientation `q` becomes `h q h⁻¹`, where `h` is the half turn. Each model is already turned to face +Z (`17-backstage.md`, rule 3), so an object that faced the camera in Alice faces it in StoryStage. A test checks it with a known world.
@@ -98,7 +102,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 ### 5.1 Calls
 
-1. **A call of one of Alice's methods** is matched to the Story API entry whose `alice` list names it (`SMovableTurnable.move` is `move`), on the object's class. Its arguments become the entry's parameters in order (Alice's `requiredArguments`), and its keyed arguments become details by name (`duration`, `animationStyle`, `asSeenBy` and the rest).
+1. **A call of one of Alice's methods** is matched to the Story API entry whose `alice` list names it (`SMovableTurnable.move` is `move`), on the object's class. A member no list names is looked for on the classes that one also is, as Alice before 3.6 had `say` and `think` on `SJointedModel`, not `SModel`: six of the 54 downloaded worlds lost every line of their dialogue (30 December 2026). Its arguments become the entry's parameters in order (Alice's `requiredArguments`), and its keyed arguments become details by name (`duration`, `animationStyle`, `asSeenBy` and the rest).
 2. **A call of a learner's method** is a call of that method, with a value for each input. One that can't come across is left empty, to choose again, and is reported. An input keeps its meaning: Alice's `Paint` is `Paint` and `AudioSource` is `Audio`. One of a type StoryStage hasn't got (`Position`) takes any object (`Thing`, or a list of them), and is reported. 3D text (`STextModel`) is `TextModel` wherever it's a type, an object's field, an input, a variable or a class's `extends`, as `Text` is words (spec 02, section 1, rule 3; format 1.10.0); Alice's `String` is `Text`.
 3. **A member Alice has and the Story API left out** (`dropped.ts`) leaves a **note in its place** (0069): "In Alice: cat move toward chair. StoryStage leaves this out: (the reason from `dropped.ts`)". The note keeps the statement's switched-off state. The report lists it with its method and position.
 4. **A member neither has nor left out** (newer Alice, or an Alice extension) leaves the same kind of note, with "StoryStage doesn't know this Alice block", and is reported.
@@ -114,6 +118,10 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 **Blocks aimed at a joint** differ from Alice in three ways (spec 02, section 2b, rule 11). With `place`, Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways; StoryStage counts only the head's turn, from the way its object faces, and goes by the way the object faces for the rest. Alice lines the thing up with the joint itself; StoryStage lines it up with the middle of the joint's skin. With `orientTo` and `moveAndOrientTo`, Alice lines the thing up with the joint's own axes, which are tilted at most joints; StoryStage goes by how far the joint has turned from rest. The report has a line for each of the three aimed at a joint, saying to play the scene and check. None of the 54 worlds tried has one.
 
+**Riding on a joint** isn't something the stage does: a thing rides on the whole of another. So `setVehicle` with a joint, as in a first-person view from a character's head, rides on the whole object and is reported (30 December 2026). Before, it stopped the film, and the report didn't say so.
+
+**A stand-in has only the joints its class has,** and a prop has none, so a block for any other part leaves a note too, as does a list with one in it.
+
 ### 5.3 Values
 
 1. **Alice's enum values** become the Story API value of the same meaning, by the table in `src/values.ts` (`MoveDirection.FORWARD` is `forward`, `TurnDirection.LEFT` is `left`). Alice's names never reach the program. Directions keep their meaning, not their axis: Alice's forward is StoryStage's forward.
@@ -126,16 +134,29 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
+7. **Dividing whole numbers** gives a whole number in Alice: 7 / 2 is 3. StoryStage keeps the fraction, so what's over is taken off first: (7 − remainder of 7 ÷ 2) ÷ 2. That works each side out twice, so where one is a random number, a question to the viewer, a function of the learner's own or very long, it keeps its fraction and is reported. An Alice Player export (`.a3w`) writes both of Alice's divisions as `/`, so there every one keeps its fraction (30 December 2026).
+
+### 5.3a The scene's own variables
+
+A game in Alice keeps its score, its lives or "has won" as a property of the scene, and so do the scenes that go through a list of objects. Each one is a scene variable here ([spec 22](22-games-and-rides.md), section 2), with the start value it had (30 December 2026).
+
+1. **What comes across:** numbers, words, true or false, objects, sounds, joints and colours, and lists of any of them. A list longer than 100 stays as long as it is.
+2. **Alice's hidden methods:** Alice makes `getScore()` and `setScore(3)` for each property, and `getScores(0)` for one that's a list. They become reading and setting the variable, or the list's item. So do those of a learner's class, as in `hero.setLives(2)`. They're told by their type in the file (`Getter`, `Setter`, `ArrayItemGetter`, `ArrayItemSetter`), never by their name: a function the maker wrote is a `UserMethod`, so it stays theirs even when it's called `getScore`.
+3. **A list keeps its length.** Alice's lists are arrays, so nothing in a world can make one longer or shorter. An event can change an item while the scene plays, and it does the same here.
+4. **One whose start value can't come across** is left out and reported, and so is each block that uses it.
+5. **Why it matters:** before this, 18 of the 54 downloaded worlds lost a variable, and with it every test that read one. A test that can't be read takes its whole `if` or loop with it.
+
 ### 5.4 The last check
 
 Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):
 
 1. **A statement that names something that isn't there,** or that the Story API says doesn't fit, becomes a note and is reported. Before this, the first kind had the whole world refused as damaged, and the second stopped Blocks from opening.
 2. **A variable that can't come across takes every statement that uses it with it,** each with its own note. The check runs again until nothing is left.
-3. **A value that couldn't come across is empty,** as a new block's is, for the learner to choose. It was left out at first, and then every edit to the film was refused, as the edit session (spec 01, section 4.5) makes an edit only if the whole program has no problems. So the finished program always passes `checkProgram`. An event, a class's variable and an input's default aren't statements, so they can't become notes: a value of theirs that doesn't fit is emptied too, or left out where the event can do without it (a detail, such as which keys), and reported.
+3. **A value that couldn't come across is empty,** as a new block's is, for the learner to choose. It was left out at first, and then every edit to the film was refused, as the edit session (spec 01, section 4.5) makes an edit only if the whole program has no problems. So the finished program always passes `checkProgram`. A block of the Story API's with a value missing is switched off, as the film would stop there; the report says so (30 December 2026). A question with one missing goes, and what asked it is treated in the same way. An event, a class's variable and an input's default aren't statements, so they can't become notes: a value of theirs that doesn't fit is emptied too, or left out where the event can do without it (a detail, such as which keys), and reported.
 4. **An `if` whose test can't be read** becomes a note, and is reported. So does a loop whose number, test or list can't be.
 5. **What was inside a statement that becomes a note is kept** after it, switched off, so the learner can use it again. The note and the report say how many blocks there are.
 6. **A variable whose name is taken** gets a number after it (`score2`), reported. Alice's `performCustomSetup` and `myFirstMethod` become one script here, and an event's values have names of their own.
+7. **A name used twice is changed,** and reported. Alice lets a procedure or a function have an object's name, and a film can't: it's called "theEnd2" instead, and everything that calls it still does, as calls go by id. Before 30 December 2026 one such name had the whole world refused as damaged, as it did 3 of 34 downloaded worlds.
 
 ### 5.5 Loops that would stop the film
 
@@ -147,6 +168,18 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.
 3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
 4. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
+
+### 5.6 Lists that two things share
+
+In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
+
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
+
+1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
+2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
+3. **It doesn't notice a list inside a list.** That's rare, and no menu here makes one.
+4. **It goes through the program once,** so no file can make it take long.
+5. **One of the 79 worlds S6 has gets it,** for one list.
 
 ## 6. Events
 
@@ -166,7 +199,7 @@ The report is a list the studio shows after an import, grouped by kind (models, 
 
 ## 8. Marking (9.3)
 
-`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p`; it has one scene, named after the world's scene type.
+`manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p` (or `.a3p.zip`, as some computers save it: it opens like any other); it has one scene, named after the world's scene type.
 
 An imported world has code but no story yet, so its storyboard starts with something to write over (the owner, 28 Dec 2026):
 
@@ -190,12 +223,14 @@ An imported world has code but no story yet, so its storyboard starts with somet
 | Section 10: the parser, its limits, and what it refuses | `packages/a3p-import/src/tweedle.test.ts` | Unit |
 | Section 10: Tweedle as the same graph: values, details, joints, loops, events, the set-up, the learner's own classes | `packages/a3p-import/src/tweedle-decode.test.ts` | Unit |
 | Section 10: the file told by its contents, and damaged files | `packages/a3p-import/src/read-a3w.test.ts` | Unit |
+| Section 10, point 4: an `.a3p`'s own sounds | `packages/a3p-import/src/sounds.test.ts` | Unit |
 | Section 10: whose model an object gets, sounds, what's left out, and saving and opening again | `packages/a3p-import/src/import-a3w.test.ts` | Unit |
 | Section 10: a made-up world through the real worker, picture tools and sound decoder, still there after a reload; and a world with Sims 2 models | `apps/studio/e2e/lesson.e2e.ts` | Browser |
 | Section 11: the table against the licence audit and Backstage's own list, looks, people, and every way a Sims 2 model can be named | `packages/a3p-import/src/sims.test.ts` | Unit |
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
 | Section 3, points 2 and 3: the script for each way a scene can start, and methods that were renamed | `packages/a3p-import/src/start.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
+| Section 5.3a: a scene's own variables, Alice's hidden methods, and a class's variable used from the scene | `packages/a3p-import/src/scene-variables.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
 | Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
@@ -208,10 +243,10 @@ An imported world has code but no story yet, so its storyboard starts with somet
 
 An `.a3w` is what Alice's File > Export writes. It holds the same world as the `.a3p`, written differently: the code as Tweedle text (`src/*.twe`), the 3D models as glTF, and a JSON manifest. The import tells the two apart by what's in the file, never by its name.
 
-1. **One import, two readers.** `readA3w` parses the Tweedle and builds the same graph `decodeAlice` gives (section 2), so sections 3 to 8 hold for both. Alice's 34 starters were exported by Alice 3.9.1 and compared: the 24 without Sims 2 models give the same scenes and the same program as their `.a3p`, with the same report. The export does differ from the `.a3p` in one way: a comment of two lines becomes two comments.
+1. **One import, two readers.** `readA3w` parses the Tweedle and builds the same graph `decodeAlice` gives (section 2), so sections 3 to 8 hold for both. Alice's 34 starters were exported by Alice 3.9.1 and compared: the 24 without Sims 2 models give the same scenes and the same program as their `.a3p`, with the same report. The export does differ from the `.a3p` in one way: a comment of two lines becomes two comments. Alice 3.7 leaves the manifest's `fileType` out, so a manifest without one is read; one that names another kind of file is refused.
 2. **The Sims 2's models are never unpacked** (section 11). Of any model, only the looks the world uses are.
 3. **Which model an object gets:** Backstage's own, in the variant asked for; else the file's (`importAliceModels`, spec 17); else Backstage's in another variant; else a labelled stand-in, with the reason in the report (one that copies a brand, a damaged model). Alice's six weapons come in like its other models (the owner, 25 December 2026). Each model from the file is kept in the film (decision 0049). One of Alice's gallery has the licence `alice-gallery`; anybody else's is "not sure" until the learner answers, which keeps the film in school. The result lists what came in (`broughtModels`: id, name, whose it is and, for somebody's own, its maker) for the report and the licence questions.
-4. **Sounds** come in with the blocks that play them, and the part of each that Alice played. How loud each one plays goes on its block (section 5.1, point 9). A worker can't decode a sound, so the page adds them (`addAliceSounds`, `@storystage/a3p-import/sounds`), through the same checks as a sound the learner picks. Each starts as "not sure". One that can't come in is reported.
+4. **Sounds** come in with the blocks that play them, and the part of each that Alice played. So do an `.a3p`'s, whose code names each by its id in `resources.xml` (30 December 2026). How loud each one plays goes on its block (section 5.1, point 9). A worker can't decode a sound, so the page adds them (`addAliceSounds`, `@storystage/a3p-import/sounds`), through the same checks as a sound the learner picks. Each starts as "not sure". One that can't come in is reported.
 5. **Pictures** (a photo on a billboard) are left for later, and the report lists them.
 6. **Tweedle is untrusted text.** The parser is ours, written from what Alice 3.9.1's export writes, and nothing was copied from Carnegie Mellon's grammar. It runs nothing. It's linear in the text's length, has the archive's limits on size and depth, with 4 MB for all of a world's code and lists together (the largest starter has 292 KB), and refuses what it can't read as damaged, never quoting it.
 7. **No real `.a3w` is a test file.** One holds Carnegie Mellon's models, so the tests make their own (`@storystage/a3p-import/testing-a3w`), and the comparison in point 1 was run by hand, outside the repository.

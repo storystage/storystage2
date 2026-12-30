@@ -83,6 +83,8 @@ pub struct Shown {
     pub bytes: Option<u64>,
     pub notes: String,
     pub reason: String,
+    /// The small installer to this version failed here, so this is the full one (4.10).
+    pub after_small: bool,
 }
 
 /// `UpdateState`.
@@ -119,6 +121,9 @@ pub struct Trying {
     /// Whether the person has been told that it didn't finish.
     #[serde(default)]
     pub told: bool,
+    /// Whether it was the small installer (4.10).
+    #[serde(default)]
+    pub small: bool,
 }
 
 /// A whole download, checked, that's still on the disk.
@@ -143,6 +148,8 @@ pub struct Kept {
     pub checked_from: String,
     /// Whether that look said the installed version was withdrawn.
     pub withdrawn: bool,
+    /// The version whose small installer didn't work here, so it takes the full one (4.10).
+    pub small_failed: Option<String>,
 }
 
 impl Kept {
@@ -159,7 +166,10 @@ impl Kept {
 pub struct Found<'a> {
     pub offer: Offer,
     pub version: &'a str,
+    /// The full installer's size.
     pub bytes: Option<u64>,
+    /// The small installer's, if there's one that fits this copy (4.10).
+    pub small: Option<u64>,
     pub notes: &'a str,
     /// The channel's fields. On a held device they only say why its version was withdrawn.
     pub fields: &'a Rollout,
@@ -203,6 +213,10 @@ pub struct Flow {
     phase: Phase,
     looking: bool,
     offer: Option<Shown>,
+    /// The offer's installer is the small one.
+    small: bool,
+    /// The full one's size, for when the small one fails.
+    full_bytes: Option<u64>,
     withdrawn: Option<String>,
     received: u64,
     needed: Option<u64>,
@@ -235,14 +249,21 @@ impl Flow {
         } else {
             None
         };
+        if kept.checked_from != installed {
+            kept.small_failed = None;
+        }
         let mut error = None;
         let arrived = kept.trying.as_ref().is_some_and(|trying| trying.version == installed);
         if arrived {
             kept.trying = None;
+            kept.small_failed = None;
             kept.finished = None;
             kept.on_close = false;
         } else if let Some(trying) = kept.trying.as_mut().filter(|trying| !trying.told) {
             trying.told = true;
+            if trying.small {
+                kept.small_failed = Some(trying.version.clone());
+            }
             // The file may be what was wrong with it.
             kept.finished = None;
             kept.on_close = false;
@@ -257,6 +278,8 @@ impl Flow {
             phase: if error.is_some() { Phase::Failed } else { Phase::Idle },
             looking: false,
             offer: None,
+            small: false,
+            full_bytes: None,
             withdrawn: None,
             received: 0,
             needed: None,
@@ -286,6 +309,24 @@ impl Flow {
     /// The build found is being downloaded or installed, so what a look finds mustn't replace it.
     pub fn holds_its_build(&self) -> bool {
         self.downloading() || self.install != Install::No
+    }
+
+    /// Which of the build's installers the offer is about.
+    pub fn takes_small(&self) -> bool {
+        self.small
+    }
+
+    /// The small installer didn't work here, so from now on it's the full one.
+    fn no_more_small(&mut self) {
+        if !self.small {
+            return;
+        }
+        self.small = false;
+        if let Some(offer) = &mut self.offer {
+            offer.bytes = self.full_bytes;
+            offer.after_small = true;
+            self.kept.small_failed = Some(offer.version.clone());
+        }
     }
 
     /// Whether this copy may look at all. A held one does, to reach its version.
@@ -373,15 +414,25 @@ impl Flow {
         };
         let replacement = kind == Kind::Replacement;
         let same = self.offer.as_ref().is_some_and(|offer| offer.version == found.version);
+        let after_small = self.kept.small_failed.as_deref() == Some(found.version);
+        let small = found.small.filter(|_| !after_small);
+        let same_installer = self.small == small.is_some();
+        self.small = small.is_some();
+        self.full_bytes = found.bytes;
         self.offer = Some(Shown {
             version: found.version.to_string(),
             kind,
-            bytes: found.bytes,
+            bytes: small.or(found.bytes),
             notes: if replacement { String::new() } else { plain_text(found.notes) },
             reason: if replacement { self.withdrawn.clone().unwrap_or_default() } else { String::new() },
+            after_small,
         });
         if same && self.phase == Phase::Ready {
-            return Next::Nothing;
+            if same_installer {
+                return Next::Nothing;
+            }
+            // What's ready is the other one, so it's no use now.
+            self.kept.finished = None;
         }
         if self.kept.finished.as_ref().is_some_and(|done| done.version == found.version) {
             return Next::CheckKept;
@@ -444,6 +495,7 @@ impl Flow {
     pub fn download_failed(&mut self, code: Code, needed: Option<u64>) {
         if code == Code::CheckFailed {
             self.count_a_try(true);
+            self.no_more_small();
         }
         self.phase = Phase::Failed;
         self.received = 0;
@@ -535,7 +587,12 @@ impl Flow {
     fn count_a_try(&mut self, told: bool) {
         let Some(offer) = &self.offer else { return };
         let tries = self.tries(&offer.version).saturating_add(1);
-        self.kept.trying = Some(Trying { version: offer.version.clone(), tries, told });
+        self.kept.trying = Some(Trying {
+            version: offer.version.clone(),
+            tries,
+            told,
+            small: self.small,
+        });
     }
 
     /// Written down before the installer starts, as the app can't see how it goes.
@@ -573,6 +630,7 @@ impl Flow {
         if let Some(trying) = &mut self.kept.trying {
             trying.told = true;
         }
+        self.no_more_small();
         self.kept.finished = None;
         self.kept.on_close = false;
         self.phase = Phase::Failed;
@@ -652,7 +710,14 @@ mod tests {
     }
 
     fn found<'a>(version: &'a str, fields: &'a Rollout) -> Found<'a> {
-        Found { offer: Offer::Move, version, bytes: Some(600), notes: "Longer films.", fields }
+        Found {
+            offer: Offer::Move,
+            version,
+            bytes: Some(600),
+            small: None,
+            notes: "Longer films.",
+            fields,
+        }
     }
 
     fn look(flow: &mut Flow, version: &str) -> Next {
@@ -849,6 +914,115 @@ mod tests {
         assert!(!start(flow.kept().clone()).kept().installing("1.0.0"));
         flow.install_failed();
         assert!(!flow.kept().installing("1.0.0"), "it didn't start");
+    }
+
+    /// A look that found a build with a small installer that fits this copy.
+    fn look_small(flow: &mut Flow, version: &str) -> Next {
+        assert!(flow.look());
+        flow.looked(Found { small: Some(16), ..found(version, &Rollout::default()) }, NOW)
+    }
+
+    /// Which installer the offer is, and the size people see.
+    fn takes(flow: &Flow) -> (bool, Option<u64>) {
+        (flow.takes_small(), flow.state(NOW).offer.unwrap().bytes)
+    }
+
+    fn after_small(flow: &Flow) -> bool {
+        flow.state(NOW).offer.unwrap().after_small
+    }
+
+    fn small_ready() -> Flow {
+        let mut flow = start(Kept::default());
+        look_small(&mut flow, "1.0.1");
+        flow.download(true).unwrap();
+        flow.downloaded(16, "abc");
+        flow
+    }
+
+    #[test]
+    fn a_small_installer_that_fits_is_the_one_offered() {
+        let mut flow = start(Kept::default());
+        look_small(&mut flow, "1.0.1");
+        assert_eq!(takes(&flow), (true, Some(16)));
+        look(&mut flow, "1.0.1");
+        assert_eq!(takes(&flow), (false, Some(600)), "a kept file has gone since");
+        assert!(!after_small(&flow), "it never failed");
+    }
+
+    #[test]
+    fn after_a_small_one_that_did_not_finish_it_is_the_full_one() {
+        let mut flow = small_ready();
+        flow.trying();
+        let mut next = start(flow.kept().clone());
+        assert_eq!(next.state(NOW).error, Some(Code::InstallFailed));
+        assert_eq!(look_small(&mut next, "1.0.1"), Next::Nothing, "not without being asked");
+        let state = next.state(NOW);
+        assert!(state.notice && state.error == Some(Code::InstallFailed));
+        assert_eq!(takes(&next), (false, Some(600)));
+        assert!(after_small(&next));
+        let mut later = start(next.kept().clone());
+        look_small(&mut later, "1.0.1");
+        assert_eq!(takes(&later), (false, Some(600)), "at each start");
+        look_small(&mut later, "1.0.2");
+        assert_eq!(takes(&later), (true, Some(16)), "another build");
+        assert!(!after_small(&later));
+    }
+
+    #[test]
+    fn once_any_other_version_is_installed_a_small_one_may_be_tried_again() {
+        let mut flow = small_ready();
+        flow.trying();
+        let mut failed = start(flow.kept().clone());
+        look_small(&mut failed, "1.0.1");
+        assert_eq!(failed.kept().small_failed.as_deref(), Some("1.0.1"));
+        for (installed, by_the_app) in [("1.0.1", true), ("1.0.1", false), ("0.9.0", false)] {
+            let mut flow = Flow::new("1.0.0", policy(), false, true, failed.kept().clone());
+            if by_the_app {
+                look_small(&mut flow, "1.0.1");
+                flow.download(true).unwrap();
+                flow.downloaded(600, "abc");
+                flow.trying();
+            }
+            let next = Flow::new(installed, policy(), false, true, flow.kept().clone());
+            assert_eq!(next.kept().small_failed, None, "{installed}");
+        }
+    }
+
+    #[test]
+    fn a_small_one_that_fails_while_the_app_is_open_gives_way_at_once() {
+        let mut flow = start(Kept::default());
+        look_small(&mut flow, "1.0.1");
+        flow.download(true).unwrap();
+        flow.download_failed(Code::Offline, None);
+        assert_eq!(takes(&flow), (true, Some(16)), "the network's fault, not its own");
+        flow.download(true).unwrap();
+        flow.download_failed(Code::CheckFailed, None);
+        assert_eq!(takes(&flow), (false, Some(600)));
+        assert!(after_small(&flow));
+        let mut flow = small_ready();
+        flow.start_install(false).unwrap();
+        assert!(flow.install_ended());
+        assert_eq!(takes(&flow), (false, Some(600)), "Windows refused it");
+        flow.download(true).unwrap();
+    }
+
+    #[test]
+    fn windows_shutting_down_leaves_the_small_one_ready() {
+        let mut flow = small_ready();
+        flow.start_install(false).unwrap();
+        flow.install_stopped();
+        assert_eq!(flow.kept().small_failed, None);
+        assert_eq!(takes(&flow), (true, Some(16)));
+    }
+
+    #[test]
+    fn a_ready_small_one_that_no_longer_fits_is_let_go() {
+        let mut flow = small_ready();
+        look_small(&mut flow, "1.0.1");
+        assert_eq!(flow.state(NOW).phase, Phase::Ready);
+        look(&mut flow, "1.0.1");
+        assert_eq!(flow.state(NOW).phase, Phase::Available);
+        assert_eq!((flow.kept().finished.clone(), takes(&flow)), (None, (false, Some(600))));
     }
 
     #[test]

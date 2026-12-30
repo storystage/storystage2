@@ -11,6 +11,7 @@ import {
   switchPupil,
   tick,
 } from '../study-steps.ts';
+import { openSettings } from '../openSettings.ts';
 
 // The M7 gate, "Pilot ready" (workplan section 5; WP18.2): curriculum mapping published; DPIA
 // done; pilot schools recruited; a class can be set up (WP24). The manual script is
@@ -111,7 +112,7 @@ test('M7: a teacher sets up a class of 30, pupils find only their own films, and
   await emptyDevice(page);
 
   // The teacher: Settings › Class set-up › Import class list, thirty names pasted in.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   await page.getByRole('button', { name: 'Import class list' }).click();
   await page.getByRole('textbox', { name: 'Names, one a line' }).fill(CLASS.join('\n'));
   await page.getByRole('button', { name: /^Add \d+ pupils$/ }).click();
@@ -144,7 +145,7 @@ test('M7: a teacher sets up a class of 30, pupils find only their own films, and
   // The end of a unit: Collect, one folder for each pupil, each film as saved. The teacher's
   // Settings are on the names page.
   await page.getByRole('button', { name: 'Switch pupil' }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   const collect = page.getByRole('region', { name: 'Collect and hand back' });
   await collect.getByRole('button', { name: 'Collect…' }).click();
   await expect(collect.getByText('Collected 2 films.')).toBeVisible({ timeout: 30_000 });

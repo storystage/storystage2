@@ -12,6 +12,7 @@ import {
   micros,
   type BackstageId,
   type Quat,
+  type StandIn,
   type Transform,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
@@ -38,7 +39,7 @@ const CAMERA: Transform = { ...IDENTITY, position: { x: 0, y: 1, z: 0 } };
 
 const sketch = (
   id: string,
-  item: BackstageId,
+  item: BackstageId | StandIn,
   x: number,
   facing: PlacedSketch['facing'] = 'front',
 ): PlacedSketch => ({
@@ -68,7 +69,7 @@ const frame = (over: Partial<Frame> = {}): Frame => ({
 
 const seen = (
   object: string,
-  model: BackstageId,
+  model: BackstageId | StandIn,
   transform: Transform,
   over: Partial<Seen> = {},
 ): Seen => ({
@@ -414,5 +415,25 @@ describe('compareFrame', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain('onScreen:k1');
     expect(ids).toContain('line:l1');
+  });
+});
+
+describe('stand-ins with the same label (format 1.21.0)', () => {
+  it('are told apart by their shape, as an Alice world may have its own "Ball"', () => {
+    const own: StandIn = { standIn: 'Ball' };
+    const ball: StandIn = { standIn: 'Ball', shape: 'ball' };
+    // Sketched one each side, and standing so. Taken for the same thing, crossing them over would
+    // still have matched.
+    const run = (first: number, second: number) =>
+      matching({
+        frame: frame({ sketches: [sketch('k1', own, 0.25), sketch('k2', ball, 0.75)] }),
+        characters: [
+          seen('own', own, at(first, 6), { name: 'Own' }),
+          seen('ball', ball, at(second, 6), { name: 'Ball', thing: true }),
+        ],
+        cast: [own, ball],
+      });
+    expect(flags(run(1, -1))).toEqual([]);
+    expect(flags(run(-1, 1)).length).toBeGreaterThan(0);
   });
 });

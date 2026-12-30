@@ -38,8 +38,8 @@ export const AT_ONCE: ReadonlySet<string> = new Set([
 const ENDS_SCENE: ReadonlySet<string> = new Set(['goToScene', 'crossfade', 'fadeToBlack']);
 
 /** Questions with another answer each time, or that wait for the viewer's. */
-const NEW_ANSWER = /^getRandom|FromUser$/;
-const isChance = (e: AstNode) => e.kind === 'randomNumber' || e.kind === 'randomItem';
+export const NEW_ANSWER = /^getRandom|FromUser$/;
+export const isChance = (e: AstNode) => e.kind === 'randomNumber' || e.kind === 'randomItem';
 
 type AnyCall = Extract<Statement, { kind: 'call' }> | FunctionCall;
 
