@@ -40,6 +40,7 @@ export {
   type ModeBadge,
   type ModeTabsProps,
 } from './ModeTabs.tsx';
+export { SCORE_LIMIT, Score, scoreLine, type ScoreValue } from './Score.tsx';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented.tsx';
 export {
   Checkbox,
@@ -86,3 +87,13 @@ export {
   type MoveThing,
   type MoveThingsProps,
 } from './MoveThings.tsx';
+export {
+  CarryOnQuestion,
+  PlaceLine,
+  StartAgainQuestion,
+  type CarryOnQuestionProps,
+  type PlaceKeptIn,
+  type PlaceLineProps,
+  type PlaceNews,
+  type StartAgainQuestionProps,
+} from './SavedPlace.tsx';

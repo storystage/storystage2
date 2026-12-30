@@ -5,6 +5,7 @@
  */
 import { applyAll, EditRefused, nodeId } from '@storystage/ast';
 import type { NodeId, Program, Statement, TypeRef } from '@storystage/ast';
+import { indexOf } from './cache.ts';
 import { scopeAt } from './cascade.ts';
 import type { StatementPlace } from './drop.ts';
 
@@ -39,6 +40,24 @@ export function namesAt(program: Program, at: StatementPlace): readonly NameInSc
     throw e;
   }
   return scopeAt(looked, PROBE);
+}
+
+/** The lists a block at `at` could change an item of: "set item … of … to …" (27.9). */
+export const listsToSetAt = (program: Program, at: StatementPlace): readonly NameInScope[] =>
+  namesAt(program, at).filter((v) => v.assignable && v.type.kind === 'array');
+
+/**
+ * Whether the blocks of `owner`, a method or a listener, can set an item of any list: a scene's, or
+ * one of its own. It's when an editor offers "set item … of … to …" (spec 14, 2.7.1). Asked at
+ * every draw, so it looks at the program as it is, and puts no block in to look around (`namesAt`).
+ */
+export function listInReach(program: Program, owner: NodeId): boolean {
+  const node = indexOf(program).get(owner)?.node;
+  if (node?.kind !== 'method' && node?.kind !== 'listener') return false;
+  return (
+    scopeAt(program, owner).some((v) => v.assignable && v.type.kind === 'array') ||
+    node.body.some((s) => s.kind === 'local' && s.type.kind === 'array' && !s.constant)
+  );
 }
 
 /** `base` if nothing in `taken` has it, whatever its capitals, else `base2`, `base3` and so on. */

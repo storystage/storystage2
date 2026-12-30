@@ -175,6 +175,7 @@ const good: Readonly<Record<string, unknown>> = {
     name: 'score',
     type: 'WholeNumber',
     value: '0',
+    for: 'scene',
     narration: 'Your scene can now remember a score.',
     plan_step: 1,
   },

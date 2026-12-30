@@ -28,7 +28,7 @@ import {
 } from '../handles.ts';
 import type { Box } from '../hull.ts';
 import { LAMP_BOX } from '../lamps.ts';
-import { v } from '../math.ts';
+import { rotate, sub, v } from '../math.ts';
 import { color3 } from './materials.ts';
 
 /** The studio's amber (`@storystage/ui`'s `amber`), for what's chosen. */
@@ -69,7 +69,24 @@ export interface EditDrawing {
     readonly colour: Colour;
     readonly shines: boolean;
   }[];
+  /** The tracks' lines: every hidden one, and the chosen one. */
+  readonly tracks?: readonly {
+    readonly id: string;
+    readonly path: readonly Vec3[];
+    readonly chosen: boolean;
+  }[];
+  /** The chosen track's handles: its points, and the pluses that add one. */
+  readonly trackHandles?: readonly {
+    readonly kind: 'point' | 'add';
+    readonly place: Vec3;
+    readonly chosen: boolean;
+  }[];
 }
+
+/** A track's point on the view, in CSS pixels: the chosen one is bigger, not only amber. */
+const POINT = 14;
+const CHOSEN_POINT = 20;
+const PLUS = 16;
 
 const toVector = (p: Vec3) => new Vector3(p.x, p.y, p.z);
 const toQuaternion = (q: Quat) => new Quaternion(q.x, q.y, q.z, q.w);
@@ -86,6 +103,11 @@ export class EditView {
   private readonly poses: Mesh[] = [];
   private readonly lamps: { readonly spot: boolean; readonly body: Mesh }[] = [];
   private readonly ink: StandardMaterial;
+  private readonly lines = new Map<string, { mesh: Mesh; places: number }>();
+  private readonly points: Mesh[] = [];
+  private readonly pluses: Mesh[] = [];
+  private readonly pale: StandardMaterial;
+  private readonly dark: StandardMaterial;
   private on = true;
 
   constructor(scene: Scene) {
@@ -97,6 +119,8 @@ export class EditView {
     // Drawn from inside, larger, behind the amber ball: a rim of ink round it.
     this.ink = glow('pose edge', INK, this.scene);
     this.ink.cullBackFaces = false;
+    this.pale = glow('plus', Color3.White(), this.scene);
+    this.dark = glow('plus back', INK, this.scene);
     for (let i = 0; i < 12; i++) {
       const edge = CreateCylinder(
         'outline',
@@ -137,6 +161,8 @@ export class EditView {
     this.drawMarkers(drawing);
     this.drawPoseHandles(drawing);
     this.drawLamps(drawing);
+    this.drawTracks(drawing);
+    this.drawTrackHandles(drawing);
     if (!drawing || !chosen) return;
     const { view } = drawing;
     const pixel = (p: Vec3) => metresPerPixel(view, p);
@@ -196,6 +222,87 @@ export class EditView {
       ball.position.copyFrom(toVector(at));
       ball.scaling.setAll(KNOB_SIZE * metresPerPixel(drawing.view, at));
     });
+  }
+
+  /** Each line as wide on the view all along it, however far it goes. */
+  private drawTracks(drawing: EditDrawing | null): void {
+    const wanted = drawing?.tracks ?? [];
+    for (const [id, { mesh, places }] of this.lines) {
+      if (wanted.some((t) => t.id === id && t.path.length === places)) continue;
+      mesh.dispose();
+      this.lines.delete(id);
+    }
+    for (const { id, path, chosen } of wanted) {
+      const width = chosen ? RING : LINE;
+      const mesh = CreateTube(
+        'track',
+        {
+          path: path.map(toVector),
+          radiusFunction: (i) => (width / 2) * metresPerPixel(drawing!.view, path[i]!),
+          tessellation: 6,
+          updatable: true,
+          ...(this.lines.has(id) ? { instance: this.lines.get(id)!.mesh } : {}),
+        },
+        this.scene,
+      );
+      mesh.material = chosen ? this.amber : this.blue;
+      this.lines.set(id, { mesh, places: path.length });
+    }
+  }
+
+  /** A ball on each point, and a white plus on ink for each place that a point can be added. */
+  private drawTrackHandles(drawing: EditDrawing | null): void {
+    const wanted = drawing?.trackHandles ?? [];
+    const place = (pool: Mesh[], make: () => Mesh, kind: 'point' | 'add') => {
+      const handles = wanted.filter((h) => h.kind === kind);
+      while (pool.length < handles.length) pool.push(make());
+      pool.forEach((body, i) => {
+        const h = handles[i];
+        body.setEnabled(!!h);
+        if (!h || !drawing) return;
+        const size = kind === 'add' ? PLUS : h.chosen ? CHOSEN_POINT : POINT;
+        body.position.copyFrom(toVector(h.place));
+        body.scaling.setAll(size * metresPerPixel(drawing.view, h.place));
+        // Its near side to the camera, wherever it is on the view.
+        const { position, rotation } = drawing.view.pose;
+        const ahead = rotate(rotation, v(0, 0, 1));
+        const way = toVector(sub(h.place, position)).normalize();
+        Quaternion.FromUnitVectorsToRef(toVector(ahead), way, body.rotationQuaternion!);
+        body.rotationQuaternion!.multiplyInPlace(toQuaternion(rotation));
+        if (kind === 'point') body.material = h.chosen ? this.amber : this.blue;
+        // Over the lines, and the chosen one over the others.
+        for (const part of [body, ...body.getChildMeshes()])
+          part.renderingGroupId = h.chosen ? 2 : 1;
+      });
+    };
+    place(this.points, () => this.point(), 'point');
+    place(this.pluses, () => this.plus(), 'add');
+  }
+
+  private point(): Mesh {
+    const ball = CreateSphere('track point', { diameter: 1, segments: 8 }, this.scene);
+    ball.rotationQuaternion = Quaternion.Identity();
+    const edge = CreateSphere('track point edge', { diameter: 1.35, segments: 8 }, this.scene);
+    edge.material = this.ink;
+    edge.parent = ball;
+    return ball;
+  }
+
+  private plus(): Mesh {
+    const ball = CreateSphere('add point', { diameter: 1, segments: 8 }, this.scene);
+    ball.rotationQuaternion = Quaternion.Identity();
+    ball.material = this.dark;
+    for (const [width, height] of [
+      [0.62, 0.18],
+      [0.18, 0.62],
+    ]) {
+      const bar = CreateBox('add point', { width, height, depth: 0.1 }, this.scene);
+      bar.material = this.pale;
+      bar.parent = ball;
+      // The ball looks away from the camera, so its near side is behind it.
+      bar.position.z = -0.55;
+    }
+    return ball;
   }
 
   /**

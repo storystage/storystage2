@@ -104,9 +104,9 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - `ValueMenu` does this for Tiles, and for Blocks where it opens the same menu. A Blocks chip's own ▾ opens it too when its choices have pictures (S5, #1187): Blockly's drop-down draws an option as words or as a picture, never both. So does a paint's, as its choices are of two types, the colours and "original colours" (24 Dec 2026), and Blockly's drop-down lists one type. Every other ▾ stays Blockly's. The value chosen goes in as one step, and focus goes back to the ▾.
 8. **A typed number is checked against its place's limit,** the same in both editors (`rangeAt`, `answer`): opacity takes 0 to 1, a duration 0 or more, a size more than 0. Tiles checks it as "Other number…" is answered. In Blocks, where a number is typed in its own box, one that won't do shows Blockly's warning mark; leaving the box puts the number back and says why, with the shared refusal (S5, 28 Dec 2026, after S6 found that Blocks didn't check). A number a film already holds past its limit is left as it is, so Blockly's own `min` and `max` aren't used: they'd change it as the film opens.
 9. **Chance** (the owner's choice of 27 Dec 2026; spec 22, section 7.3). A number's menu has a group **random** after maths: "random whole number from ??? to ???", "random number with decimals from ??? to ???" (not where a whole number must go) and "random item from ???". Any other value's menu ends with "random item from ???" by itself, as a group of one would only be another step. The palette has the group for every object, after maths.
-   - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 1" and "item 2". The program check refuses taking the last one out.
+   - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 0" and "item 1". The program check refuses taking the last one out.
    - **Not in an event's heading,** which is set once, **nor for a sound, a scene or an animation.** Which sounds a film needs, and which scenes it can go to, are read from the blocks themselves.
-   - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Tiles has this; Blocks has it only in an event's heading so far (S5).
+   - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Both editors have this.
 
 ### 2.4 Labels
 
@@ -117,10 +117,10 @@ Every step's undo label is written from the Story API's words, naming what chang
 | Function | What it does |
 |---|---|
 | `palette(program, target, self, tab)` | Section 2.1: groups of blocks, each with its `callee` and its words with `???` |
-| `newCall`, `newControl`, `newLocal`, `newAssign` | A new block from the palette or the control bar, with every value empty (`none`). A variable is made once it has a name and a type, and an assignment once it has its variable |
+| `newCall`, `newControl`, `newLocal`, `newAssign`, `newSetItem` | A new block from the palette or the control bar, with every value empty (`none`). A variable is made once it has a name and a type, and an assignment once it has its variable |
 | `namesAt(program, place)`, `freshName`, `readyFor` | The variables a block at a place would see (with whether each may be changed); a name numbered until it's free; a new loop given an item name that's free where it goes |
 | `canDrop(program, place, candidate)` | Section 2.2: the edits and their label, or the reason it can't go there. `candidate` is a new statement or value, or `{existing: id}` to move a statement |
-| `emptySlots`, `cascadeFor`, `answer`, `rangeAt` | Section 2.3: what to ask, the menu for each value, a typed value checked against its limit |
+| `emptySlots`, `cascadeFor`, `answer`, `rangeAt`, `noteAt` | Section 2.3: what to ask, the menu for each value, a typed value checked against its limit, and what a menu always says above its choices |
 | `detailsToAdd` | The details a block can still take, for "add detail ▾" |
 | `itemChange`, `addItemPlace`, `listDetailOf` | Section 2.3, item 5: one of a list's items changed, added past the last, or taken out (a listener's last takes its detail out); where "or ▾" adds; whether a list is a listener's keys or objects |
 | `labelFor(program, edit)` | Section 2.4 |
@@ -162,9 +162,21 @@ The owner's choice of 2 Dec 2026, on S6's cards, from D's use case 9 "A scene th
 4. **In scope in every method and listener of the scene,** after the method's own locals, loop items and inputs (`scopeAt`, `namesAt` with `field: true`). A value's menu offers it as other variables are offered; read, it's the scene's field (`variableValue`: `fieldRef` on `this`), shown by its name. "set" offers it among the variables it may change, and sets it as the scene's field (`newAssign`, given what `namesAt` says of it).
 5. **Made, renamed, restarted and removed** by the studio's "Add a scene variable…" (S5, beside the methods, as the inputs menu is), each one undo step: `addSceneVariable`, `renameSceneVariable` (what reads it follows by id), `restartSceneVariable` (what it starts as) and `removeSceneVariable`, which is refused while the code uses it, with the values that do (`usedBy`), as an input in use is.
 
+### 2.7.1 A list that a scene remembers
+
+Workplan 27.9, [spec 22](22-games-and-rides.md) section 2.2 (the owner, 30 Dec 2026). The shared model is built (S6). Both editors have "set item" (S6, S5), and the studio has no way to make a list yet (S5).
+
+1. **In the code it's a scene's field that holds a list** and has a starting value: `isSceneList`, never `isSceneVariable`, so nothing that expects one value is handed a list. `sceneListsOf` gives a scene's.
+2. **Made** by `addSceneList`, with 1 to 100 items of one of a scene variable's four kinds (`MOST_ITEMS`, `itemCountFits`, `blankItems`). `restartSceneList` changes what it starts as, how many included, in one step. `startingItems` gives those items, or `null` when they can't be changed: a list of objects, or one whose start is worked out. `renameSceneVariable` and `removeSceneVariable` take a list too.
+3. **In the menus,** `scopeAt` and `namesAt` give it as they give a scene variable. A value's menu has "an item of squares" for each list that holds what goes there, and a number's has "how many in squares". Not in an event's heading, which is set once.
+4. **Which item** counts from 0. The menu offers the numbers the list starts with, up to 9, then "Other whole number…", variables and maths. It takes nothing below 0. `noteAt` gives the line that the menu always shows above its choices: "A list counts from 0, so its first item is item 0." `ValueMenu` and `AskValue` show it by themselves, in both editors, and a screen reader reads it as the menu's or the box's description.
+5. **"set item … of … to …"** is `newSetItem`, for a list from `listsToSetAt`. It asks which item, then what to. The program has no new kind of node for it: it's an `assign` to an `arrayItem`. It's a tile in Tiles' bar and a block in Blocks' palette, after "set", there only while the method can change a list. With one list it doesn't ask which; with more, it does.
+6. **A loop takes any list** while nothing inside it uses its item. `canDrop` then gives the item the list's own kind in the same step, so nobody is asked for it. Once a block inside uses the item, the menu offers only lists that fit, and a drop that would break a block is refused. A list dragged by hand into a loop in Blocks follows the same rule (`editsFor` asks `canDrop`).
+7. **Setting a whole list** offers the others of its kind, and "A new list", which starts with two items to fill. "set", in both editors, offers each list and then "an item of squares", which makes the same block as "set item" (`ChooseVariable` with `offerItems`).
+
 ### 2.8 The film's variables, and a score the viewer sees
 
-Workplan 27.1, [spec 22](22-games-and-rides.md) sections 2 and 2.1. The shared model is built (S6, 28 Dec 2026). The dialog where one is made is the studio's (S5), and isn't yet.
+Workplan 27.1, [spec 22](22-games-and-rides.md) sections 2 and 2.1. The shared model is built (S6, 28 Dec 2026), and so is the studio's part (S5, the same day): **New ▸ Film variable…** makes one, and **Film variables ▾** beside Scene variables lists each, to show, rename, restart or remove. One that's still used says which scenes use it, and which of a character's own moves ("penguin’s waddle").
 
 1. **In every menu a scene variable is in,** after the scene's own: `scopeAt` and `namesAt` give it with `film: true`, a value reads it as a `filmRef` (`variableValue`), and "set" sets it. It's shown by its name, like any other. Code in a class's own methods can use it too.
 2. **Made** by `addFilmVariable`. The scene variables' own functions rename, restart and remove either kind, and `sceneVariableUses` finds what uses either, in any scene.

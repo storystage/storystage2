@@ -32,8 +32,12 @@ import {
   fill,
   inEventAlone,
   itemChange,
+  listenerListOf,
   namesAt,
   newAssign,
+  newSetItem,
+  listInReach,
+  listsToSetAt,
   newLocal,
   refusedWords,
   word,
@@ -90,6 +94,8 @@ import { nodeType } from './shapes.ts';
 import { toolboxFor, withNewIds } from './toolbox.ts';
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
+/** What finds a list's "add ▾" for focus. It isn't saved. */
+const ADD_ITEM_FIELD = 'SS_ADD_ITEM';
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
 /**
@@ -252,12 +258,15 @@ export interface BlocksEditorOptions extends FilmSoundWords {
   }) => Promise<{ readonly name: string; readonly type: VariableType } | null>;
   /**
    * The set block's question, as it's dropped (the shared `ChooseVariable`): which of the
-   * variables there that may change. `null` for Escape, which cancels the drop.
+   * variables there that may change, or, with `item`, that one of that list's items changes (27.9).
+   * `null` for Escape, which cancels the drop.
    */
   readonly chooseVariable?: (request: {
     readonly names: readonly NameInScope[];
     readonly anchor: Element | null;
-  }) => Promise<NodeId | null>;
+    /** For "set item … of … to …": `names` are the lists, and it asks only which of them. */
+    readonly items: boolean;
+  }) => Promise<{ readonly id: NodeId; readonly item?: boolean } | null>;
 }
 
 /** What a variable may hold, as the variable block's question offers it. */
@@ -598,11 +607,21 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (block.getBoundingRectangleWithoutChildren().intersects(target)) place.connect(top);
   }
 
+  const toolboxOf = (self: NodeId) =>
+    toolboxFor(
+      host!.program(),
+      target,
+      self,
+      tab,
+      lines,
+      owner !== null && listInReach(host!.program(), owner),
+    );
+
   /** The palette for the chosen object, as the program has it now. */
   function updatePalette() {
     if (!ws || !host) return;
     const self = typeOf(host.program(), owner);
-    if (self) ws.updateToolbox(toolboxFor(host.program(), target, self, tab, lines) as never);
+    if (self) ws.updateToolbox(toolboxOf(self) as never);
     quietPalette(ws);
   }
 
@@ -793,7 +812,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     host.announce(result.label);
     // A value chosen in place is a new node: drawn again with its new id, focus on it if it had it.
-    if (result.renewed.size > 0) {
+    // A loop whose item changed kind is drawn again too, as its block still says the old one.
+    if (result.renewed.size > 0 || result.edits.some((e) => e.kind === 'retype')) {
       const was = Blockly.getFocusManager().getFocusedNode();
       // Its ▾, when that has the focus: Enter then opens it again.
       const field = was instanceof Blockly.Field ? was : null;
@@ -809,12 +829,14 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   /** A block from the palette: placed, its values asked for, then one step (or nothing). */
   /**
    * The variable or set block's question, before its values are asked (spec 14, 2.3), as Tiles'
-   * bar asks it: the block that's asked about, or `null` if nothing goes in.
+   * bar asks it: the block that's asked about, or `null` if nothing goes in. "set item … of … to …"
+   * asks which list only when there's more than one (27.9).
    */
   async function askedFirst(fresh: Fresh, anchor: Element | null): Promise<Fresh | null> {
     const entry = ws?.getBlockById(fresh.node.id)?.data;
     if (!host || fresh.place.kind !== 'statement') return fresh;
-    if (entry !== 'control:variable' && entry !== 'control:assign') return fresh;
+    if (!['control:variable', 'control:assign', 'control:setItem'].includes(String(entry)))
+      return fresh;
     const program = host.program();
     const names = namesAt(program, fresh.place);
     const mint = idMinter(program);
@@ -823,16 +845,23 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       if (!made) return null;
       return { ...fresh, node: newLocal(made.name, { kind: 'story', name: made.type }, mint) };
     }
-    const settable = names.filter((v) => v.assignable);
+    const items = entry === 'control:setItem';
+    const settable = items ? listsToSetAt(program, fresh.place) : names.filter((v) => v.assignable);
     if (settable.length === 0) {
-      host.announce(WORDS['editor.nothingToSet']!);
+      host.announce(WORDS[items ? 'editor.noListToChange' : 'editor.nothingToSet']!);
       return null;
     }
-    const variable = await options.chooseVariable?.({ names: settable, anchor });
-    if (!variable) return null;
+    const only = items && settable.length === 1 ? settable[0] : undefined;
+    const chosen = only ?? (await options.chooseVariable?.({ names: settable, anchor, items }));
+    if (!chosen) return null;
     // It says whose it is: the method's, the scene's (7.18; spec 14, 2.7) or the film's (27.1).
-    const held = settable.find((v) => v.id === variable);
-    return { ...fresh, node: newAssign(variable, mint, held) };
+    const held = settable.find((v) => v.id === chosen.id);
+    const node = (items || ('item' in chosen && chosen.item) ? newSetItem : newAssign)(
+      chosen.id,
+      mint,
+      held,
+    );
+    return { ...fresh, node };
   }
 
   async function dropped(dropping: Fresh) {
@@ -884,13 +913,16 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   /**
    * "or ▾" after a listener's last key or object, or "choose ▾" in an empty list (24 Nov 2026):
-   * it asks for another through the cascade, which offers only those not chosen yet.
+   * it asks for another through the cascade, which offers only those not chosen yet. After any
+   * other list's last item, or in an empty one, it's "add ▾".
    */
   function addItemOn(block: Blockly.BlockSvg) {
     if (!host || !options.ask || block.type !== nodeType('arrayOf')) return;
     const add = addItemWords(host.program(), block.id as NodeId);
     if (!add) return;
-    const empty = block.inputList.every((i) => !i.connection);
+    const empty =
+      block.inputList.every((i) => !i.connection) &&
+      listenerListOf(host.program(), block.id as NodeId) !== null;
     block
       .appendDummyInput(ADD_DETAIL_INPUT)
       .appendField(
@@ -899,6 +931,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           empty ? WORDS['block.chooseItem']! : add.shows,
           add.name,
         ),
+        ADD_ITEM_FIELD,
       );
   }
 
@@ -961,7 +994,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const program = host.program();
     const at = indexProgram(program).get(list)?.node;
     if (at?.kind !== 'arrayOf') return;
-    applyChange(itemChange(program, list, at.items.length, value, options), list);
+    // After "add ▾" focus stays on it, ready for the next, as in Tiles.
+    const next = listenerListOf(program, list) ? undefined : ADD_ITEM_FIELD;
+    applyChange(itemChange(program, list, at.items.length, value, options), list, next);
   }
 
   /**
@@ -1080,7 +1115,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           enabled: true,
           callback: () => void act(block.id as NodeId, item.action),
         });
-      // One of a listener's keys or objects: "Take up arrow out" (24 Nov 2026).
+      // An item of a list: "Take up arrow out" (24 Nov 2026).
       const out = takeOutItem(host.program(), block.id as NodeId, options);
       if (out)
         offered.push({
@@ -1317,7 +1352,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         theme: storyTheme(),
         // Screen 02's dotted workspace; the stylesheet gives the dots their colour.
         grid: { spacing: 20, length: 1, colour: '#3D342C', snap: false },
-        toolbox: self ? (toolboxFor(host.program(), target, self, tab, lines) as never) : undefined,
+        toolbox: self ? (toolboxOf(self) as never) : undefined,
         trashcan: false,
         sounds: false,
         move: { scrollbars: true, drag: true, wheel: true },

@@ -13,7 +13,7 @@
 | E. On-screen buttons for a scene's keys | Yes | The same |
 | F. Any colour for the sky and lights | Yes | After A to E |
 | G. Joints that move | A short trial by S3 first | After the first update |
-| H. A list the scene keeps | Not yet | – |
+| H. A list the scene keeps | Not yet; since 30 Dec 2026, the bigger release (0108) | – |
 
 A to E are worked out in spec 22. The owner also said yes to turning the joints of Alice's 189 characters the right way (section 5, fault 6), with older films adjusted as they open.
 

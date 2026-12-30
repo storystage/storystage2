@@ -34,6 +34,7 @@ import {
   type StageEvent,
   type StageQuery,
   type StageQueryResult,
+  type TrackSetup,
   type Transform,
   type Watch,
   type Vec3,
@@ -53,6 +54,9 @@ import type {
   PoseEvent,
   PoseHandle,
   Speech,
+  PlacedTarget,
+  TrackEvent,
+  TrackTarget,
   ViewStep,
 } from '../contract.ts';
 import { POSE_HANDLES, POSE_REACH, limbOf, onFacingPlane, poleFor } from '../posing.ts';
@@ -101,12 +105,32 @@ import {
 } from '../orbit.ts';
 import { hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
-import { add, mul, rotate, scale, sub, v } from '../math.ts';
+import { add, length, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
 import { isCore, overlap, type Overlap, type Rod } from '../rods.ts';
 import { LAMP_BOX, PLAIN_LIGHT, isLight } from '../lamps.ts';
 import { ACTORS, Timeline, standInBox, standInShape, type Touching } from '../timeline.ts';
 import { ViewerMover } from '../viewer-moves.ts';
+import {
+  addTrackPoint,
+  moveTrackPoint,
+  slideTrack,
+  trackMetres,
+  type TrackChange,
+  type TrackStop,
+} from '../track.ts';
+import {
+  TRACK_FINGER,
+  TRACK_MOUSE,
+  drawnTrack,
+  hasTrack,
+  placeOnView,
+  stillChosen,
+  trackAt,
+  trackHandleAt,
+  trackHandles,
+  type TrackReach,
+} from '../track-view.ts';
 import { halve } from './halve.ts';
 import { humanoidsFor } from '../humanoid/library.ts';
 import { backdropItems, buildBackdrop, loadBackdropParts, type ShowSky } from './backdrop.ts';
@@ -115,13 +139,15 @@ import { buildFade } from './fade.ts';
 import { SceneGlow } from './glow.ts';
 import { SceneLamps } from './lamps.ts';
 import { ParticleCloud, particlePictures } from './particles.ts';
-import { MappedShadows, SHADOW, type Caster, type Shadows } from './shadows.ts';
+import { MappedShadows, SHADOW, type Caster, type Shadows, type Still } from './shadows.ts';
 import { SoftPatches } from './soft-patches.ts';
+import { DrawnRails, hasRails } from './tracks.ts';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { QUALITY, type Quality, type Renderer } from './quality.ts';
 import { showsInView, unlikeStanding } from './in-view.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildStandIn } from './stand-in.ts';
+import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
 
 /** A camera with no rotation looks along +Z. */
@@ -234,6 +260,8 @@ export class BabylonStage implements EditableStage {
   private showFade: ((amount: number) => void) | null = null;
   /** The glow round the scene's glowing items, if it has any (WP26.2). */
   private glow: SceneGlow | null = null;
+  /** The rails of the scene's tracks, if any has them (spec 24). */
+  private rails: DrawnRails | null = null;
   /** The shadows everything casts, if anything does (WP26.3). */
   private shadows: Shadows | null = null;
   /** The placed lights that shine, if it has any (WP26.5). */
@@ -284,6 +312,7 @@ export class BabylonStage implements EditableStage {
   private readonly editListeners = new Set<(e: EditEvent) => void>();
   private readonly tapListeners = new Set<(p: Picked) => void>();
   private readonly poseListeners = new Set<(e: PoseEvent) => void>();
+  private readonly trackListeners = new Set<(e: TrackEvent) => void>();
   /** How near a press must be: a finger's or a mouse's, whichever pressed last. */
   private reach: Reach = MOUSE_REACH;
   /** The object whose pose handles are shown (the Pose panel's), or none. */
@@ -401,6 +430,7 @@ export class BabylonStage implements EditableStage {
       camera.maxZ = FAR;
       const placed = await Promise.all(setup.objects.map((o) => place(o, library, scene, missing)));
       const objects = new Map(setup.objects.map((o, i) => [o.id, placed[i]!]));
+      const rails = hasRails(setup.tracks) ? new DrawnRails(scene, setup.tracks!) : null;
       timeline.load(setup, (o) => objects.get(o.id)!.shape);
       const humanoids = await humanoidsFor(setup);
       timeline.useHumanoids(humanoids.library, humanoids.navigation);
@@ -467,7 +497,8 @@ export class BabylonStage implements EditableStage {
       this.shadows =
         setup.shadows === false
           ? null
-          : castShadows(scene, objects, drawn, backdrop.ground !== null);
+          : castShadows(scene, objects, drawn, backdrop.ground !== null, rails);
+      this.rails = rails;
       const acting = new Set(
         setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id),
       );
@@ -498,8 +529,11 @@ export class BabylonStage implements EditableStage {
   /**
    * Babylon.js gets a model's face shapes right only from the second drawing of them, so the
    * first frame with a face showed none (seen on Seed-san), and the live loop drew a cut-out's
-   * first fades without blending while that shader compiled. Draws every face shape a little,
-   * and then none, and each cut-out part faded, unseen, as a scene loads.
+   * first fades without blending while that shader compiled. Gets the shaders of every part faded
+   * ready as a scene loads, and draws every face shape a little, and then none, unseen.
+   *
+   * Without a face, one part is drawn for all that share shaders. Drawing every part took eight
+   * buffers for each on WebGPU, about 7,900 for a scene of 945 parts (S4 found it, 29 Dec 2026).
    */
   private async warm(scene: Scene): Promise<void> {
     const views = [...this.views.values()].filter((v) => v.needsWarming);
@@ -507,11 +541,19 @@ export class BabylonStage implements EditableStage {
     const unseen = new RenderTargetTexture('warm', { width: 16, height: 16 }, scene, {
       generateMipMaps: false,
     });
+    const meshes = views.flatMap((v) => v.meshes);
+    const faces = meshes.filter((m) => m.morphTargetManager);
     try {
-      unseen.renderList = scene.meshes.slice();
       unseen.activeCamera = this.camera;
       for (const warm of [true, false]) {
         for (const view of views) view.warm(warm);
+        if (warm) {
+          shadersOf(meshes, unseen);
+          await readyOrGone(scene);
+          if (scene.isDisposed || scene !== this.scene) return;
+          unseen.renderList = [...new Set([...faces, ...oneOfEach(meshes, unseen)])];
+        } else unseen.renderList = faces;
+        if (unseen.renderList.length === 0) continue;
         unseen.render();
         await readyOrGone(scene);
         if (scene.isDisposed || scene !== this.scene) return;
@@ -536,7 +578,8 @@ export class BabylonStage implements EditableStage {
     if (overtaken()) return;
     timeline.useHumanoids(humanoids.library, humanoids.navigation);
     this.timeline = timeline;
-    // The same models and backdrop, but the pose may have changed.
+    // The same models and backdrop, but the pose or a track may have changed.
+    this.rails?.show(setup.tracks ?? []);
     this.lost = inOrder(setup, this.lost, (id) => this.shapes.get(id)?.joints ?? []);
     this.watches = [];
     this.viewer.watch([]);
@@ -548,7 +591,7 @@ export class BabylonStage implements EditableStage {
 
   /** After a load: what's chosen while it's still there, and Look around's camera, as it was. */
   private keepSceneView(): void {
-    if (this.chosenTarget && !this.has(this.chosenTarget)) this.chosenTarget = null;
+    this.chosenTarget = stillChosen(this.chosenTarget, (t) => this.has(t));
     if (this.around && !this.viewCamera) this.viewCamera = this.newViewCamera();
     this.touchAction();
   }
@@ -832,6 +875,7 @@ export class BabylonStage implements EditableStage {
     this.viewer.dispose();
     this.listeners.clear();
     this.editListeners.clear();
+    this.trackListeners.clear();
     this.tapListeners.clear();
     this.editView?.dispose();
     this.editView = null;
@@ -1114,7 +1158,9 @@ export class BabylonStage implements EditableStage {
         'unknown_object',
         'object' in target
           ? `There is nothing called ${target.object} in this scene.`
-          : `There is no marker called ${target.marker} in this scene.`,
+          : 'marker' in target
+            ? `There is no marker called ${target.marker} in this scene.`
+            : `There is no track called ${target.track} in this scene, or no such point on it.`,
       );
     this.chosenTarget = target;
     this.gesture = null;
@@ -1124,6 +1170,11 @@ export class BabylonStage implements EditableStage {
   onEdit(listener: (event: EditEvent) => void): () => void {
     this.editListeners.add(listener);
     return () => this.editListeners.delete(listener);
+  }
+
+  onTrack(listener: (event: TrackEvent) => void): () => void {
+    this.trackListeners.add(listener);
+    return () => this.trackListeners.delete(listener);
   }
 
   onTap(listener: (picked: Picked) => void): () => void {
@@ -1140,6 +1191,14 @@ export class BabylonStage implements EditableStage {
   setMarker(id: string, transform: Transform): void {
     this.timeline.setMarker(id, transform);
     this.showView();
+  }
+
+  setTrack(id: string, track: Omit<TrackSetup, 'id'>): void {
+    this.timeline.setTrack(id, track);
+    this.chosenTarget = stillChosen(this.chosenTarget, (t) => this.has(t));
+    this.rails?.show(this.timeline.tracks());
+    this.show();
+    this.notice(false);
   }
 
   lookAround(on: boolean): void {
@@ -1195,7 +1254,10 @@ export class BabylonStage implements EditableStage {
     if (this.pointers.size > 1) return true;
     // A Shift-drag or a right-drag on Look around pans it, rather than grabbing what's there.
     const pan = !!this.around && (shift || button === 2);
-    this.gesture = (pan ? null : (this.grabPose(x, y, id) ?? this.grab(x, y, id, shift))) ?? {
+    const held = pan
+      ? null
+      : (this.grabPose(x, y, id) ?? this.grabTrack(x, y, id, shift) ?? this.grab(x, y, id, shift));
+    this.gesture = held ?? {
       kind: 'press',
       id,
       x0: x,
@@ -1266,6 +1328,10 @@ export class BabylonStage implements EditableStage {
       this.poseTo(g, x, y);
       return;
     }
+    if (g.kind === 'track') {
+      this.trackTo(g, x, y, shift);
+      return;
+    }
     this.dragTo(g, x, y, shift);
   }
 
@@ -1299,6 +1365,14 @@ export class BabylonStage implements EditableStage {
       this.fireEdit({ target: g.target, transform: g.last, final: true });
       return;
     }
+    if (g.kind === 'track' && g.moved) {
+      this.fireTrack(g, true);
+      return;
+    }
+    if (g.kind === 'press' && g.plus && this.isEditing) {
+      this.addPoint(g.plus);
+      return;
+    }
     // A press that never became a drag is a tap; so is a press on the chosen object itself.
     // A press to pan (Shift or the right button) chooses nothing.
     if (!this.isEditing || (g.kind === 'press' && g.pan)) return;
@@ -1322,6 +1396,9 @@ export class BabylonStage implements EditableStage {
     } else if (g && g.kind === 'pose' && g.id === id) {
       this.gesture = null;
       if (g.moved) this.firePose(g, true);
+    } else if (g && g.kind === 'track' && g.id === id) {
+      this.gesture = null;
+      if (g.moved) this.fireTrack(g, true);
     } else if (this.pointers.size === 0) this.gesture = null;
   }
 
@@ -1338,7 +1415,7 @@ export class BabylonStage implements EditableStage {
     if (object !== null && !this.has({ object }))
       throw new StageError('unknown_object', `There is nothing called ${object} in this scene.`);
     this.posing = object;
-    if (this.gesture?.kind === 'pose' || this.gesture?.kind === 'drag') this.gesture = null;
+    if (['pose', 'drag', 'track'].includes(this.gesture?.kind ?? '')) this.gesture = null;
     this.showView();
   }
 
@@ -1357,10 +1434,15 @@ export class BabylonStage implements EditableStage {
     }
     if (g?.kind === 'drag') {
       this.gesture = null;
-      const { target, start } = g;
-      if ('object' in target) this.timeline.setObject(target.object, { transform: start });
-      else this.timeline.setMarker(target.marker, start);
+      const { target, first } = g;
+      if ('object' in target) this.timeline.setObject(target.object, { transform: first });
+      else this.timeline.setMarker(target.marker, first);
       this.show();
+      return true;
+    }
+    if (g?.kind === 'track') {
+      this.gesture = null;
+      this.setTrack(g.target.track, g.first);
       return true;
     }
     return false;
@@ -1444,7 +1526,9 @@ export class BabylonStage implements EditableStage {
   private has(target: EditTarget): boolean {
     return 'object' in target
       ? this.objects().includes(target.object)
-      : this.timeline.markerPlaces().has(target.marker);
+      : 'marker' in target
+        ? this.timeline.markerPlaces().has(target.marker)
+        : hasTrack(this.timeline.tracks(), target);
   }
 
   /** Where a limb's three joints are now; throws if the object can't be posed by `handle`. */
@@ -1543,11 +1627,18 @@ export class BabylonStage implements EditableStage {
   }
 
   /**
-   * What a ray lands on, by what's drawn: while editing, a lamp and then a marker, as they're drawn
-   * over everything, and otherwise the nearest object. `past` the markers for what is behind them.
+   * What a ray lands on, by what's drawn: while editing, the chosen track's handles, a lamp and
+   * then a marker, as they're drawn over everything, and otherwise the nearest object, or a track's
+   * line with nothing in front of it. `past` the markers and lines for the objects alone.
    */
   private hit(ray: Ray, past = false): { target: EditTarget; distance: number } | null {
     let nearest: { target: EditTarget; distance: number } | null = null;
+    const handle = past ? null : this.trackHandle(ray);
+    if (handle) {
+      const { track, kind, index, place } = handle;
+      const target = kind === 'point' ? { track, point: index } : { track };
+      return { target, distance: length(sub(place, ray.origin)) };
+    }
     // The lamps first: they're drawn over everything, so one inside a lantern can be chosen.
     if (this.isEditing)
       for (const { object, position, rotation } of this.timeline.lampsInSetUp()) {
@@ -1558,10 +1649,131 @@ export class BabylonStage implements EditableStage {
     if (nearest) return nearest;
     const on = this.isEditing && !past ? nearestMarker(ray, this.markersShown()) : null;
     if (on) return { target: { marker: on.marker }, distance: on.distance };
+    const line = this.isEditing && !past ? this.lineHit(ray, this.timeline.tracks()) : null;
+    if (line) return { target: { track: line.track }, distance: line.distance };
+    const hit = this.objectHit(ray);
+    return hit && { target: { object: hit.object }, distance: hit.distance };
+  }
+
+  private objectHit(ray: Ray): { object: ObjectId; distance: number } | null {
     if (!this.scene) return null;
     this.placeForPicking(this.scene, ray);
-    const hit = this.meshHit(this.scene, ray);
-    return hit && { target: { object: hit.object }, distance: hit.distance };
+    return this.meshHit(this.scene, ray);
+  }
+
+  private lineHit(ray: Ray, tracks: readonly TrackSetup[]) {
+    const { x, y } = placeOnView(ray, this.viewing());
+    const blocked = (to: Ray) => this.objectHit(to)?.distance ?? null;
+    return trackAt(tracks, this.viewing(), ray, x, y, this.trackReach(), blocked);
+  }
+
+  /** The chosen track, while its handles show. */
+  private chosenTrack(): TrackSetup | null {
+    const target = this.chosenTarget;
+    if (!this.isEditing || this.posing || !target || !('track' in target)) return null;
+    return this.timeline.tracks().find((t) => t.id === target.track) ?? null;
+  }
+
+  /** The chosen track's point or plus that a ray goes near. */
+  private trackHandle(ray: Ray) {
+    const track = this.chosenTrack();
+    if (!track) return null;
+    const { x, y } = placeOnView(ray, this.viewing());
+    const found = trackHandleAt(trackHandles(track, this.viewing()), x, y, this.trackReach());
+    return found && { ...found, track: track.id };
+  }
+
+  private trackReach(): TrackReach {
+    return this.reach === FINGER_REACH ? TRACK_FINGER : TRACK_MOUSE;
+  }
+
+  /** A press on the chosen track's handles or its line, or null. */
+  private grabTrack(x: number, y: number, id: number, shift: boolean): Gesture | null {
+    const track = this.chosenTrack();
+    if (!track) return null;
+    const ray = this.rayAt(x, y);
+    const handle = this.trackHandle(ray);
+    if (handle?.kind === 'add') {
+      const plus = { track: track.id, point: handle.index };
+      return { kind: 'press', id, x0: x, y0: y, x, y, pan: false, plus };
+    }
+    const at = handle?.place ?? this.lineHit(ray, [track])?.at;
+    if (!at) return null;
+    const point = handle ? { point: handle.index } : {};
+    return {
+      kind: 'track',
+      id,
+      target: { track: track.id, ...point },
+      first: track,
+      from: track,
+      now: track,
+      start: at,
+      last: at,
+      stopped: null,
+      ray,
+      view: this.viewing(),
+      x0: x,
+      y0: y,
+      shift,
+      moved: false,
+    };
+  }
+
+  /** The straight length of the scene's other tracks, which this one has to leave room for. */
+  private otherTracks(id: string): number {
+    const others = this.timeline.tracks().filter((t) => t.id !== id);
+    return others.reduce((n, t) => n + trackMetres(t), 0);
+  }
+
+  /** A track's point or line that has been dragged: the set-up follows, and listeners hear of it. */
+  private trackTo(g: TrackDrag, x: number, y: number, shift: boolean): void {
+    const ray = this.rayAt(x, y);
+    const { track, point } = g.target;
+    if (shift !== g.shift) {
+      // Shift pressed or let go part-way: carry on from here, the other way.
+      g.from = g.now;
+      g.start = point === undefined ? g.last : g.now.points[point]!.position;
+      g.ray = ray;
+      g.shift = shift;
+    }
+    const start = asTransform({ position: g.start, rotation: { x: 0, y: 0, z: 0, w: 1 } });
+    const next = g.shift
+      ? moveUpDown(start, g.start, g.ray, ray)
+      : moveAlongGround(start, g.start, g.ray, ray, levelAhead(g.view.pose.rotation));
+    if (!next) return;
+    const change: TrackChange =
+      point === undefined
+        ? { track: slideTrack(g.from, sub(next.position, g.start)), stopped: null }
+        : moveTrackPoint(g.from, point, next.position, this.otherTracks(track));
+    g.last = next.position;
+    g.now = { ...g.from, ...change.track };
+    g.stopped = change.stopped;
+    this.setTrack(track, g.now);
+    this.fireTrack(g, false);
+  }
+
+  /** A press on a plus: a new point after this one, unless a limit stops it. */
+  private addPoint({ track, point }: { track: string; point: number }): void {
+    const was = this.timeline.tracks().find((t) => t.id === track);
+    if (!was) return;
+    const change = addTrackPoint(was, point, this.otherTracks(track));
+    const now: TrackSetup = { ...was, ...change.track };
+    const target = change.stopped ? { track } : { track, point: point + 1 };
+    if (!change.stopped) {
+      this.chosenTarget = target;
+      this.setTrack(track, now);
+    }
+    const { stopped } = change;
+    this.sendTrack({ did: 'addedPoint', target, track: now, stopped, final: true });
+  }
+
+  private fireTrack({ target, now, stopped }: TrackDrag, final: boolean): void {
+    const did = target.point === undefined ? 'movedTrack' : 'movedPoint';
+    this.sendTrack({ did, target, track: now, stopped, final });
+  }
+
+  private sendTrack(event: TrackEvent): void {
+    for (const l of [...this.trackListeners]) l(event);
   }
 
   /**
@@ -1569,7 +1781,7 @@ export class BabylonStage implements EditableStage {
    * chosen marker is held wherever it shows, and the chosen object through a marker over it, so
    * somebody standing on their marker can still be dragged by the feet.
    */
-  private holds(ray: Ray, chosen: EditTarget): number | null {
+  private holds(ray: Ray, chosen: PlacedTarget): number | null {
     if ('marker' in chosen) {
       const marker = this.markersShown().get(chosen.marker);
       return marker ? rayHitsMarker(ray, marker) : null;
@@ -1600,6 +1812,7 @@ export class BabylonStage implements EditableStage {
       const places = handlePlaces(MARKER_BOX, transform, false, this.viewing(), this.reach);
       return { transform, box: MARKER_BOX, places };
     }
+    if ('track' in target) return null;
     const view = this.views.get(target.object);
     if (!view) return null;
     const transform = this.timeline.drawn(target.object);
@@ -1619,6 +1832,7 @@ export class BabylonStage implements EditableStage {
     const view = this.viewing();
     const ray = this.rayAt(x, y);
     const target = this.chosenTarget;
+    if ('track' in target) return null;
     const start = 'object' in target ? this.timeline.placeInSetUp(target.object) : chosen.transform;
     const heights = boxPoints(chosen.box, chosen.transform).map((p) => p.y);
     const foot = Math.min(...heights) - chosen.transform.position.y;
@@ -1627,6 +1841,7 @@ export class BabylonStage implements EditableStage {
       id,
       handle,
       target,
+      first: start,
       start,
       last: start,
       grab: sub(grab, start.position),
@@ -1774,6 +1989,9 @@ export class BabylonStage implements EditableStage {
     const place = this.chosenPlace();
     const chosen = place && posing ? { ...place, handles: false } : place;
     const target = this.chosenTarget;
+    const track = this.chosenTrack();
+    const held = this.gesture?.kind === 'track' ? this.gesture.target : target;
+    const point = held && 'track' in held ? held.point : undefined;
     const drawing: EditDrawing = {
       view: this.viewing(),
       chosen,
@@ -1787,6 +2005,18 @@ export class BabylonStage implements EditableStage {
         chosen: !!target && 'marker' in target && target.marker === id,
       })),
       lamps: this.timeline.lampsInSetUp(),
+      // Rails show where a track is, so only a hidden one needs its line, or one that's chosen.
+      tracks: this.timeline.tracks().flatMap((t) => {
+        const chosen = !!target && 'track' in target && target.track === t.id;
+        return t.rails && !chosen ? [] : [{ id: t.id, path: drawnTrack(t).path, chosen }];
+      }),
+      trackHandles: track
+        ? trackHandles(track, this.viewing()).map(({ kind, index, place }) => ({
+            kind,
+            place,
+            chosen: kind === 'point' && index === point,
+          }))
+        : [],
     };
     this.editView.draw(drawing);
   }
@@ -1894,7 +2124,9 @@ interface Drag {
   readonly kind: 'drag';
   readonly id: number;
   readonly handle: Handle;
-  readonly target: EditTarget;
+  readonly target: PlacedTarget;
+  /** Where it was when the whole drag began, for Esc. */
+  readonly first: Transform;
   /** Where it was when this stretch of the drag began, and where it is now. */
   start: Transform;
   last: Transform;
@@ -1927,6 +2159,28 @@ interface PoseDrag {
   moved: boolean;
 }
 
+/** A track's point, or all of it by its line, being dragged (spec 24). */
+interface TrackDrag {
+  readonly kind: 'track';
+  readonly id: number;
+  readonly target: TrackTarget;
+  /** The track when the whole drag began, for Esc, when this stretch of it began, and now. */
+  readonly first: TrackSetup;
+  from: TrackSetup;
+  now: TrackSetup;
+  /** What was taken hold of, when this stretch began, and where the pointer has it now. */
+  start: Vec3;
+  last: Vec3;
+  stopped: TrackStop | null;
+  /** The line of sight when this stretch began. */
+  ray: Ray;
+  readonly view: Viewing;
+  readonly x0: number;
+  readonly y0: number;
+  shift: boolean;
+  moved: boolean;
+}
+
 /** What a pointer is doing on the view. */
 type Gesture =
   | {
@@ -1938,15 +2192,22 @@ type Gesture =
       y: number;
       /** It pans once it moves (Shift or the right button), rather than circling. */
       readonly pan: boolean;
+      /** The plus it's on, which adds a point after this one if it never moves. */
+      readonly plus?: { readonly track: string; readonly point: number };
     }
   | { readonly kind: 'orbit'; readonly id: number; x: number; y: number }
   | { readonly kind: 'pan'; readonly id: number; x: number; y: number }
   | { readonly kind: 'pinch'; apart: number; middle: { x: number; y: number } }
   | PoseDrag
+  | TrackDrag
   | Drag;
 
 const sameTarget = (a: EditTarget, b: EditTarget) =>
-  'object' in a ? 'object' in b && a.object === b.object : 'marker' in b && a.marker === b.marker;
+  'object' in a
+    ? 'object' in b && a.object === b.object
+    : 'marker' in a
+      ? 'marker' in b && a.marker === b.marker
+      : 'track' in b && a.track === b.track;
 
 /** A marker's place as a transform: its own size if the set-up gives one. */
 function asTransform(pose: { readonly position: Vec3; readonly rotation: Quat }): Transform {
@@ -1958,6 +2219,7 @@ function asTransform(pose: { readonly position: Vec3; readonly rotation: Quat })
 function placement(setup: SceneSetup): string {
   return JSON.stringify([
     setup.shadows ?? true,
+    hasRails(setup.tracks),
     setup.backdrop,
     setup.objects.map((o) => [o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)]),
   ]);
@@ -2000,7 +2262,7 @@ const castersOf = (objects: ReadonlyMap<ObjectId, PlacedModel>): readonly Caster
   });
 
 /**
- * The scene's shadows: every object casts one but a glowing item or a placed light, which are
+ * The scene's shadows: every object, and a track's rails, casts one but a glowing item or a placed light, which are
  * lights themselves, and a stand-in's label. They fall on every object, the ground, and a room's walls and ceiling. A room
  * casts none, or the light from above would leave all of it in shadow.
  */
@@ -2009,15 +2271,16 @@ function castShadows(
   objects: ReadonlyMap<ObjectId, PlacedModel>,
   quality: Quality,
   ground: boolean,
+  rails: Still | null,
 ): Shadows | null {
   const casters = castersOf(objects);
-  if (casters.length === 0) return null;
+  if (casters.length === 0 && !rails) return null;
   if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
   const surfaces = scene.meshes
     .filter((mesh) => lit(mesh) && !glowing.has(mesh))
     .map((mesh) => mesh.material as StandardMaterial);
-  return new MappedShadows(scene, casters, new Set(surfaces), SHADOW);
+  return new MappedShadows(scene, casters, new Set(surfaces), SHADOW, rails);
 }
 
 /** Copies a timeline's state onto its scene. */

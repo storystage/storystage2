@@ -22,11 +22,13 @@ import type {
   StageEvent,
   StageQuery,
   StageQueryResult,
+  TrackSetup,
   Transform,
   Vec3,
   Watch,
 } from '@storystage/story-api';
 import type { Overlap } from './rods.ts';
+import type { TrackStop } from './track.ts';
 
 export interface Speech {
   readonly text: string;
@@ -300,8 +302,37 @@ export interface Stage {
   dispose(): void;
 }
 
-/** What the scene view can choose and move: an object (the camera included) or a marker. */
-export type EditTarget = { readonly object: ObjectId } | { readonly marker: string };
+/** Something in one place: an object (the camera included) or a marker. */
+export type PlacedTarget = { readonly object: ObjectId } | { readonly marker: string };
+
+/** A track (spec 24), or one of its points, counted from 0. */
+export interface TrackTarget {
+  readonly track: string;
+  readonly point?: number;
+}
+
+/** What the scene view can choose and move. */
+export type EditTarget = PlacedTarget | TrackTarget;
+
+/**
+ * A change to a track on the picture: live while a drag moves, then once more with `final` when
+ * it's let go. The stage shows it at once, and the studio writes the final one.
+ */
+export interface TrackEvent {
+  /**
+   * - `movedPoint`: a point's handle was dragged.
+   * - `movedTrack`: its line was dragged, so all of it moved.
+   * - `addedPoint`: a plus was pressed. Always final.
+   */
+  readonly did: 'movedPoint' | 'movedTrack' | 'addedPoint';
+  /** With the point that moved, or the new one. */
+  readonly target: TrackTarget;
+  /** The whole track, as the set-up has it. */
+  readonly track: TrackSetup;
+  /** The limit that stopped it, to say aloud. If a point couldn't be added, the track is as it was. */
+  readonly stopped: TrackStop | null;
+  readonly final: boolean;
+}
 
 /**
  * One step of Look around's camera, for the scene view's buttons (owner, 24 Nov; 07-ux section
@@ -341,8 +372,9 @@ export interface PoseEvent {
 /** What's at a point of the view. */
 export interface Picked {
   /**
-   * What's there, by what's drawn: a marker, which shows through everything, then the nearest
-   * object; null for the ground, the sky or nothing.
+   * What's there, by what's drawn: while editing, a handle of the chosen track or a marker, which
+   * show through everything, then the nearest object, or a track's line with nothing in front of
+   * it; null for the ground, the sky or nothing.
    */
   readonly target: EditTarget | null;
   /** Where the point meets the ground (y = 0, or a room's floor) within 256 m; null above it. */
@@ -356,7 +388,7 @@ export interface Picked {
 
 /** A handle being dragged: live while it moves, then once more with `final` when it's let go. */
 export interface EditEvent {
-  readonly target: EditTarget;
+  readonly target: PlacedTarget;
   /** The whole transform, relative to the scene, as the set-up has it. */
   readonly transform: Transform;
   readonly final: boolean;
@@ -405,13 +437,19 @@ export interface EditableStage extends Stage {
 
   /**
    * Chooses what has the amber outline and handles: move along the ground (with Shift, up and
-   * down), turn about the vertical, and resize evenly. Null chooses nothing. Throws a
+   * down), turn about the vertical, and resize evenly. A chosen track has its line in amber, a
+   * handle on each point, the chosen point's the largest, and a small plus between two points that
+   * adds one there. Dragging a handle moves that point, and dragging the line moves the whole
+   * track, with Shift as for an object. Null chooses nothing. Throws a
    * `StageError` (`unknown_object`) for something that isn't in the scene.
    */
   choose(target: EditTarget | null): void;
 
   /** Listens for handle drags. Returns a function that stops listening. */
   onEdit(listener: (event: EditEvent) => void): () => void;
+
+  /** Listens for changes to a track on the picture. Returns a function that stops listening. */
+  onTrack(listener: (event: TrackEvent) => void): () => void;
 
   /**
    * Listens for a click or tap on the view while editing that didn't start a handle drag, with
@@ -492,6 +530,13 @@ export interface EditableStage extends Stage {
 
   /** Moves a marker in the set-up, as `setObject` moves an object. */
   setMarker(id: string, transform: Transform): void;
+
+  /**
+   * Changes a track in the set-up, as `setObject` changes an object: its points, whether it's a
+   * loop, and its rails. If the chosen point has gone, the track stays chosen without one. The
+   * first rails in a scene, and no rails after the last, show at the next `load`.
+   */
+  setTrack(id: string, track: Omit<TrackSetup, 'id'>): void;
 
   /**
    * Look around: on, the view is an orbit camera of its own (the pointer, touch, and the arrow

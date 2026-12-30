@@ -219,6 +219,25 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     ]);
   });
 
+  it('keeps an earlier message when the next one is taken back', async () => {
+    for (const [second, line] of [
+      [use('t2', 'explain', { text: 'Pip.' }), { kind: 'explain', text: 'Pip.' }],
+      [use('t2', 'propose_plan', {}), { kind: 'notHere', mode: 'explain', canBuild: true }],
+    ] as const) {
+      const { panel } = setUp([
+        testReply([{ type: 'text', text: 'I will look.' }, use('t1', 'read_project', {})]),
+        testReply([{ type: 'text', text: 'Press Build these steps.' }, second]),
+        testReply([use('t3', 'explain', { text: 'The end.' })]),
+      ]);
+      await panel.refresh();
+      await panel.ask('Who is it?');
+      expect(panel.state.entries.slice(1, 3)).toEqual([
+        { kind: 'reply', text: 'I will look.', done: true },
+        line,
+      ]);
+    }
+  });
+
   it('grows one reply as it streams, and marks it done once, at the end', async () => {
     const { panel } = setUp([say('The penguin is called Pip.')]);
     await panel.refresh();
@@ -246,11 +265,12 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(turn).toContain('<storyboard_data>');
   });
 
-  it("never sends the film's credits or a model's maker, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
+  it("never sends the film's credits, a model's maker or a sound's name, in any mode (spec 04, section 2.6; S2's 11.8, D's privacy notice)", async () => {
     // Learners type real names into a film's credits (the Screening room, 11.8), saved in the
     // manifest's ownCredits (format 1.16.0; an older film's `credits.names` move there when it
     // opens), and an imported model's credit can name a pupil who made it (an Alice Player file
-    // names each model's maker). The Prompter sends only the running order and, of each imported
+    // names each model's maker). A sound's name often comes from its file's, such as
+    // "Maya reading" (S1, 28 Dec 2026). The Prompter sends only the running order and, of each imported
     // model, its id, name, section, class, description and joints.
     const example = exampleProduction();
     const maker = 'Ottoline Pembertwist';
@@ -271,11 +291,22 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     };
     // Before 1.16.0 (not in the type, and moved when a file opens): kept in case one slips by.
     const older = { credits: { names: ['Peregrine Ashcombe'] } };
+    const sound = {
+      id: 'sn1',
+      file: 'sn1.mp3',
+      label: 'Wilhelmina reading',
+      length: 3,
+      bytes: 1000,
+      trim: { start: 0, end: 3 },
+      licence: 'own-work',
+      credit: 'Recorded by Cornelius Wetherby',
+    } as unknown as NonNullable<Production['manifest']['sounds']>[number];
     const production: Production = {
       ...example,
       manifest: {
         ...example.manifest,
         ...older,
+        sounds: [sound],
         ownCredits: credits,
         models: [{ folder: 'robot', item: robot }],
       },
@@ -303,6 +334,8 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(sent).not.toContain('Ashcombe');
     expect(sent).not.toContain('Pembertwist');
     expect(sent).not.toContain('example.org');
+    expect(sent).not.toContain('Wilhelmina');
+    expect(sent).not.toContain('Wetherby');
     // The production itself went, the imported robot with it: only the names were left out.
     expect(sent).toContain('<production_data>');
     expect(sent).toContain('class/Biped/robot');
@@ -692,6 +725,42 @@ describe('PrompterPanel: limits and problems (spec 04, section 7)', () => {
       mode: 'explain',
     });
     expect(panel.state.message?.text).toMatch(/Prompter’s time for today/);
+  });
+
+  it('takes back what was written beside a plan the mode stopped, and says so once', async () => {
+    const written = (text: string) =>
+      testReply([{ type: 'text', text }, use('t1', 'propose_plan', { steps: [] })]);
+    const { panel } = setUp([
+      written('Here is a plan. Press Build these steps.'),
+      written('Here is another.'),
+      say('You can add a dog yourself.'),
+      written('And another.'),
+      say('Try the Backstage.'),
+    ]);
+    await panel.refresh();
+    panel.setMode('explain');
+    const whole: string[] = [];
+    panel.subscribe(() => {
+      for (const e of panel.state.entries) if (e.kind === 'reply' && e.done) whole.push(e.text);
+    });
+    await panel.ask('Add a dog.');
+    const line = { kind: 'notHere', mode: 'explain', canBuild: true };
+    const first = [
+      { kind: 'asked', text: 'Add a dog.' },
+      line,
+      { kind: 'reply', text: 'You can add a dog yourself.', done: true },
+    ];
+    expect(panel.state.entries).toEqual(first);
+    expect(panel.state).toMatchObject({ phase: 'ready', plan: null });
+    // Said again for the next request.
+    await panel.ask('Go on.');
+    expect(panel.state.entries.slice(first.length)).toEqual([
+      { kind: 'asked', text: 'Go on.' },
+      line,
+      { kind: 'reply', text: 'Try the Backstage.', done: true },
+    ]);
+    // What was taken back was never whole, so a screen reader never read it.
+    expect(new Set(whole)).toEqual(new Set(['You can add a dog yourself.', 'Try the Backstage.']));
   });
 
   it('says what happened and what to do next', async () => {

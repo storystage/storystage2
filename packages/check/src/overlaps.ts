@@ -113,7 +113,7 @@ export async function overlapsAt(look: Look): Promise<readonly (readonly [string
 /** The commands that take an object somewhere else. */
 const MOVES: ReadonlySet<StageCommand['kind']> = new Set([
   ...(['translate', 'moveTo', 'moveToward', 'moveAndOrientTo', 'place'] as const),
-  ...(['walk', 'enter', 'posture'] as const),
+  ...(['walk', 'enter', 'posture', 'goAlong'] as const),
 ]);
 
 /** A command that moved something, as the run sent it. */

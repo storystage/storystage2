@@ -63,8 +63,8 @@ export function LengthFigures({ production: p, scene, lengths }: LengthFiguresPr
 export interface SceneLengthProps extends LengthFiguresProps {
   readonly readOnly: boolean;
   /**
-   * What the two words mean: in the panel, or a tooltip on the button. Before "now" is known, the
-   * panel says how to see it.
+   * What the two words mean: a tooltip on the button, and in the panel for a finger, which gets no
+   * tooltip. Before "now" is known, the panel says how to see it.
    */
   readonly help: 'shown' | 'tooltip';
   /** One undo step. */
@@ -105,7 +105,7 @@ export function SceneLength({
     onPlan(words.t('step.planLength', { n }), plan.production);
     if (said !== null) onAnnounce(said);
   };
-  return (
+  const card = (
     <div className="len">
       <div className="len-row">
         <span ref={figures} tabIndex={-1} className="len-focus">
@@ -113,7 +113,7 @@ export function SceneLength({
         </span>
         {plan && !plan.tooLong && plan.changed > 0 && (
           // A moment's hover, or the keyboard's focus, says what the words mean.
-          <TooltipTrigger delay={600} isDisabled={help === 'shown'}>
+          <TooltipTrigger delay={600}>
             <Button
               variant="secondary"
               aria-label={words.t('lengths.planHeard', {
@@ -138,8 +138,22 @@ export function SceneLength({
       )}
       {done && done.frames === p.frames && <p className="len-note">{done.said}</p>}
       {help === 'shown' && (
-        <p className="len-help">{words.t(now ? 'lengths.help' : 'lengths.rehearse')}</p>
+        // What the words mean is the button's tooltip too, so it's only written for a finger.
+        <p className={now ? 'len-help len-touch' : 'len-help'}>
+          {words.t(now ? 'lengths.help' : 'lengths.rehearse')}
+        </p>
       )}
+    </div>
+  );
+  if (help !== 'shown' || !now) return card;
+  // As tall as it was before the run, so the code below doesn't move as the length comes.
+  return (
+    <div className="len-steady">
+      {card}
+      <div className="len len-room" aria-hidden="true">
+        <span>&nbsp;</span>
+        <p className="len-help">{words.t('lengths.rehearse')}</p>
+      </div>
     </div>
   );
 }

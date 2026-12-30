@@ -11,6 +11,11 @@ import { add, cross, dot, rotate, scale, unit, v } from './math.ts';
 
 /** How far from the camera a shadow is drawn, in metres. */
 export const SHADOW_REACH = 60;
+/**
+ * The same for what lies low, as rails on the ground do. A long railway would have the map cover all
+ * of the 60 m, and soften every shadow, for shadows a few centimetres wide.
+ */
+export const LOW_REACH = 25;
 /** The least the map covers, in metres, so shadows are no sharper close up. */
 const LEAST = 12;
 /** Room left round what casts, as a share, so no shadow touches the map's edge. */
@@ -45,48 +50,92 @@ export interface Region {
 const sizeFor = (size: number) =>
   LEAST * STEP ** Math.max(0, Math.ceil(Math.log(size / LEAST) / Math.log(STEP) - 1e-9));
 
-/** The region for a frame, or null when nothing that casts can shade what the camera sees. */
+/** The light's own axes, as Babylon.js's left-handed look-at has them: across, up and along it. */
+function axesOf(direction: Vec3) {
+  const along = unit(direction)!;
+  const across = unit(cross(v(0, 1, 0), along))!;
+  return { across, upward: cross(along, across), along };
+}
+
+/**
+ * Of points given as x, y, z after one another, those furthest each way along the light's axes. The
+ * region that `fitShadow` finds for these is the one for them all, so what stands still can be
+ * measured once.
+ */
+export function farthest(direction: Vec3, positions: ArrayLike<number>): readonly Vec3[] {
+  const { across, upward, along } = axesOf(direction);
+  const point = (i: number) => v(positions[i]!, positions[i + 1]!, positions[i + 2]!);
+  if (positions.length < 3) return [];
+  return [across, upward, along].flatMap((axis) => {
+    let [low, high] = [0, 0];
+    let [least, most] = [Infinity, -Infinity];
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      const at = positions[i]! * axis.x + positions[i + 1]! * axis.y + positions[i + 2]! * axis.z;
+      if (at < least) [least, low] = [at, i];
+      if (at > most) [most, high] = [at, i];
+    }
+    return [point(low), point(high)];
+  });
+}
+
+/**
+ * The region for a frame, or null when nothing that casts can shade what the camera sees. What's
+ * `low` counts only as far as `LOW_REACH`.
+ */
 export function fitShadow(
   direction: Vec3,
   casters: readonly Vec3[],
   seen: Seen,
   pixels: number,
+  low: readonly Vec3[] = [],
 ): Region | null {
-  if (casters.length === 0) return null;
-  // The light's own axes, as Babylon.js's left-handed look-at has them.
-  const along = unit(direction)!;
-  const across = unit(cross(v(0, 1, 0), along))!;
-  const upward = cross(along, across);
+  const all = [...casters, ...low];
+  if (all.length === 0) return null;
+  const { across, upward, along } = axesOf(direction);
   const span = (points: readonly Vec3[], axis: Vec3) => {
     const at = points.map((p) => dot(p, axis));
     return [at.reduce((a, b) => Math.min(a, b)), at.reduce((a, b) => Math.max(a, b))] as const;
   };
-  const corners = [seen.at];
-  for (const x of [-1, 1])
-    for (const y of [-1, 1]) {
-      const side = scale(seen.right, x * seen.tall * seen.wide);
-      const ray = add(seen.forward, add(side, scale(seen.up, y * seen.tall)));
-      corners.push(add(seen.at, scale(ray, SHADOW_REACH)));
-    }
+  const seenTo = (reach: number) => {
+    const corners = [seen.at];
+    for (const x of [-1, 1])
+      for (const y of [-1, 1]) {
+        const side = scale(seen.right, x * seen.tall * seen.wide);
+        const ray = add(seen.forward, add(side, scale(seen.up, y * seen.tall)));
+        corners.push(add(seen.at, scale(ray, reach)));
+      }
+    return corners;
+  };
+  const groups = [
+    { points: casters, corners: seenTo(SHADOW_REACH) },
+    { points: low, corners: seenTo(LOW_REACH) },
+  ].filter(({ points }) => points.length > 0);
   const fit = (axis: Vec3) => {
-    const [least, most] = span(casters, axis);
-    const slack = ((most - least) * (ROOM - 1)) / 2;
-    const [from, to] = span(corners, axis);
-    const [low, high] = [Math.max(least - slack, from), Math.min(most + slack, to)];
-    if (!(high > low)) return null;
-    let size = sizeFor(high - low);
+    const parts = groups.map(({ points, corners }) => {
+      const [least, most] = span(points, axis);
+      const slack = ((most - least) * (ROOM - 1)) / 2;
+      const [from, to] = span(corners, axis);
+      return { from, to, least: least - slack, most: most + slack };
+    });
+    if (!parts.some((p) => Math.min(p.most, p.to) > Math.max(p.least, p.from))) return null;
+    // One that's out of the picture counts as being at its edge, so that the map grows smoothly as
+    // it comes in, and no edge jumps.
+    const inside = (p: (typeof parts)[number], at: number) => Math.min(Math.max(at, p.from), p.to);
+    const start = Math.min(...parts.map((p) => inside(p, p.least)));
+    const end = Math.max(...parts.map((p) => inside(p, p.most)));
+    let size = sizeFor(end - start);
     // Kept to whole pixels, which can push an edge out by one.
-    let middle = Math.round((low + high) / 2 / (size / pixels)) * (size / pixels);
-    if (middle - size / 2 > low || middle + size / 2 < high) {
+    let middle = Math.round((start + end) / 2 / (size / pixels)) * (size / pixels);
+    if (middle - size / 2 > start || middle + size / 2 < end) {
       size *= STEP;
-      middle = Math.round((low + high) / 2 / (size / pixels)) * (size / pixels);
+      middle = Math.round((start + end) / 2 / (size / pixels)) * (size / pixels);
     }
-    return { size, middle, pixel: (Math.max(LEAST, high - low) * STEP) / pixels };
+    return { size, middle, pixel: (Math.max(LEAST, end - start) * STEP) / pixels };
   };
   const x = fit(across);
   const y = fit(upward);
   if (!x || !y) return null;
-  const [near, far] = span(casters, along);
+  const [near, far] = span(all, along);
   const depth = far - near + 2;
   const eye = add(add(scale(across, x.middle), scale(upward, y.middle)), scale(along, near - 1));
   return { eye, width: x.size, height: y.size, depth, pixel: Math.max(x.pixel, y.pixel) };

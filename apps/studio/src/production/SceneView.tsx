@@ -17,11 +17,11 @@ import {
   type Production,
   type SceneId,
 } from '@storystage/production';
-import type { EditTarget, EditableStage, Stage, ViewStep } from '@storystage/stage';
+import type { EditTarget, EditableStage, PlacedTarget, Stage, ViewStep } from '@storystage/stage';
 import { CAMERA, type SceneSetup, type Transform, type Vec3 } from '@storystage/story-api';
 import { DropZone } from 'react-aria-components';
 import { MODEL_DRAG_TYPE } from './BackstageRail.tsx';
-import { Button, NeutralNote, QuestionBox, Segmented } from '@storystage/ui';
+import { Button, NeutralNote, QuestionBox, Score, Segmented } from '@storystage/ui';
 import {
   useCallback,
   useEffect,
@@ -89,7 +89,7 @@ export interface SceneViewProps {
   /** The learner clicked something on the stage, or the ground (null). */
   onChoose?(target: EditTarget | null): void;
   /** A handle drag was let go: the target's whole new transform, for one undo step. */
-  onMoved?(target: EditTarget, transform: Transform): void;
+  onMoved?(target: PlacedTarget, transform: Transform): void;
   /**
    * The stage's editing half each time the set-up has been shown, with how many times it has
    * (`shown`), and null when it goes: the Pose panel shows the hands and feet on it and writes
@@ -592,6 +592,7 @@ export default function SceneView(props: SceneViewProps) {
           onKeyUp={() => sayLooked()}
           onWheel={() => sayLooked()}
         />
+        <Score shown={state.shown} />
         {moves && stage && !idle && (
           <MoveBadges
             viewer={stage.viewer}
@@ -619,6 +620,32 @@ export default function SceneView(props: SceneViewProps) {
             ))}
           </div>
         )}
+        {/* Move the view: over the foot of the picture, while nothing plays. */}
+        <ViewPad
+          isDisabled={!ready || !idle || (!looking && !(canEdit && props.onCameraStepped))}
+          onMove={(step) => {
+            if (!editable) return;
+            if (looking) {
+              editable.viewStep(step);
+              return sayLooked(step === 'zoomIn');
+            }
+            // Camera view: the scene's camera moves live while held, and is written once let go.
+            const last = carried.current;
+            const still = last && sameTransform(last.transform, editable.viewTransform());
+            const { transform, around } = editable.steppedCamera(
+              step,
+              still ? last.around : undefined,
+            );
+            editable.setObject(CAMERA, { transform });
+            carried.current = { transform: editable.viewTransform(), around };
+            held.current = { step: held.current?.step ?? step, transform };
+          }}
+          onMoveEnd={() => {
+            const hold = held.current;
+            held.current = null;
+            if (hold) props.onCameraStepped?.(hold.transform, hold.step);
+          }}
+        />
       </DropZone>
       {/*
        * The row under the picture. Its space is there before a run, so the page doesn't move as one
@@ -734,32 +761,6 @@ export default function SceneView(props: SceneViewProps) {
           <span role="status">{outside && words.t(`production.view.outside.${outside}`)}</span>
         </p>
       </div>
-      {/* Move the view: always there, so nothing below moves as the stage gets ready. */}
-      <ViewPad
-        isDisabled={!ready || !idle || (!looking && !(canEdit && props.onCameraStepped))}
-        onMove={(step) => {
-          if (!editable) return;
-          if (looking) {
-            editable.viewStep(step);
-            return sayLooked(step === 'zoomIn');
-          }
-          // Camera view: the scene's camera moves live while held, and is written once let go.
-          const last = carried.current;
-          const still = last && sameTransform(last.transform, editable.viewTransform());
-          const { transform, around } = editable.steppedCamera(
-            step,
-            still ? last.around : undefined,
-          );
-          editable.setObject(CAMERA, { transform });
-          carried.current = { transform: editable.viewTransform(), around };
-          held.current = { step: held.current?.step ?? step, transform };
-        }}
-        onMoveEnd={() => {
-          const hold = held.current;
-          held.current = null;
-          if (hold) props.onCameraStepped?.(hold.transform, hold.step);
-        }}
-      />
       {problem && <NeutralNote>{problem}</NeutralNote>}
       {props.silentLines && <NeutralNote>{props.silentLines}</NeutralNote>}
       {hint && <NeutralNote>{hint}</NeutralNote>}

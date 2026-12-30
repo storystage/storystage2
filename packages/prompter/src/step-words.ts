@@ -11,6 +11,7 @@ import {
   DETAILS,
   enumValues,
   findEntry,
+  findEvent,
   isEnumName,
   type ApiClass,
   type JointName,
@@ -22,9 +23,17 @@ import { describer, fill, joinPhrase, word } from '@storystage/story-api/editing
 import { asks } from './decisions.ts';
 import { onlyInput, type OwnMove, type PlanCode } from './own-moves.ts';
 import { stageAfter, stepMove, type Stage } from './plan-stage.ts';
-import { targetOf, type NameValue, type PlanStep, type PlanWorld } from './plans.ts';
+import {
+  eventGroups,
+  stepNumber,
+  targetOf,
+  type NameValue,
+  type PlanStep,
+  type PlanWorld,
+} from './plans.ts';
 import { bracedName, type VariableType } from './names.ts';
 import { classOn, given, isCompareOp, nameWords, setForm, type CompareOp } from './variables.ts';
+import { asksYesOrNo, choicesOf, forFilm, shownWords } from './viewer.ts';
 import { paintName, splitJoint, toValue } from './values.ts';
 
 /** A step's words are under 20 words (section 6.2), which also keeps a kept plan in the format's limits. */
@@ -156,6 +165,11 @@ export const SAME_ONE: Readonly<Partial<Record<CompareOp, string>>> = {
   notEqual: 'isn’t',
 };
 const quoted = (words: string) => `“${words}”`;
+/** "“left”, “right” or “neither”", in the editors' own word for or. */
+const listed = (items: readonly string[]): string =>
+  items.length < 2
+    ? items.join('')
+    : fill(word('words.or'), { left: items.slice(0, -1).join(', '), right: items.at(-1)! });
 /** A value as a step says it: a variable by its name, a number or true as given, words in quotes. */
 const plainOr = (value: string, isText: boolean, stage: Stage) =>
   bracedName(value) !== null ? nameWords(value, stage) : isText ? quoted(value) : value;
@@ -167,12 +181,17 @@ const STARTS: Readonly<Record<VariableType, (value: string) => string>> = {
   Boolean: (v) => `true or false, starting as ${v}`,
 };
 
-/** A `variable` step's words: "make a scene variable, score: a whole number that starts as 0". */
+/**
+ * A `variable` step's words: "make a scene variable, score: a whole number that starts as 0". What
+ * the viewer sees beside it follows, as the learner agrees to those words: "shown as “Score”".
+ */
 function variableWords(step: PlanStep): string {
   const starts = STARTS[given(step, 'type') as VariableType] as
     (typeof STARTS)[VariableType] | undefined;
   const what = starts ? `: ${starts(given(step, 'value') ?? '')}` : '';
-  return `make a scene variable, ${step.action}${what}`;
+  const shown = shownWords(step);
+  const seen = shown === null ? '' : `, shown on the screen as ${quoted(shown)}`;
+  return `make a ${forFilm(step) ? 'film' : 'scene'} variable, ${step.action}${what}${seen}`;
 }
 
 /** A `set` step's words: "set reply to “Yes”", "add 1 to score" or a random whole number. */
@@ -190,6 +209,11 @@ function setWords(step: PlanStep, world: PlanWorld, before: readonly PlanStep[])
       return by.startsWith('-')
         ? `take ${by.slice(1)} from ${name}`
         : `add ${plain('by')} to ${name}`;
+    }
+    case 'ask': {
+      const choices = choicesOf(step).map(quoted);
+      const from = choices.length === 0 ? '' : ` with ${listed(choices)} to choose from,`;
+      return `ask the viewer ${quoted(given(step, 'ask')!)},${from} and set ${name} to the answer`;
     }
     case 'random':
       return `set ${name} to a random whole number from ${plain('lowest')} to ${plain('highest')}`;
@@ -228,13 +252,43 @@ function decisionWords(step: PlanStep, world: PlanWorld, before: readonly PlanSt
   const compared = isCompareOp(is)
     ? `${(someone ? SAME_ONE[is] : undefined) ?? COMPARED[is]} ${plainOr(given(step, 'value') ?? '', isText, stage)}${is === 'sameWord' ? IGNORING_CAPITALS : ''}`
     : null;
+  const start = step.kind === 'if' ? 'If' : 'Otherwise, if';
+  // Nobody in the story asks: it's between the film and its viewer.
+  if (variable === null && asksYesOrNo(step.action))
+    return cut(
+      `${start} the viewer says ${is === 'false' ? 'no' : 'yes'} to ${quoted(given(step, 'message') ?? '')}`,
+      ':',
+    );
   let says: string;
   if (compared !== null) says = `${asked} ${compared}`.trim();
   else if (variable !== null) says = `is ${is}`;
   else says = is === 'false' ? asked.replace(/^is\b/, 'isn’t') : asked;
-  const start = step.kind === 'if' ? 'If' : 'Otherwise, if';
-  const all = `${start} ${who(step.actor, (name) => objects.get(name), stage)} ${says}`;
-  return all.length > PLAN_LIMITS.text - 1 ? `${all.slice(0, PLAN_LIMITS.text - 2)}…:` : `${all}:`;
+  return cut(`${start} ${who(step.actor, (name) => objects.get(name), stage)} ${says}`, ':');
+}
+/** Words within the format's characters for a step's (6.7), with their stop. */
+const cut = (words: string, end: string): string =>
+  words.length > PLAN_LIMITS.text - 1
+    ? `${words.slice(0, PLAN_LIMITS.text - 2)}…${end}`
+    : words + end;
+
+/** "when the egg is dropped on the basket": an event's words, with who and what it's about. */
+function eventWords(step: PlanStep): string {
+  const phrase = word(`event.${step.action}`);
+  const event = findEvent(step.action);
+  if (!event || !phrase.includes('{')) return phrase;
+  // Everything on the one list can be moved; of any other list, whichever it happens to.
+  const join = word(event.from === 'drag' ? 'words.and' : 'words.or');
+  const values: Record<string, string> = {};
+  const number = event.args.find((a) => a.type === 'Number');
+  if (number) values[number.name] = String(stepNumber(step) ?? '');
+  event.args
+    .filter((a) => a.type !== 'Number')
+    .forEach((a, i) => {
+      const names = eventGroups(step, event)[i]!;
+      if (names.length > 0)
+        values[a.name] = names.reduce((left, right) => fill(join, { left, right }));
+    });
+  return fill(phrase, values);
 }
 
 /** The step's words, from what it does, after the steps before it. */
@@ -257,16 +311,19 @@ export function stepWords(
       break;
     }
     case 'when':
-      words = word(`event.${step.action}`);
+      words = eventWords(step);
       break;
     case 'stage':
       words = 'set up the scene from the storyboard';
       break;
     case 'variable':
       words = variableWords(step);
+      // The learner agrees to what the viewer reads, so it's all there, however many words.
+      if (shownWords(step) !== null) return sentence(words);
       break;
     case 'set':
       words = setWords(step, world, before);
+      if (setForm(step) === 'ask') return sentence(words);
       break;
     case 'repeat':
       // Spec 04 section 6.8: it heads the steps it holds.
@@ -280,8 +337,11 @@ export function stepWords(
   // A long script line is cut short here; the block still says all of it.
   const all = words.split(/\s+/);
   if (all.length > STEP_WORDS_MAX) words = `${all.slice(0, STEP_WORDS_MAX).join(' ')}…`;
-  // And within the format's characters for a step's words (6.7), with room for the stop.
-  if (words.length > PLAN_LIMITS.text - 1) words = `${words.slice(0, PLAN_LIMITS.text - 2)}…`;
-  const end = /[.!?…]$/.test(words) ? '' : '.';
-  return words[0]!.toUpperCase() + words.slice(1) + end;
+  return sentence(words);
+}
+
+/** Words as a sentence, within the format's characters for a step's (6.7). */
+function sentence(words: string): string {
+  const all = words.length > PLAN_LIMITS.text - 1 ? cut(words, '') : words;
+  return all[0]!.toUpperCase() + all.slice(1) + (/[.!?…]$/.test(all) ? '' : '.');
 }

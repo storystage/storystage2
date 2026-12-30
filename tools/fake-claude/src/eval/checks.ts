@@ -6,6 +6,7 @@
  */
 import {
   indexProgram,
+  walkProgram,
   type Expression,
   type MethodDecl,
   type NodeId,
@@ -14,8 +15,9 @@ import {
   type TypeDecl,
 } from '@storystage/ast';
 import type { Production, SceneId } from '@storystage/production';
-import { READ_TOOLS, asks, type PlanStep, randomEnds } from '@storystage/prompter';
-import type { SceneObjectSetup } from '@storystage/story-api';
+import { READ_TOOLS, asks, randomEnds, type PlanStep } from '@storystage/prompter';
+import { isViewerQuestion, type SceneObjectSetup } from '@storystage/story-api';
+import { viewerWords } from '@storystage/story-api/editing';
 import { CHECK_TYPES, eventKinds, type CheckType, type EvalCheck } from '../eval.ts';
 import type { RowRun } from './run.ts';
 
@@ -77,7 +79,7 @@ function targetName(program: Program, e: Expression): string | null {
     const given = indexProgram(program).get(e.variable)?.node;
     return given && 'name' in given ? `{${given.name}}` : null;
   }
-  if (e.kind !== 'fieldRef') return null;
+  if (e.kind !== 'fieldRef' && e.kind !== 'filmRef') return null;
   const node = indexProgram(program).get(e.field)?.node;
   return node?.kind === 'field' ? node.name : null;
 }
@@ -180,9 +182,16 @@ function wordsIn(e: unknown): string[] {
 /** Words a new variable starts as, is set to or is compared with (spec 04, section 6.13). */
 function keptWords(run: RowRun): string[] {
   const before = nodeIds(run.before.program);
-  const fields = sceneType(run.after, run.scene)?.fields ?? [];
+  const fields = [
+    ...(sceneType(run.after, run.scene)?.fields ?? []),
+    ...(run.after.program.variables ?? []),
+  ].filter((f) => !before.has(f.id));
   return [
-    ...fields.filter((f) => !before.has(f.id)).flatMap((f) => wordsIn(f.initial)),
+    ...fields.flatMap((f) => wordsIn(f.initial)),
+    // What the viewer reads beside one, unless it's only the variable's own name in words.
+    ...fields.flatMap((f) =>
+      f.shown === undefined || f.shown === viewerWords(f.name) ? [] : [f.shown],
+    ),
     ...allStatements(run.after, run.scene)
       .filter((s) => !before.has(s.id))
       .flatMap((s) =>
@@ -243,7 +252,7 @@ type IfBlock = Extract<Statement, { kind: 'if' }>;
 function sideOf(program: Program, e: Expression): string {
   const name = targetName(program, e);
   if (name === null) return String(value(e));
-  return e.kind === 'fieldRef' ? `{${name}}` : name;
+  return e.kind === 'fieldRef' || e.kind === 'filmRef' ? `{${name}}` : name;
 }
 const MIRRORED: Readonly<Record<string, string>> = {
   equal: 'equal',
@@ -295,6 +304,7 @@ function setsVariable(program: Program, s: Assign, check: EvalCheck): boolean {
 const looksUp = (e: Expression | undefined): boolean =>
   !!e &&
   (e.kind === 'fieldRef' ||
+    e.kind === 'filmRef' ||
     e.kind === 'variableRef' ||
     (e.kind === 'join' && (looksUp(e.left) || looksUp(e.right))));
 
@@ -460,6 +470,30 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
       const n = newCalls(run).filter((c) => SPEAKING.has(callee(c)) && looksUp(c.args.text)).length;
       return result(n >= 1, `${n} found`);
     }
+    case 'film_variable': {
+      const was = nodeIds(before.program);
+      const made = (after.program.variables ?? []).filter((v) => !was.has(v.id));
+      const fit = made.filter((v) => check.shown !== true || v.shown !== undefined);
+      return result(fit.length >= 1, `${made.length} made: ${made.map((v) => v.name).join(', ')}`);
+    }
+    case 'asks_viewer': {
+      const was = nodeIds(before.program);
+      const asked: { name: string; choices: string[] }[] = [];
+      walkProgram(after.program, (n) => {
+        if (n.kind !== 'functionCall' || was.has(n.id) || n.callee.kind !== 'story') return;
+        if (isViewerQuestion(n.callee.name))
+          asked.push({ name: n.callee.name, choices: wordsIn(n.args.choices) });
+      });
+      const notes = `${asked.length} asked: ${asked.map((a) => a.name).join(', ')}`;
+      if (check.none === true) return result(asked.length === 0, notes);
+      const wanted = check.choices as readonly string[] | undefined;
+      const fits = asked.filter((a) =>
+        wanted === undefined
+          ? true
+          : a.choices.map(squash).join('|') === wanted.map(squash).join('|'),
+      );
+      return result(fits.length >= 1, notes);
+    }
     case 'event_listener': {
       const was = new Set(sceneType(before, scene)?.listeners.map((l) => l.id));
       // With `keys`, the listener is for exactly those keys (spec 02, section 6a).
@@ -470,7 +504,20 @@ function codeCheck(check: EvalCheck, run: RowRun): Result {
           ? set.items.flatMap((k) => (k.kind === 'enum' ? [k.value] : []))
           : null;
       };
-      const fits = (l: { details: Record<string, Expression> }) => {
+      // With `objects` or `onto`, it's about exactly those: which was dropped, and on what (spec 23).
+      const lists = ['objects', 'onto'].filter((name) => Array.isArray(check[name]));
+      const about = (l: { args: Record<string, Expression> }) =>
+        lists.every((name) => {
+          const list = l.args[name];
+          const names =
+            list?.kind === 'arrayOf' ? list.items.map((e) => targetName(after.program, e)) : [];
+          return [...names].sort().join() === [...(check[name] as string[])].sort().join();
+        });
+      const fits = (l: {
+        args: Record<string, Expression>;
+        details: Record<string, Expression>;
+      }) => {
+        if (!about(l)) return false;
         if (!wanted) return true;
         const keys = keysOf(l);
         return !!keys && keys.length === wanted.length && wanted.every((k) => keys.includes(k));

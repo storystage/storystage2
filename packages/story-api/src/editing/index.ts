@@ -18,7 +18,22 @@ export * from './names.ts';
 export * from './operators.ts';
 export * from './palette.ts';
 export * from './refused.ts';
-export * from './scene-variables.ts';
+export * from './scene-lists.ts';
+export {
+  SCENE_VARIABLE_TYPES,
+  addSceneVariable,
+  isSceneList,
+  isSceneVariable,
+  removeSceneVariable,
+  renameSceneVariable,
+  restartSceneVariable,
+  sceneVariableNameProblem,
+  sceneVariableUses,
+  sceneVariablesOf,
+  startingValue,
+  type AddedSceneVariable,
+  type RemovedSceneVariable,
+} from './scene-variables.ts';
 export * from './sounds.ts';
 export * from './parameters.ts';
 export * from './words.ts';

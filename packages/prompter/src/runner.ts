@@ -19,7 +19,6 @@ import {
   type Args,
   type EditOperation,
   type Expression,
-  type FieldDecl,
   type ListenerDecl,
   type MethodDecl,
   type NodeId,
@@ -30,7 +29,7 @@ import {
   type TypeDecl,
   type TypeRef,
 } from '@storystage/ast';
-import type { Catalogue, Section } from '@storystage/backstage';
+import { shelfSoundKind, type Catalogue, type Section } from '@storystage/backstage';
 import {
   LIGHT_UP,
   SPOT_TILT,
@@ -95,6 +94,7 @@ import {
   stepKeys,
   targetOf,
   LINEAR_FILM,
+  notOffered,
   unbuilt,
   unplanned,
   WORDED,
@@ -112,11 +112,12 @@ import {
   readableIn,
   readVariable,
   variableType,
-  variablesIn,
+  variablesOn,
   type VariableType,
 } from './names.ts';
-import { addSceneVariable } from '@storystage/story-api/editing';
+import { addFilmVariable, addSceneVariable, soundUses } from '@storystage/story-api/editing';
 import { answerType, given, isCompareOp, noCapitals, setForm } from './variables.ts';
+import { choicesOf, forFilm, questionFor, shownWords } from './viewer.ts';
 import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
 import { scriptFacts } from './script-check.ts';
 import {
@@ -506,14 +507,21 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     return stepBlocks(actor, stageAfter(before, world), world);
   }
 
+  /** Whether the film is interactive, so there's a viewer to ask (decision 0097). */
+  hasViewer(): boolean {
+    return this.#world(null).interactive;
+  }
+
   /** Who and what a question after `before` can be about (section 6.13). */
   questionActors(before: readonly PlanStep[], frame: string | null): string[] {
-    return questionActors(stageAfter(before, this.#world(frame)));
+    const world = this.#world(frame);
+    return questionActors(stageAfter(before, world), world.interactive);
   }
 
   /** What a question after `before` can ask of `actor` (section 6.13). */
   stepQuestions(actor: string, before: readonly PlanStep[], frame: string | null): StepQuestion[] {
-    return stepQuestions(actor, stageAfter(before, this.#world(frame)));
+    const world = this.#world(frame);
+    return stepQuestions(actor, stageAfter(before, world), world.interactive);
   }
 
   /** The names in braces a step after `before` can use (section 6.13). */
@@ -555,6 +563,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     }
     return stepsDone(steps, {
       type,
+      film: program.variables ?? [],
       classOf: (name) => {
         if (name === 'this') return 'Scene';
         if (splitJoint(name)) return 'Joint';
@@ -665,7 +674,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       }
       return null;
     };
-    return { type, classOf: (field: FieldDecl) => classOf(field.type) };
+    return { type, film: program.variables ?? [], classOf: (field) => classOf(field.type) };
   }
 
   /** The production and the storyboard as a turn sends them (spec 04, section 2.6). */
@@ -742,6 +751,9 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         learners: this.#learners(theirs),
       },
       interactive: isInteractive(production),
+      hasSound: (sound) =>
+        (production.manifest.sounds ?? []).some((s) => s.id === sound) ||
+        (shelfSoundKind(sound) !== null && soundUses(program, sound).length > 0),
     };
   }
 
@@ -938,7 +950,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'insert_statement':
         return this.#insert(input, step, number, scene, mint, (parent) =>
           step.kind === 'set'
-            ? this.#set(step, type, scene, mint)
+            ? this.#set(step, scene, mint)
             : this.#call(input, number, parent, scene, mint),
         );
       case 'insert_control': {
@@ -951,7 +963,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       case 'add_model':
         return this.#landing(number, this.#addModel(input));
       case 'add_variable':
-        return this.#landing(number, this.#addVariable(input, type, scene, mint));
+        return this.#landing(number, this.#addVariable(input, step, type, scene, mint));
       case 'set_property':
         return this.#landing(number, this.#setProperty(input));
       case 'stage_scene':
@@ -1445,7 +1457,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         'In a frame, words in the film are a script line: give its exact words and its id in line.',
       );
     // By the plan check's own rule, for the names looked up in them too (section 6.13).
-    const names = readableIn(scene.type, scene.given);
+    const names = readableIn(scene);
     return theirOwn(words, (name) => names.get(name)?.type, this.#learners())
       ? null
       : fail(
@@ -1455,16 +1467,11 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
   }
 
   /** A `set` step's block (section 6.13), as the step says it: its call has been held to that. */
-  #set(
-    step: PlanStep,
-    scene: TypeDecl,
-    objects: SceneObjects,
-    mint: () => NodeId,
-  ): Statement | Result {
-    const field = variablesIn(scene).find((f) => f.name === step.action);
-    if (!field)
+  #set(step: PlanStep, objects: SceneObjects, mint: () => NodeId): Statement | Result {
+    const held = variablesOn(objects).find((v) => v.field.name === step.action);
+    if (!held)
       return fail('unknown_object', `There's no variable called ${step.action} in this scene.`);
-    const type = variableType(field);
+    const type = variableType(held.field);
     let wrong: Result | null = null;
     const value = (setting: string, wanted: TypeName): Expression => {
       const made = toValue(given(step, setting) ?? '', wanted, objects, mint);
@@ -1485,7 +1492,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
           id: mint(),
           kind: 'arithmetic',
           op: number?.ok ? 'subtract' : 'add',
-          left: readVariable(field, mint),
+          left: readVariable(held, mint),
           right: number?.ok ? number.expression : value('by', type),
         };
         break;
@@ -1499,15 +1506,46 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
           to: value('highest', 'WholeNumber'),
         };
         break;
+      case 'ask': {
+        const name = questionFor(step, type);
+        const cant = notOffered(
+          findEntry('Scene', name)!,
+          isInteractive(this.#setup.session.production()),
+        );
+        if (cant) return fail(cant === LINEAR_FILM ? 'not_allowed_here' : 'unknown_method', cant);
+        const message = value('ask', 'Text');
+        const items = choicesOf(step).map((_, i) => value(`choice${i + 1}`, 'Text'));
+        next = {
+          id: mint(),
+          kind: 'functionCall',
+          // The scene asks, as nobody in the story does: the viewer sees a box, not a bubble.
+          target: { id: mint(), kind: 'this' },
+          callee: { kind: 'story', name },
+          args: {
+            message,
+            ...(items.length > 0
+              ? { choices: { id: mint(), kind: 'arrayOf' as const, of: story('Text'), items } }
+              : {}),
+          },
+          details: {},
+        };
+        break;
+      }
       default:
-        return fail('bad_argument', 'A set block needs to, by, or lowest and highest.');
+        return fail('bad_argument', 'A set block needs to, by, lowest and highest, or ask.');
     }
     if (wrong) return wrong;
-    return { id: mint(), kind: 'assign', target: readVariable(field, mint), value: next };
+    return { id: mint(), kind: 'assign', target: readVariable(held, mint), value: next };
   }
 
-  /** A `variable` step's scene variable (section 6.13), as "Add a scene variable…" makes one. */
-  #addVariable(input: Input, scene: TypeDecl, objects: SceneObjects, mint: () => NodeId): Result {
+  /** A `variable` step's scene or film variable (section 6.13), as the studio's own button makes. */
+  #addVariable(
+    input: Input,
+    step: PlanStep,
+    scene: TypeDecl,
+    objects: SceneObjects,
+    mint: () => NodeId,
+  ): Result {
     const name = text(input.name);
     const type = text(input.type);
     if (!isVariableType(type))
@@ -1515,25 +1553,21 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const start = toValue(
       text(input.value),
       type,
-      { ...objects, type: { ...scene, fields: [] } },
+      { ...objects, film: [], type: { ...scene, fields: [] } },
       mint,
     );
     if (!start.ok) return fail('bad_argument', `value: ${start.message}`);
     const program = this.#setup.session.program();
-    const added = addSceneVariable(
-      program,
-      scene.id,
-      name,
-      story(type),
-      start.expression,
-      undefined,
-      mint,
-    );
+    const added = forFilm(step)
+      ? addFilmVariable(program, name, story(type), start.expression, undefined, mint)
+      : addSceneVariable(program, scene.id, name, story(type), start.expression, undefined, mint);
     if (!added)
       return fail('would_break_program', `A variable can't be called ${name} in this scene.`);
+    // The step's own words, as the learner agreed to them: its call has been held to the step.
+    const shown = shownWords(step);
     const edits = added.edits.map((e) =>
       e.kind === 'declare' && e.node.kind === 'field'
-        ? { ...e, node: { ...e.node, ai: 'made' as const } }
+        ? { ...e, node: { ...e.node, ...(shown === null ? {} : { shown }), ai: 'made' as const } }
         : e,
     );
     return this.#apply(edits) ?? ok(edits[0]!.label, { variable: added.id, name });
@@ -1588,7 +1622,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       return { id: mint(), kind: 'boolean', value: fn === 'true' };
     const variable = bracedName(text(c.target));
     if (variable !== null && fn === '') {
-      const named = readableIn(scene.type, scene.given).get(variable);
+      const named = readableIn(scene).get(variable);
       if (!named)
         return fail('unknown_object', `There's nothing called ${variable} to look up here.`);
       const holds = answerType(named.type);
@@ -1619,8 +1653,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     const answer = entry?.kind === 'function' ? answerType(entry.returns) : null;
     if (!entry || answer === null)
       return fail('unknown_method', `A ${target.class} has no ${fn} question a condition can ask.`);
-    const notYet = unbuilt(entry);
-    if (notYet) return fail('unknown_method', notYet);
+    const cant = notOffered(entry, isInteractive(this.#setup.session.production()));
+    if (cant) return fail(cant === LINEAR_FILM ? 'not_allowed_here' : 'unknown_method', cant);
     const args = this.#values(
       pairs(c.arguments),
       new Map(entry.params.map((p) => [p.name, p.type] as const)),

@@ -81,9 +81,14 @@ function keysOf(listener: ListenerDecl): readonly string[] | null {
   return keys.items.flatMap((item) => enumOf(item, 'Key') ?? []);
 }
 
-/** Whether an event for a key or a button goes on for as long as it's held. */
+/**
+ * Whether an event for a key or a button goes on for as long as it's held, so that its button can be
+ * pressed once to start and again to stop. A number is nearly always an answer: its event has to say
+ * so itself, or one tap would give the same answer over and over (spec 22, section 5.1).
+ */
 function goesOn(listener: ListenerDecl): boolean {
   const held = listener.details.heldKeyPolicy;
+  if (!held && listener.event === 'numberKeyPress') return false;
   const policy = held
     ? enumOf(held, 'HeldKeyPolicy')
     : eventDefault(listener.event, 'heldKeyPolicy');

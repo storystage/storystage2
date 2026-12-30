@@ -92,6 +92,9 @@ importers:
       '@storystage/production':
         specifier: workspace:*
         version: link:../../packages/production
+      '@storystage/progress':
+        specifier: workspace:*
+        version: link:../../packages/progress
       '@storystage/prompter':
         specifier: workspace:*
         version: link:../../packages/prompter
@@ -408,6 +411,21 @@ importers:
       '@storystage/stage':
         specifier: workspace:*
         version: link:../stage
+
+  packages/progress:
+    dependencies:
+      '@storystage/ast':
+        specifier: workspace:*
+        version: link:../ast
+      '@storystage/host':
+        specifier: workspace:*
+        version: link:../host
+      '@storystage/production':
+        specifier: workspace:*
+        version: link:../production
+      '@storystage/story-api':
+        specifier: workspace:*
+        version: link:../story-api
 
   packages/projection: {}
 

@@ -8,12 +8,17 @@ import {
   ENTRIES,
   canAct,
   classOfType,
+  findEntry,
   findEvent,
   type ApiClass,
   type ApiEntry,
   type TypeName,
 } from '@storystage/story-api';
-import { sceneVariableNameProblem, word } from '@storystage/story-api/editing';
+import {
+  filmVariableNameProblem,
+  sceneVariableNameProblem,
+  word,
+} from '@storystage/story-api/editing';
 import {
   bracedName,
   inBraces,
@@ -27,8 +32,18 @@ import {
 } from './names.ts';
 import type { Stage } from './plan-stage.ts';
 import { theirOwn } from './own-words.ts';
-import { targetOf, type PlanStep, type PlanWorld } from './plans.ts';
+import { notOffered, targetOf, type PlanStep, type PlanWorld } from './plans.ts';
+import { isDecision } from './decisions.ts';
 import { LISTENER_EVENTS } from './tools.ts';
+import {
+  NO_QUESTION,
+  choiceProblem,
+  choicesOf,
+  forFilm,
+  isChoice,
+  questionFor,
+  shownStepProblem,
+} from './viewer.ts';
 import { valueFits } from './values.ts';
 
 export type CompareOp = (typeof COMPARE_OPS)[number];
@@ -83,6 +98,8 @@ const GIVEN: Readonly<Record<string, string>> = {
   x: 'the click’s distance from the left',
   y: 'the click’s distance from the bottom',
   seconds: 'the seconds since the last time',
+  object: 'the one dropped',
+  target: 'the one it was dropped on',
 };
 const MODEL: Readonly<Record<string, string>> = {
   clickOnObject: 'the one clicked',
@@ -118,6 +135,9 @@ const eventWords = (event: string): string | null => {
   const words = word(`event.${event}`);
   return words.includes('{') || words.startsWith('event.') ? null : words;
 };
+/** An event in a message to a learner: its own words in quotes, with a gap for each value. */
+export const quotedEvent = (event: string): string =>
+  `“${word(`event.${event}`).replace(/\{\w+\}/g, '…')}”`;
 /** Why a name in braces stands for nothing here. */
 export function notHere(name: string): string {
   if (!GIVES.has(name.toLowerCase())) return NO_VARIABLE(name);
@@ -144,8 +164,20 @@ export function givenActorProblem(actor: string, stage: Stage): string | null {
 }
 
 /** Why who an event gives can't do a block that only some things in a scene have. */
-export const givenCant = (name: string, action: string, stage: Stage): string =>
-  `${opening(name, stage)} could be anything in the scene, so it may not be able to “${blockWords(action)}”. Name who does this step instead.`;
+export function givenCant(name: string, action: string, stage: Stage): string {
+  const only = onlyOne(name, stage);
+  return only === null
+    ? `${opening(name, stage)} could be ${anyOf(name, stage)}, so it may not be able to “${blockWords(action)}”. Name who does this step instead.`
+    : `To have ${nameWords(`{${name}}`, stage)} “${blockWords(action)}”, name ${only} instead.`;
+}
+/** What an event could give: the things its step lists, or anything where it lists none (D). */
+const anyOf = (name: string, stage: Stage): string =>
+  stage.about.get(name)?.length ? 'any of the things in this event' : 'anything in the scene';
+/** The one thing an event could give, or null. */
+const onlyOne = (name: string, stage: Stage): string | null => {
+  const about = stage.about.get(name) ?? [];
+  return about.length === 1 ? about[0]! : null;
+};
 
 /** Why a block can't take who an event gives as its object, or null. */
 export function givenTargetProblem(step: PlanStep, entry: ApiEntry, stage: Stage): string | null {
@@ -160,9 +192,11 @@ export function givenTargetProblem(step: PlanStep, entry: ApiEntry, stage: Stage
       (given(step, p.name) ?? target) === target,
   );
   const what = entry.kind === 'function' ? 'question' : 'block';
-  return takes
-    ? null
-    : `${opening(name!, stage)} could be anything in the scene, so a “${shortWords(entry)}” ${what} can’t use it. Name one thing instead.`;
+  if (takes) return null;
+  const only = onlyOne(name!, stage);
+  return only === null
+    ? `${opening(name!, stage)} could be ${anyOf(name!, stage)}, so a “${shortWords(entry)}” ${what} can’t use it. Name one thing instead.`
+    : `To use ${nameWords(target, stage)} in a “${shortWords(entry)}” ${what}, name ${only} instead.`;
 }
 
 /** Why a step can't compare what a name stands for: a key or a direction. */
@@ -235,6 +269,15 @@ export function sameNames(steps: readonly PlanStep[], stage: Stage): Map<number,
         );
       return;
     }
+    const names = [...namesIn(s), ...(s.kind === 'set' ? [s.action] : [])];
+    const both = names.find((n) => stage.twice.has(n.toLowerCase()));
+    if (both !== undefined) {
+      found.set(
+        i,
+        `This scene and the film each have a variable called ${both}, so this step could mean either. Rename one of them first.`,
+      );
+      return;
+    }
     const used = namesIn(s).find((n) => gives.includes(n));
     const variable = has.find((v) => v.toLowerCase() === used?.toLowerCase());
     if (variable !== undefined)
@@ -245,6 +288,32 @@ export function sameNames(steps: readonly PlanStep[], stage: Stage): Map<number,
   });
   return found;
 }
+
+/**
+ * Why a step can't use a list (27.9), by step index. A plan only reads one, in the program text, so
+ * this says so: "there's no variable called board" would be untrue, and in words a character says
+ * the braces would show. `{board[1]}` is the list's name too.
+ */
+export function listsUsed(steps: readonly PlanStep[], stage: Stage): Map<number, string> {
+  const found = new Map<number, string>();
+  if (stage.lists.size === 0) return found;
+  steps.forEach((s, i) => {
+    if (s.kind === 'variable') return;
+    const own = s.actor === 'this' && (s.kind === 'set' || isDecision(s)) ? [s.action] : [];
+    const list = [...namesIn(s), ...own]
+      .map((n) => n.trim().split(/[[.\s]/, 1)[0]!)
+      .find((n) => stage.lists.has(n));
+    if (list !== undefined)
+      found.set(
+        i,
+        `${list} holds a list, and a plan can’t use a list yet. The learner can do this part in Blocks or Tiles.`,
+      );
+  });
+  return found;
+}
+const NO_LISTS =
+  'A plan can’t make a list yet. The learner can make one in Blocks or Tiles, or this plan can use one variable for each item.';
+
 /** Something in the scene with this name in any case: an object, or a variable. */
 export const nameTaken = (stage: Stage, name: string): boolean =>
   [...stage.objects.keys(), ...stage.variables.keys()].some(
@@ -257,7 +326,7 @@ export function theirWords(value: string, stage: Stage, world: PlanWorld): boole
   if (!words || [...world.lines.values()].includes(value)) return true;
   return theirOwn(value, namesOn(stage), words.learners);
 }
-const NOT_THEIRS =
+export const NOT_THEIRS =
   'These words must come from the script, or be the learner’s own. Ask the learner what they should be.';
 
 /** Why a value can't be the given type, or null: a name of a variable of another type, or no such. */
@@ -298,30 +367,48 @@ export function variableProblem(step: PlanStep, stage: Stage, world: PlanWorld):
     return 'A variable is made once, before the scene starts, so this step can’t repeat, or happen at the same time as another.';
   if (given(step, 'lowest') !== undefined || given(step, 'highest') !== undefined)
     return FIXED_START;
-  const settings = onlySettings(step, ['type', 'value'], 'A variable');
+  const settings = onlySettings(step, ['type', 'value', 'for', 'shown'], 'A variable');
   if (settings) return settings;
+  const whose = given(step, 'for') ?? 'scene';
+  if (whose !== 'scene' && whose !== 'film')
+    return 'Say whether the variable is for this scene or for the whole film.';
   const { code } = world;
-  const problem = code ? sceneVariableNameProblem(code.program, code.scene.id, name) : null;
+  const problem = !code
+    ? null
+    : forFilm(step)
+      ? filmVariableNameProblem(code.program, name)
+      : sceneVariableNameProblem(code.program, code.scene.id, name);
   if (problem === 'taken' || nameTaken(stage, name))
-    return `There’s already something called ${name} in this scene. Choose another name.`;
+    return `There’s already something called ${name} in this ${whose}. Choose another name.`;
   if (problem !== null)
     return problem === 'long'
       ? 'That name is too long for a variable. Choose a shorter one.'
       : `A variable can’t be called “${name}”. Its name is one word that starts with a letter, with only letters, numbers and _.`;
   const type = given(step, 'type') ?? '';
+  if (/\[\]|\blist\b/i.test(type)) return NO_LISTS;
   if (!isVariableType(type))
     return 'Say what the variable holds: a whole number, a number, text, or true or false.';
   const value = given(step, 'value');
   if (value === undefined) return 'Say what the variable starts as.';
   if (bracedName(value) !== null || looksUp(value, (n) => stage.variables.has(n)))
     return FIXED_START;
-  if (type === 'Text') return value === '' || theirWords(value, stage, world) ? null : NOT_THEIRS;
-  return valueProblem(value, type, stage);
+  const unfit =
+    type === 'Text'
+      ? value === '' || theirWords(value, stage, world)
+        ? null
+        : NOT_THEIRS
+      : valueProblem(value, type, stage);
+  // The words beside it are fixed, so a name in braces among them would only show its braces.
+  return (
+    unfit ?? shownStepProblem(step, world.interactive, (words) => theirWords(words, stage, world))
+  );
 }
 
-/** The three ways a `set` step says what to do (section 6.13). */
-export type SetForm = 'to' | 'by' | 'random';
+/** The four ways a `set` step says what to do (section 6.13): `ask` keeps the viewer's answer. */
+export type SetForm = 'to' | 'by' | 'random' | 'ask';
 export function setForm(step: PlanStep): SetForm | null {
+  if (given(step, 'ask') !== undefined)
+    return step.details.every((d) => d.name === 'ask' || isChoice(d.name)) ? 'ask' : null;
   const names = step.details.map((d) => d.name).sort();
   switch (names.join()) {
     case 'to':
@@ -341,11 +428,19 @@ export function setProblem(step: PlanStep, stage: Stage, world: PlanWorld): stri
   if (step.actor !== 'this') return 'A variable belongs to the scene, so “this” sets it.';
   const type = stage.variables.get(name);
   if (type === undefined) return NO_VARIABLE(name);
-  const settings = onlySettings(step, ['to', 'by', 'lowest', 'highest'], 'A set step');
+  const choices = step.details.map((d) => d.name).filter(isChoice);
+  const settings = onlySettings(
+    step,
+    ['to', 'by', 'lowest', 'highest', 'ask', ...choices],
+    'A set step',
+  );
   if (settings) return settings;
   const form = setForm(step);
   if (form === null)
-    return 'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.';
+    return choices.length > 0 && given(step, 'ask') === undefined
+      ? NO_QUESTION
+      : 'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.';
+  if (form === 'ask') return askProblem(step, type, stage, world);
   if (form === 'to') {
     const to = given(step, 'to')!;
     if (type === 'Text') return to === '' || theirWords(to, stage, world) ? null : NOT_THEIRS;
@@ -364,6 +459,24 @@ export function setProblem(step: PlanStep, stage: Stage, world: PlanWorld): stri
     Number(lowest) >= Number(highest)
     ? `The highest number has to be more than the lowest, which is ${lowest}.`
     : null;
+}
+
+/** Why a `set` step can't ask the viewer its question, or null. */
+function askProblem(
+  step: PlanStep,
+  type: VariableType,
+  stage: Stage,
+  world: PlanWorld,
+): string | null {
+  const cant = notOffered(findEntry('Scene', questionFor(step, type))!, world.interactive);
+  if (cant !== null) return cant;
+  const ask = given(step, 'ask')!;
+  if (ask.trim() === '') return NO_QUESTION;
+  const problem = choiceProblem(step, type, (words) => looksUp(words, saidOn(stage)));
+  if (problem !== null) return problem;
+  return [ask, ...choicesOf(step)].every((words) => theirWords(words, stage, world))
+    ? null
+    : NOT_THEIRS;
 }
 
 /**

@@ -15,6 +15,7 @@ import { findEntry } from '../catalog/catalog.ts';
 import { storyType, type ProgramTypes } from '../catalog/program-types.ts';
 import { typesOf } from './cache.ts';
 import { variableValue } from './cascade.ts';
+import { blank } from './operators.ts';
 
 const none = (mint: () => NodeId): Expression => ({ id: mint(), kind: 'none' });
 
@@ -111,6 +112,28 @@ export function newAssign(
     id: mint(),
     kind: 'assign',
     target: variableValue({ ...held, id: variable }, mint),
+    value: none(mint),
+  };
+}
+
+/**
+ * "set item ??? of squares to ???" (27.9; spec 22, section 2.2), once the learner has chosen which
+ * list: the cascade then asks which item, and what to. `held` is as `newAssign`'s.
+ */
+export function newSetItem(
+  list: NodeId,
+  mint: () => NodeId,
+  held: { readonly field?: true; readonly film?: true } = {},
+): Statement {
+  return {
+    id: mint(),
+    kind: 'assign',
+    target: {
+      id: mint(),
+      kind: 'arrayItem',
+      array: variableValue({ ...held, id: list }, mint),
+      index: blank(mint),
+    },
     value: none(mint),
   };
 }
