@@ -19,7 +19,7 @@ import {
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
-import { VIEWER_WAIT, type Production } from '@storystage/production';
+import { VIEWER_WAIT, usedPictures, type Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
@@ -28,6 +28,7 @@ import { stayAwake } from './awake.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
 import {
   filmCredits,
+  joinNames,
   usedModels,
   usedSounds,
   type CreditOptions,
@@ -148,11 +149,41 @@ export class FilmRefused extends Error {
   }
 }
 
+/** Places named for one picture, before "and 2 other places". */
+const PLACES = 2;
+
+/**
+ * Where the film shows a picture, in the running order's scenes: "the front of sign in scene 2", or
+ * "crate in scene 1" for a shape, which has one picture all over it. Never the picture's label.
+ */
+function placesOf(production: Production, picture: string) {
+  const order = production.manifest.runningOrder.map((r) => r.scene);
+  const places = production.scenes
+    .flatMap(({ id, setup }) =>
+      setup.objects.map((object) => ({ n: order.indexOf(id) + 1, object })),
+    )
+    .sort((a, b) => a.n - b.n)
+    .flatMap(({ n, object }) => {
+      const board = object.class === 'Billboard';
+      return (['front', 'back'] as const)
+        .filter((side) => object[`${side}Picture`] === picture)
+        .map((side) => ({
+          board,
+          words: `${board ? `the ${side} of ` : ''}${object.id}${n > 0 ? ` in scene ${n}` : ''}`,
+        }));
+    });
+  const more = places.length - PLACES;
+  const named = places.slice(0, PLACES).map((p) => p.words);
+  if (more > 0) named.push(more === 1 ? '1 other place' : `${more} other places`);
+  return { words: joinNames(named), onBillboard: places.some((p) => p.board) };
+}
+
 /**
  * Why the film can't be shared beyond the school: the non-commercial and unchecked models it uses,
- * then its sounds (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not
- * sure" is the learner's to set, so its words say where. So is a model's in `settable`: the film's
- * own, which **Where the models came from…** in the Film menu asks about.
+ * then its pictures (`usedPictures`; format 1.21.0), each by where it's shown, then its sounds
+ * (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not sure" is the learner's
+ * to set, so its words say where. So is a model's in `settable`: the film's own, which **Where the
+ * models came from…** in the Film menu asks about.
  */
 export function distributionProblems(
   production: Production,
@@ -170,6 +201,21 @@ export function distributionProblems(
       continue;
     }
     const verdict = item ? mayDistribute(item) : { allowed: true as const };
+    if (!verdict.allowed) reasons.push(verdict.reason);
+  }
+  for (const { id, licence } of usedPictures(production)) {
+    const where = placesOf(production, id);
+    if (licence === 'not-sure') {
+      // A shape's picture came with an Alice world, and there's nowhere to say where it's from.
+      const how = where.onBillboard
+        ? ' If you find out, choose Where it came from beside the picture on the Production stage, then export again.'
+        : '';
+      reasons.push(
+        `We don’t know where the picture on ${where.words} came from, so this film can’t be shared outside school.${how}`,
+      );
+      continue;
+    }
+    const verdict = mayDistribute({ licence, displayName: `The picture on ${where.words}` });
     if (!verdict.allowed) reasons.push(verdict.reason);
   }
   for (const clip of usedSounds(production)) {

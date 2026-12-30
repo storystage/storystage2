@@ -4,6 +4,7 @@ import {
   withFilmKind,
   withSceneMusic,
   withSound,
+  type FilmPicture,
   type Production,
 } from '@storystage/production';
 import {
@@ -17,7 +18,13 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { measure } from '@storystage/playback';
-import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
+import {
+  STORY_LIBRARY,
+  micros,
+  objectId,
+  type BackstageId,
+  type SceneObjectSetup,
+} from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
@@ -835,5 +842,73 @@ describe('distributionProblems: sounds (decision 0076, format 1.11.0)', () => {
       ...withLicence('not-sure').manifest.sounds![0]!,
     });
     expect(distributionProblems(unused, find)).toEqual([]);
+  });
+});
+
+describe('distributionProblems: pictures (format 1.21.0; the owner, 30 Dec 2026)', () => {
+  const find = (): FilmModel | undefined => PENGUIN;
+  const picture = (id: string, licence: FilmPicture['licence']): FilmPicture => ({
+    id,
+    file: `${id}.jpg`,
+    label: 'Ana at the seaside',
+    width: 64,
+    height: 64,
+    bytes: 100,
+    licence,
+    credit: 'Picture, source not checked',
+  });
+  /** The example with these in its scenes, by scene number. */
+  function placing(
+    pictures: readonly FilmPicture[],
+    placed: Readonly<Record<number, readonly Partial<SceneObjectSetup>[]>>,
+  ): Production {
+    const p = exampleProduction();
+    return {
+      ...p,
+      manifest: { ...p.manifest, pictures },
+      scenes: p.scenes.map((s) => {
+        const n = p.manifest.runningOrder.findIndex((r) => r.scene === s.id) + 1;
+        const base = p.scenes[0]!.setup.objects[0]!;
+        const added = (placed[n] ?? []).map((o) => ({ ...base, ...o }));
+        const objects = [...s.setup.objects, ...added] as SceneObjectSetup[];
+        return { ...s, setup: { ...s.setup, objects } };
+      }),
+    };
+  }
+  const sign = { id: objectId('sign'), class: 'Billboard' } as const;
+  const crate = { id: objectId('crate'), class: 'Prop' } as const;
+
+  it('refuses one nobody is sure of, by its billboard, side and scene, never its description', () => {
+    const p = placing([picture('p1', 'not-sure'), picture('p2', 'not-sure')], {
+      2: [{ ...sign, frontPicture: 'p1', backPicture: 'p2' }],
+    });
+    const words = (side: string) =>
+      `We don’t know where the picture on the ${side} of sign in scene 2 came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside the picture on the Production stage, then export again.`;
+    expect(distributionProblems(p, find)).toEqual([words('front'), words('back')]);
+  });
+
+  it('says which shape, whose picture came with an Alice world and has nowhere to be set', () => {
+    const p = placing([picture('p1', 'not-sure')], { 1: [{ ...crate, frontPicture: 'p1' }] });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the picture on crate in scene 1 came from, so this film can’t be shared outside school.',
+    ]);
+  });
+
+  it('gives one reason for a picture shown in several places', () => {
+    const p = placing([picture('p1', 'CC-BY-NC-4.0')], {
+      1: [{ ...crate, frontPicture: 'p1' }],
+      2: [{ ...sign, frontPicture: 'p1', backPicture: 'p1' }],
+      3: [{ ...sign, backPicture: 'p1' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([
+      'The picture on crate in scene 1, the front of sign in scene 2 and 2 other places may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('lets the maker’s own picture go, and one nothing shows', () => {
+    const p = placing([picture('p1', 'own-work'), picture('p2', 'not-sure')], {
+      1: [{ ...sign, frontPicture: 'p1' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([]);
   });
 });
