@@ -121,6 +121,16 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
+### 5.3a The scene's own variables
+
+A game in Alice keeps its score, its lives or "has won" as a property of the scene, and so do the scenes that go through a list of objects. Each one is a scene variable here ([spec 22](22-games-and-rides.md), section 2), with the start value it had (30 December 2026).
+
+1. **What comes across:** numbers, words, true or false, objects, sounds, joints and colours, and lists of any of them. A list longer than 100 stays as long as it is.
+2. **Alice's hidden methods:** Alice makes `getScore()` and `setScore(3)` for each property, and `getScores(0)` for one that's a list. They become reading and setting the variable, or the list's item. So do those of a learner's class, as in `hero.setLives(2)`. They're told by their type in the file (`Getter`, `Setter`, `ArrayItemGetter`, `ArrayItemSetter`), never by their name: a function the maker wrote is a `UserMethod`, so it stays theirs even when it's called `getScore`.
+3. **A list keeps its length.** Alice's lists are arrays, so nothing in a world can make one longer or shorter. An event can change an item while the scene plays, and it does the same here.
+4. **One whose start value can't come across** is left out and reported, and so is each block that uses it.
+5. **Why it matters:** before this, 18 of the 54 downloaded worlds lost a variable, and with it every test that read one. A test that can't be read takes its whole `if` or loop with it.
+
 ### 5.4 The last check
 
 Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):
@@ -204,6 +214,7 @@ An imported world has code but no story yet, so its storyboard starts with somet
 | Section 11: the table against the licence audit and Backstage's own list, looks, people, and every way a Sims 2 model can be named | `packages/a3p-import/src/sims.test.ts` | Unit |
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
+| Section 5.3a: a scene's own variables, Alice's hidden methods, and a class's variable used from the scene | `packages/a3p-import/src/scene-variables.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
 | Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
