@@ -91,7 +91,11 @@ const models: ModelSourceHandle = {
 };
 const host = { program: () => exampleProduction().program } as unknown as EditorHost;
 
-function harness(production: Production, options: FakeStageOptions = {}) {
+function harness(
+  production: Production,
+  options: FakeStageOptions = {},
+  onReveal?: (node: NodeId) => void,
+) {
   const stages: FakeStage[] = [];
   let workers = 0;
   let ended = 0;
@@ -120,6 +124,7 @@ function harness(production: Production, options: FakeStageOptions = {}) {
         onAnnounce={onAnnounce}
         makeStage={makeStage}
         startWorker={startWorker}
+        {...(onReveal ? { onReveal } : {})}
       />
     </ThemeRoot>
   );
@@ -397,6 +402,86 @@ describe('Rehearse (07-ux 7.4)', () => {
     expect(error.marks[0]?.node).toBe(bad.id);
     expect(error.marks[0]?.message).toMatch(/\w/);
     expect(said(onAnnounce).some((s) => s.startsWith('Rehearse stopped: '))).toBe(true);
+  });
+
+  describe('an item that isn’t in a list (27.9)', () => {
+    const SQUARES = nodeId('squares');
+    const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
+    const item = (index: number): Expression => ({
+      id: id(),
+      kind: 'arrayItem',
+      array: { id: id(), kind: 'fieldRef', target: self(), field: SQUARES },
+      index: whole(index),
+    });
+    const pause = (duration: Expression): Statement => ({
+      id: id(),
+      kind: 'call',
+      target: self(),
+      callee: { kind: 'story', name: 'delay' },
+      args: { duration },
+      details: {},
+    });
+    /** The first scene with a list of two whole numbers, `squares`. */
+    const withSquares = (body: readonly Statement[]): Production => {
+      const p = withSceneOne(body);
+      const [first, ...rest] = p.program.types;
+      const of = { kind: 'story', name: 'WholeNumber' } as const;
+      const squares = {
+        id: SQUARES,
+        kind: 'field',
+        name: 'squares',
+        type: { kind: 'array', of },
+        initial: { id: id(), kind: 'arrayOf', of, items: [whole(1), whole(2)] },
+      } as const;
+      const types = [{ ...first!, fields: [...first!.fields, squares] }, ...rest];
+      return { ...p, program: { ...p.program, types } };
+    };
+    const note = (index: number) =>
+      `There’s no item ${index} in squares, so this block gave 0. Its items go from 0 to 1.`;
+    const play = async (user: ReturnType<typeof userEvent.setup>) => {
+      const rehearse = await screen.findByRole('button', { name: 'Rehearse' });
+      await waitFor(() => expect(rehearse.hasAttribute('disabled')).toBe(false));
+      await user.click(rehearse);
+    };
+
+    it('is said once the scene isn’t playing, and leads to its block', async () => {
+      const user = userEvent.setup();
+      const ninth = item(9);
+      const revealed = vi.fn<(node: NodeId) => void>();
+      const film = withSquares([pause(ninth), say(words('Hello'))]);
+      const { onAnnounce } = harness(film, {}, revealed);
+      await play(user);
+      // The film plays on, and the note waits: coming as it plays, it would push the code down.
+      await screen.findByText(/Hello/, { selector: '.pr-caption' });
+      expect(screen.queryByText(note(9))).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      expect(await screen.findByText(note(9))).toBeTruthy();
+      expect(said(onAnnounce)).toContain(note(9));
+      await user.click(screen.getByRole('button', { name: `Go to the block: ${note(9)}` }));
+      expect(revealed).toHaveBeenCalledWith(ninth.id);
+      // Still there after Stop, for whoever mends it, and gone as the scene is played again.
+      await user.click(screen.getByRole('button', { name: 'Stop' }));
+      await screen.findByRole('button', { name: 'Rehearse' });
+      expect(screen.getByText(note(9))).toBeTruthy();
+      expect(said(onAnnounce).filter((s) => s.includes(note(9)))).toHaveLength(1);
+      await user.click(screen.getByRole('button', { name: 'Rehearse' }));
+      await waitFor(() => expect(screen.queryByText(note(9))).toBeNull());
+    });
+
+    it('is said for each block, and beside the error that follows', async () => {
+      const user = userEvent.setup();
+      const bad = say({ id: id(), kind: 'number', value: 3 });
+      const film = withSquares([pause(item(9)), pause(item(12)), bad]);
+      const { onAnnounce } = harness(film);
+      await play(user);
+      expect(await screen.findByText(/^Rehearse stopped: /)).toBeTruthy();
+      expect(screen.getByText(note(9))).toBeTruthy();
+      expect(screen.getByText(note(12))).toBeTruthy();
+      // In one go, as the live region keeps only the last thing said.
+      const all = said(onAnnounce).filter((s) => s.startsWith('Rehearse stopped: '));
+      expect(all).toHaveLength(1);
+      expect(all[0]).toContain(`${note(9)} ${note(12)}`);
+    });
   });
 
   it('is unavailable while the stage is empty, and says why', async () => {

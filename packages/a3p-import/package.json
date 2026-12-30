@@ -2,7 +2,7 @@
   "name": "@storystage/a3p-import",
   "version": "0.0.0",
   "private": true,
-  "description": "Alice 3 worlds (.a3p, and .a3w with its models and sounds) into StoryStage, read safely (WP9).",
+  "description": "Alice 3 worlds (.a3p with its sounds, and .a3w with its models too) into StoryStage, read safely (WP9).",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

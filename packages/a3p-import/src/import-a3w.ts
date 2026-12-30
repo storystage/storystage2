@@ -14,13 +14,13 @@ import type { ImportGap } from './gaps.ts';
 import {
   ifWhole,
   importDecodedWorld,
-  type AliceSound,
   type ImportOptions,
   type ImportResult,
   type BroughtModel,
 } from './import.ts';
 import { readA3w, readA3wParts, type A3wFile, type A3wModel } from './read-a3w.ts';
 import { isSwappedModel, simsThing } from './sims.ts';
+import { soundParts } from './sound-parts.ts';
 import { importSetUp } from './world.ts';
 
 export interface A3wImportOptions extends ImportOptions {
@@ -72,18 +72,10 @@ export async function importAlicePlayerWorld(
   });
 
   // The sounds the code plays, each part of a file once, with the ids they'll have in the film.
-  const sounds = new Map<string, AliceSound & { readonly path: string }>();
-  const sound = (name: string, start: number, stop: number | null): string | null => {
+  const sounds = soundParts((name) => {
     const path = file.sounds.get(name);
-    if (path === undefined) return null;
-    const at = `${path}|${start}|${stop}`;
-    let known = sounds.get(at);
-    if (!known) {
-      known = { id: `sn${sounds.size + 1}`, name, bytes: new Uint8Array(), start, stop, path };
-      sounds.set(at, known);
-    }
-    return known.id;
-  };
+    return path === undefined ? null : { name, path };
+  });
 
   const parts = readA3wParts(
     bytes,
@@ -164,7 +156,7 @@ export async function importAlicePlayerWorld(
           ? 'It’s one of The Sims 2’s models, which StoryStage can’t use.'
           : null),
     },
-    { models: packed, sound },
+    { models: packed, sound: sounds.sound },
   );
 
   // The world's own pictures come later (decision 0095, point 5): the report lists them.
@@ -184,9 +176,6 @@ export async function importAlicePlayerWorld(
     },
     modelFiles,
     broughtModels,
-    sounds: [...sounds.values()].map(({ path, ...s }) => ({
-      ...s,
-      bytes: parts.sounds.get(path) ?? new Uint8Array(),
-    })),
+    sounds: sounds.all(parts.sounds),
   });
 }

@@ -169,11 +169,12 @@ export function fitProgram(
   for (const t of program.types)
     for (const named of [...t.fields, ...t.methods]) names.set(named.id, named.name);
 
-  /** Every variable's name, so that a new one is nobody's. */
-  const variables = new Set<string>();
+  /** Every name in use, so that a new one is nobody's. */
+  const taken = new Set<string>(names.values());
+  for (const t of program.types) taken.add(t.name);
   walkProgram(program, (node) => {
     if (node.kind === 'local' || node.kind === 'parameter' || node.kind === 'loopItem')
-      variables.add(node.name);
+      taken.add(node.name);
   });
 
   let fitted = program;
@@ -210,19 +211,23 @@ export function fitProgram(
 
     let changed = false;
     // Two scripts of Alice's can become one here, and an event's values have names of their own.
+    // Alice lets a procedure have an object's name too, where a film can't: the later one of the
+    // two is renamed, and an object comes before a procedure. Everything goes by id, so nothing
+    // that uses it changes.
     const renamed = <T extends { readonly id: NodeId; readonly name: string }>(
       named: T,
       where: string,
+      kind = 'variable',
     ): T => {
       if (!sameName.has(named.id)) return named;
       changed = true;
       let n = 2;
-      while (variables.has(`${named.name}${n}`)) n++;
+      while (taken.has(`${named.name}${n}`)) n++;
       const name = `${named.name}${n}`;
-      variables.add(name);
+      taken.add(name);
       gap({
         kind: 'block',
-        what: `the variable ${words(named.name)}`,
+        what: `the ${kind} ${words(named.name)}`,
         where,
         why: `Something else here has the same name, so this one is called ${name}.`,
       });
@@ -301,11 +306,11 @@ export function fitProgram(
         return { ...p, default: null };
       });
     const types = fitted.types.map((t) => ({
-      ...t,
-      fields: t.fields.map((f) => field(f, t.name)),
+      ...renamed(t, t.name, 'class'),
+      fields: t.fields.map((f) => renamed(field(f, t.name), t.name)),
       methods: t.methods.map((m) => ({
-        ...m,
-        params: params(m),
+        ...renamed(m, t.name, m.returns ? 'function' : 'procedure'),
+        params: params(m).map((p) => renamed(p, `${t.name}.${m.name}`, 'input')),
         body: list(m.body, `${t.name}.${m.name}`),
       })),
       listeners: t.listeners.map((l) => {

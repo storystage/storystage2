@@ -422,6 +422,11 @@ function StudioApp({
   const filmSounds = useMemo(() => new FilmSounds(), []);
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
+  /** Shows a block in the code, which Sound may be lying over. */
+  const showBlock = (node: NodeId) => {
+    setCodeView('code');
+    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+  };
   // One packer for the host: a new one each render would make every save look new to useSaving.
   const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
   // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
@@ -975,7 +980,9 @@ function StudioApp({
       <input
         ref={aliceInput}
         type="file"
-        accept={acceptFor('.a3p,.a3w')}
+        // `.zip` too: a world is one, and some computers add it to the name. S6's import goes by
+        // what's in the file, and refuses any other zip.
+        accept={acceptFor('.a3p,.a3w,.zip')}
         hidden
         aria-label={words.t('alice.file')}
         onChange={(e) => {
@@ -1201,7 +1208,7 @@ function StudioApp({
                   }
                   studio={studio}
                   voices={voices}
-                  onReveal={(node) => setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }))}
+                  onReveal={showBlock}
                   host={editors}
                   editorDefault={host.policy.editor.default}
                   allowImportedWithoutStoryboard={
@@ -1225,7 +1232,7 @@ function StudioApp({
                   onViewChange={setCodeView}
                   onGoToBlock={(scene, node) => {
                     setPlace({ scene, frame: null });
-                    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                    showBlock(node);
                   }}
                 />
               ),
@@ -1253,7 +1260,7 @@ function StudioApp({
                     onPlayed={sceneLengths.onPlayed}
                     onOpenProductionStage={(node, at) => {
                       if (at) setPlace(at);
-                      setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                      showBlock(node);
                       setMode('production');
                     }}
                   />

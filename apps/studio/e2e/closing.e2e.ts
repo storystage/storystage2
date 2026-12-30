@@ -82,7 +82,14 @@ test('the window still closes while StoryStage is getting ready to update', asyn
   await page.addInitScript(() => {
     window.__storystageUpdates = {
       phase: 'ready',
-      offer: { kind: 'newer', version: '1.1.0', notes: '', bytes: 615_000_000, reason: '' },
+      offer: {
+        kind: 'newer',
+        version: '1.1.0',
+        notes: '',
+        bytes: 615_000_000,
+        reason: '',
+        afterSmall: false,
+      },
     };
   });
   await start(page, '/');
