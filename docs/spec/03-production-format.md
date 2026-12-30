@@ -152,7 +152,7 @@ A `ProductionSaver` holds one open production's saves:
    - It finds a new folder version's sounds missing, so the version is damaged there.
    - It also tidies: if it ever saves that production, for example opened from its original, its step 3 deletes every `sound-*` file. That damages the backups for newer builds too.
    - Nothing is installed yet, with no release and no updater key, so this risk only matters later. **The rollback drill (15.7) must cover it** (S8's review).
-   - From the folder's contract change on, `meta.json` gains `"layout": 2`, and a build refuses (`unreadable`) to write a production whose layout it doesn't know. That protects the next layout change, not this one.
+   - From the folder's contract change on, `meta.json` gains `"layout": 2`, and a build refuses (`newer`; `unreadable` in 0.1.4 and before) to write a production whose layout it doesn't know. That protects the next layout change, not this one.
 
 **What the folder needs** (`packages/host`, S8's `contract` change after this spec, reviewed by S4; then spec 05 sections 6.2 and 6.3):
 - `PupilFolder.kept(key)`: the production's kept files, taken from `meta.json`, so every kept file a listed version uses. A stray left by a crash isn't listed.

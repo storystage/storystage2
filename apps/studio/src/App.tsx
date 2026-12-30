@@ -121,7 +121,7 @@ type Phase =
       readonly kind: 'problem';
       readonly key: string;
       readonly message: string;
-      readonly backups: readonly BackupInfo[];
+      readonly backups: readonly BackupInfo[] | null;
     }
   | { readonly kind: 'settings' }
   | { readonly kind: 'studio' };
@@ -584,9 +584,13 @@ function StudioApp({
     saveAtOnce = false,
   ) => {
     if (result.status === 'broken') {
-      if (!key) return setNote(result.message);
-      const backups = await into.backups(key).catch(() => []);
-      return setPhase({ kind: 'problem', key, message: result.message, backups });
+      const message = askWho(result.message, atHome);
+      if (!key) return setNote(message);
+      // Its earlier versions are only a newer StoryStage's to read too, so none is offered.
+      const backups = result.problems.includes('newer')
+        ? null
+        : await into.backups(key).catch(() => []);
+      return setPhase({ kind: 'problem', key, message, backups });
     }
     const readOnly = result.status === 'readOnly' ? result.message : null;
     // Opening checked each kept sound, so the first save doesn't hash them again.
