@@ -63,6 +63,17 @@ describe('modelFileOf', () => {
     expect(fetch).toHaveBeenCalledWith('/backstage/boat.glb');
   });
 
+  it('is a class’s own model’s bytes, with nothing fetched', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const own = (file: { bytes?: Uint8Array }) => ({
+      find: () => ({ url: '', joints: 'prop-only' as const, ...file }),
+    });
+    const fetch = answers(200);
+    expect(await modelFileOf(own({ bytes }), id, fetch)).toBe(bytes);
+    expect(await modelFileOf(own({}), id, fetch)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('is nothing for one that isn’t there, or can’t be read', async () => {
     expect(await modelFileOf(find(null), id, answers(200))).toBeNull();
     expect(await modelFileOf(find('/boat.glb'), id, answers(404))).toBeNull();

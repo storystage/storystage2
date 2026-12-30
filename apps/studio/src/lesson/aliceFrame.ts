@@ -31,6 +31,9 @@ export async function modelFileOf(
   try {
     const found = await source.find(id);
     if (!found) return null;
+    // A class's own model comes as its bytes, with no address: fetching '' would give the app's page.
+    if (found.bytes) return found.bytes;
+    if (!found.url) return null;
     const answer = await fetch(found.url);
     return answer.ok ? new Uint8Array(await answer.arrayBuffer()) : null;
   } catch {

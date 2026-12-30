@@ -775,6 +775,7 @@ function StudioApp({
       ).catch(() => undefined);
       const { withPoses } = await import('@storystage/a3p-import/poses');
       const posed = await withPoses(result, (id) => modelFileOf(models.source, id));
+      if (stopped) return;
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
       const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
       if (stopped) return;
