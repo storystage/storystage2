@@ -133,8 +133,8 @@ export async function collectClass(
           // It may have changed since it was listed, or gone, which there's no need to say.
           const code = (error as { code?: unknown } | null)?.code;
           const now = (await look()).find((film) => film.key === key)?.state;
-          if (now || code !== 'not_found')
-            unopened.push({ pupil: owner, state: now ?? (code === 'locked' ? 'held' : 'damaged') });
+          const why = code === 'locked' ? 'held' : code === 'newer' ? 'newer' : 'damaged';
+          if (now || code !== 'not_found') unopened.push({ pupil: owner, state: now ?? why });
           continue;
         }
         files.push({ folder, file: unique(plainName(name, 'My film'), taken, EXTENSION), bytes });

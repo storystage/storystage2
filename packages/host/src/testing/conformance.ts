@@ -927,7 +927,7 @@ export function describeUnreadFilmsContract(
       await failsWith('invalid', () => folder.readUnread(key, version));
       await inner.write(meta, bytes('{"layout":3,"versions":[]}'));
       await failsWith('invalid', () => folder.readUnread(key, version));
-      await failsWith('unreadable', () => folder.remove(key));
+      await failsWith('newer', () => folder.remove(key));
       await inner.write(meta, bytes('{'));
       held.add(meta.join('/'));
       await failsWith('locked', () => folder.readUnread(key, version));

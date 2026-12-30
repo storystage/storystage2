@@ -28,3 +28,9 @@ it('asks an adult, not a teacher, in every message about saving when there’s n
     expect(askWho(message, true)).not.toContain('teacher');
   }
 });
+
+it('only says to update, with no class list, for a film from a newer StoryStage', () => {
+  const said = 'This one can’t open it. Update StoryStage, or ask your teacher to.';
+  expect(askWho(said, false)).toBe(said);
+  expect(askWho(said, true)).toBe('This one can’t open it. Update StoryStage.');
+});

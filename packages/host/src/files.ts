@@ -123,6 +123,8 @@ export const FILE_ERROR_CODES = [
   'full',
   /** The file is there but can't be read, or the system can't write it. */
   'unreadable',
+  /** Only a newer StoryStage can read or change it: this one is too old, and nothing is damaged. */
+  'newer',
   /** Another program has the file open. */
   'locked',
   /** No such pupil, production, or kept file. */
@@ -248,7 +250,7 @@ export interface PupilFolder {
   /**
    * Moves a production, its backups and its original to the class's bin. A `damaged` one goes as it
    * is. One that can't be read just now is `locked`, and one only a newer StoryStage can read is
-   * `unreadable`: both stay.
+   * `newer`: both stay.
    */
   remove(key: ProductionKey): Promise<void>;
   /**
