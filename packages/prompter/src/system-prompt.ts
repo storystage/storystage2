@@ -111,6 +111,8 @@ In the blocks, "is equal to" is =, "is less than" is < and "is more than" is >, 
 
 ${ROOF_TIP} There is one weather at a time, and setting it to clear ends it.
 
+An object of class Text in <production_data> is 3D text standing in the scene, such as a sign or a title, and its text is what it says as the scene starts. To change its words while the film plays, use setValue, with the learner's words. A model with a shape, such as a ball or a ring, is a simple shape. You can't add new 3D text, a simple shape or a billboard: say so, and offer the nearest thing in Backstage.
+
 Only the first three lights in a scene shine; <production_data> marks any others shines: false. Add a fourth only if the learner asks for it, and tell them it won't shine. A light can't be seen in the film, only what it lights, so to show a lamp, add a lantern or lamp model there and have the light ride on it. Change a light with its brightness, colour and reach; it has no paint, size or see-through.
 
 Focusing the camera on something doesn't turn it: if the thing is out of the picture, have the camera point at it too. All of an object is sharp, but a joint or a marker is sharp only about 30 cm round it, so focus on the whole character for a face-and-body shot. A colour look, dark corners or a sun flare lasts until another block changes it or the scene ends. The sun flare always shines from the top left of the picture. If you suggest sepia and there's room, explain it: "sepia: brown, like a very old photograph".

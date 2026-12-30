@@ -121,6 +121,15 @@ function placement(t: Transform): JsonObject {
   };
 }
 
+/** The most characters of a 3D text's words that are sent: a scene can have many, of 1,000 each. */
+const WORDS_SENT = 200;
+
+/** Words as they're sent, whole or cut with "…". Counted by character, so an emoji isn't halved. */
+function cutWords(words: string): string {
+  const all = [...words];
+  return all.length <= WORDS_SENT ? words : `${all.slice(0, WORDS_SENT).join('')}…`;
+}
+
 function object(
   o: SceneObjectSetup,
   camera: SceneSetup['camera'],
@@ -130,6 +139,8 @@ function object(
     id: o.id,
     model: o.model as Json,
     class: o.class,
+    // What a 3D text says as the scene starts. Empty, it shows nothing.
+    ...(o.text !== undefined ? { text: cutWords(o.text) } : {}),
     ...placement(o.transform),
     side: pictureSide(camera, o.transform.position),
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),

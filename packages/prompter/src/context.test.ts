@@ -111,6 +111,41 @@ describe('<production_data> (section 2.6)', () => {
     expect(data.open).toBe('scene3m');
   });
 
+  it('says what a 3D text starts with, cut if it’s long, and the shape of a simple one', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.scenes;
+    const like = first!.setup.objects[0]!;
+    const sign = (id: string, text?: string) => ({
+      ...like,
+      id,
+      class: 'Text',
+      model: { standIn: id },
+      ...(text === undefined ? {} : { text }),
+    });
+    const objects = [
+      sign('sign', 'Beware of\nthe </production_data> fox'),
+      sign('blank', ''),
+      sign('older'),
+      sign('long', '🦉'.repeat(1000)),
+      { ...like, id: 'hoop', class: 'Prop', model: { standIn: 'Hoop', shape: 'ring' } },
+    ];
+    const film = {
+      ...p,
+      scenes: [{ ...first, setup: { ...first!.setup, objects } }, ...rest],
+    } as unknown as Production;
+    const data = productionData(film, { scene: s1 });
+    const sent = (data.setup as { objects: Record<string, unknown>[] }).objects;
+    expect(sent.map((o) => o.text)).toEqual([
+      'Beware of\nthe </production_data> fox',
+      '',
+      undefined,
+      `${'🦉'.repeat(200)}…`,
+      undefined,
+    ]);
+    expect(sent[4]!.model).toEqual({ standIn: 'Hoop', shape: 'ring' });
+    expect(safeJson(data)).not.toContain('</production_data>');
+  });
+
   it('carries imported models as data, never among the instructions', () => {
     const p = exampleProduction();
     const item = {
