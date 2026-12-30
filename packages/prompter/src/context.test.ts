@@ -243,7 +243,11 @@ describe('the rule: nothing new in a film is sent until it’s named (section 2.
       storyboard: {
         ...p.storyboard,
         arc: { template: { curriculum: 'tale' }, parts: ['start'] },
-        cards: p.storyboard.cards.map((c) => ({ ...c, cast: [...c.cast, board] })),
+        cards: p.storyboard.cards.map((c) => ({
+          ...c,
+          cast: [...c.cast, board],
+          retakeNotes: 'Maya was too quiet',
+        })),
       },
       frames: p.frames.map((f) => ({
         ...f,
@@ -275,6 +279,8 @@ describe('the rule: nothing new in a film is sent until it’s named (section 2.
     const sent = safeJson([productionData(film, place), storyboardData(film, place)]);
     for (const part of ['Notice board', '"curriculum":"tale"', '"fog":0.5', '"colour":"red"'])
       expect(sent).toContain(part);
+    // Learners write retake notes to each other, about a performance (S1, 30 Dec 2026).
+    expect(sent).not.toContain('Maya');
   });
 });
 

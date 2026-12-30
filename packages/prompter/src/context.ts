@@ -350,7 +350,8 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
       parts: [...arc.parts],
     },
     cards: cards.map((c) => ({
-      ...only(c, ['id', 'heading', 'arcPart', 'retakeNotes']),
+      // Not its retake notes: learners write those to each other, about a performance (S1, 30 Dec).
+      ...only(c, ['id', 'heading', 'arcPart']),
       cast: c.cast.map(modelSent),
     })),
     script: p.script.filter((l) => keep(l.scene)).map(line),
