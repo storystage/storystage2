@@ -175,7 +175,7 @@ export const shapeOf = ({ shape }: StandIn): StandInShape | null =>
  * The most characters of 3D text that are kept in a set-up, and drawn. A block's words can be far
  * longer (`setValue`), so the stage draws this many of them.
  */
-export const TEXT_MODEL_LENGTH = 200;
+export const TEXT_MODEL_LENGTH = 1000;
 
 /** How a placed light shines (spec 21, section 5): all round, or in a cone the way it faces. */
 export type LightKind = 'point' | 'spot';
@@ -220,7 +220,8 @@ export interface SceneObjectSetup {
   readonly light?: LightChange;
   /**
    * The words a 3D text starts with, at most `TEXT_MODEL_LENGTH` characters, on as many lines as it
-   * has line breaks (format 1.21.0). Only on a `Text`. Left out, it has none until a block sets them.
+   * has line breaks (format 1.21.0). Only on a `Text`. Empty, it draws nothing. Left out,
+   * it's a labelled outline until a block sets its words, as before.
    */
   readonly text?: string;
 }

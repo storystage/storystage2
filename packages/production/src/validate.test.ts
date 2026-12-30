@@ -103,7 +103,7 @@ describe('the shape checks', () => {
     for (const text of [undefined, '', 'The end', 'Two\nlines', long])
       expect(withObject({ class: 'Text', text })).toEqual([]);
     expect(withObject({ class: 'Text', text: `${long}!` })).toEqual([
-      expect.stringMatching(/objects\[0\]\.text: should be at most 200 characters/),
+      expect.stringMatching(/objects\[0\]\.text: should be at most 1000 characters/),
     ]);
     // A newer StoryStage's film keeps to it as well, as the stage has to draw them.
     expect(withObject({ class: 'Text', text: `${long}!` }, { allowExtra: true })).toHaveLength(1);

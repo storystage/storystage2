@@ -254,7 +254,7 @@ A scene is two things, kept in step:
 - **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.
 - **Choosing a real model** takes the shape away with the stand-in.
 
-**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 200 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
+**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
 
 ### 2.1 Undoing the program and the set-up together
 
