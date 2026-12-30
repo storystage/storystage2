@@ -885,6 +885,23 @@ describe('events', () => {
     const end = (commands: Awaited<ReturnType<typeof moved>>) =>
       Math.max(...commands.map((c) => c.start + c.duration));
 
+    it('pressed again after a let-go nobody heard, only one is going, and it stops (S1)', async () => {
+      const twice = await moved(
+        [
+          [0.1, key('up')],
+          // Let go at 0.6, but the picture wasn't told.
+          [1.23, key('up')],
+          [1.98, up('up')],
+        ],
+        4,
+      );
+      expect(end(twice)).toBe(micros(2));
+      // One after another, never two at once.
+      expect(twice.slice(1).map((c) => c.start)).toEqual(
+        twice.slice(0, -1).map((c) => c.start + c.duration),
+      );
+    });
+
     it('a press is one step, however soon it’s let go', async () => {
       const step = { object: 'cat', start: micros(0.1), duration: micros(0.25) };
       const style = 'beginAndEndGently';
