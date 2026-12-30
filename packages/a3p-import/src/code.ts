@@ -22,7 +22,7 @@ import type {
   TypeRef,
 } from '@storystage/ast';
 import { jointFromAlice, skeletonOf, type Skeleton } from '@storystage/backstage';
-import { MARKER_TYPE } from '@storystage/production';
+import { filmKindFor, MARKER_TYPE } from '@storystage/production';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -47,6 +47,7 @@ import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
 import { loopGaps } from './loops.ts';
+import { askedOfWholes } from './parts.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -1601,12 +1602,22 @@ export function buildProgram(
     methods: sceneMethods,
     listeners,
   };
-  const program = fitProgram(
+  const fitted = fitProgram(
     { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
     mint,
     (g) => gaps.push(g),
   );
-  gaps.push(...loopGaps(program));
+  const { program, gaps: parts } = askedOfWholes(fitted);
+  gaps.push(...parts, ...loopGaps(program));
+  // A film to watch ends when its script does: no event of these keeps it going (spec 03, 3.1).
+  const watching = listeners.filter((l) => l.event !== 'sceneStart' && l.body.length > 0);
+  if (watching.length > 0 && filmKindFor(program) === 'linear')
+    gaps.push({
+      kind: 'event',
+      what: watching.length === 1 ? 'an event' : `${watching.length} events`,
+      where: `${world.sceneName}.initializeEventListeners`,
+      why: 'Alice goes on waiting for events for as long as the world is open. A film to watch ends when “When the scene starts” has finished, so they may not happen, or may be cut short. A “wait” at the end of it gives them time.',
+    });
   return {
     program,
     sceneType: sceneTypeId,

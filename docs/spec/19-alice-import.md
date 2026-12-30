@@ -121,6 +121,10 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 6. **Comparing words:** `contentEquals` is "is equal to". `equalsIgnoreCase` is "=, ignoring capitals" (spec 22, section 7.2), which also ignores extra spaces and the shape of an apostrophe.
 
+### 5.3b Questions about a part
+
+Alice can ask whether a ball is touching a shark's back, or is above somebody's hand. The Story API answers `isCollidingWith`, `isAbove` and its family, and the questions about size and vehicle, only for the whole of a thing. Nor can a block be `asSeenBy` a part. Given one, the film stops there. So each is asked of the whole thing instead, and reported (`parts.ts`; 30 December 2026: one of 79 worlds had one, and it stopped the film with nothing in the report). `getDistanceTo` and `isFacing` keep the part.
+
 ### 5.4 The last check
 
 Everything above can still miss something, and one statement mustn't lose the learner's whole world. So the finished program is checked once more (`fitProgram`, `src/fit.ts`; 25 December 2026):
@@ -150,6 +154,8 @@ Alice lets a `while` go round for ever with nothing in it that takes time, such 
 **Dragging** (spec 23, section 7; Dec 2026). `addDefaultModelManipulation` comes in as `letViewerMove`, which always names its objects. With none listed, Alice lets the viewer drag everything, so the import lists every object that's drawn, 3D text included. An object in Alice's list that can't be moved here, such as the camera, is left out and named in the report. A list kept in a variable is reported and left to choose, and so is one with nothing left in it, as letting the viewer move everything isn't what the world did. The part that moves the camera, by dragging the background, is always in the report. None of the 34 starter worlds uses it, nor any of the 20 shared worlds tried, so only files made for the tests have checked this.
 
 **Which key it was:** `event.isKey(W)` becomes "key is equal to W", with the key the event gives. An arrow or a number event gives a direction or a number instead, so it's compared with that: Up is forward, 3 is 3. A key StoryStage hasn't got (F5) leaves a note, reported.
+
+**Events in a film to watch.** Alice goes on waiting for a timer, or for two things to touch, for as long as the world is open. Here a scene with nothing for the viewer to do ends when its script has finished ([spec 03](03-production-format.md), section 3.1), so such an event may never happen, or may be cut short. Nothing is changed, but the report says so, and that a wait at the end gives it time (30 December 2026).
 
 **A timer with no time:** Alice's 0 seconds goes off as often as it can. StoryStage's timer needs a time, and the film stops at one without, so it's given 0.1 seconds, reported.
 
@@ -191,6 +197,7 @@ An imported world has code but no story yet, so its storyboard starts with somet
 | Section 11: sizes, stand-ins, turns and the report; and that nothing of The Sims 2's is unpacked or saved | `packages/a3p-import/src/world.test.ts`, `import-a3w.test.ts` | Unit |
 | Sections 5 and 6: calls, details, joints, values, notes for what's missing, events | `packages/a3p-import/src/code.test.ts` | Unit |
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
+| Section 5.3b: a question about a part, asked of the whole; and those that keep the part | `packages/a3p-import/src/parts.test.ts` | Unit |
 | Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |

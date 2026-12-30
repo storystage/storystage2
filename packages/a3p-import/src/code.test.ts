@@ -894,6 +894,36 @@ describe('events (spec 19, section 6)', () => {
     });
   });
 
+  it('say when a film to watch may end before its events, as Alice goes on', () => {
+    const timer = (then: ReturnType<typeof statement>[], more: ReturnType<typeof statement>[]) => {
+      const lambda = n('LambdaExpression', {
+        value: n('UserLambda', {
+          requiredParameters: [],
+          body: n('BlockStatement', { statements: then }),
+        }),
+      });
+      const add = statement(
+        invoke(self(), javaMethod('SScene', 'addTimeListener'), [lambda, num(2)]),
+      );
+      const init = method('initializeEventListeners', [add, ...more], { level: 'MANAGED' });
+      const alice = world([camera, cat], [], [method('myFirstMethod', []), init]);
+      return buildProgram(alice, importSetUp(alice)).gaps;
+    };
+    const says = statement(invoke(on(cat), javaMethod('STurnable', 'orientToUpright'), []));
+    expect(timer([says], [])).toEqual([
+      {
+        kind: 'event',
+        what: 'an event',
+        where: 'Scene.initializeEventListeners',
+        why: expect.stringMatching(/they may not happen, or may be cut short/),
+      },
+    ]);
+    // One that does nothing is no loss, and nor is any where the viewer keeps the scene going.
+    expect(timer([], [])).toEqual([]);
+    const click = listen('addMouseClickOnObjectListener', [says]);
+    expect(timer([says], [click]).filter((g) => /cut short/.test(g.why))).toEqual([]);
+  });
+
   it('keep a scene-start listener that does more, without its call to the script', () => {
     const script = method('myFirstMethod', []);
     const start = listen('addSceneActivationListener', [
