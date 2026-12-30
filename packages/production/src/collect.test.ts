@@ -244,12 +244,12 @@ describe('handBackClass', () => {
         {
           folder: 'Amara',
           file: 'Bad.storystage',
-          reason: "This isn't a file StoryStage can open.",
+          reason: 'This isn’t a file StoryStage can open.',
         },
         {
           folder: 'Zed',
           file: 'Film.storystage',
-          reason: "There's no pupil called Zed in this class.",
+          reason: 'There’s no pupil called Zed in this class.',
         },
       ]);
   });

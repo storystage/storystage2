@@ -195,6 +195,20 @@ describe('Pupils and folders (07-ux 9.4)', () => {
     expect(await classes.bin()).toEqual([]);
   });
 
+  it('says so when the bin can’t be emptied, and still shows what’s in it', async () => {
+    const { classes, pupils } = await classOf('Sam');
+    const key = await saveFilm(classes, pupils[0]!.id, 'Kite');
+    await (await classes.folder(pupils[0]!.id)).remove(key);
+    const emptyBin = () => Promise.reject(new Error('locked'));
+    render(<ClassSetup host={hostWith({ ...classes, emptyBin })} />);
+    await screen.findByRole('row', { name: 'Open Sam’s folder' });
+    await userEvent.click(await within(bin()).findByRole('button', { name: 'Empty the bin' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Empty the bin?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Empty the bin' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('That couldn’t be done');
+    expect(within(bin()).getByText('Kite')).toBeTruthy();
+  });
+
   it('won’t remove the pupil whose folder is open, nor bin the open film', async () => {
     const { classes, pupils } = await classOf('Sam');
     const key = await saveFilm(classes, pupils[0]!.id, 'Kite');

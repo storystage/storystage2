@@ -185,7 +185,7 @@ describe('importAlicePlayerWorld', () => {
     expect(cast(r)).toMatchObject({ it0: { standIn: expect.any(String) } });
     expect(r.report.gaps).toMatchObject([{ kind: 'model', what: 'the boulder' }]);
     expect(r.report.gaps[0]!.why).toBe(
-      "Its 3D model isn't in the Alice file. A labelled stand-in takes its place.",
+      'Its 3D model isn’t in the Alice file. A labelled stand-in takes its place.',
     );
     expect(r.modelFiles.size).toBe(0);
   });
@@ -422,7 +422,7 @@ describe('the world’s own sounds (decision 0095, point 5)', () => {
   it('refuse a sound that isn’t in the file, or isn’t a sound', async () => {
     const r = await opened(world(play(), new Uint8Array([1, 2, 3])));
     const { report } = await addAliceSounds(r, async () => 1);
-    expect(report.gaps[0]!.why).toContain("isn't an MP3, WAV or M4A");
+    expect(report.gaps[0]!.why).toContain('isn’t an MP3, WAV or M4A');
   });
 
   it('stay within the file’s length, whatever part Alice asked for', async () => {

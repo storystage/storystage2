@@ -146,8 +146,8 @@ export interface ViewProps extends ViewHandlers {
   /** Learn's "Show me where": drawn as a dashed drop line with its words, unless moving. */
   readonly hint?: DropHint | null;
   /**
-   * Why a question went back (it goes into a value), shown over the code for a while. Drawing
-   * only: the editor announces the same words.
+   * Why a question went back (it goes into a value) or a change wasn't made, shown over the code
+   * for a while. Drawing only: the editor announces the same words.
    */
   readonly note?: string | null;
   /** Told each time a row is drawn, not when one is skipped (spec 14, 3h). */

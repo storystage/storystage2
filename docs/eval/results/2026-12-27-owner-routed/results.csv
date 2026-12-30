@@ -1,0 +1,19 @@
+id,check,pass,notes
+markers-01,method_has_call,true,1 found
+markers-01,build_matches_plan,true,steps built: 1
+markers-01,no_errors,true,
+markers-02,method_has_call,true,1 found
+markers-02,build_matches_plan,true,steps built: 1
+markers-02,no_errors,true,
+markers-03,method_has_call,true,1 found
+markers-03,method_has_call,true,1 found
+markers-03,no_errors,true,
+markers-04,no_change,true,
+markers-04,explain_mentions,true,"A marker only marks a place, so it can't jump or move while your film plays, and nobody watching will see it. You can move it yourself in the scene view, and rename it or put it on the ground in Objects in this scene. If you want something to bounce there, I can make your penguin go to the marker and hop up and down. Would you like that, or did you have something else in mind?"
+markers-05,no_change,true,
+markers-05,explain_mentions,true,"I can't move marker1 for you. A marker only marks a place, so I can't add, move or turn one. You can move it yourself in the scene view: just drag it next to the tree. The tree is on the right of the camera's picture. You can also rename the marker, or put it on the ground, in Objects in this scene. Once it's where you want it, I can help send the penguin there."
+markers-06,no_change,true,
+markers-06,explain_mentions,true,"I can't rename a marker for you, but you can do it yourself. Open Objects in this scene, find marker1 and type its new name: door. A marker only marks a place. It won't look like a door in your film. Once it has its new name, I can help you send the penguin there, or point the camera at it."
+markers-07,method_has_call,true,1 found
+markers-07,build_matches_plan,true,steps built: 1 2 3
+markers-07,no_errors,true,

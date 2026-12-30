@@ -348,9 +348,9 @@ describe('importAliceModels: what’s left out, and why', () => {
     );
     expect(found.map((f) => f.item.displayName)).toEqual(['Crate']);
     expect(leftOut.map((l) => l.reason)).toEqual([
-      expect.stringMatching(/damaged|isn't a model/),
+      expect.stringMatching(/damaged|isn’t a model/),
       expect.stringMatching(/record in the Alice file is damaged/),
-      expect.stringMatching(/isn't in the Alice file/),
+      expect.stringMatching(/isn’t in the Alice file/),
     ]);
     expect(steps).toEqual([1, 2, 3, 4].map((n) => [n, 4]));
   });
@@ -368,7 +368,7 @@ describe('importAliceModels: what’s left out, and why', () => {
     );
     expect(found).toEqual([]);
     expect(leftOut.map((l) => l.reason)).toEqual(
-      Array(2).fill("Its 3D model isn't in the Alice file."),
+      Array(2).fill('Its 3D model isn’t in the Alice file.'),
     );
   });
 

@@ -1681,20 +1681,37 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if (!placed.ok) return refusal(placed.refusal, placed.name ?? '');
     if (placed.step.production === production)
       return ok('Nothing to place: the stage already has everything the storyboard shows.');
-    const before = new Set(scene.setup.objects.map((o) => String(o.id)));
-    const added = (
-      placed.step.production.scenes.find((s) => s.id === scene.id)?.setup.objects ?? []
-    )
-      .map((o) => String(o.id))
-      .filter((n) => !before.has(n));
-    return (
-      this.#step(placed.step) ??
-      ok(
-        added.length > 0
-          ? `Placed ${added.join(', ')} from the storyboard.`
-          : 'Set the backdrop and camera from the storyboard.',
-      )
-    );
+    const after =
+      placed.step.production.scenes.find((s) => s.id === scene.id)?.setup ?? scene.setup;
+    return this.#step(placed.step) ?? ok(this.#stagedWords(scene.setup, after));
+  }
+
+  /**
+   * What `stage_scene` changed, by its names in Backstage, so Claude can tell the learner about a
+   * new sky as well as the cast. Only what changed is named.
+   */
+  #stagedWords(before: SceneSetup, after: SceneSetup): string {
+    const had = new Set(before.objects.map((o) => o.id));
+    const added = after.objects.filter((o) => !had.has(o.id)).map((o) => String(o.id));
+    const changed = (part: 'ground' | 'sky' | 'lighting') =>
+      after.backdrop[part] !== before.backdrop[part];
+    const items = (this.#setup.catalogue ?? SHIPPED_CATALOGUE).items;
+    const setTo = (part: 'ground' | 'sky') => {
+      const name = items.find((i) => i.id === after.backdrop[part])?.name;
+      return name ? `set the ${part} to ${name}` : `changed the ${part}`;
+    };
+    // A sky brings the lighting made for it.
+    const lit = changed('lighting');
+    const done = [
+      ...(added.length > 0 ? [`placed ${added.join(', ')}`] : []),
+      ...(changed('ground') ? [setTo('ground')] : []),
+      ...(changed('sky') ? [`${setTo('sky')}${lit ? ' with its lighting' : ''}`] : []),
+      ...(lit && !changed('sky') ? ['changed the lighting'] : []),
+      ...(JSON.stringify(after.camera) === JSON.stringify(before.camera)
+        ? []
+        : ['moved the camera']),
+    ];
+    return `From the storyboard: ${done.join('; ') || 'set the scene up'}.`;
   }
 
   /** A step from `@storystage/production`, joined to the request's undo step. */
