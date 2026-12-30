@@ -1,0 +1,49 @@
+# A trial on this branch only: never merged. Small updates of the Windows app (15.11).
+name: Small update trial
+on:
+  push:
+    branches: [s8/small-update-trial]
+permissions:
+  contents: read
+concurrency:
+  group: small-update-trial
+  cancel-in-progress: true
+jobs:
+  trial:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .speech-cache
+          key: speech-kokoro-${{ hashFiles('packages/speech/scripts/fetch-kokoro-assets.mjs') }}
+      - run: pnpm -w run speech:fetch
+      - name: Build the app once, and bundle it four times
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          node small-trial/make.mjs
+          pnpm tauri build --debug --no-bundle --config msi-check/small.json -- --locked
+          for one in "1.0.1 a full" "1.0.2 a small" "1.0.3 b full" "1.0.4 b small"; do
+            set -- $one
+            template=''
+            if [ "$3" = small ]; then template='"template":"../small-trial/small.nsi",'; fi
+            echo '{"version":"'$1'","build":{"beforeBuildCommand":"","beforeBundleCommand":"","frontendDist":"../msi-check/page"},"bundle":{"resources":{"../small-trial/sets/'$2'/backstage/":"backstage/","../small-trial/sets/'$2'/speech/":"speech/","../small-trial/sets/'$2'/kept-files.txt":"kept-files.txt","resources/speech/ggml-tiny.en-q5_1.bin":null,"../../../.backstage/":null,"../../../.speech/":null},"windows":{"nsis":{'$template'"languages":["English"]}}}}' > small-trial/$1.json
+            start=$SECONDS
+            pnpm tauri bundle --debug --bundles nsis --config small-trial/$1.json
+            echo "RESULT $1 $3 took $((SECONDS - start)) s"
+            mkdir -p small-trial/made/$1 && mv src-tauri/target/debug/bundle/nsis/*-setup.exe small-trial/made/$1/
+            grep -n "thing 7\|kept-files\|gone.mp3" src-tauri/target/debug/nsis/x64/installer.nsi | head -20
+          done
+      - name: Install, update and remove
+        shell: pwsh
+        working-directory: apps/desktop/small-trial
+        run: ./check.ps1
