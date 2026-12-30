@@ -245,6 +245,15 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_just_before_the_wait_is_given_up_still_counts() {
+        let mut waiting = listening();
+        let turn = waiting.session_ending().unwrap();
+        waiting.answered(turn, Answer::Close);
+        waiting.session_gave_up(turn);
+        assert_eq!(waiting.session_answer(turn), Some(Answer::Close));
+    }
+
+    #[test]
     fn only_the_two_answers_are_known() {
         assert_eq!(Answer::from_name("close"), Some(Answer::Close));
         assert_eq!(Answer::from_name("stay"), Some(Answer::Stay));
