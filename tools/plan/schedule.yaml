@@ -58,7 +58,7 @@ bases:
   first update: the lanes' own estimates (26 Dec 2026) for 7.20, 7.21 and 9.6. S2's part of 7.20, S6's 9.6 and S4's part of 7.21 were built that day, as drafts. Left are one to two hours for S5 on 7.20, and for 7.21 two to three hours each for S5 and S6 and an hour for S7, with reviews and the wait for main.
   markers resource: S1's first guess (26 Dec 2026) for 16.13, a short Learn film and a set of slides like the teacher pack's, with the owner's review; not yet checked with D or S5.
   dragging in play: the sessions' own working time for 7.19 (spec 23, 26 Dec 2026), about 18 to 25 hours, and about 5 more for "when it is dropped on that", which the owner chose the same day. From start to finish it is S1's figure, a week, for the reviews, the merges and trying it on real devices.
-  more starters: A first guess (29 Dec 2026) from the owner's review chat in Claude for decision 0108, not yet checked with S4, S5, S6 or D. The two starters are built (16.14); the draughts engine passed a trial, but its board, the player's turn and the pieces' moves are to build (16.15); a locked method (7.24) is guessed from how far "made with AI" reached.
+  more starters: A first guess (29 Dec 2026) from the owner's review chat in Claude for decision 0108, not yet checked with S4, S5, S6 or D. The two starters are built (16.14); the draughts engine passed a trial, but its board, the player's turn and the pieces' moves are to build (16.15); a locked method (7.24) is guessed from how far "made with AI" reached. The list a scene keeps (27.9) and the starter with several games (16.16) are S1's guesses (30 Dec 2026), from the sizes in docs/reviews/alice-api-review.md.
   games and rides: The owner's answers of 25 Dec 2026 (decisions 0098 to 0101), with the leads' own estimates of that day (S2, S3, S5, S6, S7, S8 and D). They wait for what the pilot waits for, so they start when it does. WP27b is S2's half week with S4's format and migration, WP27d has S2's half week of control events before S5's two, and WP27f is half a week each for S2 and S5. A gamepad may need 0.3 more (S2). The rest of S4's parts are counted inside the others.
   watching in VR: S1's first guesses (29 Dec 2026) for decision 0107, a trial of three films in a headset's browser with its report, then a VR mode on the shared player, then packaging the Player for the Meta Store; nothing has been tried on a headset yet, and the trial also needs one to borrow or buy.
   release plan of 27 Dec: S1's first guesses (27 Dec 2026) for the work decision 0105 names, in the sessions' own working time plus reviews, from how long the same leads took over things of a similar size on 23 to 27 Dec. WP4e, WP11h and WP13d are S3's, S2's and S7's own figures (in WP4e, S4 puts the moving parts on Alice's props at an hour or two); the others aren't yet checked with their leads.
@@ -1212,6 +1212,13 @@ items:
     weeks: 2.25
     basis: games and rides
     after: [WP27w, WP27a]
+  - id: WP27y
+    label: 'A list that a scene remembers, in Blocks and Tiles (27.9)'
+    lane: Games and rides
+    who: C
+    weeks: 1
+    basis: more starters
+    after: [WP27w]
   - id: WP27g
     label: 'Prompter: catalogue, tips and evaluation rows for games and rides (27.7)'
     lane: Games and rides
@@ -1227,7 +1234,7 @@ items:
     basis: games and rides
     after: [WP27t, WP27v, WP27c, WP27d, WP27f, WP27x]
   - id: WP3t
-    label: 'A plain crewed rocket, and a draughts board and pieces (3.14)'
+    label: 'A Saturn V for Spaceship, and boards and pieces for the games (3.14)'
     lane: Games and rides
     who: C+U
     weeks: 0.4
@@ -1247,13 +1254,20 @@ items:
     weeks: 2
     basis: more starters
     after: [GAMES, WP16n, WP3t]
+  - id: WP16q
+    label: 'A starter with several games, noughts and crosses among them (16.16)'
+    lane: Games and rides
+    who: C+U
+    weeks: 1.5
+    basis: more starters
+    after: [GAMES, WP27y, WP3t]
   - id: GAMES
     label: 'The bigger release, with games and rides (0105)'
     lane: Games and rides
     who: —
     weeks: 0
     basis: release plan of 27 Dec
-    after: [WP27g, WP27l, WP7g, WP7i, WP11g, WP11h, WP4e, WP13d, WP15d, WP9e, WP8g, WP16k]
+    after: [WP27g, WP27l, WP27y, WP7g, WP7i, WP11g, WP11h, WP4e, WP13d, WP15d, WP9e, WP8g, WP16k]
   - id: R11
     label: 'Release 1.1: the Microsoft Store, the iPad app and AR (0105)'
     lane: AR and trails
@@ -1291,7 +1305,7 @@ sessions:
     brief: S4-backstage-productions.md
     area: Backstage and Productions
     first_release: [WP3a, WP10s, WP3b, WP3c, WP8, WP3i, WP11s, WP16h]
-    later: [WP26a, WP16n, WP3t, WP16p, WP22a]
+    later: [WP26a, WP16n, WP3t, WP16p, WP16q, WP22a]
   S5:
     brief: S5-studio-interface.md
     area: Studio interface
@@ -1318,7 +1332,7 @@ sessions:
     brief: S6-story-api-spec-tiles-import.md
     area: Story API spec, Tile editor and Alice import
     first_release: [WP4a, WP4d, WP7c, WP9a, WP9b, WP7t]
-    later: [WP9e, WP7i, WP27w, WP27x, WP7w, WP25c]
+    later: [WP9e, WP7i, WP27w, WP27y, WP27x, WP7w, WP25c]
   S7:
     brief: S7-prompter-speech.md
     area: Prompter and speech
