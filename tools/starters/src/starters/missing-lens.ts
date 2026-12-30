@@ -196,7 +196,9 @@ export const missingLens: StarterSpec = {
           name: 'lookAtLantern',
           body: [
             set('seesInTheDark', true),
-            call('maryam', 'say', ['The lantern was out. Whoever took it can see in the dark.']),
+            call('maryam', 'say', [
+              'The lantern was out last night. Whoever took it can see in the dark.',
+            ]),
           ],
         },
         {
@@ -228,14 +230,17 @@ export const missingLens: StarterSpec = {
         {
           name: 'ringBell',
           body: [
-            play('bell', BELL),
-            when(
-              both(variable('canFly'), variable('seesInTheDark')),
-              [
-                set('naming', true),
-                call('maryam', 'say', ['We have both clues. Who has the lens? Choose!']),
-              ],
-              [call('maryam', 'say', ['Not yet! Look at the telescope and the lantern first.'])],
+            // Together, so a quick choice counts while the bell still rings.
+            together(
+              play('bell', BELL),
+              when(
+                both(variable('canFly'), variable('seesInTheDark')),
+                [
+                  set('naming', true),
+                  call('maryam', 'say', ['We have both clues. Who has the lens? Choose!']),
+                ],
+                [call('maryam', 'say', ['Not yet! Look at the telescope and the lantern first.'])],
+              ),
             ),
           ],
         },

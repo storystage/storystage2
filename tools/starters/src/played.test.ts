@@ -122,6 +122,16 @@ describe('The Missing Observatory Lens, played', () => {
     expect(run.went).toEqual([]);
   });
 
+  it('counts a name chosen while the bell still rings', async () => {
+    const run = await play([
+      [8, 'telescope'],
+      [14, 'lantern'],
+      [21, 'bell'],
+      [21.5, 'parrot'],
+    ]);
+    expect(last(run.said)).toMatch(/^Not Parrot\./);
+  });
+
   it('names nobody in a clue', async () => {
     const run = await play([
       [8, 'telescope'],
