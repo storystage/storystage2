@@ -84,6 +84,7 @@ export interface CopyPicker {
 export type SaveProblemCode =
   | 'full'
   | 'unreadable'
+  | 'newer'
   | 'locked'
   | 'not_found'
   | 'invalid'
@@ -96,6 +97,9 @@ export type SaveProblemCode =
 const MESSAGES: Readonly<Record<SaveProblemCode, string>> = {
   full: 'There’s no room left on this device to save your film. Ask your teacher.',
   unreadable: 'StoryStage couldn’t save your film. Try again, or ask your teacher.',
+  // In the words the Screening room has for one (`playback`'s NEWER_WORDS).
+  newer:
+    'This film was made with a newer StoryStage, and this one can’t open or change it. Update StoryStage, or ask your teacher to.',
   locked: 'Another program has your film open. Close it, and try again.',
   not_found: 'Your film’s folder is missing. Ask your teacher.',
   invalid: 'Your film’s name can’t be used. Try a shorter one.',

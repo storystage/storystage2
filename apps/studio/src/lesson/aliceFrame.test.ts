@@ -2,7 +2,7 @@ import type { BackstageItem } from '@storystage/backstage';
 import type { BackstageId } from '@storystage/story-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SketchSource } from '../storyboard/sketchSource.tsx';
-import { drawingOf } from './aliceFrame.ts';
+import { drawingOf, modelFileOf } from './aliceFrame.ts';
 
 /** A picture that loads at this size, or fails with none. */
 const pictures = (size: { width: number; height: number } | null) =>
@@ -46,5 +46,39 @@ describe('drawingOf', () => {
   it('is nothing for a model with no sketch from the front', async () => {
     const side = source({ section: 'set', sketches: [{ facing: 'side', file: 's.svg' }] }, null);
     expect(await drawingOf(side, id)).toBeNull();
+  });
+});
+
+describe('modelFileOf', () => {
+  const find = (url: string | null) => ({
+    find: () => (url ? { url, joints: 'prop-only' as const } : null),
+  });
+  const answers = (status: number) =>
+    vi.fn(() => Promise.resolve(new Response(status === 200 ? 'glTF' : null, { status })));
+
+  it('is the model’s file, from where the stage would load it', async () => {
+    const fetch = answers(200);
+    const bytes = await modelFileOf(find('/backstage/boat.glb'), id, fetch);
+    expect(new TextDecoder().decode(bytes!)).toBe('glTF');
+    expect(fetch).toHaveBeenCalledWith('/backstage/boat.glb');
+  });
+
+  it('is a class’s own model’s bytes, with nothing fetched', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const own = (file: { bytes?: Uint8Array }) => ({
+      find: () => ({ url: '', joints: 'prop-only' as const, ...file }),
+    });
+    const fetch = answers(200);
+    expect(await modelFileOf(own({ bytes }), id, fetch)).toBe(bytes);
+    expect(await modelFileOf(own({}), id, fetch)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('is nothing for one that isn’t there, or can’t be read', async () => {
+    expect(await modelFileOf(find(null), id, answers(200))).toBeNull();
+    expect(await modelFileOf(find('/boat.glb'), id, answers(404))).toBeNull();
+    expect(
+      await modelFileOf(find('/boat.glb'), id, () => Promise.reject(new TypeError('offline'))),
+    ).toBeNull();
   });
 });

@@ -84,6 +84,7 @@ import {
   type NewObject,
 } from '@storystage/production';
 import { newShape } from '../storyboard/ShapePicture.tsx';
+import type { PictureTools } from './BillboardFields.tsx';
 import { shapeName, shortened } from './ShapeFields.tsx';
 import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
 import { AddTrackDialog } from './AddTrackDialog.tsx';
@@ -207,6 +208,8 @@ export interface ProductionStageProps {
    * editor's area has the Code | Sound switch; without them, only the Code editor.
    */
   sounds?: FilmSounds;
+  /** The film's pictures, for its billboards. */
+  pictures?: PictureTools | null;
   /** The studio's audio: with `sounds`, Rehearse plays the film's music and sounds (decision 0076). */
   soundOut?: StudioSoundOut;
   /** Code or Sound, kept by the App while the studio is open; the stage keeps its own without. */
@@ -471,6 +474,7 @@ export function ProductionStage({
   taskCard,
   heldEditor = null,
   sounds,
+  pictures = null,
   soundOut,
   view,
   onViewChange,
@@ -826,6 +830,12 @@ export function ProductionStage({
                 readThumbnail={models.readThumbnail}
                 canAdd={studio.readOnly === null}
                 onUse={(item) => use(item)}
+                billboard={{
+                  label: words.t('production.backstage.addNamed', {
+                    name: words.t('production.backstage.a.billboard'),
+                  }),
+                  onAdd: () => addMade(newShape('billboard'), 'billboard'),
+                }}
                 textAndShapes={
                   isInteractive(p)
                     ? {
@@ -1038,6 +1048,7 @@ export function ProductionStage({
                     note: trackNote,
                     onNote: setTrackNote,
                   }}
+                  pictures={pictures}
                   onAnnounce={onAnnounce}
                   poseStage={poseStage?.stage ?? null}
                   poseShown={poseStage?.shown ?? 0}

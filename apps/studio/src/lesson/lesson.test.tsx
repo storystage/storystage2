@@ -119,6 +119,36 @@ describe('My films (07-ux 9.1)', () => {
     expect(now.status === 'ok' && now.production.manifest.title).toBe('The Lost Kite');
   });
 
+  // Its record can be read, so it's in the list like any other (spec 05 section 6.2).
+  it.each([
+    ['in a class', 'Update StoryStage, or ask your teacher to.'],
+    ['at home', 'Update StoryStage.'],
+  ])('says a listed film was made with a newer StoryStage, %s', async (where, update) => {
+    const store = memoryStore();
+    const classes = memoryClassFolders(undefined, undefined, store);
+    const folder =
+      where === 'at home'
+        ? await classes.openDevice()
+        : await classes.folder((await classes.addPupil('Sam')).id);
+    // Saved twice, so it has an earlier version, which can't be opened either.
+    const film = new TextEncoder().encode('any');
+    const { key } = await folder.write(null, 'The Lost Kite', film);
+    await folder.write(key, 'The Lost Kite', film);
+    const path = ['pupils', folder.pupil.id, key, 'meta.json'];
+    const record = JSON.parse(new TextDecoder().decode((await store.read(path))!));
+    await store.write(path, new TextEncoder().encode(JSON.stringify({ ...record, layout: 99 })));
+    await classes.close();
+    render(<App host={hostWith(classes)} />);
+    if (where !== 'at home') await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
+    await userEvent.click(await screen.findByRole('row', { name: /The Lost Kite/ }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `This film was made with a newer StoryStage, and this one can’t open or change it. ${update}`,
+    );
+    expect(screen.queryByRole('button', { name: /Open the version saved/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Earlier versions' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to my films' })).toBeTruthy();
+  });
+
   describe('a film StoryStage can’t open (issue 1496, step 2)', () => {
     /** Sam's film The Lost Kite, saved twice, whose record is then damaged, held or newer. */
     async function withDamaged(record: string | 'held' = '{') {
