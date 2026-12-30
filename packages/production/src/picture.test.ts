@@ -196,6 +196,7 @@ describe('importPicture', () => {
     const huge = { size: 1e9, read: never as () => Promise<Uint8Array> };
     expect(await importPicture(p, huge, asIs)).toEqual({
       ok: false,
+      code: 'tooBig',
       message: PICTURE_REFUSALS.tooBig,
     });
   });
@@ -206,7 +207,11 @@ describe('importPicture', () => {
     const big = { ...one!, bytes: FILM_PICTURE_LIMITS.totalBytes - 10 };
     const full = { ...p, manifest: { ...p.manifest, pictures: [big] } };
     const made = await importPicture(full, file(png(41, 20)), asIs);
-    expect(made).toEqual({ ok: false, message: PICTURE_REFUSALS.filmFull });
+    expect(made).toEqual({
+      ok: false,
+      code: 'filmFull',
+      message: PICTURE_REFUSALS.filmFull,
+    });
     const taken = { ...withSign(), manifest: full.manifest };
     expect((await importPicture(taken, file(png(41, 20)), asIs)).ok).toBe(true);
   });

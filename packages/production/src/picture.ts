@@ -145,10 +145,13 @@ export function withoutUnusedPictures(p: Production): Production {
 /** What `importPicture` says, in plain words for the learner. */
 export const PICTURE_REFUSALS = {
   tooBig: 'That picture is too big. Choose a smaller one.',
-  notPicture: 'That file isn’t a PNG, JPEG or WebP picture.',
-  wontOpen: 'That picture won’t open on this device. It may be damaged.',
+  notPicture:
+    'StoryStage can add PNG, JPEG and WebP pictures. Save this one as a PNG or JPEG, then try again.',
+  wontOpen:
+    'StoryStage can’t read this picture. Try another one, or save it again as a PNG or JPEG.',
   filmFull: 'This film has all the pictures it can hold. Remove one you don’t need first.',
 } as const;
+export type PictureRefusal = keyof typeof PICTURE_REFUSALS;
 
 /**
  * What every picture's credit calls it. Never its label: a learner may type a child's name in that,
@@ -182,7 +185,11 @@ export type PictureImport =
       /** The film shows this picture already, so where it's from has been answered. */
       readonly there: boolean;
     }
-  | { readonly ok: false; readonly message: string };
+  /**
+   * `message` is for somebody choosing a picture. The Alice import's report goes by `code`, and has
+   * its own words, as nobody there is choosing one.
+   */
+  | { readonly ok: false; readonly code: PictureRefusal; readonly message: string };
 
 /**
  * A picked file, ready to put on a billboard. Its size is checked before it's read, its kind and its
@@ -195,26 +202,29 @@ export async function importPicture(
   redraw: (bytes: Uint8Array) => Promise<RedrawnPicture>,
   label = 'A picture',
 ): Promise<PictureImport> {
-  const refuse = (message: string): PictureImport => ({ ok: false, message });
-  if (file.size > PICKED_PICTURE_LIMITS.fileBytes) return refuse(PICTURE_REFUSALS.tooBig);
+  const refuse = (code: PictureRefusal): PictureImport => ({
+    ok: false,
+    code,
+    message: PICTURE_REFUSALS[code],
+  });
+  if (file.size > PICKED_PICTURE_LIMITS.fileBytes) return refuse('tooBig');
   const picked = await file.read();
-  if (picked.length > PICKED_PICTURE_LIMITS.fileBytes) return refuse(PICTURE_REFUSALS.tooBig);
+  if (picked.length > PICKED_PICTURE_LIMITS.fileBytes) return refuse('tooBig');
   const size = pictureSize(picked);
-  if (!size) return refuse(PICTURE_REFUSALS.notPicture);
-  if (!fitsPicked(size)) return refuse(PICTURE_REFUSALS.tooBig);
+  if (!size) return refuse('notPicture');
+  if (!fitsPicked(size)) return refuse('tooBig');
   let made: RedrawnPicture;
   try {
     made = await redraw(picked);
   } catch {
-    return refuse(PICTURE_REFUSALS.wontOpen);
+    return refuse('wontOpen');
   }
   const { bytes, width, height } = made;
   const kind = pictureSize(bytes)?.kind;
   const id = await pictureId(bytes);
   const entry = { id, file: `${id}.${kind ? EXTENSION[kind] : ''}`, width, height };
   // What's kept must open again, whatever drew it.
-  if (pictureFault({ ...entry, bytes: bytes.length }, bytes) !== null)
-    return refuse(PICTURE_REFUSALS.wontOpen);
+  if (pictureFault({ ...entry, bytes: bytes.length }, bytes) !== null) return refuse('wontOpen');
   const used = usedPictures(p);
   const there = used.find((c) => c.id === id);
   if (there) return { ok: true, picture: there, bytes, there: true };
@@ -223,7 +233,7 @@ export async function importPicture(
     used.length >= FILM_PICTURE_LIMITS.pictures ||
     total + bytes.length > FILM_PICTURE_LIMITS.totalBytes
   )
-    return refuse(PICTURE_REFUSALS.filmFull);
+    return refuse('filmFull');
   return {
     ok: true,
     picture: {

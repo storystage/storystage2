@@ -48,11 +48,11 @@ const VERSION_FILE = /^v-([a-z0-9]{1,12})-[a-z0-9]+\.storystage$/;
 /**
  * The folder's layout, in `meta.json`: 2 since sounds are kept once (spec 03 1.4.1), and 3 while a
  * version it lists has pictures (spec 03 1.9), which a build that knows only 2 would tidy away. A
- * missing one is 1. A production in a layout this build doesn't know is `unreadable`: it's listed, but
+ * missing one is 1. A production in a layout this build doesn't know is `newer`: it's listed, but
  * never read or written, so a build that's been rolled back can't tidy away what it doesn't know.
  * `isMeta` checks the version entries' shape before the layout is looked at, so layout 4 must keep
  * that shape, or check `layout` first: otherwise its productions are dropped from the list as
- * unfinished saves, not listed as unreadable (S4's review of #701).
+ * unfinished saves, not listed as newer (S4's review of #701).
  */
 const LAYOUT = 3;
 
@@ -315,7 +315,7 @@ export function storedClassFolders(
   /** A production to read or write: one in a layout this build knows. */
   const readUsable = async (folder: StorePath): Promise<Meta> => {
     const meta = await readMeta(folder);
-    if ((meta.layout ?? 1) > LAYOUT) throw new FileError('unreadable');
+    if ((meta.layout ?? 1) > LAYOUT) throw new FileError('newer');
     return meta;
   };
 
@@ -716,7 +716,7 @@ export function storedClassFolders(
           if (film === null) throw new FileError('not_found');
           if (!('meta' in film)) {
             if (film.state !== 'damaged')
-              throw new FileError(film.state === 'held' ? 'locked' : 'unreadable');
+              throw new FileError(film.state === 'held' ? 'locked' : 'newer');
             await moveUnread([{ pupil: pupil.id, key }], 'pupils', 'bin', pupil.id);
             return;
           }

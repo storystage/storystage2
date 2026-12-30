@@ -41,7 +41,11 @@ describe('FilmPictures', () => {
 
 describe('a film whose pictures can’t be opened', () => {
   const p = exampleProduction();
-  const lost = (scene: number, object: string, side: 'front' | 'back' = 'front'): LostPicture => ({
+  const lost = (
+    scene: number,
+    object: string,
+    side: LostPicture['side'] = 'front',
+  ): LostPicture => ({
     scene: p.scenes[scene]!.id,
     object,
     side,
@@ -51,8 +55,34 @@ describe('a film whose pictures can’t be opened', () => {
 
   it('names the board, and says the picture goes at the next save', () => {
     expect(lostPicturesMessage(p, [lost(1, 'sign')], false)).toBe(
-      'StoryStage can’t show the picture on the front of sign in scene 2, so you’ll see the board’s colour. ' +
+      'StoryStage can’t show the picture on the front of sign in scene 2, so you’ll see a plain colour there. ' +
         'The picture won’t be in the film after you next save it. To put it back, add it again.',
+    );
+  });
+
+  it('names a shape without a side, and never says to add its picture again', () => {
+    expect(lostPicturesMessage(p, [lost(1, 'ball', null)], false)).toBe(
+      'StoryStage can’t show the picture on ball in scene 2, so you’ll see a plain colour there. ' +
+        'The picture won’t be in the film after you next save it.',
+    );
+    const two = [lost(1, 'ball', null), lost(0, 'box', null)];
+    expect(lostPicturesMessage(p, two, false)).toBe(
+      'StoryStage can’t show the pictures on box in scene 1 and ball in scene 2, so you’ll see a plain colour there. ' +
+        'The pictures won’t be in the film after you next save it.',
+    );
+  });
+
+  it('says that only the billboards’ can be added again, when shapes have lost theirs too', () => {
+    const both = [lost(1, 'ball', null), lost(1, 'sign')];
+    expect(lostPicturesMessage(p, both, false)).toBe(
+      'StoryStage can’t show the pictures on ball in scene 2 and the front of sign in scene 2, so you’ll see a plain colour there. ' +
+        'The pictures won’t be in the film after you next save it. You can add the ones on billboards again.',
+    );
+  });
+
+  it('says to add several billboards’ pictures again', () => {
+    expect(lostPicturesMessage(p, [lost(1, 'sign'), lost(1, 'sign', 'back')], false)).toMatch(
+      /To put them back, add them again\.$/,
     );
   });
 
@@ -60,7 +90,7 @@ describe('a film whose pictures can’t be opened', () => {
     const all = [lost(1, 'sign'), lost(1, 'sign', 'back'), lost(0, 'poster')];
     expect(lostPicturesMessage(p, all, true)).toBe(
       'StoryStage can’t show the pictures on the front of poster in scene 1, the front of sign in scene 2 and the back of sign in scene 2, ' +
-        'so you’ll see the board’s colour.',
+        'so you’ll see a plain colour there.',
     );
   });
 });
