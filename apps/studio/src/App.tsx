@@ -27,7 +27,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
 import { asksOf, fileMark, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
-import { drawingOf } from './lesson/aliceFrame.ts';
+import { drawingOf, modelFileOf } from './lesson/aliceFrame.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
@@ -768,9 +768,9 @@ function StudioApp({
     show(null);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const [models, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
+      const [found, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
       if (stopped) return;
-      const result = await importAliceInWorker(start, bytes, file.name, models, {
+      const result = await importAliceInWorker(start, bytes, file.name, found, {
         taken: taken ?? [],
         onModel: (n, total) => !stopped && show({ n, total }),
       });
@@ -779,16 +779,20 @@ function StudioApp({
         setAliceStep(null);
         return setNote(result.problem.message);
       }
-      const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
-      const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
-      if (stopped) return;
-      // The world's models, drawn on its first frame. The class's are read from the device first.
-      const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
+      // The class's models are read from the device before anything needs one.
       await prepare(
-        added.production.storyboard.cards.flatMap((c) =>
+        result.production.storyboard.cards.flatMap((c) =>
           c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
         ),
       ).catch(() => undefined);
+      const { withPoses } = await import('@storystage/a3p-import/poses');
+      const posed = await withPoses(result, (id) => modelFileOf(models.source, id));
+      if (stopped) return;
+      const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
+      const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
+      if (stopped) return;
+      // The world's models, drawn on its first frame.
+      const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
       const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
         drawingOf(sketchSource, id),
       );
