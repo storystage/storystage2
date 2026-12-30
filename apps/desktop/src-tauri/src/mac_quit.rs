@@ -70,6 +70,7 @@ extern "C-unwind" fn should_terminate(_: &AnyObject, _: Sel, _: &AnyObject) -> u
     let Some(app) = APP.get() else { return NOW };
     let Some(window) = app.get_webview_window("main") else { return NOW };
     if !session_is_ending() {
+        eprintln!("quit: only the app");
         let _ = window.close();
         return CANCEL;
     }
@@ -82,7 +83,9 @@ extern "C-unwind" fn should_terminate(_: &AnyObject, _: Sel, _: &AnyObject) -> u
     };
     // On a thread of its own: macOS runs the main one in a mode of its own until it's answered.
     std::thread::spawn(move || {
+        let start = Instant::now();
         let answer = wait(app, turn);
+        eprintln!("quit: the session is ending, and the studio said {answer:?} after {:?}", start.elapsed());
         if let Err(error) = app.run_on_main_thread(move || reply(app, answer)) {
             eprintln!("StoryStage couldn't answer macOS, which waits to quit it: {error}");
         }
@@ -112,6 +115,7 @@ fn reply(app: &AppHandle, answer: Option<Answer>) {
     if !WAITING.swap(false, Ordering::SeqCst) {
         return;
     }
+    eprintln!("quit: answered macOS");
     NSApplication::sharedApplication(main)
         .replyToApplicationShouldTerminate(answer == Some(Answer::Close));
     match answer {
@@ -140,7 +144,13 @@ fn session_is_ending() -> bool {
         let Some(event) = event else { return false };
         let why: Option<Retained<AnyObject>> =
             msg_send![&*event, attributeDescriptorForKeyword: REASON];
-        let Some(why) = why else { return false };
+        let Some(why) = why else {
+            eprintln!("quit: no reason");
+            return false;
+        };
+        let kind: u32 = msg_send![&*why, descriptorType];
+        let (e, t): (u32, u32) = (msg_send![&*why, enumCodeValue], msg_send![&*why, typeCodeValue]);
+        eprintln!("quit: a reason of kind {:?}, enum {e:#x}, type {t:#x}", String::from_utf8_lossy(&kind.to_be_bytes()));
         // Apple doesn't say which kind of code it is. The other kind reads as 0.
         [msg_send![&*why, enumCodeValue], msg_send![&*why, typeCodeValue]]
     };
