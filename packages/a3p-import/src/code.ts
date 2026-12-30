@@ -58,6 +58,19 @@ for (const entry of ENTRIES)
   for (const member of entry.alice)
     if (!ENTRY_BY_ALICE.has(member)) ENTRY_BY_ALICE.set(member, entry);
 
+/** The classes each of Alice's objects also is, from the nearest. */
+const ALSO = ['SModel', 'SMovableTurnable', 'STurnable', 'SThing'];
+
+/**
+ * The entry for one of Alice's members, or for the same one of a class it also is. Alice 3.5 and
+ * before had `say` and `think` on `SJointedModel`, and had them on `SModel` after that.
+ */
+const entryFor = (member: string): ApiEntry | undefined => {
+  const [declaring = '', name = ''] = member.split('.');
+  const from = /^S[A-Z]/.test(declaring) ? ALSO.slice(ALSO.indexOf(declaring) + 1) : [];
+  return [declaring, ...from].map((c) => ENTRY_BY_ALICE.get(`${c}.${name}`)).find((e) => e);
+};
+
 const EVENT_BY_ALICE = new Map<string, EventDef>();
 const GIVEN_BY_ALICE = new Map<string, string>();
 for (const event of EVENTS) {
@@ -1070,9 +1083,9 @@ export function buildProgram(
 
     if (method?.java?.kind !== 'method') return null;
     const member = memberOf(method.java.declaringClass, method.java.name);
-    const entry = ENTRY_BY_ALICE.get(member);
+    const why = ENTRY_BY_ALICE.has(member) ? null : droppedWhy(member);
+    const entry = why ? undefined : entryFor(member);
     if (!entry) {
-      const why = droppedWhy(member);
       gap({
         kind: why ? 'block' : 'unknown',
         what,

@@ -145,6 +145,19 @@ describe('calls (spec 19, 5.1)', () => {
     expect(valid(built)).toEqual([]);
   });
 
+  it('from older Alice, which had say and think on another class, are the same blocks', () => {
+    const { built, body } = build([
+      statement(invoke(on(cat), javaMethod('SJointedModel', 'say'), [text('Hello')])),
+      statement(invoke(on(cat), javaMethod('SJointedModel', 'think'), [text('Hm')])),
+    ]);
+    expect(body).toMatchObject([
+      { kind: 'call', callee: { kind: 'story', name: 'say' } },
+      { kind: 'call', callee: { kind: 'story', name: 'think' } },
+    ]);
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+  });
+
   it('leave a note for a block StoryStage doesn’t know', () => {
     const { built, body } = build([
       statement(invoke(on(cat), javaMethod('SBiped', 'doTheFandango'))),
