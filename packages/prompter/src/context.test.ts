@@ -128,6 +128,14 @@ describe('<production_data> (section 2.6)', () => {
       sign('older'),
       sign('long', '🦉'.repeat(1000)),
       { ...like, id: 'hoop', class: 'Prop', model: { standIn: 'Hoop', shape: 'ring' } },
+      {
+        ...like,
+        id: 'board',
+        class: 'Billboard',
+        model: { standIn: 'Board', shape: 'billboard' },
+        paint: 'red',
+        backPaint: '#00ff00',
+      },
     ];
     const film = {
       ...p,
@@ -141,8 +149,10 @@ describe('<production_data> (section 2.6)', () => {
       undefined,
       `${'🦉'.repeat(200)}…`,
       undefined,
+      undefined,
     ]);
     expect(sent[4]!.model).toEqual({ standIn: 'Hoop', shape: 'ring' });
+    expect(sent[5]).toMatchObject({ paint: 'red', backPaint: '#00ff00' });
     expect(safeJson(data)).not.toContain('</production_data>');
   });
 

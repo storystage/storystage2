@@ -171,7 +171,7 @@ function object(
     ...placement(o.transform),
     side: pictureSide(camera, o.transform.position),
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),
-    ...(o.paint !== undefined ? { paint: o.paint } : {}),
+    ...only(o, ['paint', 'backPaint']),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
     // A light's own values, where its set-up changes its item's; and whether it gives any light.
     ...(o.light && Object.keys(o.light).length > 0
