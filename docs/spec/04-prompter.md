@@ -1246,6 +1246,14 @@ Built 29 Dec 2026 (`viewer.ts`):
 - a linear film refuses them, as it does a click (`isViewerQuestion`, `LINEAR_FILM`), and still takes `if`, variables and chance;
 - the prompt says to offer a choice before a typed answer, and never to ask about the player.
 
+#### Tips for games and tracks (27.7)
+
+The instructions give advice only where a film would play wrongly and nothing would say so:
+
+- **Winning at a score:** the if goes straight after each step that changes the score, in the same event. An if at the start of a scene asks once, before anybody has scored.
+- **A track that isn't a loop:** `goAlong` isn't repeated on it, as each go would start with a straight run back through the scenery (spec 24, section 3). It goes forwards and then backwards, or the learner makes the track a loop.
+- **Somebody riding:** a `setVehicle` step first, and then only what they ride on goes along the track.
+
 #### Building, ticks and keeping
 
 - **Building (6.4, 6.10):** an `if` step is one `insert_control`, whose condition gains `is` and `value`. A plain `otherwise` builds nothing itself: it says that its steps go in the `if`'s other list. An `otherwise` with a question is an `if` in that list. The runner works out each step's one place, as now, so no tool needs a new field for it.
