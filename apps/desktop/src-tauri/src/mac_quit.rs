@@ -141,7 +141,7 @@ fn session_is_ending() -> bool {
         let why: Option<Retained<AnyObject>> =
             msg_send![&*event, attributeDescriptorForKeyword: REASON];
         let Some(why) = why else { return false };
-        // Apple doesn't say which kind of code it is. The other kind reads as 0.
+        // Apple doesn't say which kind of code it is. macOS 15 and 26 read either kind both ways.
         [msg_send![&*why, enumCodeValue], msg_send![&*why, typeCodeValue]]
     };
     !codes.contains(&QUIT_ALL)

@@ -765,8 +765,8 @@ A studio that hasn't started listening has nothing to lose, and the window close
 **Quitting on a Mac** can come from Cmd+Q, Quit in the Dock, another program, or the Mac signing out, restarting or shutting down (issue 1489; `mac_menu.rs`, `mac_quit.rs`). Cmd+Q closes the window. All the others are one question from macOS to the app, `applicationShouldTerminate:`, which tao leaves unanswered, so the app adds the answer itself.
 
 1. **Only the app is quitting:** it tells macOS no, and closes the window instead, as in 1 to 5 above. The app ends once the window has closed. A program that asked it to quit hears that it was cancelled, though the app closes a moment later.
-2. **The Mac is signing out, restarting or shutting down:** macOS waits while the app asks the studio to save, for up to 5 seconds. **Saved, or nothing to save:** the app says yes.
-3. **Not saved, an exported film not finished, or no answer:** the app says no, and the question is in its window.
+2. **The Mac is signing out, restarting or shutting down:** macOS waits while the app asks the studio to save, for up to 5 seconds. **Saved, or nothing to save:** the app says yes. Any reason macOS gives means this one, a reason the app doesn't know too, except the one for quitting every app and staying signed in, which is 1.
+3. **Not saved, an exported film not finished, or no answer:** the app says no, and the question is in its window. If StoryStage has stopped responding, macOS has its no after 5 seconds, and the app's own question comes about 11 seconds after the sign-out began, because closing the window gives the studio its 5 seconds again.
 
 **For IT staff:** a Mac has nothing like Windows' **Shut down anyway** for one app. When StoryStage says no, macOS stops the sign-out or shutdown and names StoryStage as the reason. Somebody answers the question in StoryStage, then signs out or shuts down again. So a Mac left with a film that couldn't be saved stays on until somebody answers, unless it's forced to shut down, which doesn't wait for any app.
 
