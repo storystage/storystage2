@@ -176,6 +176,21 @@ export const shapeOf = ({ shape }: StandIn): StandInShape | null =>
 export const classOfShape = (shape: StandInShape): 'Text' | 'Billboard' | 'Prop' =>
   shape === 'text' ? 'Text' : shape === 'billboard' ? 'Billboard' : 'Prop';
 
+/**
+ * Whether an object can show a picture there (format 1.21.0): a billboard has a front and a back, and
+ * a simple shape has one picture, its `front`, over the whole of it. 3D text, a labelled outline and
+ * Backstage's models have none.
+ */
+export function takesPicture(
+  { class: cls, model }: { readonly class: string; readonly model: BackstageId | StandIn },
+  side: 'front' | 'back',
+): boolean {
+  if (typeof model === 'string') return false;
+  if (cls === 'Billboard') return true;
+  const shape = shapeOf(model);
+  return side === 'front' && shape !== null && classOfShape(shape) === 'Prop';
+}
+
 /** The size a new one of each shape starts at, as `StandIn.size`: 1 metre across, as in Alice. */
 export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
   box: { x: 1, y: 1, z: 1 },
@@ -260,7 +275,8 @@ export interface SceneObjectSetup {
   readonly backPaint?: string;
   /**
    * The pictures on a billboard's front and back (format 1.21.0): each the id of one the film holds
-   * (`manifest.pictures`). Only on a `Billboard`. A side with none shows its colour.
+   * (`manifest.pictures`). A side with none shows its colour. A simple shape's one picture is its
+   * `frontPicture`, as an Alice world brings it (`takesPicture`). Nothing else has either.
    */
   readonly frontPicture?: string;
   readonly backPicture?: string;
