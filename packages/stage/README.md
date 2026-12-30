@@ -288,6 +288,15 @@ On the Babylon.js stage:
 - **Touches don't flicker.** Two things that came together while the viewer was moving one count as apart only 5 cm away (`CLEAR_GAP`).
 - **A finger scrolls the page** except from something that can be moved, where the browser's `touchmove` is stopped.
 
+## The joystick (spec 22, section 5.2)
+
+The `steer` command is one push of the joystick: `forwards` and `across`, each from -1 to 1. It holds until the same object's next one, so its `duration` is 0, and 0 and 0 stops it at once. `steering.ts` works out where a push goes as part of a circle, exactly, so the same pushes at the same times always give the same film, sought or played.
+
+- **It goes on the level, and turns about the scene's upright**, so a camera that looks down stays at its height and never leans. All the way across is a quarter turn a second, to its own right.
+- **With no `speed`**, a person or animal goes at its own walk, and anything else at 2 m a second.
+- **People and animals take their own steps** (`steeredSteps`), and run past halfway between their walk and their run. Steps come in and go out over a fifth of a second, by time: by speed, a foot jumped 76 cm in a frame. There are none on the spot.
+- **A push adds to a block** that moves the object at the same time. Nothing stops it at a wall.
+
 ## Tracks (27.3)
 
 `track.ts` has a track's curve, and `track-run.ts` has going along one. The `goAlong` command goes along one of the scene's `tracks`. The "go along" block sends it. The real stage draws the rails of tracks that have them (`rails.ts`, `babylon/tracks.ts`): two meshes for the scene, built again only when a track changes. A line with no rails is never drawn in a film. The scene view draws it, with a handle on each point of the chosen track (`track-view.ts`, `onTrack`, `setTrack`). They're plain numbers, with no Babylon.js, so the stage, the test stage and the set-up panel share them.
