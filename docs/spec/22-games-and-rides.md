@@ -340,7 +340,7 @@ The program's `schemaVersion` is left out of it. Opening an older film raises th
 
 **Settled by S1, 28 Dec 2026:**
 - **The joystick and the buttons sit under the picture,** not on it (5.1). So no touch on them is a click or a drag in the scene.
-- **The key events stay,** as films and Alice worlds use them, and control events are added beside them. "Move with the arrow keys" still moves a fixed step for each press.
+- **The key events stay,** as films and Alice worlds use them, and control events are added beside them. "Move with the arrow keys" still moves a fixed step for each press, and goes on steadily while the arrow is held (5.2).
 - **The StoryStage Player's controls come with the Player** (WP25).
 
 ### 5.1 Buttons for a scene's keys (S6's design; S5 builds it)
@@ -401,7 +401,7 @@ Of the 10 interactive worlds that S6 counted, 6 are played with keys. On a table
 - **It goes on the level, and turns about the scene's own upright.** So a camera that looks down a little doesn't sink as it goes forwards or lean as it turns (S3).
 - **People and animals walk with their own steps,** and run when they're faster than their walk. They have no steps while they turn on the spot. A vehicle takes its riders with it, so the maker chooses the vehicle and not the rider. A note under the code says so to one who chooses the rider: "Ava rides on car. If you steer Ava, car stays where it is. To move both, steer car." It isn't a problem to put right, as somebody may be walking about on a ship's deck. "Move … with the arrow keys" has the same note, with "move" (D).
 - **Nothing stops it at a wall,** as nothing stops the arrow keys.
-- **`moveWithArrowKeys` stays as it is, a fixed step for each press.** People still slide with it.
+- **`moveWithArrowKeys` is a fixed step for each press, and steady while it's held.** A press moves 0.25 metres, or turns a sixteenth of a turn, however short it is, so somebody who can only tap can count on it. If the arrow is still down after that step, the object goes on at 2.5 metres a second, or a quarter turn, until it's let go. The owner chose this on 30 December 2026: "2.5 metres a second (Recommended)". It's Alice's speed. Before, each of the browser's repeats started another step beside the last, so a thing went 19 metres in 3 seconds, and only the last of two arrows held went on (S6, from the Alice worlds). It goes the way the object points, so a tilted plane climbs. People still slide with it.
 - **Both are the viewer's own events** (`VIEWER_EVENTS`): a linear film refuses them, and what may be saved (section 3) counts them as the viewer's doing.
 - **`heldKeyPolicy` starts as `fireOnceOnPress`** for a button, not `fireMultiple`, so holding Jump jumps once. A maker can change it.
 - **One joystick in a scene.** Two events may steer two things with it, and then both move. If both steer the same thing, the later one in the scene's order counts, with its speed (S2).

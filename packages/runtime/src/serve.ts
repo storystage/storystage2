@@ -148,6 +148,7 @@ export function serve(
     if (result.kind === 'questioning') {
       const { now } = run.scheduler;
       flush(now - 1);
+      run.router.rest();
       questioning = { id: nextAsk++, question: result.question };
       post({ type: 'question', ...questioning, node: result.node, at: now });
       return;
@@ -321,6 +322,7 @@ export function serve(
         break;
       case 'pause':
         halt();
+        run?.router.rest();
         break;
       case 'resume':
         if (pace) {
