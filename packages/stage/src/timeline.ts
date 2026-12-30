@@ -2050,6 +2050,9 @@ export class Timeline {
           return { kind: c.kind, from: self[c.kind] ?? 0, to: c.amount };
         case 'sound':
           return { kind: 'sound' };
+        case 'steer':
+          // The stage can't steer yet: S3's half of the joystick (spec 22, section 5.2).
+          return { kind: 'sound' };
       }
       // Only the character actions are left (WP4c).
       return { kind: 'action', action: resolveAction(this.world, c, before, here) };

@@ -1,14 +1,14 @@
 /**
  * Names in braces (`docs/spec/04-prompter.md` section 6.13, part B): `{score}` in a step's value
- * is the scene variable's value, looked up as the scene runs. It can stand alone, or among words:
- * "You took {guesses} guesses." Inside an event, what the event gives is there too, such as
+ * is a scene's or the film's variable's value, looked up as the scene runs. It can stand alone, or
+ * among words: "You took {guesses} guesses." Inside an event, what the event gives is there too, such as
  * `{number}` or `{model}` (part C). Braces around anything else stay as they're typed.
  */
 import type { Expression, FieldDecl, NodeId, ParameterDecl, TypeDecl } from '@storystage/ast';
 import { classOfType, isKindOf, type TypeName } from '@storystage/story-api';
-import { isSceneVariable } from '@storystage/story-api/editing';
+import { isSceneVariable, variableValue } from '@storystage/story-api/editing';
 
-/** What a scene variable can hold (spec 14, section 2.7). */
+/** What a scene's or the film's variable can hold (spec 14, section 2.7). */
 export const VARIABLE_TYPES = ['WholeNumber', 'Number', 'Text', 'Boolean'] as const;
 export type VariableType = (typeof VARIABLE_TYPES)[number];
 export const isVariableType = (name: string): name is VariableType =>
@@ -26,8 +26,12 @@ const AMONG = /\{([^{}]+)\}/g;
 export const bracedName = (value: string): string | null => ALONE.exec(value.trim())?.[1] ?? null;
 export const inBraces = (name: string): string => `{${name}}`;
 
+/** Whether a field holds one of the four, so not a list (27.9), which a plan can't use yet. */
+const holdsOne = ({ type }: FieldDecl): boolean =>
+  type.kind === 'story' && isVariableType(type.name);
 /** A scene's variables: its fields with a starting value. */
-export const variablesIn = (scene: TypeDecl): FieldDecl[] => scene.fields.filter(isSceneVariable);
+export const variablesIn = (scene: TypeDecl): FieldDecl[] =>
+  scene.fields.filter((f) => isSceneVariable(f) && holdsOne(f));
 export const variableType = (field: FieldDecl): VariableType =>
   (field.type as { readonly name: VariableType }).name;
 
@@ -50,24 +54,40 @@ export function piecesOf(words: string, isName: (name: string) => boolean): Piec
 export const looksUp = (words: string, isName: (name: string) => boolean): boolean =>
   piecesOf(words, isName).some((p) => 'name' in p);
 
-/** A variable read in the scene that has it. */
-export function readVariable(field: FieldDecl, mint: () => NodeId): Expression {
-  return { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: field.id };
+/** A variable a scene can read: one of its own, or the film's. */
+export interface HeldVariable {
+  readonly field: FieldDecl;
+  readonly film: boolean;
 }
+/** Where names are looked up: the scene, the film's variables, and what an event gives. */
+export interface NameScope {
+  readonly type: TypeDecl;
+  readonly film?: readonly FieldDecl[];
+  readonly given?: readonly ParameterDecl[];
+}
+/** The variables a scene can read and set, the film's first. No two may have the same name. */
+export const variablesOn = ({ type, film = [] }: NameScope): HeldVariable[] => [
+  ...film.filter(holdsOne).map((field) => ({ field, film: true })),
+  ...variablesIn(type).map((field) => ({ field, film: false })),
+];
+
+/** A variable read in a scene. */
+export const readVariable = ({ field, film }: HeldVariable, mint: () => NodeId): Expression =>
+  variableValue({ id: field.id, ...(film ? { film } : { field: true }) }, mint);
 
 /** What names in braces can read at a place in the scene: its variables, and what an event gives. */
 export interface Readable {
   readonly type: TypeName;
   readonly read: (mint: () => NodeId) => Expression;
 }
-export function readableIn(
-  scene: TypeDecl,
-  given: readonly ParameterDecl[] = [],
-): ReadonlyMap<string, Readable> {
+export function readableIn(scope: NameScope): ReadonlyMap<string, Readable> {
   const names = new Map<string, Readable>();
-  for (const f of variablesIn(scene))
-    names.set(f.name, { type: variableType(f), read: (mint) => readVariable(f, mint) });
-  for (const p of given)
+  for (const v of variablesOn(scope))
+    names.set(v.field.name, {
+      type: variableType(v.field),
+      read: (mint) => readVariable(v, mint),
+    });
+  for (const p of scope.given ?? [])
     names.set(p.name, {
       type: (p.type as { readonly name: TypeName }).name,
       read: (mint) => ({ id: mint(), kind: 'variableRef', variable: p.id }),

@@ -11,6 +11,7 @@ import {
   newProgram,
   type EditOperation,
   type Expression,
+  type FieldDecl,
   type MethodDecl,
   type NodeId,
   type Program,
@@ -39,6 +40,7 @@ import {
   findEntry,
   type BackstageId,
   type SceneSetup,
+  type TrackSetup,
   type StandIn,
   type StoryClass,
 } from '@storystage/story-api';
@@ -362,6 +364,33 @@ export function openStart(start: EvalProduction, request = ''): OpenedStart {
     });
     const marked = p.scenes.map((s) => ({ ...s, setup: { ...s.setup, markers } }));
     p = { ...p, ...withMarkerFields(p.program, marked) };
+  }
+
+  // Tracks too (spec 24), as the studio's "Add a track" leaves them.
+  for (const { name, looped, points, gauge } of start.tracks ?? []) {
+    const track: TrackSetup = {
+      id: name,
+      points: points.map((position) => ({ position })),
+      looped,
+      ...(gauge === undefined ? {} : { rails: { gauge } }),
+    };
+    for (const scene of p.scenes) {
+      const owner = indexProgram(p.program).get(scene.method)!.parent!;
+      const type = indexProgram(p.program).get(owner)!.node as TypeDecl;
+      const id = idMinter(p.program, random)();
+      const field = { kind: 'story', name: 'Track' } as const;
+      const node: FieldDecl = { id, kind: 'field', name, type: field, initial: null };
+      const applied = applyProgramEdits(p, [
+        { kind: 'declare', label: 'Start', parent: owner, index: type.fields.length, node },
+      ]);
+      if ('code' in applied) throw new Error(`${name} can't be declared: ${applied.code}.`);
+      const scenes = p.scenes.map((s) =>
+        s.id === scene.id
+          ? { ...s, setup: { ...s.setup, tracks: [...(s.setup.tracks ?? []), track] } }
+          : s,
+      );
+      p = { ...p, program: applied.program, scenes };
+    }
   }
 
   // The program's lines go in the request's scene's method.

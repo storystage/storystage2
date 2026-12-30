@@ -61,6 +61,15 @@ const say = (words: string | Expression): Statement => ({
   details: {},
 });
 
+const goTo = (scene: string): Statement => ({
+  id: id(),
+  kind: 'call',
+  target: self(),
+  callee: { kind: 'story', name: 'goToScene' },
+  args: { scene: text(scene) },
+  details: {},
+});
+
 /** The example production, with scene 1's code and listeners replaced: interactive if they are. */
 function withSceneOne(
   body: readonly Statement[],
@@ -245,15 +254,9 @@ describe('Rehearse', () => {
   });
 
   it('says what comes next, instead of going on, at a block that goes to another scene', async () => {
-    const goTo: Statement = {
-      id: id(),
-      kind: 'call',
-      target: self(),
-      callee: { kind: 'story', name: 'goToScene' },
-      args: { scene: text('s3') },
-      details: {},
-    };
-    const { events } = await play(withSceneOne([say('off we go'), goTo]), { mode: 'rehearse' });
+    const { events } = await play(withSceneOne([say('off we go'), goTo('s3')]), {
+      mode: 'rehearse',
+    });
     expect(scenes(events)).toEqual(['s1 start']);
     expect(events.filter((e) => e.kind === 'next')).toEqual([
       { kind: 'next', scene: 's3', heading: 'Ice shelf, evening' },
@@ -510,6 +513,164 @@ describe('the runtime’s messages', () => {
       },
     });
     expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
+  });
+
+  describe('the joystick (spec 22, section 5.2)', () => {
+    /** What the runtime hears, as `act` moves it at half a second and the story then goes on. */
+    const heard = async (act: (playback: Playback) => void) => {
+      const sent: string[] = [];
+      let scenes = 0;
+      const port = runtime((m) => {
+        if (m.type === 'load') scenes++;
+        if (m.type === 'event' && m.event.kind === 'steer')
+          sent.push(`${scenes}: ${m.event.across} ${m.event.forwards}`);
+      });
+      await play(withSceneOne([say('waiting')], []), {
+        viewer: true,
+        seconds: 4,
+        port,
+        at: (t, playback) => {
+          if (t === micros(0.5)) act(playback);
+        },
+      });
+      return sent;
+    };
+
+    it('starts the next scene with the joystick as it is', async () => {
+      expect(await heard((p) => p.control({ kind: 'steer', across: 0.5, forwards: 1 }))).toEqual([
+        '1: 0.5 1',
+        '2: 0.5 1',
+        '3: 0.5 1',
+      ]);
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0.5, forwards: 1 });
+          p.control({ kind: 'steer', across: 0, forwards: 0 });
+        }),
+      ).toEqual(['1: 0.5 1', '1: 0 0']);
+    });
+
+    it('starts the next scene with nothing, let go as that scene loads', async () => {
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0.5, forwards: 1 });
+          // Said once the next scene is asked for, and before the runtime has it.
+          p.on((e) => {
+            if (e.kind === 'scene') p.control({ kind: 'steer', across: 0, forwards: 0 });
+          });
+        }),
+      ).toEqual(['1: 0.5 1']);
+    });
+
+    it('steers in the next scene with a push made in this one', async () => {
+      // A scene with a joystick goes on only when its code says so.
+      const base = withSceneOne([say('waiting'), goTo('s3')]);
+      const types = base.program.types.map((t) => ({
+        ...t,
+        listeners: [listener('steerWithJoystick', [], { object: the(t.fields[0]!.id) })],
+      }));
+      const program = { ...base.program, types };
+      const everyScene = withFilmKind({ ...base, program }, filmKindFor(program));
+      const { events } = await play(everyScene, {
+        viewer: true,
+        seconds: 6,
+        at: (t, playback) => {
+          if (t === micros(0.5)) playback.control({ kind: 'steer', across: 0, forwards: 1 });
+        },
+      });
+      const steers = events.flatMap((e) =>
+        e.kind === 'commands'
+          ? e.commands.flatMap((c) => (c.kind === 'steer' ? [`${e.scene} ${c.forwards}`] : []))
+          : [],
+      );
+      expect(steers).toEqual(['s1 1', 's3 1']);
+    });
+
+    it('paused, passes on no push, but a joystick let go', async () => {
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0, forwards: 1 });
+          p.paused = true;
+          p.control({ kind: 'steer', across: 0, forwards: 0.5 });
+          p.control({ kind: 'steer', across: 0, forwards: 0 });
+          p.control({ kind: 'steer', across: 1, forwards: 0 });
+          p.paused = false;
+        }),
+      ).toEqual(['1: 0 1', '1: 0 0']);
+    });
+  });
+
+  // S1's find: a slow press could skip a scene.
+  describe.each([
+    ['a key', 'keyPress', { kind: 'key', key: 'a' }, { kind: 'keyRelease', key: 'a' }],
+    [
+      'a button',
+      'buttonPress',
+      { kind: 'button', button: 1 },
+      { kind: 'buttonRelease', button: 1 },
+    ],
+  ] as const)('%s held from one scene to the next', (_, event, press, release) => {
+    const choice = (type: string, value: string): Expression => ({
+      id: id(),
+      kind: 'enum',
+      type,
+      value,
+    });
+    /** Scenes 1 and 2 each go on to the next at a press. Pressed from 0.5 s, 30 times a second. */
+    const held = async (policy: string, act?: (scene: string) => 'up' | null) => {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i > 1
+          ? t
+          : {
+              ...t,
+              listeners: [
+                {
+                  ...listener(
+                    event,
+                    [goTo(`s${i + 2}`)],
+                    event === 'buttonPress' ? { button: choice('JoystickButton', 'button1') } : {},
+                  ),
+                  details: { heldKeyPolicy: choice('HeldKeyPolicy', policy) },
+                },
+              ],
+            },
+      );
+      const program = { ...base.program, types };
+      let now = 's1';
+      const { events } = await play(withFilmKind({ ...base, program }, 'interactive'), {
+        viewer: true,
+        seconds: 4,
+        at: (t, playback) => {
+          if (t === micros(1 / 30))
+            playback.on((e) => {
+              if (e.kind !== 'scene') return;
+              now = e.scene;
+              if (act?.(`${now} loads`) === 'up') playback.event({ ...release, at: 0 });
+            });
+          if (t < micros(0.5)) return;
+          if (act?.(now) === 'up') playback.event({ ...release, at: 0 });
+          playback.event({ ...press, at: 0 });
+        },
+      });
+      return scenes(events).map((s) => s.split(' ')[0]);
+    };
+
+    it('is one press, not a new one in each scene', async () => {
+      expect(await held('fireOnceOnPress')).toEqual(['s1', 's2']);
+    });
+
+    it('still counts as held, for an event that goes on while it is', async () => {
+      expect(await held('fireMultiple')).toEqual(['s1', 's2', 's3']);
+    });
+
+    it('is a new press once it has been let go, in the scene or as it loads', async () => {
+      let times = 0;
+      const inScene = (scene: string) => (scene === 's2' && times++ === 10 ? 'up' : null);
+      expect(await held('fireOnceOnPress', inScene)).toEqual(['s1', 's2', 's3']);
+      const loading = (scene: string) => (scene === 's2 loads' ? 'up' : null);
+      expect(await held('fireOnceOnPress', loading)).toEqual(['s1', 's2', 's3']);
+    });
   });
 
   describe('things the viewer moves (spec 23)', () => {
@@ -887,6 +1048,31 @@ describe('a question to the viewer', () => {
     expect(events.filter((e) => e.kind === 'viewer')).toMatchObject([{ at: micros(1) }]);
   });
 
+  it('lets go of what’s being moved, with no drop, until it’s answered', async () => {
+    const penguin = objectId('penguin');
+    const sent: string[] = [];
+    let held: unknown = null;
+    const { playback, stage } = await play(film(), {
+      viewer: true,
+      seconds: 3,
+      port: runtime((m) => void (m.type === 'event' && sent.push(m.event.kind))),
+      at: (t, _, s) => {
+        if (t !== micros(0.5)) return;
+        s.watch([{ kind: 'viewerMove', objects: [penguin] }]);
+        expect(s.viewer.pickUp(penguin)).toBe(true);
+        expect(s.viewer.putTouching(objectId('fox'))).toBe(true);
+        held = s.viewer.held();
+      },
+    });
+    expect(held).toBe(penguin);
+    expect(playback.question()).not.toBeNull();
+    expect(stage.viewer.held()).toBeNull();
+    expect(stage.viewer.pickUp(penguin)).toBe(false);
+    expect(sent.filter((kind) => kind === 'dropped')).toEqual([]);
+    expect(playback.answer(playback.question()!.id, 'Ada')).toBe(true);
+    expect(stage.viewer.pickUp(penguin)).toBe(true);
+  });
+
   it('lets nothing else be clicked, pressed or moved meanwhile', async () => {
     const sent: ToRuntime[] = [];
     const { playback, stage } = await play(film(), {
@@ -1012,10 +1198,9 @@ describe('a question to the viewer', () => {
   });
 
   describe('run ahead of', () => {
-    async function watched(production: Production) {
+    async function watched(production: Production, port = runtime()) {
       await settle();
       const stage = new FakeStage();
-      const port = runtime();
       const options = { production, stage, port, seed: 1, trace: true, viewer: true } as const;
       const playback = new Playback({ ...options, mode: 'rehearse' });
       await playback.start();
@@ -1028,6 +1213,33 @@ describe('a question to the viewer', () => {
       expect(await fastForward(playback, 0, micros(1))).toMatchObject({ at: micros(1) });
       expect(playback.question()?.message).toBe('Second?');
       expect(stage.time()).toBe(micros(1));
+    });
+
+    it('takes no click, key or push on the way, and starts from there with the joystick as it is', async () => {
+      const sent: string[] = [];
+      const port = runtime((m) => {
+        if (m.type === 'event') sent.push(m.event.kind);
+      });
+      const production = withSceneOne([say('one'), say('two')], [listener('clickOnScreen', [])]);
+      const { playback, stage } = await watched(production, port);
+      const allow = vi.spyOn(stage.viewer, 'allow');
+      let changed = 0;
+      let acted = 0;
+      playback.on((e) => {
+        if (e.kind === 'viewer') changed++;
+        if (e.kind !== 'commands' || acted++ > 0) return;
+        stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 });
+        playback.event({ kind: 'key', key: 'a', at: 0 });
+        playback.control({ kind: 'button', button: 1 });
+        playback.control({ kind: 'steer', across: 0, forwards: 1 });
+      });
+      await fastForward(playback, 0, micros(0.9));
+      expect(acted).toBeGreaterThan(0);
+      expect(sent).toEqual(['steer']);
+      expect(changed).toBe(1);
+      expect(allow).toHaveBeenLastCalledWith(true);
+      stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 });
+      expect(sent).toEqual(['steer', 'click']);
     });
 
     it('to a block, is answered on the way, and asked at the block itself', async () => {

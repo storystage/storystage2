@@ -21,12 +21,18 @@ import { isEnumValue, isObjectValue, sameValue, type ObjectValue, type Value } f
 
 type Values = Readonly<Record<string, Value>>;
 
+/** Where the joystick is pushed, each from -1 to 1. */
+interface Push {
+  readonly across: number;
+  readonly forwards: number;
+}
+
 interface Armed {
   readonly listener: ListenerDecl;
   readonly args: Values;
   readonly details: Values;
   readonly policy: string;
-  /** For key events: `fireMultiple`, `fireOnceOnPress` or `fireOnceOnRelease`. */
+  /** For key and button events: `fireMultiple`, `fireOnceOnPress` or `fireOnceOnRelease`. */
   readonly held: string;
   running: number;
   readonly queue: Values[];
@@ -83,6 +89,10 @@ export class EventRouter {
   private readonly onWatch: (watches: readonly Watch[]) => void;
   private armed: Armed[] = [];
   private readonly down = new Set<string>();
+  private readonly buttons = new Set<number>();
+  private push: Push = { across: 0, forwards: 0 };
+  /** The scene's events have been read. A push held from the scene before can come sooner. */
+  private ready = false;
 
   constructor(
     scheduler: Scheduler,
@@ -112,13 +122,20 @@ export class EventRouter {
           details.multipleEventPolicy,
           String(eventDefault(listener.event, 'multipleEventPolicy')),
         ),
-        held: enumValue(details.heldKeyPolicy, 'fireMultiple'),
+        held: enumValue(
+          details.heldKeyPolicy,
+          String(eventDefault(listener.event, 'heldKeyPolicy')),
+        ),
         running: 0,
         queue: [],
         runs: new Map(),
       });
     }
+    for (const armed of this.armed)
+      if (armed.listener.event === 'steerWithJoystick') this.steered(armed);
     this.onWatch(this.armed.flatMap((armed) => this.watchOf(armed)));
+    this.ready = true;
+    if (this.push.across !== 0 || this.push.forwards !== 0) this.sendPush();
     for (const armed of this.armed) {
       if (armed.listener.event === 'sceneStart') this.trigger(armed, {});
       else if (armed.listener.event === 'timer') this.scheduler.spawn(this.timer(armed));
@@ -230,11 +247,24 @@ export class EventRouter {
         // No block listens for it: the player needs it, as the viewer taking part.
         break;
       case 'steer':
-      case 'button':
-      case 'buttonRelease':
-        // Their events aren't run yet (spec 22, section 5.2; S2).
+        this.steer(event);
         break;
+      case 'button':
+      case 'buttonRelease': {
+        const { button } = event;
+        const again = this.buttons.has(button);
+        if (event.kind === 'button') this.buttons.add(button);
+        else this.buttons.delete(button);
+        this.button(button, event.kind !== 'button' ? 'release' : again ? 'repeat' : 'press');
+        break;
+      }
     }
+  }
+
+  /** These were pressed in the scene before, and are still down: no event of this scene runs yet. */
+  hold(keys: readonly string[], buttons: readonly number[]): void {
+    for (const key of keys) this.down.add(key);
+    for (const button of buttons) this.buttons.add(button);
   }
 
   private click(name: string | null, x: number, y: number): void {
@@ -271,6 +301,55 @@ export class EventRouter {
     });
     // Holding an arrow keeps the object going, as the browser repeats the key.
     if (phase !== 'release') this.each('moveWithArrowKeys', (armed) => this.arrowMove(armed, key));
+  }
+
+  /** Every event for this button, like every one for a key: two for the same button both run. */
+  private button(button: 1 | 2, phase: KeyPhase): void {
+    this.each('buttonPress', (armed) => {
+      if (enumValue(armed.args.button, '') === `button${button}` && firesAt(armed.held, phase))
+        this.trigger(armed, {});
+    });
+  }
+
+  /** What an event steers, and how fast: worked out as the scene starts, as a timer's time is. */
+  private steered({ listener, args, details }: Armed): { name: string; speed?: number } {
+    const { object } = args;
+    const { speed } = details;
+    if (object === undefined || !isObjectValue(object))
+      throw new RuntimeFault('bad_value', listener.id, 'The joystick needs something to steer.');
+    if (speed === undefined) return { name: object.id };
+    if (typeof speed !== 'number' || speed <= 0)
+      throw new RuntimeFault('bad_value', listener.id, 'A speed is above zero.');
+    return { name: object.id, speed };
+  }
+
+  /**
+   * One command for each thing steered, and only when the push has changed: the stage holds it until
+   * the next, and works out more for every one it's sent. Of two events that steer the same thing,
+   * the later one in the scene counts.
+   */
+  private steer({ across, forwards }: Push): void {
+    if (across === this.push.across && forwards === this.push.forwards) return;
+    this.push = { across, forwards };
+    if (this.ready) this.sendPush();
+  }
+
+  private sendPush(): void {
+    const { across, forwards } = this.push;
+    const last = new Map<string, Armed>();
+    this.each('steerWithJoystick', (armed) => last.set(this.steered(armed).name, armed));
+    for (const [name, armed] of last) {
+      const { speed } = this.steered(armed);
+      this.interpreter.send({
+        kind: 'steer',
+        object: objectId(name),
+        forwards,
+        across,
+        ...(speed === undefined ? {} : { speed }),
+        duration: 0,
+        style: 'beginAndEndAbruptly',
+      });
+    }
   }
 
   private arrowMove(armed: Armed, key: string): void {
