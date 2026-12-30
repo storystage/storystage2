@@ -14,10 +14,12 @@ import {
 } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
 import {
+  shapeOf,
   typeOfClass,
   type BackstageId,
   type SceneObjectSetup,
   type StandIn,
+  type Vec3,
 } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { keptJoints } from './pose.ts';
@@ -181,6 +183,27 @@ export function changeModel(
   };
 }
 
+/**
+ * Where the new model stands. A model stands on its origin, and a ball or a ring has its own at its
+ * centre (format 1.21.0): so it goes to the ball's underside, or it would float. That's along
+ * the ball's own way down, as the model is turned as the ball was.
+ */
+function standingPlace({
+  model,
+  transform: { position, rotation: q, scale },
+}: SceneObjectSetup): Vec3 {
+  if (typeof model === 'string' || !model.size) return position;
+  const shape = shapeOf(model);
+  if (shape !== 'ball' && shape !== 'ring') return position;
+  // Half its height, along its own way down.
+  const down = -(model.size.y * scale.y) / 2;
+  return {
+    x: position.x + 2 * (q.x * q.y - q.w * q.z) * down,
+    y: position.y + (1 - 2 * (q.x * q.x + q.z * q.z)) * down,
+    z: position.z + 2 * (q.y * q.z + q.w * q.x) * down,
+  };
+}
+
 /** The set-up entry with its new model: as tall as it is now if it can be, with what still fits. */
 function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now']) {
   // A stand-in with no size says nothing of how tall the thing is, so the model's own height counts.
@@ -194,7 +217,7 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   const keepsHeight =
     same !== null && (inside(scale.x * same) || far(scale.x * same) <= far(scale.x));
   const by = same !== null && keepsHeight ? same : 1;
-  const { paint, joints, ...rest } = object;
+  const { paint, backPaint, joints, ...rest } = object;
   const has = new Set<string>(item.joints === 'prop-only' ? [] : item.joints);
   const turned = Object.entries(joints ?? {});
   const fits = item.class === object.class ? turned.filter(([joint]) => has.has(joint)) : [];
@@ -204,6 +227,7 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
     class: item.class,
     transform: {
       ...object.transform,
+      position: standingPlace(object),
       scale: { x: scale.x * by, y: scale.y * by, z: scale.z * by },
     },
   };
@@ -214,6 +238,8 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   const entry: SceneObjectSetup = {
     ...moved,
     ...(paint !== undefined && !item.glows ? { paint } : {}),
+    // Only a billboard has a back, and the film wouldn't open with this on anything else.
+    ...(backPaint !== undefined && item.class === 'Billboard' ? { backPaint } : {}),
     ...(kept ? { joints: kept } : {}),
   };
   const gone = turned.filter(([joint]) => !kept || !Object.hasOwn(kept, joint)).map(([j]) => j);

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { openProduction } from '@storystage/production';
 import { release, type Version } from './pretendGitHub.ts';
+import { openSettings as openAt } from '../openSettings.ts';
 
 /** ../desktop/tauri.conf.json's DevTools port. */
 const PORT = 9223;
@@ -246,7 +247,7 @@ export async function openFilm(page: Page) {
 }
 
 export async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openAt(page, 'Checks & updates');
   await expect(updates(page)).toBeVisible();
 }
 

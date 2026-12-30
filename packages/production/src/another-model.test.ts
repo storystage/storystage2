@@ -12,13 +12,16 @@ import {
   jointName,
   objectId,
   type SceneObjectSetup,
+  type StandIn,
   type StoryClass,
+  type Transform,
 } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { changeModel, type AnotherModel, type ModelChange } from './another-model.ts';
 import { exampleProduction } from './example.ts';
 import { openProduction, saveProduction } from './file.ts';
+import { addObject } from './objects.ts';
 import { ProductionSession } from './session.ts';
 import { checkReferences, sceneId, type Production } from './types.ts';
 
@@ -278,6 +281,51 @@ describe('changeModel', () => {
     expect(
       done(exampleProduction(), s1, 'penguin', to(item('Flyer', { glows: true }))),
     ).toHaveProperty('losesPaint', false);
+  });
+
+  /** The example with one more thing in scene 1, called `thing`, added as the studio does. */
+  const withThing = (cls: StoryClass, model: StandIn, transform: Transform): Production => {
+    const added = addObject(
+      exampleProduction(),
+      s1,
+      { name: 'Thing', class: cls, model, transform },
+      'Add thing',
+    );
+    if (!added.ok) throw new Error(added.refusal.code);
+    return added.step.production;
+  };
+  const aProp = to(item('Prop', { joints: [] }), { now: null });
+
+  it('stands on the ground where a ball was, whose origin is its centre (format 1.21.0)', () => {
+    const at = (shape: string, rotation = { x: 0, y: 0, z: 0, w: 1 }) => {
+      const p = withThing(
+        'Prop',
+        { standIn: 'Ball', shape, size: { x: 0.5, y: 0.5, z: 0.5 } },
+        { position: { x: 1, y: 0.5, z: 2 }, rotation, scale: { x: 2, y: 2, z: 2 } },
+      );
+      return objectOf(done(p, s1, 'thing', aProp).step.production, s1, 'thing').transform.position;
+    };
+    // 1 metre across with its centre 0.5 up: it rests on the ground, and so does the model.
+    expect(at('ball')).toEqual({ x: 1, y: 0, z: 2 });
+    expect(at('ring')).toEqual({ x: 1, y: 0, z: 2 });
+    // A box stands on its origin, as a model does.
+    expect(at('box')).toEqual({ x: 1, y: 0.5, z: 2 });
+    // On its side, the model lies as the ball did: a quarter turn about X takes down to -Z.
+    const side = at('ball', { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
+    expect(side.x).toBeCloseTo(1);
+    expect(side.y).toBeCloseTo(0.5);
+    expect(side.z).toBeCloseTo(1.5);
+  });
+
+  it('leaves a billboard’s back colour behind, and the film still opens (format 1.21.0)', () => {
+    const { transform } = objectOf(exampleProduction());
+    const plain = withThing('Billboard', { standIn: 'Sign', shape: 'billboard' }, transform);
+    const p = withSetup(plain, { paint: 'red', backPaint: 'black' }, 'thing');
+    expect(openProduction(saveProduction(p)).status).toBe('ok');
+    const next = done(p, s1, 'thing', aProp).step.production;
+    expect(objectOf(next, s1, 'thing')).toMatchObject({ class: 'Prop', paint: 'red' });
+    expect(objectOf(next, s1, 'thing')).not.toHaveProperty('backPaint');
+    expect(openProduction(saveProduction(next)).status).toBe('ok');
   });
 
   it('keeps the joints of its pose that the model has, and none of it in another class', () => {

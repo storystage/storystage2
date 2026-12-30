@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { DEV_STUDIO } from './devStudio.ts';
+import { SETTINGS_TABS, openSettings, settingsTab } from './openSettings.ts';
 
 // WP12.5 and WP12's done-when: axe reports no serious issues on any screen, in both themes, at the
 // three sizes (docs/spec/07-ux.md, section 5). The component page shows every component in both
@@ -59,11 +60,43 @@ for (const size of SIZES) {
     await page.goto('/');
     await expect(page.getByRole('tab', { name: 'Storyboard' })).toBeVisible();
     expect(await seriousIssues(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await openSettings(page, 'Class set-up');
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    expect(await seriousIssues(page)).toEqual([]);
+    for (const name of SETTINGS_TABS) {
+      await settingsTab(page, name);
+      expect(await seriousIssues(page), name).toEqual([]);
+    }
   });
 }
+
+// The owner's seven tabs (07-ux section 9.3a): every name in full, never off the side. The
+// studio itself asks for more room below 1024 px.
+for (const [width, height] of [
+  [1366, 768],
+  [1024, 768],
+] as const)
+  for (const textSize of [1, 1.5])
+    test(`Settings’ tabs are all in view at ${width} px, with text at ${textSize}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (size) =>
+          localStorage.setItem(
+            'storystage.appearance',
+            JSON.stringify({ theme: 'light', textSize: size }),
+          ),
+        textSize,
+      );
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await openSettings(page, 'Class set-up');
+      const tabs = page.getByRole('tablist', { name: 'Settings' }).getByRole('tab');
+      await expect(tabs).toHaveCount(SETTINGS_TABS.length);
+      for (const tab of await tabs.all()) {
+        await expect(tab).toBeInViewport({ ratio: 1 });
+        expect(await tab.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      }
+    });
 
 test('below 1024 px the studio asks for more room (decision 0033)', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 768 });
