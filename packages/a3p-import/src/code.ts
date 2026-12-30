@@ -55,9 +55,10 @@ import { sceneStart } from './start.ts';
 import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
-import { isChance, loopGaps, NEW_ANSWER } from './loops.ts';
+import { isChance, NEW_ANSWER } from './loops.ts';
 import { sharedListGaps } from './shared-lists.ts';
 import { askedOfWholes } from './parts.ts';
+import { waitsAdded } from './short-wait.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -200,6 +201,8 @@ export interface BuiltProgram {
   readonly sceneType: NodeId;
   readonly sceneMethod: NodeId;
   readonly gaps: readonly ImportGap[];
+  /** Where each loop is that was given a short wait (`waitsAdded`). */
+  readonly waits: readonly string[];
   /** Which of the set-up's calls (`WorldSetUp.asCode`) no block could hold, so they're notes. */
   readonly noted: ReadonlySet<AliceNode>;
 }
@@ -1763,8 +1766,9 @@ export function buildProgram(
     mint,
     (g) => gaps.push(g),
   );
-  const { program, gaps: parts } = askedOfWholes(fitted);
-  gaps.push(...parts, ...loopGaps(program), ...sharedListGaps(program));
+  const { program: wholes, gaps: parts } = askedOfWholes(fitted);
+  const { program, where: waits } = waitsAdded(wholes, mint);
+  gaps.push(...parts, ...sharedListGaps(program));
   // A film to watch ends when its script does: nothing else keeps it going (spec 03, section 3.1).
   if (
     filmKindFor(program) === 'linear' &&
@@ -1790,6 +1794,7 @@ export function buildProgram(
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
+    waits,
     noted,
   };
 }

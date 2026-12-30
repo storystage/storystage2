@@ -1,5 +1,4 @@
 import { importAliceWorld, type ImportResult } from '@storystage/a3p-import';
-import { nodeId, type Statement } from '@storystage/ast';
 import { importModel } from '@storystage/backstage-import';
 import type { ImportWorker } from '@storystage/a3p-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
@@ -65,7 +64,7 @@ function moonWalk(gaps: boolean): ImportResult {
   return {
     ok: true,
     production,
-    report: { gaps: list, counts, swaps: [] },
+    report: { gaps: list, counts, swaps: [], waits: [] },
     sizes: new Map(),
     modelFiles: new Map(),
     broughtModels: [],
@@ -340,49 +339,6 @@ describe('Open an Alice world (spec 19)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
     expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
-  });
-
-  it('puts a short wait in a loop that would stop the film, as one step to undo (9.8)', async () => {
-    const world = moonWalk(false);
-    if (!world.ok) throw new Error('no world');
-    const { production } = world;
-    const loop = nodeId('endless');
-    const endless: Statement = {
-      id: loop,
-      kind: 'while',
-      condition: { id: nodeId('always'), kind: 'boolean', value: true },
-      body: [],
-    };
-    const [first, ...rest] = production.program.types;
-    const [script, ...others] = first!.methods;
-    const types = [
-      { ...first!, methods: [{ ...script!, body: [...script!.body, endless] }, ...others] },
-      ...rest,
-    ];
-    const gap = {
-      kind: 'block',
-      what: 'a while loop',
-      where: 'Scene',
-      why: 'It stops.',
-      loop,
-    } as const;
-    await inStudio(
-      aliceWorker({
-        ...world,
-        production: { ...production, program: { ...production.program, types } },
-        report: { ...world.report, gaps: [gap], counts: { ...world.report.counts, block: 1 } },
-      }),
-    );
-    await pick('moon walk.a3p', 'a world');
-    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
-    await userEvent.click(within(report).getByRole('button', { name: 'Add a short wait' }));
-    expect(within(report).getByText(/^StoryStage added a wait of 0.1 seconds/)).toBeTruthy();
-    expect(within(report).queryByRole('button', { name: 'Add a short wait' })).toBeNull();
-    await userEvent.click(within(report).getByRole('button', { name: 'Start working' }));
-    const undo = screen.getByRole('button', { name: /Undo/ });
-    expect((undo.getAttribute('aria-label') ?? '') + undo.title + undo.textContent).toMatch(
-      /Add a short wait to a loop/,
-    );
   });
 
   // An interrupted import keeps its answers (9.8).

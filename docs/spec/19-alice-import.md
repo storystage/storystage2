@@ -165,14 +165,29 @@ Everything above can still miss something, and one statement mustn't lose the le
 
 ### 5.5 Loops that would stop the film
 
-Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`loopGaps`, `src/loops.ts`; 26 December 2026), and the report names each one that can go round without taking any time. The loop itself is left as it was, for the learner to put a short wait in.
+Alice lets a `while` go round for ever with nothing in it that takes time, such as "while true, if the cat is touching the dog, say Hello". StoryStage stops a film at a loop like that (spec 18, `infinite_loop`). So the finished program's loops are looked at (`endlessLoops`, `src/loops.ts`; 26 December 2026), and each one that could go round without taking any time is given a short wait (`waitsAdded`, `src/short-wait.ts`; S1, 30 December 2026).
 
-**The report can add the wait** (9.8; December 2026). Each of these warnings says which loop it's about (`ImportGap.loop`), and `shortWait` (`src/short-wait.ts`) gives the edit: a wait of 0.1 seconds, last in the loop. So what's in the loop still comes first, and it goes round ten times a second, soon enough for "if the cat is touching the dog" to seem to happen at once. It's the learner's choice, one loop at a time, and Undo takes it back. It gives nothing if the loop has gone, or wouldn't stop the film any more. It doesn't make the world play as it did in Alice, and the words mustn't say so.
+**The wait** is a "wait" block of 0.1 seconds, last in the loop. So what's in the loop still comes first, and it goes round ten times a second, soon enough for "if the cat is touching the dog" to seem to happen at once. It's an ordinary block, which can be changed or deleted. Without it, Rehearse stops at the loop and says why, as at a learner's own. The report lists the waits by themselves (`waits`): they aren't gaps, and aren't counted as any. It says that a round which took time already is now 0.1 seconds longer. It mustn't say that the world plays as it did in Alice.
+
+At first the report only offered the wait, with a button for each loop (9.8). But 17 loops in 7 of 79 real worlds need one, most of them games that couldn't be played until each was found.
 
 1. **What takes time:** every Story API block except the five that are over at once (`AT_ONCE`) and any given 0 seconds. A block of the learner's does if everything it can do does, and an `if` does if both its sides do. A test proves the list complete, so a new block without a duration can't be missed.
-2. **It says nothing where it isn't sure:** where the loop could change what it tests, or where two tests ask the same thing (between them they may always take time), a test reads something nothing ever changes, or an answer comes from the viewer or by chance. Rehearse still stops at such a loop if it has to.
-3. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it says no more: the most any of 54 real worlds took was 1,227.
-4. **The tests play each loop in the real runtime,** and the report and the runtime must agree.
+2. **Where it isn't sure, it adds the wait.** Games watch for things in loops that only sometimes take time: "while the menu's open, if a button is touched, play a sound". A tenth of a second does little harm there, and without it the film may stop.
+3. **It leaves alone a loop that gets to its end by itself:** one that counts, or sets what it asks to something fixed, every time round, and one that waits for the viewer's answer.
+4. **It can't hold up an import,** whatever the file holds (S1's review). Each of the learner's blocks is worked out once, after those it starts. One that can start itself, or starts one that can, is left to Rehearse. There's a limit of a million steps on the whole, after which it adds no more: the most any of 54 real worlds took was 1,227.
+5. **The tests play each loop in the real runtime,** with its wait and without: wherever the runtime stops without it, it's given one, and then doesn't stop.
+
+### 5.6 Lists that two things share
+
+In Alice, "B = A" makes B the same list as A, and so does handing A to a procedure: changing an item of one changes the other. In StoryStage each has a list of its own ([spec 22](22-games-and-rides.md), section 2.2). So a world that does both plays differently, and the report says where (`sharedListGaps`, `src/shared-lists.ts`; workplan 27.9, 30 December 2026):
+
+> **the list board**, Scene.mark. In Alice, something else shares this list, so when an item changes, it changes for both. In StoryStage each has a list of its own, so it changes in only one, and the film will play differently here.
+
+1. **It names each list once,** where an item of it is first changed. A list is shared if it was set from another variable, handed to a block of the learner's, or given back by a function that something else still has it from, such as a variable of the scene's. A list that a function makes and gives back is nobody else's (S1).
+2. **It may name one that would have played the same,** as where the other variable is never read again. It says nothing of a list that nobody changes, or of blocks switched off.
+3. **It doesn't notice a list inside a list.** That's rare, and no menu here makes one.
+4. **It goes through the program once,** so no file can make it take long.
+5. **None of the 54 worlds S6 has gets it:** none changes an item of a list.
 
 ### 5.6 Lists that two things share
 
@@ -202,7 +217,7 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 
 `importAliceWorld` returns the production and a report: each gap with what it was in Alice (in words, from the Story API's and the gallery's names), where it was (class, method, and the statement's place), and why it couldn't come across. Every message is in plain words and never quotes the file's text beyond names the import has already shown. An import with no gaps has an empty report. WP9's done-when holds the starter projects to that: no errors, or every gap reported.
 
-The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11).
+The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11). Nor is a short wait added to a loop: `waits` says which script each of those loops is in (section 5.5).
 
 ## 8. Marking (9.3)
 
@@ -241,7 +256,7 @@ An imported world has code but no story yet, so its storyboard starts with somet
 | Section 5.4: a statement that doesn't fit, a variable and what used it, and a value left to choose | `packages/a3p-import/src/fit.test.ts` | Unit |
 | Section 5.4: variables made in one block and used after it, and those it leaves as they were | `packages/a3p-import/src/reach.test.ts` | Unit |
 | Section 5.3b: a question about a part, asked of the whole; and those that keep the part | `packages/a3p-import/src/parts.test.ts` | Unit |
-| Section 5.5: loops that would stop the film, each played in the runtime too; ones that wouldn't; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
+| Section 5.5: loops that could stop the film, each played in the runtime with its wait and without; ones that are left alone; long chains and circles of the learner's blocks, against the clock; and which blocks are over at once | `packages/a3p-import/src/loops.test.ts` | Unit |
 | Every result passes `checkProgram` and `checkReferences` | Each of the above | Unit |
 | WP9's done-when: Alice's 34 starter projects import, with every gap reported | `packages/a3p-import/src/starters.test.ts`, with `ALICE_STARTERS` | Unit, fetched in CI |
 | `aliceModelsFrom`: an item's `alice` by key and variant and by key as its `DEFAULT`; Alice gallery ids keyed without the theme folder where no item named the key, other sources left out, the first by id kept, and the import given Backstage's model, in the variant asked for, at Alice's size; it loads nothing | `packages/a3p-import/src/models.test.ts` | Unit |
