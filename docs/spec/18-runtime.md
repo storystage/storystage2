@@ -22,13 +22,13 @@
 
 ## 2. Values
 
-A value is a number, text, true or false, nothing (`none`), an object, an enum value, a joint, or a list. Objects are equal if they're the same object; enum values if type and value match; joints if they're the same joint of the same object; lists only if they're the same list.
+A value is a number, text, true or false, nothing (`none`), an object, an enum value, a joint, or a list. Objects are equal if they're the same object; enum values if type and value match; joints if they're the same joint of the same object; lists if they have the same items in the same order (section 3.5).
 
 - **A joint** (`02-story-api.md` section 5) is an object and one of its joints, `{ kind: 'joint', object, joint }`. The Story API's blocks turn, roll and point it, but it doesn't move (decision 0051). `getJoint` makes one from a `JointId` without asking the stage, so a joint the model hasn't got is the stage's `unknown_joint` when a block uses it (the editor says `noSuchJoint` before that). `getJointChain` asks the stage (`jointChain`) and gives the chain's joints from the root out, or an empty list. Both are the runtime's (`runs: 'runtime'`), in `JOINT_LIBRARY`; anything else is a `bad_value` fault at the block, and an answer to another question a `protocol` fault.
 - **A field with `initial: null`** is the scene object of that name, until something is assigned to it. Assigning changes which object the field holds, as in Alice.
 - **A field with a value** is worked out the first time it's read, on each object separately. One of the scene's that the viewer sees (`shown`) is worked out as the scene starts, in every kind of run (section 3.4).
 - **`and` and `or` stop early,** as in Alice.
-- **What a program can't do** is a `bad_value` fault at that block: divide by zero, go off the end of a list, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
+- **What a program can't do** is a `bad_value` fault at that block: divide by zero, do arithmetic on something else, call anything on nothing, count a number that isn't whole, or end a function without a return.
 - **A block nothing runs yet** is a `not_built` fault at that block. None is left today.
 
 ## 3. Calls
@@ -96,6 +96,19 @@ A score on the screen ([spec 22](22-games-and-rides.md) section 2.1; protocol 8)
 - **A start value that can't be worked out** stops the scene as it starts, with a `bad_value` fault.
 - **"Checked" stays** when a variable is shown or not: the check's hash leaves out `shown`.
 
+### 3.5 Lists (WP27.9)
+
+What a list does as a film plays ([spec 22](22-games-and-rides.md) section 2.2; protocol 10). Items count from 0.
+
+- **A list never changes.** Setting an item makes a new list, with that item changed, and puts it in the variable or field that holds the list. So each variable, method input and loop has a list of its own, and nothing is copied until an item is set.
+- **Two strands can each set an item of one list,** and both stay: every place is worked out before the list is read, and nothing waits from there until the new list is in the variable.
+- **An item of anything but a variable or a field** (what a function gives, say) can be set, but nothing keeps it.
+- **An item that isn't there stops nothing.** Its place may be too high, below 0 or not whole. Reading one gives 0, no words or false, by what the list's first item is. Setting one changes nothing. In an empty list, or one of anything else, there's nothing to give, so reading is a `bad_value` fault. A place that isn't a number is one too.
+- **The worker says so in `noItem`,** the first time for each block in a run: the block, the place, the list's length and what the block did. It goes before the `commands` of the same step, and before the `error` where the film stops.
+- **It isn't said once a question has had its empty answer** (section 3.2), as the place may come from that, and nothing may be wrong for a viewer.
+- **`Playback` puts it in words** (`noItemWords`), with the name of the variable that holds the list. It gives a `noItem` event; or, where the film stops, the `error` event has those words. Only Rehearse and the check use the event. The check also leaves it out in a scene that uses the film's own variables, if the film asks the viewer anything, as one may hold an empty answer from another scene.
+- **A search that runs off the end of a list** can go round for ever, as every item past the end is alike. That's an `infinite_loop` fault as before (section 4), after the `noItem` that says why.
+
 ## 4. Limits
 
 So that a program can't hang the app (WP6.3, F7). Each is a fault at the block concerned, and Stop always works, by ending the worker.
@@ -154,5 +167,6 @@ It's sent even when it's empty, so the main thread can always hand it on. A dist
 | The TR1 evaluation programs in StoryStage 2 AST (the WP6 done-when): the 21 rows of `docs/eval/requests.jsonl` that build code, and the `penguin-animated` start. Each passes its row's code checks, is valid, and runs on `STORY_LIBRARY` sending the commands it should, `anim-06`'s head turn included | `tr1.test.ts` | Unit |
 | Questions to the viewer: holding, answers, loops, and nobody there (section 3.2) | `questions.test.ts`, over `inMemoryPorts`; `playback.test.ts` | Unit |
 | Chance: each block's own line, strands, visits, seeds and faults (section 3.3) | `chance.test.ts`; `player.test.ts`; `screening-player.test.ts` | Unit |
+| Lists: one for each variable, input and loop; items set at once; equal lists; items that aren't there, and their words (section 3.5) | `interpreter.test.ts`; `playback.test.ts`; `packages/check`'s `runner.test.ts` | Unit |
 | Joints: `getJoint` and `getJointChain` through `serve`, on the Story API's blocks | `joints.test.ts` | Unit |
 | Fast-forward to a block (WP6.4) | With WP7.4, which drives it through fixed-step `advance` | Unit |
