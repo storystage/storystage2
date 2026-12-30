@@ -114,6 +114,9 @@ describe('the instructions', () => {
   it('carry over the audience and safety rules from StoryStage 1', () => {
     const text = words(INSTRUCTIONS);
     expect(text).toMatch(/personal information/);
+    // Nor through a film: a question a plan puts to the viewer (D, for the Children's code).
+    expect(text).toMatch(/never plan a question that asks a film's viewer for it/);
+    expect(text).toMatch(/never "what's your name\?", "how old are you\?"/);
     expect(text).toMatch(/violent/);
     expect(text).toMatch(/suggest/);
     expect(text).toMatch(/trusted adult/);

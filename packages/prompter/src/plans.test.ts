@@ -373,6 +373,18 @@ describe('a plan that repeats several steps (spec 04, section 6.8)', () => {
     ]);
   });
 
+  it('lets only block steps repeat, or go with the step before', () => {
+    const when = { kind: 'when', action: 'clickOnObject', target: '' } as const;
+    expect(messages([step({}), step(when)])).toEqual([]);
+    expect(messages([step({}), step({ ...when, repeat: 3 })])).toEqual([
+      '2: This kind of step can’t repeat.',
+    ]);
+    expect(messages([step({}), step({ ...when, together: true })])).toEqual([
+      '2: This kind of step can’t happen at the same time as another.',
+    ]);
+    expect(messages([step({}), step({ repeat: 3, together: true })])).toEqual([]);
+  });
+
   it('holds only block steps, once each, and not at the same time as the repeat', () => {
     expect(
       messages([loop(), step({ kind: 'when', action: 'clickOnObject', target: '' }), step({})]),

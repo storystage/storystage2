@@ -94,7 +94,7 @@ export function inputsOf(entry: ApiEntry, stage: Stage): StepInput[] {
               ([, has]) =>
                 has !== null &&
                 isKindOf(has, wanted) &&
-                (canAct(has) || takesMarker(entry.name, p.name)),
+                (canAct(has) || has === 'Track' || takesMarker(entry.name, p.name)),
             )
             .map(([who]) => who)
         : null,
@@ -120,7 +120,7 @@ function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
 
 /**
  * Who can do a step: the scene (`this`), its objects, and those the steps before it add. Never a
- * marker, which is only a place (section 6.12).
+ * marker, which is only a place (section 6.12), or a track, which is only a line (spec 24).
  */
 export const stepActors = (stage: Stage): string[] =>
   [...stage.objects].filter(([, cls]) => cls === null || canAct(cls)).map(([name]) => name);

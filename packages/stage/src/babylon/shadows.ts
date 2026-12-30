@@ -203,11 +203,19 @@ export interface Caster {
   readonly reach: Box;
 }
 
+export interface StillReach {
+  readonly tall: readonly Vec3[];
+  readonly low: readonly Vec3[];
+}
+
 /** Something of the scene's own that casts a shadow and never moves by itself, as rails do. */
 export interface Still {
   readonly meshes: readonly AbstractMesh[];
-  /** Its furthest points along and across a light that shines `along`. */
-  reach(along: Vec3): readonly Vec3[];
+  /**
+   * Its furthest points along and across a light that shines `along`: of what stands up off the
+   * ground, and of what lies on it, which counts only close to the camera (`LOW_REACH`).
+   */
+  reach(along: Vec3): StillReach;
 }
 
 /** A scene's shadows, moved to match the scene before each drawing. */
@@ -289,6 +297,7 @@ export class MappedShadows implements Shadows {
     const forward = camera.getDirection(Vector3.Backward());
     const up = camera.getDirection(Vector3.Up());
     const right = Vector3.Cross(forward, up);
+    const still = this.still?.reach(light.direction);
     this.region = fitShadow(
       light.direction,
       [
@@ -297,10 +306,11 @@ export class MappedShadows implements Shadows {
             ? boxPoints(reach, timeline.drawn(object))
             : [],
         ),
-        ...(this.still?.reach(light.direction) ?? []),
+        ...(still?.tall ?? []),
       ],
       { at, forward, up, right, tall: Math.tan(camera.fov / 2), wide: width / height },
       MAP,
+      still?.low,
     );
     const { region } = this;
     // Nothing that casts is near: the map isn't drawn, and no surface reads it.
