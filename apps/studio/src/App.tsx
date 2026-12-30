@@ -48,6 +48,8 @@ import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
 import { useSceneLengths } from './lengths/useSceneLengths.ts';
 import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
 import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
+import { FilmPictures, packingPictures } from './picture/filmPictures.ts';
+import { lostPicturesMessage } from './picture/lostPictures.ts';
 import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
 import { readSound } from './sound/readSound.ts';
 import { StudioSoundOut } from './sound/rehearseSounds.ts';
@@ -428,6 +430,12 @@ function StudioApp({
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
+  // The same for the pictures on its billboards.
+  const filmPictures = useMemo(() => new FilmPictures(), []);
+  const pictures = useMemo(
+    () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
+    [filmPictures, host],
+  );
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
   /** Shows a block in the code, which Sound may be lying over. */
@@ -436,7 +444,10 @@ function StudioApp({
     setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
   };
   // One packer for the host: a new one each render would make every save look new to useSaving.
-  const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
+  const pack = useMemo(
+    () => packingPictures(packingSounds(classPacking(host), filmSounds), filmPictures),
+    [host, filmSounds, filmPictures],
+  );
   // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
   // opened, then kept, and the class's own, read at each.
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
@@ -553,6 +564,7 @@ function StudioApp({
     message: string | null,
   ) => {
     filmSounds.reset(files.sounds, production);
+    filmPictures.reset(files.pictures);
     studio.open(production, readOnly);
     setFilm({ saver, files });
     setPlace(NOWHERE);
@@ -604,6 +616,10 @@ function StudioApp({
       result.status === 'migrated'
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
+    if (result.picturesLost?.length) {
+      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      message = message ? `${message} ${lost}` : lost;
+    }
     // An earlier version opened in place of a broken film becomes the film at once: the broken
     // one is kept as a backup, and the next lesson opens this one. An Alice world, opened as a
     // new film, is saved at once too, so it's in My films straight away.
@@ -1314,6 +1330,7 @@ function StudioApp({
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}
+                  pictures={pictures}
                   soundOut={soundOut}
                   view={codeView}
                   onViewChange={setCodeView}
