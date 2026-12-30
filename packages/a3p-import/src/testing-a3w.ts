@@ -91,6 +91,8 @@ export interface PlayerWorld {
   /** The main manifest's list: classes, models, sounds and pictures. */
   readonly resources?: readonly Readonly<Record<string, unknown>>[];
   readonly version?: string;
+  /** What the manifest says the file is. `null` leaves it out, as Alice 3.7 does. */
+  readonly fileType?: string | null;
 }
 
 /** An `.a3w` file's bytes. */
@@ -106,7 +108,11 @@ export function playerArchive(world: PlayerWorld = {}): Uint8Array {
   const manifest = {
     description: { name: 'Program' },
     provenance: { aliceVersion: '3.9.1.0+build1492', creator: 'Anonymous' },
-    metadata: { fileType: 'a3w', formatVersion: '0.1', identifier: { name: 'x', type: 'World' } },
+    metadata: {
+      ...(world.fileType === null ? {} : { fileType: world.fileType ?? 'a3w' }),
+      formatVersion: '0.1',
+      identifier: { name: 'x', type: 'World' },
+    },
     prerequisites: [{ name: 'SceneGraphLibrary', version: '0.16', type: 'Library' }],
     resources: world.resources ?? [],
   };
