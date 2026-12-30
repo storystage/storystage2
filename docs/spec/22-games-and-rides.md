@@ -98,13 +98,20 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 
 **Lists of objects:** a learner can't make one yet. One that an Alice world brings can be looped through, read and changed by the same blocks, as nothing in them minds what the items are. Seven of the 54 worlds loop through one, and the import leaves those loops out today. S6 brings them in later, in a change of its own, which the release doesn't wait for. An item that isn't there still stops the film in a list of objects, as there's nothing to give instead.
 
-**Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many items?** and **Each item starts as**, so nine empty squares take two answers. Below are the items, numbered, each of which can be changed. "Change what it starts as" opens the same rows. The menu of scene variables says "squares: a list of 9 whole numbers". Under **How many items?** it always says "The list keeps this many items while the scene plays.", as children who know Scratch will look for a way to add one.
+**Making one (S5).** The dialog for a scene variable gains a choice, **One thing** or **A list**. For a list, it asks **How many items?** and **Each item starts as**, so nine empty squares take two answers. Below, folded away until it's opened, is a row for each item, "Item 1" and so on, each of which can be changed. "Change what it starts as" opens the same dialog. The menu of scene variables says "squares: a list of 9 whole numbers". Under **How many items?** it always says "The list keeps this many items while the scene plays.", as children who know Scratch will look for a way to add one.
+
+- **A list of 100 doesn't put 100 stops** between "Each item starts as" and **Add**, because of the fold. If a row won't do, **Add** opens the fold, and the focus goes to the first wrong row, which says why. Add and Cancel stay in sight. S5 tries this first, with 100 rows in the largest text, by keyboard.
+- **Rows keep what was typed until Add,** so going from 9 to 12 by way of 1 loses nothing.
+- **"Each item starts as" changes only the rows that weren't changed by hand.** When a list is opened again, it shows the commonest value, or the first of those if there's a tie. The rows that differ count as changed by hand.
+- **"Change what it starts as" can change how many,** as one undo step. It can't change the kind, or make a list of one thing.
+- **An imported list of more than 100** can keep its length there, or have a smaller one.
+- **A list of objects, or one whose start is worked out,** is in the menu of variables too, with Rename and Remove but no "Change what it starts as".
 
 **Using one, the same in Blocks and Tiles (S6 for the shared menus and Tiles, S5 for Blocks):**
 
 | To | What the learner does | The block says |
 | --- | --- | --- |
-| Change one item | The set block's menu offers "an item of squares" beside "squares", then asks which item and what to | set item 5 of squares to 1 |
+| Change one item | A block of its own, "set item … of … to …" (S5), in the palette when a list is in reach. It asks which list if there's more than one, then which item and what to. The set block's menu offers "an item of squares" beside "squares" as well, and both make the same thing | set item 5 of squares to 1 |
 | Read one | Any menu of values offers "an item of squares" where that kind of value goes, then asks which | item 5 of squares |
 | Count them | A menu of numbers offers "how many in squares" | how many in squares |
 | Go through them | The loop's menu offers every list in reach, and the loop's item becomes what the list holds | for each item in squares |
@@ -120,6 +127,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 | Reading an item that isn't there | "There’s no item 10 in squares, so this block gave 0. Its items go from 1 to 9." In place of "gave 0", text has "gave no words", and true or false has "gave false" |
 | Changing one that isn't there | "There’s no item 10 in squares, so nothing changed. Its items go from 1 to 9." |
 | The same, in a list of one | It ends with "Its only item is item 1." |
+| A list with no name, such as one written in the block | "in this list", in place of "in squares" (S5) |
 | If the film has to stop | "There’s no item 10 in squares. Its items go from 1 to 9." |
 | An Alice world's list of objects, where the film stops | "There’s no item 10 in squares, so the film stopped. Its items go from 1 to 9." |
 | An Alice world's empty list | "squares is empty, so it has no item 10." Then what happened: "This block gave 0.", "Nothing changed." or "The film stopped." |
@@ -131,7 +139,7 @@ A learner makes a scene variable that holds a list, such as the nine squares of 
 - **The format doesn't rise.** This only adds to film format 1.21.0, which collects all that the release adds, and to program 1.1.0. Neither is out yet (S4). StoryStage 0.1.4 opens a film with a `listItem` to look at (S4 tried it).
 - **In the text view,** Python and Java count from 0, so the text says `squares[turn - 1]`, and `squares[0]` for item 1. A learner who moves on to either language meets the difference there.
 
-**In the runtime (S2):** `listItem`, read and set; a copy wherever a list is kept or handed on; equal lists; and a message to the page for an item that isn't there, once for each block in a run, which doesn't stop anything. **If that message costs too much for this release,** the film stops as it does today, with D's words for that, in place of "This block got something it can't use."
+**In the runtime (S2):** `listItem`, read and set; a copy wherever a list is kept or handed on; equal lists; and a message to the page for an item that isn't there, once for each block in a run, which doesn't stop anything. It has the block's id, the place asked for, the list's length, its name if it has one, and what the block did. **Only Rehearse and the automatic check show it,** never the Screening room, the Player or an export (S5). **If that message costs too much for this release,** the film stops as it does today, with D's words for that, in place of "This block got something it can't use."
 
 **In what may be saved (3.1):** a typed answer put in a list is followed through it, as `arrayItem` is now.
 
