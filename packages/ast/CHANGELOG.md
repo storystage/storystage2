@@ -14,6 +14,7 @@ Not released yet: one version for everything the next release adds. No migration
 - **The film's own variables:** `variables`, a list of `field` that the program holds, left out when there are none, and `filmRef`, the value that reads one and the target that sets one (`docs/spec/01-ast.md`, section 1.1).
 - **A comparison, `sameWord`:** "=, ignoring capitals", for words on both sides (spec 22, section 7.2).
 - **Chance, on no object:** `randomNumber`, whole or with decimals, and `randomItem`, one thing from a list (spec 22, section 7.3).
+- **Lists play differently, and nothing new is saved** (spec 22, section 2.2). Each variable has a list of its own: "set A to B" copies B, and so does handing a list to a method, so changing an item through one no longer changes the other. A loop goes through the list as it was when the loop began. Two lists are equal if they have the same items in the same order. An item that isn't there no longer stops the program: reading one gives 0, no words or false, and setting one changes nothing. It still stops when read from a list of anything else, or from an empty one. No editor has offered to change an item before.
 - **A variable the viewer sees:** `shown`, optional on a `field` that has a starting value: the words beside its value (spec 22, section 2.1).
 
 ## 1.0.0

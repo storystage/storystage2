@@ -6,11 +6,11 @@ How fast StoryStage must start, load a scene, rehearse and export, and how much 
 
 | Measure | What it is | In CI | On a device |
 |---|---|---|---|
-| **Start-up** | From the page starting to load to the Storyboard taking input | `apps/studio/e2e/performance.e2e.ts` | **Settings › Report a problem**: "Timings on this device" (first paint and ready to run); and a stopwatch to the Storyboard |
+| **Start-up** | From the page starting to load to the Storyboard taking input | `apps/studio/e2e/performance.e2e.ts` | **Settings › Checks & updates › Report a problem**: "Timings on this device" (first paint and ready to run); and a stopwatch to the Storyboard |
 | **Scene load** | From choosing the Production stage to **Rehearse** being offered on the demo's scene 1 | The same test | Stopwatch, on `?example` |
 | **Frame rate** | Frames drawn a second while Rehearse plays, and frames over 50 ms | The same test, for 3 seconds | Spike 1.2's budget sweep (M1 checklist), until the studio has a live measure |
 | **Memory** | JavaScript's heap in use after Rehearse (Chromium only); and whether the tab survives | The same test | Report a problem's "JavaScript memory in use"; a tab that reloads itself is a fail |
-| **Export speed** | Time to export five seconds of film, over five seconds | The self-test's "Export five seconds", run by the same test | **Settings › Self-test**: the time beside "Export five seconds" |
+| **Export speed** | Time to export five seconds of film, over five seconds | The self-test's "Export five seconds", run by the same test | **Settings › Checks & updates › Self-test**: the time beside "Export five seconds" |
 
 CI's test prints its numbers in the log (`Performance: {…}`) and writes `test-results/performance.json`. `STUDIO_CPU_SLOWDOWN=4` slows Chromium's CPU fourfold, a rough stand-in for the Chromebook: then the numbers are reported and not held.
 
@@ -35,7 +35,7 @@ On each reference device, with the build the run names, after the M1 checklist's
 1. Open the studio at `?example`. Note how long until the Storyboard takes typing (a stopwatch is fine).
 2. Choose the Production stage, and note how long until **Rehearse** is offered.
 3. **Rehearse**. Does it look smooth? Note any stutter.
-4. **Settings › Self-test** › **Run the self-test**: note the time beside "Export five seconds", and the last line.
-5. **Settings › Report a problem** › **Make the report**, and paste it into a chat with S1: it holds "Timings on this device" and the self-test, and nothing personal.
+4. **Settings › Checks & updates › Self-test** › **Run the self-test**: note the time beside "Export five seconds", and the last line.
+5. **Settings › Checks & updates › Report a problem** › **Make the report**, and paste it into a chat with S1: it holds "Timings on this device" and the self-test, and nothing personal.
 
 S1 writes the numbers into the table above and says what changes.

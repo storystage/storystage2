@@ -39,8 +39,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
+import { LostPicture } from '../stage/LostPicture.tsx';
+import { makeStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { useShownStage } from '../stage/useShownStage.ts';
 import { movedCloser } from '../learn/closer.ts';
 import { screenSignals } from '../learn/signals.ts';
 import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
@@ -72,10 +74,14 @@ export interface SceneViewProps {
   selectedBlock(): NodeId | null;
   /** What the Code editor highlights: the blocks running, and the error a run stopped at. */
   onRehearsal(state: RehearsalState): void;
+  /** Shows a block in the code: the one that asked a list for an item that isn't there. */
+  onGoToBlock?(node: NodeId): void;
   /** Says something in the Production stage's polite live region. */
   onAnnounce(text: string): void;
   /** False while Learn or Settings covers the tab: the run pauses and the stage stops drawing. */
   readonly active?: boolean;
+  /** Saves the film now, and says whether it's saved: for the words when no picture can be shown. */
+  readonly saveFilm?: (() => Promise<boolean>) | undefined;
   /** For tests: how the stage and the runtime worker are made. */
   readonly makeStage?: StageMaker;
   readonly startWorker?: () => RuntimeWorker;
@@ -125,6 +131,9 @@ export interface SceneViewProps {
   /** Set up from storyboard (WP10.10): asks again what the storyboard shows. */
   onSetUp?(): void;
 }
+
+/** Without the App's save, nothing says that the film is saved. */
+const NOT_SAVED = async () => false;
 
 /** The stage's editing half, when it has one (S3's Babylon stage and `FakeStage` do). */
 const editableOf = (stage: Stage | null): EditableStage | null =>
@@ -179,7 +188,6 @@ export default function SceneView(props: SceneViewProps) {
   // The point the last step turned round, and where it left the camera: the next step keeps it
   // while the camera is still there, so a run of steps circles one point (S3's #678).
   const carried = useRef<{ transform: Transform; around: Vec3 } | null>(null);
-  const [stage, setStage] = useState<ShownStage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [slot] = useState(rehearsalSlot);
@@ -226,34 +234,35 @@ export default function SceneView(props: SceneViewProps) {
   const [shot, setShot] = useState<readonly string[] | null>(null);
   const outside = useMemo(() => weatherOutside(production, scene), [production, scene]);
 
-  // The view's own stage, made when it opens and disposed when the learner leaves the tab. Each
-  // stage gets a canvas of its own, as the Screening tab's does.
-  useEffect(() => {
-    const host = canvasRef.current;
-    if (!host) return;
-    const canvas = document.createElement('canvas');
-    host.append(canvas);
-    let live = true;
-    let made: ShownStage | null = null;
-    make(canvas, { hidden: false, models: models.source }).then(
-      (s) => {
-        if (!live) return s.dispose();
-        made = s;
-        setStage(s);
-      },
-      (e: unknown) => {
-        logProblem('The scene view could not make its stage.', e);
-        if (live) setProblem(words.t('production.sceneView.noStage'));
-      },
-    );
-    return () => {
-      live = false;
-      made?.dispose();
-      canvas.remove();
-    };
-    // The canvas and the model source last as long as the view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Set from a loss of the device's graphics until the next Rehearsal: the code didn't change.
+  const wentDark = useRef(false);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const toControls = useCallback(() => controlsRef.current?.querySelector('button')?.focus(), []);
+  // The view's own stage, made when it opens and disposed when the learner leaves the tab.
+  const picture = useShownStage({
+    host: canvasRef,
+    make,
+    models,
+    onLost: () => {
+      const running = slot.get()?.active ?? false;
+      wentDark.current = true;
+      held.current = null;
+      carried.current = null;
+      setLooking(false);
+      // Nothing is shown, until a new stage has the set-up.
+      setShown(0);
+      setShownScene(null);
+      return running;
+    },
+    save: props.saveFilm ?? NOT_SAVED,
+    focusHome: () => {
+      const before = document.activeElement;
+      toControls();
+      // Rehearse can be off: the scene isn't storyboarded, say. Then it's the picture.
+      if (document.activeElement === before) canvasRef.current?.querySelector('canvas')?.focus();
+    },
+  });
+  const { stage, trouble } = picture;
 
   // The film as Rehearse plays it: kept while only its volumes change, which the studio's audio
   // follows as they change (the owner's choice, 28 Nov).
@@ -290,7 +299,7 @@ export default function SceneView(props: SceneViewProps) {
       shelf: () => shelf.current,
     });
     const before = changed.current;
-    if (before?.running && before.scene === scene)
+    if (before?.running && before.scene === scene && !wentDark.current)
       announce.current(
         words.t(
           onlyMusicChanged(before.production, production)
@@ -298,6 +307,7 @@ export default function SceneView(props: SceneViewProps) {
             : 'production.rehearse.codeChanged',
         ),
       );
+    wentDark.current = false;
     slot.set(rehearsal);
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
     // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
@@ -310,14 +320,19 @@ export default function SceneView(props: SceneViewProps) {
         setShown((n) => n + 1);
         setShownScene(scene);
         setLost(stage.missing());
+        setProblem(null);
+        picture.shown();
         // "In this shot:", asked again each time the set-up is shown.
         const shownOn = editableOf(stage);
         if (shownOn) setShot(shownOn.inShot().map(String));
       })
       .catch((e: unknown) => {
         if (gone) return;
+        // The note over the picture says it.
+        if (e instanceof Error && e.name === 'GraphicsLost') return;
         logProblem('The scene view could not show the set-up.', e);
         setProblem(words.t('production.sceneView.noSetup'));
+        picture.notShown();
       });
     let frame = 0;
     const tick = () => {
@@ -365,8 +380,6 @@ export default function SceneView(props: SceneViewProps) {
   const [run, setRun] = useState({ n: 0, starting: false });
   const starting = state.status === 'starting';
   if (run.starting !== starting) setRun({ n: run.n + (starting ? 1 : 0), starting });
-  const controlsRef = useRef<HTMLDivElement>(null);
-  const toControls = useCallback(() => controlsRef.current?.querySelector('button')?.focus(), []);
 
   // Edit mode while nothing runs; Rehearse plays in Camera view, with no handles.
   const editable = editableOf(stage);
@@ -451,23 +464,33 @@ export default function SceneView(props: SceneViewProps) {
 
   // The Code editor's highlights, and what the live region says as a run goes.
   const said = useRef<RehearsalState>(IDLE);
+  // How many of this run's notes on missing items have been said: once each.
+  const noted = useRef(0);
   useEffect(() => {
     onRehearsal.current(state);
     const before = said.current;
     said.current = state;
+    if (state.noItems.length < noted.current) noted.current = 0;
     if (state.status === before.status && state.error === before.error) return;
+    const say: string[] = [];
     if (state.error && state.error !== before.error)
-      announce.current(words.t('production.rehearse.stoppedAt', { words: state.error.words }));
+      say.push(words.t('production.rehearse.stoppedAt', { words: state.error.words }));
     else if (state.status === 'ended' && before.status !== 'ended')
-      announce.current(
+      say.push(
         state.next
           ? words.t('production.rehearse.next', { heading: state.next })
           : words.t('production.rehearse.finished'),
       );
-    else if (state.status === 'idle' && before.status !== 'idle')
-      announce.current(words.t('production.rehearse.stopped'));
+    else if (state.status === 'idle' && before.status !== 'idle' && !wentDark.current)
+      say.push(words.t('production.rehearse.stopped'));
     else if (state.status === 'paused' && before.status === 'starting')
-      announce.current(words.t('production.rehearse.pausedHere'));
+      say.push(words.t('production.rehearse.pausedHere'));
+    // As they're shown, and in one go: the live region keeps only the last thing said.
+    if (!going(state)) {
+      say.push(...state.noItems.slice(noted.current).map((n) => n.words));
+      noted.current = state.noItems.length;
+    }
+    if (say.length > 0) announce.current(say.join(' '));
   }, [state]);
 
   // Looked up when pressed: the scene's Rehearsal is made after the first render.
@@ -652,6 +675,7 @@ export default function SceneView(props: SceneViewProps) {
             if (hold) props.onCameraStepped?.(hold.transform, hold.step);
           }}
         />
+        <LostPicture picture={picture} place="scene" />
       </DropZone>
       {/*
        * The row under the picture. Its space is there before a run, so the page doesn't move as one
@@ -790,7 +814,11 @@ export default function SceneView(props: SceneViewProps) {
           <span role="status">{outside && words.t(`production.view.outside.${outside}`)}</span>
         </p>
       </div>
-      {problem && <NeutralNote>{problem}</NeutralNote>}
+      {trouble?.kind === 'never' && (
+        <NeutralNote>{words.t('production.sceneView.noStage')}</NeutralNote>
+      )}
+      {/* While the picture is lost, the note over it says so. */}
+      {problem && !trouble && <NeutralNote>{problem}</NeutralNote>}
       {props.silentLines && <NeutralNote>{props.silentLines}</NeutralNote>}
       {hint && <NeutralNote>{hint}</NeutralNote>}
       {state.error && (
@@ -798,6 +826,23 @@ export default function SceneView(props: SceneViewProps) {
           {words.t('production.rehearse.stoppedAt', { words: state.error.words })}
         </NeutralNote>
       )}
+      {/* Not as it plays: coming then, they'd push the code down. */}
+      {!going(state) &&
+        state.noItems.map((n) => (
+          <div key={n.node} className="fk-note">
+            <NeutralNote>{n.words}</NeutralNote>
+            {props.onGoToBlock && (
+              <Button
+                variant="secondary"
+                icon="extension"
+                aria-label={words.t('production.check.blockFor', { words: n.words })}
+                onPress={() => props.onGoToBlock?.(n.node)}
+              >
+                {words.t('production.check.block')}
+              </Button>
+            )}
+          </div>
+        ))}
       {state.next && (
         <NeutralNote>{words.t('production.rehearse.next', { heading: state.next })}</NeutralNote>
       )}
@@ -823,6 +868,10 @@ function Room({ children }: { readonly children: ReactNode }) {
     </div>
   );
 }
+
+/** A run is on its way, so nothing below the picture may move. */
+const going = (state: RehearsalState): boolean =>
+  state.status === 'starting' || state.status === 'playing';
 
 /** Whether two places for the camera are the same, to a hair (the stage may round them). */
 function sameTransform(a: Transform, b: Transform): boolean {

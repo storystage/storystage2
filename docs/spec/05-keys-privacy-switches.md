@@ -288,7 +288,7 @@ The policy in force reaches the studio through the host interface as one object,
 
 The studio reads what it needs from `PolicyInForce` as it is (`settingsFrom.ts`).
 
-**A card in Settings** shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
+**A card in Settings,** first in Class set-up, shows when `diagnostic` isn't `null` or `trusted` is `false`. With no policy it never shows.
 
 | `source` | `trusted` | What the card says (D's words) |
 |---|---|---|
@@ -304,11 +304,11 @@ After all three: "Your films are fine. A teacher or the IT team can put this rig
 
 **Everywhere else, a line names the school only when `trusted` is `true`.** Otherwise it points to Settings, as a teacher meets "The Prompter is switched off" long before they open Settings (D's words):
 
-- "The Prompter is off on this device. Settings says why."
-- "You can’t import models on this device. Settings says why. Models already in the class stay."
-- "Updates are off on this device. Settings says why."
-- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more."
-- The code editor's menu, when it's locked by a file that isn't the school's: "Set to Blocks on this device. Settings says why." (S5's words, and D agreed; or Tiles, or Text.)
+- "The Prompter is off on this device. Settings says why, under Class set-up."
+- "You can’t import models on this device. Settings says why, under Class set-up. Models already in the class stay."
+- "Updates are off on this device. Settings says why, under Class set-up."
+- The code editor's menu, when the policy is unreadable, as `editor.locked` has gone to `false`: "This device’s settings can’t be read, so you can use either editor. Settings says more, under Class set-up."
+- The code editor's menu, when it's locked by a file that isn't the school's: "Set to Blocks on this device. Settings says why, under Class set-up." (S5's words, and D agreed; or Tiles, or Text.)
 
 **The report in Report a problem** calls the list "Settings in use", not "The school set", for a file that isn't the school's.
 
@@ -444,9 +444,9 @@ Desktop only, and only where nobody else looks after updates (4.1). The studio g
 
 | Where | What it shows |
 |---|---|
-| Settings, About | The version, **Check for updates**, when it last looked, and **Update automatically** |
+| Settings, Checks & updates | The version, **Check for updates**, when it last looked, and **Update automatically** |
 | A small notice on My films, never while someone is working on a film | The new version, its size and what's new, with **Download** and **Not now**; then progress and **Cancel**; then **Close and update now** and **Update when I close** |
-| A device with a class list | No notice where pupils see it: My films there is always a pupil's. Only in Settings, by Class set-up, and a withdrawn version's notice too |
+| A device with a class list | No notice where pupils see it: My films there is always a pupil's. Only in Settings, under Checks & updates, and a withdrawn version's notice too |
 | A withdrawn version | A stronger notice that says why (4.3) |
 | Managed by the school, or installed with the .msi | The version, who looks after updates, and no buttons |
 
@@ -517,7 +517,7 @@ The size people see is the one they will download, so it differs between compute
 >
 > To install StoryStage, go to storystage.org/download
 >
-> If you already have StoryStage, open it and choose Check for updates in Settings.
+> If you already have StoryStage, open it, go to Settings and choose Check for updates. In newer versions, it’s under Checks & updates.
 
 **If the small installer stops, or doesn't finish,** the app has already closed itself. So that StoryStage doesn't vanish in the middle of a lesson:
 

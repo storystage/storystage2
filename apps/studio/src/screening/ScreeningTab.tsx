@@ -80,8 +80,10 @@ import {
 import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
+import { LostPicture } from '../stage/LostPicture.tsx';
 import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { useShownStage } from '../stage/useShownStage.ts';
 import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
 import { HistoryButtons, useHistory } from '../history.tsx';
@@ -97,7 +99,7 @@ import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { SceneKeyButtons } from '../keys/SceneKeyButtons.tsx';
 import type { Place } from '../storyboard/place.ts';
 import type { Studio } from '../studio.ts';
-import { inWindowsApp } from '../startHost.ts';
+import { inTauri, inWindowsApp } from '../startHost.ts';
 import { useViewerKeys } from '../viewerKeys.ts';
 
 /** Every run of a film plays the same way (WP6.5). */
@@ -158,6 +160,8 @@ export interface ScreeningTabProps {
   readonly settableModels?: ReadonlySet<string>;
   /** Where somebody's place in this film is kept (spec 22, section 3). Without it, none is. */
   readonly savedPlace?: PlaceKeeper;
+  /** Saves the film now, and says whether it's saved: for the words when no picture can be shown. */
+  readonly saveNow?: () => Promise<boolean>;
   /** For tests: how a sound file is decoded. Default: the browser's, at 48 kHz. */
   readonly decodeSound?: DecodeSound;
   /** For tests: how stages and runtime workers are made, and Backstage fetched. */
@@ -169,6 +173,19 @@ export interface ScreeningTabProps {
   /** For tests: as in the Windows app, whether this computer can make a film in 4K. */
   readonly canMake4K?: () => Promise<boolean>;
 }
+
+/** A measured film, and where it was, while its picture is lost. */
+interface Kept {
+  readonly film: Production;
+  readonly shelf: ModelSourceHandle['shelf'];
+  readonly timeline: Timeline;
+  readonly time: number;
+  /** It was part-way through, and begins again: the viewer's answers and score went with it. */
+  readonly restarts: boolean;
+}
+
+/** Without the App's save, nothing says that the film is saved. */
+const NOT_SAVED = async () => false;
 
 const NOT_YET: ScreeningState = {
   timeline: null,
@@ -256,7 +273,6 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const startWorker = props.startWorker ?? startRuntimeWorker;
   const { models, exports } = props;
   const canvasRef = useRef<HTMLDivElement>(null);
-  const [stage, setStage] = useState<ShownStage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [slot] = useState(controllerSlot);
   // The film as it is now, for the music and sounds made on Play (a sound's trim, say).
@@ -270,37 +286,6 @@ export function ScreeningTab(props: ScreeningTabProps) {
   // The player whose first frame is on the stage, so there's something to take a still of.
   const [ready, setReady] = useState<ScreeningPlayer | null>(null);
 
-  // The tab's own stage: made when it opens, disposed when the learner leaves. Each stage gets a
-  // canvas of its own, removed with it: a disposed engine lets go of its canvas's context, so a
-  // stage made again on the same canvas (React's StrictMode does that) would draw nothing.
-  useEffect(() => {
-    const host = canvasRef.current;
-    if (!host) return;
-    const canvas = document.createElement('canvas');
-    host.append(canvas);
-    let live = true;
-    let made: ShownStage | null = null;
-    make(canvas, { hidden: false, models: models.source }).then(
-      (s) => {
-        if (!live) return s.dispose();
-        made = s;
-        setStage(s);
-      },
-      (e: unknown) => {
-        // For whoever looks into it; the learner gets plain words.
-        logProblem('The Screening tab could not make its stage.', e);
-        if (live) setProblem(words.t('screening.noStage'));
-      },
-    );
-    return () => {
-      live = false;
-      made?.dispose();
-      canvas.remove();
-    };
-    // The canvas and the model source last as long as the tab.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // The parts of the film that change what plays: the program as the film plays it (a linear one
   // without its clicks and keys), the scenes' set-ups, the running order, and the script (the
   // captions). A retake note or a storyboard frame doesn't, so typing a note never measures the
@@ -311,6 +296,72 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [played, production.scenes, production.manifest.runningOrder, production.script],
   );
+
+  // Where the film was when the device's graphics went, for the new stage to go back to.
+  const [kept, setKept] = useState<Kept | null>(null);
+  const keptNow = useRef(kept);
+  useEffect(() => {
+    keptNow.current = kept;
+  });
+  /** To Play, or where that can't be reached, as in full screen, to the picture. */
+  const focusHome = useCallback(() => {
+    const picture = canvasRef.current;
+    const player = picture?.closest('.sr-player');
+    const full = document.fullscreenElement === player || player?.hasAttribute('data-filled');
+    const play = player
+      ?.closest('.sr-rough-cut')
+      ?.querySelector<HTMLElement>('.sr-controls button');
+    (full ? picture?.querySelector('canvas') : play)?.focus();
+  }, []);
+  const savedPlace = useSavedPlace({
+    production,
+    keeper: props.savedPlace,
+    active: props.active ?? true,
+    player: slot.get,
+    wake: () => props.soundOut?.get()?.wake(),
+  });
+  const { told } = savedPlace;
+
+  // The tab's own stage: made when it opens, disposed when the learner leaves.
+  const picture = useShownStage({
+    host: canvasRef,
+    make,
+    models,
+    onLost: () => {
+      const player = slot.get();
+      if (!player) return false;
+      const { timeline, time, playing, starting } = player.state;
+      player.pause();
+      // Compare's still would take the film back to a frame it has moved on from.
+      if (movedSince.current) setChosen(null);
+      // A film the viewer changes begins again: a jump along it doesn't know this viewer's answers.
+      // So does a play that saves its places, as one that goes on from a jump saves no more: Play
+      // asks whether to carry on.
+      const begins =
+        timeline !== null &&
+        (player.isLive(timeline) || (player.playIsOwn && told.current.savesPlaces()));
+      if (timeline)
+        setKept((k) =>
+          // Lost again before it showed: the place it was going to.
+          k?.film === playable && k.shelf === models.shelf
+            ? k
+            : {
+                film: playable,
+                shelf: models.shelf,
+                timeline,
+                time: begins ? 0 : time,
+                restarts: begins && time > 0,
+              },
+        );
+      return playing || starting !== null;
+    },
+    save: props.saveNow ?? NOT_SAVED,
+    focusHome,
+  });
+  const { stage, trouble } = picture;
+  const noPicture = trouble !== null && trouble.kind !== 'never';
+  // The film as it was measured before the graphics went, until a new stage shows it again.
+  const goingBack = kept?.film === playable && kept.shelf === models.shelf ? kept : null;
 
   // The film's sound files: its imported ones (the App's), and the shelf's, read when played.
   const soundSource: SoundSource = {
@@ -323,16 +374,9 @@ export function ScreeningTab(props: ScreeningTabProps) {
     onPlayed.current = props.onPlayed;
   });
 
-  const savedPlace = useSavedPlace({
-    production,
-    keeper: props.savedPlace,
-    active: props.active ?? true,
-    player: slot.get,
-    wake: () => props.soundOut?.get()?.wake(),
-  });
-  const { told } = savedPlace;
-
   const stillFailed = (e: unknown) => {
+    // The note over the picture says it.
+    if (e instanceof Error && e.name === 'GraphicsLost') return;
     logProblem('The Screening tab could not draw a still.', e);
     setProblem(words.t('screening.notReady'));
   };
@@ -387,27 +431,40 @@ export function ScreeningTab(props: ScreeningTabProps) {
     });
     const stop = new AbortController();
     slot.set(next);
+    const was = keptNow.current;
+    const from = was?.film === playable && was.shelf === models.shelf ? was : null;
     void models
       .prepare(usedModels(playable))
-      .then(() => next.prepare(stop.signal))
+      // Lost and back again, the film is as it was measured: measuring would take more graphics.
+      .then(() => (from ? next.measured(from.timeline) : next.prepare(stop.signal)))
       // A measure that worked clears what an earlier one said.
-      .then((timeline) => {
+      .then(async (timeline) => {
         if (!timeline) return;
         setProblem(null);
         // How long each scene is now. In a film that stopped short, a scene may only seem to end.
-        if (timeline.end.kind === 'ended')
+        if (!from && timeline.end.kind === 'ended')
           for (const scene of timeline.scenes)
             onPlayed.current?.({ film: playable, scene, blocks: timeline.blocks });
         // The first frame shows at once, not a black picture until Play; Compare starts on it.
-        return next.seek(0).then(() => {
-          if (!stop.signal.aborted) setReady(next);
-        });
+        // After a loss, it's where the film was, or where the learner has chosen since.
+        const place = () => (from ? (keptNow.current?.time ?? from.time) : 0);
+        let at: number;
+        do await next.seek((at = place()));
+        while (!stop.signal.aborted && place() !== at);
+        if (stop.signal.aborted) return;
+        setReady(next);
+        // With a place saved, Play asks whether to carry on from there, so nothing's said here.
+        const restarts =
+          at === 0 && from !== null && !!keptNow.current?.restarts && !told.current.placeIsSaved();
+        setKept(null);
+        picture.shown(restarts);
       })
       .catch((e: unknown) => {
         // The learner left, or changed the film, part-way: nothing is wrong (S6's find).
         if (stop.signal.aborted) return;
         logProblem('The Screening tab could not measure the film.', e);
         setProblem(words.t('screening.notReady'));
+        picture.notShown();
       });
     let frame = 0;
     const tick = () => {
@@ -437,7 +494,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
     // `drawOrNot` reads only refs.
   }, [active, stage, slot]);
 
-  const state = useSyncExternalStore(slot.subscribe, slot.state);
+  const live = useSyncExternalStore(slot.subscribe, slot.state);
+  // While there's no picture, the bar and the running order stay as they were.
+  const state = useMemo(
+    () => (goingBack ? { ...NOT_YET, timeline: goingBack.timeline, time: goingBack.time } : live),
+    [goingBack, live],
+  );
 
   useViewerKeys({
     host: canvasRef,
@@ -468,16 +530,6 @@ export function ScreeningTab(props: ScreeningTabProps) {
     state.showing?.scene ??
     (state.timeline ? sceneAt(segments(production, state.timeline), state.time)?.scene : null) ??
     null;
-  /** To Play, or where that can't be reached, as in full screen, to the picture. */
-  const focusHome = useCallback(() => {
-    const picture = canvasRef.current;
-    const player = picture?.closest('.sr-player');
-    const full = document.fullscreenElement === player || player?.hasAttribute('data-filled');
-    const play = player
-      ?.closest('.sr-rough-cut')
-      ?.querySelector<HTMLElement>('.sr-controls button');
-    (full ? picture?.querySelector('canvas') : play)?.focus();
-  }, []);
 
   // The scene has come to wait for its viewer; and for Learn's fifth film, they've clicked it.
   // Paused, a click does nothing in the film, so it isn't an answer.
@@ -730,7 +782,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const mandatory = useFilmCredits({
     production,
     timeline: state.timeline,
-    failed: problem !== null,
+    failed: problem !== null || trouble?.kind === 'never',
     models,
     voices: props.voices,
     makeStage: make,
@@ -801,7 +853,12 @@ export function ScreeningTab(props: ScreeningTabProps) {
           voices={props.voicesOffer}
         />
         {props.voicesOffer}
-        {problem && <NeutralNote>{problem}</NeutralNote>}
+        {trouble?.kind === 'never' && (
+          <NeutralNote>
+            {words.t(inTauri() ? 'screening.noStage.app' : 'screening.noStage')}
+          </NeutralNote>
+        )}
+        {problem && !noPicture && <NeutralNote>{problem}</NeutralNote>}
         {models.refused.length > 0 && (
           <NeutralNote>
             {words.t('screening.refused')}
@@ -822,7 +879,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
           starting={state.starting}
           showing={state.showing}
           waiting={state.waiting}
+          noPicture={noPicture}
           onPlayPause={() => {
+            // Play asks for the picture back first. It plays with the next press.
+            if (noPicture) return picture.again();
+            picture.goneOn();
             const player = slot.get();
             if (going) player?.pause();
             else {
@@ -843,12 +904,24 @@ export function ScreeningTab(props: ScreeningTabProps) {
             }
           }}
           onSeek={(t) => {
+            if (noPicture) {
+              // The picture comes back there.
+              setKept((k) => k && { ...k, time: t });
+              setChosen(null);
+              return picture.again();
+            }
+            picture.goneOn();
             movedSince.current = true;
             savedPlace.moved();
             if (byButton.current) setChosen(null);
             void slot.get()?.seek(t);
           }}
-          {...(savedPlace.startAgain ? { onStartAgain: savedPlace.startAgain } : {})}
+          {...(savedPlace.startAgain
+            ? {
+                // As Play does, it asks for a lost picture back first.
+                onStartAgain: noPicture ? picture.again : savedPlace.startAgain,
+              }
+            : {})}
           cover={
             asking?.kind === 'carryOn' ? (
               <CarryOnQuestion
@@ -889,6 +962,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                   {...moveShown}
                 />
               )}
+              <LostPicture picture={picture} place="film" />
             </>
           }
           {...(moves || hasKeys || state.question

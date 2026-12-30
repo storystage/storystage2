@@ -83,15 +83,38 @@ export function encodeAlice(root: AliceNode): string {
   return nodeXml(root);
 }
 
+/** A picture or sound of the world's own, as `resources.xml` lists it. */
+export interface ArchiveResource {
+  readonly uuid: string;
+  readonly name: string;
+  /** Its place, `resources/bark.wav`. */
+  readonly path: string;
+  readonly kind?: 'Audio' | 'Image';
+  /** Left out for one that's listed but isn't there. */
+  readonly bytes?: Uint8Array;
+}
+
 /** A world's graph as an `.a3p` file's bytes, as Alice `version` would save it (UTF-8). */
-export function aliceArchive(root: AliceNode, version = '3.6.0.0.0'): Uint8Array {
+export function aliceArchive(
+  root: AliceNode,
+  version = '3.6.0.0.0',
+  resources: readonly ArchiveResource[] = [],
+): Uint8Array {
   const encoder = new TextEncoder();
+  const listed = resources.map(
+    (r) =>
+      `<resource className="org.lgna.common.resources.${r.kind ?? 'Audio'}Resource" entryName="${escape(r.path)}" name="${escape(r.name)}" uuid="${r.uuid}"/>`,
+  );
   return writeArchive([
     { name: 'version.txt', bytes: encoder.encode(version) },
     {
       name: 'programType.xml',
       bytes: encoder.encode(`<?xml version="1.0" encoding="UTF-8"?>${encodeAlice(root)}`),
     },
+    ...(resources.length > 0
+      ? [{ name: 'resources.xml', bytes: encoder.encode(`<root>${listed.join('')}</root>`) }]
+      : []),
+    ...resources.flatMap((r) => (r.bytes ? [{ name: r.path, bytes: r.bytes }] : [])),
   ]);
 }
 
