@@ -17,7 +17,6 @@ export { demoProduction, exampleProduction } from './example.ts';
 export * from './scenes.ts';
 export * from './objects.ts';
 export * from './another-model.ts';
-export { underside } from './underside.ts';
 export * from './markers.ts';
 export { jointBlocksTheOtherWay } from './older-joints.ts';
 export * from './turned-round.ts';

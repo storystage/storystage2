@@ -27,7 +27,6 @@ import {
   VIEWER_WAIT,
   plannedSketches,
   waitsForViewer,
-  underside,
   type CheckItem,
   type CheckResult,
   type Frame,
@@ -486,8 +485,7 @@ async function judge(
             object: o.id,
             name: nameOf(o.id),
             model: o.model,
-            // The check measures from the ground up, and a ball's origin is its centre.
-            transform: { ...at.transform, position: underside(o.model, at.transform) },
+            transform: at.transform,
             height,
             showing: at.showing,
             seenDuring,

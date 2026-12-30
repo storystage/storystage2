@@ -4,11 +4,15 @@
  * storyboard and the studio's Code editor and Backstage can share them.
  */
 import type { Production, SceneId } from '@storystage/production';
-import { sameModel, type SceneObjectSetup, type StoryClass } from '@storystage/story-api';
+import type { SceneObjectSetup, StoryClass } from '@storystage/story-api';
 import { fieldTypeFor } from '@storystage/story-api/editing';
 
 type Model = SceneObjectSetup['model'];
 type SceneType = Production['program']['types'][number];
+
+/** Whether two objects are of the same model: the same Backstage id, or stand-ins alike. */
+const sameModel = (a: Model, b: Model): boolean =>
+  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** The type holding scene `scene`'s script method: the scene's own class in the code. */
 export function sceneType(p: Production, scene: SceneId): SceneType | undefined {

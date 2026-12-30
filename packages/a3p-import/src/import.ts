@@ -19,7 +19,7 @@ import {
   type Production,
   type SceneCard,
 } from '@storystage/production';
-import { modelKeyOf, type BackstageId, type StandIn, type Vec3 } from '@storystage/story-api';
+import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
 import { firstFrame } from './first-frame.ts';
@@ -214,7 +214,7 @@ export function importDecodedWorld(
   const cast: (BackstageId | StandIn)[] = [];
   const seen = new Set<string>();
   for (const object of world.setup.objects) {
-    const key = modelKeyOf(object.model);
+    const key = typeof object.model === 'string' ? object.model : `standIn:${object.model.standIn}`;
     if (seen.has(key)) continue;
     seen.add(key);
     cast.push(object.model);
