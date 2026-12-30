@@ -138,6 +138,11 @@ test('a button is its key: pressed, held and let go', async ({ page }) => {
   await expect(button('Space key')).toHaveCount(0);
   await button('Show buttons').click();
   await expect(button('Hide buttons')).toBeFocused();
+  // Left and right alone take one row, with no empty one above them for up (S4).
+  const arrows = (await room.locator('.ss-keys-arrows').boundingBox())!;
+  const right = (await button('Right arrow').boundingBox())!;
+  expect(Math.round(arrows.height)).toBe(Math.round(right.height));
+  expect(Math.round(right.y)).toBe(Math.round(arrows.y));
   await button('Space key').click({ force: true });
   expect(await heard(page)).toEqual([]);
 
