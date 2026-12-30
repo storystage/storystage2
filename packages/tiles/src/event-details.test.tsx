@@ -67,6 +67,62 @@ describe('an event’s details in Tiles', () => {
     expect(missing).toEqual([]);
   });
 
+  it('shows each thing in a list once: in the event’s own words, or after them', () => {
+    const FULL = nodeId('fulllt');
+    /** Two things for a list: keys, or objects. */
+    const full = (type: string): Expression => ({
+      id: FULL,
+      kind: 'arrayOf',
+      of: { kind: 'story', name: type.slice(0, -2) },
+      items: [IDS.cat, IDS.chair].map((field, i) =>
+        type === 'Key[]'
+          ? { id: nodeId(`item0${i}`), kind: 'enum', type: 'Key', value: ['up', 'space'][i]! }
+          : {
+              id: nodeId(`item0${i}`),
+              kind: 'fieldRef',
+              target: { id: nodeId(`self0${i}`), kind: 'this' },
+              field,
+            },
+      ),
+    });
+    const typeOf = (name: string) =>
+      (DETAILS[name as keyof typeof DETAILS] as { readonly type: string }).type;
+    const shown: string[] = [];
+    for (const event of EVENTS)
+      for (const [slot, name, type] of [
+        ...event.args.map((a) => ['args', a.name, String(a.type)] as const),
+        ...event.details.map((d) => ['details', d, typeOf(d)] as const),
+      ]) {
+        if (!type.endsWith('[]')) continue;
+        const listener = { ...listenerWith(event.name, {}), [slot]: { [name]: full(type) } };
+        const parts = partsOf(listener, describer(withListener(listener)));
+        const times = ['0', '1'].map(
+          (n) =>
+            parts.filter(
+              (p) =>
+                p.kind === 'value' &&
+                p.place.kind === 'value' &&
+                p.place.node === FULL &&
+                p.place.slot === 'items' &&
+                p.place.param === n,
+            ).length,
+        );
+        // Nor is the whole list there again as one pill.
+        const whole = parts.filter(
+          (p) =>
+            p.kind === 'value' &&
+            p.place.kind === 'value' &&
+            p.place.node === listener.id &&
+            p.place.param === name,
+        ).length;
+        expect([...times, whole], `${event.name}: ${name}`).toEqual([1, 1, 0]);
+        shown.push(`${event.name}: ${name}`);
+      }
+    for (const one of ['keyPress: keys', 'clickOnObject: setOfVisuals', 'letViewerMove: objects'])
+      expect(shown).toContain(one);
+    expect(shown).toContain('droppedOn: onto');
+  });
+
   it('says when a held key counts, after the event’s words, and lets it be changed and taken out', async () => {
     const user = userEvent.setup();
     const held = { id: nodeId('heldky'), kind: 'enum', type: 'HeldKeyPolicy' } as const;
