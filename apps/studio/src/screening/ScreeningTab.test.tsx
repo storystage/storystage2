@@ -938,6 +938,53 @@ describe('ScreeningTab', () => {
     expect(forCheck[0]!.stage.calls.some((c) => c.method === 'dispose')).toBe(true);
   }, 20_000);
 
+  it('gives way to the film while it plays, and finishes once it’s paused (S1, 30 Dec)', async () => {
+    // A game, so it plays on until it's paused.
+    const film = withFilmKind(exampleProduction(), 'interactive');
+    const click = {
+      id: nodeId('playson'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const types = film.program.types.map((t, i) => (i > 0 ? t : { ...t, listeners: [click] }));
+    const production = { ...film, program: { ...film.program, types } };
+    const { studio } = harness({ production });
+    await screen.findByRole('button', { name: STILL_BUTTON });
+    const checked = () => studio().production.frames.filter((f) => f.check !== undefined).length;
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    await userEvent.click(screen.getByRole('button', { name: 'Check the whole film' }));
+    await screen.findByText(/^Checking frame/);
+    // Far longer than this film's check takes by itself.
+    const until = Date.now() + 2_500;
+    await waitFor(() => expect(Date.now()).toBeGreaterThan(until), { timeout: 5_000 });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(checked()).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(checked()).toBe(studio().production.frames.length), {
+      timeout: 10_000,
+    });
+  }, 20_000);
+
+  it('pauses the film as Export film opens, so the check there can finish', async () => {
+    const { studio } = harness();
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    await screen.findByRole('dialog', { name: 'Export film' });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Pause', hidden: true })).toBeNull(),
+    );
+    await waitFor(
+      () => expect(studio().production.frames.every((f) => f.check !== undefined)).toBe(true),
+      { timeout: 10_000 },
+    );
+  }, 20_000);
+
   it('keeps a flag as the learner’s own undo step', async () => {
     const p = exampleProduction();
     const flagged: Production = {
@@ -1441,7 +1488,8 @@ describe('ScreeningTab', () => {
       expect(listed[0]![1]).toContain('Gran by Lee Moss (CC BY 4.0) · Imported');
       expect(listed[2]![1]).toEqual(['Door creak by Kenney (CC0)']);
     },
-    40_000,
+    // It took over 40 seconds twice on a busy computer (S1).
+    90_000,
   );
 
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {

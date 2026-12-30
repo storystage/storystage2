@@ -778,6 +778,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     makeStage: make,
     startWorker,
     onPlayed: props.onPlayed,
+    aside: going,
   });
   const checking = check.running && { done: check.running.done, total: check.running.total };
   const checkFailed = check.failed;
@@ -802,6 +803,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
       keepIt,
       flagged.flags.find((f) => f.frame === frame)?.frameNumber ?? '',
     );
+  // The dialog covers the film, and a game may never end: playing on, it would hold up the check
+  // and the credits.
+  useEffect(() => {
+    if (exportOpen) slot.get()?.pause();
+  }, [exportOpen, slot]);
   // Opening Export film checks the frames not checked since they changed first (section 4), and
   // the dialog lists what it found; the learner can export anyway.
   useEffect(() => {
