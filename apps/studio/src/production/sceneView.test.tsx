@@ -633,7 +633,7 @@ describe('moving things in Rehearse (spec 23)', () => {
     expect(document.querySelector('.pr-move-room')).toBeNull();
     expect(badges()).toBeGreaterThan(0);
     // Behind the captions, and over the picture.
-    expect(document.querySelector('.pr-scene-view > .pr-canvas + .mv-badges')).toBeTruthy();
+    expect(document.querySelector('.pr-scene-view > .pr-canvas ~ .mv-badges')).toBeTruthy();
     expect(button()!.closest('.pr-scene-view')).toBeNull();
     await user.click(button()!);
     await user.click(screen.getByRole('button', { name: /^Move penguin/ }));
