@@ -1823,26 +1823,24 @@ export function buildProgram(
   const { program: wholes, gaps: parts } = askedOfWholes(fitted);
   const { program, where: waits } = waitsAdded(wholes, mint);
   gaps.push(...parts, ...sharedListGaps(program));
-  // A film to watch ends when its script does: nothing else keeps it going (spec 03, section 3.1).
-  if (
-    filmKindFor(program) === 'linear' &&
-    listeners.some((l) => l.event === 'sceneStart' && l.body.length > 0)
-  )
-    gaps.push({
-      kind: 'event',
-      what: 'a second event for when the scene starts',
-      where: `${world.sceneName}.initializeEventListeners`,
-      why: 'Its blocks run alongside “When the scene starts”, as in Alice. But the film ends when that has finished, so they may be cut short.',
-    });
   // A film to watch ends when its script does: no event of these keeps it going (spec 03, 3.1).
-  const watching = listeners.filter((l) => l.event !== 'sceneStart' && l.body.length > 0);
-  if (watching.length > 0 && filmKindFor(program) === 'linear')
+  const watching = listeners.filter((l) => l.body.length > 0);
+  if (watching.length > 0 && filmKindFor(program) === 'linear') {
+    const onlyStarts = watching.every((l) => l.event === 'sceneStart');
+    const one = watching.length === 1;
     gaps.push({
       kind: 'event',
-      what: watching.length === 1 ? 'an event' : `${watching.length} events`,
+      what: !one
+        ? `${watching.length} events`
+        : onlyStarts
+          ? 'a second event for when the scene starts'
+          : 'an event',
       where: `${world.sceneName}.initializeEventListeners`,
-      why: 'Alice goes on waiting for events for as long as the world is open. A film to watch ends when “When the scene starts” has finished, so they may not happen, or may be cut short. A “wait” at the end of it gives them time.',
+      why: onlyStarts
+        ? `${one ? 'Its' : 'Their'} blocks run alongside “When the scene starts”, as in Alice. But the film ends when that has finished, so they may be cut short.`
+        : 'Alice goes on waiting for events for as long as the world is open. A film to watch ends when “When the scene starts” has finished, so they may not happen, or may be cut short. A “wait” at the end of it gives them time.',
     });
+  }
   return {
     program,
     sceneType: sceneTypeId,
