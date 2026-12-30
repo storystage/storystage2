@@ -16,6 +16,7 @@ import {
   type Production,
 } from '@storystage/production';
 import {
+  RUNTIME_ERROR_CODES,
   inMemoryPorts,
   serve,
   type FromRuntime,
@@ -1127,6 +1128,18 @@ describe('a film from a newer StoryStage', () => {
       expect(words(events)).toEqual([NEWER_WORDS]);
     },
   );
+
+  it.each(RUNTIME_ERROR_CODES)('gives nobody a change to make in a film to watch: %s', (code) => {
+    const error = {
+      code,
+      node: null,
+      at: 0,
+      ...(code === 'stage' ? { stageCode: 'unknown_model' as const } : {}),
+    };
+    // These two are StoryStage's own, and Play may put them right.
+    const own = code === 'protocol' || code === 'internal';
+    expect(errorWords(error, true)).toBe(own ? errorWords(error) : NEWER_WORDS);
+  });
 
   it('says to take it out in a film of this version', async () => {
     const { events } = await play(withSceneOne([juggle()]));

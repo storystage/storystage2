@@ -3,10 +3,9 @@
  * clock (live) or by `advance` (fixed). Its timers are passed in, so tests never wait.
  */
 import {
-  SCHEMA_VERSION,
-  compareVersions,
   indexProgram,
   isFilmValue,
+  isNewerProgram,
   validateProgram,
   type NodeId,
   type TypeDecl,
@@ -77,16 +76,6 @@ const fault = (code: RuntimeError['code'], detail: string): RuntimeError => ({
 
 const isTable = (value: unknown): value is object =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Whether a program says it's in a newer format than this build's (spec 01, section 7). */
-function isNewer(program: unknown): boolean {
-  const version = isTable(program) ? (program as { schemaVersion?: unknown }).schemaVersion : null;
-  return (
-    typeof version === 'string' &&
-    /^\d+\.\d+\.\d+$/.test(version) &&
-    compareVersions(version, SCHEMA_VERSION) > 0
-  );
-}
 
 /** Runs one scene on `port`, until the worker is ended. */
 export function serve(
@@ -193,7 +182,7 @@ export function serve(
   const load = (message: ToRuntime & { type: 'load' }) => {
     // A newer film opens to watch, checked as `openProgram` checks it: what this build doesn't know
     // is skipped here, and a block it can't play stops the film there (`not_built`).
-    const problems = validateProgram(message.program, { lenient: isNewer(message.program) });
+    const problems = validateProgram(message.program, { lenient: isNewerProgram(message.program) });
     const owner = indexProgram(message.program).get(message.entry);
     if (problems.length > 0 || owner?.node.kind !== 'method' || owner.parent === null) {
       post({ type: 'error', error: fault('protocol', problems[0]?.message ?? 'No such method.') });

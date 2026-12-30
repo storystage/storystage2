@@ -459,7 +459,7 @@ export class Interpreter {
         return;
       }
       default:
-        throw new RuntimeFault('internal', node, `Can't assign to a ${target.kind}.`);
+        throw unknownKind(target);
     }
   }
 

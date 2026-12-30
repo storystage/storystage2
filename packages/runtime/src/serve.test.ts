@@ -301,6 +301,13 @@ describe('the protocol', () => {
       expect(of_(heard, 'error')[0]?.error).toMatchObject({ code: 'not_built', node: null });
     });
 
+    it('stops at a place it does not know for a value to go', async () => {
+      const target = { id: id(), kind: 'cupboard' };
+      const set = { id: id(), kind: 'assign', target, value: num(1) } as never;
+      const heard = await run(newer(program([set])));
+      expect(of_(heard, 'error')[0]?.error).toMatchObject({ code: 'not_built', node: target.id });
+    });
+
     it('stops at an event it does not know, which would never come', async () => {
       const shaken = listener('deviceShaken', [say(of(CAT), text('Whoa'))]);
       const heard = await run(newer(program([], [shaken])));

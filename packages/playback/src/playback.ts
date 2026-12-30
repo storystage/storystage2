@@ -9,9 +9,9 @@
  * (`LiveClock`), not the worker's.
  */
 import {
-  SCHEMA_VERSION,
   compareVersions,
   filmValues,
+  isNewerProgram,
   type FilmValue,
   type FilmValues,
   type NodeId,
@@ -54,8 +54,7 @@ import {
 
 /** Whether a newer StoryStage made the film, so it's only to watch here (spec 03, section 1.2). */
 const isNewer = ({ manifest, program }: Production): boolean =>
-  compareVersions(manifest.formatVersion, FORMAT_VERSION) > 0 ||
-  compareVersions(program.schemaVersion, SCHEMA_VERSION) > 0;
+  compareVersions(manifest.formatVersion, FORMAT_VERSION) > 0 || isNewerProgram(program);
 
 /** A question the film is asking now. `id` is new each time, even for the same block asked again. */
 export interface AskedQuestion extends Question {
