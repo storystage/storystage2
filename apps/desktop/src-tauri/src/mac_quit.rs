@@ -83,7 +83,9 @@ extern "C-unwind" fn should_terminate(_: &AnyObject, _: Sel, _: &AnyObject) -> u
     // On a thread of its own: macOS runs the main one in a mode of its own until it's answered.
     std::thread::spawn(move || {
         let answer = wait(app, turn);
-        let _ = app.run_on_main_thread(move || reply(app, answer));
+        if let Err(error) = app.run_on_main_thread(move || reply(app, answer)) {
+            eprintln!("StoryStage couldn't answer macOS, which waits to quit it: {error}");
+        }
     });
     LATER
 }
@@ -125,11 +127,13 @@ fn reply(app: &AppHandle, answer: Option<Answer>) {
     }
 }
 
-/// Whether macOS is signing out, restarting or shutting down, from the event that asked.
+/// Whether macOS is signing out, restarting or shutting down, from the event that asked. Any reason
+/// but `QUIT_ALL` counts, one this can't read too: the film is saved, and then macOS has its yes.
+/// Taken for the app's own quit, it would stop the sign-out with nothing left to save.
 fn session_is_ending() -> bool {
     // SAFETY: each is a method of that class, with these types. An event with no such attribute
     // gives nothing.
-    let reason: u32 = unsafe {
+    let codes: [u32; 2] = unsafe {
         let manager: Retained<AnyObject> =
             msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
         let event: Option<Retained<AnyObject>> = msg_send![&*manager, currentAppleEvent];
@@ -137,7 +141,8 @@ fn session_is_ending() -> bool {
         let why: Option<Retained<AnyObject>> =
             msg_send![&*event, attributeDescriptorForKeyword: REASON];
         let Some(why) = why else { return false };
-        msg_send![&*why, enumCodeValue]
+        // Apple doesn't say which kind of code it is. The other kind reads as 0.
+        [msg_send![&*why, enumCodeValue], msg_send![&*why, typeCodeValue]]
     };
-    reason != 0 && reason != QUIT_ALL
+    !codes.contains(&QUIT_ALL)
 }
