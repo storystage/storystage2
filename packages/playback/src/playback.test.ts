@@ -38,7 +38,7 @@ import {
   type StageQuery,
   type Vec3,
 } from '@storystage/story-api';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
@@ -2103,5 +2103,160 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     expect(events.find((e) => e.kind === 'error')).toMatchObject({
       error: { code: 'stage', node: block.id },
     });
+  });
+});
+
+describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
+  const broken = () => new TypeError('Cannot read the shot.');
+  /** A stage that breaks at a scene's own block, where a refusal would be a `StageError`. */
+  const stage = () => {
+    const s = new FakeStage();
+    const schedule = s.schedule.bind(s);
+    s.schedule = (commands) => {
+      if (commands.some((c) => c.kind === 'say' && c.text === 'hello')) throw broken();
+      schedule(commands);
+    };
+    return s;
+  };
+  /** What was given to the page's problem log. */
+  const told = vi.fn();
+  beforeEach(() => {
+    told.mockClear();
+    vi.stubGlobal('reportError', told);
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+  const film = withSceneOne([say('hello')]);
+
+  it('stops play in plain words, and ends, instead of waiting for ever', async () => {
+    await settle();
+    const playback = new Playback({
+      production: film,
+      stage: stage(),
+      port: runtime(),
+      mode: 'rehearse',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    await playback.start();
+    for (let frame = 1; frame <= 30 && !playback.ended(); frame++)
+      await playback.frame(micros(frame / 30));
+    expect(events.filter((e) => e.kind === 'error')).toMatchObject([
+      {
+        scene: 's1',
+        error: { code: 'internal' },
+        words: expect.stringContaining('went wrong inside StoryStage'),
+      },
+    ]);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    // Once, so the problem log has what really happened.
+    expect(told.mock.calls).toEqual([[broken()]]);
+  });
+
+  it('lets measuring finish, so the Screening room and Export film say why', async () => {
+    await settle();
+    const timeline = await measure({ production: film, stage: stage(), port: runtime(), seed: 1 });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+    // What was thrown goes with it, as nobody else will hear of it.
+    expect(timeline.end).toHaveProperty('cause', broken());
+  });
+
+  it('says when in the scene it was, for the step a check puts it on', async () => {
+    await settle();
+    const later = withSceneOne([say('first'), say('hello')]);
+    const timeline = await measure({ production: later, stage: stage(), port: runtime(), seed: 1 });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { at: micros(1) } });
+  });
+
+  /** Plays the example until `stage` breaks: what was thrown, and what play said. */
+  const until = async (stage: FakeStage) => {
+    await settle();
+    const playback = new Playback({
+      production: exampleProduction(),
+      stage,
+      port: runtime(),
+      mode: 'production',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    let thrown: unknown = null;
+    try {
+      await playback.start();
+      for (let frame = 1; frame <= 20 * 30 && !playback.ended(); frame++)
+        await playback.frame(micros(frame / 30));
+    } catch (e) {
+      thrown = e;
+    }
+    return { events, thrown, playback };
+  };
+  const errors = (events: readonly PlaybackEvent[]) =>
+    events.flatMap((e) => (e.kind === 'error' ? [`${e.scene} ${e.error.code}`] : []));
+  /** A stage whose load of scene `n` fails with `e`. */
+  const unloadable = (n: number, e: Error) => {
+    const s = new FakeStage();
+    const load = s.load.bind(s);
+    let loads = 0;
+    s.load = async (...args) => {
+      if (++loads === n) throw e;
+      await load(...args);
+    };
+    return s;
+  };
+
+  it.each([
+    [1, 's1'],
+    [2, 's2'],
+  ])('ends play, and whoever waits goes on, when load %i fails (S1)', async (n, scene) => {
+    const { events, thrown, playback } = await until(unloadable(n, broken()));
+    expect(thrown).toBeNull();
+    expect(told.mock.calls).toEqual([[broken()]]);
+    expect(errors(events)).toEqual([`${scene} internal`]);
+    expect(playback.ended()).toBe(true);
+    expect(ended(events)).toHaveLength(1);
+  });
+
+  it('ends play, and whoever waits goes on, when the picture can’t be moved on (S4)', async () => {
+    const s = new FakeStage();
+    const seek = s.seek.bind(s);
+    s.seek = (t) => {
+      if (t > micros(0.5)) throw broken();
+      seek(t);
+    };
+    const { events, thrown } = await until(s);
+    expect(thrown).toBeNull();
+    expect(told.mock.calls).toEqual([[broken()]]);
+    expect(errors(events)).toEqual(['s1 internal']);
+    expect(ended(events)).toHaveLength(1);
+  });
+
+  it('leaves lost graphics to the page, which has its own words for them (#1669)', async () => {
+    const lost = Object.assign(new Error('gone'), { name: 'GraphicsLost' });
+    const { events, thrown } = await until(unloadable(2, lost));
+    expect(thrown).toBe(lost);
+    expect(errors(events)).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of a load refused because the learner has left (S1)', async () => {
+    await settle();
+    const s = new FakeStage();
+    let refuse: (e: Error) => void = () => undefined;
+    s.load = () => new Promise((_, no) => void (refuse = no));
+    const playback = new Playback({
+      production: exampleProduction(),
+      stage: s,
+      port: runtime(),
+      mode: 'production',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    const starting = playback.start();
+    playback.dispose();
+    refuse(broken());
+    await starting;
+    expect(events).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 });

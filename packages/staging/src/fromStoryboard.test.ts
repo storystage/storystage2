@@ -16,7 +16,7 @@ import {
   type Production,
   sketchesInRows,
 } from '@storystage/production';
-import type { BackstageId, SceneObjectSetup, Transform } from '@storystage/story-api';
+import type { BackstageId, SceneObjectSetup, Transform, Vec3 } from '@storystage/story-api';
 import { classFor } from '@storystage/story-api/editing';
 import { describe, expect, it } from 'vitest';
 import {
@@ -177,6 +177,88 @@ describe('setting the stage from the storyboard', () => {
     const [dragon] = objects(storyboardPlan(p, scene, backstage));
     const depth = inCamera(cameraOf(p), middle(dragon!.transform, 1)).z;
     expect(heightOnPicture(1, depth, DEFAULT_LENS)).toBeCloseTo(0.3, 2);
+  });
+
+  it('places 3D text and shapes as what they are, standing on the ground', () => {
+    const size = { x: 1, y: 1, z: 1 };
+    const p = storyboarded(
+      [
+        sketch('a', { x: 0.2, item: { standIn: 'Ball', shape: 'ball', size } }),
+        sketch('b', { x: 0.4, item: { standIn: 'Box', shape: 'box', size } }),
+        sketch('c', { x: 0.6, item: { standIn: 'The end', shape: 'text' } }),
+        sketch('d', { x: 0.8, item: { standIn: 'Sign', shape: 'billboard', size } }),
+        // The learner's own stand-in with a shape's name is still a character.
+        sketch('e', { x: 0.9, item: { standIn: 'Ball' } }),
+      ],
+      [],
+      'medium',
+    );
+    const plan = storyboardPlan(p, scene, backstage);
+    expect(objects(plan).map((o) => [o.class, o.section, o.transform.position.y])).toEqual([
+      ['Prop', 'props', 0.5],
+      ['Prop', 'props', 0],
+      ['Text', 'props', 0],
+      ['Billboard', 'props', 0],
+      ['Biped', 'cast', 0],
+    ]);
+    const placed = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!placed.ok) throw new Error(placed.refusal.code);
+    const there = placed.step.production.scenes[0]!.setup.objects;
+    expect(there.find((o) => o.class === 'Text')).toMatchObject({ id: 'text', text: 'The end' });
+    // Each is matched to its own sketch, so nothing is placed twice.
+    expect(objects(storyboardPlan(placed.step.production, scene, backstage))).toEqual([]);
+  });
+
+  it('sets a stand-in with no shape up as a character, whatever it’s called, as before', () => {
+    const called = (standIn: string, size?: Vec3) => ({ standIn, ...(size ? { size } : {}) });
+    const p = storyboarded(
+      [
+        sketch('a', { x: 0.2, item: called('Ball') }),
+        sketch('b', { x: 0.5, item: called('Ring', { x: 2, y: 3, z: 2 }) }),
+        sketch('c', { x: 0.8, item: called('3D text') }),
+      ],
+      [sketch('d', { x: 0.9, item: called('Disc') }), sketch('e', { item: called('Ball') })],
+      'medium',
+    );
+    const plan = objects(storyboardPlan(p, scene, backstage));
+    expect(plan.map((o) => [o.key, o.name, o.class, o.section, o.transform.position.y])).toEqual([
+      ['sketch:a', 'Ball', 'Biped', 'cast', 0],
+      ['sketch:b', 'Ring', 'Biped', 'cast', 0],
+      ['sketch:c', '3D text', 'Biped', 'cast', 0],
+      ['later:standIn:Disc', 'Disc', 'Biped', 'cast', 0],
+    ]);
+    const depth = inCamera(cameraOf(p), middle(plan[1]!.transform, 3)).z;
+    expect(heightOnPicture(3, depth, DEFAULT_LENS)).toBeCloseTo(0.3, 1);
+    const placed = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!placed.ok) throw new Error(placed.refusal.code);
+    for (const o of placed.step.production.scenes[0]!.setup.objects)
+      expect(o).not.toHaveProperty('text');
+  });
+
+  it('names 3D text `text` in the code, and by its words in the list', () => {
+    const p = storyboarded([
+      sketch('a', { x: 0.2, item: { standIn: 'Once upon a time', shape: 'text' } }),
+      sketch('b', { x: 0.8, item: { standIn: 'The end', shape: 'text' } }),
+    ]);
+    const plan = storyboardPlan(p, scene, backstage);
+    expect(objects(plan).map((o) => o.name)).toEqual(['Once upon a time', 'The end']);
+    const placed = placeFromStoryboard(p, scene, plan, 'Set up');
+    if (!placed.ok) throw new Error(placed.refusal.code);
+    expect(placed.step.production.scenes[0]!.setup.objects.map((o) => [o.id, o.text])).toEqual([
+      ['text', 'Once upon a time'],
+      ['text2', 'The end'],
+    ]);
+  });
+
+  it('stands a disc or a ring by how wide it is, as it lies flat', () => {
+    const at = (shape: string) => {
+      const model = { standIn: 'Plate', shape, size: { x: 2, y: 0.01, z: 2 } };
+      const p = storyboarded([sketch('a', { item: model })], [], 'medium');
+      const [plate] = objects(storyboardPlan(p, scene, backstage));
+      return inCamera(cameraOf(p), plate!.transform.position).z;
+    };
+    expect(heightOnPicture(2, at('disc'), DEFAULT_LENS)).toBeCloseTo(0.3, 1);
+    expect(heightOnPicture(2, at('ring'), DEFAULT_LENS)).toBeCloseTo(0.3, 1);
   });
 
   it('keeps a wide shot wide, whatever size the sketch', () => {

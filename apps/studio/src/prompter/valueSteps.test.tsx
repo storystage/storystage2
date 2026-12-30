@@ -572,6 +572,7 @@ describe('Change step on what the viewer sees and is asked (WP27.1, WP27.6)', ()
     await user.clear(dialog.getByRole('spinbutton', { name: 'how fast' }));
     await save();
     expect(detailsOf(panel, 0)).toEqual({});
+    expect(panel.state.plan!.problems).toEqual([]);
   });
 
   it('says to choose a button, where the step has none or one there isn’t', async () => {
