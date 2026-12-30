@@ -592,10 +592,18 @@ test('takes clicks and keys on the live canvas, and lets Tab move on', async ({ 
   await page.keyboard.press('F1');
   await page.keyboard.press('Tab');
   await expect(page.locator('#after')).toBeFocused();
+  // A key held as the focus moves to a button is still let go (S2). One pressed there isn't heard.
+  await canvas.focus();
+  await page.keyboard.down('b');
+  await page.locator('#after').focus();
+  await page.keyboard.up('b');
+  await page.keyboard.press('c');
   const heard = await live<{ kind: string; object?: string; key?: string }[]>('heard');
   expect(heard.filter((e) => e.kind === 'click').map((e) => e.object)).toEqual(['cat', null]);
   // Tab is in the Story API's list too: a program can hear it, and focus still moves on.
-  expect(heard.filter((e) => e.kind === 'key').map((e) => e.key)).toEqual(['left', 'a', 'tab']);
+  const keys = ['left', 'a', 'tab', 'b'];
+  expect(heard.filter((e) => e.kind === 'key').map((e) => e.key)).toEqual(keys);
+  expect(heard.filter((e) => e.kind === 'keyRelease').map((e) => e.key)).toEqual(keys);
   expect(await live<number>('time')).toBeGreaterThan(0);
   await live('stop');
   expect(problems).toEqual([]);
