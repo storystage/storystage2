@@ -7,6 +7,7 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
+import { jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -730,6 +731,11 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     let model = found;
     const has = typeof found === 'string' ? options.modelJoints?.(found) : null;
     if (has) joints.set(name, has);
+    // A stand-in has the joints its class has, which for a prop is none.
+    else if (typeof found !== 'string') {
+      const skeleton = skeletonOf(field.storyClass);
+      joints.set(name, skeleton ? jointsOf(skeleton).map((j) => j.id) : []);
+    }
     if (s?.scale) {
       // A ball's radius is its size before Alice scales it. Anything else goes by its own model's
       // size: Alice's, for Alice's models; ours, for one that takes a Sims 2 model's place; or the

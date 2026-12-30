@@ -418,7 +418,7 @@ export function buildProgram(
   /** The learner's class whose code is being read, for what `this` is in it. */
   let inClass: AliceNode | null = null;
   /** The parts of a model that Backstage's hasn't got, by Alice's call for each. */
-  const noPart = new Set<AliceNode>();
+  const noPart = new Map<AliceNode, string>();
   /** Whether no object that `e` can be has this joint, where Backstage says which each has. */
   const partMissing = (e: AliceNode | null, joint: string): boolean => {
     const on =
@@ -439,7 +439,12 @@ export function buildProgram(
   ): Expression | null => {
     const value = jointFromAlice(skeleton, alice);
     if (partMissing(nodeProp(e, 'expression'), value)) {
-      noPart.add(e);
+      noPart.set(
+        e,
+        isStandIn(nodeProp(e, 'expression'))
+          ? 'A stand-in hasn’t got'
+          : 'Backstage’s model hasn’t got',
+      );
       return null;
     }
     return {
@@ -741,7 +746,7 @@ export function buildProgram(
           )
             return jointCall(e, on, upperSnake(name.slice(3)), skeletonFor(target));
         }
-        const call = invocation(e);
+        const call = invocation(e, true);
         return call && !('note' in call) ? { ...call, kind: 'functionCall' } : null;
       }
       case 'ArithmeticInfixExpression':
@@ -1004,14 +1009,13 @@ export function buildProgram(
     return null;
   };
   /** A call, or a note saying what it was and why it couldn't come across (0069, 2). */
-  const invocation = (e: AliceNode): Call | { note: string } | null => {
+  const invocation = (e: AliceNode, asValue = false): Call | { note: string } | null => {
     const method = nodeProp(e, 'method');
     const target = expression(nodeProp(e, 'expression'));
     const what = `${describe(nodeProp(e, 'expression'))} ${words(method?.java?.kind === 'method' ? method.java.name : (textProp(method ?? e, 'name') ?? 'block'))}`;
     if (!target) {
-      const why = noPart.has(nodeProp(e, 'expression') ?? e)
-        ? 'Backstage’s model hasn’t got this part'
-        : 'What it acted on isn’t in StoryStage';
+      const part = noPart.get(nodeProp(e, 'expression') ?? e);
+      const why = part ? `${part} this part` : 'What it acted on isn’t in StoryStage';
       gap({ kind: 'block', what, why: `${why}, so a note takes its place.` });
       return { note: `In Alice: ${what}. ${why}.` };
     }
@@ -1103,6 +1107,8 @@ export function buildProgram(
     if (BY_THE_OTHERS_FRONT.has(entry.name))
       for (const a of required) goesByFrontOf(nodeProp(a, 'expression'));
     const args: Record<string, Expression> = {};
+    /** The film would stop at a block of the Story API's with a value missing. */
+    let empty = false;
     let volume = 1;
     required.forEach((a, i) => {
       const param = nodeProp(a, 'parameter');
@@ -1141,24 +1147,41 @@ export function buildProgram(
           what: `${what}, ${words(def.name)}`,
           why: `It was ${value.value} in Alice. A size in StoryStage is more than 0, so it’s ${SMALLEST_SIZE}, too small to see.`,
         });
-      } else if (def && value && !noMarker) args[def.name] = value;
-      else if (def)
+      } else if (def && value && value.kind !== 'none' && !noMarker) {
+        const whole = def.name === 'vehicle' && value.kind === 'functionCall' && isJoint(value);
+        // The stage has nothing ride on a part, and stops the film (spec 19, 5.2).
+        if (whole)
+          gap({
+            kind: 'value',
+            what: `${what}, ${words(def.name)}`,
+            why: `It rode on ${describe(given)}. In StoryStage a thing rides on the whole of something, so it does, and won’t follow that part.`,
+          });
+        args[def.name] = whole ? value.target! : value;
+      } else if (def) {
+        empty = true;
+        const part = given && noPart.get(given);
+        const why = noMarker
+          ? noMarkerWhy(given, 'this block can’t use one. Choose an object there instead.')
+          : part
+            ? `It was ${describe(given)}. ${part} this part, so choose something else there.`
+            : value
+              ? 'It was empty in Alice, so choose something there.'
+              : 'Its value couldn’t come across, so it needs choosing again.';
         gap({
           kind: 'value',
           what: `${what}, ${words(def.name)}`,
-          why: noMarker
-            ? noMarkerWhy(given, 'this block can’t use one. Choose an object there instead.')
-            : given && noPart.has(given)
-              ? `It was ${describe(given)}. Backstage’s model hasn’t got this part, so choose something else there.`
-              : 'Its value couldn’t come across, so it needs choosing again.',
+          why: asValue
+            ? why
+            : `${why} The block is switched off, so switch it on again after that.`,
         });
-      else
+      } else
         gap({
           kind: 'value',
           what,
           why: 'It had a value StoryStage’s block doesn’t take, which was left out.',
         });
     });
+    if (empty && asValue) return null;
     const details = detailsOf(keyed, entry.details, what, 'StoryStage’s block');
     if (volume !== 1) details['volume'] = { id: mint(), kind: 'number', value: volume };
     if (BY_A_JOINTS_OWN_AXES.has(entry.name) && isAJoint(args['target']))
@@ -1174,6 +1197,7 @@ export function buildProgram(
       callee: { kind: 'story', name: entry.name },
       args,
       details,
+      ...(empty ? { enabled: false as const } : {}),
     };
   };
 
