@@ -408,7 +408,7 @@ describe('sounds kept once, on disk (spec 03 1.4.1, spec 05 sections 6.2 and 6.3
     });
     const path = ['pupils', pupil.id, key, 'meta.json'];
     const meta = JSON.parse(text((await store.read(path)) ?? bytes('')));
-    await store.write(path, bytes(JSON.stringify({ ...meta, layout: 3, future: true })));
+    await store.write(path, bytes(JSON.stringify({ ...meta, layout: 4, future: true })));
     expect((await folder.list()).map((info) => info.key)).toEqual([key]);
     for (const action of [
       () => folder.read(key),
@@ -426,7 +426,7 @@ describe('sounds kept once, on disk (spec 03 1.4.1, spec 05 sections 6.2 and 6.3
     await folder.remove(key);
     await folders.restore(pupil.id, key);
     const restored = JSON.parse(text((await store.read(path)) ?? bytes('')));
-    expect(restored).toMatchObject({ layout: 3, future: true });
+    expect(restored).toMatchObject({ layout: 4, future: true });
     expect(restored.binnedAt).toBeUndefined();
   });
 
@@ -923,4 +923,133 @@ describe('where somebody had got to, on the device (spec 05 section 6.8)', () =>
       if (how === 'whole') expect(await folder.progress(key)).toEqual(place);
     },
   );
+});
+
+describe('pictures kept once beside a film (spec 03 1.9)', () => {
+  const picture = async (content: string) => {
+    const { name, bytes: data } = await sound(content);
+    return { name: name.replace('sound-', 'picture-').replace('.mp3', '.png'), bytes: data };
+  };
+  const setUp = async () => {
+    const store = memoryStore();
+    const folders = storedClassFolders(store);
+    const pupil = await folders.addPupil('Ava');
+    const folder = await folders.open(pupil.id);
+    const meta = async (key: string, at = 'pupils') =>
+      JSON.parse(text((await store.read([at, pupil.id, key, 'meta.json'])) ?? bytes('null')));
+    const names = () => [...store.files.keys()].map((name) => name.split('/').at(-1)!);
+    return { store, folders, pupil, folder, meta, names };
+  };
+
+  it('lists them apart from the sounds, at layout 3 while any version has one', async () => {
+    const { folder, meta, names } = await setUp();
+    const owl = await sound('hoot');
+    const map = await picture('a map');
+    const both = { uses: [map.name, owl.name], add: [map, owl] };
+    const { key, kept } = await folder.write(null, 'Film', bytes('v1'), { kept: both });
+    expect(kept).toEqual([map.name, owl.name]);
+    const first = await meta(key);
+    expect(first).toMatchObject({
+      layout: 3,
+      current: {
+        kept: [{ file: owl.name, bytes: 4 }],
+        pictures: [{ file: map.name, bytes: 5 }],
+      },
+    });
+    expect((await folder.list())[0]?.bytes).toBe(2 + 4 + 5);
+    expect(text(await folder.readKept(key, map.name))).toBe('a map');
+
+    // Taken off, but still in an earlier version.
+    await folder.write(key, 'Film', bytes('v2'), { kept: { uses: [owl.name] } });
+    expect(await meta(key)).toMatchObject({ layout: 3 });
+    expect((await meta(key)).current).not.toHaveProperty('pictures');
+    expect(names()).toContain(map.name);
+
+    // The last version with it goes: so does the picture, and an older build can use the film again.
+    for (let n = 0; n < 5; n++)
+      await folder.write(key, 'Film', bytes(`v${n + 3}`), { kept: { uses: [owl.name] } });
+    expect(await meta(key)).toMatchObject({ layout: 2 });
+    expect(names()).not.toContain(map.name);
+    expect(names()).toContain(owl.name);
+  });
+
+  it('leaves the record of a film without pictures as it was', async () => {
+    const { folder, meta } = await setUp();
+    const { key } = await folder.write(null, 'Film', bytes('v1'));
+    expect(await meta(key)).toMatchObject({ layout: 2 });
+    expect(Object.keys((await meta(key)).current)).toEqual(['file', 'savedAt', 'bytes', 'kept']);
+  });
+
+  it('refuses one whose name isn’t its own, and one of another type', async () => {
+    const { folder } = await setUp();
+    const map = await picture('a map');
+    for (const add of [
+      { ...map, bytes: bytes('another') },
+      { ...map, name: map.name.replace('.png', '.jpeg') },
+      { ...map, name: map.name.replace('.png', '.mp3') },
+    ])
+      await expect(
+        folder.write(null, 'Film', bytes('v1'), { kept: { uses: [add.name], add: [add] } }),
+      ).rejects.toMatchObject({ code: 'invalid' });
+  });
+
+  it('never takes a record with a picture among its sounds, or a sound among its pictures', async () => {
+    for (const [from, to] of [
+      ['pictures', 'kept'],
+      ['kept', 'pictures'],
+    ] as const) {
+      const { store, pupil, folder, meta } = await setUp();
+      const each = from === 'kept' ? await sound('hoot') : await picture('a map');
+      const { key } = await folder.write(null, 'Film', bytes('v1'), {
+        kept: { uses: [each.name], add: [each] },
+      });
+      const record = await meta(key);
+      record.current[to] = record.current[from];
+      const at = ['pupils', pupil.id, key, 'meta.json'];
+      await store.write(at, bytes(JSON.stringify(record)));
+      await expect(folder.read(key)).rejects.toMatchObject({ code: 'unreadable' });
+    }
+  });
+
+  it('goes to the bin and back, and to the bin with its pupil, with its picture', async () => {
+    const { store, folders, pupil, folder, meta } = await setUp();
+    const map = await picture('a map');
+    const kept = { uses: [map.name], add: [map] };
+    const { key } = await folder.write(null, 'Film', bytes('v1'), { kept });
+    await folder.remove(key);
+    expect(await store.read(['bin', pupil.id, key, map.name])).not.toBeNull();
+    expect(await meta(key, 'bin')).toMatchObject({ layout: 3 });
+    await folders.restore(pupil.id, key);
+    expect(text(await folder.readKept(key, map.name))).toBe('a map');
+
+    await folders.removePupil(pupil.id);
+    expect(await store.read(['bin', pupil.id, key, map.name])).not.toBeNull();
+  });
+
+  it('moves from the device’s folder to a pupil’s with its picture', async () => {
+    const folders = storedClassFolders(memoryStore());
+    const map = await picture('a map');
+    const device = await folders.openDevice();
+    const kept = { uses: [map.name], add: [map] };
+    const { key } = await device.write(null, 'Mine', bytes('v1'), { kept });
+    const pupil = await folders.addPupil('Ava');
+    expect(await folders.moveDeviceFilms(pupil.id)).toBe(1);
+    expect(text(await (await folders.open(pupil.id)).readKept(key, map.name))).toBe('a map');
+  });
+
+  it('is swept away with a first save that never finished', async () => {
+    let at = new Date('2026-12-30T12:00:00Z').getTime();
+    const store = memoryStore();
+    const folders = storedClassFolders(store, { clock: () => new Date(at) });
+    const pupil = await folders.addPupil('Ava');
+    const map = await picture('a map');
+    const film = ['pupils', pupil.id, 'production-half'];
+    await store.write([...film, `v-${at.toString(36)}-x.storystage`], bytes('half'));
+    await store.write([...film, map.name], map.bytes);
+    await folders.open(pupil.id);
+    expect(await store.read([...film, map.name])).not.toBeNull();
+    at += 2 * 60_000;
+    await folders.open(pupil.id);
+    expect(await store.read([...film, map.name])).toBeNull();
+  });
 });
