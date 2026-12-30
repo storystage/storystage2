@@ -631,6 +631,27 @@ describe('joints, as the runtime gives them (getJoint)', () => {
     });
   });
 
+  it('go by their own axes in a limb, as in Alice, so a hand isn’t bent to aim its fingers', async () => {
+    const handAt = { object: it_, joint: jointName('leftHand') };
+    const hand: Value = { kind: 'joint', object: it_, joint: 'leftHand' };
+    const stage = await loaded({
+      jointsFor: () => [handAt.joint],
+      jointTurns: new Map([[handAt.joint, axisTurns({ x: 1, y: 0, z: 0 }, 0.1)]]),
+    });
+    const own = () =>
+      (stage.answer({ kind: 'drawn', object: handAt, at: stage.time() }).value as DrawnPlace).axes;
+    drive(stage, 'turnToFace', hand, { target: obj(other) });
+    close(heading(own()), 0.25);
+    drive(stage, 'orientToUpright', hand, {});
+    close(rotate(own(), { x: 0, y: 1, z: 0 }).y, 1);
+    drive(stage, 'orientTo', hand, { target: obj(other) });
+    const [mine, theirs] = [own(), stage.transform(other).rotation];
+    close(
+      Math.abs(mine.x * theirs.x + mine.y * theirs.y + mine.z * theirs.z + mine.w * theirs.w),
+      1,
+    );
+  });
+
   it("can't move, which is a fault at the block (decision 0051)", async () => {
     const stage = await loaded();
     expect(() =>

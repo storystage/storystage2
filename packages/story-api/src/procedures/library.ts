@@ -30,6 +30,7 @@ import {
 import {
   CAMERA,
   SCENE,
+  inLimb,
   micros,
   type AnimationStyle,
   type JointName,
@@ -301,8 +302,29 @@ function* drawn(object: Target, context: StoryContext): Generator<StoryWait, Dra
   return (yield* ask({ kind: 'drawn', object, at: context.now })).value as DrawnPlace;
 }
 
+/** The same as it rests, pointing along +Z of its own axes. */
+function* resting(
+  object: Target,
+  context: StoryContext,
+): Generator<StoryWait, DrawnPlace, unknown> {
+  const at = (yield* ask({ kind: 'transform', object, at: context.now })).value as Transform;
+  return { position: at.position, rotation: at.rotation, axes: at.rotation };
+}
+
 // ---- A joint that faces or lines up (spec 02, section 2b, rule 13) ----------------------------
 // The stage only turns a joint (decision 0051), so each of these works out one turn for it.
+
+/**
+ * Where a thing is, and which way it faces for these blocks. A limb's joint goes by its own axes, as
+ * in Alice: turned until its fingers face something, a hand bends further than a wrist can (the
+ * owner, 30 Dec, of `pointAt`).
+ */
+function* facing(object: Target, context: StoryContext): Generator<StoryWait, DrawnPlace, unknown> {
+  const it = yield* drawn(object, context);
+  return typeof object === 'object' && 'joint' in object && inLimb(object.joint)
+    ? { ...it, rotation: it.axes }
+    : it;
+}
 
 /** A turn about an axis in the scene. */
 interface SceneTurn {
@@ -518,8 +540,8 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...timing(call),
       });
     // Only left or right, so a head that's nodding still nods: `pointAt` looks up or down as well.
-    const me = yield* drawn(thing(call.target, 'The object'), context);
-    const them = yield* drawn(target, context);
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(target, context);
     const faces = level(rotate(me.rotation, FORWARD));
     const way = level(sub(them.position, me.position));
     const turns = faces === null || way === null ? 0 : wrapTurns(way - faces);
@@ -535,8 +557,8 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...by,
         ...timing(call),
       });
-    const me = yield* drawn(thing(call.target, 'The object'), context);
-    const upright = by.up ? rotate((yield* drawn(by.up, context)).rotation, UP) : UP;
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const upright = by.up ? rotate((yield* facing(by.up, context)).rotation, UP) : UP;
     // The shortest turn that takes its own top to there, or half a turn if it's upside down.
     const top = rotate(me.rotation, UP);
     const about = cross(top, upright);
@@ -557,8 +579,10 @@ export const STORY_LIBRARY: StoryLibrary = {
     // A joint points by turning, from the way it points now (`DrawnPlace`) to the target.
     const joint = call.target;
     const at = { object: joint.object as ObjectId, joint: joint.joint as JointName };
-    const me = yield* drawn(at, context);
-    const them = yield* drawn(thing(call.args.target, 'target'), context);
+    // A limb goes as it did before (the owner, 30 Dec): it's to point as a body can, in a later release.
+    const place = inLimb(at.joint) ? resting : drawn;
+    const me = yield* place(at, context);
+    const them = yield* place(thing(call.args.target, 'target'), context);
     const way = sub(them.position, me.position);
     const ahead = rotate(me.rotation, FORWARD);
     const n = Math.hypot(way.x, way.y, way.z);
@@ -585,8 +609,8 @@ export const STORY_LIBRARY: StoryLibrary = {
         to: { lineUpWith: target },
         ...timing(call),
       });
-    const me = yield* drawn(thing(call.target, 'The object'), context);
-    const them = yield* drawn(target, context);
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(target, context);
     const by = turnBetween(me.rotation, them.rotation);
     return yield* turnJoint(call, call.target, context, me, by);
   },
@@ -992,8 +1016,8 @@ export const STORY_LIBRARY: StoryLibrary = {
     return objectValue(vehicle ?? SCENE);
   },
   *isFacing(call, context) {
-    const me = yield* drawn(thing(call.target, 'The object'), context);
-    const them = yield* drawn(thing(call.args.other, 'other'), context);
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(thing(call.args.other, 'other'), context);
     // In my own axes, is it in front of me? Alice's test, with forward +Z (spec 02, Directions).
     return rotate(back(me.rotation), sub(them.position, me.position)).z > 0;
   },

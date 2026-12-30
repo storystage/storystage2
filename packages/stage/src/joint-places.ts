@@ -7,7 +7,13 @@
  * learner's turns alone put it.
  */
 import { jointsOf, skeletonOf } from '@storystage/backstage';
-import type { JointName, Quat, StoryClass, Vec3 } from '@storystage/story-api';
+import {
+  inLimb,
+  type JointName,
+  type Quat,
+  type StoryClass,
+  type Vec3,
+} from '@storystage/story-api';
 import type { Shown } from './actions.ts';
 import type { Box } from './hull.ts';
 import type { Body } from './humanoid/body.ts';
@@ -137,8 +143,8 @@ export function jointNow(joint: JointName, now: JointsNow): Frame | null {
   return frames(now)(joint);
 }
 
-/** A joint of an arm, a leg, a finger, a wing or a fin, by its side, and none of a face or a foot. */
-const LIMB = /^(left|right|front|back)(?!.*(Eye|Ear|Horn|Bell|Plumage|[Ff]oot|Toe))|^(tail|trunk)/;
+/** A foot and its toes point as the model faces, not along the leg. */
+const FOOT = /[Ff]oot|Toe/;
 
 /**
  * Which way each joint points at rest, in the model's axes: an arm's, a leg's or a tail's along it,
@@ -151,7 +157,7 @@ export function jointFronts(
 ): Map<JointName, Quat> {
   const fronts = new Map<JointName, Quat>();
   for (const [joint, here] of rest) {
-    if (!LIMB.test(joint)) continue;
+    if (!inLimb(joint) || FOOT.test(joint)) continue;
     const next = [...rest].filter(([j]) => parents.get(j) === joint);
     const above = rest.get(parents.get(joint) ?? ('' as JointName));
     const on = next.reduce((sum, [, p]) => add(sum, sub(p, here)), { x: 0, y: 0, z: 0 });

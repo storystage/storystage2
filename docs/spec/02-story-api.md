@@ -169,10 +169,13 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
     - `place` beside a joint: Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways. Here only the head's turn counts, from the way its object faces.
     - `place` beside a joint: Alice lines the thing up with the joint. Here it's with the middle of the joint's skin.
     - `orientTo` and `moveAndOrientTo` a joint: Alice goes by the joint's own axes, which are tilted at most joints. Here it's by how far the joint has turned from rest, as it was before issue 1488.
-12. **Which way a joint points,** for `pointAt` on a joint. A joint of an arm, a leg, a wing or a tail points along it, so `pointAt` with a hand aims its fingers. Any other joint, such as a head, points the way its object faces at rest. This is so in every film, as rule 1 is: before, it went by the joint's own axes, so most animals' heads and most hands missed. Alice's own models are as they were, as their joints were made to point.
+12. **Which way a joint points,** for `pointAt` on a joint. A head, and any other joint that isn't in a limb, points the way its object faces at rest. This is so in every film, as rule 1 is: before, it went by the joint's own axes, so most animals' heads missed.
+    - A joint in a limb (`inLimb`: an arm, a hand, a leg, a wing, a tail) goes by its own axes, as before, so most hands miss. Turned until its fingers aim, a hand bends further than a wrist can (the owner, 30 December 2026), so that waits for a design of its own.
+    - The `drawn` question says where any joint is and which way it points: a limb's points along it, so a hand's is the way of its fingers. Alice's own models are as they were, as their joints were made to point.
 13. **A block done by a joint** ("cat's head, turn to face dog"). Both editors have offered every block for turning since joints came in, but until 30 December 2026 only `turn`, `roll` and `pointAt` ran: the other three stopped the film (S6 found it in two games made in Alice). Each now works out one turn for the joint as it starts, by the shortest way, from the way it points (rule 12):
     - `turnToFace` turns it left or right only, as seen from above, so a head that's nodding still nods. `pointAt` looks up or down too.
     - `orientToUpright` brings its up to the scene's, or to `upAsSeenBy`'s.
+    - A joint in a limb goes by its own axes in all three, as in Alice, for the reason rule 12 gives. Of 76 worlds made in Alice, one does any of this to a limb, once: it turns a thumb upright. Four do it to heads, 68 times.
     - `orientTo` makes it point as the target does, a target joint by rule 12 too.
     - A joint still doesn't move (decision 0051), and a sound it plays is its object's.
 
@@ -346,8 +349,8 @@ An event kind is the `event` of a `listener` in the AST.
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | `key` | move {object} with the arrow keys |
-| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | `needs:joystick` | steer {object} with the joystick |
-| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | `needs:joystick` | when {button} is pressed |
+| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | `steer` | steer {object} with the joystick |
+| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | `button` | when {button} is pressed |
 | `letViewerMove` | `objects: Model[]` | — | — | `drag` | let the viewer move {objects} |
 | `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | `dropped` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | `runtime` | every {seconds} seconds |
@@ -368,7 +371,7 @@ An event kind is the `event` of a `listener` in the AST.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** `steerWithJoystick` and `buttonPress` are in the catalogue, but nothing runs them yet, so no menu offers them (`OFFERED_EVENTS`, one list for both editors and the Prompter). What's particular to them:
+**The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** Both editors and the Prompter offer `steerWithJoystick` and `buttonPress` (`OFFERED_EVENTS`, one list for all three), since the runtime and the stage run them (S2, 30 Dec 2026). What's particular to them:
 - **Which button, and the words on it, are fixed before the scene starts,** as its strip is drawn first. The check refuses a value that would be worked out as the scene plays, and the menus don't offer one.
 - **The words** are 12 characters at most, spaces at the ends not counted (`buttonWordsFit`), and none means the button's number. If two events in a scene put different words on one button, the first event's show (`wordsOnButtons`), and both editors say so beside the other.
 - **`buttonPress` and not `controlButtonPress`:** `Key` has `control`, the Ctrl key.
@@ -544,9 +547,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 9. **A sound takes as long as it plays** (decision 0076, workplan 11.7; agreed with S2 and S5, 26 Nov 2026). `playAudio` sends the stage's `sound` command, naming the sound exactly as the block does (an imported clip's id, such as `sn1`, or a shelf sound's Backstage id), with the part the film uses as its `duration` and the block's own `node` (so the Sound view can go to it, even when two start at once), and waits for it, as Alice's does; to play one under the action, put it in a do together. Anything can play a sound, the scene too. The lengths come from the runtime's `load` message, as `StoryContext.sounds` (S2), so nothing is decoded while a program runs. A sound the film hasn't got (a clip that's gone, or a shelf id this Backstage lacks) is `missing`: it takes no time, plays as silence, and the stage's `missing()` lists it once, after what the load couldn't find, for the rough cut's and the automatic check's notes. The stage shows nothing for a sound and plays none: Rehearse's player does (`packages/sound`), and the export mixes each at its command's start, cut by its scene's end, from the measured timeline (spec 08 section 4). A sound nobody has chosen plays nothing and takes no time, so the film goes on: in Alice a method can be given no sound to play (S6, 30 December 2026).
 
 <!-- catalog:stage -->
-| Need | What it asks for | Blocks |
-| --- | --- | --- |
-| `joystick` | The joystick’s position, and a press and a release of its two buttons (spec 22, section 5.2) | `steerWithJoystick`, `buttonPress` |
+Nothing is waiting: every block runs.
 <!-- /catalog:stage -->
 
 ## 9a. The program check

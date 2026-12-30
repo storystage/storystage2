@@ -1,4 +1,12 @@
-import { FILE_LIMIT, KEPT_FILE, type FilePicker, type PupilFolder } from '@storystage/host';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  BROWSER_POLICY,
+  FILE_LIMIT,
+  KEPT_FILE,
+  type FilePicker,
+  type PupilFolder,
+} from '@storystage/host';
 import { FILM_FILE_LIMIT } from '@storystage/export';
 import { memoryClassFolders, memoryFilePicker, memoryStore } from '@storystage/host/testing';
 import {
@@ -151,4 +159,22 @@ describe('the host and production agree', () => {
       expect(back.sort()).toEqual([...list].sort());
     }
   });
+});
+
+// One choice, the owner's, in four files: `PICTURES_TO_BEGIN_WITH` decides, and the rest follow.
+it('starts with pictures on or off alike in the apps, the browser, the template and the spec', () => {
+  const read = (path: string) =>
+    readFileSync(resolve(import.meta.dirname, '../../../..', path), 'utf8');
+  const tauri = 'apps/desktop/src-tauri';
+  const said = [
+    [`${tauri}/policy/src/lib.rs`, /PICTURES_TO_BEGIN_WITH: bool = (true|false);/],
+    [
+      `${tauri}/plugins/managed-config/android/src/main/res/xml/app_restrictions.xml`,
+      /android:key="pictures\.add"[^>]*android:defaultValue="(true|false)"/,
+    ],
+    ['docs/spec/05-keys-privacy-switches.md', /\| `pictures\.add` \|[^|]*\| `(true|false)` \|/],
+  ] as const;
+  for (const [path, line] of said) {
+    expect(line.exec(read(path))?.[1], path).toBe(String(BROWSER_POLICY.pictures.add));
+  }
 });

@@ -59,6 +59,10 @@ export const SCENE = 'scene' as ObjectId;
 export const backstageId = (s: string) => s as BackstageId;
 export const jointName = (s: string) => s as JointName;
 
+/** A joint of an arm, a leg, a wing, a fin, a tail or a trunk, and none of a head or a body. */
+const LIMB = /^(left|right|front|back)(?!.*(Eye|Ear|Horn|Bell|Plumage))|^(tail|trunk)/;
+export const inLimb = (joint: JointName): boolean => LIMB.test(joint);
+
 /** The Story API classes (WP4.1), Alice's names without the `S` prefix, and `Light`. */
 export const STORY_CLASSES = [
   'Scene',
@@ -121,9 +125,44 @@ export type ShotType = (typeof SHOT_TYPES)[number];
 
 // ---- What a scene starts with ----------------------------------------------------------------
 
-/** A labelled outline standing in for a model that isn't in Backstage yet (WP10.9). */
+/**
+ * The simple shapes a stand-in can be drawn as (format 1.21.0): Alice's six, and its billboard, a
+ * flat board. `StandIn.size` is each one's box, so nothing else about it is saved:
+ *
+ * - `box`: its sides. `ball`: its diameter, the same all three ways.
+ * - `cylinder` and `cone`: X and Z the diameter across the base, Y the height, a cone's point at the
+ *   top.
+ * - `disc`: flat on the ground, X and Z its diameter. `ring`: flat as well, X and Z its whole width,
+ *   and Y how thick its tube is, so the hole is X less two Ys.
+ * - `billboard`: X its width and Y its height, facing the front.
+ *
+ * They stand on their origin, as a model does, but a `ball`, a `disc` and a `ring` have it at their
+ * centre, as in Alice, so what was placed and turned there lands the same here.
+ */
+export const STAND_IN_SHAPES = [
+  'box',
+  'ball',
+  'cylinder',
+  'cone',
+  'disc',
+  'ring',
+  'billboard',
+  'text',
+] as const;
+export type StandInShape = (typeof STAND_IN_SHAPES)[number];
+
+/**
+ * A labelled outline standing in for a model that isn't in Backstage yet (WP10.9), or a simple shape
+ * (`shape`).
+ */
 export interface StandIn {
   readonly standIn: string;
+  /**
+   * The simple shape it's drawn as, one of `STAND_IN_SHAPES` (format 1.21.0). It's never worked out
+   * from the label, as a learner may call a stand-in "Box". Text, not `StandInShape`, as a film from a
+   * newer StoryStage may have one this one doesn't know: read it with `shapeOf`.
+   */
+  readonly shape?: string;
   /**
    * Its box, in metres at scale 1: width (X), height (Y) and depth (Z), each above 0 and at most
    * 1,000. It stands on its origin, centred across and front to back, as a model does: from
@@ -132,6 +171,62 @@ export interface StandIn {
    */
   readonly size?: Vec3;
 }
+
+/** The shape a stand-in is drawn as, or `null` for the labelled outline: no shape, or an unknown one. */
+export const shapeOf = ({ shape }: StandIn): StandInShape | null =>
+  STAND_IN_SHAPES.find((s) => s === shape) ?? null;
+
+/** The class an object of a shape is, which a scene's cast and its frames don't say themselves. */
+export const classOfShape = (shape: StandInShape): 'Text' | 'Billboard' | 'Prop' =>
+  shape === 'text' ? 'Text' : shape === 'billboard' ? 'Billboard' : 'Prop';
+
+/** The size a new one of each shape starts at, as `StandIn.size`: 1 metre across, as in Alice. */
+export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
+  box: { x: 1, y: 1, z: 1 },
+  ball: { x: 1, y: 1, z: 1 },
+  cylinder: { x: 1, y: 1, z: 1 },
+  cone: { x: 1, y: 1, z: 1 },
+  disc: { x: 1, y: 0.01, z: 1 },
+  ring: { x: 1, y: 0.25, z: 1 },
+  billboard: { x: 1, y: 1, z: 0.01 },
+  // Only how tall its lines are means anything.
+  text: { x: 0.01, y: 1, z: 0.01 },
+};
+
+/**
+ * How far a stand-in's origin is above its underside, in metres at scale 1. A ball and a ring have
+ * theirs at the centre, as in Alice, so one placed at 0 is half in the ground. A disc is measured as
+ * 1 cm thick.
+ */
+export function originHeight(model: BackstageId | StandIn): number {
+  const shape = typeof model === 'string' ? null : shapeOf(model);
+  if (shape === 'disc') return 0.005;
+  if (shape !== 'ball' && shape !== 'ring') return 0;
+  return ((model as StandIn).size?.y ?? 1) / 2;
+}
+
+/**
+ * Whether two are the same thing: the same Backstage id, or stand-ins with the same label and shape.
+ * So a learner's own stand-in called "Ball" isn't the simple shape. Their sizes may differ.
+ */
+export const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn): boolean =>
+  typeof a === 'string' || typeof b === 'string'
+    ? a === b
+    : a.standIn === b.standIn && a.shape === b.shape;
+
+/** One name for each thing `sameModel` tells apart, to use as a key. */
+export const modelKeyOf = (model: BackstageId | StandIn): string =>
+  typeof model === 'string'
+    ? model
+    : model.shape === undefined
+      ? `standIn:${model.standIn}`
+      : `shape:${model.shape}:${model.standIn}`;
+
+/**
+ * The most characters of 3D text that are kept in a set-up, and drawn. A block's words can be far
+ * longer (`setValue`), so the stage draws this many of them.
+ */
+export const TEXT_MODEL_LENGTH = 1000;
 
 /** How a placed light shines (spec 21, section 5): all round, or in a cone the way it faces. */
 export type LightKind = 'point' | 'spot';
@@ -162,6 +257,11 @@ export interface SceneObjectSetup {
   readonly opacity?: number;
   /** A paint name from the Story API's list, or a `#rrggbb` colour. */
   readonly paint?: string;
+  /**
+   * The colour of a billboard's back, as `paint` is (format 1.21.0). Only on a `Billboard`. Left out,
+   * its back is as its front.
+   */
+  readonly backPaint?: string;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**
@@ -174,6 +274,12 @@ export interface SceneObjectSetup {
    * section 5). A stand-in with this is a light too. It means nothing on anything else.
    */
   readonly light?: LightChange;
+  /**
+   * The words a 3D text starts with, at most `TEXT_MODEL_LENGTH` characters, on as many lines as it
+   * has line breaks (format 1.21.0). Only on a `Text`. Empty, it draws nothing. Left out,
+   * it's a labelled outline until a block sets its words, as before.
+   */
+  readonly text?: string;
 }
 
 /** A place a track goes through, in the scene's space. */
