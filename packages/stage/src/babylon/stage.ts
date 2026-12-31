@@ -2560,7 +2560,7 @@ function place(
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'
-          ? buildShape(object.id, shape, scene, box)
+          ? buildShape(object.id, shape, scene, box, on('front'))
           : buildStandIn(object.id, label, scene, box);
     return {
       view,

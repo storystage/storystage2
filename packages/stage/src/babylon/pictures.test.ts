@@ -284,6 +284,30 @@ describe('pictures on a billboard', () => {
     expect(taken).toBeGreaterThan(0.97 * PICTURE_MEMORY);
   });
 
+  it('goes round a simple shape until it’s painted, lit as the shape is', async () => {
+    for (const shape of ['box', 'ball', 'cylinder', 'cone', 'disc'] as const) {
+      const model = { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } };
+      const { stage } = await load(setup({ class: 'Prop', model, frontPicture: 'square' }), {
+        square: png(10, 10),
+      });
+      const shown = () =>
+        sceneOf(stage)
+          .meshes.filter((m) => m.name.startsWith('sign') && m.isEnabled())
+          .map((m) => m.name);
+      const paint = (at: number, colour: string | null) =>
+        cmd(at, 1, { object: objectId('sign'), kind: 'paint', paint: colour });
+      expect(shown()).toEqual(['sign picture']);
+      const { material } = sceneOf(stage).meshes.find((m) => m.name === 'sign picture')!;
+      expect((material as StandardMaterial).disableLighting).toBe(false);
+      stage.schedule([paint(1, 'red'), paint(3, null)]);
+      stage.seek(micros(1.5));
+      expect(shown()).toEqual([`sign ${shape}`]);
+      stage.seek(micros(3.5));
+      expect(shown()).toEqual(['sign picture']);
+      expect((material as StandardMaterial).diffuseColor.toHexString()).toBe('#FFFFFF');
+    }
+  });
+
   describe('on an empty board', () => {
     const WORDS = 'Best size: about 2,000 pixels on the longer side';
     const crosses = (stage: BabylonStage) =>

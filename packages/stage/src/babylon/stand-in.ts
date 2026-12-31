@@ -5,7 +5,10 @@
  */
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
@@ -15,11 +18,13 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import type { StandInShape, Vec3 } from '@storystage/story-api';
+import type { StandInShape, Transform, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
-import { STAND_IN_BOX } from '../timeline.ts';
+import { STAND_IN_BOX, type ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
-import { ObjectView, type ViewParts } from './view.ts';
+import { pictured, type ScenePicture } from './pictures.ts';
+import { ObjectView, type Motion, type ViewParts } from './view.ts';
+import { wrappedBall, wrappedBox, wrappedCylinder } from './wrapped.ts';
 
 const PALE = { r: 0.82, g: 0.84, b: 0.88 };
 const DARK = { r: 0.32, g: 0.36, b: 0.44 };
@@ -121,8 +126,65 @@ function shapeMesh(shape: DrawnShape, name: string, { x, y, z }: Vec3, scene: Sc
   return mesh;
 }
 
-/** A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. */
-export function buildShape(name: string, shape: DrawnShape, scene: Scene, box: Box): ObjectView {
+/** The same shape, with room for a picture as Alice puts it there. */
+function wrappedShape(shape: DrawnShape, size: Vec3): VertexData | null {
+  switch (shape) {
+    case 'box':
+      return wrappedBox(size);
+    case 'ball':
+      return wrappedBall(size, SIDES);
+    case 'cylinder':
+    case 'disc':
+      return wrappedCylinder(size, SIDES);
+    case 'cone':
+      return wrappedCylinder(size, SIDES, 'point');
+    case 'ring':
+      return null;
+  }
+}
+
+/** A simple shape with a picture over the whole of it, or its colour once it's painted. */
+class PicturedShape extends ObjectView {
+  private readonly plain: Mesh;
+  private readonly picture: Mesh;
+  private readonly surface: StandardMaterial;
+
+  constructor(parts: ViewParts, plain: Mesh, picture: Mesh, surface: StandardMaterial) {
+    super({
+      ...parts,
+      meshes: [...parts.meshes, picture],
+      paintable: [...parts.paintable, surface],
+    });
+    this.plain = plain;
+    this.picture = picture;
+    this.surface = surface;
+    this.turnTo(true);
+  }
+
+  override show(state: ObjectState, where: Transform, motion?: Motion): void {
+    super.show(state, where, motion);
+    // A picture has its own colours, whatever the shape was painted before.
+    this.surface.diffuseColor = Color3.White();
+    this.turnTo(state.picture !== null);
+  }
+
+  private turnTo(picture: boolean): void {
+    this.picture.setEnabled(picture);
+    this.plain.setEnabled(!picture);
+  }
+}
+
+/**
+ * A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. An
+ * Alice world may give it a picture (`wrapped.ts`).
+ */
+export function buildShape(
+  name: string,
+  shape: DrawnShape,
+  scene: Scene,
+  box: Box,
+  picture?: ScenePicture,
+): ObjectView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
   root.rotationQuaternion = Quaternion.Identity();
@@ -132,7 +194,18 @@ export function buildShape(name: string, shape: DrawnShape, scene: Scene, box: B
   mesh.position.y = (min.y + max.y) / 2;
   const surface = plainMaterial(`${name} ${shape}`, WHITE, scene);
   mesh.material = surface;
-  return new ObjectView({ root, meshes: [mesh], box, paintable: [surface] });
+  const parts = { root, meshes: [mesh], box, paintable: [surface] };
+  const around = picture && wrappedShape(shape, size);
+  if (!around) return new ObjectView(parts);
+  const shown = new Mesh(`${name} picture`, scene);
+  around.applyToMesh(shown);
+  shown.parent = root;
+  shown.position.y = mesh.position.y;
+  const paper = pictured(shown.name, picture.texture, scene);
+  // Where it's cut out, its far side shows through from inside.
+  paper.backFaceCulling = picture.outline === null;
+  shown.material = paper;
+  return new PicturedShape(parts, mesh, shown, paper);
 }
 
 /** The block drawn is the box the timeline measures (`standInBox`), standing on its origin. */
