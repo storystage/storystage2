@@ -76,6 +76,7 @@
   "export.tooLongLoop": "If scene {n} should be shorter, look for a loop that never ends.",
   "export.longerElsewhere": "To make a film of up to {most} minutes, use the Windows app, or Chrome or Edge on a Windows computer.",
   "export.longerInBrowser": "To make a film of up to {most} minutes, use Chrome or Edge on a Windows computer.",
+  "export.longerFromApp": "To make a film of up to {most} minutes, choose Save a copy in the Film menu. Then go to app.storystage.org in Chrome or Edge on this computer, and choose Open a copy.",
   "export.longerAt720p": "To export up to {most} minutes, choose 720p.",
   "export.refused": "This film can be shown in school, but it can’t be exported to share outside it:",
   "export.start": "Export film",

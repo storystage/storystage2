@@ -95,7 +95,9 @@ const longerWhere = (device: FilmDevice, limit: number) => {
   if (longestFilm(device) > limit) return 'export.longerAt720p';
   // The Windows app is named only while it makes longer ones itself (`LONGEST_ON`).
   const app = longestFilm({ toDisk: true, computer: 'windowsApp' });
-  return app < longestFilm({ toDisk: true }) ? 'export.longerInBrowser' : 'export.longerElsewhere';
+  if (app === longestFilm({ toDisk: true })) return 'export.longerElsewhere';
+  // Somebody in the app may not know that StoryStage runs in a browser too (D).
+  return device.computer === 'windowsApp' ? 'export.longerFromApp' : 'export.longerInBrowser';
 };
 
 const STEPS = ['frames', 'credits', 'saving'] as const;

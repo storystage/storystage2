@@ -295,7 +295,9 @@ describe('ExportDialog', () => {
       () => {
         setup({ timeline: long(), device: app });
         expect(notes()).toMatch(stops);
-        expect(notes()).toContain(ELSEWHERE);
+        expect(notes()).toContain(
+          'To make a film of up to 15 minutes, choose Save a copy in the Film menu. Then go to app.storystage.org in Chrome or Edge on this computer, and choose Open a copy.',
+        );
         expect(notes()).not.toContain('the Windows app');
       },
     );
