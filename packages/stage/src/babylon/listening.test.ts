@@ -71,6 +71,7 @@ describe('the page, as a film plays', () => {
     vi.stubGlobal(
       'window',
       Object.assign(new EventTarget(), {
+        document: Object.assign(new EventTarget(), { hidden: false }),
         requestAnimationFrame: (then: () => void) => setTimeout(then, 16),
         cancelAnimationFrame: (id: number) => clearTimeout(id),
       }),
@@ -122,6 +123,38 @@ describe('the page, as a film plays', () => {
     const over = count();
     await wait(120);
     expect(count()).toBe(over);
+    engine.dispose();
+  });
+
+  it('lets go of its keys as the browser’s menu opens, or the page is hidden', async () => {
+    const { send, heard, engine } = await onPage([]);
+    const down = () => {
+      for (const code of ['ArrowUp', 'ArrowLeft']) send('keydown', { key: code, code });
+      send('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', repeat: true });
+      heard.length = 0;
+    };
+    const menu = () => new Event('contextmenu', { cancelable: true });
+    const { document: page } = window;
+    down();
+    // A press that the stage or a button took opens no menu.
+    const taken = menu();
+    taken.preventDefault();
+    window.dispatchEvent(taken);
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(heard).toEqual([]);
+    for (const leave of [
+      () => window.dispatchEvent(menu()),
+      () => {
+        Object.assign(page, { hidden: true });
+        page.dispatchEvent(new Event('visibilitychange'));
+      },
+    ]) {
+      down();
+      leave();
+      expect(heard.map((e) => e.kind)).toEqual(['keyRelease', 'keyRelease']);
+      await wait(600);
+      expect(heard.length).toBe(2);
+    }
     engine.dispose();
   });
 

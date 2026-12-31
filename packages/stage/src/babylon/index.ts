@@ -147,11 +147,26 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     if (e.key === 'Meta') keys.clear();
     else keys.up(e.code ?? '', keyName(e.key));
   };
+  // While the browser's own menu is open, the page isn't told of a key let go. One that's still down
+  // comes back with the computer's next repeat (S3's review). A stage or a button that takes the
+  // press stops the menu.
+  const menu = (e: MouseEvent) => {
+    if (!e.defaultPrevented) keys.clear();
+  };
+  // A page hidden with no word of leaving the window, as by a gesture on a tablet.
+  const { document: page } = window;
+  const hidden = () => {
+    if (page.hidden) letGo();
+  };
   window.addEventListener('blur', letGo);
+  window.addEventListener('contextmenu', menu);
+  page.addEventListener('visibilitychange', hidden);
   window.addEventListener('keyup', keyUp, true);
   engine.onDisposeObservable.addOnce(() => {
     if (next !== null) window.cancelAnimationFrame(next);
     window.removeEventListener('blur', letGo);
+    window.removeEventListener('contextmenu', menu);
+    page.removeEventListener('visibilitychange', hidden);
     window.removeEventListener('keyup', keyUp, true);
   });
   canvas.addEventListener(

@@ -96,7 +96,7 @@ export class HeldKeys {
   }
 
   private gap(): number {
-    return this.gaps.toSorted((a, b) => a - b)[this.gaps.length >> 1] ?? GAP_MS;
+    return [...this.gaps].sort((a, b) => a - b)[this.gaps.length >> 1] ?? GAP_MS;
   }
 
   /** A key let go. The page may say so twice, and only one that went down here counts. */
