@@ -996,6 +996,30 @@ test('the Room’s floor doesn’t cover what stands on it, from a new scene’s
   expect(problems).toEqual([]);
 });
 
+for (const renderer of ['webgl2', 'auto'])
+  test(`the Room is seen into from outside only when its film says so (${renderer})`, async ({
+    page,
+  }) => {
+    const problems = await open(page);
+    const r = await call<{
+      used: string;
+      shut: Record<string, number>;
+      opened: Record<string, number>;
+      again: boolean;
+      line: boolean;
+    }>(page, 'openRoom', renderer);
+    console.log(JSON.stringify(r));
+    for (const from of ['front', 'behind', 'right', 'left']) {
+      expect(r.shut[from], from).toBe(0);
+      expect(r.opened[from], from).toBeGreaterThan(0.01);
+    }
+    expect(r.opened.above).toBeGreaterThan(0.01);
+    // Shut again, it's as it was; and from inside there's nothing to tell them apart.
+    expect(r.again).toBe(true);
+    expect(r.line).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
 test('imports Babylon.js by module, and loads the glTF loader only when it needs it', async ({
   page,
 }) => {
