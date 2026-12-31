@@ -913,7 +913,7 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       expect(says(...paint('BLACK_TILES', 'BLACK', 'BLACK_TILES'))).toEqual(colours);
       expect(says(set('setWallPaint', make('Color', 0.1, 0.2, 0.3)))).toEqual(colours);
       expect(says(set('setOpacity', n('DoubleLiteral', { value: 0.5 })))).toEqual([
-        'how see-through the room is',
+        'the room’s opacity',
       ]);
       const at = (x: number) => set('setPositionRelativeToVehicle', make('Position', x, 0, 0));
       expect(says(at(2))).toEqual(['where the room is']);
@@ -950,6 +950,9 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
         backdrop: ROOM,
         says: ['attic, Alice’s SRoom'],
       });
+      expect(importSetUp(world([room, other], usual)).gaps.map((g) => g.why)).toEqual([
+        'A scene in StoryStage can have only one room, so this one was left out.',
+      ]);
     });
   });
 

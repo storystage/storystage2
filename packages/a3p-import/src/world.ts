@@ -571,7 +571,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       markerNames.set(name, f);
       continue;
     } else if (aliceClass === 'SRoom' && roomName === null) {
-      // The scene's backdrop, as our Room is. A second one is reported, as anything else is.
+      // The scene's backdrop, as our Room is. A second one is left out, and reported.
       roomName = name;
       continue;
     }
@@ -584,7 +584,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         kind: 'class',
         what: `${words(name)}, Alice’s ${aliceClass ?? 'unknown thing'}`,
         where,
-        why: 'StoryStage has no kind of object like it, so it was left out.',
+        why:
+          aliceClass === 'SRoom'
+            ? 'A scene in StoryStage can have only one room, so this one was left out.'
+            : 'StoryStage has no kind of object like it, so it was left out.',
       });
       leftOut.add(name);
       continue;
@@ -1161,16 +1164,16 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       'StoryStage’s Room has a wooden floor, yellow walls and a white ceiling, so it has those instead.',
     );
   if (hasRoom && room.opacity < 1)
-    ofRoom('how see-through the room is', 'StoryStage’s Room is always solid, so this one is.');
+    ofRoom('the room’s opacity', 'StoryStage’s Room is always solid, so this one is too.');
   if (hasRoom && room.moved)
     ofRoom(
       'where the room is',
-      'StoryStage’s Room is always in the middle of the scene, so this one is, and things may need putting back in their places.',
+      'StoryStage’s Room is always in the middle of the scene, so this one is too. Check your people and things, and move any that are in the wrong place.',
     );
   if (hasRoom && groundAppearance !== undefined && groundSeen)
     ofRoom(
       'the ground outside the room',
-      'A scene in StoryStage has a room or a ground, not both, so it has the room.',
+      'A scene in StoryStage has a room or a ground, not both, so this one has the room.',
     );
   if (!hasRoom && groundAppearance !== undefined && !ground && groundSeen)
     gap({
