@@ -1,7 +1,7 @@
 import { exampleProduction } from '@storystage/production';
 import { describe, expect, it } from 'vitest';
 import * as staging from './index.ts';
-import { backdropPartOf, sceneFrames, withBackdrop, withCamera } from './scene.ts';
+import { backdropPartOf, sceneFrames, withBackdrop, withCamera, withSetup } from './scene.ts';
 
 // What setting the stage needs of a scene, and that the whole package loads where S7's
 // evaluation harness runs the Prompter: plain Node, with no DOM, canvas or WebGL.
@@ -37,6 +37,15 @@ describe('@storystage/staging', () => {
     const sky = withBackdrop(p, scene, 'sky', 'storystage/Sky/night');
     expect(sky.scenes[0]!.setup.backdrop.sky).toBe('storystage/Sky/night');
     expect(sky.scenes[1]).toBe(p.scenes[1]);
+    const clear = withSetup(p, scene, (setup) => ({
+      ...setup,
+      backdrop: { ...setup.backdrop, groundOpacity: 0 },
+    }));
+    const { backdrop } = withBackdrop(clear, scene, 'sky', 'storystage/Sky/night').scenes[0]!.setup;
+    expect(backdrop.groundOpacity).toBe(0);
+    const grass = withBackdrop(clear, scene, 'ground', 'storystage/Ground/grass').scenes[0]!.setup;
+    expect(grass.backdrop.ground).toBe('storystage/Ground/grass');
+    expect(grass.backdrop).not.toHaveProperty('groundOpacity');
     const transform = { ...p.scenes[0]!.setup.camera.transform, position: { x: 1, y: 2, z: 3 } };
     expect(withCamera(p, scene, transform).scenes[0]!.setup.camera.transform).toEqual(transform);
   });

@@ -379,10 +379,16 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   // Everything casts a shadow unless this is false (format 1.12.0).
   if (setup.shadows !== undefined) s.boolean(setup.shadows, 'setup.shadows');
   const b = setup.backdrop;
-  if (s.object(b, 'setup.backdrop', [], ['ground', 'sky', 'lighting', 'fog'])) {
+  if (s.object(b, 'setup.backdrop', [], ['ground', 'groundOpacity', 'sky', 'lighting', 'fog'])) {
     for (const k of ['ground', 'sky', 'lighting'] as const)
       if (b[k] !== undefined) s.string(b[k], `setup.backdrop.${k}`);
     if (b.fog !== undefined) s.number(b.fog, 'setup.backdrop.fog', 0, 1);
+    // How solid the ground is (format 1.21.0): nothing to say it of without a ground.
+    if (b.groundOpacity !== undefined) {
+      if (b.ground === undefined)
+        s.fail('setup.backdrop.groundOpacity', 'should be only beside a ground');
+      else s.number(b.groundOpacity, 'setup.backdrop.groundOpacity', 0, 1);
+    }
   }
   s.array(setup.objects, 'setup.objects', (o, p) => {
     // `joints` (format 1.5.0) and `jointPlaces` (1.21.0) are only allowed here: `keptJoints` and

@@ -321,7 +321,8 @@ export interface SceneObjectSetup {
   readonly vehicle?: ObjectId | null;
   /**
    * Its pose (07-ux section 7.2): each joint's turn from its rest pose, in the joint's own axes,
-   * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
+   * as a unit quaternion. Joints only turn (decision 0051; but see `jointPlaces`, 0109). A joint
+   * left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
   /**
@@ -364,6 +365,11 @@ export interface SceneSetup {
   /** Backstage's Backdrops section: ground, sky, lighting and fog. */
   readonly backdrop: {
     readonly ground?: BackstageId;
+    /**
+     * How solid the ground is all through the scene, 0 (can't be seen) to 1 (format 1.21.0). Left
+     * out, it's the ground's own. Only beside a `ground`.
+     */
+    readonly groundOpacity?: number;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */

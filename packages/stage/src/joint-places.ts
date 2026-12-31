@@ -6,7 +6,6 @@
  * doesn't follow a model's own clips, which only its view can play: there, the joint is where the
  * learner's turns alone put it.
  */
-import { jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   inLimb,
   type JointName,
@@ -20,6 +19,7 @@ import type { Body } from './humanoid/body.ts';
 import { modelTurns, type HumanPose } from './humanoid/pose.ts';
 import { restCorrections } from './humanoid/rest.ts';
 import { IDENTITY_Q, add, conjugate, length, mul, rotate, sub, unit } from './math.ts';
+import { parentsOf, upFrom } from './moved-joints.ts';
 import type { Rod } from './rods.ts';
 
 type Turns = ReadonlyMap<JointName, Quat>;
@@ -28,6 +28,8 @@ export interface JointsNow {
   readonly cls: StoryClass;
   /** Where each joint rests, and which way it faces there, in the model's axes at scale 1. */
   readonly rest: ReadonlyMap<JointName, Vec3>;
+  /** Where they rest in the model as it was made, if any has moved from there (spec 25). */
+  readonly made?: ReadonlyMap<JointName, Vec3>;
   readonly facing: Turns;
   /** What each joint hangs from in the model; as its class's joints do, if not given. */
   readonly parents?: ReadonlyMap<JointName, JointName | null>;
@@ -41,9 +43,9 @@ export interface JointsNow {
 const inModel = (facing: Quat, turn: Quat) => mul(facing, mul(turn, conjugate(facing)));
 
 /** A person's whole pose with the learner's own turns on it, or null for anything else. */
-function wholePose({ rest, facing, turned, body, shown }: JointsNow): HumanPose | null {
+function wholePose({ rest, made, facing, turned, body, shown }: JointsNow): HumanPose | null {
   if (!body || !shown.human) return null;
-  const straight = restCorrections(rest);
+  const straight = restCorrections(made ?? rest);
   const turns = new Map(shown.human.turns);
   for (const [j, turn] of turned) {
     const f = mul(straight.get(j) ?? IDENTITY_Q, facing.get(j) ?? IDENTITY_Q);
@@ -87,7 +89,7 @@ function frames(now: JointsNow): Frames {
 function placed(now: JointsNow): Frames {
   const pose = wholePose(now);
   if (!pose) return swung(now);
-  const straight = restCorrections(now.rest);
+  const straight = restCorrections(now.made ?? now.rest);
   const places = now.body!.places(pose);
   const model = modelTurns(pose);
   return swung(now, (joint) => {
@@ -104,18 +106,13 @@ function placed(now: JointsNow): Frames {
  */
 function swung(now: JointsNow, posed: Frames = () => null): Frames {
   const { cls, rest, facing, turned, shown } = now;
-  const skeleton = skeletonOf(cls);
-  const parents =
-    now.parents ?? new Map((skeleton ? jointsOf(skeleton) : []).map((d) => [d.id, d.parent]));
+  const parents = parentsOf(cls, now.parents);
   return (joint) => {
     const here = rest.get(joint);
     if (!here) return null;
     let at = here;
     let turn = IDENTITY_Q;
-    const seen = new Set<JointName>();
-    for (let above: JointName | null = joint; above; above = parents.get(above) ?? null) {
-      if (seen.has(above)) break;
-      seen.add(above);
+    for (const above of upFrom(joint, parents)) {
       const pivot = rest.get(above);
       if (!pivot) continue;
       const known = posed(above);
@@ -213,7 +210,7 @@ export function rodsNow(rods: readonly Rod[], now: JointsNow): Rod[] {
   const frame = frames(now);
   return rods.flatMap((rod) => {
     if (rod.joint === null) return [rod];
-    const rest = now.rest.get(rod.joint);
+    const rest = (now.made ?? now.rest).get(rod.joint);
     const f = frame(rod.joint);
     if (!rest || !f) return [];
     const place = (p: Vec3) => add(f.at, rotate(f.turn, sub(p, rest)));
