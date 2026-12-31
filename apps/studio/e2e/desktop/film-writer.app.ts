@@ -51,9 +51,6 @@ async function end() {
   await expect.poll(closed, { timeout: 30_000 }).toBe(true);
 }
 
-/** Presses Save on the name that's already there. */
-const AS_SUGGESTED = 'as suggested';
-
 /** Works the app's Save window: `SAVE_AS` is the place to type, or nothing to press Cancel. */
 const SAVE_WINDOW = `
   $ErrorActionPreference = 'Stop'
@@ -98,11 +95,9 @@ const SAVE_WINDOW = `
   }
   $name = Part '1001' 'Edit'
   [Console]::Out.WriteLine("suggested: " + $name.Current.Name)
-  if ($env:SAVE_AS -ne '${AS_SUGGESTED}') {
-    # Typed a letter at a time over what's there: the window doesn't notice a name that's only set.
-    Tell $name 0xB1 0 (-1) # EM_SETSEL
-    foreach ($letter in $env:SAVE_AS.ToCharArray()) { Tell $name 0x102 ([int]$letter) } # WM_CHAR
-  }
+  # Typed a letter at a time over what's there: the window doesn't notice a name that's only set.
+  Tell $name 0xB1 0 (-1) # EM_SETSEL
+  foreach ($letter in $env:SAVE_AS.ToCharArray()) { Tell $name 0x102 ([int]$letter) } # WM_CHAR
   Press (Part '1' 'Button')
   if ($env:REPLACE) {
     $yes = Until-There 'question about replacing' {
@@ -287,27 +282,31 @@ test('What’s left when StoryStage is ended part-way is gone once it’s open a
 test('A saved file keeps its own ending, whatever kind it is', async () => {
   test.setTimeout(240_000);
   const page = await start();
-  const save = async (name: string, as: string) => {
-    const saving = ask(page, 'picker_save', name, {
-      'x-storystage-name': encodeURIComponent(name),
+  // Offered as the first, typed as the second: Windows ends a name that has no ending it knows.
+  const saves = [
+    ['Class models.storystage-models', 'Class models.storystage-models'],
+    ['Moon walk - Alice report.txt', 'Moon walk - Alice report.txt'],
+    ['Moon walk.fountain', 'Moon walk.fountain'],
+    ['Moon walk.fountain', 'My script'],
+    ['study-logs-2026-12-31-abc.json', 'study-logs-2026-12-31-abc.json'],
+    ['The end.storystage', 'The end.storystage'],
+    ['The end.storystage', 'Untitled'],
+  ] as const;
+  for (const [offered, typed] of saves) {
+    const saving = ask(page, 'picker_save', typed, {
+      'x-storystage-name': encodeURIComponent(offered),
     });
-    await saveWindow(as);
-    expect(await saving, name).toBe(null);
-  };
-  // The Save window opens where it was last used, so the first name says where.
-  await save('Moon walk.storystage', join(folder, 'Moon walk.storystage'));
-  const names = [
+    await saveWindow(join(folder, typed));
+    expect(await saving, typed).toBe(null);
+  }
+  expect(readdirSync(folder).sort()).toEqual([
     'Class models.storystage-models',
     'Moon walk - Alice report.txt',
     'Moon walk.fountain',
-    'study-logs-2026-12-31-abc.json',
+    'My script.fountain',
     'The end.storystage',
-  ];
-  for (const name of names) await save(name, AS_SUGGESTED);
-  // A name typed without an ending gets the one it was offered with.
-  await save('Moon walk.fountain', join(folder, 'My script'));
-  expect(readdirSync(folder).sort()).toEqual(
-    [...names, 'Moon walk.storystage', 'My script.fountain'].sort(),
-  );
-  for (const name of names) expect(readFileSync(join(folder, name), 'utf8')).toBe(name);
+    'Untitled.storystage',
+    'study-logs-2026-12-31-abc.json',
+  ]);
+  expect(readFileSync(join(folder, 'My script.fountain'), 'utf8')).toBe('My script');
 });
