@@ -95,7 +95,7 @@ describe('useModelSource', () => {
     expect(f.checks()).toBe(2);
   });
 
-  it('gives a stage the film’s pictures, one just added too, by their ids', () => {
+  it('gives a stage the film’s pictures, one just added too, and one taken off, by their ids', () => {
     const picture = (id: string): FilmPicture => ({
       ...{ id, label: 'A picture', file: `${id}.png`, bytes: 1, width: 1, height: 1 },
       ...{ licence: 'own-work', credit: 'Our class' },
@@ -117,6 +117,11 @@ describe('useModelSource', () => {
     rerender({ p: filmWith('sea', 'sky', 'lost') });
     expect(source.picture!('sky')).toEqual(new Uint8Array([2]));
     expect(source.picture!('lost')).toBeNull();
+    // Only a whole id is a picture's.
+    expect(source.picture!('se')).toBeNull();
+    // An export that began before it was taken off still shows it.
+    rerender({ p: filmWith('sky') });
+    expect(source.picture!('sea')).toEqual(new Uint8Array([1]));
     // The same source, so no stage starts again.
     expect(result.current.source).toBe(source);
   });

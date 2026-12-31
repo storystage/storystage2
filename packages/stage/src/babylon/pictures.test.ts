@@ -284,6 +284,45 @@ describe('pictures on a billboard', () => {
     expect(taken).toBeGreaterThan(0.97 * PICTURE_MEMORY);
   });
 
+  it('is read once for scenes that follow each other, and let go when none shows it', async () => {
+    const files = { square: png(10, 10), wide: png(20, 10) };
+    const { stage } = await load(setup({ frontPicture: 'square' }), files);
+    const first = sceneOf(stage);
+    const inner = () =>
+      sceneOf(stage)
+        .textures.find((t) => t.name === 'picture square')
+        ?.getInternalTexture();
+    const [was, reads] = [inner(), drawn.length];
+    expect(was).toBeTruthy();
+    // A board made wider is a new scene, with the same picture on the graphics card.
+    const wider = { standIn: 'Sign', shape: 'billboard' as const, size: { x: 3, y: 1, z: 0.1 } };
+    await stage.load(setup({ frontPicture: 'square', model: wider }));
+    expect(sceneOf(stage)).not.toBe(first);
+    expect(drawn).toHaveLength(reads);
+    expect(inner()).toBe(was);
+    expect(was!._hardwareTexture).toBeTruthy();
+    await stage.load(setup({ frontPicture: 'wide' }));
+    expect(inner()).toBeUndefined();
+    expect(was!._hardwareTexture).toBeNull();
+  });
+
+  it('is read ahead of its scene, which then has nothing to read', async () => {
+    const files = { square: png(10, 10), wide: png(20, 10) };
+    const { stage } = await load(setup({ frontPicture: 'square' }), files);
+    const next = setup({ frontPicture: 'wide' });
+    await stage.preload(next);
+    const reads = drawn.length;
+    await stage.load(next);
+    expect(drawn).toHaveLength(reads);
+    const names = () => sceneOf(stage).textures.map((t) => t.name);
+    expect(names()).toContain('picture wide');
+    // Another scene comes instead: what was read for the first goes.
+    await stage.preload(setup({ frontPicture: 'square' }));
+    await stage.load(setup({ backPicture: 'wide' }));
+    expect(names()).toContain('picture wide');
+    expect(names()).not.toContain('picture square');
+  });
+
   describe('on an empty board', () => {
     const WORDS = 'Best size: about 2,000 pixels on the longer side';
     const crosses = (stage: BabylonStage) =>

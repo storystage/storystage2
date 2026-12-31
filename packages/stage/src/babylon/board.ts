@@ -10,7 +10,7 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
-import type { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
@@ -112,7 +112,7 @@ function boxPart(name: string, { x, y, z }: Vec3, which: Side | 'edges', scene: 
 }
 
 /** A surface with a picture on it, cut out where that can be seen through. */
-function pictured(name: string, texture: Texture, scene: Scene): StandardMaterial {
+function pictured(name: string, texture: BaseTexture, scene: Scene): StandardMaterial {
   const surface = plainMaterial(name, WHITE, scene);
   surface.diffuseTexture = texture;
   if (texture.hasAlpha) {

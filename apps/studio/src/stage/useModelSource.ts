@@ -117,7 +117,10 @@ const NO_CREDITS: ShippedCredits = { models: [], sounds: [] };
 export const SHELF_KEPT_BYTES = 32 * 1024 * 1024;
 
 export interface ModelSourceOptions {
-  /** The open film's pictures, for its billboards: those it came with, and those added since. */
+  /**
+   * The open film's pictures, for its billboards: those it came with, and those added since. The same
+   * object for as long as the App is open.
+   */
   readonly pictures?: FilmPictures;
   /** For tests: how the shipped Backstage's `backstage.json` is fetched. */
   readonly fetch?: typeof globalThis.fetch;
@@ -146,7 +149,12 @@ export function useModelSource(
   files: ProductionFiles,
   options: ModelSourceOptions = {},
 ): AppModelSource {
-  const { fetch, startWorker = startImportWorker, shelfKept = SHELF_KEPT_BYTES } = options;
+  const {
+    fetch,
+    startWorker = startImportWorker,
+    shelfKept = SHELF_KEPT_BYTES,
+    pictures,
+  } = options;
   const shipped = useRef<Backstage | null>(null);
   const film = useRef<Backstage | null>(null);
   const classView = useRef<ClassBackstageView | null>(null);
@@ -260,12 +268,7 @@ export function useModelSource(
     made: DisposableBackstage | null;
     live: boolean;
   } | null>(null);
-  const { pictures } = production.manifest;
   const latest = useRef({ models, packed, startWorker });
-  const onBillboards = useRef({ pictures, files: options.pictures });
-  useEffect(() => {
-    onBillboards.current = { pictures, files: options.pictures };
-  }, [pictures, options.pictures]);
   useEffect(() => {
     latest.current = { models, packed, startWorker };
     // Another film: its models are checked when a stage next asks.
@@ -321,12 +324,9 @@ export function useModelSource(
           film.current?.find(id) ??
           classView.current?.backstage.find(id) ??
           null,
-        // The film's own pictures, on its billboards.
-        picture: (id: string) => {
-          const { pictures: list, files: kept } = onBillboards.current;
-          const picture = list?.find((p) => p.id === id);
-          return (picture && kept?.bytes(picture)) ?? null;
-        },
+        // Among all that are kept, not only those on the film now: an export goes on with the film
+        // as it was, while somebody takes one off (S5).
+        picture: (id: string) => pictures?.byId(id) ?? null,
       },
       item: (id: BackstageId) =>
         shipped.current?.item(id) ??
@@ -389,7 +389,7 @@ export function useModelSource(
         return entry.read;
       },
     }),
-    [checkFilm, fetch, listCatalogue, shelfKept],
+    [checkFilm, fetch, listCatalogue, pictures, shelfKept],
   );
   return useMemo(
     () => ({ ...handle, refused, catalogue, shelf, credits, opening }),
