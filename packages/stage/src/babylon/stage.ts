@@ -496,7 +496,7 @@ export class BabylonStage implements EditableStage {
       const viewOf = new Map(
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
-      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh));
+      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()]);
       // An export always draws every effect in full.
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);

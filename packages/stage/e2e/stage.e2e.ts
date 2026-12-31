@@ -1083,6 +1083,13 @@ test('a part-faded model fades as one shape: its farther parts stay hidden', asy
   expect(problems).toEqual([]);
 });
 
+test('words inside a see-through button show through it', async ({ page }) => {
+  const problems = await open(page);
+  for (const renderer of ['webgl2', 'auto'])
+    expect(await call<number>(page, 'wordsInButton', renderer), renderer).toBeGreaterThan(1000);
+  expect(problems).toEqual([]);
+});
+
 test("a part-faded object's see-through surfaces still show what's behind them", async ({
   page,
 }) => {

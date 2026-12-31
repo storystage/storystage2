@@ -525,6 +525,55 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
   return { front: await seen(true), back: await seen(false) };
 }
 
+/**
+ * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
+ * many pixels are redder than they'd be without the words.
+ */
+async function wordsInButton(renderer: 'webgl2' | 'auto') {
+  const seen = async (text: string) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({ canvas, models, offscreen: true, renderer });
+    const put = (y: number, z: number) => ({
+      ...IDENTITY,
+      position: { x: 0, y, z },
+      rotation: { x: 0, y: 1, z: 0, w: 0 },
+    });
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: objectId('button'),
+          model: { standIn: 'Button', shape: 'box', size: { x: 3, y: 1.5, z: 1 } },
+          class: 'Prop',
+          transform: put(0, 0),
+          paint: '#0000ff',
+          opacity: 0.4,
+        },
+        {
+          id: objectId('words'),
+          model: { standIn: 'Words', size: { x: 1, y: 0.8, z: 0.1 } },
+          class: 'Text',
+          transform: put(0.4, -0.2),
+          paint: '#ff0000',
+          text,
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.8, z: -5 } } },
+      markers: [],
+    });
+    stage.seek(micros(0));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    return data;
+  };
+  const [without, words] = [await seen(''), await seen('GO')];
+  let redder = 0;
+  for (let i = 0; i < words.length; i += 4) if (words[i]! > without[i]! + 40) redder++;
+  return redder;
+}
+
 async function firstCutOutFade() {
   // Stripes, every other one cut away.
   const picture = await png(8, 8, (x) => (x % 2 ? 'rgba(0, 0, 0, 0)' : 'rgb(200, 80, 40)'));
@@ -2743,6 +2792,7 @@ Object.assign(window, {
     firstCutOutFade,
     twoSidedPanel,
     wordsBothWays,
+    wordsInButton,
     crossfadeSky,
     goLive,
     sceneView,
