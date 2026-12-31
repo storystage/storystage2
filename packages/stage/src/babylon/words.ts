@@ -200,6 +200,7 @@ class WordsView extends ObjectView {
   private readonly surface: StandardMaterial;
   private readonly sides: Mesh;
   private readonly sideSurface: StandardMaterial;
+  private clearGround = false;
   /** What the picture says. */
   private said: string | null = null;
   private readonly block: readonly AbstractMesh[];
@@ -229,6 +230,11 @@ class WordsView extends ObjectView {
     sides.onDisposeObservable.addOnce(() => looking.remove(facing));
   }
 
+  /** So that the ground covers just as much of its faces as of its sides, where it goes through it. */
+  override onClearGround(): void {
+    this.clearGround = true;
+  }
+
   /** The sides are those of the face that's seen, as the other's letters are the other way round. */
   private faceTo(eye: Vector3): void {
     if (!this.sides.isEnabled()) return;
@@ -247,7 +253,7 @@ class WordsView extends ObjectView {
     // It shines in its paint, part-way through a blend too.
     this.surface.emissiveColor = this.surface.diffuseColor;
     this.sideSurface.emissiveColor = sideColour(this.sideSurface.diffuseColor);
-    if (state.opacity < 1) this.fadeWhole();
+    if (state.opacity < 1 || this.clearGround) this.fadeWhole();
     if (state.text !== this.said) this.say(state.text);
     if (this.said !== null) this.blockLabel?.setEnabled(false);
   }

@@ -28,6 +28,8 @@ export interface Standing {
  * - A see-through ground, as water is, is drawn after what's on its other side from the eye, and
  *   before what's on the eye's side, however far away each stands. As one surface with its middle at
  *   the scene's, it came after a faded boat that stood farther off, so no water showed through it.
+ * - One that isn't faded, but blends at its edges and hides what's behind it (3D text's front), is
+ *   drawn before a see-through ground that it goes through. So the ground covers just what's under it.
  * - Anything else see-through (not an object's) is drawn back to front, as Babylon.js does.
  *
  * Nearest first goes by each part's middle, so a large part behind a small one can still be drawn
@@ -99,7 +101,12 @@ export function inDrawingOrder(
   const side = (s: SubMesh) => {
     const mesh = s.getMesh();
     if (!ground || mesh === ground) return 0;
-    const at = ownerOf(mesh)?.middle ?? s.getBoundingInfo().boundingSphere.centerWorld;
+    const owner = ownerOf(mesh);
+    const { boundingBox, boundingSphere } = s.getBoundingInfo();
+    const { minimumWorld, maximumWorld } = boundingBox;
+    const through = minimumWorld.y < ground.position.y && ground.position.y < maximumWorld.y;
+    if (through && owner && !owner.isPartFaded && s.getMaterial()?.needDepthPrePass) return -1;
+    const at = owner?.middle ?? boundingSphere.centerWorld;
     const isOver = ({ y }: Vector3) => y > ground.position.y - HAIR;
     return isOver(at) === isOver(eye()) ? 1 : -1;
   };

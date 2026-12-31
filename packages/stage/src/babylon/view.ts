@@ -667,6 +667,9 @@ export class ObjectView {
     this.posed = state.joints.size > 0 || moving;
   }
 
+  /** Told once, when the ground of its scene is see-through (`draw-order.ts`). */
+  onClearGround(): void {}
+
   /**
    * A learner's turn of a joint, in the axes its bone has, and the other way: it's its own undoing.
    * They're the same, but for a model that was turned round to face the front (issue 1441): there,

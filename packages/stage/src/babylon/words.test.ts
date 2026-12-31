@@ -273,6 +273,19 @@ describe('the sides of 3D text', () => {
     expect(sides.isEnabled()).toBe(false);
   });
 
+  it('are hidden by its faces on a see-through ground, and as ever on a solid one', async () => {
+    const faces = async (groundOpacity: number) => {
+      const stage = new BabylonStage(headlessEngine());
+      open.push(stage);
+      const backdrop = { ground: 'storystage/Ground/grass', groundOpacity } as never;
+      await stage.load({ ...setup({ text: 'Hi' }), backdrop });
+      stage.seek(micros(1));
+      return (parts(stage).words.material as StandardMaterial).needDepthPrePass;
+    };
+    expect(await faces(0.5)).toBe(true);
+    expect(await faces(1)).toBe(false);
+  });
+
   it('show on black words too', async () => {
     const { sides } = parts(await shown({ text: 'Go!', paint: '#000000' }));
     expect((sides.material as StandardMaterial).emissiveColor.r).toBeCloseTo(0.22);
