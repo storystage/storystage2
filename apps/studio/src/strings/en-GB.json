@@ -1790,7 +1790,7 @@
   "setup.about.ai": "The Prompter is an AI helper: a computer program, not a person. It always wears the AI label.",
   "setup.about.plan": "It suggests a plan in plain words. Nothing changes until the learner chooses Build these steps.",
   "setup.about.story": "It never writes the learner’s story. The ideas stay theirs.",
-  "setup.about.sent": "What the learner asks is sent to Claude, an AI service from Anthropic, using your key, with the film’s code, storyboard and script as text. Each request is charged to your Claude account.",
+  "setup.about.sent": "What the learner asks is sent to Claude, an AI service from Anthropic, using your key, with the film’s code, storyboard, script and what’s in its scenes, as text. Each request is charged to your Claude account.",
   "setup.about.neverSent": "Pictures, recordings of the learner’s voice and the class list are never sent. Talking to type turns speech into words on this device.",
   "setup.about.adultAccount": "The Claude account must belong to an adult. Add the key on your own login on this device, not one that pupils share.",
   "setup.about.stop": "Stop or Undo this request at any time. Removing the key, in Settings under The Prompter, switches the Prompter off.",
