@@ -147,12 +147,9 @@ describe('a joint out of its usual place', () => {
   for (const [name, model] of Object.entries(MODELS))
     for (const [what, doing] of Object.entries(DOING))
       it(`is drawn where the stage says it is: ${name}, ${what}`, async () => {
-        const setup = { ...doing.setup, joints: { ...doing.setup?.joints } };
-        // Whose hips are beside their spine, it's drawn as if a turn of them turned nothing above.
-        if (model!.rooted) delete setup.joints[J('hips')];
-        const plain = await scene({ ...doing, model, setup });
+        const plain = await scene({ ...doing, model });
         for (const [which, places] of Object.entries(MOVES)) {
-          const { at, stage } = await scene({ ...doing, model, setup }, places);
+          const { at, stage } = await scene({ ...doing, model }, places);
           for (const t of [0, 0.6, 1.4]) {
             const [was, now] = [plain.at(t), at(t)];
             for (const [joint, { drawn, known }] of now) {
