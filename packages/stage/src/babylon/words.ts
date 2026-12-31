@@ -200,6 +200,7 @@ class WordsView extends ObjectView {
   private readonly surface: StandardMaterial;
   private readonly sides: Mesh;
   private readonly sideSurface: StandardMaterial;
+  private readonly thick: number;
   private clearGround = false;
   /** What the picture says. */
   private said: string | null = null;
@@ -211,6 +212,7 @@ class WordsView extends ObjectView {
     parts: ViewParts,
     [words, surface]: readonly [Mesh, StandardMaterial],
     [sides, sideSurface]: readonly [Mesh, StandardMaterial],
+    thick: number,
   ) {
     super({
       ...parts,
@@ -218,6 +220,7 @@ class WordsView extends ObjectView {
       paintable: [...parts.paintable, surface, sideSurface],
     });
     this.words = words;
+    this.thick = thick;
     this.surface = surface;
     this.sides = sides;
     this.sideSurface = sideSurface;
@@ -284,7 +287,7 @@ class WordsView extends ObjectView {
     const line = max.y - min.y;
     const bottom = min.y - (1 - TEXT_LETTERS) * line;
     const top = bottom + linesOf(text!).length * line;
-    const room = { width: drawn.across * line, bottom, top, thick: max.z - min.z };
+    const room = { width: drawn.across * line, bottom, top, thick: this.thick };
     faces(room).applyToMesh(this.words);
     sidesOf(drawn, room).applyToMesh(this.sides);
     // As far away as the faces, which come first in the scene, so they're drawn first (`draw-order.ts`).
@@ -292,8 +295,17 @@ class WordsView extends ObjectView {
   }
 }
 
-/** 3D text, standing on its origin. */
-export function buildWords(name: string, label: string, scene: Scene, box: Box): ObjectView {
+/**
+ * 3D text, standing on its origin. It's as thick as its box, or `share` of a line's height for one
+ * from an older film, with no size of its own: that box is a labelled outline's.
+ */
+export function buildWords(
+  name: string,
+  label: string,
+  scene: Scene,
+  box: Box,
+  share: number | null = null,
+): ObjectView {
   const parts = standInParts(name, label, scene, box);
   const words = new Mesh(`${name} words`, scene);
   words.parent = parts.root;
@@ -313,5 +325,6 @@ export function buildWords(name: string, label: string, scene: Scene, box: Box):
   sideSurface.disableLighting = true;
   sides.material = sideSurface;
   sides.setEnabled(false);
-  return new WordsView(parts, [words, surface], [sides, sideSurface]);
+  const thick = share === null ? box.max.z - box.min.z : share * (box.max.y - box.min.y);
+  return new WordsView(parts, [words, surface], [sides, sideSurface], thick);
 }

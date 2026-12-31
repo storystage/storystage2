@@ -23,6 +23,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { SCENE_BUDGET, jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   CAMERA,
+  STARTING_SIZE,
   StageError,
   type JointName,
   type Micros,
@@ -2616,7 +2617,7 @@ function place(
     // By its class, as 3D text from an Alice world or an older film has no shape.
     const isText = object.class === 'Text';
     const view = isText
-      ? buildWords(object.id, label, scene, box)
+      ? buildWords(object.id, label, scene, box, size || shape ? null : STARTING_SIZE.text.z)
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'

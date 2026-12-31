@@ -279,7 +279,7 @@ A scene is two things, kept in step:
 | `disc` | X and Z: its diameter, lying flat. Y means nothing | Its centre |
 | `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across, while that fits | Its centre |
 | `billboard` | X: its width. Y: its height, facing the front. Z: how thick its board is | The middle of its bottom edge |
-| `text` | Y: how tall a line of its letters is. X and Z mean nothing | The baseline of its last line, in the middle |
+| `text` | Y: how tall a line of its letters is. Z: how thick they are. X means nothing | The baseline of its last line, in the middle |
 
 - **The origins are Alice's own,** so what was placed and turned in Alice lands the same here. A side that means nothing still has to be more than 0.
 - **It's never worked out from the label,** as a learner may have called a stand-in "Box".
@@ -297,6 +297,7 @@ A scene is two things, kept in step:
 
 - **Without the shape `text`,** an object of class `Text` is one from an imported world or an older film. It's drawn in the same way.
 - **Its size:** a line is as tall as the stand-in's `size.y`, and as wide as its words come, centred across and front to back. With no `size`, a line is 1 metre tall. The object's own scale applies in both cases.
+- **Its letters are solid** (the owner's choice of 31 Dec 2026), as thick as the stand-in's `size.z`. For a new one, that's 8% of the letters' own height (1/16 of a line's), as it is with no `size`. Both faces read the right way round.
 - **Its origin** is the baseline of the last line's letters, with the earlier lines above it, as in Alice.
 
 ### 2.1 Undoing the program and the set-up together

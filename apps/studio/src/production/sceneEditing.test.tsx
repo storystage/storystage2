@@ -997,7 +997,8 @@ describe('3D text and 3D shapes in an interactive film', () => {
       id: 'text',
       class: 'Text',
       text: 'Find\nthe key',
-      model: { standIn: '3D text', shape: 'text' },
+      // Lines of 0.3 metres, and letters 8% as thick as they're tall.
+      model: { standIn: '3D text', shape: 'text', size: { y: 0.3, z: 0.01875 } },
     });
     expect(onAnnounce).toHaveBeenCalledWith(
       'text is in the scene, in front of the camera. It says: Find\nthe key',

@@ -8,10 +8,12 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import {
   IDENTITY,
   STARTING_SIZE,
+  TEXT_LETTERS,
   micros,
   objectId,
   type SceneObjectSetup,
   type SceneSetup,
+  type StandIn,
 } from '@storystage/story-api';
 import { cmd } from '../testing/conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
@@ -230,6 +232,20 @@ describe('the sides of 3D text', () => {
     expect(Math.abs(right - ((40 - 33) / 128) * 0.5)).toBeLessThan(0.005);
     const [low, high] = most(corners.map((c) => c.y)) as [number, number];
     expect(Math.abs(high - low - (60 / 128) * 0.5)).toBeLessThan(0.005);
+  });
+
+  it('are 8% as thick as its letters are tall, new or from a film that gives it no size', async () => {
+    // Each has lines of 1 metre.
+    const thick = async (model: StandIn) => {
+      const { words } = parts(await shown({ model, text: 'I' }));
+      const [back, front] = most(cornersOf(words).map((c) => c.z)) as [number, number];
+      return (front - back) / TEXT_LETTERS;
+    };
+    expect(await thick({ standIn: 'I', shape: 'text', size: STARTING_SIZE.text })).toBeCloseTo(
+      0.08,
+    );
+    expect(await thick({ standIn: 'I', shape: 'text' })).toBeCloseTo(0.08);
+    expect(await thick({ standIn: 'I' })).toBeCloseTo(0.08);
   });
 
   it('are the letters of the face that’s seen, so both faces read from their own left', async () => {

@@ -53,6 +53,21 @@ describe('the outlines of ink', () => {
     for (const share of shares) expect(Math.abs(share - 0.96)).toBeLessThan(0.04);
   });
 
+  it('goes round each of two pieces that meet only at a corner', () => {
+    for (const mirrored of [false, true]) {
+      const two = (across: number, y: number) => {
+        const x = mirrored ? 60 - across : across;
+        return (x > 10 && x < 30 && y > 10 && y < 30) || (x > 30 && x < 50 && y > 30 && y < 50);
+      };
+      const lines = outlines(picture(60, 60, two), 60, 60);
+      expect(lines).toHaveLength(2);
+      const areas = lines.map(area);
+      // The same way round, so both have their ink inside.
+      expect(areas[0]! * areas[1]!).toBeGreaterThan(0);
+      for (const a of areas) expect(Math.abs(Math.abs(a) / 400 - 0.96)).toBeLessThan(0.05);
+    }
+  });
+
   it('has nothing to go round in an empty picture', () => {
     expect(
       outlines(
