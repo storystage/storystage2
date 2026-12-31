@@ -18,7 +18,14 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import type { PictureLayout, StandInShape, Transform, Vec3 } from '@storystage/story-api';
+import type {
+  PictureLayout,
+  PictureLight,
+  StandInShape,
+  Transform,
+  Vec3,
+} from '@storystage/story-api';
+import type { Colour } from '../backdrops.ts';
 import type { Box } from '../hull.ts';
 import { STAND_IN_BOX, type ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
@@ -155,17 +162,32 @@ function wrappedShape(shape: DrawnShape, size: Vec3): VertexData {
   }
 }
 
+/** White light shows what faces the camera at about two thirds of its own colours. */
+const IN_WHITE_LIGHT = 1.47;
+/** Up to the first it's night, and from the second it's day: how bright the light from above is. */
+const NIGHT = 0.3;
+const DAY = 0.55;
+/** More than this and a strong light's colour would be lost, as when a learner makes it red. */
+const MOST = 3;
+
 /**
- * How much brighter than white a picture lit by the scene is, so that by day it has about its file's
- * colours. The usual daylight shows what faces the camera at about two thirds of its own.
+ * How bright a picture lit by the scene is made, in light of this colour from above, so that by day it
+ * has about its file's colours whatever tint the sky gives the rest. At night it's as dim and as
+ * tinted as everything else.
  */
-const IN_DAYLIGHT = 1.47;
+export function inThisLight({ r, g, b }: Colour): Color3 {
+  const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const day = Math.min(1, Math.max(0, (bright - NIGHT) / (DAY - NIGHT)));
+  const by = (light: number) =>
+    IN_WHITE_LIGHT * (1 + day * (Math.min(MOST, 1 / Math.max(light, 1e-3)) - 1));
+  return new Color3(by(r), by(g), by(b));
+}
 
 /** How the picture on a shape lies and is lit (`SceneObjectSetup`). */
 export interface OnShape {
   readonly layout?: PictureLayout;
   /** `scene` for one that's dim at night. Left out, it's as bright as its file. */
-  readonly light?: 'scene';
+  readonly light?: PictureLight;
   /** How far its set-up stretches the shape, which says how many times a picture goes round it. */
   readonly scale?: Vec3;
 }
@@ -176,6 +198,8 @@ class PicturedShape extends ObjectView {
   private readonly surface: StandardMaterial;
   /** Its picture's own colours, whatever the shape is painted. */
   private readonly own: Color3;
+  /** Whether the scene lights it (`OnShape.light`). */
+  private readonly isLit: boolean;
   /** The shape itself, if the picture is in its place rather than on it. */
   private readonly hidden: Mesh | null;
   /** Fits the picture to the shape stretched this far. Null if that makes no difference. */
@@ -197,6 +221,7 @@ class PicturedShape extends ObjectView {
     this.picture = picture;
     this.surface = surface;
     this.own = surface.diffuseColor;
+    this.isLit = !surface.disableLighting;
     this.hidden = hidden;
     this.fit = fit;
     this.turnTo(true);
@@ -209,9 +234,18 @@ class PicturedShape extends ObjectView {
     if (this.fit) this.refit(this.fit, where.scale);
   }
 
+  /** Shadows fall on it, or whatever stands on it would seem to float. */
+  override get unlitShaded(): readonly AbstractMesh[] {
+    return [this.picture];
+  }
+
   /** Alice's is the shape itself, so it casts the shadow. A learner's lies on what casts it. */
   override get unlitCasters(): readonly AbstractMesh[] {
     return this.hidden ? [this.picture] : [];
+  }
+
+  override lightFrom(above: Colour): void {
+    if (this.isLit) this.own.copyFrom(inThisLight(above));
   }
 
   private turnTo(picture: boolean): void {
@@ -269,8 +303,7 @@ export function buildShape(
   shown.position.y = mesh.position.y;
   const paper = pictured(shown.name, picture.texture, scene);
   shown.material = paper;
-  if (light === 'scene') paper.diffuseColor = Color3.White().scale(IN_DAYLIGHT);
-  else shine(paper);
+  if (light !== 'scene') shine(paper);
   // Alice's is the shape itself. Where it's cut out, its far side shows through from inside.
   if (isAlices) paper.backFaceCulling = picture.outline === null;
   else {
