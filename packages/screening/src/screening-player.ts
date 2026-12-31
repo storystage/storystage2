@@ -569,6 +569,8 @@ export class ScreeningPlayer {
       await playback.start();
       this.carried = place;
       if (t > start) await fastForward(playback, 0, t - start);
+      // The clock starts with the picture, not before it.
+      await this.options.stage.drawn();
       // From here on, as the way here was the film's own. Paused, it isn't heard.
       if (this.push) playback.control(this.push);
       // A question there may hold the picture a moment before.

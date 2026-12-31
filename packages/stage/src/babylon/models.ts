@@ -240,10 +240,17 @@ export class ModelLibrary {
   }
 
   /** An object's own copy of a model. Rejects with `unknown_model` if it can't be had. */
-  async place(object: ObjectId, id: BackstageId, cls: StoryClass): Promise<PlacedModel> {
+  async place(
+    object: ObjectId,
+    id: BackstageId,
+    cls: StoryClass,
+    unwanted: () => boolean = () => false,
+  ): Promise<PlacedModel> {
     const light = await this.light(id);
     if (light) return placeLight(object, light, this.scene);
     const model = await this.load(id);
+    // Copying is the slow part of a big scene, so one that's no longer wanted isn't copied.
+    if (unwanted()) throw new StageError('unknown_model', `Nobody wants ${object} now.`);
     const { container } = model;
     const copy = container.instantiateModelsToScene((name) => name, false, {
       doNotInstantiate: true,

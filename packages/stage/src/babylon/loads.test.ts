@@ -3,6 +3,7 @@
  * at starting). The newest call wins, whichever finishes building first; an older one drops only
  * its own scene and settles; and no load waits for ever on a scene a newer one dropped.
  */
+import { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { backstageId, objectId, type BackstageId, type SceneSetup } from '@storystage/story-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ import { SETUP } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import type { ModelFile } from './models.ts';
 import { BabylonStage } from './stage.ts';
+import { tinyModelUrl } from './tiny-model.ts';
 
 /** A scene with one object, `id`, whose model the test lets the stage find when it says. */
 const withOne = (id: string): SceneSetup => ({
@@ -159,5 +161,53 @@ describe('loads that overlap', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('a stage closed while it loads', () => {
+  it('settles, and copies no model for a scene nobody will see', async () => {
+    const copied = vi.spyOn(AssetContainer.prototype, 'instantiateModelsToScene');
+    let find = () => {};
+    const found = new Promise<ModelFile>((ok) => {
+      find = () => ok({ url: tinyModelUrl(['hips']), joints: [] });
+    });
+    const stage = new BabylonStage(headlessEngine(), { models: { find: () => found } });
+    const loading = stage.load(withOne('setup'));
+    await new Promise((r) => setTimeout(r, 0));
+    stage.dispose();
+    find();
+    expect(await settled(loading, 3000)).toBe(true);
+    expect(copied).not.toHaveBeenCalled();
+
+    const open = new BabylonStage(headlessEngine(), { models: { find: () => found } });
+    await open.load(withOne('setup'));
+    expect(copied).toHaveBeenCalledOnce();
+  });
+});
+
+describe('drawn', () => {
+  it('draws the scene as it is now, once, though nothing draws it live', async () => {
+    const stage = new BabylonStage(headlessEngine());
+    await stage.drawn();
+    await stage.load(SETUP);
+    const render = vi.spyOn(Scene.prototype, 'render');
+    await stage.drawn();
+    expect(render).toHaveBeenCalledOnce();
+    stage.dispose();
+    await stage.drawn();
+    expect(render).toHaveBeenCalledOnce();
+  });
+
+  it('waits until the graphics card has finished', async () => {
+    const engine = headlessEngine();
+    const stage = new BabylonStage(engine);
+    await stage.load(SETUP);
+    let finish = () => {};
+    const work = new Promise<void>((ok) => (finish = ok));
+    Object.assign(engine, { _device: { queue: { onSubmittedWorkDone: () => work } } });
+    const drawn = stage.drawn();
+    expect(await settled(drawn, 100)).toBe(false);
+    finish();
+    expect(await settled(drawn)).toBe(true);
   });
 });

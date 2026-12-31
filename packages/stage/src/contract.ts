@@ -224,6 +224,13 @@ export interface Stage {
   endCrossfade(): void;
 
   /**
+   * Draws the scene as it is at this moment, and settles once the picture is really made: a graphics
+   * card can take seconds over the first one of a big scene. For the player to wait for before its
+   * clock starts, or the film's opening goes by unseen. Never rejects, and gives up after 10 seconds.
+   */
+  drawn(): Promise<void>;
+
+  /**
    * What the last `load` couldn't find, in set-up order: the backdrop's parts, then each object's
    * model, or the posed joints its model hasn't got; then each missing sound that commands
    * scheduled since have named, once, in the order of their first start (`reset` forgets them).

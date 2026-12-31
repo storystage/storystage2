@@ -169,6 +169,11 @@ export class FakeStage implements EditableStage {
     this.record('preload', [setup]);
   }
 
+  /** Recorded: the fake stage draws nothing, so it's done at once. */
+  async drawn(): Promise<void> {
+    this.record('drawn', []);
+  }
+
   /** Recorded: the fake stage draws no crossfade. */
   endCrossfade(): void {
     this.record('endCrossfade', []);

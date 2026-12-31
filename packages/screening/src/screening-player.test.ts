@@ -118,6 +118,21 @@ describe('ScreeningPlayer', () => {
     expect(shown.calls.filter((c) => c.method === 'load').length).toBeGreaterThan(0);
   });
 
+  it('starts its clock with the picture, however long the first one takes to draw', async () => {
+    await settle();
+    const { player, shown, after } = setup();
+    let show = () => {};
+    vi.spyOn(shown, 'drawn').mockReturnValue(new Promise<void>((ok) => (show = ok)));
+    await player.prepare();
+    const playing = player.play();
+    await after(3000);
+    expect([player.state.playing, player.state.time]).toEqual([false, 0]);
+    show();
+    await playing;
+    await after(500);
+    expect(player.state.time).toBe(micros(0.5));
+  });
+
   it('shows the captions of the moment', async () => {
     await settle();
     const { player, after } = setup();

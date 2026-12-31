@@ -466,9 +466,14 @@ export class BabylonStage implements EditableStage {
       const isRead = ready?.ids === pictureIds(setup.objects).join();
       if (readAhead && !isRead) dropPictures(readAhead);
       const pictures = readAhead && isRead ? readAhead : await this.readPictures(setup, scene);
-      const placed = await Promise.all(
-        setup.objects.map((o) => place(o, library, scene, missing, pictures)),
+      const placing = setup.objects.map((o) =>
+        place(o, library, scene, missing, pictures, overtaken),
       );
+      const placed = await Promise.all(placing).catch(async (e: unknown) => {
+        // The scene can go only once nothing is still being made in it.
+        await Promise.allSettled(placing);
+        throw e;
+      });
       const objects = new Map(setup.objects.map((o, i) => [o.id, placed[i]!]));
       if (setup.objects.some((o) => o.class === 'Text')) await settledWithin([wordsReady()], 2000);
       const rails = hasRails(setup.tracks) ? new DrawnRails(scene, setup.tracks!) : null;
@@ -554,6 +559,7 @@ export class BabylonStage implements EditableStage {
       this.gesture = null;
     } catch (e) {
       this.dropScene(scene, library);
+      if (overtaken()) return;
       throw e;
     }
     this.keepSceneView();
@@ -644,6 +650,18 @@ export class BabylonStage implements EditableStage {
 
   joints(object: ObjectId): readonly JointName[] {
     return this.timeline.joints(object);
+  }
+
+  async drawn(): Promise<void> {
+    const { scene } = this;
+    if (this.closed || this.gone || !scene) return;
+    await settledWithin([readyOrGone(scene), looksReady(scene, this.film)], LONGEST_DRAWING);
+    // Meanwhile it may have been closed, or have loaded another scene, which has a load of its own.
+    if (this.closed || this.gone || scene !== this.scene) return;
+    this.engine.beginFrame();
+    this.drawScene();
+    this.engine.endFrame();
+    await settledWithin([finished(this.engine)], LONGEST_DRAWING);
   }
 
   schedule(commands: readonly StageCommand[]): void {
@@ -775,13 +793,17 @@ export class BabylonStage implements EditableStage {
       // The picture stays as it was for the moment a first look takes to get ready: a black and
       // white film would flash its colours before turning grey.
       if (this.film && !this.film.begun() && this.waited++ < MOST_WAITED) return;
-      if (this.resized) this.engine.resize();
-      this.resized = false;
-      this.drawLeaving();
-      this.readyEffects();
-      this.scene?.render();
+      this.drawScene();
     };
     this.engine.runRenderLoop(this.drawing);
+  }
+
+  private drawScene(): void {
+    if (this.resized) this.engine.resize();
+    this.resized = false;
+    this.drawLeaving();
+    this.readyEffects();
+    this.scene?.render();
   }
 
   stopLive(): void {
@@ -2583,6 +2605,26 @@ async function settledWithin(work: readonly Promise<unknown>[], ms: number): Pro
   clearTimeout(timer);
 }
 
+/** How long `drawn` waits for a graphics card, in milliseconds. */
+const LONGEST_DRAWING = 10_000;
+
+/** Settles once the graphics card has done all it's been given so far. */
+async function finished(engine: AbstractEngine): Promise<void> {
+  // Neither is in Babylon.js's own types.
+  const { _device: device, _gl: gl } = engine as unknown as {
+    readonly _device?: { readonly queue: { onSubmittedWorkDone(): Promise<unknown> } };
+    readonly _gl?: WebGL2RenderingContext;
+  };
+  if (device) await device.queue.onSubmittedWorkDone();
+  const sync = gl?.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!gl || !sync) return;
+  gl.flush();
+  const until = performance.now() + LONGEST_DRAWING;
+  while (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < until)
+    await new Promise((done) => setTimeout(done, 4));
+  gl.deleteSync(sync);
+}
+
 /**
  * Waits until a scene's camera looks are ready to draw, or the scene is dropped. If they never are,
  * as on a device that can't, the film goes on without them.
@@ -2605,6 +2647,7 @@ function place(
   scene: Scene,
   missing: Missing[],
   pictures: ScenePictures,
+  unwanted: () => boolean,
 ): PlacedModel | Promise<PlacedModel> {
   const on = (side: 'front' | 'back') => pictures.get(object[`${side}Picture`] ?? '');
   const standIn = (label: string, size?: Vec3, shape: StandInShape | null = null): PlacedModel => {
@@ -2634,7 +2677,8 @@ function place(
   const model = object.model;
   // A model that can't be had, or can't be placed, shows as a stand-in with its name, and the
   // scene plays on: one model never takes the rest of the scene with it.
-  return library.place(object.id, model, object.class).catch((e: unknown) => {
+  return library.place(object.id, model, object.class, unwanted).catch((e: unknown) => {
+    if (unwanted()) throw e;
     // Not having a model is ordinary. Anything else is a fault in the file or in the stage.
     if (!(e instanceof StageError && e.code === 'unknown_model'))
       Logger.Error(`The stage couldn't place ${model}: ${e instanceof Error ? e.message : e}`);
