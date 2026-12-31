@@ -94,23 +94,6 @@ describe('the page, as a film plays', () => {
     expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
   });
 
-  it('clicks what is under the mouse when the picture is drawn smaller than it is shown', async () => {
-    const { engine, canvas, send, heard, pointer } = await onPage([]);
-    const click = () => {
-      heard.length = 0;
-      send('click', pointer());
-      return heard;
-    };
-    const [whole] = click();
-    expect(whole).toMatchObject({ kind: 'click', object: cat });
-    // As at low quality, with the cat well off the middle.
-    vi.spyOn(engine, 'getHardwareScalingLevel').mockReturnValue(2);
-    vi.spyOn(engine, 'getRenderWidth').mockReturnValue(320);
-    vi.spyOn(engine, 'getRenderHeight').mockReturnValue(180);
-    Object.assign(canvas, { width: 320, height: 180 });
-    expect(click()).toEqual([whole]);
-  });
-
   it('stops hearing keys once its stage has gone', async () => {
     const { stage, send, heard } = await onPage([]);
     send('keydown', { key: 'a' });
@@ -171,5 +154,22 @@ describe('the page, as a film plays', () => {
     // Away from the cat, the page has it all.
     expect(send('pointerdown', { ...pointer(), offsetX: 5, offsetY: 5 })).toBe(false);
     expect(send('touchmove')).toBe(false);
+  });
+
+  it('clicks what is under the mouse when the picture is drawn smaller than it is shown', async () => {
+    const { engine, canvas, send, heard, pointer } = await onPage([]);
+    const click = () => {
+      heard.length = 0;
+      send('click', pointer());
+      return heard;
+    };
+    const [whole] = click();
+    expect(whole).toMatchObject({ kind: 'click', object: cat });
+    // As at low quality, with the cat well off the middle.
+    vi.spyOn(engine, 'getHardwareScalingLevel').mockReturnValue(2);
+    vi.spyOn(engine, 'getRenderWidth').mockReturnValue(320);
+    vi.spyOn(engine, 'getRenderHeight').mockReturnValue(180);
+    Object.assign(canvas, { width: 320, height: 180 });
+    expect(click()).toEqual([whole]);
   });
 });
