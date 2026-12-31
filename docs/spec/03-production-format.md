@@ -257,6 +257,8 @@ A scene is two things, kept in step:
 - **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, tracks, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
+**How solid the ground is** (format 1.21.0; the owner's choice of 31 Dec 2026, for imported Alice worlds): `setup.backdrop.groundOpacity`, from 0 (can't be seen) to 1, only beside a `ground`. Left out, it's the ground's own, as in every older film, and it's left out when it would say the same. A number given replaces the ground's own, so 1 makes the sea solid. The Room takes no notice of it, as only its floor would clear. It stays the same all through the scene, as no block can reach a scene's ground. Choosing another ground takes it away (`withBackdrop`), so the new one is seen.
+
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;
@@ -340,6 +342,14 @@ A pose is the learner's choice, so, like a voice (section 1.6), **what doesn't f
 - **A declared stand-in's pose** (`model` is `{ standIn }`), which drops it all: there are no joints to turn.
 
 A pose with nothing left is dropped too, so a file never holds `joints: {}`. **Names must be well-formed joint ids; whether the model has the joint is the stage's to judge:** it leaves out one it lacks, and the scene plays on, as it does for a missing model (section 1.3). Saving writes `joints` as given.
+
+**Where a joint starts** (format 1.21.0; the owner's choice of 31 Dec 2026, for imported Alice worlds; spec 25, section 2.3). `SceneObjectSetup.jointPlaces` holds, by joint name, how far a joint is from where its model has it, `{ x, y, z }`: in metres at the model's own size, along the axes the joint has at rest. All that hangs from the joint goes with it. A joint left out is where its model has it.
+
+- **It's kept by a pose's rules** (`keptPlaces`): what doesn't fit is dropped when the file opens, and whether the model has the joint is the stage's to judge. Each of the three is from -10 to 10 (`JOINT_PLACE_MAX`).
+- **A joint at 0, 0, 0 is left out,** and so is an empty list, without a note.
+- **`setObject` replaces the whole list,** and `{}` puts every joint back. With `joints: {}` in the same change, the object is back to rest in one undo step.
+- **Another model takes it off** (`changeModel`), as the distances were measured on the old one. The turns that fit stay.
+- **It never goes to Claude,** as poses don't.
 
 **Naming a joint the model lacks** (proposed by S4, 16 Nov 2026, for S3 and S2 to agree): only the stage knows the joints of the model it loaded, and the automatic check sees the film only through the stage. So the stage reports it with the rest of what it couldn't find: `missing()` gains `{ kind: 'joint', object, joint }`, one for each posed joint the loaded model lacks, after that object's model entry and never for an object shown as a stand-in (it has no joints to turn). The automatic check (`checkFilm`, S2's) adds a note for each, as it does for a missing model, for example "Owl has no joint called tailFan, so that part of its pose isn't shown." Nothing else changes: the scene still loads and plays, and the file keeps the pose, so it comes back on a copy whose model has the joint.
 

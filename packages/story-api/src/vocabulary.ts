@@ -325,6 +325,12 @@ export interface SceneObjectSetup {
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
   /**
+   * How far a joint is from where its model has it, before any turn (format 1.21.0; spec 25), with
+   * all that hangs from it. In metres at the model's own size, along the axes the joint has at
+   * rest. A joint left out is where the model has it. Only an Alice world sets it, for now.
+   */
+  readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
+  /**
    * A light's own values where the set-up changes them, over its Backstage item's (spec 21,
    * section 5). A stand-in with this is a light too. It means nothing on anything else.
    */
@@ -358,6 +364,11 @@ export interface SceneSetup {
   /** Backstage's Backdrops section: ground, sky, lighting and fog. */
   readonly backdrop: {
     readonly ground?: BackstageId;
+    /**
+     * How solid the ground is all through the scene, 0 (can't be seen) to 1 (format 1.21.0). Left
+     * out, it's the ground's own. Only beside a `ground`.
+     */
+    readonly groundOpacity?: number;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */
