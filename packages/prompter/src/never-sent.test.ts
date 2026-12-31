@@ -73,4 +73,21 @@ describe("a player's place and answers", () => {
     expect(data.shownToViewer).toEqual({ eggs: 'Eggs found' });
     expect(String(data.program)).toMatch(/eggs: WholeNumber = 0/);
   });
+
+  it('are not in a 3D text either: only the words its set-up keeps are sent', () => {
+    const s2 = sceneId('s2');
+    const session = new ProductionSession<string>(film(), { check: (p) => checkProgram(p) });
+    const { setup } = session.production().scenes.find((s) => s.id === s2)!;
+    const sign = { id: 'sign', class: 'Text', model: { standIn: 'Sign' }, text: 'Who goes there?' };
+    const { transform } = setup.objects[0]!;
+    const objects = [{ ...sign, transform }] as unknown as typeof setup.objects;
+    const scenes = session
+      .production()
+      .scenes.map((s) => (s.id === s2 ? { ...s, setup: { ...setup, objects } } : s));
+    const data = productionData({ ...session.production(), scenes }, { scene: s2 });
+    // A new part of an object has to be added here too, for the same reason.
+    const [sent] = (data.setup as { objects: Record<string, unknown>[] }).objects;
+    expect(Object.keys(sent!).sort()).toEqual(['class', 'id', 'model', 'position', 'side', 'text']);
+    expect(sent!.text).toBe('Who goes there?');
+  });
 });

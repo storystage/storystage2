@@ -146,6 +146,27 @@ describe('the shape checks', () => {
     ]);
   });
 
+  it('a picture is only on a billboard or a simple shape, which has just one (format 1.21.0)', () => {
+    const shaped = (shape: unknown, cls: string, more: object, options = {}) =>
+      withObject({ class: cls, model: { standIn: 'Thing', shape }, ...more }, options);
+    const [front, back] = [{ frontPicture: 'p1' }, { backPicture: 'p1' }];
+    for (const shape of STAND_IN_SHAPES) {
+      const cls = classOfShape(shape);
+      const faults = (more: object) => shaped(shape, cls, more).length;
+      expect([faults(front), faults(back)], shape).toEqual(
+        cls === 'Billboard' ? [0, 0] : cls === 'Prop' ? [0, 1] : [1, 1],
+      );
+    }
+    // A billboard from before shapes; a labelled outline; a model of Backstage's; and nonsense.
+    expect(shaped(undefined, 'Billboard', front)).toEqual([]);
+    expect(shaped(undefined, 'Prop', front)).toEqual([
+      expect.stringMatching(/\.frontPicture: should be only on a billboard or a shape/),
+    ]);
+    expect(withObject({ class: 'Prop', model: 'chair', ...front })).toHaveLength(1);
+    expect(withObject({ class: 'Prop', model: null, ...front }).length).toBeGreaterThan(0);
+    expect(shaped('pyramid', 'Prop', front, { allowExtra: true })).toEqual([]);
+  });
+
   it('lets in a shape from a newer StoryStage, to draw as a labelled outline', () => {
     const model = { standIn: 'Pyramid', shape: 'pyramid' };
     expect(withObject({ class: 'Prop', model })).toHaveLength(1);

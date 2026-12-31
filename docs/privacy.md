@@ -35,7 +35,7 @@ StoryStage is a free app for making 3D animated films, for learners aged 6 to 13
 | What | Where | Who controls it |
 |---|---|---|
 | **Productions:** storyboards, scripts, code, films, and any 3D models a teacher imported | At school: each pupil's own folder in the app, on the device, which opens when they choose their name. A teacher can collect the class's work into the school's own storage (a drive, OneDrive or Google Drive) and hand it back. At home: a `.storystage` file wherever you save it | The learner and family at home; the school at school |
-| **Pictures put on a billboard,** which can include photos | Inside the film, and nowhere else. They go wherever the film goes, and show in any video made from it. StoryStage leaves out a photo's hidden details, such as where it was taken, and its file's name | As productions, above |
+| **Pictures on a billboard, or on a shape from an Alice world,** which can include photos | Inside the film, and nowhere else. They go wherever the film goes, and show in any video made from it. StoryStage leaves out a photo's hidden details, such as where it was taken, and its file's name | As productions, above |
 | **The class list:** pupils' first names, or a word and a picture, that open their folders | The device only. Never in a production, an export or a study log | The school |
 | **Settings** and the school's lock | The device | The school or family |
 | **The day's Prompter count**, used for the daily limit | The device | Cleared each day |
@@ -59,11 +59,12 @@ The Prompter is an AI helper in the apps (not the browser version). It explains,
 **What is sent to Anthropic,** each time a learner asks the Prompter something:
 
 - the learner's request, as text, typed or turned into text on the device;
-- what the Prompter needs to answer it, as text: the storyboard, any retake notes, the script and the code of the production that's open, and what's in its scenes, such as what things are called and where they stand;
+- what the Prompter needs to answer it, as text: the storyboard, the script and the code of the production that's open, and what's in its scenes, such as what things are called, where they stand and the words on a sign;
+- in versions before 0.2, any retake notes as well;
 - the names and descriptions of any models imported into that production, as text;
 - the conversation so far, while that production is open.
 
-**What is never sent:** pictures of the scene, pictures added to a film, their file names and descriptions, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, a retake note, the script, the name of a model or of something in a scene, or a question to the Prompter, is sent with the rest of that text.
+**What is never sent:** pictures of the scene, pictures added to a film, their file names and descriptions, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, retake notes (though versions before 0.2 do send them), other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, the script, the name of a model or of something in a scene, 3D text or a question to the Prompter, is sent with the rest of that text.
 
 **What Anthropic does with it:** Anthropic processes it to answer the request, under the key holder's agreement with Anthropic ([Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [Privacy Policy](https://www.anthropic.com/legal/privacy)). Anthropic's Commercial Terms say it doesn't train its models on this content. Anthropic is in the United States. **[To complete from the DPIA's Q7: how long Anthropic keeps it, and the transfer safeguard.]**
 

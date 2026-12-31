@@ -26,7 +26,9 @@ import { stageAfter, stepMove, type Stage } from './plan-stage.ts';
 import {
   choiceArg,
   eventGroups,
+  eventNames,
   objectArgs,
+  stepKeys,
   stepNumber,
   targetOf,
   type NameValue,
@@ -273,20 +275,37 @@ const cut = (words: string, end: string): string =>
     ? `${words.slice(0, PLAN_LIMITS.text - 2)}…${end}`
     : words + end;
 
+/** "the A key", "the space bar", "the left arrow". */
+function keyWords(key: string): string {
+  const name = word(`value.Key.${key}`);
+  return /arrow$|bar$/.test(name) ? `the ${name}` : `the ${name} key`;
+}
+
 /** "when the egg is dropped on the basket": an event's words, with who and what it's about. */
 function eventWords(step: PlanStep): string {
   const phrase = word(`event.${step.action}`);
   const event = findEvent(step.action);
-  if (!event || !phrase.includes('{')) return phrase;
+  if (!event) return phrase;
   // Everything on the one list can be moved; of any other list, whichever it happens to.
   const join = word(event.from === 'drag' ? 'words.and' : 'words.or');
+  const all = (names: readonly string[]) =>
+    names.reduce((left, right) => fill(join, { left, right }));
+  // The block shows which in a menu, so its words don't say. The learner agrees to these, so they do.
+  if (event.details.includes('setOfVisuals')) {
+    const names = eventNames(step, () => false);
+    return names.length > 0 ? `when ${all(names)} is clicked` : phrase;
+  }
+  if (event.from === 'key' && !phrase.includes('{')) {
+    const keys = stepKeys(step) ?? [];
+    return keys.length > 0 ? `when ${all(keys.map(keyWords))} is pressed` : phrase;
+  }
+  if (!phrase.includes('{')) return phrase;
   const values: Record<string, string> = {};
   const number = event.args.find((a) => a.type === 'Number');
   if (number) values[number.name] = String(stepNumber(step) ?? '');
   objectArgs(event).forEach((a, i) => {
     const names = eventGroups(step, event)[i]!;
-    if (names.length > 0)
-      values[a.name] = names.reduce((left, right) => fill(join, { left, right }));
+    if (names.length > 0) values[a.name] = all(names);
   });
   // What the viewer reads on a button, and how fast they steer, are for the learner to agree to.
   const says = given(step, 'buttonWords');

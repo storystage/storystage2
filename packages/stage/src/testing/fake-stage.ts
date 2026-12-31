@@ -93,6 +93,8 @@ export interface FakeStageOptions {
     cls: StoryClass,
     model: SceneSetup['objects'][number]['model'],
   ) => readonly JointName[];
+  /** How each joint's own axes are turned at rest, as most models' are. Default: as it faces. */
+  readonly jointTurns?: ReadonlyMap<JointName, Quat>;
   /** The view's size in pixels, for `pick`, `tap` and `inShot`. Default 640 by 360. */
   readonly view?: { readonly width: number; readonly height: number };
   /**
@@ -193,9 +195,13 @@ export class FakeStage implements EditableStage {
     // Every object is the size of a stand-in, so the fake and the real stage agree on them.
     this.timeline.load(setup, (o) => {
       if (isLight(o)) return lightShape(PLAIN_LIGHT);
-      const joints = jointsFor(o.class, o.model);
-      if (typeof o.model === 'string') return standInShape(joints);
-      return standInShape(joints, o.model.size, shapeOf(o.model));
+      const { jointTurns } = this.options;
+      const { model } = o;
+      const [size, shape] = typeof model === 'string' ? [] : [model.size, shapeOf(model)];
+      return {
+        ...standInShape(jointsFor(o.class, model), size, shape),
+        ...(jointTurns && { jointTurns }),
+      };
     });
     this.lost = inOrder(setup, lost, (id) => this.timeline.joints(id));
     const humanoids = await humanoidsFor(setup);

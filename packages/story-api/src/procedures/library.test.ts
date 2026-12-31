@@ -58,6 +58,35 @@ describe('the library', () => {
 });
 
 describe('procedures', () => {
+  it('point a joint at what’s straight behind it by half a turn, and stay at what’s in one place', () => {
+    const target = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const point = (z: number) =>
+      run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
+        const { position, rotation } = at(0, 0, q.kind === 'drawn' && q.object === 'dog' ? z : 0);
+        return { kind: 'drawn', value: { position, rotation, axes: rotation } };
+      }).sent;
+    const head = { object: 'cat', kind: 'joint', joint: 'head' };
+    expect(point(-2)).toMatchObject([{ ...head, axis: { x: 0, y: 1, z: 0 }, turns: 0.5 }]);
+    expect(point(2)).toMatchObject([{ ...head, turns: 0 }]);
+    expect(point(0)).toMatchObject([{ ...head, turns: 0 }]);
+  });
+
+  it('point a hand from where it rests, by its own axes, as they always have', () => {
+    const asked: string[] = [];
+    const target = { kind: 'joint', object: 'cat', joint: 'leftHand' } as const;
+    const point = (x: number, z: number) =>
+      run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
+        asked.push(q.kind);
+        const dog = q.kind === 'transform' && q.object === 'dog';
+        return { kind: 'transform', value: dog ? at(x, 0, z) : IDENTITY };
+      }).sent;
+    const turned = { joint: 'leftHand', axis: { x: 0, y: 1, z: 0 }, turns: 0.25 };
+    expect(point(2, 0)).toMatchObject([turned]);
+    expect(asked).toEqual(['transform', 'transform']);
+    // Straight behind, it stays as it is.
+    expect(point(0, -2)).toMatchObject([{ joint: 'leftHand', turns: 0 }]);
+  });
+
   it('send one command, with Alice’s default second and style, and wait for it', () => {
     const { sent, waits, value } = run('move', {
       args: { direction: choice('MoveDirection', 'left'), amount: 2 },

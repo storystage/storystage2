@@ -146,6 +146,8 @@ export interface EvalProduction {
     readonly item: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly displayName?: string;
+    /** What a 3D text says as the scene starts. Its `item` is then only its label. */
+    readonly says?: string;
   }[];
   /** Places marked in every scene (spec 04, section 6.12), each turned about its upright axis. */
   readonly markers?: readonly {

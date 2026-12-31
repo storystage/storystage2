@@ -11,6 +11,7 @@ import {
 } from '@storystage/host';
 import {
   ProductionSaver,
+  type SaveProblem,
   isInteractive,
   mixOf,
   openFromFolder,
@@ -34,7 +35,7 @@ import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
-import { askWho } from './lesson/askWho.ts';
+import { AskWhoContext, askWho } from './lesson/askWho.ts';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
 import { UnopenedFilm } from './lesson/UnopenedFilm.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
@@ -463,8 +464,14 @@ function StudioApp({
   });
   /** There's no class list, so there may be no teacher to ask. */
   const atHome = !hasClass;
-  const failed =
-    saving.status.kind === 'failed' ? askWho(saving.status.problem.message, atHome) : null;
+  /** The browser version, where reloading the page is how to update. */
+  const inBrowser = host.version === null;
+  const asked = useMemo(() => ({ atHome, inBrowser }), [atHome, inBrowser]);
+  const ask = (message: string) => askWho(message, atHome, inBrowser);
+  /** Why a save failed. Reloading loses what's only in this tab, so a copy comes first. */
+  const notSaved = ({ code, message }: SaveProblem) =>
+    code === 'newer' && inBrowser ? words.t('lesson.reloadUnsaved') : ask(message);
+  const failed = saving.status.kind === 'failed' ? notSaved(saving.status.problem) : null;
   const closingQuestion = useClosing({
     closing: host.closing,
     save: saving.saveAll,
@@ -597,7 +604,7 @@ function StudioApp({
     saveAtOnce = false,
   ) => {
     if (result.status === 'broken') {
-      const message = askWho(result.message, atHome);
+      const message = ask(result.message);
       if (!key) return setNote(message);
       // Its earlier versions are only a newer StoryStage's to read too, so none is offered.
       const backups = result.problems.includes('newer')
@@ -605,7 +612,7 @@ function StudioApp({
         : await into.backups(key).catch(() => []);
       return setPhase({ kind: 'problem', key, message, backups });
     }
-    const readOnly = result.status === 'readOnly' ? result.message : null;
+    const readOnly = result.status === 'readOnly' && result.message ? ask(result.message) : null;
     // Opening checked each kept sound, so the first save doesn't hash them again.
     const saver = new ProductionSaver(into, {
       key,
@@ -626,7 +633,7 @@ function StudioApp({
     // new film, is saved at once too, so it's in My films straight away.
     if (saveAtOnce && readOnly === null) {
       const saved = await saver.save(result.production, result.files, 'asked');
-      if (!saved.ok) message = askWho(saved.problem.message, atHome);
+      if (!saved.ok) message = notSaved(saved.problem);
     }
     begin(result.production, saver, result.files, readOnly, message);
   };
@@ -716,8 +723,7 @@ function StudioApp({
       // A copy carries the film's class models too, so it opens on any device.
       const copy = await saving.packed();
       const copied = await saveCopy(host.picker, copy.production, copy.files);
-      if (!copied.ok && copied.problem.code !== 'cancelled')
-        setNote(askWho(copied.problem.message, atHome));
+      if (!copied.ok && copied.problem.code !== 'cancelled') setNote(ask(copied.problem.message));
       return;
     }
     if (action === 'whereModels') return setAskingModels(true);
@@ -729,7 +735,7 @@ function StudioApp({
     if (action === 'openCopy') {
       const picked = await openFromPicker(host.picker);
       if ('problem' in picked) {
-        if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
+        if (picked.problem.code !== 'cancelled') setNote(ask(picked.problem.message));
         return;
       }
       if (!(await saving.saveAll())) return;
@@ -890,7 +896,7 @@ function StudioApp({
   );
 
   if (phase.kind !== 'studio') {
-    return (
+    const page = (
       <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
         <div className="ls-shell">
           {phase.kind === 'names' && (
@@ -998,6 +1004,7 @@ function StudioApp({
               folder={folder}
               film={phase.film}
               atHome={atHome}
+              inBrowser={inBrowser}
               onKept={({ production, files }, { saver }, message) =>
                 begin(production, saver, files, null, message)
               }
@@ -1032,6 +1039,7 @@ function StudioApp({
         {setup.wizard}
       </ThemeRoot>
     );
+    return <AskWhoContext value={asked}>{page}</AskWhoContext>;
   }
 
   const title = p.manifest.title.trim() || words.t('storyboard.untitled');
@@ -1042,7 +1050,7 @@ function StudioApp({
         ? words.t('save.saved')
         : null;
   const missing = saving.status.kind === 'saved' ? saving.status.missing : [];
-  return (
+  const page = (
     <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
       <input
         ref={aliceInput}
@@ -1399,4 +1407,5 @@ function StudioApp({
       {setup.wizard}
     </ThemeRoot>
   );
+  return <AskWhoContext value={asked}>{page}</AskWhoContext>;
 }

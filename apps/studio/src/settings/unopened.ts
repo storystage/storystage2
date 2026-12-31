@@ -74,11 +74,14 @@ export function emptyBinWords({
   unopened,
   pupils,
   models,
+  inBrowser,
 }: {
   films: number;
   unopened: readonly UnreadProduction[];
   pupils: number;
   models: number;
+  /** The browser version, where reloading the page is how to update. */
+  inBrowser: boolean;
 }): readonly string[] {
   const { held, cant, madeWith } = countUnopened(unopened);
   const total = films + held;
@@ -98,9 +101,13 @@ export function emptyBinWords({
     cant === 0
       ? ''
       : madeWith === 'both'
-        ? words.t('settings.bin.someNewerHelp')
+        ? words.t(inBrowser ? 'settings.bin.someNewerHelpInBrowser' : 'settings.bin.someNewerHelp')
         : words.plural(
-            madeWith === 'newer' ? 'settings.bin.newerHelp' : 'settings.bin.unopenedHelp',
+            madeWith !== 'newer'
+              ? 'settings.bin.unopenedHelp'
+              : inBrowser
+                ? 'settings.bin.newerHelpInBrowser'
+                : 'settings.bin.newerHelp',
             cant,
           ),
     // Last, so each "it" follows the films it means (D).
@@ -117,6 +124,7 @@ export function emptyBinWords({
 export function notCollectedWords(
   left: readonly { readonly pupil: string; readonly state: UnreadState }[],
   unchecked: boolean,
+  inBrowser: boolean,
 ): string {
   const { held, cant, madeWith } = countUnopened(left);
   const whose = [...new Set(left.filter((f) => f.state !== 'held').map((f) => f.pupil))];
@@ -130,8 +138,13 @@ export function notCollectedWords(
           madeWith === 'this'
             ? ''
             : madeWith === 'both'
-              ? words.t('settings.collect.someNewer')
-              : words.plural('settings.collect.newer', cant),
+              ? words.t(
+                  inBrowser ? 'settings.collect.someNewerInBrowser' : 'settings.collect.someNewer',
+                )
+              : words.plural(
+                  inBrowser ? 'settings.collect.newerInBrowser' : 'settings.collect.newer',
+                  cant,
+                ),
         ]
       : []),
     held > 0 ? words.plural('settings.collect.held', held) : '',

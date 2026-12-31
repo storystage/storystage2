@@ -341,6 +341,63 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(sent).toContain('class/Biped/robot');
   });
 
+  it('never sends a billboard’s pictures, their files’ names, or what a learner calls them, in any mode (the owner, 30 Dec 2026)', async () => {
+    // Any of the three can show or name a child. They're put here wherever a film could keep them:
+    // on the board, on its object, on a sketch of it, and in the manifest.
+    const picture = {
+      id: 'picture-5f3a9c',
+      file: 'Wilhelmina-birthday.jpg',
+      label: 'Ptolemy on the beach',
+      credit: 'Photo by Cornelius Wetherby',
+      data: 'data:image/png;base64,UXVpbGxmZWF0aGVy',
+    };
+    const pictures = { frontPicture: picture, backPicture: picture, pictures: [picture] };
+    const board = { standIn: 'Notice board', shape: 'billboard', ...pictures };
+    const example = exampleProduction();
+    const production = {
+      ...example,
+      manifest: { ...example.manifest, pictures: [picture] },
+      scenes: example.scenes.map((s) => ({
+        ...s,
+        setup: {
+          ...s.setup,
+          objects: s.setup.objects.map((o, i) =>
+            i === 0
+              ? {
+                  ...o,
+                  class: 'Billboard',
+                  model: board,
+                  picture,
+                  // As a film really holds them (spec 03, section 1.9): each side's is an id.
+                  frontPicture: picture.id,
+                  backPicture: picture.id,
+                }
+              : o,
+          ),
+        },
+      })),
+      frames: example.frames.map((f) => ({
+        ...f,
+        sketches: f.sketches.map((k) => ({ ...k, item: board })),
+      })),
+    } as unknown as Production;
+    const { panel, transport } = setUp([say('Yes.'), say('What happens next?'), say('A sign.')], {
+      production,
+    });
+    await panel.refresh();
+    for (const mode of ['showMeHow', 'storyCoach', 'explain'] as const) {
+      panel.setMode(mode);
+      await panel.ask('What is on the board?');
+    }
+    expect(transport.sent).toHaveLength(3);
+    const sent = JSON.stringify(transport.sent.map((r) => r.body));
+    for (const secret of ['Wilhelmina', 'Ptolemy', 'Wetherby', picture.data, picture.id])
+      expect(sent).not.toContain(secret);
+    // That it has them is all that went, with the board itself, in the scene and on a frame.
+    expect(sent).toContain('pictures\\":[\\"front\\",\\"back\\"]');
+    expect(sent.split('Notice board').length).toBeGreaterThan(2);
+  });
+
   it("sends Backstage's lines for the request where models are placed, and none to the coach (2.7)", async () => {
     const { panel, transport } = setUp([say('Yes.'), say('What happens next?')]);
     await panel.refresh();
