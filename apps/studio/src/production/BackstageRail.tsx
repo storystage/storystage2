@@ -32,9 +32,18 @@ import {
 } from 'react-aria-components';
 import { words } from '../strings.ts';
 import { BackstageThumb, type Thumbnails } from './BackstageThumb.tsx';
+import { BillboardCard, billboardFound, type BillboardAction } from './BillboardCard.tsx';
 import { LooksDialog } from './LooksDialog.tsx';
 import { cardsOf, picksOf, type BackstageCard } from './looks.ts';
 import { NearLayout } from './nearLayout.ts';
+import {
+  ShapesPanel,
+  TextOrShapesFound,
+  TextPanel,
+  textOrShapesFound,
+  type TextAndShapesActions,
+  type TextOrShapes,
+} from './TextAndShapes.tsx';
 
 /** A Backstage item dragged from the rail: its id. */
 export const MODEL_DRAG_TYPE = 'application/x-storystage-model';
@@ -44,6 +53,11 @@ const SECTIONS: readonly { id: Section; icon: IconName }[] = [
   { id: 'props', icon: 'category' },
   { id: 'set', icon: 'landscape' },
   { id: 'backdrops', icon: 'flip_to_back' },
+];
+/** For an interactive film, after the four. */
+const TEXT_AND_SHAPES: readonly { id: TextOrShapes; icon: IconName }[] = [
+  { id: 'text', icon: 'title' },
+  { id: 'shapes', icon: 'deployed_code' },
 ];
 
 /** Whether an item matches a search: its name, description or themes. */
@@ -75,8 +89,17 @@ export interface BackstageRailProps extends Thumbnails {
   addLabel?(item: BackstageItem, name: string): string;
   /** Under the items: the Storyboard's "Can't find it?". */
   readonly footer?: ReactNode;
+  /**
+   * To choose one model in a dialog: the panel is open from the start, at this section, and stays
+   * open. There's no Backdrops, and the button says Choose.
+   */
+  readonly choosing?: Exclude<Section, 'backdrops'>;
   /** Items drag onto the scene view. Off where there's nowhere to drop them. Default true. */
   readonly draggable?: boolean;
+  /** 3D text and 3D shapes: given in an interactive film only. */
+  readonly textAndShapes?: TextAndShapesActions | undefined;
+  /** A billboard, under Set in any film. */
+  readonly billboard?: BillboardAction | undefined;
 }
 
 export function BackstageRail({
@@ -88,9 +111,12 @@ export function BackstageRail({
   canAdd,
   addLabel,
   footer,
+  choosing,
   draggable = true,
+  textAndShapes,
+  billboard,
 }: BackstageRailProps) {
-  const [open, setOpen] = useState<Section | null>(null);
+  const [open, setOpen] = useState<Section | TextOrShapes | null>(choosing ?? null);
   const [search, setSearch] = useState('');
   // Searching looks across all four sections (decision 0058); otherwise the open one.
   // The box shows each letter at once; the list follows when it's ready.
@@ -130,6 +156,12 @@ export function BackstageRail({
   );
   const countId = useId();
   const count = shown.length;
+  // They're nowhere in a dialog that chooses a model.
+  const alsoFound = choosing ? [] : textOrShapesFound(looked);
+  const board =
+    billboard && !choosing && (looked.trim() ? billboardFound(looked) : open === 'set')
+      ? billboard
+      : null;
   const line = looked.trim()
     ? count > DRAWN_AT_ONCE
       ? 'foundMany'
@@ -138,15 +170,18 @@ export function BackstageRail({
       ? 'countBackdrops'
       : 'count';
   return (
-    <div className="pr-rail-area">
+    <div className={choosing ? 'pr-rail-area pr-rail-choosing' : 'pr-rail-area'}>
       <nav className="pr-rail" aria-label={words.t('production.backstage')}>
-        {SECTIONS.map((s) => (
+        {[
+          ...SECTIONS.filter((s) => !choosing || s.id !== 'backdrops'),
+          ...(textAndShapes ? TEXT_AND_SHAPES : []),
+        ].map((s) => (
           <ToggleButton
             key={s.id}
             className="pr-rail-button"
             isSelected={open === s.id}
             onChange={(on) => {
-              setOpen(on ? s.id : null);
+              setOpen(on || choosing ? s.id : null);
               setSearch('');
             }}
           >
@@ -165,19 +200,40 @@ export function BackstageRail({
                 placeholder={words.t('production.backstage.searchPlaceholder')}
               />
             </SearchField>
-            <Button
-              variant="quiet"
-              icon="close"
-              aria-label={words.t('production.backstage.close')}
-              onPress={() => setOpen(null)}
-            />
+            {!choosing && (
+              <Button
+                variant="quiet"
+                icon="close"
+                aria-label={words.t('production.backstage.close')}
+                onPress={() => setOpen(null)}
+              />
+            )}
           </div>
-          {shown.length === 0 ? (
-            <p className="pr-backstage-note">
-              {catalogue.length === 0
-                ? words.t('production.backstage.empty')
-                : words.t('production.backstage.none')}
-            </p>
+          <TextOrShapesFound
+            found={alsoFound}
+            onOpen={
+              textAndShapes
+                ? (which) => {
+                    setOpen(which);
+                    setSearch('');
+                  }
+                : null
+            }
+          />
+          {board && <BillboardCard canAdd={canAdd} action={board} />}
+          {textAndShapes && open === 'text' && !looked.trim() ? (
+            <TextPanel canAdd={canAdd} actions={textAndShapes} />
+          ) : textAndShapes && open === 'shapes' && !looked.trim() ? (
+            <ShapesPanel canAdd={canAdd} actions={textAndShapes} />
+          ) : shown.length === 0 ? (
+            alsoFound.length === 0 &&
+            !board && (
+              <p className="pr-backstage-note">
+                {catalogue.length === 0
+                  ? words.t('production.backstage.empty')
+                  : words.t('production.backstage.none')}
+              </p>
+            )
           ) : (
             <>
               {/* Only some cards are on the page at a time, so someone reading or swiping through
@@ -197,11 +253,12 @@ export function BackstageRail({
                 onLooks={openLooks}
                 canAdd={canAdd}
                 addLabel={addLabel}
+                choosing={choosing !== undefined}
                 draggable={draggable}
               />
             </>
           )}
-          {footer}
+          {open !== 'text' && open !== 'shapes' && footer}
         </section>
       )}
       {looksOf && (
@@ -238,6 +295,7 @@ const Cards = memo(function Cards({
   onLooks,
   canAdd,
   addLabel = addWords,
+  choosing,
   draggable,
 }: Pick<BackstageRailProps, 'thumbnail' | 'readThumbnail' | 'onUse' | 'canAdd'> & {
   label: string;
@@ -245,6 +303,7 @@ const Cards = memo(function Cards({
   cards: readonly BackstageCard[];
   onLooks(card: BackstageCard, button: Element): void;
   addLabel: BackstageRailProps['addLabel'];
+  choosing: boolean;
   draggable: boolean;
 }) {
   const items = useMemo(() => cards.map((c) => ({ ...c, id: c.key })), [cards]);
@@ -307,12 +366,12 @@ const Cards = memo(function Cards({
               <Button
                 slot={null}
                 variant="quiet"
-                icon="add"
+                {...(choosing ? {} : { icon: 'add' })}
                 isDisabled={!canAdd}
                 aria-label={addLabel(item, name)}
                 onPress={() => onUse(item)}
               >
-                {words.t(`production.backstage.${verbOf(item)}`)}
+                {words.t(`production.backstage.${choosing ? 'choose' : verbOf(item)}`)}
               </Button>
             </GridListItem>
           );

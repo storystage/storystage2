@@ -8,6 +8,7 @@
  * models for both instead. The page (`page/`) is copied into
  * its `apps/studio/`, built there from its own packages, and taken out again. Films are played one
  * at a time in Chromium with software drawing, so one version gives the same pixels every time.
+ * `--times 3.7,25.9` draws only the pictures at those seconds, and keeps them: minutes quicker.
  * `--pictures` keeps pictures and a page to look at them side by side: on this computer only.
  */
 import {
@@ -27,8 +28,8 @@ import { basename, extname, join, normalize, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser } from '@playwright/test';
 import { readWholeFilm, type SaveFolder } from '@storystage/production';
-import { KEEP_EVERY, type FilmRun } from '../page/run.ts';
-import { compare, report, type Comparison } from './compare.ts';
+import { A_SECOND, KEEP_EVERY, type FilmRun } from '../page/run.ts';
+import { compare, report } from './compare.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -38,6 +39,7 @@ const { values, positionals } = parseArgs({
     out: { type: 'string' },
     backstage: { type: 'string' },
     pictures: { type: 'boolean', default: false },
+    times: { type: 'string' },
   },
 });
 if (!values.before || !values.after || !values.out || positionals.length === 0)
@@ -139,6 +141,7 @@ async function play(
   url: string,
   film: Film,
   pictures: string | null,
+  only?: readonly number[],
 ): Promise<FilmRun> {
   const page = await browser.newPage();
   const errors: string[] = [];
@@ -152,23 +155,31 @@ async function play(
   try {
     await page.goto(url);
     await page.waitForFunction(() => 'playFilm' in window);
-    const run = await page.evaluate((bytes) => window.playFilm(bytes), film.bytes);
+    const run = await page.evaluate(([bytes, only]) => window.playFilm(bytes, only), [
+      film.bytes,
+      only,
+    ] as const);
     return errors.length ? { ...run, problems: [...run.problems, ...errors] } : run;
   } finally {
     await page.close();
   }
 }
 
-/** Each stretch that differs, side by side at its most different moment. */
-function sideBySide(name: string, { differences }: Comparison): string {
-  const rows = differences.flatMap(({ words, frames }) => {
-    if (!frames) return [];
-    const at = Math.round(frames.most / KEEP_EVERY) * KEEP_EVERY;
-    return [
-      `<p>${words}</p><div><img src="${name}/before/${at}.png"><img src="${name}/after/${at}.png"></div>`,
-    ];
-  });
-  return `<!doctype html><meta charset="utf-8"><title>${name}</title><style>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}img{width:100%}</style><h1>${name}</h1><p>Earlier version on the left.</p>${rows.join('')}`;
+/** A film's name as a folder's: it may be somebody else's film, with any name. */
+const folderOf = (name: string) => name.replace(/[^\p{L}\p{N} ()_-]+/gu, '-');
+const escaped = (words: string) => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Moments of the film, side by side. */
+function sideBySide(
+  name: string,
+  moments: readonly { readonly words: string; readonly at: number }[],
+): string {
+  const from = encodeURIComponent(folderOf(name));
+  const rows = moments.map(
+    ({ words, at }) =>
+      `<p>${escaped(words)}</p><div><img src="${from}/before/${at}.png"><img src="${from}/after/${at}.png"></div>`,
+  );
+  return `<!doctype html><meta charset="utf-8"><title>${escaped(name)}</title><style>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}img{width:100%}</style><h1>${escaped(name)}</h1><p>Earlier version on the left.</p>${rows.join('')}`;
 }
 
 const pages = { before: join(out, 'page-before'), after: join(out, 'page-after') };
@@ -188,9 +199,12 @@ const browser = await chromium.launch({
   ...(process.env['COMPARE_CHANNEL'] ? { channel: process.env['COMPARE_CHANNEL'] } : {}),
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+const failed: string[] = [];
 try {
+  const only = values.times?.split(',').map((time) => Math.round(Number(time) * A_SECOND));
   for (const path of positionals) {
     const film = await read(resolve(path));
+    const folder = folderOf(film.name);
     const runs = {} as Record<'before' | 'after', FilmRun>;
     for (const which of ['before', 'after'] as const) {
       const started = Date.now();
@@ -198,20 +212,43 @@ try {
         browser,
         urlOf(which),
         film,
-        values.pictures ? join(out, film.name, which) : null,
+        values.pictures || only ? join(out, folder, which) : null,
+        only,
       );
       console.log(
         `${film.name}, ${which}: ${runs[which].pictures.hashes.length} pictures in ${Math.round((Date.now() - started) / 1000)} s`,
       );
     }
+    if (only) {
+      const moments = only.map((at) => ({ words: `At ${at / A_SECOND} s`, at }));
+      writeFileSync(join(out, `${folder}.html`), sideBySide(film.name, moments));
+      for (const which of ['before', 'after'] as const)
+        for (const problem of runs[which].problems) console.error(`${which}: ${problem}`);
+      if (runs.before.problems.length + runs.after.problems.length > 0) failed.push(film.name);
+      continue;
+    }
     const found = compare(runs.before, runs.after);
     const part = `${report(film.name, found)}\n`;
-    writeFileSync(join(out, `${film.name}.md`), part);
+    writeFileSync(join(out, `${folder}.md`), part);
     if (values.pictures)
-      writeFileSync(join(out, `${film.name}.html`), sideBySide(film.name, found));
+      writeFileSync(
+        join(out, `${folder}.html`),
+        sideBySide(
+          film.name,
+          found.differences.flatMap(({ words, frames }) =>
+            frames ? [{ words, at: Math.round(frames.most / KEEP_EVERY) * KEEP_EVERY }] : [],
+          ),
+        ),
+      );
     console.log(part);
+    if (found.failed) failed.push(film.name);
   }
 } finally {
   await browser.close();
   for (const server of Object.values(servers)) server.close();
+}
+// Differences are for somebody to look at. A film that couldn't be compared mustn't look like a pass.
+if (failed.length > 0) {
+  console.error(`Not compared properly: ${failed.join(', ')}. The words above say why.`);
+  process.exitCode = 1;
 }

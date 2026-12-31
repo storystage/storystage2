@@ -1,7 +1,16 @@
-import { applyEdits, idMinter, type Expression, type Statement } from '@storystage/ast';
+import {
+  applyEdits,
+  idMinter,
+  nodeId,
+  type Expression,
+  type MethodDecl,
+  type Program,
+  type Statement,
+  type TypeDecl,
+} from '@storystage/ast';
 import { exampleProduction, type Production } from '@storystage/production';
-import { addSceneVariable } from '@storystage/story-api/editing';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { addFilmVariable, addSceneVariable, showVariable } from '@storystage/story-api/editing';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
@@ -128,6 +137,32 @@ describe('Scene variables', () => {
     expect(screen.getByRole('group', { name: 'tries: whole number, starts as 3' })).toBeTruthy();
   });
 
+  it('shows and says which of them AI made (spec 14, 3j)', async () => {
+    const p = withGreeting();
+    const id = p.program.types[0]!.fields.find((f) => f.name === 'greeting')!.id;
+    const marked = (ai: 'made' | 'changed') => ({
+      ...p,
+      program: applyEdits(p.program, [{ kind: 'setAi', node: id, ai, label: '' }]),
+    });
+    const sections = async (film: Production) => {
+      const user = await open(film);
+      await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
+      const menu = await screen.findByRole('menu', { name: 'Scene variables in scene 1' });
+      const name = within(menu).getByRole('group').getAttribute('aria-labelledby')!;
+      return document.getElementById(name)!;
+    };
+    const made = await sections(marked('made'));
+    expect(made.textContent).toMatch(/^greeting: .*, Made with AIAI$/);
+    expect(made.querySelector('[title="Made with AI"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(made.querySelector('svg')).toBeNull();
+    cleanup();
+    const changed = await sections(marked('changed'));
+    expect(changed.textContent).toMatch(/, Made with AI, then changedAI$/);
+    expect(changed.querySelector('svg path')).not.toBeNull();
+    cleanup();
+    expect((await sections(p)).textContent).not.toContain('AI');
+  });
+
   it('starts words empty, and true or false as false', async () => {
     const user = await open();
     await user.click(screen.getByRole('button', { name: 'New in scene 1' }));
@@ -193,5 +228,216 @@ describe('Scene variables', () => {
       ),
     ).toBeTruthy();
     expect(undo().textContent).not.toMatch(/Remove scene variable/);
+  });
+});
+
+/** The example with a whole-number variable made by `add`, shown to the viewer when `shown`. */
+function withVariables(
+  names: readonly (readonly ['scene' | 'film', name: string, shown: boolean])[],
+): Production {
+  const p = exampleProduction();
+  let program: Program = p.program;
+  for (const [of, name, shown] of names) {
+    const holds = { kind: 'story', name: 'WholeNumber' } as const;
+    const added =
+      of === 'film'
+        ? addFilmVariable(program, name, holds)!
+        : addSceneVariable(program, program.types[0]!.id, name, holds)!;
+    program = applyEdits(program, added.edits);
+    if (shown) program = applyEdits(program, showVariable(program, added.id, name)!);
+  }
+  return { ...p, program };
+}
+
+describe('Film variables (27.1), and what the viewer sees of either kind', () => {
+  const add = async (user: ReturnType<typeof userEvent.setup>, item: string, title: string) => {
+    await user.click(screen.getByRole('button', { name: 'New in scene 1' }));
+    await user.click(screen.getByRole('menuitem', { name: item }));
+    return within(screen.getByRole('dialog', { name: title }));
+  };
+
+  it('makes one that shows on the screen, in one step to undo', async () => {
+    const user = await open();
+    const dialog = await add(user, 'Film variable…', 'New film variable');
+    expect(dialog.getByText(/^Every scene can use it and set it\./)).toBeTruthy();
+    await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'hasKey');
+    expect(dialog.queryByRole('textbox', { name: 'Words the viewer sees' })).toBeNull();
+    const shows = dialog.getByRole('switch', { name: 'Show on the screen' });
+    expect(document.getElementById(shows.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'The viewer sees it in the top right corner, in an interactive film.',
+    );
+    await user.click(shows);
+    // The name's own words, until the maker writes others.
+    const seen = dialog.getByRole('textbox', { name: 'Words the viewer sees' });
+    expect(seen).toHaveProperty('value', 'Has key');
+    await user.clear(seen);
+    await user.click(dialog.getByRole('button', { name: 'Add' }));
+    expect(seen.getAttribute('aria-invalid')).toBe('true');
+    await user.type(seen, 'Has the key{Enter}');
+    await waitFor(() => expect(undo().textContent).toBe('Undo: Add film variable hasKey'));
+
+    await user.click(screen.getByRole('button', { name: 'Film variables' }));
+    const hasKey = screen.getByRole('group', { name: 'hasKey: whole number, starts as 0' });
+    await user.click(within(hasKey).getByRole('menuitem', { name: 'Show on the screen…' }));
+    const showing = within(screen.getByRole('dialog', { name: 'Show hasKey on the screen' }));
+    expect(showing.getByRole('textbox', { name: 'Words the viewer sees' })).toHaveProperty(
+      'value',
+      'Has the key',
+    );
+    await user.click(showing.getByRole('switch', { name: 'Show on the screen' }));
+    await user.click(showing.getByRole('button', { name: 'Change' }));
+    await waitFor(() => expect(undo().textContent).toMatch(/^Undo: Stop showing hasKey/));
+  });
+
+  it('renames and removes one, and says a name the film has already won’t do', async () => {
+    const user = await open(withVariables([['film', 'coins', false]]));
+    const menu = () => screen.getByRole('button', { name: 'Film variables' });
+    const again = await add(user, 'Film variable…', 'New film variable');
+    await user.type(again.getByRole('textbox', { name: 'Name' }), 'Coins{Enter}');
+    expect(again.getByText('This film already has something called Coins.')).toBeTruthy();
+    await user.click(again.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(menu());
+    await user.click(screen.getByRole('menuitem', { name: 'Rename film variable…' }));
+    const renaming = within(screen.getByRole('dialog', { name: 'Rename film variable coins' }));
+    const name = renaming.getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'gems{Enter}');
+    await waitFor(() =>
+      expect(undo().textContent).toBe('Undo: Rename film variable coins to gems'),
+    );
+    await user.click(menu());
+    await user.click(screen.getByRole('menuitem', { name: 'Remove film variable…' }));
+    await waitFor(() => expect(undo().textContent).toBe('Undo: Remove film variable gems'));
+    expect(screen.queryByRole('button', { name: 'Film variables' })).toBeNull();
+  });
+
+  it('says which scene still uses one', async () => {
+    const p = withVariables([['film', 'coins', false]]);
+    const coins = p.program.variables![0]!.id;
+    const said = p.program.types[0]!.methods[0]!.body[0]! as Statement & { kind: 'call' };
+    const mint = idMinter(p.program);
+    const read = {
+      id: mint(),
+      kind: 'filmRef',
+      field: coins,
+    } as const;
+    const program = applyEdits(p.program, [
+      { kind: 'setArgument', node: said.id, slot: 'args', param: 'text', value: read, label: '' },
+    ]);
+    const user = await open({ ...p, program });
+    await user.click(screen.getByRole('button', { name: 'Film variables' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove film variable…' }));
+    expect(
+      within(await screen.findByRole('dialog')).getByText(
+        'coins is still used in scene 1. Take those blocks out first.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names a character’s own move that uses one, after the scenes', async () => {
+    const p = withVariables([['film', 'coins', false]]);
+    const coins = p.program.variables![0]!.id;
+    const said = p.program.types[0]!.methods[0]!.body[0]! as Statement & { kind: 'call' };
+    const read = (id: string) => ({ id: nodeId(id), kind: 'filmRef', field: coins }) as const;
+    const inScene = applyEdits(p.program, [
+      {
+        kind: 'setArgument',
+        node: said.id,
+        slot: 'args',
+        param: 'text',
+        value: read('readone'),
+        label: '',
+      },
+    ]);
+    const move: MethodDecl = {
+      id: nodeId('waddles'),
+      kind: 'method',
+      name: 'waddle',
+      params: [],
+      returns: null,
+      body: [
+        {
+          id: nodeId('setcoins'),
+          kind: 'assign',
+          target: read('readtwo'),
+          value: { id: nodeId('fivecoins'), kind: 'wholeNumber', value: 5 },
+        },
+      ],
+    };
+    const penguin: TypeDecl = {
+      id: nodeId('penguinclass'),
+      kind: 'type',
+      name: 'EmperorPenguin',
+      extends: { kind: 'story', name: 'Flyer' },
+      fields: [],
+      methods: [move],
+      listeners: [],
+    };
+    const program = { ...inScene, types: [...inScene.types, penguin] };
+    const user = await open({ ...p, program });
+    await user.click(screen.getByRole('button', { name: 'Film variables' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove film variable…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'You can’t remove coins yet' });
+    expect(
+      within(dialog).getByText(
+        'coins is still used in scene 1 and emperor penguin’s waddle. Take those blocks out first.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says it’s the film’s when a scene variable takes a film variable’s name', async () => {
+    const user = await open(
+      withVariables([
+        ['film', 'coins', false],
+        ['scene', 'guesses', false],
+      ]),
+    );
+    const adding = await add(user, 'Scene variable…', 'New scene variable');
+    await user.type(adding.getByRole('textbox', { name: 'Name' }), 'Coins{Enter}');
+    expect(adding.getByText('This film already has something called Coins.')).toBeTruthy();
+    await user.click(adding.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Rename scene variable…' }));
+    const renaming = within(screen.getByRole('dialog', { name: /^Rename scene variable/ }));
+    const name = renaming.getByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'coins{Enter}');
+    expect(renaming.getByText('This film already has something called coins.')).toBeTruthy();
+  });
+
+  it('lets four show at once, counting the film’s and the scene’s together', async () => {
+    const user = await open(
+      withVariables([
+        ['film', 'a', true],
+        ['film', 'b', true],
+        ['scene', 'c', true],
+        ['scene', 'd', true],
+      ]),
+    );
+    const words = 'Four values already show in scene 1. Turn one off first.';
+    for (const [item, title] of [
+      ['Scene variable…', 'New scene variable'],
+      ['Film variable…', 'New film variable'],
+    ] as const) {
+      const dialog = await add(user, item, title);
+      expect(dialog.getByText(words)).toBeTruthy();
+      expect(dialog.getByRole('switch', { name: 'Show on the screen' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    }
+    // One of the four can still be changed or turned off.
+    await user.click(screen.getByRole('button', { name: 'Scene variables in scene 1' }));
+    const c = screen.getByRole('group', { name: /^c:/ });
+    await user.click(within(c).getByRole('menuitem', { name: 'Show on the screen…' }));
+    const showing = within(screen.getByRole('dialog', { name: 'Show c on the screen' }));
+    expect(showing.queryByText(words)).toBeNull();
+    expect(showing.getByRole('switch', { name: 'Show on the screen' })).toHaveProperty(
+      'disabled',
+      false,
+    );
   });
 });

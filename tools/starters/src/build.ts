@@ -9,6 +9,7 @@
 import {
   idMinter,
   indexProgram,
+  markAll,
   newProgram,
   type EditOperation,
   type Expression,
@@ -168,6 +169,11 @@ export interface SceneSpec {
     type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean';
     value: Value;
   }[];
+  /**
+   * The scene's own procedures, as New > Procedure makes them, called with `run`. A procedure may
+   * only call ones listed before it.
+   */
+  readonly procedures?: readonly ProcedureSpec[];
   /** "When the scene starts". */
   readonly start: readonly Code[];
   readonly listeners?: readonly ListenerSpec[];
@@ -249,6 +255,7 @@ export function toCode(
         ...scene,
         ...(unstaged[scene.name] ? { unstaged: unstaged[scene.name] } : {}),
         variables: [],
+        procedures: [],
         start: [],
         listeners: [],
       };
@@ -334,6 +341,8 @@ export const plusWhole = pair('arithmetic', 'add', 'WholeNumber');
 export const greater = pair('compare', 'greater', 'Number');
 export const less = pair('compare', 'less', 'Number');
 export const equal = pair('compare', 'equal', 'Number');
+/** "both … and …": two tests that must both be true. */
+export const both = pair('logic', 'and', 'Boolean');
 
 /**
  * "random whole number from `a` to `b`" (the owner's choice of 2 Dec 2026), the scene's function,
@@ -547,6 +556,23 @@ export const own =
     });
   };
 
+/** A procedure of the scene's own (`SceneSpec.procedures`): "ask cat". It takes no values here. */
+export const run =
+  (procedure: string, frame?: string): Code =>
+  (c) => {
+    const method = c.type.methods.find((m) => m.name === procedure);
+    if (!method || method.returns !== null || method.params.length)
+      throw new Error(`${c.type.name} has no procedure ${procedure} of its own.`);
+    return linked(c, frame, {
+      id: c.mint(),
+      kind: 'call',
+      target: { id: c.mint(), kind: 'this' },
+      callee: { kind: 'user', method: method.id },
+      args: {},
+      details: {},
+    });
+  };
+
 /** "local … ←": a variable in this body from here on, ended with its block. */
 export const local =
   (name: string, type: 'Number' | 'WholeNumber' | 'Text' | 'Boolean', value: Value): Code =>
@@ -734,7 +760,11 @@ const typeOf = (p: Production, scene: SceneId): TypeDecl => {
 export function buildStarter(spec: StarterSpec): Production {
   for (const scene of spec.scenes) {
     const coded =
-      scene.start.length + (scene.listeners?.length ?? 0) + (scene.variables?.length ?? 0) > 0;
+      scene.start.length +
+        (scene.listeners?.length ?? 0) +
+        (scene.variables?.length ?? 0) +
+        (scene.procedures?.length ?? 0) >
+      0;
     if (coded && spec.code === 'none')
       throw new Error(`${spec.id} has no code, but scene ${scene.name} has some.`);
     if (coded && scene.unstaged?.length)
@@ -902,6 +932,23 @@ export function buildStarter(spec: StarterSpec): Production {
         v.name,
       );
     }
+    for (const procedure of scene.procedures ?? []) {
+      const c = context(p.program, idMinter(p.program, random));
+      const node: MethodDecl = {
+        id: c.mint(),
+        kind: 'method',
+        name: procedure.name,
+        returns: null,
+        params: [],
+        body: body(c, procedure.body),
+      };
+      const index = at().methods.length;
+      p = edit(
+        p,
+        [{ kind: 'declare', label: 'Starter', parent: at().id, index, node }],
+        `${scene.name}.${procedure.name}`,
+      );
+    }
     if (scene.start.length) {
       const mint = idMinter(p.program, random);
       const c = context(p.program, mint);
@@ -987,5 +1034,7 @@ export function buildStarter(spec: StarterSpec): Production {
     throw new Error(`${spec.id} waits for its viewer, so its filmKind must be interactive.`);
   const problems = checkReferences(p);
   if (problems.length) throw new Error(`${spec.id}: ${JSON.stringify(problems)}`);
-  return p;
+  // AI wrote the code of every film made here, so each block says so (spec 01, section 4.7). A
+  // scene's own script method is where the learner's code goes too, so it has no mark.
+  return { ...p, program: markAll(p.program, new Set(p.scenes.map((s) => s.method))) };
 }

@@ -11,13 +11,24 @@ import { measure, startRuntimeWorker } from '@storystage/playback';
 import { VIEWER_WAIT, openProduction } from '@storystage/production';
 import { createBabylonStage } from '@storystage/stage/babylon';
 import type { Transform } from '@storystage/story-api';
-import { ACROSS, DOWN, EVERY, GRID, KEEP_EVERY, type FilmRun, type ScenePlaces } from './run.ts';
+import {
+  ACROSS,
+  DOWN,
+  EVERY,
+  GRID,
+  KEEP_EVERY,
+  endWords,
+  type FilmRun,
+  type Line,
+  type ScenePlaces,
+} from './run.ts';
 
 declare global {
   interface Window {
     /** Given by the CLI, when it keeps pictures. */
     keepPicture?: (frame: number, png: string) => Promise<void>;
-    playFilm: (film: string) => Promise<FilmRun>;
+    /** `only`: draw these pictures alone, by number, to look at moments quickly. */
+    playFilm: (film: string, only?: readonly number[]) => Promise<FilmRun>;
   }
 }
 
@@ -96,7 +107,9 @@ const numbers = ({ position: p, rotation: r, scale: s }: Transform, showing: boo
   showing ? 1 : 0,
 ];
 
-window.playFilm = async (film) => {
+const line = ({ object, text, start }: Line): Line => ({ object, text, start });
+
+window.playFilm = async (film, only) => {
   const opened = openProduction(fromBase64(film));
   const nothing: FilmRun = {
     opened: 'broken',
@@ -106,6 +119,7 @@ window.playFilm = async (film) => {
     scenes: [],
     blocks: [],
     missing: [],
+    sounds: [],
     places: [],
     checks: [],
     pictures: { hashes: [], grids: '' },
@@ -150,7 +164,7 @@ window.playFilm = async (film) => {
 
     // Where things are, each scene from its start, then the automatic check's items.
     const places: ScenePlaces[] = [];
-    for (const { scene } of production.manifest.runningOrder) {
+    for (const { scene } of only ? [] : production.manifest.runningOrder) {
       const run = await traceScene({ ...base, scene });
       const things: Record<string, number[]> = {};
       run.samples.forEach((sample) => {
@@ -158,9 +172,17 @@ window.playFilm = async (film) => {
         for (const [name, { transform, showing }] of sample.characters)
           (things[name] ??= []).push(...numbers(transform, showing));
       });
-      places.push({ scene, times: run.samples.map((s) => s.at), things });
+      places.push({
+        scene,
+        times: run.samples.map((s) => s.at),
+        things,
+        lens: run.samples.map((s) => near(s.lens)),
+        said: run.said.map(line),
+        captions: run.captions.map(line),
+        error: run.error?.words ?? null,
+      });
     }
-    const checks = [...(await checkFilm(base))].flatMap(([frame, { items }]) =>
+    const checks = [...(only ? [] : await checkFilm(base))].flatMap(([frame, { items }]) =>
       items.map(({ id, outcome, words }) => ({ frame, id, outcome, words })),
     );
 
@@ -171,7 +193,8 @@ window.playFilm = async (film) => {
     let asked = 0;
     let fresh = false;
     stage.renderFrame = async () => {
-      fresh = asked++ % EVERY === 0 || last === null;
+      const at = asked++ / EVERY;
+      fresh = last === null || (only ? only.includes(at) : Number.isInteger(at));
       if (fresh) last = await draw();
       return last!;
     };
@@ -191,10 +214,10 @@ window.playFilm = async (film) => {
       compositor: (): Compositor => ({
         async frame(_part, picture) {
           if (picture && fresh) {
-            const frame = hashes.length;
+            const frame = Math.floor((asked - 1) / EVERY);
             hashes.push(pictureHash(picture));
             grids.push(blocksOf(picture));
-            if (window.keepPicture && frame % KEEP_EVERY === 0)
+            if (window.keepPicture && (only || frame % KEEP_EVERY === 0))
               await window.keepPicture(frame, await png(picture));
           }
           return { kind: 'canvas', canvas: drawn };
@@ -210,7 +233,7 @@ window.playFilm = async (film) => {
       opened: 'open',
       problems,
       length: timeline.length,
-      end: timeline.end.kind,
+      end: endWords(timeline.end),
       scenes: timeline.scenes.map(({ scene, start, length, own }) => ({
         scene,
         start,
@@ -221,6 +244,12 @@ window.playFilm = async (film) => {
       missing: timeline.missing.flatMap(({ scene, missing }) =>
         missing.map((m) => `${scene}: ${JSON.stringify(m)}`),
       ),
+      sounds: (timeline.sounds ?? []).map(({ scene, sound, start, duration }) => ({
+        scene,
+        sound,
+        start,
+        duration,
+      })),
       places,
       checks,
       pictures: { hashes, grids: toBase64(all) },

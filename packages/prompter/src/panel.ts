@@ -9,12 +9,13 @@ import type { Catalogue } from '@storystage/backstage';
 import {
   isFramePlan,
   type FrameId,
-  type FramePlan,
   type ProductionSession,
   type SceneId,
 } from '@storystage/production';
 import { backstageCandidates } from './backstage-data.ts';
 import { productionData, storyboardData } from './context.ts';
+import { askBeforeDelete, type DeleteQuestion } from './decisions.ts';
+import { renameInSteps } from './variables.ts';
 import { modesAt, type PrompterLevel } from './levels.ts';
 import { outcomeMessage, type OutcomeAction } from './outcomes.ts';
 import type { PlanProblem, PlanStep } from './plans.ts';
@@ -27,6 +28,7 @@ import {
   deleteStep as deleteSteps,
   heldBy,
   moveStep as moveSteps,
+  placeToAdd,
   repeatFits,
   stepsInsideMax,
   type AddRepeat,
@@ -36,6 +38,7 @@ import {
 import { PrompterSession, type AskOutcome, type SessionEvent } from './session.ts';
 import { SHIPPED_CATALOGUE } from './shipped-catalogue.ts';
 import type { StepBlock } from './step-blocks.ts';
+import type { StepName, StepQuestion } from './step-menus.ts';
 import type { Json, PrompterMode, PrompterTransport, TransportErrorCode } from './transport.ts';
 
 export type PanelPhase =
@@ -75,6 +78,8 @@ export type PanelEntry =
       readonly step?: number;
       readonly nodes: readonly NodeId[];
     }
+  /** The app's own line: this mode stopped a plan or a change (section 1.6). */
+  | { readonly kind: 'notHere'; readonly mode: PrompterMode; readonly canBuild: boolean }
   | { readonly kind: 'fresh' };
 
 /** The plan on show: as the Prompter made it, and as the learner has edited it. */
@@ -272,11 +277,18 @@ export class PrompterPanel<S extends string = string> {
    * Takes away the reply being written, before it is marked done, so a screen reader never reads
    * it: its explain is the answer (spec 04, section 1.6). True if there was one.
    */
-  #dropReply(): boolean {
+  #dropReply(text: string): boolean {
     const entries = this.#state.entries;
     const last = entries.at(-1);
     if (last?.kind !== 'reply' || last.done) return false;
-    this.#set({ entries: entries.slice(0, -1) });
+    // The same reply can start with an earlier message's text ("I will look."), which stays.
+    const before = last.text.endsWith(text) ? last.text.slice(0, -text.length).trimEnd() : '';
+    this.#set({
+      entries: [
+        ...entries.slice(0, -1),
+        ...(before ? [{ ...last, text: before, done: true }] : []),
+      ],
+    });
     return true;
   }
 
@@ -390,6 +402,31 @@ export class PrompterPanel<S extends string = string> {
     const plan = this.#state.plan;
     if (!plan) return [];
     return this.#setup.runner.stepActors(plan.steps.slice(0, step), plan.frame);
+  }
+
+  /** Who and what the question at `step` can be about (section 6.13). None when no plan is on show. */
+  questionActors(step = Infinity): readonly string[] {
+    const plan = this.#state.plan;
+    return plan ? this.#setup.runner.questionActors(plan.steps.slice(0, step), plan.frame) : [];
+  }
+
+  /** What the question at `step` can ask of `actor` (section 6.13). */
+  stepQuestions(actor: string, step = Infinity): readonly StepQuestion[] {
+    const plan = this.#state.plan;
+    return plan
+      ? this.#setup.runner.stepQuestions(actor, plan.steps.slice(0, step), plan.frame)
+      : [];
+  }
+
+  /** The names in braces the step at `step` can use (section 6.13). */
+  stepNames(step = Infinity): readonly StepName[] {
+    const plan = this.#state.plan;
+    return plan ? this.#setup.runner.stepNames(plan.steps.slice(0, step), plan.frame) : [];
+  }
+
+  /** Whether the film is interactive, so a plan can ask the viewer and show them a score. */
+  hasViewer(): boolean {
+    return this.#setup.runner.hasViewer();
   }
 
   stop(): void {
@@ -535,7 +572,7 @@ export class PrompterPanel<S extends string = string> {
     const key = JSON.stringify([plan.shown, plan.steps, done]);
     if (this.#kept?.key === key) return;
     const agreedAt = this.#kept?.agreedAt ?? (this.#setup.now?.() ?? new Date()).toISOString();
-    const kept: FramePlan = { agreedAt, shown: plan.shown, agreed: plan.steps, done };
+    const kept = { agreedAt, shown: plan.shown, agreed: plan.steps, done };
     if (!isFramePlan(kept)) return;
     const result = this.#setup.production.keepPlans(new Map([[plan.frame as FrameId, kept]]));
     if (result.ok) this.#kept = { agreedAt, key };
@@ -562,6 +599,14 @@ export class PrompterPanel<S extends string = string> {
     if (added && added.index === index && added.after === this.#state.plan?.steps)
       return this.#edit(() => [...added.before]);
     return this.#edit((steps) => deleteSteps(steps, index));
+  }
+
+  /**
+   * What to ask before `deleteStep`, or null when the step can go at once (section 6.13): deleting
+   * a decision can take other steps too, and nothing brings them back.
+   */
+  askBeforeDelete(index: number): DeleteQuestion | null {
+    return askBeforeDelete(this.#state.plan?.steps ?? [], index);
   }
 
   /** The last Repeat…: the steps either side of it, for Cancel straight after. */
@@ -598,6 +643,8 @@ export class PrompterPanel<S extends string = string> {
       const next = { ...s, ...change };
       // A repeat's How many times and Steps inside stay within their limits (section 6.8).
       if (!repeatFits(steps, index, next)) return { steps: null };
+      if (s.kind === 'variable' && next.action !== s.action)
+        return this.#renamed(steps, index, next, 'words' in change);
       // A change that changes nothing, such as Save with nothing changed, keeps the words. It's
       // still the learner changing the step, so a block step fixes its procedure again (6.9).
       const same = (Object.keys(change) as (keyof PlanStep)[]).every(
@@ -616,15 +663,42 @@ export class PrompterPanel<S extends string = string> {
   /** Adds a step. One with no words gets them from what it does. */
   addStep(step: PlanStep, at = Infinity): PlanEdit {
     return this.#edit((steps) => {
-      let place = Math.min(at, steps.length);
-      // A new step doesn't land inside a repeat: it goes after it (section 6.8).
-      const holder = heldBy(steps)[place];
-      if (holder !== null && holder !== undefined) place = holder + steps[holder]!.holds + 1;
+      // A new step doesn't land inside a repeat or a decision: it goes after it (section 6.8).
+      const place = placeToAdd(steps, at);
       const before = steps.slice(0, place);
       // A copy: the step is new here, whatever it meant where it came from (6.9).
       steps.splice(place, 0, this.#worded({ ...step }, step.words.trim() !== '', before));
       return steps;
     });
+  }
+
+  /**
+   * A variable's step with a new name: the steps that use the variable take the name too (section
+   * 6.13). A name it can't have isn't taken, as the other steps couldn't be told apart from those
+   * using what has it already; the step's other changes are kept.
+   */
+  #renamed(steps: PlanStep[], index: number, next: PlanStep, keep: boolean): StepsEdit {
+    const old = steps[index]!;
+    const frame = this.#state.plan?.frame ?? null;
+    // What each step that makes something says is wrong: a name that's taken shows on the later one.
+    const at = (step: PlanStep) => {
+      const plan = steps.map((s, i) => (i === index ? step : s));
+      const makes = (p: PlanProblem) => ['variable', 'add'].includes(plan[p.step - 1]!.kind);
+      return { plan, problems: this.#setup.runner.checkSteps(plan, frame).filter(makes) };
+    };
+    const kept = at({ ...next, action: old.action });
+    const { plan, problems } = at(next);
+    // The two differ only in the name, so a problem that only the new one has is the name's.
+    const why = problems.find(
+      (p) => !kept.problems.some((k) => k.step === p.step && k.message === p.message),
+    )?.message;
+    if (why !== undefined) {
+      const words = `${why} It’s still called “${old.action}”.`;
+      const same = JSON.stringify(kept.plan[index]) === JSON.stringify(old);
+      return same ? { steps: null, words } : { steps: kept.plan, words, rewrite: [index] };
+    }
+    const { steps: renamed, changed } = renameInSteps(plan, old.action, next.action);
+    return { steps: renamed, rewrite: keep ? changed : [index, ...changed] };
   }
 
   #worded(step: PlanStep, keep: boolean, before: readonly PlanStep[]): PlanStep {
@@ -691,8 +765,18 @@ export class PrompterPanel<S extends string = string> {
         this.#reply(event.text);
         return;
       }
-      if (event.type === 'explain' && event.replacesText && this.#dropReply()) {
+      if (event.type === 'explain' && event.replacesText && this.#dropReply(event.replacesText)) {
         this.#add({ kind: 'explain', text: event.text });
+        return;
+      }
+      if (event.type === 'notHere') {
+        if (event.replacesText) this.#dropReply(event.replacesText);
+        this.#endReply();
+        // Once in a request, however many tries it stopped.
+        const { mode, canBuild } = event;
+        const since = this.#state.entries.slice(this.#state.entries.lastIndexOf(asked) + 1);
+        if (!since.some((e) => e.kind === 'notHere'))
+          this.#add({ kind: 'notHere', mode, canBuild });
         return;
       }
       this.#endReply();

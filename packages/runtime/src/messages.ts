@@ -13,7 +13,7 @@
  * 4. Messages are plain data (structured-clone safe), so the same contract works in tests
  *    without a worker (`inMemoryPorts`).
  */
-import type { NodeId, Program } from '@storystage/ast';
+import type { FilmValue, NodeId, Program } from '@storystage/ast';
 import type {
   Micros,
   SceneSetup,
@@ -24,9 +24,11 @@ import type {
   StageQueryResult,
   Watch,
 } from '@storystage/story-api';
+import type { ChanceSeed } from './chance.ts';
+import type { Answer, Question } from './questions.ts';
 
 /** Bumped on any change that an older main thread or worker couldn't read. */
-export const RUNTIME_PROTOCOL = 4;
+export const RUNTIME_PROTOCOL = 10;
 
 export type RunMode =
   /**
@@ -66,6 +68,16 @@ export type ToRuntime =
        * sound not in it plays as missing. Protocol 3.
        */
       readonly sounds?: Readonly<Record<string, number>>;
+      /**
+       * What the film's own variables hold as this scene begins, by their ids (spec 18, section
+       * 3.1): what the scene before left them with. One not in it has its start value. Protocol 5.
+       */
+      readonly variables?: Readonly<Record<string, FilmValue>>;
+      /**
+       * For chance on no object (spec 18, section 3.3): the run's own seed, the same in every scene,
+       * and which time the film has come to this one. Without it, `seed` on a first visit. Protocol 7.
+       */
+      readonly chance?: ChanceSeed;
     }
   | { readonly type: 'start'; readonly mode: RunMode }
   /** Fixed-step mode: run everything due up to and including `until`, then send `commands`. */
@@ -76,11 +88,28 @@ export type ToRuntime =
   | { readonly type: 'speed'; readonly speed: number; readonly t0: number }
   | { readonly type: 'stop' }
   | { readonly type: 'event'; readonly event: StageEvent }
+  /**
+   * What the viewer was already holding down as the scene began, sent at `loaded`: the next of each
+   * is a repeat, not a new press. Protocol 9.
+   */
+  | {
+      readonly type: 'held';
+      readonly keys: readonly string[];
+      readonly buttons: readonly (1 | 2)[];
+    }
   | {
       readonly type: 'answer';
       readonly id: number;
       readonly result: StageQueryResult | { readonly kind: 'error'; readonly code: StageErrorCode };
-    };
+    }
+  /**
+   * Whether somebody can answer the program's questions from now on, whatever is loaded: until this
+   * says so, nobody can, and each gets its empty answer. With `from`, nobody can until that block
+   * starts, which is how Rehearse to here stops at a question and passes the ones before it.
+   */
+  | { readonly type: 'viewer'; readonly there: boolean; readonly from?: NodeId }
+  /** The viewer's answer to the `question` with the same `id`. One that doesn't fit is ignored. */
+  | { readonly type: 'reply'; readonly id: number; readonly value: Answer };
 
 /** Worker to main thread. */
 export type FromRuntime =
@@ -102,6 +131,18 @@ export type FromRuntime =
     }
   /** A function needs the scene; the worker waits for `answer` with the same `id`. */
   | { readonly type: 'ask'; readonly id: number; readonly query: StageQuery }
+  /**
+   * The program asks the viewer something at scene time `at`, and nothing more runs until `reply`,
+   * so don't send `advance`: everything before that moment has been sent. The page plays up to it,
+   * and holds the scene's clock there until there's an answer (spec 18, section 3.2).
+   */
+  | {
+      readonly type: 'question';
+      readonly id: number;
+      readonly question: Question;
+      readonly node: NodeId;
+      readonly at: Micros;
+    }
   /** The blocks running now, for highlighting during Rehearse (WP7.9). Sent when it changes. */
   | { readonly type: 'highlight'; readonly running: readonly NodeId[]; readonly at: Micros }
   /**
@@ -113,9 +154,29 @@ export type FromRuntime =
       readonly type: 'ran';
       readonly blocks: readonly { readonly node: NodeId; readonly at: Micros }[];
     }
+  /**
+   * The film's own variables that changed since the last message, in order, each with the scene time
+   * it changed: only the last value of each at any one moment, so a loop that counts to 1,000 sends
+   * one. Sent before the `commands` of the same step, and before a `sceneChange`. The worker runs
+   * ahead of the picture, so the page takes the values as they were when the scene ended there.
+   */
+  | { readonly type: 'variables'; readonly changes: readonly VariableChange[] }
+  /**
+   * The scene's own variables shown to the viewer (spec 22, section 2.1) that have changed, as
+   * `variables` gives the film's, and sent with them. Each starts with its value as the scene does,
+   * at 0. The page holds one until its clock gets there, or a score would change before the coin is
+   * picked up. Protocol 8.
+   */
+  | { readonly type: 'shown'; readonly changes: readonly VariableChange[] }
+  /**
+   * A block wanted a list item that isn't there (spec 22, section 2.2). It stops nothing, unless `did`
+   * says so, when the `error` comes next. Sent the first time for each block in a run. Protocol 10.
+   */
+  | { readonly type: 'noItem'; readonly noItem: NoItem }
   | { readonly type: 'error'; readonly error: RuntimeError }
   /**
-   * The entry method has finished. Event handlers can still run until `stop`. `at` is the end of
+   * The entry method has finished, or waits for good for an answer nobody can give, with all it
+   * started finished or waiting so too. Event handlers can still run until `stop`. `at` is the end of
    * the step it finished in, which the scene's ending goes by; `done` is the exact moment, for how
    * long the scene is (0097), so that doesn't depend on the picture rate.
    */
@@ -133,6 +194,25 @@ export type FromRuntime =
    * nothing to watch (WP6.2).
    */
   | { readonly type: 'watch'; readonly watches: readonly Watch[] };
+
+/** What a block did about a list item that isn't there. */
+export interface NoItem {
+  /** The item, where it was read, or the block that would have set it. */
+  readonly node: NodeId;
+  /** The item it wanted, counting from 0. It may be below 0, or not whole. */
+  readonly place: number;
+  /** How many items the list has. */
+  readonly length: number;
+  readonly did: 'gave0' | 'gaveNoWords' | 'gaveFalse' | 'nothing' | 'stopped';
+  readonly at: Micros;
+}
+
+/** A variable's new value, and the scene time it got it. */
+export interface VariableChange {
+  readonly variable: NodeId;
+  readonly value: FilmValue;
+  readonly at: Micros;
+}
 
 /**
  * Which block ended the scene. The production's `SceneEnding` without `finished`, which the
@@ -153,6 +233,9 @@ export const RUNTIME_ERROR_CODES = [
   'time_slice',
   'stage',
   'bad_value',
+  'bad_choices',
+  'many_choices',
+  'long_choice',
   'protocol',
   'not_built',
   'internal',
@@ -179,15 +262,22 @@ const TO_TYPES = new Set<string>([
   'speed',
   'stop',
   'event',
+  'held',
   'answer',
+  'viewer',
+  'reply',
 ]);
 const FROM_TYPES = new Set<string>([
   'ready',
   'loaded',
   'commands',
   'ask',
+  'question',
   'highlight',
   'ran',
+  'variables',
+  'shown',
+  'noItem',
   'error',
   'finished',
   'stopped',

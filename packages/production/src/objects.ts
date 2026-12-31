@@ -15,6 +15,9 @@ import {
   type TypeRef,
 } from '@storystage/ast';
 import {
+  TEXT_MODEL_LENGTH,
+  originHeight,
+  shapeOf,
   typeOfClass,
   type BackstageId,
   type LightChange,
@@ -23,12 +26,14 @@ import {
   type StandIn,
   type StoryClass,
   type Transform,
+  type Vec3,
 } from '@storystage/story-api';
 import { skeletonOf } from '@storystage/backstage';
 import { isCodeName } from './markers.ts';
 import { keptJoints } from './pose.ts';
 import { applyProgramEdits, type SceneRefusal, type SceneStepResult } from './scenes.ts';
-import { lightChangeProblems } from './validate.ts';
+import { above } from './underside.ts';
+import { STAND_IN_SIZE_MAX, lightChangeProblems } from './validate.ts';
 import { storyAncestor, type Production, type Scene, type SceneId } from './types.ts';
 
 /**
@@ -50,18 +55,22 @@ function sceneAndType(p: Production, id: SceneId): { scene: Scene; type: TypeDec
 /**
  * A name for a new object, from `wanted` (a model's display name: "Woolly mammoth skeleton"):
  * a valid field name in the code ("woollyMammothSkeleton", starting with a letter, letters,
- * numbers and _ only), made unique in the scene's type by a number ("owl2"). Only the scene's own
- * type need be free of it, so the same character in another scene can have the same name, and
- * with it the same voice (`manifest.voices`) and the same place in the automatic check.
+ * numbers and _ only), made unique in the scene's type by a number ("owl2"). Another scene's type
+ * needn't be free of it, so the same character there can have the same name, and with it the same
+ * voice (`manifest.voices`) and the same place in the automatic check. The film's own variables
+ * must be, as every scene's menus offer them (spec 14, section 2.8).
  */
 export function objectName(p: Production, scene: SceneId, wanted: string): string | null {
   const found = sceneAndType(p, scene);
   if (!found) return null;
   const base = oneWord(wanted);
   const taken = new Set(
-    [...found.type.fields, ...found.type.methods, ...found.type.listeners].map((m) =>
-      'name' in m ? (m.name as string).toLowerCase() : '',
-    ),
+    [
+      ...found.type.fields,
+      ...found.type.methods,
+      ...found.type.listeners,
+      ...(p.program.variables ?? []),
+    ].map((m) => ('name' in m ? (m.name as string).toLowerCase() : '')),
   );
   if (!taken.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base}${n}`.toLowerCase())) return `${base}${n}`;
@@ -107,6 +116,8 @@ export interface NewObject {
    * after the class exists is of it. It must come down from `class`.
    */
   readonly type?: TypeRef;
+  /** 3D text's first words. Left out, a stand-in of the shape `text` starts with its label. */
+  readonly text?: string;
 }
 
 /**
@@ -144,11 +155,15 @@ export function addObject(
   ];
   const applied = applyProgramEdits(p, edits);
   if ('code' in applied) return refuse(applied);
+  const { model } = object;
+  const labelled = typeof model !== 'string' && shapeOf(model) === 'text' ? model.standIn : null;
+  const text = object.text ?? labelled?.slice(0, TEXT_MODEL_LENGTH);
   const entry: SceneObjectSetup = {
     id: name as ObjectId,
-    model: object.model,
+    model,
     class: object.class,
     transform: object.transform,
+    ...(text === undefined ? {} : { text }),
   };
   return {
     ok: true,
@@ -256,6 +271,16 @@ export interface ObjectChange {
    * differ from its Backstage item's. `{}` is the item's own, and leaves nothing in the file.
    */
   readonly light?: LightChange;
+  /** 3D text's words, at most `TEXT_MODEL_LENGTH` characters (format 1.21.0). Its label stays. */
+  readonly text?: string;
+  /**
+   * A stand-in's size, as `StandIn.size` is: a simple shape's, or how tall 3D text's lines are (Y).
+   * A ball's or a ring's underside stays where it was, as its origin is its centre, unless
+   * `transform` is given too.
+   */
+  readonly size?: Vec3;
+  /** The colour of a billboard's back, as `paint` is. `null` takes it off. */
+  readonly backPaint?: string | null;
 }
 
 /**
@@ -293,8 +318,35 @@ export function withObject(
     const [problem] = lightChangeProblems(change.light);
     if (problem) return { code: 'refused', reason: problem };
   }
-  const { paint, ...rest } = change;
-  let changed: Omit<ObjectChange, 'paint'> = rest;
+  if (change.text !== undefined) {
+    if (object.class !== 'Text') return { code: 'refused', reason: 'It isn’t 3D text.' };
+    if (change.text.length > TEXT_MODEL_LENGTH)
+      return {
+        code: 'refused',
+        reason: `3D text has at most ${TEXT_MODEL_LENGTH.toLocaleString('en-GB')} characters.`,
+      };
+  }
+  if (change.backPaint != null && object.class !== 'Billboard')
+    return { code: 'refused', reason: 'It isn’t a billboard.' };
+  const { paint, backPaint, size, ...rest } = change;
+  let sized: Pick<SceneObjectSetup, 'model' | 'transform'> | null = null;
+  if (size !== undefined) {
+    if (typeof object.model === 'string')
+      return { code: 'refused', reason: 'It’s a model, so its size is its scale.' };
+    if (![size.x, size.y, size.z].every((n) => n > 0 && n <= STAND_IN_SIZE_MAX))
+      return {
+        code: 'refused',
+        reason: 'Each side is more than 0 and at most 1,000 metres.',
+      };
+    const model = { ...object.model, size };
+    const taller = originHeight(model) - originHeight(object.model);
+    const { transform } = object;
+    sized = {
+      model,
+      transform: { ...transform, position: above(transform, taller * transform.scale.y) },
+    };
+  }
+  let changed: Omit<ObjectChange, 'paint' | 'backPaint' | 'size'> = rest;
   let atRest = false;
   // `{}` is every joint at rest, which any object may be, a stand-in included.
   if (change.joints !== undefined && Object.keys(change.joints).length === 0) atRest = true;
@@ -316,10 +368,13 @@ export function withObject(
   const apply = (o: SceneObjectSetup): SceneObjectSetup => {
     const next: { -readonly [K in keyof SceneObjectSetup]?: SceneObjectSetup[K] } = {
       ...o,
+      ...sized,
       ...changed,
       ...(paint != null ? { paint } : {}),
+      ...(backPaint != null ? { backPaint } : {}),
     };
     if (paint === null) delete next.paint;
+    if (backPaint === null) delete next.backPaint;
     // An empty pose is every joint at rest: the field goes, so a file never holds `joints: {}`.
     if (atRest) delete next.joints;
     // Nor `light: {}`: a light with its item's own values says nothing.

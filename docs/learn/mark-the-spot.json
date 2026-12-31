@@ -14,14 +14,14 @@
       "id": "look-around",
       "say": "Press Look around. Then hold down Circle round to the right, until you see your stage from the back.",
       "check": "Look around is chosen, and the view has moved since this step began",
-      "where": "Look around, then Circle round to the right, under the picture",
+      "where": "Look around, under the picture. Then Circle round to the right, the bent arrow on the picture",
       "notYet": "Press Look around, under the picture. Then hold down Circle round to the right. Let go when you see your stage from the back."
     },
     {
       "id": "zoom-in",
       "say": "Now press Zoom in 4 times, to get closer.",
       "check": "Look around is chosen, and the view has moved closer since this step began",
-      "where": "Zoom in, under the picture",
+      "where": "Zoom in, the magnifying glass with a plus on the picture",
       "notYet": "Press Look around, then press Zoom in 4 times."
     },
     {

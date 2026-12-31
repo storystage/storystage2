@@ -27,6 +27,7 @@ One file holds a whole production. Paths come from `ZIP_LAYOUT`.
 | `frames/<id>.json` | One storyboard frame and its links | `Frame` |
 | `audio/` | Lines and narration the learner chose to record | Files named in the manifest |
 | `sounds/` | Sound files the learner imported (section 1.7) | `SoundClip`, named in the manifest |
+| `pictures/` | Pictures on the film's billboards (section 1.9) | `FilmPicture`, named in the manifest |
 | `models/<folder>/` | Each class-imported model the production uses (section 1.3) | `PackedModel`, named in the manifest |
 
 **The same production gives the same bytes.** JSON is written with sorted keys (`serializeProgram` for the program, the same rule for the rest), entries go in the order above and then by name, and each entry has a fixed date. So a save with no changes is identical, and the round-trip test (WP8) can compare bytes. `saveProduction` and `openProduction` (`file.ts`) do this. **Reopening gives the same production,** except that `scenes` and `frames` come back in order of their ids: their order in memory carries no meaning (the running order and each frame's `order` do), and saving doesn't depend on it.
@@ -60,7 +61,7 @@ A production gets shared between pupils and schools, so anything in it should be
 
 ### 1.2 Versions
 
-`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.20.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
+`manifest.json` has `formatVersion` (`FORMAT_VERSION`, 1.22.0), for the zip and its JSON files. `program.json` has its own `schemaVersion`. Each moves on its own, under the promise in `01-ast.md` section 7:
 
 - **Semantic versions.** A patch changes no meaning, a minor adds something an older reader can skip, a major changes something it can't.
 - **Migrating keeps the original.** The original file stays beside the migrated one, unchanged, in the pupil's folder, until the learner deletes it (decision 0065: `openProduction` hands it back as `original`, and the first save keeps it with `PupilFolder.keepOriginal`).
@@ -72,8 +73,16 @@ A reader takes the older-is-migrated, newer-is-read-only decision on `formatVers
 
 **Format migrations** (`FORMAT_MIGRATIONS`, `file.ts`) go one version at a time, each step keyed by the version it starts from. A migrated file is checked against the version it was migrated to, so its fields must all be ones that version names. An older version with no step to the next is refused in plain words. A step can change the manifest, each frame file before its shape is checked (`frame`), and the opened program, with the scenes beside it, before the references between them are checked (`program`, or `parts` for a step that changes the scenes too). Then, with the program known, it can change the manifest again (`film`). A minor version that only adds optional fields has a step that changes nothing but `formatVersion`: 1.0.0 to 1.1.0, 1.1.0 to 1.2.0, 1.2.0 to 1.3.0, 1.3.0 to 1.4.0, and 1.4.0 to 1.5.0, are five.
 
+**One version for each release (28 Dec 2026).** Films made between two releases are only our own, so changes merged between them can share a version:
+
+- **A change that only adds something** (an optional field, a new block, a new kind of step) goes into the version that isn't out yet, with a line in the changelog. It doesn't raise the version, so these can be merged in any order.
+- **A change to what older films already hold** has a version of its own and its own migration step. If it shared one, a film saved in that version before the change was merged would never be changed.
+- **Once a version is in a public release it's closed.** The next change raises it.
+
 **What each version added** (newest first; the details are in the changelog):
 
+- **1.22.0** (28 Dec 2026, issues 1441 and 1488): **joints of models that face away turn the right way.** The migration keeps an older film looking as it did (`older-joints.ts` for its blocks, `turned-round.ts` for its poses). It reads the program without running it: what each variable, input and list can hold, in any order. Where it can't be sure, it leaves the block and lists it in `mayLookDifferent`, with every block aimed at a joint and everything placed at an angle to its target, as those changed in every film. The studio says all of it in one message as the film opens (07-ux section 9.1).
+- **1.21.0** (not released yet): everything the next release adds to a film, as the changelog lists it. The migration changes nothing.
 - **1.20.0** (26 Dec 2026, workplan 7.21, issue 1393): **a scene's markers are fields of its type**, so blocks can use them (section 2). The migration gives each marker its field; one whose name something else in the scene has gets the next free name. A build before it can't open a film with a marker in its code.
 - **1.19.0** (25 Dec 2026, decision 0097, with S6): **a film is linear or interactive**, `manifest.filmKind` (section 1.8). The migration makes a film with an interactive block interactive, and any other linear. A build before it opens the film to look at.
 - **1.18.0** (25 Dec 2026, with S6): it marks Story API 0.19.0's blocks, an animal's `walkTo`, `runTo`, `enterFrom` and `exitTo`, so an older build opens a film with them to look at, not to edit. The migration changes nothing else.
@@ -143,7 +152,7 @@ A `ProductionSaver` holds one open production's saves:
    - It finds a new folder version's sounds missing, so the version is damaged there.
    - It also tidies: if it ever saves that production, for example opened from its original, its step 3 deletes every `sound-*` file. That damages the backups for newer builds too.
    - Nothing is installed yet, with no release and no updater key, so this risk only matters later. **The rollback drill (15.7) must cover it** (S8's review).
-   - From the folder's contract change on, `meta.json` gains `"layout": 2`, and a build refuses (`unreadable`) to write a production whose layout it doesn't know. That protects the next layout change, not this one.
+   - From the folder's contract change on, `meta.json` gains `"layout": 2`, and a build refuses (`newer`; `unreadable` in 0.1.4 and before) to write a production whose layout it doesn't know. That protects the next layout change, not this one.
 
 **What the folder needs** (`packages/host`, S8's `contract` change after this spec, reviewed by S4; then spec 05 sections 6.2 and 6.3):
 - `PupilFolder.kept(key)`: the production's kept files, taken from `meta.json`, so every kept file a listed version uses. A stray left by a crash isn't listed.
@@ -163,7 +172,7 @@ A `ProductionSaver` holds one open production's saves:
 At the end of a unit, the teacher **collects** every pupil's productions into a folder they pick, one folder per pupil, and later **hands back** marked work from the same layout (decision 0065; `collect.ts`). They read each pupil's folder with `ClassFolders.folder(id)`, which doesn't change the current pupil, so autosave keeps writing where it was.
 
 1. **Names the teacher sees:** each pupil's folder is their name, made safe for every system (`plainName`, the host's `safeFileName` rules). Two pupils with the same name get "Sam" and "Sam (2)", in class-list order, ignoring case, so Hand back finds the same pupil again. Productions with the same title in one folder get "Pip" and "Pip (2)".
-2. **Collect copies each production as saved,** byte for byte. Once sounds are kept once (section 1.4.1), Collect writes each as a whole film, with its sounds put back. These are the same bytes as a whole-film save of that version.
+2. **Collect copies each production as saved,** byte for byte. Once sounds are kept once (section 1.4.1), Collect writes each as a whole film, with its sounds put back. These are the same bytes as a whole-film save of that version. **A film that can't be read is left where it is,** and never stops the rest: the teacher is told how many, whose they are, and whether to try again. So is a pupil's folder that can't be looked in. If that leaves nothing to copy, they aren't asked for a folder (issue 1496).
 3. **Hand back checks every file** as any picked file is checked (`openProduction`, threat PS5). It writes each good one into its pupil's folder as a new production called "<title> (handed back)", so it never overwrites the pupil's own work. The title is shortened to make room, so the whole name fits the host's 80 characters (`fitName`); so is any title a save writes. A file that fails, or whose folder names no pupil, is skipped, and the teacher sees why in plain words.
 
 ### 1.6 Voices
@@ -205,28 +214,78 @@ Sound in a film (format 1.9.0; decision 0076, the owner's choices of 21 Nov 2026
 
 Every film is one or the other (format 1.19.0; [decision 0097](../decisions/0097-scene-lengths-and-film-kind.md); workplan 10.12): `manifest.filmKind` is `linear`, a film to watch, or `interactive`, one that waits for its viewer. It's the learner's choice, made next to the Arc (S5), and a new film is linear. `isInteractive(production)` says which it is.
 
-- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the six events for a click or a key (`VIEWER_EVENTS`), and the four questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
-- **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events, and with each question as its empty answer (no, no words, or 0). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
+- **The interactive blocks** are listed once, in the Story API (`interactive.ts`): the ten events for a click, a key, the joystick or something the viewer moves (`VIEWER_EVENTS`), and the five questions to the viewer (`VIEWER_QUESTIONS`). Menus and the Prompter ask `isViewerEvent` and `isViewerQuestion` by name. For a block in a program, `isInteractiveBlock` (`film-kind.ts`) also makes sure that a function is the Story API's, as a learner's own can have the same name.
+- **In a linear film they do nothing, and are kept.** `playedProgram(production)` gives the program as the film plays it: without the viewer's events. Its questions stay, and the runtime gives each its empty answer: no, no words, or 0 (spec 18 section 3.2). The driver gives that to the runtime, so Rehearse, the Screening room, the check and the export all agree. The learner's own program isn't changed, so the blocks work again when the film is switched back.
 - **No scene waits** in a linear film: `waitsForViewer` says no (section 3.1, rule 2).
 - **Switching** is one pure change, `withFilmKind`, given to `ProductionSession.change` as the tracks' volumes are. A saved check goes stale, and so does a scene's length now, only if the change alters what plays.
 - **When nobody has chosen,** `filmKindFor(program)` goes by the blocks, wherever they are, in a learner's own classes too: a film from before 1.19.0, and an Alice world (spec 19). One with an interactive block is interactive, so it goes on working as it did.
-- **In an interactive film** the questions still stop the film, as nothing runs them yet (spec 02 section 4; WP27.6).
+- **In an interactive film** a question holds the film until it's answered, and in an export gets its empty answer (spec 08 section 1). A scene that only asks isn't one that waits: it still ends by itself. `asksViewer(production)` says whether a film asks anything, and `sceneAsks(production, scene)` whether a scene does, or a method it calls.
+
+### 1.9 Pictures on billboards
+
+A learner can put a picture on a billboard's front, its back or both (format 1.21.0; the owner's choice of 30 Dec 2026; S4, for S5's Backstage, S3's stage, S6's Alice import and S2's credits). It works as an imported sound does (section 1.7): the film holds each picture once, `FilmPicture` in `manifest.pictures` with its file in `pictures/`, and a billboard names it by its id. In this release no block changes a picture.
+
+- **Nothing is kept as picked.** A PNG, JPEG or WebP is picked, its kind and size read from its header (`pictureSize`), and then drawn afresh on a canvas (`redrawPicture`). So what a camera or a phone writes in a file, such as where and when a photo was taken, never reaches the film. It's decoded from its bytes, never fetched from an address.
+- **What's kept** is our own PNG if any of it is see-through, and otherwise a JPEG, or a PNG if it came as one and is under 2 MB. The longer side is at most 2,048 pixels: a bigger picture is made smaller, not refused.
+- **The limits** (`FILM_PICTURE_LIMITS`): 8 MB a picture, 60 MB and 100 pictures in a film, all as kept. Only pictures on billboards and shapes count.
+- **Its name** (`label`) starts as "A picture" each time, never as the file's name, which may be a child's. So two pictures can have the same name, and anything that lists them says which billboard each is on. The learner can change it, and a screen reader says it.
+- **Its id** is made from its bytes, so the same picture picked twice is one picture.
+- **Where it came from** is asked as for a sound, with the same choices and the same rules (`licensedPicture`, `mayDistribute`). **Its credit never has its name:** every picture is called "Picture" there, such as "Picture by Ana Silva, CC BY 4.0" or "Picture, made by our class", as a learner may type a child's name in the label. `usedPictures(production)` gives the ones on billboards, for the credits and Export for distribution.
+- **Putting one on** (`setPicture`, one undo step) sets the board's sides. A front picture always gives the board its proportions, at the height it has, and a back picture does only when there's no front one. A picture that doesn't match its board is drawn whole, in the middle, with the board's colour round it.
+- **On a simple shape** (the owner's choices of 30 and 31 Dec 2026): a box, ball, cylinder, cone, disc or ring can have one picture, its `frontPicture`, from an Alice world or a learner. It never changes the shape's size. When it can't be opened, `picturesLost` gives no side for it. Everything else here is the same for it. 3D text, a labelled outline and Backstage's models can't have one (`takesPicture`).
+- **How it lies on a shape:** whole, on each face of a box. A picture from an Alice world lies as Alice has it, one picture cut up over the whole shape like a paper net, and its object says so: `pictureLayout: 'net'`. It's allowed only on a shape with a `frontPicture`, on all six shapes, though on some the two look the same. Only the Alice import sets it (`withPicture`'s last argument). It goes with the picture: another picture put there is whole, and Undo brings Alice's back.
+- **As the film plays,** `setPaint` on something with a picture shows the colour in the picture's place, on a billboard's front or all over a shape, and "original" brings the picture back. `setBackPaint` does the same for a billboard's back. So a paint is a colour or a picture, as in Alice. The film's file doesn't change.
+- **A picture no billboard or shape uses isn't saved.** The bytes stay with the studio while the film is open, so Undo works across a save. Earlier versions in a pupil's folder keep a picture taken off until they go themselves (section 1.4).
+- **When the file opens,** each picture is checked from its bytes alone: there, its size its `bytes`, its kind the one its name says, its pixels the manifest's, and not cut off. **One that fails never loses the film.** It's taken off its billboards and shapes, which show their colour, and `picturesLost` says which, for one message.
+- **In a pupil's folder** each is kept once, as section 1.4.1 says of sounds, as `picture-<32 hex digits>.png` or `.jpg`, with `kept-pictures.json` in the version. A kept picture that's missing or doesn't match its name is left out, and the film opens without it. The folder's record is at layout 3 while any version it lists has a picture, and back at 2 after (spec 05 section 6.3).
+- **It's sent nowhere.** The Prompter is given neither a picture nor its name.
 
 ## 2. Scenes
 
 A scene is two things, kept in step:
 
-- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
+- **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, tracks, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;
-- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' fields;
+- each object in the set-up has a field of that name with `initial: null`, and each such field has an object, except `camera`, whose start is in `SceneSetup.camera`, and the markers' and tracks' fields;
 - each field of type `Marker` with `initial: null` has a marker of that name in the set-up (format 1.20.0), and no two of a scene's markers share a name. A marker with no field is allowed, though no block can use it: `withMarkerFields` (`markers.ts`) gives a production's markers the fields they lack;
+- each track of the set-up (`SceneSetup.tracks`, format 1.21.0) has a field of type `Track` with its name and `initial: null`, and each such field has its track. No two of a scene's tracks share a name. `TRACK_LIMITS` says which tracks can't be drawn, and are refused ([spec 24](24-tracks.md), section 4);
 - where the field's type is a Story API class, it is the object's `class`.
 
 **Stand-ins** (WP10.9): an object, a card's cast member or a sketch can be a `StandIn` (`{ standIn }`) where Backstage has no model. Since format 1.2.0 a stand-in may carry `size` (S6, for imported Alice worlds): its box in metres at scale 1, each side more than 0 and at most 1,000 (`STAND_IN_SIZE_MAX`), standing on its origin as a model does. The stage draws a set-up's stand-in at that size; without it, the usual box.
+
+**Simple shapes and billboards** (format 1.21.0; the owner's choice of 30 Dec 2026): a stand-in may carry `shape`, one of `STAND_IN_SHAPES`, and is then drawn as that and not as a labelled outline. Its `size` says the rest, in metres at scale 1:
+
+| `shape` | `size` | Its origin |
+|---|---|---|
+| `box` | Its three sides | The middle of its base |
+| `ball` | Its diameter, the same all three ways | Its centre |
+| `cylinder`, `cone` | X and Z: the diameter across the base. Y: the height. A cone's point is at the top | The middle of its base |
+| `disc` | X and Z: its diameter, lying flat. Y means nothing | Its centre |
+| `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across, while that fits | Its centre |
+| `billboard` | X: its width. Y: its height, facing the front. Z: how thick its board is | The middle of its bottom edge |
+| `text` | Y: how tall a line of its letters is. X and Z mean nothing | The baseline of its last line, in the middle |
+
+- **The origins are Alice's own,** so what was placed and turned in Alice lands the same here. A side that means nothing still has to be more than 0.
+- **It's never worked out from the label,** as a learner may have called a stand-in "Box".
+- **`billboard` goes only with the class `Billboard`, `text` only with `Text`, and the others only with `Prop`** (`classOfShape`), so a shape never has joints. A film that says otherwise is refused.
+- **In a card's cast and on a frame,** which have no class of their own, the shape says what the thing is. Set up from storyboard gives it that class, and stands it on the ground (`originHeight`). It names 3D text `text`, then `text2`, in the code, as a label can be a whole sentence. A stand-in with no shape is a character there, as before.
+- **Two are the same thing** when both label and shape match (`sameModel`), whatever their sizes. So a learner's own stand-in called "Ball" isn't the simple shape.
+- **Any film may hold them,** a linear one too. Offering them only in an interactive film is Backstage's choice, not the format's.
+- **A shape this build doesn't know,** in a film from a newer StoryStage, is let in and drawn as a labelled outline (`shapeOf`). In a film of this version, it's refused.
+- **Choosing a real model** takes the shape away with the stand-in, and a back colour with it. A model in a ball's or a ring's place goes to its underside, as a model stands on its origin (`changeModel`).
+- **What the stage makes of odd sizes:** it measures a disc as 1 cm thick, whatever the side that means nothing says. A ring too thick for its width closes its hole and is stretched to its height. Neither is refused. A shape with no size is its `STARTING_SIZE`.
+- **A billboard's back** is `SceneObjectSetup.backPaint`, a colour as `paint` is, on class `Billboard` only. Left out, it's as the front. Its edges have the front's paint.
+- **A billboard's pictures** are `frontPicture` and `backPicture`, each the id of one the film holds (section 1.9). A side with none shows its colour.
+
+**The words a 3D text starts with** (format 1.21.0; the same choice): `text`, on an object of class `Text` only. It's at most 1,000 characters (`TEXT_MODEL_LENGTH`), checked when the file opens too, a newer one included; line breaks are allowed. Empty text draws nothing. Without the field, it's a labelled outline until a block sets its words, as before. A stand-in of the shape `text` starts with its label as its words, and changing them leaves the label (`addObject`, `withObject`). They're the learner's own words (section 1.1). `setValue` changes them as the film plays, and the stage draws that many characters of what it's given.
+
+- **Without the shape `text`,** an object of class `Text` is one from an imported world or an older film. It's drawn in the same way.
+- **Its size:** a line is as tall as the stand-in's `size.y`, and as wide as its words come, centred across and front to back. With no `size`, a line is 1 metre tall. The object's own scale applies in both cases.
+- **Its origin** is the baseline of the last line's letters, with the earlier lines above it, as in Alice.
 
 ### 2.1 Undoing the program and the set-up together
 
@@ -251,6 +310,7 @@ So the production has its own session, `ProductionSession` (`session.ts`, WP8.2)
 - **`addObject`** adds a field of the object's Story API class to the scene's type (`owl: Flyer`, with no initial value, since how it starts is in the set-up) and an entry in its set-up with its model (a Backstage item or a stand-in) and transform, as one step ("Add owl"). The field can be of a learner's class instead (`Owl extends Flyer`, decision 0074), when one that comes down from the object's class is given, so an owl added after the class exists is of it; the set-up keeps the Story API class. A class as a type is `typeOfClass`'s (`@storystage/story-api`): 3D text's field is `TextModel` (`title: TextModel`), as `Text` is words (format 1.10.0). The field and the set-up must agree: the field's type, or the story type its class's `extends` reach (`storyAncestor`), must be the object's class, and a 3D text whose field is words is refused in its own words.
 - **Its name** comes from the model's display name, made a field name the code can use and unique in that scene's type only (`objectName`: "Woolly mammoth skeleton" is `woollyMammothSkeleton`, a second owl `owl2`). So the same character in another scene can have the same name, and with it the same voice (section 1.6) and the same place in the automatic check.
 - **`removeObject`** takes out the field and the entry; whatever rode on it rides on the scene. It is refused while code uses the object, and the refusal carries the blocks that do (`objectInUse`, with `uses`), so the studio can say where, as deleting a scene is refused.
+- **`changeModel`** (`another-model.ts`; S5, 29 Dec 2026) gives an object another model, with its class: the set-up's `model` and `class`, and the field's type when the class is another, as one step, with the scene's card and frames drawn again. The field keeps a learner's class while the Story API class is the same, and one without takes the class made for the new model, if there is one. It is refused, with the blocks, if the program's own check finds anything new (`blocksDontFit`). Otherwise it says what goes before the step is taken: `07-ux.md` section 7.2 has what's kept. The file's format doesn't change.
 - **`setObject`** changes how an object starts (its transform, opacity, paint or pose, section 2.2): the set-up only, so the program doesn't change ("Move owl"). `paint: null` takes the paint off, back to the model's own colours, and leaves nothing in the file. `withObject` gives the production alone, for `session.change`.
 - A scene holds at most 100 objects (`OBJECT_LIMIT`), a guard well above what the device budget lets a scene draw.
 
@@ -285,6 +345,15 @@ Music on a scene's Sound view timeline (format 1.9.0; section 1.7; 07-ux, S5) is
 - **A cue that starts past the scene's end is kept,** never refused: only a Rehearse run knows a scene's length, and the scene may grow. The Sound view shows it greyed.
 - Duplicating a scene copies its music (section 2), and removing a sound removes the cues that play it.
 
+**Background sounds** (format 1.21.0; workplan 11.13, the owner's choice of 28 Dec 2026), such as rain or a crowd, have a line of their own under the music: `Scene.background`, a list of `MusicCue`s with the same fields, checks and limit as `Scene.music`. Everything above holds for them, one at a time on their own line, whatever the music does, but their volume is on top of the **effects** track's, not the music track's. `withSceneCues` writes either line.
+
+**"Stop here"** (format 1.21.0), one for each line: `Scene.musicStop` and `Scene.backgroundStop`, each `{ at, fadeOut }` in seconds (`withSceneStop`). It silences what an earlier scene **carries on** into this one.
+- `at` is when it's silent, from the scene's start, and `fadeOut` ends there. A `fadeOut` longer than `at` starts at the scene's start.
+- **`at` 0 is silent for the whole scene:** the sound fades out at the end of the scene before it in the running order, as if it didn't carry on. If an interactive film jumps there from another scene, it stops at the cut (S2).
+- It stays silent in the scenes after, until another cue starts on that line. So looking back for what is carried in ends at a scene with a stop, each line by itself (`@storystage/sound`).
+- A cue that starts in the scene itself has its `to`, so a stop never touches it.
+- **A stop with nothing to silence is kept, and does nothing:** nothing carried in, or a cue of the scene's own before it. Moving the scenes back can bring it into use again. The Sound view shows it, with a way to remove it (S5).
+
 ## 3. Running order
 
 `manifest.runningOrder` is the one place that says what order the scenes play in. Every scene appears in it exactly once. The Storyboard shows cards in this order, whatever order `storyboard.cards` happens to be in; reordering cards reorders this list.
@@ -295,8 +364,8 @@ Each entry has a `Transition`, which says how that scene ends: `cut`, `fadeToBla
 
 Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playback.ts` holds the rules below (`firstScene`, `nextScene`, `waitsForViewer`). The player (Storyboard play, the Screening room, the export) asks it what comes next.
 
-1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before.
-2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress` or `moveWithArrowKeys` (`VIEWER_EVENTS`; the last two since 25 Dec 2026). Only a scene of an interactive film does (section 1.8).
+1. **Play starts with the first scene in running order.** Each scene starts fresh, from its own set-up and fields. It's its own type, so nothing carries over from the scene before but the film's own variables (`01-ast.md` section 1.1), which are kept even when the story goes back.
+2. **A scene ends on its own** when its script method has finished and its last stage command has ended (for an effect, once what it gave out has drifted away, its `lingers`; spec 21, section 4.1), unless it **waits on the viewer**, with a listener for `clickOnScreen`, `clickOnObject`, `keyPress`, `arrowKeyPress`, `numberKeyPress`, `moveWithArrowKeys`, `letViewerMove` or `droppedOn` (`VIEWER_EVENTS`; the last two with format 1.21.0, spec 23). Only a scene of an interactive film does (section 1.8).
     - A scene that waits ends only at `goToScene`, `crossfade` or `fadeToBlack`, or when play is stopped.
     - Other listeners (timers, collisions, proximity, view) don't keep a scene going, and they stop when it ends.
 3. **When a scene ends on its own,** the next scene in running order plays, and the ended scene's transition leads into it. After the last scene, the film ends.
@@ -365,7 +434,7 @@ Agreed with S6 (the Story API) and S3 (the stage) on 8 Nov 2026 (WP8.3). `playba
 
 The Prompter never writes the logline, synopsis or script (`CLAUDE.md` rule 4). The format doesn't record who wrote what; that rule is kept by the tools the Prompter is given (WP13).
 
-**Imported worlds.** `manifest.origin` is `alice` for an imported Alice world (WP9.3), which lets a teacher relax the storyboard rule for it (WP10.8). Otherwise it is `storystage`.
+**Imported worlds.** `manifest.origin` is `alice` for an imported Alice world (WP9.3), which lets a teacher relax the storyboard rule for it (WP10.8). One imported since 28 December 2026 starts with a logline, a synopsis and a frame, so it needs no relaxing (spec 19, section 8). Otherwise it is `storystage`.
 
 ## 5. Script
 
@@ -406,7 +475,9 @@ It's only a cached result, so **a check that doesn't fit this shape is dropped**
 
 **A frame's agreed plan** (format 1.6.0, optional; spec 04 section 6.7, agreed with S5 on 17 Nov 2026): the plan the learner agreed with the Prompter for this frame, `plan: { agreedAt, shown, agreed }` (`FramePlan`). `agreedAt` is when they pressed **Build these steps**, an ISO 8601 time in UTC; `shown` is the plan as the Prompter proposed it and `agreed` as the learner built it, so a teacher can see what the learner changed. Each step is a `PlanStep`, spec 04 section 6.2's twelve plain fields (`words`, `kind`, `actor`, `action`, `target`, `details`, `line`, `sketch`, `together`, `repeat`, `holds`, `why`); the type lives in `@storystage/production`, since the format keeps it, and the Prompter uses it. The studio writes it with `withFramePlan` in the same step as the build (one undo), and checks it first with `isFramePlan`. It's a record, so later edits to the blocks leave it as it was, and removing the frame removes it. **In Plan only** (format 1.7.0, optional; spec 04 section 6.6, agreed with S7 and S5 on 20 Nov 2026) the learner builds every block, and code ticks a step off when what they built matches it. Such a plan has `done`, the ticked steps by number from 1, ascending, each once, none past `agreed`; it follows the code, so undoing a block takes its tick back, and may be empty. Present, even empty, `done` marks a plan the learner built; a plan the Prompter built has none. `agreedAt` is then when code first ticked a step. The studio keeps it with `ProductionSession.keepPlans`, beside `annotate`, outside the history (the owner's choice of 20 Nov): keeping it is no step of the learner's, so Undo takes back the block they added, not an unseen keep, and undo and redo leave the plan where it is. A learner's own step that changes the frame's plan (agreeing a new one) takes over from it, and undo can take that back.
 
-**Repeating several steps** (format 1.8.0; spec 04 section 6.8, agreed with S7 on 21 Nov 2026): a step of kind `repeat` holds the `holds` steps right after it, as a count block holds the blocks under it, and its `repeat` is how many times they run. Every other step has `holds` 0. The format checks only what keeps a plan readable: `holds` is a whole number from 0 to 49, above 0 only on a `repeat` step; a `repeat` step holds at least one step, all within its own list (`shown` or `agreed`), and repeats at least twice. What a repeat may hold (for now, only `do` steps that don't repeat on their own, and no repeat inside another) is the Prompter's plan check (spec 04 section 6.3), so those rules can change without a new format. **Opening an older file:** the 1.7.0 to 1.8.0 migration gives every step of a frame's plan `holds` 0 (a migration's `frame` step, run on each frame file before its shape is checked), and the original is kept as for any migration.
+**Repeating several steps** (format 1.8.0; spec 04 section 6.8, agreed with S7 on 21 Nov 2026): a step of kind `repeat` holds the `holds` steps right after it, as a count block holds the blocks under it, and its `repeat` is how many times they run. Every other step has `holds` 0. The format checks only what keeps a plan readable: `holds` is a whole number from 0 to 49, above 0 only on a step that holds others (`repeat`, and from 1.21.0 `if` and `otherwise`); a `repeat` step holds at least one step, all within its own list (`shown` or `agreed`), and repeats at least twice. What a repeat may hold (for now, only `do` steps that don't repeat on their own, and no repeat inside another) is the Prompter's plan check (spec 04 section 6.3), so those rules can change without a new format. **Opening an older file:** the 1.7.0 to 1.8.0 migration gives every step of a frame's plan `holds` 0 (a migration's `frame` step, run on each frame file before its shape is checked), and the original is kept as for any migration.
+
+**Decisions and variables** (format 1.21.0; spec 04 section 6.13, agreed with S7 on 27 Dec 2026): a step's kind can also be `if`, `otherwise`, `variable` or `set`. An `if` or an `otherwise` holds the `holds` steps right after it, as a `repeat` does: at least one, all within its own list. A `variable` or a `set` has `holds` 0. No field is new. The rest is the Prompter's plan check, such as what goes inside what and where an `otherwise` may stand. So whatever shows a kept plan must show an `otherwise` with no `if` before it without failing.
 
 **Limits** (`PLAN_LIMITS`), generous because the learner edits the steps: 50 steps in each list; 300 characters in each text field but the details; 20 details, each name up to 64 characters and each value up to 300; `repeat` a whole number from 1 to 1,000 (from 2 on a `repeat` step); `holds` a whole number from 0 to 49. **A plan that doesn't fit is dropped whole** when the file opens, with a line in `dropped` (section 1.0), and the frame opens without it: half a plan would mislead the teacher reading it. The file isn't refused.
 
@@ -434,6 +505,7 @@ A pinned script line must point at a frame that exists. A pin is the learner's o
 | A production saves and reopens identically, and saves to the same bytes again (section 1) | `file.test.ts`: the WP8 round-trip test | Unit |
 | A newer file opens read-only; an older one is migrated with its original handed back (section 1.2) | `file.test.ts` | Unit |
 | Linear or interactive: an older film's kind by its blocks, each of the ten, and in a learner's own class; both kinds saved and reopened; what a linear film plays, with every other block as it was (section 1.8) | `film-kind.test.ts`, and through the driver in `packages/playback` | Unit |
+| Pictures: the file's name never kept; hidden details gone; each kind and limit; the board's proportions; one that no billboard uses left out of the file; one missing, cut off, something else or of another size taken off its board, not the file; the same bytes from a pupil's folder; Undo after a save (section 1.9) | `picture.test.ts`, `saving.test.ts` | Unit |
 | Voices: `checkCastVoice`'s limits and base voices; kept through an open and a save; one that doesn't fit, or whose character is gone, dropped, not the file; over 200 drops the field; a rename carries its voice in the same undo step, keeping it where the old name remains (section 1.6) | `voices.test.ts` | Unit |
 | A frame's check is kept through an open and a save, stale or not; one that doesn't fit its shape or limits is dropped, not the file; what it names isn't checked (section 6) | `file.test.ts` | Unit |
 | Poses: a pose saved and reopened unchanged, a model's own joint beyond its skeleton (`plumageCenterTip`) included; every joint id the joint map gives fits `JOINT_ID`; a malformed name, Object's member names (`__proto__`, `constructor`, `toString`…), a turn more than 1e-3 off unit length or not four finite numbers, joints that aren't an object, a pose on a class with no joints, a declared stand-in's pose and joints past 256 each dropped and listed in `dropped`, not the file; a turn within 1e-3 kept as written; an empty pose left out; a 1.4.0 file still opens (section 2.2) | `pose.test.ts` | Unit |

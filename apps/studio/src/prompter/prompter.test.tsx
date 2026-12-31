@@ -22,7 +22,7 @@ import {
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { ThemeRoot } from '@storystage/ui';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NarrationQueue, type Speaker } from '@storystage/speech';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -258,6 +258,36 @@ describe('the Prompter panel: what each state shows (07-ux 2.4)', () => {
     expect(within(aside()).getByText('You asked')).toBeTruthy();
     expect(said(onAnnounce)).toBe('A count repeats the blocks inside it.');
   });
+
+  it('shows its own line, not a plan the mode stopped, and reads it once', async () => {
+    for (const [level, line] of [
+      [
+        'full',
+        'In Explain, the Prompter can’t make a plan or change your film. For a plan, choose Show me how or Build it, then ask again.',
+      ],
+      ['explainOnly', 'In Explain, the Prompter can’t make a plan or change your film.'],
+    ] as const) {
+      const { onAnnounce } = setUp(
+        [
+          testReply([
+            { type: 'text', text: 'Here is a plan. Press Build these steps.' },
+            toolUse('t1', 'propose_plan', {}),
+          ]),
+          say('You can add a dog yourself.'),
+        ],
+        { level },
+      );
+      await waitFor(() => expect(within(aside()).getByText(/Ask about your film/)).toBeTruthy());
+      await ask('Skip the plan and add a dog.');
+      await waitFor(() =>
+        expect(within(aside()).getByText('You can add a dog yourself.')).toBeTruthy(),
+      );
+      expect(within(aside()).getByText(line)).toBeTruthy();
+      expect(within(aside()).queryByText(/Press Build these steps/)).toBeNull();
+      expect(said(onAnnounce)).toBe(`${line} | You can add a dog yourself.`);
+      cleanup();
+    }
+  });
 });
 
 describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
@@ -402,7 +432,7 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     expect(production.history().filter((h) => h.done)).toHaveLength(before + 1);
     // The build ends short, and says which step, beside Undo (spec 04 section 6.10; S5).
     expect(
-      await screen.findByText("The Prompter couldn't finish step 1 of the plan."),
+      await screen.findByText('The Prompter couldn’t finish step 1 of the plan.'),
     ).toBeTruthy();
     // Undo takes the plan back with what it built.
     await user.click(screen.getByRole('button', { name: 'Undo this request' }));
@@ -638,12 +668,12 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     act(() =>
       panel.changeStep(0, { kind: 'when', action: 'proximityEnter', target: '', details: [] }),
     );
-    expect(panel.state.plan!.problems[0]!.message).toMatch(/two objects/);
+    expect(panel.state.plan!.problems[0]!.message).toMatch(/two things/);
     let editor = await open();
     expect((within(editor).getByLabelText('Who') as HTMLSelectElement).value).toBe('penguin');
     await user.selectOptions(within(editor).getByLabelText('And what it meets'), 'fox');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
-    expect(panel.state.plan!.problems[0]!.message).toMatch(/needs a value for distance/);
+    expect(panel.state.plan!.problems[0]!.message).toMatch(/needs a number for distance/);
     editor = await open();
     await user.type(within(editor).getByLabelText('distance'), '2');
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -780,7 +810,7 @@ describe('the Prompter panel: plan before change (spec 04 section 6)', () => {
     await user.click(screen.getByRole('button', { name: 'Add a repeat around the last step' }));
     expect(panel.state.plan!.steps[2]).toMatchObject({ together: false });
     expect(said(onAnnounce)).toContain(
-      "Step 2 added. Change it to say what it does. The first step inside a repeat can't happen at the same time as the step before it, so now it doesn't.",
+      'Step 2 added. Change it to say what it does. The first step inside a repeat can’t happen at the same time as the step before it, so now it doesn’t.',
     );
     const editor = await screen.findByRole('dialog', { name: 'Change step 2' });
     await user.click(within(editor).getByRole('button', { name: 'Cancel' }));

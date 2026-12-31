@@ -10,6 +10,7 @@ import type {
   AstNode,
   Callee,
   Expression,
+  FieldDecl,
   ListenerDecl,
   Location,
   MethodDecl,
@@ -166,7 +167,9 @@ class JavaWriter {
   }
 
   private operand(e: Expression): void {
-    if (!OPERATORS.has(e.kind)) {
+    // Written as a function, it needs no brackets of its own.
+    const asFunction = e.kind === 'compare' && e.op === 'sameWord';
+    if (asFunction || !OPERATORS.has(e.kind)) {
       this.expression(e);
       return;
     }
@@ -203,6 +206,9 @@ class JavaWriter {
           this.expression(e.target);
           this.write(`.${this.nameOf(e.field)}`);
           break;
+        case 'filmRef':
+          this.write(`Film.${this.nameOf(e.field)}`);
+          break;
         case 'variableRef':
           this.write(this.nameOf(e.variable));
           break;
@@ -212,6 +218,15 @@ class JavaWriter {
         case 'arithmetic':
         case 'compare':
         case 'logic':
+          // Java's `equalsIgnoreCase` minds spaces and apostrophes, so this isn't called that.
+          if (e.op === 'sameWord') {
+            this.write('sameWord(');
+            this.expression(e.left);
+            this.write(', ');
+            this.expression(e.right);
+            this.write(')');
+            break;
+          }
           this.operand(e.left);
           this.write(` ${SYMBOLS[e.op]!} `);
           this.operand(e.right);
@@ -242,6 +257,18 @@ class JavaWriter {
         case 'arrayLength':
           this.operand(e.array);
           this.write('.length');
+          break;
+        case 'randomNumber':
+          this.write(e.gives === 'WholeNumber' ? 'randomWholeNumber(' : 'randomNumber(');
+          this.expression(e.from);
+          this.write(', ');
+          this.expression(e.to);
+          this.write(')');
+          break;
+        case 'randomItem':
+          this.write('randomItem(');
+          this.expression(e.list);
+          this.write(')');
           break;
         default:
           this.write(NEWER);
@@ -402,23 +429,37 @@ class JavaWriter {
     });
   }
 
+  private field(field: FieldDecl, before = ''): void {
+    this.lineSpan(field, () => {
+      this.startLine();
+      this.write(`${before}${this.type(field.type)} ${field.name}`);
+      if (field.initial) {
+        this.write(' = ');
+        this.expression(field.initial);
+        this.write(';');
+      } else this.write(';  // set in the scene');
+      this.endLine();
+    });
+  }
+
+  /** The film's own variables, as a class of their own: `Film.score` reads and sets one. */
+  film(variables: readonly FieldDecl[]): void {
+    this.write('class Film {');
+    this.endLine();
+    this.inMargin(INDENT, () => {
+      for (const variable of variables) this.field(variable, 'static ');
+    });
+    this.write('}');
+    this.endLine();
+  }
+
   type_(t: TypeDecl): void {
     this.lineSpan(t, () => {
       this.startLine();
       this.write(`class ${t.name} extends ${this.type(t.extends)} {`);
       this.endLine();
       this.inMargin(INDENT, () => {
-        for (const field of t.fields)
-          this.lineSpan(field, () => {
-            this.startLine();
-            this.write(`${this.type(field.type)} ${field.name}`);
-            if (field.initial) {
-              this.write(' = ');
-              this.expression(field.initial);
-              this.write(';');
-            } else this.write(';  // set in the scene');
-            this.endLine();
-          });
+        for (const field of t.fields) this.field(field);
         for (const method of t.methods) {
           this.gap();
           this.method(method);
@@ -443,8 +484,9 @@ class JavaWriter {
 /** The program as Java-like text, with where each node is in it. */
 export function javaText(program: Program): ProgramText {
   const out = new JavaWriter(program);
+  if (program.variables) out.film(program.variables);
   program.types.forEach((type, i) => {
-    if (i > 0) out.text += '\n';
+    if (i > 0 || program.variables) out.text += '\n';
     out.type_(type);
   });
   return { text: out.text, spans: out.spans };

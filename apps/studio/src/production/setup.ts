@@ -4,6 +4,7 @@
  * one production to the next, for `studio.commit`; the program isn't touched.
  */
 import {
+  OBJECT_SIZE,
   aimedAt,
   tiltOf,
   turnOf,
@@ -47,7 +48,7 @@ export const FIELD_LIMITS: Record<SetupField, { min: number; max: number; step: 
   turn: { min: 0, max: 1, step: 0.125 },
   // Degrees down: a spotlight only.
   tilt: { min: -90, max: 90, step: 1 },
-  size: { min: 0.1, max: 10, step: 0.1 },
+  size: { ...OBJECT_SIZE, step: 0.1 },
 };
 
 /**
@@ -142,6 +143,9 @@ function rotate(q: Quat, v: { x: number; y: number; z: number }) {
     z: iz * w + iw * -z + ix * -y - iy * -x,
   };
 }
+
+/** Which way a camera looks: along its +Z (spec 08 section 9.2). */
+export const aheadOf = (camera: Transform): Vec3 => rotate(camera.rotation, { x: 0, y: 0, z: 1 });
 
 /**
  * Which way an arrow key goes along the ground as a camera sees it, as (x, z): Up away from the
@@ -249,6 +253,30 @@ export function inFrontOfCamera(camera: Transform, nth = 0): Transform {
   const x = camera.position.x + fx * ADD_DISTANCE - fz * side;
   const z = camera.position.z + fz * ADD_DISTANCE + fx * side;
   return facingCamera(camera, { x, y: 0, z });
+}
+
+/** The nearest of those places to the middle with nothing within a metre of it on the ground. */
+export function freeInFront(camera: Transform, taken: readonly Transform[]): Transform {
+  const near = (at: Transform) =>
+    taken.some(({ position: p }) => Math.hypot(p.x - at.position.x, p.z - at.position.z) < 1);
+  for (let nth = 0; nth < taken.length; nth++) {
+    const at = inFrontOfCamera(camera, nth);
+    if (!near(at)) return at;
+  }
+  return inFrontOfCamera(camera, taken.length);
+}
+
+/**
+ * Where new 3D text goes, `tall` metres a line: in the middle of the camera's view, facing it, as a
+ * sign or a score is there to be read, and on the ground at the edge it could be missed. Each one
+ * after the first goes under the last, down to the ground.
+ */
+export function inTheView(camera: Transform, tall: number, nth = 0): Transform {
+  const ahead = rotate(camera.rotation, { x: 0, y: 0, z: 1 });
+  const [x, y, z] = (['x', 'y', 'z'] as const).map(
+    (k) => camera.position[k] + ahead[k] * ADD_DISTANCE,
+  ) as [number, number, number];
+  return facingCamera(camera, { x, y: Math.max(0, y - tall / 2 - nth * tall * 1.5), z });
 }
 
 /**

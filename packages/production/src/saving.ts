@@ -27,11 +27,12 @@ import {
   packVersion,
   saveProduction,
   SaveRefused,
-  versionSounds,
+  versionKept,
   wholeFilm,
   type OpenedProduction,
   type ProductionFiles,
 } from './file.ts';
+import { keptPictureName, usedPictures } from './picture.ts';
 import { keptSoundName, soundHash } from './sound.ts';
 import { ZIP_LAYOUT, type Production } from './types.ts';
 
@@ -64,6 +65,15 @@ export interface SaveFolder {
   keepOriginal(key: string, bytes: Uint8Array): Promise<void>;
 }
 
+/** What opening a version needs of a folder: reading, and never changing. */
+export type ReadFolder = Pick<SaveFolder, 'read' | 'readBackup' | 'readKept'>;
+
+/** What the host's `PupilFolder` gives of a film whose record can't be read (spec 05, 6.2). */
+export interface UnreadFolder {
+  readUnread(key: string, version: string): Promise<Uint8Array>;
+  readUnreadKept(key: string, name: string): Promise<Uint8Array>;
+}
+
 /** What Save a copy and Open need from the system's file picker. The host's `FilePicker` fits it. */
 export interface CopyPicker {
   saveCopy(suggestedName: string, bytes: Uint8Array): Promise<void>;
@@ -74,6 +84,7 @@ export interface CopyPicker {
 export type SaveProblemCode =
   | 'full'
   | 'unreadable'
+  | 'newer'
   | 'locked'
   | 'not_found'
   | 'invalid'
@@ -86,6 +97,9 @@ export type SaveProblemCode =
 const MESSAGES: Readonly<Record<SaveProblemCode, string>> = {
   full: 'There’s no room left on this device to save your film. Ask your teacher.',
   unreadable: 'StoryStage couldn’t save your film. Try again, or ask your teacher.',
+  // In the words the Screening room has for one (`playback`'s NEWER_WORDS).
+  newer:
+    'This film was made with a newer StoryStage, and this one can’t open or change it. Update StoryStage, or ask your teacher to.',
   locked: 'Another program has your film open. Close it, and try again.',
   not_found: 'Your film’s folder is missing. Ask your teacher.',
   invalid: 'Your film’s name can’t be used. Try a shorter one.',
@@ -197,7 +211,7 @@ export class ProductionSaver {
   ): Promise<SaveOutcome> {
     let packed: ReturnType<typeof packVersion>;
     try {
-      await nameSounds(production, files, this.names);
+      await nameKeptFiles(production, files, this.names);
       packed = packVersion(production, files, this.names);
     } catch (error) {
       return { ok: false, problem: problemOf(error) };
@@ -219,7 +233,7 @@ export class ProductionSaver {
           key === null ? new Set() : new Set(await this.folder.kept(key)));
         const add = packed.uses
           .filter((n) => !have.has(n))
-          .map((n) => ({ name: n, bytes: packed.sounds.get(n)! }));
+          .map((n) => ({ name: n, bytes: packed.kept.get(n)! }));
         return this.folder.write(key, name, packed.bytes, {
           backup,
           kept: { uses: packed.uses, add },
@@ -253,10 +267,10 @@ export class ProductionSaver {
 const codeOf = (error: unknown) => (error as { code?: unknown } | null)?.code;
 
 /**
- * Gives each of the film's sounds its kept name in `names`, hashing only the ones not there yet.
- * A sound the manifest names but `files` hasn't is left for `packVersion` to refuse.
+ * Gives each of the film's sounds and pictures its kept name in `names`, hashing only the ones not
+ * there yet. One the manifest names but `files` hasn't is left for `packVersion` to refuse.
  */
-export async function nameSounds(
+export async function nameKeptFiles(
   production: Production,
   files: ProductionFiles,
   names: Map<string, string>,
@@ -266,12 +280,17 @@ export async function nameSounds(
     const bytes = files.sounds?.get(`${ZIP_LAYOUT.sounds}${c.file}`);
     if (bytes) names.set(c.file, await keptSoundName(c.file, bytes));
   }
+  for (const c of usedPictures(production)) {
+    if (names.has(c.file)) continue;
+    const bytes = files.pictures?.get(`${ZIP_LAYOUT.pictures}${c.file}`);
+    if (bytes) names.set(c.file, await keptPictureName(c.file, bytes));
+  }
 }
 
 export type OpenedFromFolder =
   | (OpenedProduction & {
       readonly key: string;
-      /** Each clip file's kept name, checked, for `ProductionSaver`'s `soundNames`. */
+      /** Each sound's and picture's kept name, checked, for `ProductionSaver`'s `soundNames`. */
       readonly soundNames?: ReadonlyMap<string, string>;
     })
   | { readonly status: 'unavailable'; readonly problem: SaveProblem };
@@ -281,60 +300,67 @@ const DAMAGED_SOUNDS = 'This file can’t be opened: part of it is damaged.';
 type BrokenFromFolder = Extract<OpenedFromFolder, { status: 'broken' }>;
 
 /**
- * A version and its kept sounds, read and checked (spec 03, section 1.4.1, point 4): each sound
- * the version names, by `sounds/<clip file>`, its SHA-256 matching its name. A kept sound that's
- * missing or doesn't match makes the version damaged. Anything else the folder says is thrown, as
- * the folder threw it.
+ * A version and its kept files, read and checked (spec 03, section 1.4.1, point 4): each one the
+ * version names, by its path in the film, its SHA-256 matching its name. A kept sound that's missing
+ * or doesn't match makes the version damaged. A picture is left out, as `openProduction` opens a film
+ * without it. Anything else the folder says is thrown, as the folder threw it.
  */
 async function readVersion(
-  folder: SaveFolder,
+  folder: ReadFolder,
   key: string,
   backup: number | undefined,
 ): Promise<
   | {
       readonly ok: true;
       readonly bytes: Uint8Array;
-      readonly sounds: ReadonlyMap<string, Uint8Array>;
+      readonly kept: ReadonlyMap<string, Uint8Array>;
       readonly names: ReadonlyMap<string, string>;
     }
   | { readonly ok: false; readonly bytes: Uint8Array; readonly broken: BrokenFromFolder }
 > {
   const bytes =
     backup === undefined ? await folder.read(key) : await folder.readBackup(key, backup);
-  const kept = versionSounds(bytes);
-  if (!kept.ok) return { ok: false, bytes, broken: { ...(kept.opened as BrokenFromFolder), key } };
+  const uses = versionKept(bytes);
+  if (!uses.ok) return { ok: false, bytes, broken: { ...(uses.opened as BrokenFromFolder), key } };
   const damaged = (problem: string) => ({
     ok: false as const,
     bytes,
     broken: { status: 'broken' as const, message: DAMAGED_SOUNDS, problems: [problem], key },
   });
-  const sounds = new Map<string, Uint8Array>();
+  const kept = new Map<string, Uint8Array>();
+  const names = new Map<string, string>();
   const read = new Map<string, Uint8Array>();
-  for (const [file, name] of kept.kept ?? []) {
+  for (const [path, name] of uses.kept) {
+    const isPicture = path.startsWith(ZIP_LAYOUT.pictures);
     let got = read.get(name);
     if (got === undefined) {
       try {
         got = await folder.readKept(key, name);
       } catch (error) {
-        if (codeOf(error) === 'not_found') return damaged(`The kept sound for ${file} is missing.`);
-        throw error;
+        if (codeOf(error) !== 'not_found') throw error;
+        if (isPicture) continue;
+        return damaged(`The kept sound for ${path} is missing.`);
       }
-      if (`sound-${await soundHash(got)}` !== name.slice(0, name.lastIndexOf('.')))
-        return damaged(`The kept sound for ${file} isn't the one its name says.`);
+      const hash = name.slice(name.indexOf('-') + 1, name.lastIndexOf('.'));
+      if ((await soundHash(got)) !== hash) {
+        if (isPicture) continue;
+        return damaged(`The kept sound for ${path} isn't the one its name says.`);
+      }
       read.set(name, got);
     }
-    sounds.set(`${ZIP_LAYOUT.sounds}${file}`, got);
+    kept.set(path, got);
+    names.set(path.slice(path.lastIndexOf('/') + 1), name);
   }
-  return { ok: true, bytes, sounds, names: kept.kept ?? new Map() };
+  return { ok: true, bytes, kept, names };
 }
 
 /**
- * Opens a production from a pupil's folder: the host reads the version and its kept sounds, and
+ * Opens a production from a pupil's folder: the host reads the version and its kept files, and
  * `openProduction` checks the whole film. `{ backup: index }` opens an earlier version the same
  * way, with the same result (S5's request on #695).
  */
 export async function openFromFolder(
-  folder: SaveFolder,
+  folder: ReadFolder,
   key: string,
   options: { readonly backup?: number } = {},
 ): Promise<OpenedFromFolder> {
@@ -345,21 +371,40 @@ export async function openFromFolder(
     return { status: 'unavailable', problem: problemOf(error) };
   }
   if (!version.ok) return version.broken;
-  const opened = openProduction(version.bytes, { sounds: version.sounds });
+  const opened = openProduction(version.bytes, { kept: version.kept });
   return opened.status === 'broken'
     ? { ...opened, key }
     : { ...opened, key, soundNames: version.names };
 }
 
 /**
+ * Opens one version of a film whose record can't be read (issue 1496), by its id in the host's
+ * `unread()`, with every check an ordinary version has. Only `broken` means that an older version is
+ * worth trying: `unavailable` means that this one can't be read just now, so say so and stop.
+ *
+ * It changes nothing. To keep what it opens, save it as a **new** film, with the names in
+ * `soundNames` and no key, then its original (`keepOriginal`), and only then move the damaged film to
+ * the bin: if a step fails, the damaged film is still where it was.
+ */
+export function openUnreadVersion(
+  folder: UnreadFolder,
+  key: string,
+  version: string,
+): Promise<OpenedFromFolder> {
+  const read = () => folder.readUnread(key, version);
+  const readKept = (_key: string, name: string) => folder.readUnreadKept(key, name);
+  return openFromFolder({ read, readBackup: read, readKept }, key);
+}
+
+/**
  * The current version as a whole film, for Collect (spec 03, section 1.4.1, point 5): its sounds
- * put back, the same bytes `saveProduction` gave. A version whose sounds are damaged is given as
+ * and pictures put back, the same bytes `saveProduction` gave. A version whose sounds are damaged is given as
  * saved, so Collect never leaves out what the folder has: it opens as damaged anywhere, as here.
  * What the folder throws is thrown.
  */
 export async function readWholeFilm(folder: SaveFolder, key: string): Promise<Uint8Array> {
   const version = await readVersion(folder, key, undefined);
-  return version.ok ? wholeFilm(version.bytes, version.sounds) : version.bytes;
+  return version.ok ? wholeFilm(version.bytes, version.kept) : version.bytes;
 }
 
 /** A name for a copy of the production, safe to suggest to the system's file picker. */

@@ -4,12 +4,16 @@
  * The rules it follows are in `docs/spec/18-runtime.md`.
  */
 import {
+  filmValues,
   indexProgram,
+  isFilmValue,
   type Args,
+  type ArrayItem,
   type AstNode,
   type Call,
   type Expression,
   type FieldDecl,
+  type FilmValue,
   type FunctionCall,
   type ListenerDecl,
   type Location,
@@ -19,7 +23,16 @@ import {
   type Statement,
   type TypeRef,
 } from '@storystage/ast';
-import { StoryFault, type Micros, type StageCommand } from '@storystage/story-api';
+import {
+  enumValues,
+  isEnumName,
+  sameWords,
+  StoryFault,
+  type Micros,
+  type StageCommand,
+} from '@storystage/story-api';
+import { emptyAnswer, isQuestion, questionOf, type Answer } from './questions.ts';
+import { chanceOf, seededRandom, strandOf, within, type ChanceSeed } from './chance.ts';
 import { RuntimeFault, type Scheduler, type Task, type Thread } from './scheduler.ts';
 import {
   JOINT_LIBRARY,
@@ -29,7 +42,15 @@ import {
   type StoryContext,
   type StoryLibrary,
 } from './story.ts';
-import { isObjectValue, sameValue, valueText, type ObjectValue, type Value } from './values.ts';
+import type { NoItem } from './messages.ts';
+import {
+  isList,
+  isObjectValue,
+  sameValue,
+  valueText,
+  type ObjectValue,
+  type Value,
+} from './values.ts';
 
 /** What a program may do before StoryStage stops it (WP6.3, threat F7). */
 export const LIMITS = {
@@ -54,12 +75,34 @@ export interface InterpreterOptions {
   /** Blocks switched off for this rehearsal (WP6.4), as well as those off in the program. */
   readonly disabled: readonly NodeId[];
   readonly seed: number;
+  /** For chance (`randomNumber`, `randomItem`): `seed` on a first visit, unless the film says. */
+  readonly chance?: ChanceSeed;
   /** The production's scene ids, for the blocks that end a scene. */
   readonly scenes?: readonly string[];
   /** Each sound's used length, in seconds, for `playAudio` (decision 0076). */
   readonly sounds?: Readonly<Record<string, number>>;
+  /** What the film's own variables hold as the scene begins, by id. */
+  readonly variables?: Readonly<Record<string, FilmValue>>;
+  /** One of the film's variables has been set, now. */
+  readonly onVariable?: (variable: NodeId, value: FilmValue) => void;
+  /** One of the scene's variables that the viewer sees has started, or been set, now. */
+  readonly onShown?: (variable: NodeId, value: FilmValue) => void;
+  /** A block wanted a list item that isn't there: the first time for each block. */
+  readonly onNoItem?: (noItem: NoItem) => void;
   /** Called as each block (a call statement) starts, at the scene time it starts. */
   readonly onBlock?: (node: NodeId, at: Micros) => void;
+  /** Whether somebody can answer a question now. Without it, nobody ever can. */
+  readonly viewer?: () => boolean;
+}
+
+/**
+ * A `while` loop going round, for the questions in it when nobody can answer: which it asked on an
+ * earlier turn, and which on this one. `outer` is the loop it's in, through any calls.
+ */
+interface Loop {
+  readonly outer: Loop | null;
+  readonly earlier: Set<NodeId>;
+  readonly turn: Set<NodeId>;
 }
 
 /** Variables, with an enclosing frame for each-in-together's own copy of its item. */
@@ -70,16 +113,24 @@ class Frame {
   private readonly outer: Frame | null;
   /** The frame of the call this belongs to, which a `return` ends. */
   readonly call: Frame;
+  /** The innermost `while` loop going round. */
+  readonly loop: Loop | null;
 
-  constructor(self: Value, depth: number, outer: Frame | null = null) {
+  constructor(
+    self: Value,
+    depth: number,
+    outer: Frame | null = null,
+    loop: Loop | null = outer?.loop ?? null,
+  ) {
     this.self = self;
     this.depth = depth;
     this.outer = outer;
     this.call = outer ? outer.call : this;
+    this.loop = loop;
   }
 
-  inner(): Frame {
-    return new Frame(this.self, this.depth, this);
+  inner(loop: Loop | null = this.loop): Frame {
+    return new Frame(this.self, this.depth, this, loop);
   }
 
   declare(id: NodeId, value: Value): void {
@@ -111,21 +162,23 @@ class ReturnSignal {
   }
 }
 
-/** Mulberry32: small, and the same on every device. */
-function seededRandom(seed: number): () => number {
-  let state = seed | 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** A kind from a newer StoryStage's film: skipped without a word, the film would play wrongly. */
+const unknownKind = (node: { readonly id?: unknown; readonly kind?: unknown }) =>
+  new RuntimeFault(
+    'not_built',
+    typeof node.id === 'string' ? (node.id as NodeId) : null,
+    `Nothing runs a ${String(node.kind)}.`,
+  );
 
 const bad = (node: NodeId, detail: string) => new RuntimeFault('bad_value', node, detail);
 
 function numberOf(value: Value, node: NodeId): number {
   if (typeof value !== 'number') throw bad(node, 'Expected a number.');
+  return value;
+}
+
+function wordsOf(value: Value, node: NodeId): string {
+  if (typeof value !== 'string') throw bad(node, 'Expected words.');
   return value;
 }
 
@@ -141,9 +194,20 @@ export class Interpreter {
   private readonly emitCommand: (command: StageCommand) => void;
   private readonly onBlock: ((node: NodeId, at: Micros) => void) | undefined;
   private readonly disabled: ReadonlySet<NodeId>;
+  private readonly viewer: () => boolean;
+  private readonly chance: ChanceSeed;
   private readonly random: () => number;
   /** Each sound's used length, from the load (decision 0076). */
   private readonly sounds: Readonly<Record<string, number>> | undefined;
+  /** What each of the film's own variables holds, by its id. */
+  private readonly film: Map<string, FilmValue>;
+  private readonly onVariable: InterpreterOptions['onVariable'];
+  private readonly onShown: InterpreterOptions['onShown'];
+  private readonly onNoItem: InterpreterOptions['onNoItem'];
+  /** The blocks that have wanted a list item that isn't there. */
+  private readonly saidNoItem = new Set<NodeId>();
+  /** A question has had its empty answer, as nobody can answer it. */
+  private unanswered = false;
   /** Fields with a value of their own, by object and field. */
   private readonly fields = new Map<string, Value>();
   private seq = 0;
@@ -162,8 +226,14 @@ export class Interpreter {
     this.emitCommand = options.emit;
     this.onBlock = options.onBlock;
     this.disabled = new Set(options.disabled);
+    this.viewer = options.viewer ?? (() => false);
     this.random = seededRandom(options.seed);
+    this.chance = options.chance ?? { seed: options.seed, visit: 1 };
     this.sounds = options.sounds;
+    this.film = new Map(Object.entries(filmValues(program, options.variables)));
+    this.onVariable = options.onVariable;
+    this.onShown = options.onShown;
+    this.onNoItem = options.onNoItem;
   }
 
   /** The scene's value: the object its methods and listeners run on. */
@@ -176,6 +246,23 @@ export class Interpreter {
     const parent = this.typeHolding(id);
     const method = this.declaration(id, 'method');
     yield* this.callMethod(method, this.sceneObject(parent), {}, new Frame(null, 0), id);
+  }
+
+  /**
+   * Works out the start value of each variable the viewer sees, of the scene whose method `entry` is. Any other is
+   * worked out when something first reads it. It's done in every kind of run, so that the export
+   * and the check play what the viewer saw (spec 22, section 2.1).
+   */
+  *startShown(entry: NodeId): Task<void> {
+    const type = this.typeHolding(entry);
+    for (const field of this.declaration(type, 'type').fields)
+      if (field.shown !== undefined && field.initial !== null)
+        this.show(field.id, yield* this.field(this.sceneObject(type), field, field.id));
+  }
+
+  /** The program check allows only what a film variable can hold. */
+  private show(variable: NodeId, value: Value): void {
+    if (isFilmValue(value)) this.onShown?.(variable, value);
   }
 
   /** Runs a listener's handler, with the values the event gives it by parameter name. */
@@ -201,6 +288,11 @@ export class Interpreter {
     if (!Object.hasOwn(this.library, name))
       throw new RuntimeFault('not_built', node, `Nothing runs ${name} yet.`);
     yield* this.story({ node, target, name, args, details });
+  }
+
+  /** Sends the stage a command now, for an event that holds no blocks. */
+  send(...command: Parameters<StoryContext['emit']>): void {
+    this.context().emit(...command);
   }
 
   /** The scene object of this name, as the stage's events call it. */
@@ -264,13 +356,20 @@ export class Interpreter {
     for (const s of body) yield* this.statement(s, frame);
   }
 
-  private *together(tasks: readonly Task<unknown>[]): Task<void> {
-    yield { kind: 'join', threads: tasks.map((t) => this.scheduler.spawn(t)) };
+  private *together(block: NodeId, tasks: readonly Task<unknown>[]): Task<void> {
+    const { strand } = this.thread;
+    const threads = tasks.map((t, i) => this.scheduler.spawn(t, within(strand, block, i)));
+    yield { kind: 'join', threads };
   }
 
-  private *listOf(items: Expression, frame: Frame, node: NodeId): Task<Value[]> {
+  /** One of a random block's numbers, from its own line for this strand. */
+  private byChance(node: NodeId): number {
+    return chanceOf(this.chance, node, this.thread.strand);
+  }
+
+  private *listOf(items: Expression, frame: Frame, node: NodeId): Task<readonly Value[]> {
     const list = yield* this.value(items, frame);
-    if (!Array.isArray(list)) throw bad(node, 'Expected a list.');
+    if (!isList(list)) throw bad(node, 'Expected a list.');
     return list;
   }
 
@@ -282,7 +381,10 @@ export class Interpreter {
         yield* this.block(s.body, frame);
         return;
       case 'doTogether':
-        yield* this.together(s.body.map((child) => this.statement(child, frame)));
+        yield* this.together(
+          s.id,
+          s.body.map((child) => this.statement(child, frame)),
+        );
         return;
       case 'count': {
         const times = yield* this.value(s.times, frame);
@@ -297,10 +399,14 @@ export class Interpreter {
       }
       case 'while': {
         const guard = this.loopGuard(s.id);
+        const loop: Loop = { outer: frame.loop, earlier: new Set(), turn: new Set() };
+        const inner = frame.inner(loop);
         for (;;) {
           guard();
-          if (!(yield* this.condition(s.condition, frame))) return;
-          yield* this.block(s.body, frame);
+          for (const asked of loop.turn) loop.earlier.add(asked);
+          loop.turn.clear();
+          if (!(yield* this.condition(s.condition, inner))) return;
+          yield* this.block(s.body, inner);
         }
       }
       case 'forEach': {
@@ -316,6 +422,7 @@ export class Interpreter {
       case 'eachTogether': {
         const items = yield* this.listOf(s.items, frame, s.id);
         yield* this.together(
+          s.id,
           items.map((item) => {
             const inner = frame.inner();
             inner.declare(s.item.id, item);
@@ -343,6 +450,8 @@ export class Interpreter {
         return;
       case 'return':
         throw new ReturnSignal(frame.call, s.value ? yield* this.value(s.value, frame) : null);
+      default:
+        throw unknownKind(s satisfies never);
     }
   }
 
@@ -361,25 +470,75 @@ export class Interpreter {
         const object = yield* this.value(target.target, frame);
         if (!isObjectValue(object)) throw bad(node, 'Only an object has fields.');
         this.fields.set(`${object.id}/${target.field}`, value);
+        if (object.id === SCENE && this.declaration(target.field, 'field').shown !== undefined)
+          this.show(target.field, value);
         return;
       }
-      case 'arrayItem': {
-        const list = yield* this.value(target.array, frame);
-        const index = yield* this.value(target.index, frame);
-        if (!Array.isArray(list) || !this.inList(list, index))
-          throw bad(node, 'No such place in the list.');
-        list[index as number] = value;
+      case 'filmRef':
+        if (!isFilmValue(value)) throw bad(node, 'A film variable can’t hold that.');
+        this.film.set(target.field, value);
+        this.onVariable?.(target.field, value);
         return;
-      }
+      case 'arrayItem':
+        yield* this.setItem(target, value, frame, node);
+        return;
       default:
-        throw new RuntimeFault('internal', node, `Can't assign to a ${target.kind}.`);
+        throw unknownKind(target);
     }
   }
 
-  private inList(list: readonly Value[], index: Value): boolean {
-    return (
-      typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < list.length
-    );
+  /**
+   * Sets an item of a list, which may be in another list, by putting a new list in the variable or
+   * field that holds it. Every place is worked out before the list is read, and nothing waits from
+   * there until it's put back, so two strands can each set an item of one list and keep both.
+   */
+  private *setItem(target: ArrayItem, value: Value, frame: Frame, node: NodeId): Task<void> {
+    const places: number[] = [];
+    let held: Expression = target;
+    while (held.kind === 'arrayItem') {
+      places.unshift(numberOf(yield* this.value(held.index, frame), node));
+      held = held.array;
+    }
+    if (held.kind === 'fieldRef') {
+      const object = yield* this.value(held.target, frame);
+      const field = this.declaration(held.field, 'field');
+      const list = this.withItem(yield* this.field(object, field, node), places, value, node);
+      if (list && isObjectValue(object)) this.fields.set(`${object.id}/${held.field}`, list);
+      return;
+    }
+    const list = this.withItem(yield* this.value(held, frame), places, value, node);
+    // An item of what a function gives, say, is in nothing that keeps it.
+    if (list && held.kind === 'variableRef') frame.set(held.variable, list);
+  }
+
+  /** `list` with the item at `places` changed, or `null` if there's no such item. */
+  private withItem(
+    list: Value,
+    [place, ...inside]: readonly number[],
+    value: Value,
+    node: NodeId,
+  ): readonly Value[] | null {
+    if (!isList(list)) throw bad(node, 'Expected a list.');
+    if (!inList(list, place!)) {
+      this.noItem(node, place!, list, 'nothing');
+      return null;
+    }
+    const item = inside.length > 0 ? this.withItem(list[place!]!, inside, value, node) : value;
+    if (inside.length > 0 && item === null) return null;
+    const changed = list.slice();
+    changed[place!] = item;
+    return changed;
+  }
+
+  /**
+   * Says that a block wanted an item that isn't there: the first time for each block. It isn't said
+   * once a question has had its empty answer, as the place may come from that, and a film that's
+   * right for a viewer would seem wrong (spec 22, section 2.2). What stops the film is always said.
+   */
+  private noItem(node: NodeId, place: number, list: readonly Value[], did: NoItem['did']): void {
+    if (did !== 'stopped' && (this.unanswered || this.saidNoItem.has(node))) return;
+    this.saidNoItem.add(node);
+    this.onNoItem?.({ node, place, length: list.length, did, at: this.scheduler.now });
   }
 
   private *values(args: Args, frame: Frame): Task<Record<string, Value>> {
@@ -410,11 +569,30 @@ export class Interpreter {
       return yield* this.callMethod(method, target, node.args, frame, node.id);
     }
     const { name } = node.callee;
+    if (isQuestion(name)) {
+      const args = yield* this.values(node.args, frame);
+      return yield* this.question({ node: node.id, target, name, args, details: {} }, frame.loop);
+    }
     if (!Object.hasOwn(this.library, name))
       throw new RuntimeFault('not_built', node.id, `Nothing runs ${name} yet.`);
     const args = yield* this.values(node.args, frame);
     const details = yield* this.values(node.details, frame);
     return yield* this.story({ node: node.id, target, name, args, details });
+  }
+
+  /**
+   * Asks the viewer, and waits. Where nobody can answer, the answer is empty; but a question that a
+   * `while` loop comes round to again waits for good, as a scene does for a click that never comes:
+   * "while the answer isn't Paris, ask" would never end (spec 18, section 3.2).
+   */
+  private *question(call: StoryCall, innermost: Loop | null): Task<Value> {
+    const question = questionOf(call);
+    if (this.viewer()) return (yield { kind: 'question', question, node: call.node }) as Answer;
+    for (let loop = innermost; loop; loop = loop.outer)
+      if (loop.earlier.has(call.node)) yield { kind: 'never' };
+    for (let loop = innermost; loop; loop = loop.outer) loop.turn.add(call.node);
+    this.unanswered = true;
+    return emptyAnswer(question.kind);
   }
 
   /** A Story API block. Its own refusals (`StoryFault`) are bad values at the block (WP6.3). */
@@ -436,7 +614,7 @@ export class Interpreter {
   ): Task<Value> {
     if (caller.depth >= LIMITS.callDepth)
       throw new RuntimeFault('recursion_limit', node, `${method.name} calls itself too deeply.`);
-    const frame = new Frame(self, caller.depth + 1);
+    const frame = new Frame(self, caller.depth + 1, null, caller.loop);
     for (const p of method.params)
       frame.declare(
         p.id,
@@ -464,7 +642,12 @@ export class Interpreter {
     if (this.fields.has(key)) return this.fields.get(key)!;
     // A field with no value of its own is an object in the scene's set-up.
     if (field.initial === null) return this.objectOf(field.type, field.name);
+    // By chance, it's the same whichever strand reads it first.
+    const { thread } = this;
+    const { strand } = thread;
+    thread.strand = strandOf(key);
     const value = yield* this.value(field.initial, new Frame(object, 0));
+    thread.strand = strand;
     this.fields.set(key, value);
     return value;
   }
@@ -479,6 +662,9 @@ export class Interpreter {
       case 'none':
         return null;
       case 'enum':
+        // The stage would be asked for a shot or an effect it hasn't got. A joint's name is the model's.
+        if (e.type !== 'JointId' && !(isEnumName(e.type) && enumValues(e.type).includes(e.value)))
+          throw bad(e.id, `${e.type} has no ${e.value}.`);
         return { kind: 'enum', type: e.type, value: e.value };
       case 'this':
         return frame.self;
@@ -490,6 +676,8 @@ export class Interpreter {
           this.declaration(e.field, 'field'),
           e.id,
         );
+      case 'filmRef':
+        return this.film.get(e.field)!;
       case 'functionCall':
         return yield* this.call(e, frame);
       case 'arithmetic': {
@@ -504,6 +692,7 @@ export class Interpreter {
         const right = yield* this.value(e.right, frame);
         if (e.op === 'equal') return sameValue(left, right);
         if (e.op === 'notEqual') return !sameValue(left, right);
+        if (e.op === 'sameWord') return sameWords(wordsOf(left, e.id), wordsOf(right, e.id));
         return ORDER[e.op](numberOf(left, e.id), numberOf(right, e.id));
       }
       case 'logic': {
@@ -526,20 +715,49 @@ export class Interpreter {
         return items;
       }
       case 'arrayItem': {
-        const list = yield* this.value(e.array, frame);
-        const index = yield* this.value(e.index, frame);
-        if (!Array.isArray(list) || !this.inList(list, index))
-          throw bad(e.id, 'No such place in the list.');
-        return list[index as number]!;
+        // The place first, as it may take time to work out, and the list can change meanwhile.
+        const place = numberOf(yield* this.value(e.index, frame), e.id);
+        const list = yield* this.listOf(e.array, frame, e.id);
+        if (inList(list, place)) return list[place]!;
+        const instead = INSTEAD[typeof list[0]];
+        this.noItem(e.id, place, list, instead?.did ?? 'stopped');
+        if (!instead) throw bad(e.id, 'No such item in the list.');
+        return instead.value;
       }
       case 'arrayLength': {
-        const list = yield* this.value(e.array, frame);
-        if (!Array.isArray(list)) throw bad(e.id, 'Expected a list.');
-        return list.length;
+        return (yield* this.listOf(e.array, frame, e.id)).length;
       }
+      case 'randomNumber': {
+        const from = numberOf(yield* this.value(e.from, frame), e.id);
+        const to = numberOf(yield* this.value(e.to, frame), e.id);
+        const low = Math.min(from, to);
+        const high = Math.max(from, to);
+        if (e.gives === 'Number')
+          return checked(low + this.byChance(e.id) * checked(high - low, e.id), e.id);
+        if (!Number.isInteger(low) || !Number.isInteger(high))
+          throw bad(e.id, 'A random whole number needs whole numbers at both ends.');
+        return low + Math.floor(this.byChance(e.id) * checked(high - low + 1, e.id));
+      }
+      case 'randomItem': {
+        const list = yield* this.listOf(e.list, frame, e.id);
+        if (list.length === 0) throw bad(e.id, 'The list has nothing in it to choose from.');
+        return list[Math.floor(this.byChance(e.id) * list.length)]!;
+      }
+      default:
+        throw unknownKind(e satisfies never);
     }
   }
 }
+
+const inList = (list: readonly Value[], place: number): boolean =>
+  Number.isInteger(place) && place >= 0 && place < list.length;
+
+/** What reading an item that isn't there gives, by what the list holds. Of objects, there's nothing. */
+const INSTEAD: Partial<Record<string, { readonly value: Value; readonly did: NoItem['did'] }>> = {
+  number: { value: 0, did: 'gave0' },
+  string: { value: '', did: 'gaveNoWords' },
+  boolean: { value: false, did: 'gaveFalse' },
+};
 
 const ARITHMETIC = {
   add: (a: number, b: number) => a + b,

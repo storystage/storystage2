@@ -2,7 +2,7 @@
  * What can be sketched on a frame, and what's known without Backstage: a mark's or backdrop's
  * hand-made drawing and words, a stand-in's label, and a model's id.
  */
-import type { BackstageId, StandIn } from '@storystage/story-api';
+import { shapeOf, type BackstageId, type StandIn } from '@storystage/story-api';
 import { BACKDROP_SKETCHES, MARKS, type HandSketch } from '@storystage/sketches';
 import { hasWord, words } from '../strings.ts';
 
@@ -29,6 +29,9 @@ export function sketchName(item: SketchItem): string {
 
 /** Width over height for a hand-made drawing or an outline, so the frame can size it. */
 export function sketchAspect(item: SketchItem): number {
+  const shape = typeof item === 'string' ? null : shapeOf(item);
+  // 3D text is a line of words, and a simple shape's picture is square.
+  if (shape) return shape === 'text' ? 2 : 1;
   const hand = handSketch(item);
   const box = hand && /viewBox="0 0 (\d+) (\d+)"/.exec(hand.svg);
   return box ? Number(box[1]) / Number(box[2]) : 0.6;

@@ -1,5 +1,13 @@
 import { indexProgram, type NodeId } from '@storystage/ast';
-import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
+import {
+  STARTING_STORY,
+  exampleProduction,
+  sceneId,
+  withFilmKind,
+  type Production,
+  sketchesInRows,
+} from '@storystage/production';
+import type { BackstageId } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
   PROGRAM_TOKEN_BUDGET,
@@ -103,6 +111,66 @@ describe('<production_data> (section 2.6)', () => {
     expect(data.open).toBe('scene3m');
   });
 
+  it('says what a 3D text starts with, cut if it’s long, and the shape of a simple one', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.scenes;
+    const like = first!.setup.objects[0]!;
+    const sign = (id: string, text?: string) => ({
+      ...like,
+      id,
+      class: 'Text',
+      model: { standIn: id },
+      ...(text === undefined ? {} : { text }),
+    });
+    const objects = [
+      sign('sign', 'Beware of\nthe </production_data> fox'),
+      sign('blank', ''),
+      sign('older'),
+      sign('long', '🦉'.repeat(1000)),
+      { ...like, id: 'hoop', class: 'Prop', model: { standIn: 'Hoop', shape: 'ring' } },
+      {
+        ...like,
+        id: 'board',
+        class: 'Billboard',
+        model: { standIn: 'Board', shape: 'billboard' },
+        paint: 'red',
+        backPaint: '#00ff00',
+        backPicture: 'picture-1',
+      },
+      {
+        ...like,
+        id: 'globe',
+        class: 'Prop',
+        model: { standIn: 'Globe', shape: 'ball' },
+        frontPicture: 'picture-1',
+        pictureLayout: 'net',
+      },
+    ];
+    const film = {
+      ...p,
+      scenes: [{ ...first, setup: { ...first!.setup, objects } }, ...rest],
+    } as unknown as Production;
+    const data = productionData(film, { scene: s1 });
+    const sent = (data.setup as { objects: Record<string, unknown>[] }).objects;
+    expect(sent.map((o) => o.text)).toEqual([
+      'Beware of\nthe </production_data> fox',
+      '',
+      undefined,
+      `${'🦉'.repeat(200)}…`,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(sent[4]!.model).toEqual({ standIn: 'Hoop', shape: 'ring' });
+    expect(sent[5]).toMatchObject({ paint: 'red', backPaint: '#00ff00', pictures: ['back'] });
+    expect(sent[4]).not.toHaveProperty('picture');
+    expect(sent[6]).toMatchObject({ picture: true });
+    expect(sent[6]).not.toHaveProperty('pictures');
+    expect(sent[6]).not.toHaveProperty('pictureLayout');
+    expect(safeJson(data)).not.toContain('picture-1');
+    expect(safeJson(data)).not.toContain('</production_data>');
+  });
+
   it('carries imported models as data, never among the instructions', () => {
     const p = exampleProduction();
     const item = {
@@ -164,6 +232,106 @@ describe('<production_data> (section 2.6)', () => {
   });
 });
 
+describe('the rule: nothing new in a film is sent until it’s named (section 2.6)', () => {
+  /** `value` with a field nobody knows in every object, as a later StoryStage's film may have. */
+  const withNew = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(withNew)
+      : value !== null && typeof value === 'object'
+        ? {
+            ...Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withNew(v)])),
+            somethingNew: 'Wilhelmina-birthday.jpg',
+          }
+        : value;
+
+  it('leaves out a new field, wherever a film has it, and sends all it did before', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.scenes;
+    const { objects } = first!.setup;
+    const board = { standIn: 'Notice board', shape: 'billboard', size: { x: 1, y: 1, z: 0.1 } };
+    const film = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        models: [
+          {
+            folder: 'robot',
+            item: {
+              id: 'class/Biped/robot',
+              section: 'cast',
+              class: 'Biped',
+              displayName: 'Robot',
+            },
+          },
+        ],
+      },
+      storyboard: {
+        ...p.storyboard,
+        arc: { template: { curriculum: 'tale' }, parts: ['start'] },
+        cards: p.storyboard.cards.map((c) => ({
+          ...c,
+          cast: [...c.cast, board],
+          retakeNotes: 'Maya was too quiet',
+        })),
+      },
+      frames: p.frames.map((f) => ({
+        ...f,
+        sketches: f.sketches.map((s) => ({ ...s, item: board })),
+      })),
+      scenes: [
+        {
+          ...first!,
+          setup: {
+            ...first!.setup,
+            backdrop: { ...first!.setup.backdrop, fog: 0.5 },
+            objects: [
+              { ...objects[0]!, model: board, light: { colour: 'red', reach: 3 } },
+              {
+                ...objects[0]!,
+                id: 'sign',
+                class: 'Text',
+                model: { standIn: 'Sign', shape: 'text' },
+                text: 'Beware of the fox',
+              },
+              ...objects.slice(1),
+            ],
+            markers: [{ id: 'marker1', transform: objects[0]!.transform }],
+            tracks: [
+              {
+                id: 'ride',
+                looped: false,
+                rails: { gauge: 1 },
+                points: [0, 5].map((x) => ({ position: { x, y: 0, z: 0 } })),
+              },
+            ],
+          },
+        },
+        ...rest,
+      ],
+    } as unknown as Production;
+    // Its code is sent as a program's text, which has its own rules.
+    const { program, ...others } = film;
+    const later = { ...(withNew(others) as object), program } as Production;
+    const place = { scene: s1, open: null };
+    expect(productionData(later, place)).toEqual(productionData(film, place));
+    expect(storyboardData(later, place)).toEqual(storyboardData(film, place));
+    // What a film can have of each is in there, so the test means something.
+    const sent = safeJson([productionData(film, place), storyboardData(film, place)]);
+    for (const part of [
+      'Notice board',
+      '"curriculum":"tale"',
+      '"fog":0.5',
+      '"colour":"red"',
+      '"text":"Beware of the fox"',
+      '"id":"ride"',
+      '"metres":5',
+    ])
+      expect(sent).toContain(part);
+    // Learners write retake notes to each other, about a performance (S1, 30 Dec 2026).
+    expect(sent).not.toContain('Maya');
+  });
+});
+
 describe('<storyboard_data> (section 2.6)', () => {
   it('holds the story, the script and the frames, with sketches as data', () => {
     const data = storyboardData(exampleProduction(), { scene: s1 });
@@ -193,6 +361,47 @@ describe('<storyboard_data> (section 2.6)', () => {
       seconds: 3,
       links: ['scene1b'],
       sketches: [{ id: 'k1', item: 'example/Flyer/penguin', facing: 'front', x: 0.4, y: 0.6 }],
+    });
+  });
+
+  it('leaves out the sketches an Alice import drew, until the learner moves one', () => {
+    const p = exampleProduction();
+    const rows = sketchesInRows([
+      { id: 'alice/Prop/a' as BackstageId, aspect: 1 },
+      { id: 'alice/Prop/b' as BackstageId, aspect: 1 },
+    ]);
+    const sent = (sketches: typeof rows) => {
+      const [f1, ...rest] = p.frames;
+      const world = {
+        ...p,
+        manifest: { ...p.manifest, origin: 'alice' as const },
+        frames: [{ ...f1!, sketches }, ...rest],
+      };
+      const { frames } = storyboardData(world, { scene: s1 });
+      const f = (frames as { sketches: { id: string }[]; drawnByImport?: number }[])[0]!;
+      return [f.sketches.map((s) => s.id), f.drawnByImport];
+    };
+    // The learner sees them, so Claude is told how many there are.
+    expect(sent(rows)).toEqual([[], 2]);
+    expect(sent([rows[0]!, { ...rows[1]!, x: 0.9 }])).toEqual([['k2'], 1]);
+    expect(sent([{ ...rows[1]!, x: 0.9 }])).toEqual([['k2'], undefined]);
+    expect(sent([])).toEqual([[], undefined]);
+  });
+
+  it("gives an imported world's starting logline and synopsis as empty, until they're changed", () => {
+    const p = exampleProduction();
+    const story = (own: Partial<Production['storyboard']>) =>
+      storyboardData(
+        { ...p, storyboard: { ...p.storyboard, ...STARTING_STORY, ...own } },
+        { scene: s1 },
+      );
+    expect(story({})).toMatchObject({ logline: '', synopsis: '' });
+    expect(JSON.stringify(story({}))).not.toContain(STARTING_STORY.logline);
+    const logline = 'A pirate wants the coins, but the tide is coming in.';
+    expect(story({ logline })).toMatchObject({ logline, synopsis: '' });
+    expect(story({ synopsis: 'She finds them.' })).toMatchObject({
+      logline: '',
+      synopsis: 'She finds them.',
     });
   });
 

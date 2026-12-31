@@ -35,9 +35,11 @@ export const ICON_NAMES = [
   'content_cut', // the Sound view's trim dialog (07-ux 7.7)
   'deck',
   'delete',
+  'deployed_code', // Backstage's 3D shapes
   'description',
   'download',
   'drag_indicator',
+  'drag_pan', // Move things, and the badge on what can be moved (spec 23)
   'draw',
   'edit',
   'edit_off', // the Prompter never writes the story (10b)
@@ -61,6 +63,7 @@ export const ICON_NAMES = [
   'headset_mic',
   'history',
   'hourglass_empty',
+  'image', // an Alice world's pictures, where it asks where they came from
   'info',
   'inventory_2',
   'ios_share',
@@ -99,6 +102,7 @@ export const ICON_NAMES = [
   'stop',
   'stop_circle', // the Prompter's Stop
   'theaters',
+  'title', // Backstage's 3D text
   'touch_app', // New film's blank interactive film
   'undo',
   'upload',

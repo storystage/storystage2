@@ -31,14 +31,18 @@ const step = (actor: string): PlanStep => ({
 const CHOICES: StepChoices = {
   actors: ['this', 'penguin', 'fox'],
   blocks: () => [TURN],
+  questionActors: [],
+  questions: () => [],
+  names: [],
+  hasViewer: true,
 };
 
-function open(actor: string, world: StepWorld) {
+function open(actor: string, world: StepWorld, change: Partial<PlanStep> = {}) {
   const onSave = vi.fn();
   render(
     <ThemeRoot>
       <StepEditor
-        step={step(actor)}
+        step={{ ...step(actor), ...change }}
         number={1}
         world={world}
         choices={CHOICES}
@@ -120,6 +124,34 @@ function fakeDictation(words: string) {
   return dictation;
 }
 
+describe('StepEditor and a step that isn’t a block', () => {
+  const together = { name: 'At the same time as the step before' };
+  const times = { name: 'How many times' };
+  const click = { kind: 'when', action: 'clickOnObject' } as const;
+
+  it('offers neither setting on a “when” step, as only a block can repeat or go with another', () => {
+    const { dialog } = open('penguin', { lines: [] }, click);
+    expect(within(dialog).queryByRole('checkbox', together)).toBeNull();
+    expect(within(dialog).queryByRole('spinbutton', times)).toBeNull();
+  });
+
+  it('still shows one an older plan gave it, so it can be put right', async () => {
+    const { dialog, onSave } = open(
+      'penguin',
+      { lines: [] },
+      { ...click, together: true, repeat: 3 },
+    );
+    await userEvent.click(within(dialog).getByRole('checkbox', together));
+    const field = within(dialog).getByRole('spinbutton', times);
+    await userEvent.clear(field);
+    await userEvent.type(field, '1');
+    // Neither goes as it's changed, which would take the keyboard's place with it.
+    expect(within(dialog).getByRole('checkbox', together)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ together: false, repeat: 1 }));
+  });
+});
+
 describe('StepEditor and Talk to type', () => {
   const speechHost: HostInterface = { ...browserHost, speech: {} as SpeechModels };
   beforeEach(() => {
@@ -151,7 +183,7 @@ describe('StepEditor and Talk to type', () => {
             }}
             number={1}
             world={{ lines: [] }}
-            choices={{ actors: ['this', 'penguin'], blocks: () => [SAY] }}
+            choices={{ ...CHOICES, actors: ['this', 'penguin'], blocks: () => [SAY] }}
             onSave={onSave}
             onClose={() => {}}
           />

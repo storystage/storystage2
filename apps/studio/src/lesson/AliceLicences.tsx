@@ -1,7 +1,7 @@
 /**
  * **Where did these come from?** (decision 0095; `07-ux.md` section 9.3): the licence questions
- * for the sounds and models an Alice file brought in, all in one dialog before its film opens. Each
- * is a row that unfolds to the questions a sound's or a model's own import asks, one at a time.
+ * for the sounds, models and pictures an Alice file brought in, all in one dialog before its film
+ * opens. Each is a row (all the pictures are one) that unfolds to the questions a sound's or a model's own import asks, one at a time.
  * "Not sure about the rest" answers every row nobody has answered. Cancel opens nothing.
  *
  * **Where the models came from…** in the Film menu is the same list for a film that's open already
@@ -22,10 +22,27 @@ import '../sound/sound.css';
 import { words } from '../strings.ts';
 import { withAnswers, type AliceAsk } from './aliceAsk.ts';
 
+const ICONS = { sound: 'music_note', model: 'view_in_ar', picture: 'image' } as const;
+
+/** One answer stands for them all, and what to do first if one shows somebody (D). */
+function AboutPictures({ count }: { readonly count: number }) {
+  return (
+    <>
+      {count > 1 && (
+        <p className="al-summary">{words.t('alice.ask.forAll', { count: String(count) })}</p>
+      )}
+      <p className="al-summary">{words.plural('alice.ask.people', count)}</p>
+    </>
+  );
+}
+
 export function AliceLicences({
   production,
   asks,
   before,
+  kept,
+  onAnswers,
+  problem = null,
   onDone,
   onCancel,
 }: {
@@ -34,16 +51,25 @@ export function AliceLicences({
   readonly asks: readonly AliceAsk[];
   /** The answers so far, in the order of `asks`, for a film that's open already. */
   readonly before?: readonly LicenceFields[];
+  /** What was answered before the import was cancelled or couldn't be saved. */
+  readonly kept?: readonly LicenceFields[] | undefined;
+  /** Each time an answer changes, for `kept`. */
+  readonly onAnswers?: (fields: readonly LicenceFields[]) => void;
+  /** Why the film couldn't open with these answers, when that isn't about them. */
+  readonly problem?: string | null;
   /** The film with every answer in it. */
   readonly onDone: (production: Production) => void;
   readonly onCancel: () => void;
 }) {
   const [fields, setFields] = useState<readonly LicenceFields[]>(
-    () => before ?? asks.map(() => NO_LICENCE),
+    () => before ?? (kept?.length === asks.length ? kept : asks.map(() => NO_LICENCE)),
   );
   // The first one that needs an answer, else the first.
   const [open, setOpen] = useState<number | null>(() =>
-    Math.max(0, before?.findIndex((f) => f.choice === 'not-sure') ?? 0),
+    Math.max(
+      0,
+      fields.findIndex((f) => f.choice === (before ? 'not-sure' : '')),
+    ),
   );
   const [missing, setMissing] = useState<{ at: number; problems: readonly string[] } | null>(null);
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
@@ -55,12 +81,18 @@ export function AliceLicences({
     list.current.scrollTop +=
       item.getBoundingClientRect().top - list.current.getBoundingClientRect().top;
   }, [open, missing]);
+  /** How many things there are, as all the pictures are one row. */
+  const count = asks.reduce((n, a) => n + (a.kind === 'picture' ? a.ids.length : 1), 0);
+  const onlyPictures = asks.every((a) => a.kind === 'picture');
   const left = fields.filter((f) => f.choice === '').length;
 
-  const change = (at: number, next: LicenceFields) => {
-    setFields((all) => all.map((f, i) => (i === at ? next : f)));
+  const answer = (next: readonly LicenceFields[]) => {
+    setFields(next);
+    onAnswers?.(next);
     setMissing(null);
   };
+  const change = (at: number, next: LicenceFields) =>
+    answer(fields.map((f, i) => (i === at ? next : f)));
   const finish = () => {
     const made = withAnswers(production, asks, fields, before);
     if (made.ok) return onDone(made.production);
@@ -75,13 +107,16 @@ export function AliceLicences({
       // Not by a stray click or Escape, which would lose every answer: Cancel does it.
       isDismissable={false}
       onOpenChange={(isOpen) => !isOpen && onCancel()}
-      title={before ? words.t('film.models.title') : words.plural('alice.ask.title', asks.length)}
+      title={before ? words.t('film.models.title') : words.plural('alice.ask.title', count)}
       icon="edit_note"
       width={680}
     >
       <p className="al-summary">
-        {before ? words.t('film.models.intro') : words.plural('alice.ask.intro', asks.length)}
+        {before
+          ? words.t('film.models.intro')
+          : words.plural(onlyPictures ? 'alice.ask.introPictures' : 'alice.ask.intro', count)}
       </p>
+      {problem && <LicenceProblems problems={[problem]} />}
       <ul className="al-asks" ref={list}>
         {asks.map((ask, at) => {
           const value = fields[at] ?? NO_LICENCE;
@@ -97,7 +132,7 @@ export function AliceLicences({
                   aria-expanded={isOpen}
                   onPress={() => setOpen(isOpen ? null : at)}
                 >
-                  <Icon name={ask.kind === 'sound' ? 'music_note' : 'view_in_ar'} />
+                  <Icon name={ICONS[ask.kind]} />
                   <span className="al-ask-name">
                     <span className="al-what">{ask.name}</span>{' '}
                     <span className="al-where">{words.t(`alice.ask.${ask.kind}`)}</span>
@@ -118,9 +153,10 @@ export function AliceLicences({
                       {words.t('alice.ask.saidMaker', { maker: ask.maker })}
                     </p>
                   )}
+                  {ask.kind === 'picture' && <AboutPictures count={ask.ids.length} />}
                   <LicenceStep
-                    of={ask.kind}
-                    firstNames={before !== undefined}
+                    of={ask.kind === 'picture' && ask.ids.length > 1 ? 'pictures' : ask.kind}
+                    firstNames={before !== undefined || ask.kind === 'picture'}
                     value={value}
                     onChange={(next) => change(at, next)}
                     {...(ask.maker ? { suggestedMaker: ask.maker } : {})}
@@ -138,12 +174,9 @@ export function AliceLicences({
         {left > 0 && (
           <Button
             variant="secondary"
-            onPress={() => {
-              setFields((all) =>
-                all.map((f) => (f.choice === '' ? { ...f, choice: 'not-sure' } : f)),
-              );
-              setMissing(null);
-            }}
+            onPress={() =>
+              answer(fields.map((f) => (f.choice === '' ? { ...f, choice: 'not-sure' } : f)))
+            }
           >
             {words.t('alice.ask.rest')}
           </Button>

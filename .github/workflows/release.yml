@@ -72,6 +72,11 @@ jobs:
         run: pnpm -w run speech:fetch
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: No file that a public Windows version has is missing (spec 05, 4.9)
+        if: matrix.name == 'windows'
+        run: >-
+          node apps/desktop/scripts/dropped-files.mjs --release --backstage .backstage
+          --speech .speech --speech apps/desktop/src-tauri/resources/speech
       - name: Sign in to Azure for Artifact Signing, with no stored secret (0085)
         if: matrix.name == 'windows' && !inputs.unsigned
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
@@ -92,6 +97,9 @@ jobs:
       - name: Say this Windows build is unsigned
         if: matrix.name == 'windows' && inputs.unsigned
         run: echo "::warning::This Windows build is unsigned, as ticked (0085). Windows will warn on every install."
+      - name: List the files a small update leaves alone (spec 05, 4.10)
+        if: matrix.name == 'windows'
+        run: node apps/desktop/scripts/kept-files.mjs
       - name: Build and sign the update
         shell: bash
         env:
@@ -102,10 +110,19 @@ jobs:
           test -n "$STORYSTAGE_UPDATER_PUBKEY"
           signing=()
           if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
+          kept=()
+          if [ -f apps/desktop/src-tauri/resources/kept/tauri.json ]; then kept=(--config src-tauri/resources/kept/tauri.json); fi
           # Tauri signs the update only if it has the public key too, and after building everything.
           key='{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"'"$STORYSTAGE_UPDATER_PUBKEY"'"}}}'
           pnpm --filter @storystage/desktop tauri build ${MAC_TARGET:+--target "$MAC_TARGET"} \
-            --config "$key" "${signing[@]}" -- --locked
+            --config "$key" "${kept[@]}" "${signing[@]}" -- --locked
+      - name: The app and its installer know the kept files (spec 05, 4.10)
+        if: matrix.name == 'windows'
+        shell: bash
+        working-directory: apps/desktop/src-tauri
+        run: |
+          grep -qaF "$(cat resources/kept/kept-files.txt)" target/release/storystage-desktop.exe
+          grep -qF 'kept-files.txt' target/release/nsis/x64/installer.nsi
       - name: Every file in the installers is signed by Sensonido Limited, with a timestamp (0085)
         if: matrix.name == 'windows' && !inputs.unsigned
         shell: pwsh

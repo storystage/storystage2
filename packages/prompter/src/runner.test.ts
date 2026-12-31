@@ -100,7 +100,7 @@ describe('PrompterRunner: plans (spec 04, sections 6.1 to 6.3)', () => {
     const { run } = setUp();
     const result = run('propose_plan', { steps: [step({}), step({ actor: 'owl' })] });
     expect(result).toMatchObject({ ok: false, error: 'bad_argument' });
-    expect(result.ok || result.message).toMatch(/step 2: There's no owl in this scene yet/);
+    expect(result.ok || result.message).toMatch(/step 2: There’s no owl in this scene yet/);
   });
 
   it('revises a plan in place, and refuses one it never showed', () => {
@@ -386,33 +386,12 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
     ).toMatchObject({ error: 'not_in_plan' });
   });
 
-  it('refuses a question to the viewer, which nothing runs yet (section 3.1, decision 0100)', () => {
-    const { runner, run, now, original } = setUp();
-    const why = "StoryStage can't ask the viewer a question during a film yet";
-    // As a plan's step: refused before the plan is shown.
-    const asked = run('propose_plan', {
+  it('says how to plan a question to the viewer, given as a block of its own (section 6.13)', () => {
+    const asked = setUp().run('propose_plan', {
       steps: [step({ action: 'getStringFromUser', details: [{ name: 'message', value: 'Hi?' }] })],
     });
     expect(asked).toMatchObject({ ok: false, error: 'bad_argument' });
-    expect(JSON.stringify(asked)).toContain(why);
-    // As an if's condition: no plan step builds an if yet, so the plan refuses it first. The
-    // runner's own check on a condition is there for when one does (WP27).
-    runner.begin('go', agreed([step({})]));
-    const iffed = run('insert_control', {
-      method: 'myFirstMethod',
-      position: 'end',
-      kind: 'if',
-      condition: {
-        target: 'this',
-        function: 'getBooleanFromUser',
-        arguments: [{ name: 'message', value: 'Ready?' }],
-      },
-      narration: 'If the viewer says yes.',
-      plan_step: 1,
-    });
-    runner.end();
-    expect(now()).toEqual(original);
-    expect(iffed).toMatchObject({ ok: false, error: 'not_in_plan' });
+    expect(JSON.stringify(asked)).toContain('needs somewhere for its answer to go');
   });
 
   it('says what is wrong with a block it cannot build, and builds nothing', () => {
@@ -457,7 +436,8 @@ describe('PrompterRunner: building (spec 04, sections 1.7, 6.4)', () => {
   it('offers no click or key in a linear film, and leaves its kind to the learner (decision 0097)', () => {
     const linear = exampleFilm();
     const { runner, run, now, original } = setUp('s2', linear);
-    const why = 'This film is linear, so nothing in it waits for a click or a key.';
+    const why =
+      'This film is linear, so nothing in it waits for a click, a key or an answer, or for the viewer to move something.';
     // A plan with a click is refused before it's shown, with where the learner can switch.
     const plan = run('propose_plan', {
       steps: [step({ kind: 'when', actor: 'penguin', action: 'clickOnObject', target: '' })],
@@ -981,7 +961,7 @@ describe('PrompterRunner: what characters say (spec 04, section 6.5)', () => {
     const refused = run('propose_plan', { steps: [free, funny] });
     expect(refused).toMatchObject({ ok: false, error: 'bad_argument' });
     expect(refused.ok || refused.message).toContain(
-      "step 2: Words in the film come from the script or the learner's own words. Ask the learner what they should be.",
+      'step 2: Words in the film come from the script or the learner’s own words. Ask the learner what they should be.',
     );
     expect(runner.plan('p1')).toBeUndefined();
     expect(run('propose_plan', { steps: [free] })).toMatchObject({ ok: true });

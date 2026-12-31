@@ -9,9 +9,30 @@
  * fields are allowed (spec 03, section 1.2: a minor version adds what an older reader can skip).
  */
 import { validateManifest as validateBackstage, MANIFEST_VERSION } from '@storystage/backstage';
-import { SHOT_TYPES, STORY_CLASSES } from '@storystage/story-api';
-import { CHECK_KINDS, CHECK_OUTCOMES, FILM_KINDS, PLAN_STEP_KINDS } from './types.ts';
+import {
+  SHOT_TYPES,
+  STAND_IN_SHAPES,
+  STORY_CLASSES,
+  TEXT_MODEL_LENGTH,
+  shapeOf,
+  PICTURE_LAYOUTS,
+  takesPicture,
+  classOfShape,
+  type StandIn,
+  type TrackSetup,
+} from '@storystage/story-api';
+import {
+  CHECK_KINDS,
+  CHECK_OUTCOMES,
+  FILM_KINDS,
+  HOLDING_STEP_KINDS,
+  PLAN_STEP_KINDS,
+  SOUND_LINES,
+  type PlanStepKind,
+} from './types.ts';
+import { FILM_PICTURE_LIMITS } from './picture.ts';
 import { SOUND_LIMITS } from './sound.ts';
+import { trackProblems } from './tracks.ts';
 
 export interface ShapeOptions {
   /** True for a newer file, opened read-only: fields this version doesn't know are allowed. */
@@ -45,6 +66,11 @@ class Shape {
   constructor(where: string, options: ShapeOptions) {
     this.where = where;
     this.options = options;
+  }
+
+  /** Whether a newer StoryStage may have made the file, so it can have values unknown here. */
+  get newer(): boolean {
+    return this.options.allowExtra === true;
   }
 
   private add(path: string, what: string) {
@@ -140,11 +166,14 @@ function transform(s: Shape, v: unknown, path: string) {
 /** The largest stand-in box, in metres on each side (format 1.2.0; S6's `StandIn.size`). */
 export const STAND_IN_SIZE_MAX = 1000;
 
-/** A Backstage id (text) or a stand-in (`{ standIn, size? }`). */
+/** A Backstage id (text) or a stand-in (`{ standIn, shape?, size? }`). */
 function modelRef(s: Shape, v: unknown, path: string) {
   if (typeof v === 'string') return;
-  if (!s.object(v, path, ['standIn'], ['size'])) return;
+  if (!s.object(v, path, ['standIn'], ['shape', 'size'])) return;
   s.string(v.standIn, join(path, 'standIn'));
+  // Format 1.21.0. A newer film's own shape is let in, and drawn as a labelled outline.
+  if (v.shape !== undefined && s.string(v.shape, join(path, 'shape')) && !s.newer)
+    s.oneOf(v.shape, join(path, 'shape'), STAND_IN_SHAPES);
   if (v.size === undefined) return;
   const at = join(path, 'size');
   if (s.object(v.size, at, ['x', 'y', 'z']))
@@ -176,7 +205,8 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
     'models',
   ];
   // `voices` is only allowed here: `keptVoices` keeps what fits when the file opens (format 1.4.0).
-  if (!s.object(v, '', keys, ['ownCredits', 'voices', 'sounds', 'mix'])) return s.problems;
+  if (!s.object(v, '', keys, ['ownCredits', 'voices', 'sounds', 'pictures', 'mix']))
+    return s.problems;
   // Imported sounds and the tracks' volumes (format 1.9.0); `checkReferences` checks the rest.
   if (v.sounds !== undefined)
     s.array(v.sounds, 'sounds', (c, p) => {
@@ -192,6 +222,20 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
         s.number(c.trim.end, join(p, 'trim.end'), 0);
       }
       // Where it came from (format 1.11.0); `checkReferences` checks the licence and the page.
+      s.string(c.licence, join(p, 'licence'));
+      s.string(c.credit, join(p, 'credit'));
+      if (c.source !== undefined && s.object(c.source, join(p, 'source'), ['url']))
+        s.string(c.source.url, join(p, 'source.url'));
+    });
+  // Billboards' pictures (format 1.21.0), checked as sounds are.
+  if (v.pictures !== undefined)
+    s.array(v.pictures, 'pictures', (c, p) => {
+      const required = ['id', 'file', 'label', 'width', 'height', 'bytes', 'licence', 'credit'];
+      if (!s.object(c, p, required, ['source'])) return;
+      s.string(c.id, join(p, 'id'));
+      s.string(c.file, join(p, 'file'));
+      s.string(c.label, join(p, 'label'), FILM_PICTURE_LIMITS.label);
+      for (const k of ['width', 'height', 'bytes'] as const) s.number(c[k], join(p, k), 0);
       s.string(c.licence, join(p, 'licence'));
       s.string(c.credit, join(p, 'credit'));
       if (c.source !== undefined && s.object(c.source, join(p, 'source'), ['url']))
@@ -264,6 +308,14 @@ function lightChange(s: Shape, v: unknown, path: string) {
   if (v.coneDegrees !== undefined) s.number(v.coneDegrees, join(path, 'coneDegrees'), 1, 160);
 }
 
+/** A shape has no joints, only a billboard has a back and only 3D text has words: one class each. */
+function shapeClass(s: Shape, model: unknown, cls: unknown, path: string) {
+  const shape = typeof model === 'object' && model !== null ? shapeOf(model as StandIn) : null;
+  if (shape === null) return;
+  const needs = classOfShape(shape);
+  if (cls !== needs) s.fail(join(path, 'model.shape'), `should be only on a ${needs}`);
+}
+
 /** What's wrong with a set-up's `light`, for `withObject`: the file's own check. */
 export function lightChangeProblems(light: unknown): string[] {
   const s = new Shape('light', {});
@@ -271,27 +323,58 @@ export function lightChangeProblems(light: unknown): string[] {
   return s.problems;
 }
 
+/** A scene's tracks (format 1.21.0; spec 24 section 4). */
+function tracks(s: Shape, v: unknown, path: string) {
+  const before = s.problems.length;
+  s.array(v, path, (track, p) => {
+    if (!s.object(track, p, ['id', 'points', 'looped'], ['rails'])) return;
+    s.string(track.id, join(p, 'id'));
+    s.boolean(track.looped, join(p, 'looped'));
+    s.array(track.points, join(p, 'points'), (point, q) => {
+      if (!s.object(point, q, ['position'], ['heading'])) return;
+      vec3(s, point.position, join(q, 'position'));
+      if (point.heading !== undefined) s.number(point.heading, join(q, 'heading'));
+    });
+    if (track.rails === undefined) return;
+    if (s.object(track.rails, join(p, 'rails'), ['gauge']))
+      s.number(track.rails.gauge, join(p, 'rails.gauge'));
+  });
+  // Only tracks of the right shape can be measured.
+  if (s.problems.length > before) return;
+  for (const { at, problem } of trackProblems(v as readonly TrackSetup[]))
+    s.fail(`${path}${at}`, problem);
+}
+
 /** `scenes/<id>.json`: a `Scene`, with its `SceneSetup`. */
 export function checkSceneShape(v: unknown, where: string, options: ShapeOptions = {}): string[] {
   const s = new Shape(where, options);
-  if (!s.object(v, '', ['id', 'setup', 'method'], ['music'])) return s.problems;
+  const sound = SOUND_LINES.flatMap((line) => [line, `${line}Stop`]);
+  if (!s.object(v, '', ['id', 'setup', 'method'], sound)) return s.problems;
   s.string(v.id, 'id');
   s.string(v.method, 'method');
-  // Music on the scene's timeline (format 1.9.0); `checkReferences` checks each cue's sound.
-  if (v.music !== undefined)
-    s.array(v.music, 'music', (cue, p) => {
-      const keys = ['sound', 'start', 'from', 'to', 'fadeIn', 'fadeOut', 'loop', 'volume'];
-      if (!s.object(cue, p, [...keys, 'carriesOn'])) return;
-      s.string(cue.sound, join(p, 'sound'));
-      for (const k of ['start', 'from', 'to', 'fadeIn', 'fadeOut'] as const)
-        s.number(cue[k], join(p, k), 0, SOUND_LIMITS.seconds * 10);
-      s.number(cue.volume, join(p, 'volume'), 0, 1);
-      s.boolean(cue.loop, join(p, 'loop'));
-      s.boolean(cue.carriesOn, join(p, 'carriesOn'));
-    });
+  // Music on the scene's timeline (format 1.9.0), and background sounds and each line's stop
+  // (1.21.0); `checkReferences` checks each cue's sound.
+  for (const line of SOUND_LINES) {
+    if (v[line] !== undefined)
+      s.array(v[line], line, (cue, p) => {
+        const keys = ['sound', 'start', 'from', 'to', 'fadeIn', 'fadeOut', 'loop', 'volume'];
+        if (!s.object(cue, p, [...keys, 'carriesOn'])) return;
+        s.string(cue.sound, join(p, 'sound'));
+        for (const k of ['start', 'from', 'to', 'fadeIn', 'fadeOut'] as const)
+          s.number(cue[k], join(p, k), 0, SOUND_LIMITS.seconds * 10);
+        s.number(cue.volume, join(p, 'volume'), 0, 1);
+        s.boolean(cue.loop, join(p, 'loop'));
+        s.boolean(cue.carriesOn, join(p, 'carriesOn'));
+      });
+    const at = `${line}Stop`;
+    const stop = v[at];
+    if (stop !== undefined && s.object(stop, at, ['at', 'fadeOut']))
+      for (const k of ['at', 'fadeOut'] as const)
+        s.number(stop[k], join(at, k), 0, SOUND_LIMITS.seconds * 10);
+  }
   const setup = v.setup;
-  if (!s.object(setup, 'setup', ['backdrop', 'objects', 'camera', 'markers'], ['shadows']))
-    return s.problems;
+  const always = ['backdrop', 'objects', 'camera', 'markers'];
+  if (!s.object(setup, 'setup', always, ['shadows', 'tracks'])) return s.problems;
   // Everything casts a shadow unless this is false (format 1.12.0).
   if (setup.shadows !== undefined) s.boolean(setup.shadows, 'setup.shadows');
   const b = setup.backdrop;
@@ -303,18 +386,46 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   s.array(setup.objects, 'setup.objects', (o, p) => {
     // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
     // opens.
-    const optional = ['opacity', 'paint', 'vehicle', 'joints', 'light'];
+    const optional = ['opacity', 'paint', 'backPaint', 'frontPicture', 'backPicture'];
+    optional.push('pictureLayout', 'vehicle', 'joints', 'light', 'text');
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
     s.oneOf(o.class, join(p, 'class'), STORY_CLASSES);
+    shapeClass(s, o.model, o.class, p);
     transform(s, o.transform, join(p, 'transform'));
     if (o.opacity !== undefined) s.number(o.opacity, join(p, 'opacity'), 0, 1);
     if (o.paint !== undefined) s.string(o.paint, join(p, 'paint'));
+    if (o.backPaint !== undefined) {
+      s.string(o.backPaint, join(p, 'backPaint'));
+      if (o.class !== 'Billboard') s.fail(join(p, 'backPaint'), 'should be only on a billboard');
+    }
+    for (const [k, side] of [
+      ['frontPicture', 'front'],
+      ['backPicture', 'back'],
+    ] as const) {
+      if (o[k] === undefined) continue;
+      s.string(o[k], join(p, k));
+      const model = typeof o.model === 'object' ? (o.model as StandIn | null) : null;
+      // A newer film's own shape may have one: it's drawn as a labelled outline, without it.
+      if (!s.newer && !(model && takesPicture({ class: String(o.class), model }, side)))
+        s.fail(join(p, k), `should be only on a billboard${side === 'front' ? ' or a shape' : ''}`);
+    }
+    if (o.pictureLayout !== undefined && s.string(o.pictureLayout, join(p, 'pictureLayout'))) {
+      // A newer film's own layout is let in, and drawn the usual way.
+      if (!s.newer) s.oneOf(o.pictureLayout, join(p, 'pictureLayout'), PICTURE_LAYOUTS);
+      if (o.frontPicture === undefined || o.class === 'Billboard')
+        s.fail(join(p, 'pictureLayout'), 'should be only on a shape with a picture');
+    }
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
     if (o.light !== undefined) {
       lightChange(s, o.light, join(p, 'light'));
       if (o.class !== 'Light') s.fail(join(p, 'light'), 'should be only on a light');
+    }
+    // The words 3D text starts with (format 1.21.0).
+    if (o.text !== undefined) {
+      s.string(o.text, join(p, 'text'), TEXT_MODEL_LENGTH);
+      if (o.class !== 'Text') s.fail(join(p, 'text'), 'should be only on 3D text');
     }
   });
   if (s.object(setup.camera, 'setup.camera', ['transform'], ['fieldOfViewDegrees'])) {
@@ -327,6 +438,7 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     s.string(m.id, join(p, 'id'));
     transform(s, m.transform, join(p, 'transform'));
   });
+  if (setup.tracks !== undefined) tracks(s, setup.tracks, 'setup.tracks');
   return s.problems;
 }
 
@@ -412,10 +524,11 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
  * problems, or none. A plan with any problem is dropped as a whole when the file opens: half a
  * plan would mislead the teacher reading it.
  *
- * For repeats (spec 04 section 6.8) the format checks only what keeps a plan readable: `holds`
- * is 0 but on a `repeat` step, which holds at least one step within its own list and repeats at
- * least twice. What a repeat may hold (only `do` steps, no repeat inside another) is the
- * Prompter's plan check (section 6.3), as those rules may change without a new format.
+ * For steps that hold others (spec 04 sections 6.8 and 6.13) the format checks only what keeps a
+ * plan readable: `holds` is 0 but on a `repeat`, `if` or `otherwise` step, which holds at least
+ * one step within its own list, and a `repeat` repeats at least twice. What each may hold, and
+ * where an `otherwise` may stand, is the Prompter's plan check (section 6.3), as those rules may
+ * change without a new format. So whatever shows a kept plan must show a stray `otherwise` too.
  */
 export function checkFramePlan(v: unknown, where: string, options: ShapeOptions = {}): string[] {
   const s = new Shape(where, options);
@@ -468,16 +581,16 @@ export function checkFramePlan(v: unknown, where: string, options: ShapeOptions 
       };
       const repeat = whole(step.repeat, join(p, 'repeat'), 1, PLAN_LIMITS.repeat);
       const holds = whole(step.holds, join(p, 'holds'), 0, PLAN_LIMITS.steps - 1);
-      // A repeat step (format 1.8.0, spec 04 section 6.8) holds the next `holds` steps.
-      if (step.kind === 'repeat') {
-        if (repeat && (step.repeat as number) < 2)
-          s.fail(join(p, 'repeat'), 'should be at least 2 on a repeat step');
+      if (step.kind === 'repeat' && repeat && (step.repeat as number) < 2)
+        s.fail(join(p, 'repeat'), 'should be at least 2 on a repeat step');
+      // These hold the next `holds` steps (format 1.8.0 and 1.21.0, spec 04 sections 6.8, 6.13).
+      if (HOLDING_STEP_KINDS.includes(step.kind as PlanStepKind)) {
         if (holds && (step.holds as number) < 1)
-          s.fail(join(p, 'holds'), 'should be at least 1 on a repeat step');
+          s.fail(join(p, 'holds'), `should be at least 1 on a step of kind ${String(step.kind)}`);
         else if (holds && index + (step.holds as number) >= steps)
           s.fail(join(p, 'holds'), 'should not run past the last step');
       } else if (holds && step.holds !== 0)
-        s.fail(join(p, 'holds'), 'should be 0 but on a repeat step');
+        s.fail(join(p, 'holds'), 'should be 0 on a step that holds no others');
       const details = join(p, 'details');
       if (Array.isArray(step.details) && step.details.length > PLAN_LIMITS.details) {
         s.fail(details, `should hold at most ${PLAN_LIMITS.details}`);

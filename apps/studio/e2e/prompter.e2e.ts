@@ -5,6 +5,7 @@ import type { PlanStep, PrompterEvent } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
 import { DEV_STUDIO } from './devStudio.ts';
 import { cancelled, said, saidBy, standInVoice } from './standInVoice.ts';
+import { openSettings } from './openSettings.ts';
 
 // The Prompter panel in a browser (07-ux section 2.4; spec 04 sections 4.5 and 6; WP13c), on the
 // studio's development server, where a test can give the Prompter scripted replies
@@ -185,7 +186,8 @@ for (const theme of ['dark', 'light'] as const)
     // Chosen, a block has a second outline over its own.
     const path = block.locator(':scope > .blocklyPath').first();
     await block.locator(':scope > .ss-ai-mark').click();
-    await expect(path).toHaveAttribute('aria-label', /^AI, The penguin/);
+    await expect(path).toHaveAttribute('aria-label', /^The penguin/);
+    await expect(path).toHaveAttribute('aria-roledescription', 'statement, Made with AI');
 
     // Typed into a box of the same lines; Enter finishes, and it's one step.
     await words.click();
@@ -303,7 +305,7 @@ test('Repeat… says what it changed where a screen reader can hear it, past its
   await expect(editor).toBeVisible();
   const region = page.locator('.pr > p[aria-live="polite"]');
   await expect(region).toContainText('Step 2 added.');
-  await expect(region).toContainText("so now it doesn't.");
+  await expect(region).toContainText('so now it doesn’t.');
   // The dialog makes the page behind it inert, which silences a live region inside it.
   expect(await region.evaluate((p) => p.closest('[inert], [aria-hidden="true"]') === null)).toBe(
     true,
@@ -373,6 +375,8 @@ test('a repeat holds the steps after it, indented, and moves with them (6.8)', a
   await page.keyboard.press('ArrowRight');
   await expect(plan.getByRole('button', { name: 'Move step 2' })).toBeFocused();
   await page.keyboard.press('Enter');
+  // Picked up once focus has gone from the handle to a drop place: an arrow before that is lost.
+  await expect(plan.getByRole('button', { name: 'Move step 2' })).not.toBeFocused();
   // React Aria's first drop place is just after step 1, where it is now; the next is before it.
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
@@ -430,7 +434,7 @@ test('an adult sets the Prompter up from the panel, and removes the key in Setti
   // The panel reads its status again, and is ready.
   await expect(prompter.getByRole('textbox', { name: 'Ask the Prompter' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'The Prompter');
   const card = page.getByRole('region', { name: 'The Prompter' });
   await expect(card.getByText(/a Claude key is in its secure store/)).toBeVisible();
   await card.getByRole('button', { name: 'Remove key' }).click();
@@ -603,7 +607,7 @@ test('Spoken steps speaks in the voice chosen in Settings › Voices (spec 06, 2
 }) => {
   await standInVoice(page, ['Test voice', 'Second voice']);
   await openStage(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Voices');
   const card = page.getByRole('region', { name: 'This device’s voice' });
   const picker = card.getByRole('button', { name: /Voice on this device/ });
   // The system's default is offered first, and used until another is chosen.

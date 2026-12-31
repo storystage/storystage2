@@ -1,9 +1,9 @@
 /**
  * WP11.4: the end credits (spec 08, section 7). They roll after the last scene, in this order:
- * the learners' own headings and names (WP11.8), the models by section, the music and Sound effects the
- * film plays, the recordings, the voices that speak its lines, the notices a licence requires,
- * more of the learners' own, and "Made with StoryStage 2". Only the headings StoryStage gives
- * change with the interface's language.
+ * the learners' own headings and names (WP11.8), the models by section, the pictures on billboards
+ * and shapes, the music and Sound effects the film plays, the recordings, the voices that speak its
+ * lines, the notices a licence requires, more of the learners' own, and "Made with StoryStage 2".
+ * Only the headings StoryStage gives change with the interface's language.
  */
 import {
   LICENCES_NAMED_IN_CREDIT,
@@ -14,7 +14,14 @@ import {
   type Section,
   type ShelfSound,
 } from '@storystage/backstage';
-import type { CreditSection, Production, SoundClip, SoundRef } from '@storystage/production';
+import {
+  SOUND_LINES,
+  usedPictures,
+  type CreditSection,
+  type Production,
+  type SoundClip,
+  type SoundRef,
+} from '@storystage/production';
 import { musicOf } from '@storystage/sound';
 import type { BackstageId } from '@storystage/story-api';
 import { soundUses } from '@storystage/story-api/editing';
@@ -44,13 +51,15 @@ export interface CreditBlock {
   readonly lines: readonly FilmCreditLine[];
 }
 
-export type CreditHeading = Section | 'music' | 'effects' | 'sound' | 'voices' | 'notices';
+export type CreditHeading =
+  Section | 'pictures' | 'music' | 'effects' | 'sound' | 'voices' | 'notices';
 
 export const CREDIT_HEADINGS: Readonly<Record<CreditHeading, string>> = {
   cast: 'Cast',
   props: 'Props',
   set: 'Set',
   backdrops: 'Backdrops',
+  pictures: 'Pictures',
   music: 'Music',
   effects: 'Sound effects',
   sound: 'Sound',
@@ -131,14 +140,14 @@ export function usedModels(production: Production): BackstageId[] {
 }
 
 /**
- * Each imported sound the film uses, once, in the order imported (decision 0076): one a music cue
- * plays in a scene of the running order, or one a value in the code names (`soundUses`), whether
+ * Each imported sound the film uses, once, in the order imported (decision 0076): one a music
+ * or background cue plays in a scene of the running order, or one a value in the code names (`soundUses`), whether
  * or not a run plays it. Export for distribution checks their licences.
  */
 export function usedSounds(production: Production): SoundClip[] {
   const cued = new Set(
     production.manifest.runningOrder.flatMap(({ scene }) =>
-      musicOf(production, scene).map((c) => c.sound),
+      SOUND_LINES.flatMap((line) => musicOf(production, scene, line).map((c) => c.sound)),
     ),
   );
   return (production.manifest.sounds ?? []).filter(
@@ -157,7 +166,8 @@ const asksForCredit = (licence: BackstageItem['licence']) =>
 /** "Owl from the StoryStage Cast (CC0)": the model's name, and where it's from. */
 const SOURCE = /^(.+?) ((?:by|from) .+)$/u;
 
-const names = (all: readonly string[]) =>
+/** "Cat, Owl and Robot". */
+export const joinNames = (all: readonly string[]) =>
   all.length === 1 ? all[0]! : `${all.slice(0, -1).join(', ')} and ${all.at(-1)!}`;
 
 /**
@@ -191,7 +201,7 @@ function grouped(
   return out.map((o) =>
     o.rest === null || o.text.length === 1
       ? o.line
-      : { ...o.line, text: `${names(o.text)} ${o.rest}` },
+      : { ...o.line, text: `${joinNames(o.text)} ${o.rest}` },
   );
 }
 
@@ -225,8 +235,21 @@ function soundLines(
 }
 
 /**
- * The credits a film must have: its models by section, the sounds it plays, its recordings, the
- * voices that speak its lines and the notices a licence requires. The learners can't change them
+ * The credit lines of the pictures the film shows, A to Z, each line once: pictures the learners
+ * made all have the same one. Never a picture's `label`, which may name a child (S1, S5 and D).
+ */
+function pictureLines(production: Production): FilmCreditLine[] {
+  const lines = new Map<string, FilmCreditLine>();
+  for (const { credit, licence } of usedPictures(production)) {
+    const link = asksForCredit(licence) ? LICENCE_LINKS[licence] : undefined;
+    lines.set(credit, { text: credit, ...(link ? { licence: link } : {}), imported: true });
+  }
+  return [...lines.values()].sort((a, b) => a.text.localeCompare(b.text, 'en'));
+}
+
+/**
+ * The credits a film must have: its models by section, its pictures, the sounds it plays, its
+ * recordings, the voices that speak its lines and the notices a licence requires. The learners can't change them
  * (WP11.8), so the Screening room lists these same blocks, read-only. `find` looks up a shipped
  * model's Backstage record; a model the class imported comes from the production's own file. A
  * model neither knows is left out.
@@ -248,6 +271,8 @@ export function mandatoryCredits(
   const blocks: CreditBlock[] = [];
   for (const section of creditsBySection([...items.values()]))
     blocks.push({ heading: heading(section.section), lines: grouped(section.lines, items) });
+  const pictures = pictureLines(production);
+  if (pictures.length > 0) blocks.push({ heading: heading('pictures'), lines: pictures });
   for (const h of ['music', 'effects'] as const) {
     const lines = soundLines(production, options.played?.[h] ?? [], options.shelf ?? []);
     if (lines.length > 0) blocks.push({ heading: heading(h), lines });

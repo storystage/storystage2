@@ -22,6 +22,9 @@ import { LISTS } from './lists.ts';
 const SOUNDS: Readonly<Record<string, number>> = {
   'freesound/Effect/wolf-howling': 8.057,
   'kenney/Effect/a-force-field-1': 0.954,
+  'kenney/Effect/a-heavy-bell-1': 1.48,
+  'kenney/Effect/a-low-engine-rumble': 5,
+  'kenney/Effect/a-pluck-2': 0.162,
   'kenney/Effect/a-right-answer': 0.29,
   'kenney/Effect/a-soft-thump-a-fall-a-landing-1': 0.527,
   'kenney/Effect/a-wooden-thud-1': 0.31,

@@ -4,6 +4,7 @@ import {
   withFilmKind,
   withSceneMusic,
   withSound,
+  type FilmPicture,
   type Production,
 } from '@storystage/production';
 import {
@@ -17,8 +18,14 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { measure } from '@storystage/playback';
-import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import {
+  STORY_LIBRARY,
+  micros,
+  objectId,
+  type BackstageId,
+  type SceneObjectSetup,
+} from '@storystage/story-api';
+import { describe, expect, it, vi } from 'vitest';
 import type { AudioChunk, EncoderBackend, Frame, SessionConfig } from '../encoder/backend.ts';
 import { ExportError } from '../encoder/export-mp4.ts';
 import {
@@ -133,6 +140,30 @@ function setup(over: Partial<ExportFilmOptions> = {}, model: FilmModel = PENGUIN
 }
 
 describe('exportFilm', () => {
+  it('keeps the screen on while it runs, and lets go however it ends', async () => {
+    await settle();
+    let held = 0;
+    const request = async () => {
+      held++;
+      return { released: false, release: async () => void held-- };
+    };
+    vi.stubGlobal('navigator', { wakeLock: { request } });
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+    try {
+      const during: number[] = [];
+      const onProgress = () => void during.push(held);
+      await exportFilm(setup({ onProgress }).options);
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+      const stop = new AbortController();
+      const stopped = setup({ signal: stop.signal, onProgress: () => stop.abort() });
+      await expect(exportFilm(stopped.options)).rejects.toThrow();
+      expect(held).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws the title card, the film and the credits, frame by frame at 30 a second', async () => {
     await settle();
     const { options, parts, encoder, workers } = setup();
@@ -196,6 +227,38 @@ describe('exportFilm', () => {
     await exportFilm(small.options);
     expect(small.encoder.log.config).not.toHaveProperty('steadyBitrate');
   });
+
+  it.each([
+    ['while it’s measured', 1],
+    ['only while it’s drawn', 2],
+  ])(
+    'refuses, and never saves a film that stops, when the stage breaks %s (S4)',
+    async (_, run) => {
+      const { options, encoder } = setup();
+      const stage = new FakeStage();
+      const schedule = stage.schedule.bind(stage);
+      const load = stage.load.bind(stage);
+      let loads = 0;
+      stage.load = async (...args) => {
+        loads++;
+        await load(...args);
+      };
+      // The example has three scenes, so the drawing's first load is the fourth.
+      stage.schedule = (commands) => {
+        if (loads > (run - 1) * 3 && commands.some((c) => c.kind === 'say'))
+          throw new TypeError('Cannot read the shot.');
+        schedule(commands);
+      };
+      vi.stubGlobal('reportError', vi.fn());
+      const refused = await exportFilm({ ...options, stage }).catch((e: unknown) => e);
+      vi.unstubAllGlobals();
+      expect(refused).toBeInstanceOf(FilmRefused);
+      expect((refused as FilmRefused).reasons[0]).toMatch(/went wrong inside StoryStage/);
+      // For the self-test's report, which gives its kind and place.
+      expect((refused as FilmRefused).cause).toBeInstanceOf(TypeError);
+      expect(encoder.log.cancelled).toBe(run === 2);
+    },
+  );
 
   it('refuses a film too long for 4K before drawing it, and makes it at 1080p', async () => {
     await settle();
@@ -779,5 +842,90 @@ describe('distributionProblems: sounds (decision 0076, format 1.11.0)', () => {
       ...withLicence('not-sure').manifest.sounds![0]!,
     });
     expect(distributionProblems(unused, find)).toEqual([]);
+  });
+});
+
+describe('distributionProblems: pictures (format 1.21.0; the owner, 30 Dec 2026)', () => {
+  const find = (): FilmModel | undefined => PENGUIN;
+  const picture = (id: string, licence: FilmPicture['licence']): FilmPicture => ({
+    id,
+    file: `${id}.jpg`,
+    label: 'Ana at the seaside',
+    width: 64,
+    height: 64,
+    bytes: 100,
+    licence,
+    credit: 'Picture, source not checked',
+  });
+  /** The example with these in its scenes, by scene number. */
+  function placing(
+    pictures: readonly FilmPicture[],
+    placed: Readonly<Record<number, readonly Partial<SceneObjectSetup>[]>>,
+  ): Production {
+    const p = exampleProduction();
+    return {
+      ...p,
+      manifest: { ...p.manifest, pictures },
+      scenes: p.scenes.map((s) => {
+        const n = p.manifest.runningOrder.findIndex((r) => r.scene === s.id) + 1;
+        const base = p.scenes[0]!.setup.objects[0]!;
+        const added = (placed[n] ?? []).map((o) => ({ ...base, ...o }));
+        const objects = [...s.setup.objects, ...added] as SceneObjectSetup[];
+        return { ...s, setup: { ...s.setup, objects } };
+      }),
+    };
+  }
+  const sign = { id: objectId('sign'), class: 'Billboard' } as const;
+  const crate = { id: objectId('crate'), class: 'Prop' } as const;
+
+  it('refuses one nobody is sure of, by its billboard, side and scene, never its description', () => {
+    const p = placing([picture('p1', 'not-sure')], { 2: [{ ...sign, frontPicture: 'p1' }] });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the picture on the front of sign in scene 2 came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside the picture on the Production stage, then export again.',
+    ]);
+  });
+
+  it('says which shape, by its name and scene', () => {
+    const p = placing([picture('p1', 'not-sure')], { 1: [{ ...crate, frontPicture: 'p1' }] });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the picture on crate in scene 1 came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside the picture on the Production stage, then export again.',
+    ]);
+  });
+
+  it('gives one reason for a picture shown in several places', () => {
+    const p = placing([picture('p1', 'CC-BY-NC-4.0')], {
+      1: [{ ...crate, frontPicture: 'p1' }],
+      2: [{ ...sign, frontPicture: 'p1', backPicture: 'p1' }],
+      3: [{ ...sign, backPicture: 'p1' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([
+      'The picture on crate in scene 1, the front of sign in scene 2 and 2 other places may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('gives one reason for all with the same problem, as an Alice world can bring 50', () => {
+    const many = Array.from({ length: 50 }, (_, i) => picture(`p${i}`, 'not-sure'));
+    const p = placing([...many, picture('n1', 'CC-BY-NC-4.0'), picture('n2', 'CC-BY-NC-4.0')], {
+      // Added in another order from the scenes they're in.
+      1: [{ ...crate, frontPicture: 'p49' }],
+      2: [
+        { ...sign, frontPicture: 'p0', backPicture: 'n1' },
+        ...many
+          .slice(1, 49)
+          .map(({ id }) => ({ ...crate, id: objectId(`box${id}`), frontPicture: id })),
+      ],
+      3: [{ ...sign, frontPicture: 'n2' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the pictures on crate in scene 1, the front of sign in scene 2 and 48 other places came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside each picture on the Production stage, then export again.',
+      'The pictures on the back of sign in scene 2 and the front of sign in scene 3 may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('lets the maker’s own picture go, and one nothing shows', () => {
+    const p = placing([picture('p1', 'own-work'), picture('p2', 'not-sure')], {
+      1: [{ ...sign, frontPicture: 'p1' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([]);
   });
 });

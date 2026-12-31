@@ -21,6 +21,7 @@ import type {
   JointName,
   Micros,
   ObjectId,
+  Quat,
   ShotType,
   Transform,
   Vec3,
@@ -150,13 +151,45 @@ export type StageCommand =
       readonly goodView?: boolean;
       readonly pathStyle?: EnumOf<'PathStyle'>;
     })
-  /** Move beside a target, by both objects' boxes, leaving `gap` metres; worked out at `start`. */
+  /**
+   * Move beside a target, by both objects' boxes, or the skin a joint moves, leaving `gap` metres;
+   * worked out at `start`. Its own is as it will face once any turn that starts with it is done.
+   */
   | (Timed & {
       readonly kind: 'place';
       readonly relation: EnumOf<'SpatialRelation'>;
       readonly target: Target;
       readonly gap: number;
       readonly pathStyle?: EnumOf<'PathStyle'>;
+    })
+  /**
+   * Goes along one of the scene's tracks (spec 24, section 3), by its id, as `SceneSetup.tracks`
+   * has it. If it isn't on the track already it goes straight to its start first, or its end if
+   * it's going backwards. The duration is all of it, the way there too: `naturalDuration` gives
+   * it for `speed`, which nothing else reads. `beginAndEndAbruptly` keeps the speed steady.
+   */
+  | (Timed & {
+      readonly kind: 'goAlong';
+      readonly track: ObjectId;
+      /** Metres a second. Absent is a person's or animal's own walk, or 2 for anything else. */
+      readonly speed?: number;
+      readonly backwards?: boolean;
+      /** Times round a loop: absent is 1. An open track is always gone along once, to its end. */
+      readonly laps?: number;
+      /** Whether it faces the way the track goes: absent is yes. */
+      readonly faceAlong?: boolean;
+    })
+  /**
+   * Where the joystick is pushed (spec 22, section 5.2), each from -1 to 1. It holds until the
+   * object's next one, so its `duration` is 0; 0 and 0 stops it at once. It goes on the level, and
+   * turns about the scene's upright: all the way across is a quarter turn a second, to its right.
+   */
+  | (Timed & {
+      readonly kind: 'steer';
+      readonly forwards: number;
+      readonly across: number;
+      /** Metres a second, pushed all the way. Absent is as `goAlong` has it. */
+      readonly speed?: number;
     })
   /** Turn to face a target; worked out at `start`. */
   | (Timed & { readonly kind: 'turnToFace'; readonly target: Target })
@@ -348,12 +381,33 @@ export type StageCommand =
    * the stage's `missing()`. `object` is the thing whose `playAudio` it was, and `node` the block
    * itself (its `NodeId`), so the studio's Sound view can go to it, even when two start at once.
    */
-  | (Timed & {
-      readonly kind: 'sound';
-      readonly sound: string;
-      readonly missing?: true;
-      readonly node?: NodeId;
-    });
+  | (Timed &
+      SoundPart & {
+        readonly kind: 'sound';
+        readonly sound: string;
+        readonly missing?: true;
+        readonly node?: NodeId;
+      });
+
+/**
+ * How a block plays its sound, where that isn't the whole of the part the film uses at full
+ * loudness (workplan 11.13): what every player of a `sound` command needs beside its `duration`.
+ */
+export interface SoundPart {
+  /** Where it plays from, inside the part the film uses. */
+  readonly playFrom?: Micros;
+  /**
+   * Its loudness as `[time, level]` points, from the sound's start, to ramp between in straight
+   * lines: the block's volume and fades, from 0 to 1. Full loudness without it.
+   */
+  readonly level?: readonly (readonly [Micros, number])[];
+}
+
+/** The `SoundPart` of a command or of a sound measured from one, each only if it's there. */
+export const soundPart = ({ playFrom, level }: SoundPart): SoundPart => ({
+  ...(playFrom === undefined ? {} : { playFrom }),
+  ...(level === undefined ? {} : { level }),
+});
 
 export type StageCommandKind = StageCommand['kind'];
 
@@ -367,6 +421,9 @@ export type StageAction = StageCommand extends infer C
 /** Questions a running program can ask (the Story API's functions). Answered on the main thread. */
 export type StageQuery =
   | { readonly kind: 'transform'; readonly object: Target; readonly at: Micros }
+  /** Where a thing is and which way it points, as it's drawn: a joint with all that moves it. */
+  | { readonly kind: 'drawn'; readonly object: Target; readonly at: Micros }
+  /** Between two things as they're drawn, in metres. */
   | {
       readonly kind: 'distance';
       readonly from: Target;
@@ -391,8 +448,8 @@ export type StageQuery =
   | { readonly kind: 'lens'; readonly at: Micros }
   /**
    * How long an action takes at its own pace if it starts at `at`: a walk by the length of its
-   * way, a clip or gesture by its length on that model, a puff of an effect half a second. Any
-   * other command is instant, 0.
+   * way, a clip or gesture by its length on that model, a puff of an effect half a second, going
+   * along a track by its speed. Any other command is instant, 0.
    */
   | { readonly kind: 'naturalDuration'; readonly action: StageAction; readonly at: Micros }
   /**
@@ -431,8 +488,22 @@ export interface LampLook {
   readonly reach: number;
 }
 
+/** Where a thing is as it's drawn, in the scene's axes. */
+export interface DrawnPlace {
+  readonly position: Vec3;
+  /**
+   * Its turn: +Z is the way it points, and +Y its top. A joint of an arm, a leg, a wing or a tail
+   * points along it, and any other joint, such as a head, the way its model faces at rest. Alice's
+   * models have joints made to point, and theirs point as they were made.
+   */
+  readonly rotation: Quat;
+  /** The turn of the axes that a `joint` command turns it in: `rotation`, for anything else. */
+  readonly axes: Quat;
+}
+
 export type StageQueryResult =
   | { readonly kind: 'transform'; readonly value: Transform }
+  | { readonly kind: 'drawn'; readonly value: DrawnPlace }
   | { readonly kind: 'distance' | 'lens'; readonly value: number }
   | { readonly kind: 'naturalDuration'; readonly value: Micros }
   | { readonly kind: 'jointChain'; readonly value: readonly JointName[] }
@@ -479,6 +550,18 @@ export type StageEvent =
   | { readonly kind: 'key'; readonly key: string; readonly at: Micros }
   /** A key let go, for `heldKeyPolicy`. */
   | { readonly kind: 'keyRelease'; readonly key: string; readonly at: Micros }
+  /**
+   * Where the scene's joystick is now, sent as it changes (spec 22, section 5.2): `across` from -1,
+   * left, to 1, right, and `forwards` from -1, backwards, to 1. It stays there until the next one.
+   */
+  | {
+      readonly kind: 'steer';
+      readonly across: number;
+      readonly forwards: number;
+      readonly at: Micros;
+    }
+  /** One of the joystick's two buttons, pressed and again while it's held, or let go. */
+  | { readonly kind: 'button' | 'buttonRelease'; readonly button: 1 | 2; readonly at: Micros }
   | {
       readonly kind: 'collisionStart' | 'collisionEnd';
       readonly a: ObjectId;

@@ -25,15 +25,22 @@ import {
 } from '@storystage/ast';
 import { STORY_WORDS } from '@storystage/story-api';
 import {
+  aiWords,
   canDrop,
   copyProblem,
   describer,
   fill,
+  inEventAlone,
   itemChange,
+  listenerListOf,
   namesAt,
   newAssign,
+  newSetItem,
+  listInReach,
+  listsToSetAt,
   newLocal,
   refusedWords,
+  word,
   type MenuChange,
   type NameInScope,
   type PaletteLine,
@@ -68,12 +75,14 @@ import {
 import { ADD_DETAIL_INPUT, AddDetailField } from './addDetail.ts';
 import { dragsAlone } from './drag.ts';
 import { editsFor } from './gestures.ts';
-import { addItemAsk, addItemName, takeOutItem } from './listItems.ts';
+import { addItemAsk, addItemWords, chooseNeeded, takeOutItem } from './listItems.ts';
+import { limitsFor, valueProblem } from './numberField.ts';
 import { picturedChoice, picturesFor } from './pictures.ts';
 import { soundsFor, type FilmSoundWords } from './sounds.ts';
 import { RENDERER, registerRenderer, storyTheme } from './renderer.ts';
 import {
   BlocksMismatch,
+  expressionOf,
   fromBlocks,
   toBlocks,
   type BlockState,
@@ -85,6 +94,8 @@ import { nodeType } from './shapes.ts';
 import { toolboxFor, withNewIds } from './toolbox.ts';
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
+/** What finds a list's "add ▾" for focus. It isn't saved. */
+const ADD_ITEM_FIELD = 'SS_ADD_ITEM';
 const STORY = STORY_WORDS as Readonly<Record<string, string>>;
 
 /**
@@ -247,12 +258,15 @@ export interface BlocksEditorOptions extends FilmSoundWords {
   }) => Promise<{ readonly name: string; readonly type: VariableType } | null>;
   /**
    * The set block's question, as it's dropped (the shared `ChooseVariable`): which of the
-   * variables there that may change. `null` for Escape, which cancels the drop.
+   * variables there that may change, or, with `item`, that one of that list's items changes (27.9).
+   * `null` for Escape, which cancels the drop.
    */
   readonly chooseVariable?: (request: {
     readonly names: readonly NameInScope[];
     readonly anchor: Element | null;
-  }) => Promise<NodeId | null>;
+    /** For "set item … of … to …": `names` are the lists, and it asks only which of them. */
+    readonly items: boolean;
+  }) => Promise<{ readonly id: NodeId; readonly item?: boolean } | null>;
 }
 
 /** What a variable may hold, as the variable block's question offers it. */
@@ -378,6 +392,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let sized: ResizeObserver | null = null;
   let stopKeeping: (() => void) | null = null;
   const highlights = new Map<HighlightKind, readonly HighlightMark[]>();
+  /** The statements the Prompter has just built, which wear its solid badge. */
+  let fresh: ReadonlySet<string> = new Set();
   let target: Expression = THE_SCENE;
   let tab: PaletteTab = 'actions';
   let lines: readonly PaletteLine[] = [];
@@ -393,9 +409,11 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   let hintTurn = 0;
   /**
    * A question being dragged from the palette, and how many values in the method it fits (null
-   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4).
+   * until worked out), so a miss can say why (the owner's choice of 30 Nov; spec 14, 3i.4). Its
+   * `block` is as it left the palette: dropped on an empty value, Blockly puts that value inside it,
+   * in the place of its "this penguin".
    */
-  let question: { id: string; fits: number | null } | null = null;
+  let question: { id: string; block: BlockState; fits: number | null } | null = null;
   /** Whether a drag is under way: marks worked out after it ended aren't drawn (S6's review). */
   let dragging = false;
   /** Why a question went back, shown over the code until `NOTE_MS` pass or something is moved. */
@@ -411,11 +429,13 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (!ws || !host || owner === null || tab !== 'questions') return;
     const block = ws.getBlockById(id);
     if (!block?.outputConnection || indexProgram(host.program()).has(id as NodeId)) return;
-    question = { id, fits: null };
+    const saved = Blockly.serialization.blocks.save(block) as BlockState | null;
+    if (!saved) return;
+    question = { id, block: saved, fits: null };
     setTimeout(() => {
       if (question?.id !== id || !dragging) return;
       const places = fitsFor(block);
-      question = { id, fits: places.length };
+      question = { ...question, fits: places.length };
       for (const at of places) {
         const value = ws?.getBlockById(at.node)?.getInput(inputOfPlace(at))?.connection;
         const held = value?.targetBlock();
@@ -587,11 +607,21 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     if (block.getBoundingRectangleWithoutChildren().intersects(target)) place.connect(top);
   }
 
+  const toolboxOf = (self: NodeId) =>
+    toolboxFor(
+      host!.program(),
+      target,
+      self,
+      tab,
+      lines,
+      owner !== null && listInReach(host!.program(), owner),
+    );
+
   /** The palette for the chosen object, as the program has it now. */
   function updatePalette() {
     if (!ws || !host) return;
     const self = typeOf(host.program(), owner);
-    if (self) ws.updateToolbox(toolboxFor(host.program(), target, self, tab, lines) as never);
+    if (self) ws.updateToolbox(toolboxOf(self) as never);
     quietPalette(ws);
   }
 
@@ -686,6 +716,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           block.customContextMenu = menuOn(block);
           addDetailOn(block);
           addItemOn(block);
+          chooseOn(block);
           dragsAlone(block);
         }
       }
@@ -693,6 +724,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       Blockly.Events.enable();
       loading = false;
     }
+    drawBadges();
     for (const [kind, marks] of highlights) paint(kind, marks);
     updatePalette();
     drawHint();
@@ -749,7 +781,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     // A block from the palette, landed in the method. (A value it took the place of is left
     // loose on the workspace by Blockly; the drop's edits take it out.)
     const program = host.program();
-    const fresh = freshIn(program, read);
+    const asked = question;
+    const fresh = freshIn(program, read).map((f) =>
+      f.node.id === asked?.id ? { ...f, node: expressionOf(asked.block) } : f,
+    );
     // A palette block holding blocks the program has (a drag begun before the drop was a step,
     // landed in it; S6's find): never made a step, which would copy them. They go back.
     if (fresh.some((f) => holdsKnown(program, f))) return putBack();
@@ -760,6 +795,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // A question dropped anywhere but a value goes back and says why, on screen and aloud.
       const missed = question && loose.find((b) => b.id === question!.id);
       if (missed) showNote(missedQuestion(question!.fits ?? fitsFor(missed).length));
+      // An event that holds no blocks has no place for one: nothing else says why it went back.
+      else if (inEventAlone(program, owner)) showNote(word('drop.eventAlone'));
       else host.announce(WORDS['editor.looseBlock']!);
       putBack();
       return;
@@ -775,7 +812,8 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     }
     host.announce(result.label);
     // A value chosen in place is a new node: drawn again with its new id, focus on it if it had it.
-    if (result.renewed.size > 0) {
+    // A loop whose item changed kind is drawn again too, as its block still says the old one.
+    if (result.renewed.size > 0 || result.edits.some((e) => e.kind === 'retype')) {
       const was = Blockly.getFocusManager().getFocusedNode();
       // Its ▾, when that has the focus: Enter then opens it again.
       const field = was instanceof Blockly.Field ? was : null;
@@ -791,12 +829,14 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
   /** A block from the palette: placed, its values asked for, then one step (or nothing). */
   /**
    * The variable or set block's question, before its values are asked (spec 14, 2.3), as Tiles'
-   * bar asks it: the block that's asked about, or `null` if nothing goes in.
+   * bar asks it: the block that's asked about, or `null` if nothing goes in. "set item … of … to …"
+   * asks which list only when there's more than one (27.9).
    */
   async function askedFirst(fresh: Fresh, anchor: Element | null): Promise<Fresh | null> {
     const entry = ws?.getBlockById(fresh.node.id)?.data;
     if (!host || fresh.place.kind !== 'statement') return fresh;
-    if (entry !== 'control:variable' && entry !== 'control:assign') return fresh;
+    if (!['control:variable', 'control:assign', 'control:setItem'].includes(String(entry)))
+      return fresh;
     const program = host.program();
     const names = namesAt(program, fresh.place);
     const mint = idMinter(program);
@@ -805,16 +845,23 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       if (!made) return null;
       return { ...fresh, node: newLocal(made.name, { kind: 'story', name: made.type }, mint) };
     }
-    const settable = names.filter((v) => v.assignable);
+    const items = entry === 'control:setItem';
+    const settable = items ? listsToSetAt(program, fresh.place) : names.filter((v) => v.assignable);
     if (settable.length === 0) {
-      host.announce(WORDS['editor.nothingToSet']!);
+      host.announce(WORDS[items ? 'editor.noListToChange' : 'editor.nothingToSet']!);
       return null;
     }
-    const variable = await options.chooseVariable?.({ names: settable, anchor });
-    if (!variable) return null;
-    // A scene variable is set as the scene's field (7.18; spec 14, 2.7), any other as the method's.
-    const field = settable.some((v) => v.id === variable && v.field);
-    return { ...fresh, node: newAssign(variable, mint, field) };
+    const only = items && settable.length === 1 ? settable[0] : undefined;
+    const chosen = only ?? (await options.chooseVariable?.({ names: settable, anchor, items }));
+    if (!chosen) return null;
+    // It says whose it is: the method's, the scene's (7.18; spec 14, 2.7) or the film's (27.1).
+    const held = settable.find((v) => v.id === chosen.id);
+    const node = (items || ('item' in chosen && chosen.item) ? newSetItem : newAssign)(
+      chosen.id,
+      mint,
+      held,
+    );
+    return { ...fresh, node };
   }
 
   async function dropped(dropping: Fresh) {
@@ -866,22 +913,61 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
 
   /**
    * "or ▾" after a listener's last key or object, or "choose ▾" in an empty list (24 Nov 2026):
-   * it asks for another through the cascade, which offers only those not chosen yet.
+   * it asks for another through the cascade, which offers only those not chosen yet. After any
+   * other list's last item, or in an empty one, it's "add ▾".
    */
   function addItemOn(block: Blockly.BlockSvg) {
     if (!host || !options.ask || block.type !== nodeType('arrayOf')) return;
-    const name = addItemName(host.program(), block.id as NodeId);
-    if (!name) return;
-    const empty = block.inputList.every((i) => !i.connection);
+    const add = addItemWords(host.program(), block.id as NodeId);
+    if (!add) return;
+    const empty =
+      block.inputList.every((i) => !i.connection) &&
+      listenerListOf(host.program(), block.id as NodeId) !== null;
     block
       .appendDummyInput(ADD_DETAIL_INPUT)
       .appendField(
         new AddDetailField(
           (b) => void addItem(b.id as NodeId),
-          WORDS[empty ? 'block.chooseItem' : 'block.addItem']!,
-          name,
+          empty ? WORDS['block.chooseItem']! : add.shows,
+          add.name,
+        ),
+        ADD_ITEM_FIELD,
+      );
+  }
+
+  /** "choose ▾" on something an event needs that hasn't been chosen yet (spec 23). */
+  function chooseOn(block: Blockly.BlockSvg) {
+    if (!host || !options.ask || block.type !== nodeType('none')) return;
+    const needs = chooseNeeded(host.program(), block.id as NodeId);
+    if (!needs) return;
+    block
+      .appendDummyInput(ADD_DETAIL_INPUT)
+      .appendField(
+        new AddDetailField(
+          (b) => void chooseNeed(b.id as NodeId),
+          WORDS['block.chooseItem'],
+          needs.name,
         ),
       );
+  }
+
+  /** What an event needs, asked for and put in its place, as one step. */
+  async function chooseNeed(empty: NodeId) {
+    const anchor = ws?.getBlockById(empty)?.getSvgRoot() ?? null;
+    if (!host || !options.ask || asking) return;
+    const needs = chooseNeeded(host.program(), empty);
+    if (!needs) return;
+    const { place, label } = needs;
+    const put = (v: Expression, program: Program) => canDrop(program, place, v, options);
+    asking = true;
+    let value: Expression | null = null;
+    try {
+      const answer = await options.ask({ program: host.program(), place, label, anchor });
+      if (answer) value = await whole(answer, put, anchor);
+    } finally {
+      asking = false;
+    }
+    if (value && host) applyChange(put(value, host.program()), value.id);
   }
 
   /** Another key or object, asked for, as one step ("Add up arrow to when W is pressed"). */
@@ -908,7 +994,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const program = host.program();
     const at = indexProgram(program).get(list)?.node;
     if (at?.kind !== 'arrayOf') return;
-    applyChange(itemChange(program, list, at.items.length, value, options), list);
+    // After "add ▾" focus stays on it, ready for the next, as in Tiles.
+    const next = listenerListOf(program, list) ? undefined : ADD_ITEM_FIELD;
+    applyChange(itemChange(program, list, at.items.length, value, options), list, next);
   }
 
   /**
@@ -1027,7 +1115,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           enabled: true,
           callback: () => void act(block.id as NodeId, item.action),
         });
-      // One of a listener's keys or objects: "Take up arrow out" (24 Nov 2026).
+      // An item of a list: "Take up arrow out" (24 Nov 2026).
       const out = takeOutItem(host.program(), block.id as NodeId, options);
       if (out)
         offered.push({
@@ -1177,6 +1265,19 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       for (const field of block.getFields()) if (field instanceof NoteField) field.refit();
   }
 
+  /**
+   * The AI badges as the program has them (spec 14, 3j). After one of the blocks' own steps they
+   * change where they are, with nothing rebuilt, so focus stays.
+   */
+  function drawBadges() {
+    if (!ws || !host) return;
+    const nodes = indexProgram(host.program());
+    for (const block of ws.getAllBlocks(false)) {
+      const node = block.outputConnection ? undefined : nodes.get(block.id as NodeId)?.node;
+      if (node) markAi(block, { fresh: fresh.has(block.id), saved: aiWords(node) });
+    }
+  }
+
   function paint(kind: HighlightKind, marks: readonly HighlightMark[]) {
     if (!ws) return;
     const asked = new Set<string>(marks.map((m) => m.node));
@@ -1189,7 +1290,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     for (const block of ws.getAllBlocks(false)) {
       block.removeClass(`ss-highlight-${kind}`);
       if (kind === 'error') block.setWarningText(null, ERROR_WARNING);
-      if (kind === 'prompter') markAi(block, marked.has(block) && !block.outputConnection);
+    }
+    if (kind === 'prompter') {
+      fresh = new Set([...marked].filter((b) => !b.outputConnection).map((b) => b.id));
+      drawBadges();
     }
     for (const mark of marks) {
       const block = ws.getBlockById(mark.node);
@@ -1248,7 +1352,7 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         theme: storyTheme(),
         // Screen 02's dotted workspace; the stylesheet gives the dots their colour.
         grid: { spacing: 20, length: 1, colour: '#3D342C', snap: false },
-        toolbox: self ? (toolboxFor(host.program(), target, self, tab, lines) as never) : undefined,
+        toolbox: self ? (toolboxOf(self) as never) : undefined,
         trashcan: false,
         sounds: false,
         move: { scrollbars: true, drag: true, wheel: true },
@@ -1260,6 +1364,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
       // Before any block is drawn: a sound block's ▾ and label read the film's sounds.
       soundsFor(ws, options);
       picturesFor(ws, choosePictured);
+      limitsFor(ws, {
+        problem: (block, typed) => host && valueProblem(host.program(), block.id as NodeId, typed),
+        refuse,
+      });
       for (const id of BLOCKLY_MENU)
         if (Blockly.ContextMenuRegistry.registry.getItem(id))
           Blockly.ContextMenuRegistry.registry.unregister(id);
@@ -1284,8 +1392,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
         sized.observe(element);
       }
       stopListening = host.subscribe((change) => {
-        // The editor's own steps are drawn already (a palette drop redraws itself when done).
+        // The editor's own steps are drawn already (a palette drop redraws itself when done), but
+        // for the mark that a change puts on a block AI made.
         if (change.source !== 'blocks') rebuild();
+        else drawBadges();
       });
       rebuild();
       if (view.focus) this.focus(view.focus);

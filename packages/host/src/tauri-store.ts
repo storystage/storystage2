@@ -1,7 +1,7 @@
 /**
  * The Tauri apps' file store (spec 05 section 6.4): the native layer, through five commands
- * confined to `<local app data>/classes/`. Bytes cross as raw bodies, never JSON. Every path is
- * checked here as well as natively.
+ * confined to `<local app data>/classes/`. Bytes cross as raw bodies, or as text on Android
+ * (`bodies.ts`). Every path is checked here as well as natively.
  */
 import { FILE_ERROR_CODES, FileError, type FileErrorCode } from './files.ts';
 import type { Invoke } from './speech.ts';

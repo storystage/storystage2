@@ -8,12 +8,15 @@ export interface ToggleProps {
   /** What the toggle switches, for example "Lock for pupils". */
   children: ReactNode;
   isDisabled?: boolean;
+  /** The id of what explains it. */
+  'aria-describedby'?: string;
 }
 
 /** A toggle, 52 × 30 (Direction A): on is amber with a dark knob. A switch to screen readers. */
-export function Toggle({ isSelected, onChange, children, isDisabled }: ToggleProps) {
+export function Toggle({ isSelected, onChange, children, isDisabled, ...props }: ToggleProps) {
   return (
     <Switch
+      {...props}
       className="ss-toggle"
       isSelected={isSelected}
       onChange={onChange}
@@ -66,6 +69,8 @@ export interface RadioCardOption<V extends string> {
   value: V;
   label: string;
   description?: string;
+  /** Beside the words, for a choice that's quicker to see. Never read out. */
+  picture?: ReactNode;
 }
 
 export interface RadioCardsProps<V extends string> {
@@ -92,6 +97,11 @@ export function RadioCards<V extends string>({
       {options.map((o) => (
         <Radio key={o.value} value={o.value} className="ss-radio-card">
           <span className="ss-radio-dot" aria-hidden="true" />
+          {o.picture && (
+            <span className="ss-radio-picture" aria-hidden="true">
+              {o.picture}
+            </span>
+          )}
           <span className="ss-radio-text">
             <span className="ss-radio-label">{o.label}</span>
             {o.description && <span className="ss-radio-description">{o.description}</span>}

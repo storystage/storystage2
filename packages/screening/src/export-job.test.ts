@@ -73,7 +73,19 @@ describe('ExportJob', () => {
       name: 'The Lost Penguin',
       capped: false,
       sound: null,
+      captions: false,
     });
+  });
+
+  it('says whether the film has captions, made and saved', async () => {
+    const r = controlled();
+    const job = new ExportJob({ run: r.run, save: async () => undefined, saveOnClick: true });
+    job.start();
+    r.finish({ ...FILM, srt: '1\n' });
+    await settle();
+    expect(job.state).toMatchObject({ kind: 'unsaved', captions: true });
+    await job.saveAgain();
+    expect(job.state).toMatchObject({ kind: 'done', captions: true });
   });
 
   it('stops at once and keeps nothing', async () => {
@@ -127,7 +139,11 @@ describe('ExportJob', () => {
     job.start();
     r.finish();
     await settle();
-    expect(job.state).toEqual({ kind: 'unsaved', name: 'The Lost Penguin' });
+    expect(job.state).toEqual({
+      kind: 'unsaved',
+      name: 'The Lost Penguin',
+      captions: false,
+    });
     await job.saveAgain();
     expect(job.state).toMatchObject({ kind: 'done' });
   });
@@ -144,7 +160,11 @@ describe('ExportJob', () => {
     r.finish();
     await settle();
     expect(saved).toEqual([]);
-    expect(job.state).toEqual({ kind: 'unsaved', name: 'The Lost Penguin' });
+    expect(job.state).toEqual({
+      kind: 'unsaved',
+      name: 'The Lost Penguin',
+      captions: false,
+    });
     await job.saveAgain();
     expect(saved).toEqual([FILM]);
     expect(job.state).toMatchObject({ kind: 'done', name: 'The Lost Penguin' });
@@ -201,6 +221,7 @@ describe('ExportJob', () => {
     expect(job.state).toEqual({
       kind: 'unsaved',
       name: 'The Lost Penguin',
+      captions: false,
       words: 'The film was made, but it could not be saved. Try saving it again.',
     });
     await job.saveAgain();

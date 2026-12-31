@@ -1,10 +1,21 @@
 import type { Timeline } from '@storystage/playback';
-import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import { nodeId, type Statement } from '@storystage/ast';
+import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
 import { micros } from '@storystage/story-api';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ExportDialog, type ExportChoices, type ExportDialogProps } from './ExportDialog.tsx';
+
+const line = (kind: Timeline['lines'][number]['kind']): Timeline['lines'][number] => ({
+  scene: sceneId('s1'),
+  object: 'owl',
+  text: 'Hello',
+  kind,
+  start: 0,
+  duration: micros(1),
+  length: micros(1),
+});
 
 const timeline = (waits = false): Timeline => ({
   scenes: [
@@ -26,7 +37,7 @@ const timeline = (waits = false): Timeline => ({
     },
   ],
   blocks: [],
-  lines: [],
+  lines: [line('caption')],
   length: micros(60),
   end: { kind: 'ended' },
   missing: [],
@@ -166,7 +177,7 @@ describe('ExportDialog', () => {
     // The example plans 4 seconds for scene 2.
     setup({ timeline: timeline(true), production: p });
     expect(
-      screen.getByText(/Scene 2 waits for a click or a key.*for up to 4 seconds, the length you/),
+      screen.getByText(/Scene 2 waits for the viewer, but.*for up to 4 seconds, the length you/),
     ).toBeTruthy();
     cleanup();
     for (const [lengthSeconds, time] of [
@@ -182,10 +193,36 @@ describe('ExportDialog', () => {
     const frames = p.frames.filter((f) => f.scene !== 's2');
     setup({ timeline: timeline(true), production: { ...p, frames } });
     expect(
-      screen.getByText(
-        /Scene 2 waits for a click or a key.*ends 5 seconds after its blocks finish/,
-      ),
+      screen.getByText(/Scene 2 waits for the viewer, but.*ends 5 seconds after its blocks finish/),
     ).toBeTruthy();
+  });
+
+  it('says first which scene asks the viewer something, in an interactive film', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const [main, ...others] = first!.methods;
+    const ask: Statement = {
+      id: nodeId('askvar'),
+      kind: 'local',
+      name: 'answer',
+      type: { kind: 'story', name: 'Text' },
+      value: {
+        id: nodeId('askfun'),
+        kind: 'functionCall',
+        target: { id: nodeId('askself'), kind: 'this' },
+        callee: { kind: 'story', name: 'getStringFromUser' },
+        args: { message: { id: nodeId('askmsg'), kind: 'text', value: 'Who?' } },
+        details: {},
+      },
+    };
+    const types = [{ ...first!, methods: [{ ...main!, body: [ask] }, ...others] }, ...rest];
+    const film = { ...p, program: { ...p.program, types } };
+    setup({ production: withFilmKind(film, 'interactive') });
+    expect(screen.getAllByText(/asks the viewer a question/)).toHaveLength(1);
+    expect(screen.getByText(/^Scene 1 asks.*Each answer counts as no, 0 or empty/)).toBeTruthy();
+    cleanup();
+    setup({ production: withFilmKind(film, 'linear') });
+    expect(screen.queryByText(/asks the viewer a question/)).toBeNull();
   });
 
   it('says first which scene the film stops in, where it reaches the limit (#1293)', () => {
@@ -202,6 +239,28 @@ describe('ExportDialog', () => {
     });
     expect(screen.getByText(/Scene 2 would still be playing after 10 minutes/)).toBeTruthy();
     expect(screen.queryByText(/scenes after it/)).toBeNull();
+  });
+
+  it('takes a game measured part-way to be as long as a film can be (S1, 30 Dec)', () => {
+    const part: Timeline = { ...timeline(), lines: [], end: { kind: 'goesOn' } };
+    const later =
+      'Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.';
+    setup({ timeline: part, fourK: true });
+    expect(screen.getByText(later)).toBeTruthy();
+    cleanup();
+    setup({ timeline: part, fourK: true, workingOut: true });
+    expect(
+      screen.getByText(
+        'StoryStage is working out how long the film will be. Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.',
+      ),
+    ).toBeTruthy();
+    // What's said in the part not measured isn't known, so the captions are still offered.
+    expect(screen.getByRole('switch', { name: /captions/i })).toBeTruthy();
+    const about = () => screen.getByText(/^The file will be about/).textContent;
+    const early = about();
+    cleanup();
+    setup({ timeline: { ...part, length: micros(600), end: { kind: 'cap' } }, fourK: true });
+    expect(about()).toBe(early);
   });
 
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {
@@ -273,7 +332,92 @@ describe('ExportDialog', () => {
         sound: { voiced: 3, silent: 0, unencoded: true },
       },
     });
-    expect(screen.getByText(/This device can’t put sound into a film/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /This device can’t put sound into a film, so this film is silent\. Its captions are still there\. To make it with sound, choose Save a copy… in the Film menu, and export that copy on another computer\./,
+      ),
+    ).toBeTruthy();
+    cleanup();
+    // Music only: there are no captions to speak of, before or after.
+    setup({
+      canSound: false,
+      job: {
+        kind: 'done',
+        name: 'Kite',
+        capped: false,
+        sound: { voiced: 0, silent: 0, unencoded: true },
+        captions: false,
+      },
+    });
+    expect(screen.getByText(/so this film is silent\. To make it with sound/)).toBeTruthy();
+    expect(screen.queryByText(/will be silent/)).toBeNull();
+  });
+
+  describe('where the device can’t put sound into a film', () => {
+    const lines = (...kinds: Parameters<typeof line>[0][]): Timeline => ({
+      ...timeline(),
+      lines: kinds.map(line),
+    });
+    const note = () => screen.queryByText(/will be silent/)?.textContent ?? null;
+
+    it('says so before a film with speak lines is exported, and it can still be exported', () => {
+      setup({ canSound: false });
+      expect(note()).toBe(
+        'This device can’t put sound into a film, so this film will be silent. Its captions will still be there. To make it with sound, choose Save a copy… in the Film menu, and export that copy on another computer.',
+      );
+      const start = screen.getByRole('button', { name: 'Export film' });
+      expect(start).toHaveProperty('disabled', false);
+    });
+
+    it('leaves out the captions for a film with a sound and no words', () => {
+      const knock = { scene: sceneId('s1'), sound: 'sn1', start: 0, duration: micros(1) };
+      setup({
+        canSound: false,
+        timeline: { ...lines(), sounds: [knock] },
+      });
+      expect(note()).toMatch(/so this film will be silent\. To make it with sound/);
+    });
+
+    it('says nothing for a film with nothing to hear, or while it isn’t known', () => {
+      setup({ canSound: false, timeline: lines('say', 'think') });
+      expect(note()).toBeNull();
+      cleanup();
+      setup({ canSound: null });
+      expect(note()).toBeNull();
+      cleanup();
+      setup({ canSound: true });
+      expect(note()).toBeNull();
+      cleanup();
+      setup({ canSound: false, timeline: null });
+      expect(note()).toBeNull();
+    });
+  });
+
+  describe('a film with no captions', () => {
+    const bare = { ...timeline(), lines: [] };
+
+    it('has no choice about them', () => {
+      setup({ timeline: bare });
+      expect(screen.queryByRole('switch', { name: 'Captions on the picture' })).toBeNull();
+      expect(screen.queryByText(/The captions are saved beside the film/)).toBeNull();
+      cleanup();
+      // A thought has a caption too.
+      setup({ timeline: { ...bare, lines: [line('think')] } });
+      expect(screen.getByRole('switch', { name: 'Captions on the picture' })).toBeTruthy();
+      cleanup();
+      setup({ timeline: null });
+      expect(screen.getByRole('switch', { name: 'Captions on the picture' })).toBeTruthy();
+    });
+
+    it('is saved by itself, and the words say so', () => {
+      setup({ job: { kind: 'done', name: 'Kite', capped: false, captions: false } });
+      expect(screen.getByRole('status').textContent).toBe('Kite is saved.');
+      cleanup();
+      setup({ job: { kind: 'unsaved', name: 'Kite', captions: false }, saveTo: 'folder' });
+      expect(screen.getByRole('status').textContent).toBe(
+        'Kite is made. Now choose a folder for it. Videos is a good place. The browser won’t save straight into Documents, Desktop or Downloads, so choose a folder inside one of those, or make a new folder.',
+      );
+    });
   });
 
   it('says how many sounds couldn’t be played, and that they’re silent', () => {
@@ -305,22 +449,7 @@ describe('ExportDialog', () => {
   });
 
   it('shows Preparing the voices as the first step for a film with speak lines', () => {
-    const t = timeline();
     setup({
-      timeline: {
-        ...t,
-        lines: [
-          {
-            scene: sceneId('s1'),
-            object: 'owl',
-            text: 'Hello',
-            kind: 'caption',
-            start: 0,
-            duration: micros(1),
-            length: micros(1),
-          },
-        ],
-      },
       job: { kind: 'running', step: 'voices', fraction: 0, secondsLeft: null },
     });
     const steps = screen.getAllByRole('listitem').map((li) => li.textContent);

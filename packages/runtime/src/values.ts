@@ -25,31 +25,37 @@ export interface JointValue {
   readonly joint: string;
 }
 
+/** A list never changes: setting an item makes a new one, so no two variables share one (spec 22, 2.2). */
 export type Value =
-  number | string | boolean | null | ObjectValue | EnumValue | JointValue | Value[];
+  number | string | boolean | null | ObjectValue | EnumValue | JointValue | readonly Value[];
+
+/** Whether it's a list. `Array.isArray` alone doesn't tell TypeScript so for one that can't change. */
+export const isList = (v: Value): v is readonly Value[] => Array.isArray(v);
 
 const isObjectValue = (v: Value): v is ObjectValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'object';
+  typeof v === 'object' && v !== null && !isList(v) && v.kind === 'object';
 
 const isEnumValue = (v: Value): v is EnumValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'enum';
+  typeof v === 'object' && v !== null && !isList(v) && v.kind === 'enum';
 
 const isJointValue = (v: Value): v is JointValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'joint';
+  typeof v === 'object' && v !== null && !isList(v) && v.kind === 'joint';
 
 export { isObjectValue, isEnumValue, isJointValue };
 
-/** Objects by identity, enums by value, lists by being the same list, the rest by value. */
+/** Objects by identity, lists by their items in order, the rest by value. */
 export function sameValue(a: Value, b: Value): boolean {
   if (isObjectValue(a)) return isObjectValue(b) && a.id === b.id;
   if (isEnumValue(a)) return isEnumValue(b) && a.type === b.type && a.value === b.value;
   if (isJointValue(a)) return isJointValue(b) && a.object === b.object && a.joint === b.joint;
+  if (isList(a))
+    return isList(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]!));
   return a === b;
 }
 
 /** A value as words, for joining text. */
 export function valueText(v: Value): string {
-  if (Array.isArray(v)) return v.map(valueText).join(', ');
+  if (isList(v)) return v.map(valueText).join(', ');
   if (isObjectValue(v)) return v.id;
   if (isEnumValue(v)) return v.value;
   if (isJointValue(v)) return `${v.object} ${v.joint}`;

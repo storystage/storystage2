@@ -1,11 +1,23 @@
-import { exampleProduction, SOUND_MIX_DEFAULT, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  SOUND_MIX_DEFAULT,
+  withFilmKind,
+  withSceneStop,
+  type Production,
+} from '@storystage/production';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { describe, expect, it } from 'vitest';
-import { nodeId, type NodeId } from '@storystage/ast';
+import { nodeId, type NodeId, type Statement } from '@storystage/ast';
 import { NO_TIMINGS, withTiming } from '../production/runTiming.ts';
 import { sceneSeconds } from '../storyboard/edits.ts';
 import { FilmSounds } from './filmSounds.ts';
-import { lengthsOf, rehearseSounds, spokenOf, StudioSoundOut } from './rehearseSounds.ts';
+import {
+  lengthsOf,
+  onlyMusicChanged,
+  rehearseSounds,
+  spokenOf,
+  StudioSoundOut,
+} from './rehearseSounds.ts';
 import { addCue, shelfCueSound } from './music.ts';
 import { SHELF_WAVES } from './testing.ts';
 
@@ -63,12 +75,56 @@ describe('lengthsOf', () => {
     expect(lengths.runLength(second!)).toBeNull();
   });
 
+  it('doesn’t expect a scene that waits for the viewer to end by its last run (S3)', () => {
+    const method = p.scenes.find((s) => s.id === first)!.method;
+    const click = {
+      id: nodeId('waitclick'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const types = p.program.types.map((t) =>
+      t.methods.some((m) => m.id === method) ? { ...t, listeners: [click] } : t,
+    );
+    const waiting = withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive');
+    const lengths = lengthsOf(waiting, withTiming(NO_TIMINGS, waiting, first!, whole));
+    expect(lengths.runLength(first!)).toBeNull();
+    expect(lengths.lengthOf(first!)).toBe(2.5);
+  });
+
   it('doesn’t expect a scene to end by a run of code that has changed since', () => {
     const kept = withTiming(NO_TIMINGS, p, first!, whole);
     const changed: Production = { ...p, program: { ...p.program } };
     expect(lengthsOf(changed, kept).runLength(first!)).toBeNull();
     // The timeline still draws by it, so the cue carried from it is heard as drawn.
     expect(lengthsOf(changed, kept).lengthOf(first!)).toBe(2.5);
+  });
+
+  it('doesn’t expect a scene that asks the viewer something to end as it did (spec 22, 7)', () => {
+    const [scene1, ...rest] = p.program.types;
+    const [main, ...others] = scene1!.methods;
+    const ask: Statement = {
+      id: nodeId('askvar'),
+      kind: 'local',
+      name: 'answer',
+      type: { kind: 'story', name: 'Text' },
+      value: {
+        id: nodeId('askfun'),
+        kind: 'functionCall',
+        target: { id: nodeId('askself'), kind: 'this' },
+        callee: { kind: 'story', name: 'getStringFromUser' },
+        args: { message: { id: nodeId('askmsg'), kind: 'text', value: 'Who?' } },
+        details: {},
+      },
+    };
+    const types = [{ ...scene1!, methods: [{ ...main!, body: [ask] }, ...others] }, ...rest];
+    const film = withFilmKind({ ...p, program: { ...p.program, types } }, 'interactive');
+    const lengths = lengthsOf(film, withTiming(NO_TIMINGS, film, first!, whole));
+    expect(lengths.runLength(first!)).toBeNull();
+    expect(lengths.lengthOf(first!)).toBe(2.5);
   });
 });
 
@@ -200,5 +256,20 @@ describe('rehearseSounds', () => {
     // The cue plays on the music track, from its file.
     expect(context.sources.some((s) => s.started !== null)).toBe(true);
     played.dispose();
+  });
+});
+
+describe('onlyMusicChanged', () => {
+  it('is so for music, a background sound or a stop, and not for code', () => {
+    const p = exampleProduction();
+    const scene = p.scenes[0]!.id;
+    for (const line of ['music', 'background'] as const) {
+      const added = addCue(p, scene, shelfCueSound(SHELF_WAVES), 0, line);
+      expect(added.ok && onlyMusicChanged(p, added.production)).toBe(true);
+      const stopped = withSceneStop(p, scene, line, { at: 1, fadeOut: 1 });
+      expect(onlyMusicChanged(p, stopped)).toBe(true);
+      expect(onlyMusicChanged(p, { ...stopped, program: { ...p.program } })).toBe(false);
+    }
+    expect(onlyMusicChanged(p, { ...p })).toBe(false);
   });
 });

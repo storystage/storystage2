@@ -130,7 +130,7 @@ describe('PrompterSetup (spec 04, section 4.4)', () => {
     const setup = new PrompterSetup(fakeKey(['notAccepted', 'saved']).key);
     await toKeyPage(setup);
     await setup.addKey();
-    expect(setup.state.words).toBe("That key wasn't accepted.");
+    expect(setup.state.words).toBe('That key wasn’t accepted.');
     await setup.addKey();
     expect(setup.state.page).toBe('ready');
   });

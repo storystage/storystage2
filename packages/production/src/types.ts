@@ -39,9 +39,11 @@ import {
   type StandIn,
 } from '@storystage/story-api';
 import { isMarkerField } from './markers.ts';
+import { pictureProblems } from './picture.ts';
 import { SOUND_LIMITS, SOUND_TYPES } from './sound.ts';
+import { isTrackField } from './tracks.ts';
 
-export const FORMAT_VERSION = '1.20.0';
+export const FORMAT_VERSION = '1.22.0';
 
 export type SceneId = string & { readonly __sceneId: true };
 export type FrameId = string & { readonly __frameId: true };
@@ -72,6 +74,7 @@ export const ZIP_LAYOUT = {
   frame: (id: FrameId) => `frames/${id}.json`,
   audio: 'audio/',
   sounds: 'sounds/',
+  pictures: 'pictures/',
   model: (folder: string, file: string) => `models/${folder}/${file}`,
 } as const;
 
@@ -101,6 +104,28 @@ export interface SoundClip {
   /** Its credit line, made from the licence by `licensedSound`, never typed freely. */
   readonly credit: string;
   /** Its own page: required for the CC licences, optional for "I made it" and "not sure". */
+  readonly source?: { readonly url: string };
+}
+
+/**
+ * A picture the learner put on a billboard (format 1.21.0, spec 03 section 1.9): our own PNG or JPEG
+ * of the one they picked, kept once in `pictures/` however many billboards show it (`picture.ts`).
+ */
+export interface FilmPicture {
+  /** Made from its bytes (`pictureId`), and safe as a file name. */
+  readonly id: string;
+  /** `<id>.png` or `<id>.jpg` in `pictures/`. */
+  readonly file: string;
+  /** The learner's name for it, which a screen reader says. It never starts as the file's name. */
+  readonly label: string;
+  /** Its size in pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** The file's size in bytes. */
+  readonly bytes: number;
+  /** Where it came from, its credit line and its own page, as an imported sound has them. */
+  readonly licence: Licence;
+  readonly credit: string;
   readonly source?: { readonly url: string };
 }
 
@@ -143,6 +168,23 @@ export interface MusicCue {
    */
   readonly carriesOn: boolean;
 }
+
+/**
+ * "Stop here" on one of the Sound view's lines (format 1.21.0, spec 03 section 2.3): it silences
+ * what an earlier scene carries on into this one, here and in the scenes after, until another cue
+ * starts on that line. A stop with nothing to silence does nothing, and is kept, as moving the
+ * scenes back can bring it into use again.
+ */
+export interface SoundStop {
+  /** Seconds from the scene's start, when it's silent. 0 is silent from the scene's start. */
+  readonly at: number;
+  /** Seconds, ending at `at`. */
+  readonly fadeOut: number;
+}
+
+/** The Sound view's lines that hold cues: `music`, and `background` sounds (format 1.21.0). */
+export const SOUND_LINES = ['music', 'background'] as const;
+export type SoundLine = (typeof SOUND_LINES)[number];
 
 /** A class-imported model carried in the file (decision 0049, spec section 1.3). */
 export interface PackedModel {
@@ -215,6 +257,8 @@ export interface ProductionManifest {
   readonly voices?: Readonly<Record<string, CastVoice>>;
   /** Sound files the learner imported, in `sounds/`. Optional. Format 1.9.0. */
   readonly sounds?: readonly SoundClip[];
+  /** The pictures on its billboards, in `pictures/`. Optional. Format 1.21.0. */
+  readonly pictures?: readonly FilmPicture[];
   /** The tracks' volumes; `SOUND_MIX_DEFAULT` when there's none. Optional. Format 1.9.0. */
   readonly mix?: SoundMix;
 }
@@ -297,9 +341,27 @@ export interface Frame {
   readonly plan?: FramePlan;
 }
 
-/** The kinds of plan step (spec 04 section 6.2; `repeat`, section 6.8 and format 1.8.0). */
-export const PLAN_STEP_KINDS = ['do', 'add', 'change', 'when', 'stage', 'repeat'] as const;
+/**
+ * The kinds of plan step (spec 04 section 6.2; `repeat`, section 6.8 and format 1.8.0; `if`,
+ * `otherwise`, `variable` and `set`, section 6.13 and format 1.21.0). These are the kinds a frame
+ * can keep. The Prompter has its own list of the ones Claude is offered.
+ */
+export const PLAN_STEP_KINDS = [
+  'do',
+  'add',
+  'change',
+  'when',
+  'stage',
+  'repeat',
+  'if',
+  'otherwise',
+  'variable',
+  'set',
+] as const;
 export type PlanStepKind = (typeof PLAN_STEP_KINDS)[number];
+
+/** The kinds that hold the steps right after them, as their blocks hold blocks. */
+export const HOLDING_STEP_KINDS: readonly PlanStepKind[] = ['repeat', 'if', 'otherwise'];
 
 /**
  * One step of a plan (spec 04 section 6.2, S7's): its 12 plain fields (`holds`, format 1.8.0).
@@ -325,8 +387,9 @@ export interface PlanStep {
   /** Times to run; 1 for once. For a `repeat` step, how many times the steps it holds run, from 2. */
   readonly repeat: number;
   /**
-   * For a `repeat` step (format 1.8.0, spec 04 section 6.8), how many of the steps right after it
-   * it repeats, from 1, as a count block holds the blocks under it; 0 on every other step.
+   * For a step that holds others (`HOLDING_STEP_KINDS`), how many of the steps right after it are
+   * inside it, from 1, as a count or an "if" block holds the blocks under it; 0 on every other
+   * step (`repeat`, format 1.8.0; `if` and `otherwise`, 1.21.0).
    */
   readonly holds: number;
   /** One sentence. */
@@ -409,6 +472,15 @@ export interface Scene {
   readonly method: NodeId;
   /** Music on the scene's Sound view timeline, by start. Optional. Format 1.9.0. */
   readonly music?: readonly MusicCue[];
+  /** Where music carried on from an earlier scene stops. Optional. Format 1.21.0. */
+  readonly musicStop?: SoundStop;
+  /**
+   * Background sounds, such as rain, on their own line of the timeline, by start: one at a time,
+   * beside the music, each as a music cue but on the effects track. Optional. Format 1.21.0.
+   */
+  readonly background?: readonly MusicCue[];
+  /** Where a background sound carried on from an earlier scene stops. Optional. Format 1.21.0. */
+  readonly backgroundStop?: SoundStop;
 }
 
 /** A whole production in memory, as read from or written to a `.storystage` file. */
@@ -468,7 +540,7 @@ export function storyAncestor(
 
 /**
  * The scene's objects and its fields with no value of their own have to match, but for its camera
- * and its markers. A marker's field (format 1.20.0) has to have its marker. A marker may have no
+ * and its markers. So do its tracks (format 1.21.0). A marker's field (format 1.20.0) has to have its marker. A marker may have no
  * field: then no block can name it, so nothing is wrong.
  */
 function checkObjects(
@@ -506,8 +578,19 @@ function checkObjects(
     if (markers.has(id)) problems.push(`Scene ${scene.id} has two markers called ${id}.`);
     markers.add(id);
   }
+  const tracks = new Set<string>();
+  for (const { id } of scene.setup.tracks ?? []) {
+    if (tracks.has(id)) problems.push(`Scene ${scene.id} has two tracks called ${id}.`);
+    tracks.add(id);
+    const field = fields.get(id);
+    if (!field || !isTrackField(field))
+      problems.push(`Scene ${scene.id} sets up the track ${id}, which has no field.`);
+  }
   for (const [name, field] of fields) {
-    if (!isMarkerField(field))
+    if (isTrackField(field)) {
+      if (!tracks.has(name))
+        problems.push(`Scene ${scene.id} has a track ${name} in code, but not in its set-up.`);
+    } else if (!isMarkerField(field))
       problems.push(`Scene ${scene.id} has a field ${name}, but no object in its set-up.`);
     else if (!markers.has(name))
       problems.push(`Scene ${scene.id} has a marker ${name} in code, but not in its set-up.`);
@@ -583,11 +666,22 @@ export function checkReferences(p: Production): string[] {
       problems.push(`Audio file name ${a.file} must be a plain name inside audio/.`);
   checkModels(p.manifest.models, problems);
   checkSounds(p, problems);
+  problems.push(...pictureProblems(p, importProblem));
   return problems;
 }
 
 /** The longest credit line a sound can have: its name, a maker and the licence. */
 export const SOUND_CREDIT_MAX = 400;
+
+/** What's wrong with where a sound or a picture came from: an import's licence, credit and page. */
+function importProblem(c: Pick<SoundClip, 'licence' | 'credit' | 'source'>): string | null {
+  if (!IMPORT_LICENCES.includes(c.licence)) return "'s licence should be one an import may have.";
+  if (c.credit.trim() === '' || c.credit.length > SOUND_CREDIT_MAX)
+    return ` should have a credit line of up to ${SOUND_CREDIT_MAX} characters.`;
+  if (c.source !== undefined)
+    return webPage(c.source.url) === null ? "'s page should be a web address." : null;
+  return needsSourcePage(c.licence) ? "'s licence needs the page it came from." : null;
+}
 
 /**
  * Imported sounds and scene music (format 1.9.0): safe ids, one of each, a file named by its id
@@ -613,35 +707,28 @@ function checkSounds(p: Production, problems: string[]): void {
       problems.push(`Sound ${clip.id}'s trim should be a part of the file.`);
     if (!(Number.isInteger(clip.bytes) && clip.bytes > 0 && clip.bytes <= SOUND_LIMITS.fileBytes))
       problems.push(`Sound ${clip.id} should be up to ${SOUND_LIMITS.fileBytes} bytes.`);
-    // Where it came from (format 1.11.0): an import's licence, and a page for the CC ones.
-    if (!IMPORT_LICENCES.includes(clip.licence))
-      problems.push(`Sound ${clip.id}'s licence should be one an import may have.`);
-    if (clip.credit.trim() === '' || clip.credit.length > SOUND_CREDIT_MAX)
-      problems.push(
-        `Sound ${clip.id} should have a credit line of up to ${SOUND_CREDIT_MAX} characters.`,
-      );
-    if (clip.source !== undefined && webPage(clip.source.url) === null)
-      problems.push(`Sound ${clip.id}'s page should be a web address.`);
-    else if (clip.source === undefined && needsSourcePage(clip.licence))
-      problems.push(`Sound ${clip.id}'s licence needs the page it came from.`);
+    // Where it came from (format 1.11.0).
+    const licence = importProblem(clip);
+    if (licence) problems.push(`Sound ${clip.id}${licence}`);
     total += clip.bytes;
   }
   if (total > SOUND_LIMITS.totalBytes)
     problems.push(`The film's imported sounds come to more than ${SOUND_LIMITS.totalBytes} bytes.`);
-  for (const scene of p.scenes) {
-    const music = scene.music ?? [];
-    if (music.length > SOUND_LIMITS.cues)
-      problems.push(`Scene ${scene.id} has more than ${SOUND_LIMITS.cues} music cues.`);
-    music.forEach((cue, i) => {
-      const at = `Scene ${scene.id}'s music cue ${i + 1}`;
-      const clip = clips.get(cue.sound);
-      if (!clip && !SHELF_SOUND_ID.test(cue.sound))
-        problems.push(`${at} plays ${cue.sound}, which isn't an imported sound or a shelf id.`);
-      const span = clip ? clip.trim.end - clip.trim.start : Infinity;
-      if (!(cue.from >= 0 && cue.from < cue.to && cue.to <= span))
-        problems.push(`${at} should play a part of its sound, within its trim.`);
-    });
-  }
+  for (const scene of p.scenes)
+    for (const line of SOUND_LINES) {
+      const cues = scene[line] ?? [];
+      if (cues.length > SOUND_LIMITS.cues)
+        problems.push(`Scene ${scene.id} has more than ${SOUND_LIMITS.cues} ${line} cues.`);
+      cues.forEach((cue, i) => {
+        const at = `Scene ${scene.id}'s ${line} cue ${i + 1}`;
+        const clip = clips.get(cue.sound);
+        if (!clip && !SHELF_SOUND_ID.test(cue.sound))
+          problems.push(`${at} plays ${cue.sound}, which isn't an imported sound or a shelf id.`);
+        const span = clip ? clip.trim.end - clip.trim.start : Infinity;
+        if (!(cue.from >= 0 && cue.from < cue.to && cue.to <= span))
+          problems.push(`${at} should play a part of its sound, within its trim.`);
+      });
+    }
 }
 
 /** Packed models: safe folders, one of each, imported only, files inside their folder. */

@@ -11,8 +11,9 @@ import {
 } from '@storystage/backstage-import/worker-client';
 import { FILE_LIMIT, type ClassFolders, type FilePicker } from '@storystage/host';
 import { Button } from '@storystage/ui';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { acceptFor } from '../fileInputs.ts';
+import { AskWhoContext, askWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
 
 type Said =
@@ -50,6 +51,7 @@ export function ModelPack({
   canOpen?: boolean;
 }) {
   const [said, setSaid] = useState<Said | null>(null);
+  const { atHome, inBrowser } = useContext(AskWhoContext);
   const input = useRef<HTMLInputElement>(null);
   const busy = said?.kind === 'busy';
   const done = (text: string, leftOut: Extract<Said, { kind: 'done' }>['leftOut'] = []) =>
@@ -80,7 +82,9 @@ export function ModelPack({
       onProgress: (n, total) =>
         setSaid({ kind: 'busy', text: words.t('pack.checking', { n, total }) }),
     });
-    if (!result.ok) return done(result.problem.message);
+    // Settings may have a film open behind it, so its own words say to check that it’s saved.
+    if (!result.ok)
+      return done(askWho(result.problem.message, atHome, inBrowser, words.t('pack.reload')));
     let added = 0;
     const leftOut = [...result.leftOut];
     for (const { item, files } of result.models) {

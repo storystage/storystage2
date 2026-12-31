@@ -4,7 +4,15 @@
  * host, as one step. So Escape at any point changes nothing. Until then the block lives in a
  * preview program, never the host's.
  */
-import { applyAll, EditRefused, idMinter, isStatement, mapChildren, walk } from '@storystage/ast';
+import {
+  applyAll,
+  EditRefused,
+  idMinter,
+  isStatement,
+  mapChildren,
+  walk,
+  withChild,
+} from '@storystage/ast';
 import type {
   AstNode,
   Expression,
@@ -19,6 +27,7 @@ import {
   canDrop,
   describer,
   emptySlots,
+  itemChange,
   readyFor,
   type Place,
   type StatementPlace,
@@ -48,6 +57,7 @@ function filled<T extends AstNode>(node: T, slot: ValuePlace, value: Expression)
   if (node.id !== slot.node) return mapChildren(node, (child) => filled(child, slot, value));
   const holder = node as unknown as Record<string, unknown>;
   if (slot.param === undefined) return { ...node, [slot.slot]: value };
+  if (slot.slot === 'items') return withChild(node, 'items', Number(slot.param), value);
   const values = holder[slot.slot] as Record<string, Expression>;
   return { ...node, [slot.slot]: { ...values, [slot.param]: value } };
 }
@@ -61,6 +71,19 @@ export function nodeIn(node: AstNode, id: NodeId): AstNode | undefined {
   return found;
 }
 
+/** The node put at `at`, if it can go there. A list's item goes in with its whole list. */
+function put(
+  base: Program,
+  at: Place,
+  node: Statement | Expression,
+  words: WordsOptions,
+): ReturnType<typeof canDrop> {
+  if (at.kind !== 'value' || at.slot !== 'items' || isStatement(node))
+    return canDrop(base, at, node, words);
+  const change = itemChange(base, at.node, Number(at.param), node, words);
+  return change.ok ? { ...change, program: applyAll(base, change.edits).program } : change;
+}
+
 /** Starts putting `node` at `at`: a change if nothing needs asking, else what to ask first. */
 export function beginInsert(
   base: Program,
@@ -70,7 +93,7 @@ export function beginInsert(
 ): Pending | Change {
   // A loop inside a loop gets an item name of its own (`item2`), not a clash (spec 14, 2.3).
   const node = at.kind === 'statement' && isStatement(given) ? readyFor(base, at, given) : given;
-  const result = canDrop(base, at, node, words);
+  const result = put(base, at, node, words);
   if (!result.ok) return { ok: false, reason: result.reason };
   const slots = emptySlots(node);
   if (slots.length === 0)
@@ -81,7 +104,7 @@ export function beginInsert(
 /** Fills the value being asked for: the next question, or the finished change. */
 export function answerSlot(pending: Pending, value: Expression): Pending | Change {
   const node = filled(pending.node, pending.slots[pending.step]!, value);
-  const result = canDrop(pending.base, pending.at, node, pending.words);
+  const result = put(pending.base, pending.at, node, pending.words);
   if (!result.ok) return { ok: false, reason: result.reason };
   const step = pending.step + 1;
   // A value with empty values of its own ("??? + ???") asks for those next (7.18).

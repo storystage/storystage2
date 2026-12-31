@@ -1,8 +1,10 @@
 /**
- * The scene's music, in the Sound view (`07-ux.md` section 7.7; decision 0076, workplan 7.17): the
- * timeline, a ruler in seconds over Speech, Music and Sound FX, with Zoom in, Zoom out and Fit,
- * the playhead and its Time box; **Add music…**, which starts a cue at the playhead; **Music in
- * this scene**, which chooses a cue without the timeline; and the chosen cue's controls.
+ * The scene's music and background sounds, in the Sound view (`07-ux.md` section 7.7; decision
+ * 0076, workplan 7.17 and 11.13): the timeline, a ruler in seconds over Speech, Music, Background
+ * sound and Sound FX, with Zoom in, Zoom out and Fit, the playhead and its Time box; **Add music…**
+ * and **Add background sound…**, which start a cue at the playhead; **Music in this scene** and
+ * **Background sounds in this scene**, which choose a cue without the timeline; the chosen cue's
+ * controls; and what an earlier scene carries on, with **Stop here** (`CarriedSound.tsx`).
  *
  * The ruler is the scene's last whole Rehearse run, and Speech and Sound FX are where its speak
  * lines and sounds played, each a bar that offers Go to the block. Before a run, the ruler is the
@@ -18,9 +20,12 @@
 import {
   mixOf,
   SOUND_LIMITS,
+  SOUND_LINES,
+  withSceneStop,
   type MusicCue,
   type Production,
   type SceneId,
+  type SoundLine,
 } from '@storystage/production';
 import { Button } from '@storystage/ui';
 import {
@@ -32,6 +37,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import { Input, Label, NumberField } from 'react-aria-components';
 import { sceneNumber, sceneSeconds } from '../storyboard/edits.ts';
@@ -41,6 +47,7 @@ import type { NodeId } from '@storystage/ast';
 import type { RehearsalState } from '../production/rehearsal.ts';
 import type { SceneTiming, TimedSound } from '../production/runTiming.ts';
 import { AddMusic } from './AddMusic.tsx';
+import { CarriedSound, stopLabel } from './CarriedSound.tsx';
 import { CueControls } from './CueControls.tsx';
 import { ShelfDialog, type ShelfSource } from './ShelfDialog.tsx';
 import type { FilmSounds } from './filmSounds.ts';
@@ -51,19 +58,24 @@ import {
   dragCue,
   heardMusic,
   LATEST_START,
+  latestStop,
   musicOf,
   partOf,
+  putStop,
   removeCue,
   shelfCueSound,
   soundOf,
   rulerStep,
   SHORTEST_CUE,
   tenth,
+  toBackground,
+  type CarriedCue,
   type CueChange,
   type CueSound,
   type ShelfLookup,
   type CueGrip,
   type HeardCue,
+  type HeardMusic,
   type SceneLength,
 } from './music.ts';
 import type { SoundPlayer } from './player.ts';
@@ -88,7 +100,9 @@ const FOLLOWS: readonly RehearsalState['status'][] = ['starting', 'playing', 'pa
 
 /** A drag under way: what's held, and the production and zoom when it began. */
 interface Drag {
-  readonly grip: CueGrip;
+  readonly line: SoundLine;
+  readonly grip: CueGrip | 'stop';
+  /** The cue, or `STOP` for the line's stop. */
   readonly index: number;
   readonly x0: number;
   readonly px: number;
@@ -101,8 +115,18 @@ interface Drag {
 /** What a drag shows until it's let go. */
 interface Draft {
   readonly production: Production;
+  readonly line: SoundLine;
   readonly index: number;
   readonly px: number;
+}
+
+/** In place of a cue's index: a line's stop. */
+const STOP = -1;
+
+/** A cue: its line, and its place there in start order. */
+interface CuePlace {
+  readonly line: SoundLine;
+  readonly index: number;
 }
 
 export interface MusicProps {
@@ -114,8 +138,8 @@ export interface MusicProps {
   readonly onAnnounce: (text: string) => void;
   /** Go to scene `scene`: where a cue carried in from it is changed. */
   readonly onGoToScene?: ((scene: SceneId) => void) | undefined;
-  /** Import a sound…, from Add music…: added, it's placed at `start` in the same step. */
-  readonly onImport: (start: number) => void;
+  /** Import a sound…, from either Add: added, it's placed on `line` at `start` in the same step. */
+  readonly onImport: (line: SoundLine, start: number) => void;
   /** The scene's last whole Rehearse run, if it has had one. */
   readonly timing?: SceneTiming | null;
   /** Go to the block: Code, open at the block that played a speak line or a sound. */
@@ -135,7 +159,7 @@ export function Music(props: MusicProps) {
     const byId = new Map((shelfSounds ?? []).map((s) => [s.id, s]));
     return (id) => byId.get(id);
   }, [shelfSounds]);
-  const [fromShelf, setFromShelf] = useState(false);
+  const [fromShelf, setFromShelf] = useState<SoundLine | null>(null);
   const following = rehearse !== null && FOLLOWS.includes(rehearse.status);
   const time = following ? rehearse.time : null;
   const p = studio.production;
@@ -146,16 +170,19 @@ export function Music(props: MusicProps) {
   const [draft, setDraft] = useState<Draft | null>(null);
   // While a drag goes on, the timeline draws it; it's written when let go.
   const shown = draft?.production ?? p;
-  const heard = heardMusic(shown, scene, length);
+  const heard: Record<SoundLine, HeardMusic> = {
+    music: heardMusic(shown, scene, length, 'music'),
+    background: heardMusic(shown, scene, length, 'background'),
+  };
   const [playhead, setPlayhead] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<CuePlace | null>(null);
   // A speak line's or a sound's bar, chosen in this run's timing: it offers Go to the block. A
   // cue chosen, or another run, ends it.
   const played = timing?.timing.sounds ?? [];
   const [heardChosen, setHeardChosen] = useState<{ sounds: unknown; index: number } | null>(null);
   const heardIndex = chosen === null && heardChosen?.sounds === played ? heardChosen.index : null;
   const chosenSound = heardIndex !== null ? (played[heardIndex] ?? null) : null;
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<SoundLine | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
@@ -179,7 +206,7 @@ export function Music(props: MusicProps) {
   }, []);
 
   // The timeline shows the playhead too, wherever it's put for music to come.
-  const span = Math.max(heard.span, playhead);
+  const span = Math.max(heard.music.span, heard.background.span, playhead);
   const fit = width > HEAD ? (width - HEAD - 24) / span : 20;
   // A drag keeps the zoom it began with, so Fit doesn't move the timeline under it.
   const px = draft?.px ?? zoom ?? heldPx ?? Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0]!, fit));
@@ -214,9 +241,9 @@ export function Music(props: MusicProps) {
     step();
     return () => cancelAnimationFrame(frame);
   }, [time]);
-  const music = musicOf(shown, scene);
-  const at = draft ? draft.index : chosen;
-  const cue = at !== null ? (music[at] ?? null) : null;
+  const at: CuePlace | null = draft && draft.index !== STOP ? draft : chosen;
+  const isAt = (line: SoundLine, index: number) => at?.line === line && at.index === index;
+  const cue = at ? (musicOf(shown, scene, at.line)[at.index] ?? null) : null;
 
   const nameOf = (c: MusicCue) => soundOf(p, c, lookup)?.label ?? words.t('sound.missing');
   // A shelf sound's file is read when it's first played; one the shelf hasn't got is missing.
@@ -231,53 +258,61 @@ export function Music(props: MusicProps) {
   };
 
   /** A change to a cue, one step; a key joins a run of them, named where it stopped. */
-  const apply = (label: string, result: CueChange, key?: string) => {
+  const apply = (line: SoundLine, label: string, result: CueChange, key?: string) => {
     if (!result.ok) {
       if (result.reason === 'taken')
-        refuse(words.t('sound.music.taken', { time: secondsWords(result.at) }));
+        refuse(words.t(`sound.${line}.taken`, { time: secondsWords(result.at) }));
       else if (result.reason === 'full')
-        refuse(words.t('sound.music.full', { n: String(SOUND_LIMITS.cues) }));
+        refuse(words.t(`sound.${line}.full`, { n: String(SOUND_LIMITS.cues) }));
       return false;
     }
     setRefusal(null);
     latest.current = result.production;
     studio.commit(label, result.production, key, key ? 'last' : 'first');
-    setChosen(result.index);
+    setChosen({ line, index: result.index });
     if (!key) onAnnounce(label);
     return true;
   };
 
   const change = (
-    index: number,
+    { line, index }: CuePlace,
     patch: Partial<Omit<MusicCue, 'sound'>>,
     label: string,
     key?: string,
-  ) => apply(label, changeCue(latest.current, scene, index, patch, lookup), key);
+  ) => apply(line, label, changeCue(latest.current, scene, index, patch, lookup, line), key);
 
-  const add = (clip: CueSound) => {
-    const label = words.t('sound.step.addMusic', { name: clip.label });
-    if (apply(label, addCue(latest.current, scene, clip, playhead))) {
-      setAdding(false);
-      setFromShelf(false);
+  const add = (line: SoundLine, clip: CueSound) => {
+    const label = words.t(`sound.step.add.${line}`, { name: clip.label });
+    if (apply(line, label, addCue(latest.current, scene, clip, playhead, line))) {
+      setAdding(null);
+      setFromShelf(null);
     }
   };
 
-  const remove = (index: number) => {
-    const c = musicOf(latest.current, scene)[index];
+  /** A change to a line's stop, one step, as a cue's are. */
+  const setStop = (label: string, next: Production, key?: string) => {
+    setRefusal(null);
+    latest.current = next;
+    studio.commit(label, next, key, key ? 'last' : 'first');
+    if (!key) onAnnounce(label);
+  };
+
+  const remove = ({ line, index }: CuePlace) => {
+    const c = musicOf(latest.current, scene, line)[index];
     if (!c) return;
-    const label = words.t('sound.step.removeCue', { name: nameOf(c) });
-    latest.current = removeCue(latest.current, scene, index);
+    const label = words.t(`sound.step.remove.${line}`, { name: nameOf(c) });
+    latest.current = removeCue(latest.current, scene, index, line);
     studio.commit(label, latest.current);
     setChosen(null);
     onAnnounce(label);
   };
 
-  const onBarKey = (e: KeyboardEvent<HTMLButtonElement>, h: HeardCue) => {
+  const onBarKey = (e: KeyboardEvent<HTMLButtonElement>, line: SoundLine, h: HeardCue) => {
     if (readOnly) return;
-    const now = musicOf(latest.current, scene)[h.index] ?? h.cue;
+    const now = musicOf(latest.current, scene, line)[h.index] ?? h.cue;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      remove(h.index);
+      remove({ line, index: h.index });
       return;
     }
     const step = e.shiftKey ? 1 : 0.1;
@@ -291,7 +326,7 @@ export function Music(props: MusicProps) {
     let at = tenth(Math.max(0, moves[e.key]!));
     // An arrow steps over another cue's start, so a bar can pass it.
     const others = new Set(
-      musicOf(latest.current, scene)
+      musicOf(latest.current, scene, line)
         .filter((_, i) => i !== h.index)
         .map((c) => c.start),
     );
@@ -300,48 +335,82 @@ export function Music(props: MusicProps) {
     at = Math.max(0, at);
     if (at === now.start) return;
     const label = words.t('sound.step.moveCue', { name: nameOf(now), time: secondsWords(at) });
-    const moved = changeCue(latest.current, scene, h.index, { start: at }, lookup);
-    if (apply(label, moved, 'cue:bar')) {
+    const moved = changeCue(latest.current, scene, h.index, { start: at }, lookup, line);
+    if (apply(line, label, moved, 'cue:bar')) {
       onAnnounce(label);
       // Past another cue, its bar is another in start order: focus follows it.
       if (moved.ok && moved.index !== h.index)
-        refocus.current = `.sd-cue[data-index="${moved.index}"]`;
+        refocus.current = `[data-track="${line}"] .sd-cue[data-index="${moved.index}"]`;
     }
   };
   /** A handle's or a corner's keys: Left and Right 0.1 s, with Shift 1 s, Home and End as far as it goes. */
-  const onGripKey = (e: KeyboardEvent<HTMLElement>, grip: CueGrip, index: number) => {
+  const onGripKey = (
+    e: KeyboardEvent<HTMLElement>,
+    line: SoundLine,
+    grip: CueGrip,
+    index: number,
+  ) => {
     if (readOnly) return;
-    const step = e.shiftKey ? 1 : 0.1;
-    const moves: Record<string, number> = {
-      ArrowLeft: -step,
-      ArrowRight: step,
-      Home: -LATEST_START,
-      End: LATEST_START,
-    };
-    if (!(e.key in moves)) return;
+    const by = gripKeyMove(e);
+    if (by === null) return;
     e.preventDefault();
-    const result = dragCue(latest.current, scene, index, grip, moves[e.key]!);
+    const result = dragCue(latest.current, scene, index, grip, by, lookup, line);
     if (!result.ok) {
-      apply('', result);
+      apply(line, '', result);
       return;
     }
-    const after = musicOf(result.production, scene)[result.index]!;
-    const before = musicOf(latest.current, scene)[index];
+    const after = musicOf(result.production, scene, line)[result.index]!;
+    const before = musicOf(latest.current, scene, line)[index];
     if (before && sameCue(before, after)) return;
     const label = gripLabel(grip, after, nameOf(after), n);
-    if (apply(label, result, `grip:${grip}`)) {
+    if (apply(line, label, result, `grip:${grip}`)) {
       onAnnounce(label);
       if (result.index !== index)
-        refocus.current = `[data-for="${result.index}"][data-grip="${grip}"]`;
+        refocus.current = `[data-track="${line}"] [data-for="${result.index}"][data-grip="${grip}"]`;
     }
   };
 
-  // What to focus once it's drawn, after a change put its cue in another place.
+  /** The production with `line`'s stop at `at`, kept to where it can be, and its step's name. */
+  const stopAt = (base: Production, line: SoundLine, at: number) => {
+    const production = putStop(base, scene, length, line, { at });
+    const carried = heardMusic(production, scene, length, line).carried;
+    return {
+      production,
+      at: carried?.stop?.at ?? null,
+      label: stopLabel('at', carried ? nameOf(carried.cue) : '', carried?.stop?.at ?? 0),
+    };
+  };
+  const removeStop = (line: SoundLine) => {
+    const { carried } = heard[line];
+    setStop(
+      carried?.stop
+        ? words.t('sound.step.removeStop', { name: nameOf(carried.cue) })
+        : words.t('sound.step.removeIdleStop'),
+      withSceneStop(latest.current, scene, line, null),
+    );
+  };
+  /** The stop mark's keys, as a handle's. */
+  const onStopKey = (e: KeyboardEvent<HTMLElement>, line: SoundLine) => {
+    if (readOnly) return;
+    const by = gripKeyMove(e);
+    const now = heardMusic(latest.current, scene, length, line).carried?.stop;
+    if (by === null || !now) return;
+    e.preventDefault();
+    const moved = stopAt(latest.current, line, heardStop(now.at, line) + by);
+    if (moved.at === now.at) return;
+    setStop(moved.label, moved.production, 'stop:mark');
+    onAnnounce(moved.label);
+  };
+  /** Where a line's stop is heard: at a run's end at the latest. */
+  const heardStop = (at: number, line: SoundLine) =>
+    Math.min(at, latestStop(latest.current, scene, length, line));
+
+  // What to focus once it's drawn, after a change put its cue in another place. While that's under
+  // way, leaving the old place doesn't end its run of keys.
   const refocus = useRef<string | null>(null);
-  const musicList = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (refocus.current === null) return;
-    musicList.current?.querySelector<HTMLElement>(refocus.current)?.focus();
+    box.current?.querySelector<HTMLElement>(refocus.current)?.focus();
     refocus.current = null;
   });
 
@@ -349,11 +418,17 @@ export function Music(props: MusicProps) {
   const drag = useRef<Drag | null>(null);
   // A bar let go after a drag is clicked too; that click doesn't choose again.
   const dragged = useRef(false);
-  const startDrag = (e: PointerEvent<HTMLElement>, grip: CueGrip, index: number) => {
+  const startDrag = (
+    e: PointerEvent<HTMLElement>,
+    line: SoundLine,
+    grip: CueGrip | 'stop',
+    index: number,
+  ) => {
     dragged.current = false;
     if (readOnly || e.button !== 0) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = {
+      line,
       grip,
       index,
       x0: e.clientX,
@@ -369,10 +444,18 @@ export function Music(props: MusicProps) {
     const dx = e.clientX - d.x0;
     if (!d.moved && Math.abs(dx) < DRAG_AFTER) return;
     d.moved = true;
-    const result = dragCue(d.base, scene, d.index, d.grip, dx / d.px, lookup);
-    // Onto another cue's start, the drag stays where it last could be.
-    if (!result.ok) return;
-    d.last = { production: result.production, index: result.index, px: d.px };
+    const { line } = d;
+    if (d.grip === 'stop') {
+      const stop = heardMusic(d.base, scene, length, line).carried?.stop;
+      if (!stop) return;
+      const { production } = stopAt(d.base, line, heardStop(stop.at, line) + dx / d.px);
+      d.last = { production, line, index: STOP, px: d.px };
+    } else {
+      const result = dragCue(d.base, scene, d.index, d.grip, dx / d.px, lookup, line);
+      // Onto another cue's start, the drag stays where it last could be.
+      if (!result.ok) return;
+      d.last = { production: result.production, line, index: result.index, px: d.px };
+    }
     setDraft(d.last);
   };
   const endDrag = (e: PointerEvent<HTMLElement>) => {
@@ -385,10 +468,19 @@ export function Music(props: MusicProps) {
     setDraft(null);
     const draft = d.last;
     if (!draft) return;
-    const before = musicOf(d.base, scene)[d.index];
-    const after = musicOf(draft.production, scene)[draft.index]!;
+    const { line } = d;
+    if (d.grip === 'stop') {
+      const [from, to] = [d.base, draft.production].map(
+        (x) => heardMusic(x, scene, length, line).carried,
+      );
+      if (to?.stop && to.stop.at !== from?.stop?.at)
+        setStop(stopLabel('at', nameOf(to.cue), to.stop.at), draft.production);
+      return;
+    }
+    const before = musicOf(d.base, scene, line)[d.index];
+    const after = musicOf(draft.production, scene, line)[draft.index]!;
     if (before && sameCue(before, after)) return;
-    apply(gripLabel(d.grip, after, nameOf(after), n), { ok: true, ...draft });
+    apply(line, gripLabel(d.grip, after, nameOf(after), n), { ok: true, ...draft });
   };
   const cancelDrag = () => {
     drag.current = null;
@@ -427,8 +519,17 @@ export function Music(props: MusicProps) {
   const mix = mixOf(p);
   const widthOf = (h: HeardCue) => Math.max(24, (h.end - h.start) * px);
   const percent = (v: number) => `${Math.round(v * 100)}%`;
-  const carriedName = heard.carried ? nameOf(heard.carried.cue) : '';
-  const carriedFrom = heard.carried ? sceneNumber(p, heard.carried.scene) : 0;
+  const carriedName = (c: CarriedCue) => nameOf(c.cue);
+  const carriedWords = (c: CarriedCue) =>
+    words.t('sound.cue.carried', {
+      name: carriedName(c),
+      n: String(sceneNumber(p, c.scene)),
+    });
+  // A run of keys on a bar or a handle is one step until focus leaves it for anything else.
+  const sealUnlessFollowing = () => {
+    if (refocus.current === null) studio.seal();
+  };
+  const cuesOn = (line: SoundLine) => musicOf(shown, scene, line);
 
   return (
     <section className="sd-music" aria-labelledby="sd-timeline-title">
@@ -482,18 +583,20 @@ export function Music(props: MusicProps) {
           <Label className="pr-number-label">{words.t('sound.time')}</Label>
           <Input className="ss-input pr-number-input" />
         </NumberField>
-        {!readOnly && (
-          <Button
-            variant="secondary"
-            icon="music_note"
-            onPress={() => {
-              setRefusal(null);
-              setAdding(true);
-            }}
-          >
-            {words.t('sound.music.add')}
-          </Button>
-        )}
+        {!readOnly &&
+          SOUND_LINES.map((line) => (
+            <Button
+              key={line}
+              variant="secondary"
+              icon="music_note"
+              onPress={() => {
+                setRefusal(null);
+                setAdding(line);
+              }}
+            >
+              {words.t(`sound.${line}.add`)}
+            </Button>
+          ))}
       </div>
       {refusal !== null && <p className="sd-refusal">{refusal}</p>}
       <div className="sd-tl-scroll" ref={box}>
@@ -510,15 +613,18 @@ export function Music(props: MusicProps) {
               <span className="sd-scene-end" style={{ left: length.seconds * px }} />
             </div>
           </div>
-          {(['speech', 'music', 'effects'] as const).map((track) => {
+          {(['speech', ...SOUND_LINES, 'effects'] as const).map((track) => {
             const name = words.t(`sound.track.${track}`);
             return (
               <div key={track} className="sd-tl-row" data-track={track}>
                 <div className="sd-tl-head">
                   <span className="sd-name">{name}</span>
-                  <span className="sd-length">{percent(mix[track])}</span>
+                  <span className="sd-length">
+                    {/* A background sound's volume is on top of Sound FX's. */}
+                    {percent(mix[track === 'background' ? 'effects' : track])}
+                  </span>
                 </div>
-                {track !== 'music' ? (
+                {track === 'speech' || track === 'effects' ? (
                   <HeardTrack
                     name={name}
                     width={lane}
@@ -534,36 +640,51 @@ export function Music(props: MusicProps) {
                     }}
                   />
                 ) : (
-                  <ul
-                    ref={musicList}
-                    className="sd-tl-lane sd-tl-music"
-                    aria-label={name}
-                    style={{ width: lane }}
-                  >
-                    {heard.carried && (
-                      <li
-                        className="sd-cue-carried"
-                        style={{ left: 0, width: Math.max(8, heard.carried.end * px) }}
+                  <ul className="sd-tl-lane sd-tl-music" aria-label={name} style={{ width: lane }}>
+                    {heard[track].carried && (
+                      <CarriedBar
+                        carried={heard[track].carried}
+                        name={carriedWords(heard[track].carried)}
+                        px={px}
                       >
-                        <span className="sd-cue-name">
-                          {words.t('sound.cue.carried', {
-                            name: carriedName,
-                            n: String(carriedFrom),
-                          })}
-                        </span>
-                      </li>
+                        {heard[track].carried.stop && !readOnly && (
+                          <div
+                            className="sd-grip"
+                            role="slider"
+                            tabIndex={0}
+                            data-grip="stop"
+                            aria-label={words.t('sound.stopHere.mark', {
+                              name: carriedName(heard[track].carried),
+                            })}
+                            aria-orientation="horizontal"
+                            aria-valuemin={0}
+                            aria-valuemax={latestStop(shown, scene, length, track)}
+                            aria-valuenow={tenth(heard[track].carried.end)}
+                            aria-valuetext={secondsWords(tenth(heard[track].carried.end))}
+                            style={{ left: heard[track].carried.end * px }}
+                            onKeyDown={(e) => onStopKey(e, track)}
+                            onBlur={sealUnlessFollowing}
+                            onPointerDown={(e) => startDrag(e, track, 'stop', STOP)}
+                            onPointerMove={moveDrag}
+                            onPointerUp={endDrag}
+                            onPointerCancel={cancelDrag}
+                          />
+                        )}
+                      </CarriedBar>
                     )}
-                    {heard.cues.map((h) => (
+                    {heard[track].cues.map((h) => (
                       <li
                         key={h.index}
                         className="sd-cue-slot"
-                        data-dragging={(draft && draft.index === h.index) || undefined}
+                        data-dragging={
+                          (draft?.line === track && draft.index === h.index) || undefined
+                        }
                         style={{ left: h.start * px, width: widthOf(h) }}
                       >
                         <button
                           type="button"
                           className="sd-cue"
-                          aria-pressed={at === h.index}
+                          aria-pressed={isAt(track, h.index)}
                           data-index={h.index}
                           data-past={h.past || undefined}
                           data-missing={missing(h.cue) || undefined}
@@ -574,26 +695,21 @@ export function Music(props: MusicProps) {
                           )}
                           onClick={() => {
                             if (dragged.current) dragged.current = false;
-                            else setChosen(h.index);
+                            else setChosen({ line: track, index: h.index });
                           }}
-                          onKeyDown={(e) => onBarKey(e, h)}
-                          onPointerDown={(e) => startDrag(e, 'move', h.index)}
+                          onKeyDown={(e) => onBarKey(e, track, h)}
+                          onPointerDown={(e) => startDrag(e, track, 'move', h.index)}
                           onPointerMove={moveDrag}
                           onPointerUp={endDrag}
                           onPointerCancel={cancelDrag}
-                          onBlur={(e) => {
-                            // Focus following a moved cue to its bar keeps the step open.
-                            if (!(
-                              e.relatedTarget instanceof HTMLElement &&
-                              e.relatedTarget.matches('.sd-cue')
-                            ))
-                              studio.seal();
-                          }}
+                          onBlur={sealUnlessFollowing}
                         >
                           <Envelope
                             cue={h}
                             before={
-                              h.index === 0 ? heard.carried?.cue : heard.cues[h.index - 1]?.cue
+                              h.index === 0
+                                ? heard[track].carried?.cue
+                                : heard[track].cues[h.index - 1]?.cue
                             }
                             px={px}
                           />
@@ -604,7 +720,7 @@ export function Music(props: MusicProps) {
                               : ''}
                           </span>
                         </button>
-                        {at === h.index &&
+                        {isAt(track, h.index) &&
                           !readOnly &&
                           gripsOf(h, widthOf(h), px, soundOf(shown, h.cue, lookup)).map((g) => (
                             <div
@@ -621,15 +737,9 @@ export function Music(props: MusicProps) {
                               aria-valuenow={tenth(g.value)}
                               aria-valuetext={secondsWords(tenth(g.value))}
                               style={{ left: g.left }}
-                              onKeyDown={(e) => onGripKey(e, g.grip, h.index)}
-                              onBlur={(e) => {
-                                if (!(
-                                  e.relatedTarget instanceof HTMLElement &&
-                                  e.relatedTarget.dataset['grip'] === g.grip
-                                ))
-                                  studio.seal();
-                              }}
-                              onPointerDown={(e) => startDrag(e, g.grip, h.index)}
+                              onKeyDown={(e) => onGripKey(e, track, g.grip, h.index)}
+                              onBlur={sealUnlessFollowing}
+                              onPointerDown={(e) => startDrag(e, track, g.grip, h.index)}
                               onPointerMove={moveDrag}
                               onPointerUp={endDrag}
                               onPointerCancel={cancelDrag}
@@ -665,44 +775,64 @@ export function Music(props: MusicProps) {
           )}
         </div>
       )}
-      {heard.carried && (
-        <div className="sd-carried">
-          <p>{words.t('sound.cue.carried', { name: carriedName, n: String(carriedFrom) })}</p>
-          {onGoToScene && (
-            <Button
-              variant="secondary"
-              icon="arrow_forward"
-              onPress={() => onGoToScene(heard.carried!.scene)}
-            >
-              {words.t('sound.cue.goToScene', { n: String(carriedFrom) })}
-            </Button>
-          )}
-        </div>
-      )}
-      <h4 className="sd-subheading" id="sd-music-list-title">
-        {words.t('sound.music.list')}
-      </h4>
-      {music.length === 0 ? (
-        <p className="sd-note">{words.t('sound.music.none')}</p>
-      ) : (
-        <ul className="sd-list sd-music-list" aria-labelledby="sd-music-list-title">
-          {music.map((c, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                className="sd-music-item"
-                aria-pressed={at === i}
-                onClick={() => setChosen(i)}
-              >
-                {words.t('sound.music.item', { name: nameOf(c), time: secondsWords(c.start) })}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {cue && at !== null && (
+      {SOUND_LINES.map((line) => {
+        const { carried } = heard[line];
+        return (
+          <CarriedSound
+            key={line}
+            line={line}
+            heard={heard[line]}
+            latest={latestStop(shown, scene, length, line)}
+            name={carried ? carriedName(carried) : ''}
+            from={carried ? sceneNumber(p, carried.scene) : 0}
+            readOnly={readOnly}
+            onStop={() => {
+              const stopped = stopAt(latest.current, line, playhead);
+              setStop(stopped.label, stopped.production);
+            }}
+            onChange={(patch, label, key) =>
+              setStop(label, putStop(latest.current, scene, length, line, patch), key)
+            }
+            onSeal={() => studio.seal()}
+            onRemove={() => removeStop(line)}
+            onGoToScene={carried && onGoToScene ? () => onGoToScene(carried.scene) : undefined}
+          />
+        );
+      })}
+      <div className="sd-cue-lists">
+        {SOUND_LINES.map((line) => (
+          <div key={line}>
+            <h4 className="sd-subheading" id={`sd-${line}-list-title`}>
+              {words.t(`sound.${line}.list`)}
+            </h4>
+            {cuesOn(line).length === 0 ? (
+              <p className="sd-note">{words.t(`sound.${line}.none`)}</p>
+            ) : (
+              <ul className="sd-list sd-music-list" aria-labelledby={`sd-${line}-list-title`}>
+                {cuesOn(line).map((c, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      className="sd-music-item"
+                      aria-pressed={isAt(line, i)}
+                      onClick={() => setChosen({ line, index: i })}
+                    >
+                      {words.t('sound.music.item', {
+                        name: nameOf(c),
+                        time: secondsWords(c.start),
+                      })}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+      {cue && at && (
         <CueControls
-          key={at}
+          key={`${at.line}${at.index}`}
+          line={at.line}
           cue={cue}
           name={nameOf(cue)}
           scene={n}
@@ -711,30 +841,41 @@ export function Music(props: MusicProps) {
           onChange={(patch, label, key) => change(at, patch, label, key)}
           onSeal={() => studio.seal()}
           onRemove={() => remove(at)}
+          onToBackground={
+            at.line === 'music'
+              ? () =>
+                  apply(
+                    'background',
+                    words.t('sound.step.toBackground', { name: nameOf(cue) }),
+                    toBackground(latest.current, scene, at.index),
+                  )
+              : undefined
+          }
         />
       )}
       {adding && (
         <AddMusic
+          line={adding}
           clips={p.manifest.sounds ?? []}
           sounds={sounds}
           player={player}
           start={playhead}
-          full={music.length >= SOUND_LIMITS.cues}
+          full={cuesOn(adding).length >= SOUND_LIMITS.cues}
           refusal={refusal}
-          onAdd={add}
+          onAdd={(clip) => add(adding, clip)}
           onImport={() => {
-            setAdding(false);
-            onImport(playhead);
+            setAdding(null);
+            onImport(adding, playhead);
           }}
           {...(shelfSounds && shelfSounds.length > 0
             ? {
                 onShelf: () => {
-                  setAdding(false);
-                  setFromShelf(true);
+                  setAdding(null);
+                  setFromShelf(adding);
                 },
               }
             : {})}
-          onClose={() => setAdding(false)}
+          onClose={() => setAdding(null)}
         />
       )}
       {fromShelf && shelf && (
@@ -744,12 +885,61 @@ export function Music(props: MusicProps) {
           player={player}
           choose={words.t('sound.music.addOne')}
           chooseNamed={(name) => words.t('sound.music.addNamed', { name })}
-          refusal={music.length >= SOUND_LIMITS.cues ? words.t('sound.music.fullAdd') : refusal}
-          onChoose={(s) => add(shelfCueSound(s))}
-          onClose={() => setFromShelf(false)}
+          refusal={
+            cuesOn(fromShelf).length >= SOUND_LIMITS.cues
+              ? words.t(`sound.${fromShelf}.fullAdd`)
+              : refusal
+          }
+          onChoose={(s) => add(fromShelf, shelfCueSound(s))}
+          onClose={() => setFromShelf(null)}
         />
       )}
     </section>
+  );
+}
+
+/** How far a key moves a handle: 0.1 s, with Shift 1 s, or as far as it goes; `null` for others. */
+function gripKeyMove(e: KeyboardEvent): number | null {
+  const step = e.shiftKey ? 1 : 0.1;
+  const moves: Record<string, number> = {
+    ArrowLeft: -step,
+    ArrowRight: step,
+    Home: -LATEST_START,
+    End: LATEST_START,
+  };
+  return moves[e.key] ?? null;
+}
+
+/** A cue carried on from an earlier scene: outlined, with its fade into a stop, and its mark. */
+function CarriedBar(props: {
+  readonly carried: CarriedCue;
+  readonly name: string;
+  readonly px: number;
+  readonly children: ReactNode;
+}) {
+  const { carried: c, name, px, children } = props;
+  const width = c.stop ? c.end * px : Math.max(8, c.end * px);
+  return (
+    <li className="sd-carried-slot">
+      <span className="sd-cue-carried" data-stops={c.stop !== null || undefined} style={{ width }}>
+        {c.fadeOut && (
+          <svg
+            className="sd-envelope"
+            aria-hidden="true"
+            focusable="false"
+            viewBox={`0 0 ${Math.max(1, width)} 100`}
+            preserveAspectRatio="none"
+          >
+            <polygon
+              className="sd-envelope-fill"
+              points={`${c.fadeOut[0] * px},20 ${width},100 ${c.fadeOut[0] * px},100`}
+            />
+          </svg>
+        )}
+        <span className="sd-cue-name">{name}</span>
+      </span>
+      {children}
+    </li>
   );
 }
 

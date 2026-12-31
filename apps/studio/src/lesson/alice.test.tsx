@@ -64,7 +64,8 @@ function moonWalk(gaps: boolean): ImportResult {
   return {
     ok: true,
     production,
-    report: { gaps: list, counts, swaps: [], dragged: false },
+    report: { gaps: list, counts, swaps: [], waits: [] },
+    poses: [],
     sizes: new Map(),
     modelFiles: new Map(),
     broughtModels: [],
@@ -115,6 +116,7 @@ async function inStudio(startAlice: () => ImportWorker) {
   const store = memoryStore();
   const classes = memoryClassFolders(undefined, undefined, store);
   const sam = await classes.addPupil('Sam');
+  await classes.addPupil('Ada');
   const host: HostInterface = {
     ...browserHost,
     // None to fetch: looking for one that isn't there can take longer than a test waits.
@@ -159,6 +161,13 @@ describe('Open an Alice world (spec 19)', () => {
     expect(opened.status === 'ok' && opened.production.manifest.origin).toBe('alice');
   });
 
+  // An Alice world is a zip, and some computers add that to its name (S6's find, 30 Dec 2026).
+  it.each(['moon walk.a3p.zip', 'moon walk.a3w.ZIP'])('offers and opens %s', async (name) => {
+    await inStudio(aliceWorker(moonWalk(false)));
+    await pick(name, 'a world');
+    expect(await screen.findByRole('dialog', { name: 'From Alice: Moon walk' })).toBeTruthy();
+  });
+
   it('opens the same world again as another film, and leaves the first as it was', async () => {
     // The world has moved its camera by the second time, so one film can't pass for the other.
     const world = moonWalk(false);
@@ -190,7 +199,7 @@ describe('Open an Alice world (spec 19)', () => {
   it.each([
     [
       'interactive',
-      'This is an interactive experience: some of its blocks wait for the viewer to click, press a key or answer a question.',
+      'This is an interactive experience: some of its blocks wait for the viewer to click, press a key, move something or answer a question.',
     ],
     [
       'linear',
@@ -210,32 +219,6 @@ describe('Open an Alice world (spec 19)', () => {
     // Before the list of what didn't come across, however long that is.
     const list = within(report).getByRole('heading', { name: 'Models (1)' });
     expect(said.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it('says so when dragging was all the viewer could do, which StoryStage can’t do yet', async () => {
-    const world = moonWalk(true);
-    if (!world.ok) throw new Error('no world');
-    const report = { ...world.report, dragged: true };
-    const line =
-      'In Alice, this film was interactive: the viewer could drag things with the mouse. StoryStage can’t do that, so it has come in as a linear film. To let the viewer move something, choose Interactive, next to the Arc in the Storyboard, then use move … with the arrow keys.';
-    const linear = withFilmKind(world.production, 'linear');
-    await inStudio(aliceWorker({ ...world, report, production: linear }));
-    await pick('moon walk.a3p', 'a world');
-    const shown = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
-    expect(within(shown).getByText(line).textContent).toBe(line);
-    expect(within(shown).queryByText(/Kind of production|This film is linear/)).toBeNull();
-  });
-
-  it('says a world with dragging and clicks is interactive, like any other', async () => {
-    const world = moonWalk(true);
-    if (!world.ok) throw new Error('no world');
-    const report = { ...world.report, dragged: true };
-    const interactive = withFilmKind(world.production, 'interactive');
-    await inStudio(aliceWorker({ ...world, report, production: interactive }));
-    await pick('moon walk.a3p', 'a world');
-    const shown = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
-    expect(within(shown).getByText(/^This is an interactive experience:/)).toBeTruthy();
-    expect(within(shown).queryByText(/^In Alice, this film was interactive/)).toBeNull();
   });
 
   it('says so in one line when everything came across', async () => {
@@ -357,6 +340,65 @@ describe('Open an Alice world (spec 19)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
     expect((await folder.list()).map((f) => f.name)).not.toContain('Moon walk');
+  });
+
+  // An interrupted import keeps its answers (9.8).
+  const answer = async () => {
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    await userEvent.click(within(asks).getByRole('radio', { name: /Made it myself/ }));
+    return asks;
+  };
+  const madeIt = (asks: HTMLElement) =>
+    within(asks).getByRole<HTMLInputElement>('radio', { name: /Made it myself/ }).checked;
+
+  it('goes back to the questions, with their answers, when the film open now can’t be saved', async () => {
+    const { store } = await inStudio(aliceWorker(await withRocket()));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Kite');
+    const writing = vi.spyOn(store, 'write').mockRejectedValue(new Error('no room'));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Open the film' }));
+    // Why is said there too, as the header is behind the questions.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog', { name: 'Where did this come from?' })).getByRole('alert')
+          .textContent,
+      ).toMatch(/save/),
+    );
+    const asks = screen.getByRole('dialog', { name: 'Where did this come from?' });
+    expect(madeIt(asks)).toBe(true);
+    // Once there's room, the same button opens it.
+    writing.mockRestore();
+    await userEvent.click(within(asks).getByRole('button', { name: 'Open the film' }));
+    await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+  });
+
+  it('has the answers again when the same file is opened after Cancel, and no other file does', async () => {
+    await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Cancel' }));
+    // The same file, whatever it's called now.
+    await pick('moon walk (1).a3w', 'a world');
+    const asks = await screen.findByRole('dialog', { name: 'Where did this come from?' });
+    expect(madeIt(asks)).toBe(true);
+    await userEvent.click(within(asks).getByRole('button', { name: 'Cancel' }));
+    await pick('moon walk.a3w', 'another world');
+    expect(madeIt(await screen.findByRole('dialog', { name: 'Where did this come from?' }))).toBe(
+      false,
+    );
+  });
+
+  it('never shows one pupil’s answers to another', async () => {
+    await inStudio(aliceWorker(await withRocket()));
+    await pick('moon walk.a3w', 'a world');
+    await userEvent.click(within(await answer()).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Film:/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Switch pupil' }));
+    await userEvent.click(await screen.findByRole('row', { name: 'Ada' }));
+    await screen.findByRole('textbox', { name: 'Title' });
+    await pick('moon walk.a3w', 'a world');
+    expect(madeIt(await screen.findByRole('dialog', { name: 'Where did this come from?' }))).toBe(
+      false,
+    );
   });
 
   it.each([

@@ -35,11 +35,14 @@ StoryStage is a free app for making 3D animated films, for learners aged 6 to 13
 | What | Where | Who controls it |
 |---|---|---|
 | **Productions:** storyboards, scripts, code, films, and any 3D models a teacher imported | At school: each pupil's own folder in the app, on the device, which opens when they choose their name. A teacher can collect the class's work into the school's own storage (a drive, OneDrive or Google Drive) and hand it back. At home: a `.storystage` file wherever you save it | The learner and family at home; the school at school |
+| **Pictures on a billboard or a 3D shape,** which can include photos | Inside the film, and nowhere else. They go wherever the film goes, and show in any video made from it. StoryStage leaves out a photo's hidden details, such as where it was taken, and its file's name | As productions, above |
 | **The class list:** pupils' first names, or a word and a picture, that open their folders | The device only. Never in a production, an export or a study log | The school |
 | **Settings** and the school's lock | The device | The school or family |
 | **The day's Prompter count**, used for the daily limit | The device | Cleared each day |
 | **The Claude key** | The device's secure store (Windows Credential Manager, the Mac and iPad Keychain, or Android's Keystore). Never in a file, a production or a log, and never shown again after it's added | The adult who added it |
 | **Study logs,** only in pilot schools taking part in the editor study | The device, until the teacher exports them | The school, then the study team |
+
+**If you remove a photo from a film,** it goes the next time the film is saved. The device keeps up to five earlier versions of each film, and those can still have it until newer ones replace them, which can take several lessons. Deleting the film and emptying the bin removes them all.
 
 **On a shared computer login,** folders keep pupils' work apart in StoryStage, but a determined pupil could still find another's files on the computer itself. Where the school gives each pupil their own sign-in on the device, that can't happen.
 
@@ -56,10 +59,12 @@ The Prompter is an AI helper in the apps (not the browser version). It explains,
 **What is sent to Anthropic,** each time a learner asks the Prompter something:
 
 - the learner's request, as text, typed or turned into text on the device;
-- what the Prompter needs to answer it, as text: the storyboard, the script and the code of the production that's open;
+- what the Prompter needs to answer it, as text: the storyboard, the script and the code of the production that's open, and what's in its scenes, such as what things are called, where they stand and the words on a sign;
+- in versions before 0.2, any retake notes as well;
+- the names and descriptions of any models imported into that production, as text;
 - the conversation so far, while that production is open.
 
-**What is never sent:** pictures of the scene, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, the script or a question to the Prompter, is sent with the rest of that text.
+**What is never sent:** pictures of the scene, pictures added to a film, their file names and descriptions, camera images, recordings of anyone's voice, the headings and names learners add to a film's credits, retake notes (though versions before 0.2 do send them), other files, or the key to anyone but Anthropic. ✔ (The app's own checks refuse any request containing an image.) A name typed anywhere else, such as in the storyboard, the script, the name of a model or of something in a scene, 3D text or a question to the Prompter, is sent with the rest of that text.
 
 **What Anthropic does with it:** Anthropic processes it to answer the request, under the key holder's agreement with Anthropic ([Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [Privacy Policy](https://www.anthropic.com/legal/privacy)). Anthropic's Commercial Terms say it doesn't train its models on this content. Anthropic is in the United States. **[To complete from the DPIA's Q7: how long Anthropic keeps it, and the transfer safeguard.]**
 
@@ -154,6 +159,7 @@ We'll update this notice when StoryStage changes how it handles data, and say wh
 >
 > - Your films stay on this computer or tablet, or wherever your teacher saves them. We don't get them.
 > - **The Prompter** is a computer helper, not a person. When you ask it something, your words go to a company called Anthropic so it can answer. It doesn't see pictures or hear you.
+> - If you put a photo in your film, everyone who watches it can see the photo. Ask a grown-up first if there's a person in it.
 > - Don't tell the Prompter your name, where you live, or your school.
 > - If the Prompter says something that upsets you, press **Report this reply**. It hides it.
 > - When you talk into the microphone, the computer turns it into words. It doesn't keep the recording.
@@ -167,7 +173,7 @@ We'll update this notice when StoryStage changes how it handles data, and say wh
 > - **No tracking.** StoryStage doesn't track what you do, show you adverts or collect statistics about you.
 > - **The Prompter is an AI, not a person.** When you ask it something, your question and your production (as words, never pictures) go to Anthropic, the company that runs the AI, so it can answer. Your teacher decides how much of the Prompter your class can use. Don't put your full name, address, school or anything private in a question.
 > - **Your voice stays here.** The microphone turns your voice into words on this device, then the recording is deleted.
-> - **Sharing films:** if you share a film, everything in it goes too, including the credits. Use your first name, and check with your teacher first.
+> - **Sharing films:** if you share a film, everything in it goes too, including the credits and any photos. Use your first name, and check with your teacher first.
 > - **The study:** if your class is in the study about the code editors, StoryStage notes which editor you use and how long tasks take, with a code instead of your name. Your teacher will tell you, and you can say no.
 > - **Report this reply** hides anything the Prompter says that is unkind, upsetting or wrong. A grown-up can then send it to us, so we can make the Prompter better.
 > - If anything worries you, tell your teacher or a trusted adult.

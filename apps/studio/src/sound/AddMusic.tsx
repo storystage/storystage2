@@ -1,10 +1,10 @@
 /**
- * Add music… (`07-ux.md` section 7.7): the film's sounds by name, each with Play and Stop and Add,
+ * Add music… and Add background sound… (`07-ux.md` section 7.7): the film's sounds by name, each with Play and Stop and Add,
  * **From the shelf…** when Backstage's sound shelf has sounds (its own dialog, the owner's choice of
  * 29 Nov 2026), and Import a sound…. The cue starts at the playhead and plays the whole trimmed
  * sound.
  */
-import type { SoundClip } from '@storystage/production';
+import type { SoundClip, SoundLine } from '@storystage/production';
 import { Button, Dialog } from '@storystage/ui';
 import { useEffect, useState } from 'react';
 import { words } from '../strings.ts';
@@ -15,12 +15,13 @@ import { secondsWords } from './TrimDialog.tsx';
 import './sound.css';
 
 export interface AddMusicProps {
+  readonly line: SoundLine;
   readonly clips: readonly SoundClip[];
   readonly sounds: FilmSounds;
   readonly player: SoundPlayer;
   /** The playhead, where the cue starts. */
   readonly start: number;
-  /** The scene has all the music it can hold. */
+  /** The line has all it can hold. */
   readonly full: boolean;
   /** Why the last Add was refused, shown in the dialog. */
   readonly refusal: string | null;
@@ -32,7 +33,8 @@ export interface AddMusicProps {
 }
 
 export function AddMusic(props: AddMusicProps) {
-  const { clips, sounds, player, start, full, refusal, onAdd, onImport, onShelf, onClose } = props;
+  const { line, clips, sounds, player, start, full, refusal, onAdd, onImport, onShelf, onClose } =
+    props;
   const [playing, setPlaying] = useState<string | null>(null);
   useEffect(() => () => player.stop(), [player]);
   const stop = () => {
@@ -44,7 +46,7 @@ export function AddMusic(props: AddMusicProps) {
   return (
     <Dialog
       isOpen
-      title={words.t('sound.music.addTitle')}
+      title={words.t(`sound.${line}.addTitle`)}
       icon="music_note"
       width={560}
       onOpenChange={(isOpen) => {
@@ -56,13 +58,13 @@ export function AddMusic(props: AddMusicProps) {
     >
       <div className="sd-add-music">
         {full ? (
-          <p className="sd-refusal">{words.t('sound.music.fullAdd')}</p>
+          <p className="sd-refusal">{words.t(`sound.${line}.fullAdd`)}</p>
         ) : (
           <p className="sd-note">{words.t('sound.music.addAt', { time: secondsWords(start) })}</p>
         )}
         {refusal !== null && !full && <p className="sd-refusal">{refusal}</p>}
         {usable.length === 0 ? (
-          <p className="sd-note">{words.t('sound.music.noSounds')}</p>
+          <p className="sd-note">{words.t(`sound.${line}.noSounds`)}</p>
         ) : (
           <ul className="sd-list" aria-label={words.t('sound.film.title')}>
             {usable.map((clip) => {

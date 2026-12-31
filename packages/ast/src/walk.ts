@@ -48,6 +48,7 @@ export const SHAPES: Readonly<Record<NodeKind, Shape>> = {
   none: {},
   this: {},
   fieldRef: { singles: ['target'] },
+  filmRef: {},
   variableRef: {},
   functionCall: CALL,
   arithmetic: BINARY,
@@ -58,6 +59,8 @@ export const SHAPES: Readonly<Record<NodeKind, Shape>> = {
   arrayOf: { lists: ['items'] },
   arrayItem: { singles: ['array', 'index'] },
   arrayLength: { singles: ['array'] },
+  randomNumber: { singles: ['from', 'to'] },
+  randomItem: { singles: ['list'] },
 };
 
 /** A kind from a newer format has no known insides, so a walk treats it as a leaf. */
@@ -101,6 +104,7 @@ export function walk(node: AstNode, visit: (node: AstNode) => void): void {
 
 export function walkProgram(program: Program, visit: (node: AstNode) => void): void {
   for (const type of program.types) walk(type, visit);
+  for (const variable of program.variables ?? []) walk(variable, visit);
 }
 
 /** A new node with `child` in place of what was at `slot` and `key`. */
@@ -128,7 +132,7 @@ export function mapChildren<T extends AstNode>(node: T, f: (child: AstNode) => A
 
 export interface Location {
   readonly node: AstNode;
-  /** The node holding it, or `null` for a type, which the program holds. */
+  /** The node holding it, or `null` for a type or a film variable, which the program holds. */
   readonly parent: NodeId | null;
   readonly slot: string;
   readonly key: SlotKey;
@@ -150,6 +154,7 @@ export function indexProgram(program: Program): ReadonlyMap<NodeId, Location> {
     for (const child of childrenOf(node)) add(child.node, node.id, child.slot, child.key);
   };
   program.types.forEach((type, i) => add(type, null, 'types', i));
+  program.variables?.forEach((variable, i) => add(variable, null, 'variables', i));
   indexes.set(program, index);
   return index;
 }

@@ -1,14 +1,16 @@
 import {
   BYLINE_MAX,
+  captionsFor,
   creditsLength,
   estimateBytes,
   fitsResolution,
+  hasSound,
   offeredByline,
   type CreditBlock,
   type Resolution,
 } from '@storystage/export';
-import type { Timeline } from '@storystage/playback';
-import { plannedLength, type Production } from '@storystage/production';
+import { FILM_CAP, type Timeline } from '@storystage/playback';
+import { plannedLength, sceneAsks, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
 import { useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
@@ -27,8 +29,13 @@ export interface ExportDialogProps {
   readonly isOpen: boolean;
   onOpenChange(isOpen: boolean): void;
   readonly production: Production;
-  /** The measured film, for its length and the scenes that wait; `null` while measuring. */
+  /**
+   * The measured film, for its length and the scenes that wait; `null` while measuring. For one
+   * whose measuring stopped early (`goesOn`), the film as the export will play it, once that's known.
+   */
   readonly timeline: Timeline | null;
+  /** While how long such a film will be is still being worked out. */
+  readonly workingOut?: boolean;
   /** The film's whole credits, for its length; left out until they're known. */
   readonly credits?: readonly CreditBlock[] | null;
   /**
@@ -37,6 +44,11 @@ export interface ExportDialogProps {
    * isn't known: the dialog says nothing of 4K.
    */
   readonly fourK?: boolean | null;
+  /**
+   * Whether this device can put sound into a film (`canMakeSound`). Where it can't, the dialog says
+   * so before a film with sound is exported. Left out, or `null`, while it isn't known.
+   */
+  readonly canSound?: boolean | null;
   /** Why the film can't leave the school (non-commercial or unchecked models), in plain words. */
   readonly refusals: readonly string[];
   readonly job: ExportJobState;
@@ -112,13 +124,20 @@ export function ExportDialog(props: ExportDialogProps) {
   // 4K stays chosen only while the device can make it.
   const resolution = chosen === '4k' && !props.fourK ? '1080p' : chosen;
   const running = job.kind === 'running';
+  // Its last scene here may go on for as long as a film can.
+  const unsure = timeline?.end.kind === 'goesOn';
+  // Until the film is measured it's taken to have captions, as most do.
+  const captioned = timeline === null || unsure || captionsFor(timeline.lines, p.script).length > 0;
+  const willBeSilent = props.canSound === false && timeline !== null && hasSound(p, timeline);
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
   // The scene still playing when the film reached its limit, by its place in the running order.
-  const last = timeline?.end.kind === 'cap' ? timeline.scenes.at(-1) : undefined;
+  const last = timeline?.end.kind === 'cap' || unsure ? timeline?.scenes.at(-1) : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds =
-    ((timeline?.length ?? 0) + (props.credits ? creditsLength(props.credits) : 0)) / 1_000_000 +
+    ((unsure ? FILM_CAP : (timeline?.length ?? 0)) +
+      (props.credits ? creditsLength(props.credits) : 0)) /
+      1_000_000 +
     (titleCard ? 4 : 0);
   const fits = fitsResolution(seconds, resolution);
   const canStart = timeline !== null && props.refusals.length === 0 && !running && fits;
@@ -189,11 +208,24 @@ export function ExportDialog(props: ExportDialogProps) {
             </NeutralNote>
           );
         })}
+        {[...new Set(order)]
+          .filter((scene) => sceneAsks(p, scene))
+          .map((scene) => (
+            <NeutralNote key={`asks ${scene}`}>
+              {words.t('export.asks', { n: order.indexOf(scene) + 1 })}
+            </NeutralNote>
+          ))}
         {cutAt >= 0 && (
           <NeutralNote>
-            {words.t(cutAt < order.length - 1 ? 'export.tooLongMissing' : 'export.tooLong', {
-              n: cutAt + 1,
-            })}
+            {unsure && props.workingOut && <>{words.t('export.workingOut')} </>}
+            {words.t(
+              unsure
+                ? 'export.mayBeTooLong'
+                : cutAt < order.length - 1
+                  ? 'export.tooLongMissing'
+                  : 'export.tooLong',
+              { n: cutAt + 1 },
+            )}
           </NeutralNote>
         )}
 
@@ -208,10 +240,14 @@ export function ExportDialog(props: ExportDialogProps) {
           onChange={setByline}
           isDisabled={running || !titleCard}
         />
-        <Toggle isSelected={captionsOnPicture} onChange={setCaptions} isDisabled={running}>
-          {words.t('export.captions')}
-        </Toggle>
-        <p className="sr-export-note">{words.t('export.captionsNote')}</p>
+        {captioned && (
+          <>
+            <Toggle isSelected={captionsOnPicture} onChange={setCaptions} isDisabled={running}>
+              {words.t('export.captions')}
+            </Toggle>
+            <p className="sr-export-note">{words.t('export.captionsNote')}</p>
+          </>
+        )}
         <Segmented
           label={words.t('export.resolution')}
           options={[
@@ -236,6 +272,16 @@ export function ExportDialog(props: ExportDialogProps) {
           </p>
         )}
         {!running && props.voices}
+        {/* The film that's made says so itself, below. */}
+        {willBeSilent && (job.kind !== 'done' || !job.sound?.unencoded) && (
+          <NeutralNote>
+            <span role="status">
+              {words.t('export.willBeSilent')}
+              {captioned && <> {words.t('export.willHaveCaptions')}</>}{' '}
+              {words.t('export.soundElsewhere')}
+            </span>
+          </NeutralNote>
+        )}
 
         {job.kind === 'running' && (
           <div className="sr-export-progress">
@@ -261,10 +307,19 @@ export function ExportDialog(props: ExportDialogProps) {
         )}
         {job.kind === 'done' && (
           <NeutralNote>
-            <span role="status">{words.t('export.done', { name: job.name })}</span>
+            <span role="status">
+              {words.t(job.captions === false ? 'export.doneAlone' : 'export.done', {
+                name: job.name,
+              })}
+            </span>
             {job.capped && <> {words.t('export.capped')}</>}
             {job.sound?.unencoded ? (
-              <> {words.t('export.noSound')}</>
+              <>
+                {' '}
+                {words.t('export.noSound')}
+                {job.captions !== false && <> {words.t('export.hasCaptions')}</>}{' '}
+                {words.t('export.soundElsewhere')}
+              </>
             ) : (
               <>
                 {job.sound && job.sound.silent > 0 && (
@@ -284,7 +339,10 @@ export function ExportDialog(props: ExportDialogProps) {
             ) : (
               <span role="status">
                 {props.saveTo === 'folder'
-                  ? words.t('export.unsavedFolder', { name: job.name })
+                  ? words.t(
+                      job.captions === false ? 'export.unsavedFolderAlone' : 'export.unsavedFolder',
+                      { name: job.name },
+                    )
                   : words.t('export.unsaved', { name: job.name })}
               </span>
             )}

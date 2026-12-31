@@ -23,7 +23,7 @@ import {
   type Statement,
   type StatementSlot,
 } from '@storystage/ast';
-import { labelFor, type WordsOptions } from '@storystage/story-api/editing';
+import { canDrop, labelFor, type WordsOptions } from '@storystage/story-api/editing';
 import type { FromBlocks } from './mapping.ts';
 
 export type GestureEdits =
@@ -78,6 +78,9 @@ function own(node: object): unknown {
  * A value chosen in place (from a chip's drop-down, or a number typed in) is a new node, as every
  * answer in the shared model is (spec 14, sections 2.3 and 5.3): a value whose own content differs
  * from the program's node with its id gets a new id. The nodes in it and around it keep theirs.
+ *
+ * A statement the program has takes its AI mark from there, not from the block, which still says
+ * "made" after the change that made it "changed" (section 3j.7).
  */
 function renewChosen<T>(
   node: T,
@@ -90,9 +93,10 @@ function renewChosen<T>(
   const copy: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(node)) copy[k] = renewChosen(v, known, taken, renewed);
   const { id, kind } = node as { id?: unknown; kind?: unknown };
-  if (typeof id === 'string' && typeof kind === 'string' && EXPRESSIONS.has(kind)) {
+  if (typeof id === 'string' && typeof kind === 'string') {
     const was = known.get(id as NodeId)?.node;
-    if (was && !same(own(was), own(node))) {
+    if (was && !EXPRESSIONS.has(kind)) copy.ai = 'ai' in was ? was.ai : undefined;
+    if (was && EXPRESSIONS.has(kind) && !same(own(was), own(node))) {
       const fresh = mintId(taken);
       taken.add(fresh);
       renewed.set(id as NodeId, fresh);
@@ -276,14 +280,27 @@ export function editsFor(
       const was = new Map(valuesOf(now).map((v) => [`${v.slot}/${v.param ?? ''}`, v.value]));
       const is = valuesOf(s);
       for (const v of is) {
-        if (!same(was.get(`${v.slot}/${v.param ?? ''}`), v.value))
-          emit({
-            kind: 'setArgument',
-            node: s.id,
-            slot: v.slot,
-            ...(v.param ? { param: v.param } : {}),
-            value: v.value,
-          });
+        if (same(was.get(`${v.slot}/${v.param ?? ''}`), v.value)) continue;
+        if ((s.kind === 'forEach' || s.kind === 'eachTogether') && v.value) {
+          // A loop given a list of another kind: its item becomes what the list holds, by the same
+          // rule as a drop from the palette or in Tiles (27.9). Refused there, it's left to the check.
+          const drop = canDrop(sim, { kind: 'value', node: s.id, slot: v.slot }, v.value, words);
+          const item = drop.ok && drop.edits.find((e) => e.kind === 'retype');
+          if (item) {
+            // With its own label, which names the list: the step's is its first edit's.
+            sim = applyEdit(sim, item).program;
+            edits.push(item);
+            // `after` is a copy of our own, and has to say what the program now does.
+            (s as { item: typeof s.item }).item = { ...s.item, type: item.type };
+          }
+        }
+        emit({
+          kind: 'setArgument',
+          node: s.id,
+          slot: v.slot,
+          ...(v.param ? { param: v.param } : {}),
+          value: v.value,
+        });
       }
       // A detail the blocks no longer have is taken out.
       for (const v of valuesOf(now)) {

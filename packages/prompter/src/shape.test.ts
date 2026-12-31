@@ -408,7 +408,7 @@ describe('a build that leaves a step out (spec 04, section 6.10)', () => {
     await panel.ask('move twice');
     await panel.build();
     expect(panel.state.phase).toBe('problem');
-    expect(panel.state.message?.text).toBe("The Prompter couldn't finish step 2 of the plan.");
+    expect(panel.state.message?.text).toBe('The Prompter couldn’t finish step 2 of the plan.');
     expect(panel.state.canUndo).toBe(true);
     expect(runner.unfinished()).toBe(2);
   });
@@ -431,7 +431,7 @@ describe('the plan check and events (spec 04, section 6.10)', () => {
   describe('an event that holds no steps, as the arrow keys move the object themselves', () => {
     const arrows = when('moveWithArrowKeys');
     const never =
-      'Nothing goes inside a moveWithArrowKeys event, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.';
+      'Nothing goes inside “move … with the arrow keys”, so this step would never run. Put it before the first when step, to run when the scene starts, or after a when step of its own.';
 
     it('refuses every step after it, a repeat too', () => {
       expect(check([arrows, step()])).toEqual([never]);
@@ -470,10 +470,10 @@ describe('the plan check and events (spec 04, section 6.10)', () => {
     ];
     expect(check(set('multipleEventPolicy', 'combine'))).toEqual([]);
     expect(check(set('heldKeyPolicy', 'fireOnce'))).toEqual([
-      'A clickOnObject event has no heldKeyPolicy setting.',
+      '“when an object is clicked” has no heldKeyPolicy setting.',
     ]);
     expect(check(set('multipleEventPolicy', 'sometimes'))).toEqual([
-      "A clickOnObject event's multipleEventPolicy can't be sometimes.",
+      '“when an object is clicked” can’t have sometimes as its multipleEventPolicy.',
     ]);
   });
 
@@ -482,7 +482,7 @@ describe('the plan check and events (spec 04, section 6.10)', () => {
       check([when('keyPress', { actor: 'scene', details: [{ name: 'key', value: 'space' }] })]),
     ).toEqual([]);
     expect(check([when('clickOnObject', { details: [{ name: 'key', value: 'space' }] })])).toEqual([
-      'A clickOnObject event has no key setting.',
+      '“when an object is clicked” has no key setting.',
     ]);
   });
 

@@ -83,6 +83,12 @@ const values = () =>
     ]),
   );
 
+/** An event's details, each with its default where it isn't the detail's own. */
+const eventDetails = (e: EventDef) =>
+  e.details
+    .map((d) => (e.defaults?.[d] ? `${code(d)} (${code(e.defaults[d])})` : code(d)))
+    .join(', ');
+
 const events = () =>
   table(
     ['Event', 'Needs', 'Gives the handler', 'Details', 'From', 'On screen'],
@@ -90,7 +96,7 @@ const events = () =>
       code(e.name),
       signature(e.args),
       signature(e.gives),
-      codes(e.details) || '—',
+      eventDetails(e) || '—',
       code(e.from),
       eventPhrase(e),
     ]),
@@ -127,9 +133,11 @@ const dropped = () => {
 };
 
 const stage = () => {
+  const waiting = Object.entries(STAGE_NEEDS);
+  if (waiting.length + STAGE_CHANGES.length === 0) return 'Nothing is waiting: every block runs.';
   const needs = table(
     ['Need', 'What it asks for', 'Blocks'],
-    Object.entries(STAGE_NEEDS).map(([name, what]) => {
+    waiting.map(([name, what]) => {
       const users = [
         ...ENTRIES.filter((e) => e.runs === `needs:${name}`).map((e) => e.name),
         ...EVENTS.filter((e) => e.from === `needs:${name}`).map((e) => e.name),

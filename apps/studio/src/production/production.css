@@ -180,16 +180,76 @@
   font-weight: 700;
   color: var(--ss-muted);
 }
+/* The mark that's saved with the film, beside a scene variable: "AI", and a pencil once changed. */
+.pr-ai-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 6px;
+}
+.pr-ai-saved > svg {
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+}
 .pr-new-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.pr-shown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pr-shown .pr-new-note {
+  margin: 0;
 }
 .pr-new-gives {
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
+}
+/* A list's items (27.9), folded away: each one's name beside its box, one under another. */
+.pr-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.pr-list-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 12px;
+  align-self: stretch;
+}
+.pr-list-rows[hidden] {
+  display: none;
+}
+.pr-list-rows > :is(.ss-field, .pr-new-gives) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 4px 12px;
+  align-items: center;
+}
+.pr-list-rows > .ss-field > :not(.ss-field-label) {
+  grid-column: 2;
+}
+/* Tab brings a row up clear of Add and Cancel, which stay in sight below it. */
+.pr-list-rows :is(input, button) {
+  scroll-margin-block: calc(96px * var(--ss-text-size, 1));
+}
+.sb-dialog-actions[data-keep] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 12px;
+  background: var(--ss-dialog);
 }
 /* New's inputs (7.14): each a name, what it holds, and Take out, then "Add an input (parameter)…". */
 .pr-new-inputs {
@@ -413,22 +473,14 @@
 }
 
 /*
- * A chip that is only a choice (a key, a direction, a sound): zelos draws it as a "full block
- * field", its words and ▾ white on the block's own colour, which is our white chip. So they take
- * the chip's words colour, as every other value's words do. (Blockly's own rule is !important.)
- * So does the + or = between a maths or test's two sides (7.18), which was white on white.
+ * A choice in a value (a key, a sound, true or false, the + between two numbers): zelos draws its
+ * words and ▾ white, for a block of its own colour, but every value of ours is a white chip. So
+ * they take the chip's words colour. (Blockly's own rule is !important.)
  */
-.pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > .blocklyDropdownText,
-.pr-workspace .ss_sound > .blocklyDropdownField > .blocklyDropdownText,
-.pr-workspace
-  :is(.ss_arithmetic, .ss_compare, .ss_logic)
-  > .blocklyDropdownField
-  > .blocklyDropdownText {
+.pr-workspace .ss-family-value > .blocklyDropdownField > .blocklyDropdownText {
   fill: var(--on-block) !important;
 }
-.pr-workspace [class*='ss_enum_'] > .blocklyDropdownField > image,
-.pr-workspace .ss_sound > .blocklyDropdownField > image,
-.pr-workspace :is(.ss_arithmetic, .ss_compare, .ss_logic) > .blocklyDropdownField > image {
+.pr-workspace .ss-family-value > .blocklyDropdownField > image {
   filter: brightness(0.3);
 }
 
@@ -471,12 +523,26 @@
   stroke-dasharray: none;
 }
 
-/* The AI mark on what the Prompter added, in its colours everywhere. */
+/* The AI badge on what the Prompter has just built, in its colours everywhere. */
 .pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect {
   fill: var(--ss-prompter);
 }
 .pr-workspace [class*='ss-family-'] > .ss-ai-mark > .blocklyFieldRect ~ .blocklyText {
   fill: var(--ss-on-prompter);
+}
+.pr-workspace .ss-ai-mark > .ss-ai-pencil {
+  fill: var(--ss-on-prompter);
+  pointer-events: none;
+}
+/* And the mark that's saved with the film: only an outline, in the block's own text colour. */
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .blocklyFieldRect {
+  fill: transparent;
+  stroke: var(--on-block);
+  stroke-width: 1px;
+}
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .blocklyFieldRect ~ .blocklyText,
+.pr-workspace [class*='ss-family-'] > .ss-ai-mark.ss-ai-saved > .ss-ai-pencil {
+  fill: var(--on-block);
 }
 
 /*
@@ -550,8 +616,12 @@
   stroke-width: 2px;
   stroke-dasharray: 6 4;
 }
-.pr-workspace .blocklyDisabledPattern > .blocklyLabelField > .blocklyText {
-  fill: var(--ss-muted);
+/*
+ * Its words, "add detail ▾", its AI badge, and a value typed in it: each is drawn in the block's
+ * words' colour, which can't be told from the panel in one theme or the other.
+ */
+.pr-workspace .blocklyDisabledPattern[class*='ss-family-'] {
+  --on-block: var(--ss-muted);
 }
 
 /* The current frame's links, over the Code editor (07-ux 7.3; WP10.8). */
@@ -737,7 +807,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 12px;
+}
+/* Narrower at the sides, so they all fit on one line on a small laptop. */
+.pr-scene-tools .ss-button {
+  padding: 0 12px;
 }
 .pr-in-shot {
   /* A line of its own, kept while it's empty, so nothing below moves when it's filled. */
@@ -762,65 +836,123 @@
   }
 }
 
-/*
- * Move the view (07-ux 7.2): four groups, each one bar of 44 px icon buttons under its word, as
- * the segmented controls are drawn, so the ten read as four controls. In a row that wraps only
- * on a narrow window. Under the view, so it never covers a handle.
- */
+/* Move the view (07-ux 7.2): over the foot of the picture, taking no room of their own. */
 .pr-view-pad {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
+  justify-content: center;
+  pointer-events: none;
 }
-.pr-view-pad-group {
+/* Gone while a run plays or the stage loads, but still here, so a hold ends as it should. */
+.pr-view-pad[data-off] {
+  visibility: hidden;
+}
+/* Out of the way while something is dragged on the picture. */
+.pr-canvas:active ~ .pr-view-pad {
+  opacity: 0.25;
+}
+/* Four quarters, 88 px across, so each arrow has 44 px to press and looks much smaller. */
+.pr-view-cluster {
+  position: relative;
+  width: 88px;
+  height: 88px;
+}
+.pr-view-arrow {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  pointer-events: none;
+}
+.pr-view-arrow[data-side='left'],
+.pr-view-arrow[data-side='right'] {
+  height: 88px;
+}
+.pr-view-arrow[data-side='up'],
+.pr-view-arrow[data-side='down'] {
+  width: 88px;
+}
+.pr-view-arrow[data-side='right'] {
+  left: 44px;
+}
+.pr-view-arrow[data-side='down'] {
+  top: 44px;
+}
+.pr-view-arrow:not([data-side='zoom']) > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 88px;
+  height: 88px;
+  overflow: visible;
+}
+.pr-view-arrow[data-side='right'] > svg {
+  left: -44px;
+}
+.pr-view-arrow[data-side='down'] > svg {
+  top: -44px;
+}
+.pr-view-quarter {
+  fill: transparent;
+  pointer-events: all;
+}
+/* Light with a dark edge in both themes: what's behind them is the scene. */
+.pr-view-glyph {
+  fill: var(--ss-on-picture);
+  stroke: var(--ss-on-picture-edge);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.pr-view-zoom {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-.pr-view-pad-label {
-  padding-left: 4px;
-  font-size: calc(13px * var(--ss-text-size, 1));
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--ss-muted);
-}
-.pr-view-pad-buttons {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 12px;
-  background: var(--ss-field);
-  box-shadow: inset 0 0 0 1px var(--ss-line-1);
-}
-.pr-view-pad .ss-button {
   width: 44px;
-  padding: 0;
-  border-radius: 10px;
-  color: var(--ss-text-2);
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
 }
-.pr-view-pad .ss-button[data-hovered] {
-  color: var(--ss-text);
-  background: var(--ss-panel-3);
+.pr-view-zoom .pr-view-arrow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--ss-on-picture);
+  pointer-events: auto;
+  filter: drop-shadow(0 0 1px var(--ss-on-picture-edge))
+    drop-shadow(0 0 1px var(--ss-on-picture-edge)) drop-shadow(0 0 1px var(--ss-on-picture-edge));
 }
-/* Held: amber, as the view moves. */
-.pr-view-pad .ss-button[data-pressed] {
-  color: var(--ss-amber-text);
-  background: var(--ss-amber-tint);
-  translate: none;
+.pr-view-arrow[data-hovered] .pr-view-glyph,
+.pr-view-arrow[data-pressed] .pr-view-glyph,
+.pr-view-arrow[data-focus-visible] .pr-view-glyph {
+  fill: var(--ss-amber);
 }
-/* While a run plays or the stage loads, the bar is quiet as a whole. */
-.pr-view-pad .ss-button[data-disabled] {
-  color: var(--ss-unavailable-text);
-  background: transparent;
+.pr-view-zoom .pr-view-arrow[data-hovered],
+.pr-view-zoom .pr-view-arrow[data-pressed],
+.pr-view-zoom .pr-view-arrow[data-focus-visible] {
+  color: var(--ss-amber);
 }
-@media (prefers-reduced-motion: reduce) {
-  .pr-view-pad .ss-button {
-    transition: none;
-  }
+/* From the keyboard: a ring round the arrow, light in dark, so it shows on any scene. */
+.pr-view-arrow[data-focus-visible] {
+  z-index: 1;
+  border-radius: 12px;
+  outline: 3px solid var(--ss-on-picture);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--ss-on-picture-edge);
+}
+/* The name of what a finger holds, over the arrows, where the finger doesn't cover it. */
+.pr-view-touched {
+  position: absolute;
+  bottom: 92px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: calc(14px * var(--ss-text-size, 1));
+  font-weight: 700;
+  color: var(--ss-on-strong);
+  background: var(--ss-strong);
 }
 /* A button's words, as it's hovered or focused: drawn in a portal, so it brings the theme. */
 .ss-root.pr-tooltip {
@@ -846,7 +978,11 @@
   position: relative;
   align-self: center;
   width: 100%;
-  max-width: calc(clamp(180px, 34vh, 440px) * 16 / 9);
+  /*
+   * By its height: a third of the window. On a small laptop it's nearer half, up to the 336 px that
+   * fit there without moving the code, as the arrows take no room under it (the owner, 29 Dec).
+   */
+  max-width: calc(clamp(180px, max(34vh, min(44vh, 336px)), 440px) * 16 / 9);
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
@@ -865,6 +1001,11 @@
 .pr-canvas {
   position: absolute;
   inset: 0;
+}
+
+/* The Move things button's height (spec 23), before a run. */
+.pr-move-room {
+  min-height: 44px;
 }
 
 /* What's said, over the picture's foot, as the Screening room shows its captions. */
@@ -1177,6 +1318,44 @@
   grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 8px;
 }
+/* 3D text's words take the whole row. */
+.pr-object-words {
+  grid-column: 1 / -1;
+}
+/* A track (spec 24): what it's like, then all of it or one of its points. */
+.pr-track {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pr-track > .pr-object-fields,
+.pr-track > .pr-picker {
+  align-self: stretch;
+}
+.pr-track-direction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.pr-track-moves,
+.pr-track-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.pr-track-shape {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* Its words need the panel's whole width. */
+.pr-object-another {
+  grid-column: 1 / -1;
+}
 .pr-number {
   display: flex;
   flex-direction: column;
@@ -1269,6 +1448,45 @@
   overflow-y: auto;
   outline: none;
 }
+/* Backstage in a dialog, to choose one model: the sections in a row, and the panel under them. */
+.pr-rail-choosing .pr-rail {
+  flex-flow: row wrap;
+}
+.pr-rail-choosing .pr-rail-button {
+  flex: 1 1 88px;
+}
+.pr-rail-choosing .pr-backstage {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.pr-rail-choosing .pr-backstage-items {
+  height: min(50vh, 520px);
+}
+.pr-another {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pr-another p,
+.pr-another ul {
+  margin: 0;
+}
+.pr-another p:focus {
+  outline: none;
+}
+.pr-another ul {
+  padding-left: 20px;
+}
+.pr-another-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 /* A model's looks, in their dialog: they scroll by themselves, so the title and Find stay in sight. */
 .pr-looks {
   max-height: min(55vh, 560px);
@@ -1321,6 +1539,58 @@
 .pr-backstage-name {
   font-weight: 700;
   text-align: center;
+}
+/* A billboard, above the models under Set. */
+.pr-board-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--ss-panel-3);
+}
+.pr-board-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--ss-sketch-paper);
+  color: var(--ss-sketch-ink);
+}
+.pr-board-words {
+  display: flex;
+  flex: 1 1 130px;
+  flex-direction: column;
+  gap: 2px;
+}
+.pr-board-words .pr-backstage-name {
+  text-align: start;
+}
+.pr-board-words .pr-backstage-note {
+  font-size: calc(14px * var(--ss-text-size, 1));
+}
+/* 3D shapes: all six at once, so they need no list that draws only some. */
+.pr-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pr-shapes .pr-backstage-item {
+  cursor: default;
+}
+.pr-add-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  /* Room for the words box's focus ring, which scrolling would cut off. */
+  margin: -4px;
+  padding: 4px;
 }
 
 /*

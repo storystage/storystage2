@@ -18,7 +18,8 @@
  *   folder (point 6). Anything else is skipped, with the reason in plain words.
  */
 import { openProduction, packVersion } from './file.ts';
-import { fitName, nameSounds, plainName, readWholeFilm, type SaveFolder } from './saving.ts';
+import type { Production } from './types.ts';
+import { fitName, nameKeptFiles, plainName, readWholeFilm, type SaveFolder } from './saving.ts';
 
 /** A pupil's folder, as Collect and Hand back need it. The host's `PupilFolder` fits. */
 export interface CollectFolder extends SaveFolder {
@@ -86,14 +87,16 @@ export type CollectOutcome =
       readonly count: number;
       /** The films left behind because they can't be opened, with whose each is. */
       readonly unopened: readonly { readonly pupil: string; readonly state: UnopenedState }[];
-      /** Whether a pupil's folder couldn't be checked for them. */
+      /** Whether a pupil's folder couldn't be looked in, so some films may be left behind too. */
       readonly unchecked: boolean;
     }
   | { readonly ok: false; readonly code: string };
 
 /**
- * Collect: every pupil's productions, as saved, one folder per pupil. A film that can't be opened
- * is left where it is, and the outcome says so.
+ * Collect: every pupil's productions, as saved, one folder per pupil. A film that can't be opened,
+ * or a pupil's folder that can't be looked in, is left where it is, and the outcome says so: it
+ * never stops the rest of the class's films. With nothing to copy because of those, the teacher
+ * isn't asked for a folder.
  */
 export async function collectClass(
   classes: CollectClass,
@@ -103,8 +106,13 @@ export async function collectClass(
     const files: CollectedFile[] = [];
     const unopened: { pupil: string; state: UnopenedState }[] = [];
     let unchecked = false;
+    const unlisted = () => {
+      unchecked = true;
+      return null;
+    };
     for (const { id, name: owner, folder } of await pupilFolders(classes)) {
-      const pupil = await classes.folder(id);
+      const pupil = await classes.folder(id).catch(unlisted);
+      if (!pupil) continue;
       const taken = new Set<string>();
       const look = () =>
         pupil.unread().catch(() => {
@@ -114,15 +122,27 @@ export async function collectClass(
       // Before the list and again after, so a film another program lets go of or takes meanwhile
       // is either collected or said to be left, once (S8's review of #1519).
       const before = await look();
-      const films = await pupil.list();
+      const films = (await pupil.list().catch(unlisted)) ?? [];
       const unread = new Map([...before, ...(await look())].map((film) => [film.key, film.state]));
       for (const film of films) unread.delete(film.key);
       for (const state of unread.values()) unopened.push({ pupil: owner, state });
       for (const { key, name } of films) {
-        const file = unique(plainName(name, 'My film'), taken, EXTENSION);
-        files.push({ folder, file, bytes: await readWholeFilm(pupil, key) });
+        let bytes: Uint8Array;
+        try {
+          bytes = await readWholeFilm(pupil, key);
+        } catch (error) {
+          // It may have changed since it was listed, or gone, which there's no need to say.
+          const code = (error as { code?: unknown } | null)?.code;
+          const now = (await look()).find((film) => film.key === key)?.state;
+          const why = code === 'locked' ? 'held' : code === 'newer' ? 'newer' : 'damaged';
+          if (now || code !== 'not_found') unopened.push({ pupil: owner, state: now ?? why });
+          continue;
+        }
+        files.push({ folder, file: unique(plainName(name, 'My film'), taken, EXTENSION), bytes });
       }
     }
+    if (files.length === 0 && (unopened.length > 0 || unchecked))
+      return { ok: true, count: 0, unopened, unchecked };
     return { ok: true, count: await picker.collect(files), unopened, unchecked };
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
@@ -140,6 +160,10 @@ export interface HandBackReport {
     readonly reason: string;
   }[];
 }
+
+/** Whether a pupil's folder keeps any of the film's files once, beside its versions. */
+const hasKeptFiles = ({ manifest }: Production) =>
+  (manifest.sounds ?? []).length > 0 || (manifest.pictures ?? []).length > 0;
 
 /**
  * Hand back: every `.storystage` file in the picked folder's pupil folders, checked, then written
@@ -177,19 +201,19 @@ export async function handBackClass(
       // Shortened to make room for the ending, so a title of the full 80 characters fits too.
       const name = fitName(opened.production.manifest.title, ' (handed back)');
       const into = await classes.folder(pupil);
-      if (opened.status === 'ok' && (opened.production.manifest.sounds ?? []).length > 0) {
-        // A new production writes all its sounds once into its own folder (spec 03, 1.4.1).
+      if (opened.status === 'ok' && hasKeptFiles(opened.production)) {
+        // A new production writes its sounds and pictures once into its own folder (spec 03, 1.4.1).
         const names = new Map<string, string>();
-        await nameSounds(opened.production, opened.files, names);
+        await nameKeptFiles(opened.production, opened.files, names);
         const packed = packVersion(opened.production, opened.files, names);
         await into.write(null, name, packed.bytes, {
           kept: {
             uses: packed.uses,
-            add: [...packed.sounds].map(([n, b]) => ({ name: n, bytes: b })),
+            add: [...packed.kept].map(([n, b]) => ({ name: n, bytes: b })),
           },
         });
       } else {
-        // As it was: a film without sounds is its own version. One that's older is migrated,
+        // As it was: a film with neither is its own version. One that's older is migrated,
         // and one that's newer kept whole, when it's opened, as any saved in the folder.
         await into.write(null, name, bytes);
       }

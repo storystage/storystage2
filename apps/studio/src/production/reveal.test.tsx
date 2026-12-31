@@ -94,6 +94,39 @@ describe('the Code editor opened at a block', () => {
     await waitFor(() => expect(opened.at(-1)).toEqual({ method, selection: [node], focus: node }));
   });
 
+  // The code starts low on the page: on a small laptop, "Go to the block" seemed to do nothing.
+  it('brings the code into view, once, and not when no block was asked for', async () => {
+    const into = vi.fn<(this: Element) => void>();
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = into;
+    try {
+      const { node } = blockIn(methods.length - 1);
+      const stage = (reveal: { node: NodeId; n: number } | null) => (
+        <ProductionStage
+          production={p}
+          scene={scene}
+          host={{} as EditorHost}
+          onGoToStoryboard={() => {}}
+          announcement=""
+          reveal={reveal}
+        />
+      );
+      const panels = () =>
+        into.mock.contexts.filter((el) => (el as Element).getAttribute('role') === 'tabpanel');
+      const { rerender } = render(stage(null));
+      await waitFor(() => expect(opened).toHaveLength(1));
+      await new Promise((done) => requestAnimationFrame(done));
+      expect(panels()).toHaveLength(0);
+      rerender(stage({ node, n: 1 }));
+      await waitFor(() => expect(panels()).toHaveLength(1));
+      // The same block again, after scrolling away.
+      rerender(stage({ node, n: 2 }));
+      await waitFor(() => expect(panels()).toHaveLength(2));
+    } finally {
+      Element.prototype.scrollIntoView = was;
+    }
+  });
+
   it('opens on the scene’s first method otherwise', async () => {
     render(
       <ProductionStage

@@ -2,8 +2,10 @@ import type { BackstageItem } from '@storystage/backstage';
 import { nodeId, type Statement } from '@storystage/ast';
 import {
   exampleProduction,
+  withSceneCues,
   withSceneMusic,
   withSound,
+  type FilmPicture,
   type MusicCue,
   type Production,
   type SoundClip,
@@ -449,6 +451,13 @@ describe('usedSounds', () => {
     expect(usedSounds(p)).toEqual([]);
   });
 
+  it('gives one a background cue plays, too', () => {
+    const p = withClips(BIRDSONG, THEME);
+    const s1 = p.manifest.runningOrder[0]!.scene;
+    const both = withSceneCues(p, s1, 'background', [cue('sn2')]);
+    expect(usedSounds(both).map((c) => c.id)).toEqual(['sn2']);
+  });
+
   it('leaves out a cue in a scene the running order doesn’t play', () => {
     const p = withClips(THEME);
     const s1 = p.manifest.runningOrder[0]!.scene;
@@ -517,5 +526,78 @@ describe('AAC_ENCODER_CREDITS (11.5, decision 0094)', () => {
     );
     expect(roll).not.toContain('FFmpeg');
     expect(roll).not.toContain('Mediabunny');
+  });
+});
+
+describe('pictures on billboards and shapes (format 1.21.0; the owner, 30 Dec 2026)', () => {
+  const picture = (id: string, over: Partial<FilmPicture> = {}): FilmPicture => ({
+    id,
+    file: `${id}.png`,
+    label: `Ana Smith's drawing ${id}`,
+    width: 64,
+    height: 64,
+    bytes: 100,
+    licence: 'own-work',
+    credit: 'Picture, made by our class',
+    ...over,
+  });
+  const BY = { licence: 'CC-BY-4.0', credit: 'Picture by Lee Moss (CC BY 4.0)' } as const;
+
+  /** Scene 1 with a billboard and a box, showing pictures by their ids. */
+  function showing(
+    pictures: readonly FilmPicture[],
+    front: string,
+    back?: string,
+    box?: string,
+  ): Production {
+    const p = using(['standIn:board', 'standIn:box']);
+    const [first, ...rest] = p.scenes;
+    const [board, shape] = first!.setup.objects;
+    const objects = [
+      {
+        ...board!,
+        class: 'Billboard',
+        frontPicture: front,
+        ...(back ? { backPicture: back } : {}),
+      },
+      { ...shape!, class: 'Prop', ...(box ? { frontPicture: box } : {}) },
+    ] as Production['scenes'][number]['setup']['objects'];
+    return {
+      ...p,
+      manifest: { ...p.manifest, pictures },
+      scenes: [{ ...first!, setup: { ...first!.setup, objects } }, ...rest],
+    };
+  }
+  const credited = (p: Production) => mandatoryCredits(p, () => undefined);
+
+  it('credits each picture the film shows by its own line, and never says its description', () => {
+    const p = showing([picture('p1'), picture('p2', BY)], 'p1', undefined, 'p2');
+    expect(credited(p)).toEqual([
+      {
+        heading: 'Pictures',
+        lines: [
+          { text: 'Picture by Lee Moss (CC BY 4.0)', licence: expect.anything(), imported: true },
+          { text: 'Picture, made by our class', imported: true },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(filmCredits(p, () => undefined))).not.toMatch(/Ana|drawing|\.png/);
+  });
+
+  it('gives the same line once, and leaves out a picture nothing shows', () => {
+    const all = [picture('p1'), picture('p2'), picture('p3', BY)];
+    expect(credited(showing(all, 'p1', 'p2', 'p1'))).toEqual([
+      { heading: 'Pictures', lines: [{ text: 'Picture, made by our class', imported: true }] },
+    ]);
+  });
+
+  it('rolls them after the models and before the sounds', () => {
+    const p = showing([picture('p1')], 'p1');
+    const [first, ...rest] = p.scenes;
+    const owl = { ...first!.setup.objects[1]!, model: CAST.owl!.id };
+    const setup = { ...first!.setup, objects: [first!.setup.objects[0]!, owl] };
+    const film = { ...p, scenes: [{ ...first!, setup }, ...rest] };
+    const blocks = mandatoryCredits(film, () => CAST.owl, { voiced: true });
+    expect(blocks.map((b) => b.heading)).toEqual(['Cast', 'Pictures', 'Voices']);
   });
 });

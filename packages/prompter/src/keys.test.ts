@@ -78,32 +78,32 @@ describe('which keys a when step is for (spec 02, section 6a)', () => {
     expect(problems([when('arrowKeyPress', 'left')])).toEqual([]);
     expect(problems([when('numberKeyPress', '3, digit4')])).toEqual([]);
     expect(problems([when('arrowKeyPress', 'a')])).toEqual([
-      "A arrowKeyPress event isn't for a: it's for up, down, left, right.",
+      '“when an arrow key is pressed” isn’t for a: it’s for up, down, left, right.',
     ]);
     expect(problems([when('numberKeyPress', 'space')])).toEqual([
-      "A numberKeyPress event isn't for space: it's for digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9.",
+      '“when a number key is pressed” isn’t for space: it’s for digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9.',
     ]);
     expect(problems([when('arrowKeyPress', 'Left arrow')])).toEqual([]);
     expect(problems([when('keyPress', 'spacebar')])).toEqual([
-      "spacebar isn't a key. Use a Key name, such as space or w.",
+      'spacebar isn’t a key. Use a Key name, such as space or w.',
     ]);
   });
 
   it('refuses an empty list, a key twice, keys given twice, and keys on another event', () => {
     expect(problems([when('keyPress', '')])).toEqual([
-      'Say which keys a keyPress event is for, or leave keys out for any key.',
+      'Say which keys “when a key is pressed” is for, or leave keys out for any key.',
     ]);
     expect(problems([when('keyPress', 'space, space')])).toEqual([
-      'A keyPress event names space twice.',
+      '“when a key is pressed” names space twice.',
     ]);
     // `key` is `keys` by another name (spec 04, section 6.10), so it's once, as either.
     const key = { name: 'key', value: 'space' };
     expect(problems([when('keyPress', undefined, { details: [key] })])).toEqual([]);
     expect(
       problems([when('keyPress', 'enter', { details: [key, { name: 'keys', value: 'enter' }] })]),
-    ).toEqual(['A keyPress event says which keys once, as keys.']);
+    ).toEqual(['“when a key is pressed” says which keys once, as keys.']);
     expect(problems([when('clickOnObject', 'space', { actor: 'penguin' })])).toEqual([
-      'A clickOnObject event has no keys setting.',
+      '“when an object is clicked” has no keys setting.',
     ]);
   });
 });

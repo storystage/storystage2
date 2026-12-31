@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { EditSession } from './session.ts';
 import { sampleProgram } from './testing.ts';
 import { SCHEMA_VERSION } from './version.ts';
-import { compareVersions, MIGRATIONS, openProgram, type Migration } from './versions.ts';
+import {
+  compareVersions,
+  isNewerProgram,
+  MIGRATIONS,
+  openProgram,
+  type Migration,
+} from './versions.ts';
 
 const raw = (version = SCHEMA_VERSION) => ({ ...sampleProgram(), schemaVersion: version });
 
@@ -15,6 +21,20 @@ describe('compareVersions', () => {
     ['1.10.0', '1.9.0', 1],
   ])('%s against %s', (a, b, expected) => {
     expect(Math.sign(compareVersions(a, b))).toBe(expected);
+  });
+});
+
+describe('isNewerProgram', () => {
+  it.each([
+    [raw('99.0.0'), true],
+    [raw(), false],
+    [raw('1.0.0'), false],
+    [raw('soon'), false],
+    [{ types: [] }, false],
+    [null, false],
+    ['99.0.0', false],
+  ])('%#', (value, newer) => {
+    expect(isNewerProgram(value)).toBe(newer);
   });
 });
 
@@ -46,9 +66,9 @@ describe('openProgram', () => {
     if (opened.status === 'broken') expect(opened.problems.length).toBeGreaterThan(0);
   });
 
-  it('has no migrations yet: 1.0.0 is the first version', () => {
+  it('has no migrations yet: 1.1.0 only added the mark "made with AI"', () => {
     expect(MIGRATIONS).toEqual([]);
-    expect(SCHEMA_VERSION).toBe('1.0.0');
+    expect(SCHEMA_VERSION).toBe('1.1.0');
   });
 
   describe('migrating', () => {
@@ -158,7 +178,7 @@ describe('openProgram', () => {
     });
 
     it('opens with things it does not know', () => {
-      const value = { ...raw('1.1.0'), mood: 'happy' };
+      const value = { ...raw('1.2.0'), mood: 'happy' };
       expect(openProgram(value).status).toBe('readOnly');
     });
 

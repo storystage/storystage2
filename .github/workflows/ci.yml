@@ -40,6 +40,8 @@ jobs:
       # Not cached: a fetch by commit checks every file, and the folder is over 600 MB.
       - name: The shipped Backstage, for WP3's test (fetched at the pinned commit, not kept here)
         run: pnpm -w run backstage:fetch
+      - name: No Backstage file that a public Windows version has is missing (spec 05, 4.9)
+        run: node apps/desktop/scripts/dropped-files.mjs --backstage .backstage
       - run: pnpm test
         env:
           ALICE_STARTERS: ${{ runner.temp }}/alice-starters
