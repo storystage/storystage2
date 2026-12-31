@@ -962,6 +962,11 @@ export function ProductionStage({
                       }
                     : {})}
                   canEdit={!!studio && studio.readOnly === null}
+                  emptyBoards={
+                    pictures?.canAdd && studio?.readOnly === null
+                      ? words.t('billboard.bestSizeBoard')
+                      : null
+                  }
                   onEditable={(stage, shown) => setPoseStage(stage ? { stage, shown } : null)}
                   onMoved={(target, transform) => {
                     if (!studio) return;

@@ -13,17 +13,13 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
-import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import type { StandInShape, Transform, Vec3 } from '@storystage/story-api';
+import type { StandInShape, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
-import { paintColour } from '../paint.ts';
-import { STAND_IN_BOX, type ObjectState } from '../timeline.ts';
-import { color3, plainMaterial } from './materials.ts';
-import { ObjectView, type Motion, type ViewParts } from './view.ts';
+import { STAND_IN_BOX } from '../timeline.ts';
+import { plainMaterial } from './materials.ts';
+import { ObjectView, type ViewParts } from './view.ts';
 
 const PALE = { r: 0.82, g: 0.84, b: 0.88 };
 const DARK = { r: 0.32, g: 0.36, b: 0.44 };
@@ -89,19 +85,14 @@ function addLabel(text: string, name: string, scene: Scene): AbstractMesh | null
 /** Round things have this many sides: a ball a metre across shows no corners a few steps away. */
 const SIDES = 48;
 
-/** 3D text has its words drawn (`words.ts`). */
-type DrawnShape = Exclude<StandInShape, 'text'>;
+/** 3D text has its words drawn (`words.ts`), and a billboard has two sides (`board.ts`). */
+type DrawnShape = Exclude<StandInShape, 'text' | 'billboard'>;
 
 /** Alice's shapes are white until they're painted. */
 const WHITE = { r: 1, g: 1, b: 1 };
 
 /** The mesh of a simple shape, centred, filling `size`: the box the timeline measures. */
-function shapeMesh(
-  shape: Exclude<DrawnShape, 'billboard'>,
-  name: string,
-  { x, y, z }: Vec3,
-  scene: Scene,
-): Mesh {
+function shapeMesh(shape: DrawnShape, name: string, { x, y, z }: Vec3, scene: Scene): Mesh {
   if (shape === 'box') return CreateBox(name, { width: x, height: y, depth: z }, scene);
   if (shape === 'ball')
     return CreateSphere(
@@ -130,57 +121,12 @@ function shapeMesh(
   return mesh;
 }
 
-/** A board's front with its edges, or its back: two pieces, as each has a paint of its own. */
-function boardPart(name: string, { x, y, z }: Vec3, isBack: boolean, scene: Scene): Mesh {
-  const mesh = CreateBox(name, { width: x, height: y, depth: z }, scene);
-  const normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
-  mesh.setIndices(mesh.getIndices()!.filter((v) => normals[3 * v + 2]! < -0.5 === isBack));
-  return mesh;
-}
-
-/** A billboard: a flat board whose back is as its front until it has a paint of its own. */
-class BoardView extends ObjectView {
-  private readonly front: StandardMaterial;
-  private readonly back: StandardMaterial;
-
-  constructor(parts: ViewParts, front: StandardMaterial, back: StandardMaterial) {
-    super({ ...parts, paintable: [front, back] });
-    this.front = front;
-    this.back = back;
-  }
-
-  override show(state: ObjectState, where: Transform, motion?: Motion): void {
-    super.show(state, where, motion);
-    const { backPaint, backPaintBlend: blend } = state;
-    const painted = (paint: string | null) => {
-      const colour = paint === null ? null : paintColour(paint);
-      return colour ? color3(colour) : this.front.diffuseColor;
-    };
-    this.back.diffuseColor = blend
-      ? Color3.Lerp(painted(blend.from), painted(backPaint), blend.amount)
-      : painted(backPaint);
-  }
-}
-
 /** A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. */
 export function buildShape(name: string, shape: DrawnShape, scene: Scene, box: Box): ObjectView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
   root.rotationQuaternion = Quaternion.Identity();
   const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
-  if (shape === 'billboard') {
-    const [front, back] = (['front', 'back'] as const).map((side) => {
-      const part = `${name} ${side}`;
-      const mesh = boardPart(part, size, side === 'back', scene);
-      mesh.parent = root;
-      mesh.position.y = (min.y + max.y) / 2;
-      const surface = plainMaterial(part, WHITE, scene);
-      mesh.material = surface;
-      return { mesh, surface };
-    });
-    const meshes = [front!.mesh, back!.mesh];
-    return new BoardView({ root, meshes, box, paintable: [] }, front!.surface, back!.surface);
-  }
   const mesh = shapeMesh(shape, `${name} ${shape}`, size, scene);
   mesh.parent = root;
   mesh.position.y = (min.y + max.y) / 2;

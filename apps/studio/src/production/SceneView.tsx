@@ -124,6 +124,8 @@ export interface SceneViewProps {
   onTrack?(event: TrackEvent): void;
   /** False on a film that can't be changed: no handles and no Move the camera here. */
   readonly canEdit?: boolean;
+  /** What an empty billboard says while the set-up shows, over its cross. Left out, it has none. */
+  readonly emptyBoards?: string | null;
   /**
    * A model dragged from Backstage was dropped on the view: its id, and where the ground is under
    * the pointer (null above the horizon).
@@ -390,6 +392,10 @@ export default function SceneView(props: SceneViewProps) {
   useEffect(() => {
     editable?.editing(idle && canEdit);
   }, [editable, idle, canEdit]);
+  const emptyBoards = props.emptyBoards ?? null;
+  useEffect(() => {
+    editable?.emptyBoards(emptyBoards);
+  }, [editable, emptyBoards]);
   // Learn's guided films check which view is chosen, and that Look around's has moved.
   useEffect(() => {
     if (!active) return;
