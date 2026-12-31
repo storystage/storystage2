@@ -276,6 +276,10 @@ export class BabylonStage implements EditableStage {
   private film: FilmLooks | null = null;
   /** How many live frames have been left out while the looks got ready. */
   private waited = 0;
+  /** `stopLive` stopped it, so its last picture is what's seen. */
+  private stopped = false;
+  /** The canvas changed size meanwhile. */
+  private resized = false;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   /** Moving things while a film plays (spec 23). */
@@ -739,6 +743,8 @@ export class BabylonStage implements EditableStage {
   startLive(beforeFrame: () => void = () => {}): void {
     this.stopLive();
     if (this.gone) return;
+    this.stopped = false;
+    if (this.resized) this.resize();
     this.drawing = () => {
       beforeFrame();
       // The picture stays as it was for the moment a first look takes to get ready: a black and
@@ -752,8 +758,10 @@ export class BabylonStage implements EditableStage {
   }
 
   stopLive(): void {
-    if (this.drawing) this.engine.stopRenderLoop(this.drawing);
+    if (!this.drawing) return;
+    this.engine.stopRenderLoop(this.drawing);
     this.drawing = null;
+    this.stopped = true;
   }
 
   /**
@@ -774,9 +782,13 @@ export class BabylonStage implements EditableStage {
     for (const listener of [...this.goneListeners]) listener();
   }
 
-  /** Call when the canvas changes size. */
+  /**
+   * Call when the canvas changes size. A new size clears the canvas, so a stage that's stopped keeps
+   * its last picture, scaled by the page, and takes the size as it draws again (S5).
+   */
   resize(): void {
-    this.engine.resize();
+    this.resized = this.stopped;
+    if (!this.stopped) this.engine.resize();
   }
 
   stateHash(): number {

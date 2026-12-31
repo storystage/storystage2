@@ -237,6 +237,28 @@ describe('live play', () => {
     expect(frame.mock.calls.length).toBeLessThanOrEqual(stopped + 1);
   });
 
+  it('keeps its last picture through a change of size while it’s stopped (S5)', async () => {
+    const engine = headlessEngine();
+    const stage = new BabylonStage(engine);
+    await stage.load(SETUP);
+    const sized = vi.spyOn(engine, 'resize');
+    stage.resize();
+    stage.startLive();
+    stage.resize();
+    expect(sized).toHaveBeenCalledTimes(2);
+    stage.stopLive();
+    // A new size clears the canvas, and nothing would draw on it.
+    stage.resize();
+    stage.resize();
+    expect(sized).toHaveBeenCalledTimes(2);
+    stage.startLive();
+    expect(sized).toHaveBeenCalledTimes(3);
+    stage.stopLive();
+    stage.startLive();
+    expect(sized).toHaveBeenCalledTimes(3);
+    stage.dispose();
+  });
+
   it('has one loop at a time', async () => {
     const stage = new BabylonStage(headlessEngine());
     await stage.load(SETUP);
