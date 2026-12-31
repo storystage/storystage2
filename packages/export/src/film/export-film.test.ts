@@ -4,6 +4,7 @@ import {
   withFilmKind,
   withSceneMusic,
   withSound,
+  type FilmPicture,
   type Production,
 } from '@storystage/production';
 import {
@@ -17,7 +18,13 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { measure } from '@storystage/playback';
-import { STORY_LIBRARY, micros, type BackstageId } from '@storystage/story-api';
+import {
+  STORY_LIBRARY,
+  micros,
+  objectId,
+  type BackstageId,
+  type SceneObjectSetup,
+} from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   AudioChunk,
@@ -227,6 +234,38 @@ describe('exportFilm', () => {
     expect(small.encoder.log.config).not.toHaveProperty('steadyBitrate');
   });
 
+  it.each([
+    ['while it’s measured', 1],
+    ['only while it’s drawn', 2],
+  ])(
+    'refuses, and never saves a film that stops, when the stage breaks %s (S4)',
+    async (_, run) => {
+      const { options, encoder } = setup();
+      const stage = new FakeStage();
+      const schedule = stage.schedule.bind(stage);
+      const load = stage.load.bind(stage);
+      let loads = 0;
+      stage.load = async (...args) => {
+        loads++;
+        await load(...args);
+      };
+      // The example has three scenes, so the drawing's first load is the fourth.
+      stage.schedule = (commands) => {
+        if (loads > (run - 1) * 3 && commands.some((c) => c.kind === 'say'))
+          throw new TypeError('Cannot read the shot.');
+        schedule(commands);
+      };
+      vi.stubGlobal('reportError', vi.fn());
+      const refused = await exportFilm({ ...options, stage }).catch((e: unknown) => e);
+      vi.unstubAllGlobals();
+      expect(refused).toBeInstanceOf(FilmRefused);
+      expect((refused as FilmRefused).reasons[0]).toMatch(/went wrong inside StoryStage/);
+      // For the self-test's report, which gives its kind and place.
+      expect((refused as FilmRefused).cause).toBeInstanceOf(TypeError);
+      expect(encoder.log.cancelled).toBe(run === 2);
+    },
+  );
+
   it('refuses a film too long for 4K before drawing it, and makes it at 1080p', async () => {
     await settle();
     // Its credits count too: 3 seconds for every 12 names.
@@ -423,6 +462,8 @@ describe('exportFilm', () => {
       // On a Chromebook, 10 until a real one passes there (S1, 29 Dec), then 15 at 720p alone.
       for (const resolution of ['720p', '1080p'] as const)
         expect(longestFilm({ toDisk: true, computer: 'chromebook' }, resolution)).toBe(micros(600));
+      // In the Windows app too (S1, 31 Dec), then 15.
+      expect(longestFilm({ toDisk: true, computer: 'windowsApp' })).toBe(micros(600));
     });
 
     it('discards the file once, whatever stops it', async () => {
@@ -561,6 +602,52 @@ function fakeVoices(silent: readonly string[] = []) {
   };
   return { voices, prepared };
 }
+
+describe('exportFilm: what goes missing part-way', () => {
+  const film = exampleProduction();
+  const model = 'film/penguin' as BackstageId;
+  /** A stage that can't find the second scene's penguin from that scene's `from`th load on. */
+  const losing = (from: number): Stage => {
+    const stage = new FakeStage();
+    const load = stage.load.bind(stage);
+    let loads = 0;
+    let gone = false;
+    stage.load = async (setup, options) => {
+      const second = setup === film.scenes[1]!.setup;
+      if (second) loads++;
+      gone = second && loads >= from;
+      await load(setup, options);
+    };
+    stage.missing = () => (gone ? [{ kind: 'model', object: objectId('penguin'), model }] : []);
+    return stage;
+  };
+
+  it('stops the export when a model was there as the film was measured, and isn’t now', async () => {
+    const { options, parts, encoder } = setup({
+      production: film,
+      stage: losing(2),
+      titleCard: false,
+    });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons).toEqual([
+      'StoryStage can’t find the model for penguin in scene 2 any more, so the export stopped. No video was saved. Open your film, then export it again.',
+    ]);
+    expect(encoder.log.cancelled).toBe(true);
+    // Before the second scene's first picture.
+    const { scenes } = await measureForExport({ ...options, stage: new FakeStage() });
+    const drawn = parts.flatMap((p) => (p.kind === 'film' ? [p.at] : []));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(Math.max(...drawn)).toBeLessThan(scenes[1]!.start);
+  });
+
+  it('still exports a film whose model was missing all along', async () => {
+    const { options } = setup({ production: film, stage: losing(1) });
+    const { file, ...held } = options;
+    expect(file).toBeUndefined();
+    expect((await exportFilm(held)).mp4.byteLength).toBeGreaterThan(0);
+  });
+});
 
 describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
   it('prepares the voices first, as its own step, then encodes one track at 48 kHz', async () => {
@@ -876,5 +963,90 @@ describe('distributionProblems: sounds (decision 0076, format 1.11.0)', () => {
       ...withLicence('not-sure').manifest.sounds![0]!,
     });
     expect(distributionProblems(unused, find)).toEqual([]);
+  });
+});
+
+describe('distributionProblems: pictures (format 1.21.0; the owner, 30 Dec 2026)', () => {
+  const find = (): FilmModel | undefined => PENGUIN;
+  const picture = (id: string, licence: FilmPicture['licence']): FilmPicture => ({
+    id,
+    file: `${id}.jpg`,
+    label: 'Ana at the seaside',
+    width: 64,
+    height: 64,
+    bytes: 100,
+    licence,
+    credit: 'Picture, source not checked',
+  });
+  /** The example with these in its scenes, by scene number. */
+  function placing(
+    pictures: readonly FilmPicture[],
+    placed: Readonly<Record<number, readonly Partial<SceneObjectSetup>[]>>,
+  ): Production {
+    const p = exampleProduction();
+    return {
+      ...p,
+      manifest: { ...p.manifest, pictures },
+      scenes: p.scenes.map((s) => {
+        const n = p.manifest.runningOrder.findIndex((r) => r.scene === s.id) + 1;
+        const base = p.scenes[0]!.setup.objects[0]!;
+        const added = (placed[n] ?? []).map((o) => ({ ...base, ...o }));
+        const objects = [...s.setup.objects, ...added] as SceneObjectSetup[];
+        return { ...s, setup: { ...s.setup, objects } };
+      }),
+    };
+  }
+  const sign = { id: objectId('sign'), class: 'Billboard' } as const;
+  const crate = { id: objectId('crate'), class: 'Prop' } as const;
+
+  it('refuses one nobody is sure of, by its billboard, side and scene, never its description', () => {
+    const p = placing([picture('p1', 'not-sure')], { 2: [{ ...sign, frontPicture: 'p1' }] });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the picture on the front of sign in scene 2 came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside the picture on the Production stage, then export again.',
+    ]);
+  });
+
+  it('says which shape, by its name and scene', () => {
+    const p = placing([picture('p1', 'not-sure')], { 1: [{ ...crate, frontPicture: 'p1' }] });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the picture on crate in scene 1 came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside the picture on the Production stage, then export again.',
+    ]);
+  });
+
+  it('gives one reason for a picture shown in several places', () => {
+    const p = placing([picture('p1', 'CC-BY-NC-4.0')], {
+      1: [{ ...crate, frontPicture: 'p1' }],
+      2: [{ ...sign, frontPicture: 'p1', backPicture: 'p1' }],
+      3: [{ ...sign, backPicture: 'p1' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([
+      'The picture on crate in scene 1, the front of sign in scene 2 and 2 other places may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('gives one reason for all with the same problem, as an Alice world can bring 50', () => {
+    const many = Array.from({ length: 50 }, (_, i) => picture(`p${i}`, 'not-sure'));
+    const p = placing([...many, picture('n1', 'CC-BY-NC-4.0'), picture('n2', 'CC-BY-NC-4.0')], {
+      // Added in another order from the scenes they're in.
+      1: [{ ...crate, frontPicture: 'p49' }],
+      2: [
+        { ...sign, frontPicture: 'p0', backPicture: 'n1' },
+        ...many
+          .slice(1, 49)
+          .map(({ id }) => ({ ...crate, id: objectId(`box${id}`), frontPicture: id })),
+      ],
+      3: [{ ...sign, frontPicture: 'n2' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([
+      'We don’t know where the pictures on crate in scene 1, the front of sign in scene 2 and 48 other places came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside each picture on the Production stage, then export again.',
+      'The pictures on the back of sign in scene 2 and the front of sign in scene 3 may only be used for non-commercial work, so this film can be shown in school but not shared outside it.',
+    ]);
+  });
+
+  it('lets the maker’s own picture go, and one nothing shows', () => {
+    const p = placing([picture('p1', 'own-work'), picture('p2', 'not-sure')], {
+      1: [{ ...sign, frontPicture: 'p1' }],
+    });
+    expect(distributionProblems(p, find)).toEqual([]);
   });
 });

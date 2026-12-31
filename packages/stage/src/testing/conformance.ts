@@ -1259,6 +1259,99 @@ export function describeStageContract(name: string, make: () => Stage | Promise<
       });
     });
 
+    describe('tracks', () => {
+      const tracked: SceneSetup = {
+        ...SETUP,
+        tracks: [
+          { id: 'line', points: [at(-1, 0, 0), at(-1, 0, 4)], looped: false },
+          {
+            id: 'loop',
+            points: [at(-1, 0, 0), at(3, 0, 4), at(-1, 0, 8), at(-5, 0, 4)],
+            looped: true,
+            rails: { gauge: 1 },
+          },
+        ].map((t) => ({ ...t, points: t.points.map(({ position }) => ({ position })) })),
+      };
+      const along = (object: ObjectId, track: string, more: object = {}) =>
+        ({ object, kind: 'goAlong', track: objectId(track), ...more }) as const;
+
+      it('are gone along at a steady speed, in as long as the stage says', async () => {
+        const stage = await loaded(tracked);
+        const action = along(cat, 'line', { speed: 0.5 });
+        const { value } = stage.answer({ kind: 'naturalDuration', action, at: micros(0) });
+        expect(value).toBe(micros(8));
+        stage.schedule([{ ...cmd(0, 8, action), style: 'beginAndEndAbruptly' }]);
+        for (const t of [2, 4, 8]) {
+          stage.seek(micros(t));
+          close(stage.transform(cat).position.x, -1);
+          close(stage.transform(cat).position.z, t / 2);
+        }
+      });
+
+      it('are travelled to first, and take the camera round', async () => {
+        const stage = await loaded(tracked);
+        stage.schedule([
+          cmd(0, 6, along(dog, 'line', { backwards: true })),
+          cmd(0, 6, along(CAMERA, 'loop')),
+        ]);
+        stage.seek(micros(6));
+        // Backwards, it goes to the end of the track, then to its start.
+        close(stage.transform(dog).position.x, -1);
+        close(stage.transform(dog).position.z, 0);
+        close(stage.transform(CAMERA).position.x, -1);
+        close(stage.transform(CAMERA).position.y, 2);
+      });
+
+      it('are not objects, and one that is not there is refused', async () => {
+        const stage = await loaded(tracked);
+        expect(stage.objects()).not.toContain('line');
+        expect(() => stage.schedule([cmd(0, 1, along(cat, 'other'))])).toThrow(StageError);
+      });
+    });
+
+    describe('the joystick', () => {
+      const steer = (start: number, object: ObjectId, forwards: number, across: number) =>
+        cmd(start, 0, { object, kind: 'steer', forwards, across, speed: 1 });
+
+      it('takes something along until the next push, turning to its right', async () => {
+        const stage = await loaded();
+        stage.seek(micros(0));
+        const { position, rotation } = stage.transform(cat);
+        const turn = heading(rotation);
+        stage.schedule([steer(0, cat, 1, 0), steer(2, cat, 0, 1), steer(3, cat, 0, 0)]);
+        for (const t of [2, 9]) {
+          stage.seek(micros(t));
+          close(stage.transform(cat).position.x, position.x + 2 * Math.sin(turn * 2 * Math.PI));
+          close(stage.transform(cat).position.z, position.z + 2 * Math.cos(turn * 2 * Math.PI));
+        }
+        const turned = heading(stage.transform(cat).rotation) - turn;
+        close(((turned % 1) + 1) % 1, 0.75);
+      });
+
+      it('stops when a scene is loaded, though it was still pushed (S2)', async () => {
+        const stage = await loaded();
+        stage.schedule([steer(0, cat, 1, 0)]);
+        stage.seek(micros(2));
+        const start = SETUP.objects.find((o) => o.id === cat)!.transform.position;
+        close(Math.abs(stage.transform(cat).position.z - start.z), 2);
+        await stage.load(SETUP);
+        for (const t of [0, 5]) {
+          stage.seek(micros(t));
+          close(stage.transform(cat).position.x, start.x);
+          close(stage.transform(cat).position.z, start.z);
+        }
+        // Still pushed as the new scene starts: its own event says so again.
+        stage.schedule([steer(5, cat, 1, 0)]);
+        stage.seek(micros(6));
+        close(Math.abs(stage.transform(cat).position.z - start.z), 1);
+      });
+
+      it('goes no further than all the way', async () => {
+        const stage = await loaded();
+        expect(() => stage.schedule([steer(0, cat, 1.5, 0)])).toThrow(StageError);
+      });
+    });
+
     describe('markers', () => {
       const spot = objectId('spot');
       const marked: SceneSetup = {

@@ -317,10 +317,27 @@
   padding: 1px 6px;
   border-radius: 6px;
   font-size: 14px;
+  font-style: normal;
   font-weight: 700;
   line-height: 1.2;
   color: var(--tl-program);
   background: var(--tl-prompter);
+}
+
+/* The mark that's saved with the film: only an outline, in the row's own text colour. */
+.tl-ai-saved {
+  border: 1px solid currentcolor;
+  padding: 0 5px;
+  color: inherit;
+  background: none;
+}
+
+/* Drawn in the badge's text colour. Under about 14 px its gap closes up. */
+.tl-ai-pencil {
+  width: 14px;
+  height: 14px;
+  margin-inline-start: 4px;
+  fill: currentcolor;
 }
 
 .tl-hl-error {
@@ -781,6 +798,18 @@
 }
 
 /* A value menu with nothing in it says why (7.17). */
+.tl-menu-says {
+  margin: 0;
+  padding: 8px 12px;
+  max-width: 380px;
+  color: var(--tl-ink-2);
+  border-bottom: 1px solid var(--tl-program-line);
+}
+
+.tl-ask-note {
+  color: var(--tl-ink-2);
+}
+
 .tl-menu-note {
   color: var(--tl-ink-2);
   white-space: normal;

@@ -3,6 +3,7 @@ import type { CaptionText } from '@storystage/export';
 import { FILM_CAP, type Timeline } from '@storystage/playback';
 import {
   moveScene,
+  needsKeyboard,
   viewerActs,
   type FrameId,
   type Production,
@@ -75,14 +76,30 @@ export interface RoughCutProps {
   readonly showing?: Showing | null;
   /** The scene is waiting for a click or a key, so a note says so. */
   readonly waiting?: boolean;
+  /** The host has no picture to show, and says so over the player. */
+  readonly noPicture?: boolean;
   onPlayPause(): void;
   /** Play from a moment: a scene's start, or a point inside it (fast-forward). */
   onSeek(t: Micros): void;
-  /** The stage's picture, which the host makes. */
+  /** The stage's picture, which the host makes, with anything drawn over it behind the captions. */
   readonly player: ReactNode;
+  /**
+   * A row under the picture and inside the player, so it's there in full screen too, where the
+   * picture gets smaller for it and is never covered (Move things, spec 23 section 4).
+   */
+  readonly below?: ReactNode;
   /** The captions showing now (`captionsAt`), earliest first. Always on here. */
   readonly captions: readonly CaptionText[];
   readonly error: RoughCutError | null;
+  /** Covers the picture while nothing plays: a question about a saved place. */
+  readonly cover?: ReactNode;
+  /**
+   * What's said about a saved place. It comes under everything else, so nothing else moves. In full
+   * screen it's between the picture and its buttons, so those stay where they are.
+   */
+  readonly line?: ReactNode;
+  /** "Start again", for a film that somebody plays; without it, there's no such button. */
+  onStartAgain?(): void;
   /** Opens the block in the Code editor, with the place if it changes. */
   onOpenProductionStage(node: NodeId, place: Place | null): void;
   /** A running order change, one undo step through the production's session. */
@@ -106,6 +123,8 @@ export function RoughCut(props: RoughCutProps) {
   const voices = props.starting?.voices ?? null;
   const timeline = props.timeline ?? MEASURING;
   const all = segments(p, timeline);
+  // The scene the bar stops in, though the film goes on.
+  const stopped = timeline.end.kind === 'goesOn' ? (all.at(-1) ?? null) : null;
   const there = sceneAt(all, time);
   const showing = props.showing ?? null;
   // Not on the bar: a click led to a scene the film doesn't play by itself.
@@ -144,41 +163,48 @@ export function RoughCut(props: RoughCutProps) {
         role="region"
         aria-label={words.t('roughCut.player')}
       >
-        {props.player}
-        {label && (
-          <span className="sr-player-label">
-            {label.frame === null
-              ? words.t('roughCut.label.scene', { scene: label.scene })
-              : words.t('roughCut.label.frame', { scene: label.scene, frame: label.frame })}
-          </span>
-        )}
-        {props.captions.length > 0 && (
-          <div className="sr-captions" aria-live="off">
-            {props.captions.map((c, i) => (
-              <p key={i} className="sr-caption">
-                {c.thoughtFrom === undefined ? (
-                  c.text
-                ) : (
-                  // A thought's own words in italics; its name and "(thinks):" upright (D).
-                  <>
-                    {c.text.slice(0, c.thoughtFrom)}
-                    <i>{c.text.slice(c.thoughtFrom)}</i>
-                  </>
-                )}
-              </p>
-            ))}
+        <div className="sr-frame">
+          <div className="sr-picture">
+            {props.player}
+            {label && !props.noPicture && (
+              <span className="sr-player-label">
+                {label.frame === null
+                  ? words.t('roughCut.label.scene', { scene: label.scene })
+                  : words.t('roughCut.label.frame', { scene: label.scene, frame: label.frame })}
+              </span>
+            )}
+            {props.captions.length > 0 && (
+              <div className="sr-captions" aria-live="off">
+                {props.captions.map((c, i) => (
+                  <p key={i} className="sr-caption">
+                    {c.thoughtFrom === undefined ? (
+                      c.text
+                    ) : (
+                      // A thought's own words in italics; its name and "(thinks):" upright (D).
+                      <>
+                        {c.text.slice(0, c.thoughtFrom)}
+                        <i>{c.text.slice(c.thoughtFrom)}</i>
+                      </>
+                    )}
+                  </p>
+                ))}
+              </div>
+            )}
+            {props.cover && <div className="sr-cover">{props.cover}</div>}
+            {fullScreen.filled && (
+              <div className="sr-leave" ref={leaveRef}>
+                <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
+                  {words.t('roughCut.leaveFullScreen')}
+                </Button>
+              </div>
+            )}
           </div>
-        )}
-        {fullScreen.filled && (
-          <div className="sr-leave" ref={leaveRef}>
-            <Button variant="strong" icon="fullscreen_exit" onPress={fullScreen.leave}>
-              {words.t('roughCut.leaveFullScreen')}
-            </Button>
-          </div>
-        )}
+        </div>
+        {fullScreen.on && props.line}
+        {props.below && <div className="sr-below">{props.below}</div>}
       </div>
 
-      {!ready && (
+      {!ready && !props.noPicture && (
         <NeutralNote>
           <span role="status">{words.t('roughCut.measuring')}</span>
         </NeutralNote>
@@ -195,6 +221,11 @@ export function RoughCut(props: RoughCutProps) {
               {going ? words.t('roughCut.pause') : words.t('roughCut.play')}
             </Button>
             <span className="sr-time">{timeLabel(time, timeline)}</span>
+            {props.onStartAgain && (
+              <Button variant="quiet" icon="replay" onPress={props.onStartAgain}>
+                {words.t('roughCut.startAgain')}
+              </Button>
+            )}
             <Button variant="secondary" icon="fullscreen" onPress={fullScreen.open}>
               {words.t('roughCut.fullScreen')}
             </Button>
@@ -234,7 +265,7 @@ export function RoughCut(props: RoughCutProps) {
           {/* Always there, so a screen reader hears it when it's filled. */}
           <div role="status">
             {voices && <MakingVoices left={voices.of - voices.made} />}
-            {props.waiting && scene && <NeutralNote>{words.t(waitingFor(p, scene))}</NeutralNote>}
+            {props.waiting && scene && <NeutralNote>{waitingFor(p, scene)}</NeutralNote>}
           </div>
           {voices && (
             <div
@@ -250,8 +281,20 @@ export function RoughCut(props: RoughCutProps) {
             </div>
           )}
 
+          {!fullScreen.on && props.line}
+
           {timeline.end.kind === 'cap' && (
             <NeutralNote>{words.t('roughCut.cap', { minutes: FILM_CAP / 60_000_000 })}</NeutralNote>
+          )}
+          {stopped && (
+            <NeutralNote>
+              {words.t(
+                stopped.number === p.manifest.runningOrder.length
+                  ? 'roughCut.goesOn'
+                  : 'roughCut.goesOnMissing',
+                { n: stopped.number },
+              )}
+            </NeutralNote>
           )}
           {timeline.missing.map(({ scene, missing }) => {
             const n = p.manifest.runningOrder.findIndex((r) => r.scene === scene) + 1;
@@ -354,12 +397,35 @@ function MakingVoices({ left }: { readonly left: number }) {
   );
 }
 
-/** The note for a scene that's waiting, by what it listens for (D's words, 25 Dec 2026). */
-function waitingFor(p: Production, scene: SceneId) {
-  const { clicks, keys, clickFirst } = viewerActs(p.program, p, scene);
-  if (!keys) return 'roughCut.waiting.clicks';
-  if (clicks) return clickFirst ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both';
-  return clickFirst ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys';
+/** The note for a scene that's waiting, by what it listens for (D's words, 25 and 28 Dec 2026). */
+function waitingFor(p: Production, scene: SceneId): string {
+  const { clicks, keys, moves, joystick, clickFirst } = viewerActs(p.program, p, scene);
+  const first = keys && clickFirst;
+  // Move things and the buttons for keys are among the controls under the picture, so a key is
+  // named only where it has no button.
+  if (moves && joystick) {
+    if (needsKeyboard(p, scene))
+      return words.t(
+        clicks ? 'roughCut.waiting.movesEverything' : 'roughCut.waiting.movesControlsAndKeys',
+      );
+    return words.t(
+      clicks ? 'roughCut.waiting.movesControlsClicks' : 'roughCut.waiting.movesControls',
+    );
+  }
+  if (joystick && clicks)
+    return words.t(keys ? 'roughCut.waiting.everything' : 'roughCut.waiting.controlsAndClicks');
+  if (joystick)
+    return words.t(keys ? 'roughCut.waiting.controlsAndKeys' : 'roughCut.waiting.controls');
+  if (moves) {
+    if (!keys) return words.t(clicks ? 'roughCut.waiting.movesClicks' : 'roughCut.waiting.moves');
+    if (clicks)
+      return words.t(first ? 'roughCut.waiting.movesBothClickFirst' : 'roughCut.waiting.movesBoth');
+    return words.t(first ? 'roughCut.waiting.movesKeysClickFirst' : 'roughCut.waiting.movesKeys');
+  }
+  if (!keys) return words.t('roughCut.waiting.clicks');
+  return clicks
+    ? words.t(first ? 'roughCut.waiting.bothClickFirst' : 'roughCut.waiting.both')
+    : words.t(first ? 'roughCut.waiting.keysClickFirst' : 'roughCut.waiting.keys');
 }
 
 /** "red fox", "fox and penguin", "fox, owl and penguin". */

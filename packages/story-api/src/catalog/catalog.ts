@@ -47,9 +47,26 @@ export function entriesOf(cls: ApiClass): readonly ApiEntry[] {
 /**
  * Whether anything runs the block. One that waits for something nobody has built (`needs:`) stays
  * in the catalogue, so a film or an Alice world that has it opens, but nothing offers it: it would
- * stop the film (S1, 25 Dec 2026). Today that's the four questions to the audience, until WP27.6.
+ * stop the film (S1, 25 Dec 2026). No block waits today.
  */
 export const isBuilt = (entry: ApiEntry): boolean => !entry.runs.startsWith('needs:');
+
+/**
+ * Blocks that something better has replaced. Films that have one still play it, but neither the
+ * editors nor Claude is offered it: chance is on no object now (spec 22, section 7.3).
+ */
+const REPLACED: ReadonlySet<string> = new Set(['getRandomWholeNumber']);
+
+/** Whether the editors and the Prompter offer the block. */
+export const isOffered = (entry: ApiEntry): boolean => isBuilt(entry) && !REPLACED.has(entry.name);
+
+/**
+ * The events the editors and the Prompter offer, by the same rule. Every scene's own script already
+ * runs when the scene starts, so that one isn't offered either. No event waits today.
+ */
+export const OFFERED_EVENTS: readonly EventDef[] = EVENTS.filter(
+  (e) => e.name !== 'sceneStart' && !e.from.startsWith('needs:'),
+);
 
 function listEntries(cls: ApiClass): readonly ApiEntry[] {
   const seen = new Set<string>();
@@ -221,8 +238,10 @@ function eventSettings(event: EventDef): string {
 }
 
 /**
- * Every block that something runs, as compact text for the system prompt. It must stay under
- * 40,000 tokens.
+ * Every block on offer (`isOffered`), as compact text for the system prompt. It must stay under
+ * 40,000 tokens. The questions to the viewer are in, whatever the film's kind, as this text is the
+ * same for every film: the Prompter's `notOffered` refuses them in a linear one (spec 04, section
+ * 6.13).
  */
 export function catalogText(): string {
   const lines: string[] = [
@@ -230,7 +249,7 @@ export function catalogText(): string {
     'A class has its own blocks and those of the classes it extends.',
   ];
   for (const cls of API_CLASSES) {
-    const own = ENTRIES.filter((e) => e.on === cls && isBuilt(e));
+    const own = ENTRIES.filter((e) => e.on === cls && isOffered(e));
     const parent = CLASS_PARENTS[cls];
     lines.push('', parent ? `class ${cls} extends ${parent}` : `class ${cls}`);
     lines.push(...own.map(entryLine));
@@ -241,6 +260,7 @@ export function catalogText(): string {
     'Each line is an event: what it needs, then its optional settings, each marked ?, then what it gives.',
   );
   for (const event of EVENTS) {
+    if (event.from.startsWith('needs:')) continue;
     const gives = event.gives.length > 0 ? ` gives ${signature(event.gives)}` : '';
     const inside = [signature(event.args), eventSettings(event)].filter(Boolean).join('; ');
     lines.push(`  ${event.name}(${inside})${gives}`);

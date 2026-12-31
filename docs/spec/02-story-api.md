@@ -50,6 +50,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 | `Flyer` | `JointedModel` | `SFlyer` | flyer |
 | `Swimmer` | `JointedModel` | `SSwimmer` | swimmer |
 | `Slitherer` | `JointedModel` | `SSlitherer` | slitherer |
+| `Track` | — | — | track |
 <!-- /catalog:classes -->
 
 1. **Names** are Alice's without the `S`, as in WP0.8's `STORY_CLASSES`. `MovableTurnable` and the others keep their Java names here. They never reach the screen: the words are in the last column.
@@ -61,6 +62,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 7. **Props and transports** extend `JointedModel` as they do in Alice. They have no joint set of their own, but their moving parts (a propeller, an axle) are the model's own joints (`17-backstage.md`, 2a rule 6).
 8. **A learner's own class** extends a concrete class and has all of its blocks (`01-ast.md`).
 9. **`Light` is StoryStage's own** (`21-stage-effects.md`, section 5): a light the learner places. It moves, turns and rides on things, and its three values are its own blocks. It isn't a `Model`, as it's never seen: it has no size, paint or opacity, says nothing and makes no effect.
+10. **`Track` is StoryStage's own, and extends nothing** (`24-tracks.md`): a line in the scene that things go along. It isn't a `Thing`, so no block or question runs on one, and only `goAlong` takes one. It needs no list of what it can't do, as a marker does (section 2a). Each is a field of its scene, of type `Track`.
 
 ### Directions
 
@@ -87,7 +89,7 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | Class | Block | Parameters | Details | On screen | Runs |
 | --- | --- | --- | --- | --- | --- |
 | `Thing` | `delay` | `duration: Number` (positiveOrZero) | — | wait {duration} seconds | `runtime` |
-| `Thing` | `playAudio` | `audioSource: Audio` | — | play {audioSource} | `command:sound` |
+| `Thing` | `playAudio` | `audioSource: Audio` | `volume`, `fadeIn`, `fadeOut`, `playFrom`, `playTo` | play {audioSource} | `command:sound` |
 | `Turnable` | `turn` | `direction: TurnDirection`, `amount: Number` | `duration`, `animationStyle`, `asSeenBy` | turn {direction} {amount} | `command:rotate` |
 | `Turnable` | `roll` | `direction: RollDirection`, `amount: Number` | `duration`, `animationStyle`, `asSeenBy` | roll {direction} {amount} | `command:rotate` |
 | `Turnable` | `turnToFace` | `target: Thing` | `duration`, `animationStyle` | turn to face {target} | `command:turnToFace` |
@@ -162,11 +164,20 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
     - An animal moved by its own animation, such as a horse's own walk: the joint is where the learner's turns alone put it, as for particle effects.
     - `pointAt` and `turnToFace` written after a `place` that starts at the same moment aren't counted in rule 3. They go by where the thing will be, so each would wait for the other.
     - `moveTo` a joint goes to the joint itself, so a ball ends partly inside a hand. `place` rests something against it.
-10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
+10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3, but for `getDistanceTo`, which measures to where a joint really is.
 11. **Three differences from Alice** (S1's choices, 27 and 28 December 2026; S6 found the third by running Alice's own code).
     - `place` beside a joint: Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways. Here only the head's turn counts, from the way its object faces.
     - `place` beside a joint: Alice lines the thing up with the joint. Here it's with the middle of the joint's skin.
     - `orientTo` and `moveAndOrientTo` a joint: Alice goes by the joint's own axes, which are tilted at most joints. Here it's by how far the joint has turned from rest, as it was before issue 1488.
+12. **Which way a joint points,** for `pointAt` on a joint. A head, and any other joint that isn't in a limb, points the way its object faces at rest. This is so in every film, as rule 1 is: before, it went by the joint's own axes, so most animals' heads missed.
+    - A joint in a limb (`inLimb`: an arm, a hand, a leg, a wing, a tail) goes by its own axes, as before, so most hands miss. Turned until its fingers aim, a hand bends further than a wrist can (the owner, 30 December 2026), so that waits for a design of its own.
+    - The `drawn` question says where any joint is and which way it points: a limb's points along it, so a hand's is the way of its fingers. Alice's own models are as they were, as their joints were made to point.
+13. **A block done by a joint** ("cat's head, turn to face dog"). Both editors have offered every block for turning since joints came in, but until 30 December 2026 only `turn`, `roll` and `pointAt` ran: the other three stopped the film (S6 found it in two games made in Alice). Each now works out one turn for the joint as it starts, by the shortest way, from the way it points (rule 12):
+    - `turnToFace` turns it left or right only, as seen from above, so a head that's nodding still nods. `pointAt` looks up or down too.
+    - `orientToUpright` brings its up to the scene's, or to `upAsSeenBy`'s.
+    - A joint in a limb goes by its own axes in all three, as in Alice, for the reason rule 12 gives. Of 76 worlds made in Alice, one does any of this to a limb, once: it turns a thumb upright. Four do it to heads, 68 times.
+    - `orientTo` makes it point as the target does, a target joint by rule 12 too.
+    - A joint still doesn't move (decision 0051), and a sound it plays is its object's.
 
 ## 3. Functions
 
@@ -175,10 +186,10 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 | --- | --- | --- | --- | --- | --- | --- |
 | `Thing` | `isCollidingWith` | `other: Thing` | `Boolean` | — | is touching {other} | `query:isColliding` |
 | `Thing` | `getVehicle` | — | `Thing` | — | vehicle | `query:vehicle` |
-| `Thing` | `getBooleanFromUser` | `message: Text` | `Boolean` | — | ask yes or no: {message} | `needs:ask` |
-| `Thing` | `getStringFromUser` | `message: Text` | `Text` | — | ask for words: {message} | `needs:ask` |
-| `Thing` | `getDoubleFromUser` | `message: Text` | `Number` | — | ask for a number: {message} | `needs:ask` |
-| `Thing` | `getIntegerFromUser` | `message: Text` | `WholeNumber` | — | ask for a whole number: {message} | `needs:ask` |
+| `Thing` | `getBooleanFromUser` | `message: Text` | `Boolean` | — | ask yes or no: {message} | `runtime` |
+| `Thing` | `getStringFromUser` | `message: Text` | `Text` | — | ask for words: {message} | `runtime` |
+| `Thing` | `getDoubleFromUser` | `message: Text` | `Number` | — | ask for a number: {message} | `runtime` |
+| `Thing` | `getIntegerFromUser` | `message: Text` | `WholeNumber` | — | ask for a whole number: {message} | `runtime` |
 | `Turnable` | `isFacing` | `other: Thing` | `Boolean` | — | is facing {other} | `query:transform` |
 | `Turnable` | `getDistanceTo` | `other: Thing` | `Number` | — | distance to {other} | `query:distance` |
 | `Turnable` | `getDistanceAbove` | `other: Thing` | `Number` | `asSeenBy` | distance above {other} | `query:transform` |
@@ -214,8 +225,11 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 | `Text` | `getValue` | — | `Text` | — | words | `query:look` |
 <!-- /catalog:functions -->
 
-1. **The four "ask" functions** (`getBooleanFromUser` and the others) aren't built yet: nothing runs them. They stay in the catalogue, so a film or an Alice world that has one opens, but neither editor offers them (`isBuilt`; the owner, 25 Dec 2026). An interactive film that reaches one stops there, and says that StoryStage can't do the block yet. In a linear film, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8). When they're built (WP27.6), they'll stop the program and ask the viewer, and in an export of an interactive film they'll give the same empty answers.
+1. **The five "ask" functions** (`getBooleanFromUser` and the others; `getChoiceFromUser` is StoryStage's own, spec 22 section 7.1) stop the program and ask the viewer ([spec 22](22-games-and-rides.md), section 7; WP27.6). Both editors offer them, in "ask the audience", but none can go in an event's own values, such as a timer's seconds: those are read once, before the scene starts, and an empty answer there would be a timer of 0 seconds, which stops the film (`questionInEvent`, section 9a). In a linear film and in an export, with nobody to ask, they give `false`, empty text or `0` (decision 0097; spec 03 section 1.8).
+   - **`getChoiceFromUser(message, choices)`** gives the words of the choice made. The program check refuses fewer than 2 choices or more than 6, an empty one, one over 40 characters, and two that read the same, where they're written in the block (`choicesProblem`, `CHOICES`). It can't see a list worked out as the film plays, so what plays it asks `choicesToShow`, which shows a repeated choice once and stops the film for the rest (spec 22, section 7.1).
+   - **Compared with words,** its answer's menu starts with its choices, whether it's the question itself that's compared or a variable holding its answer, so a typing slip can't make an "if" that's never true. Other words can still be typed.
 2. **`isAbove` and its family** compare positions along an axis of `asSeenBy`, which by default is the object itself. The runtime works them out from `transform` queries, so they need nothing new from the stage.
+3. **A joint in a question:** `getDistanceTo` and `isFacing` can be asked of a joint, or about one, by where it really is ("cat distance to dog's right hand"). The other questions about where things are can't yet, though both editors let a joint be put in them: they stop the film at the block.
 
 ### 3a. Values
 
@@ -243,6 +257,8 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 | `JointChain` | neck, tail | StoryStage |
 | `Way` | usual, briskly, slowly, sneaking, crawling, backwards, sidewaysLeft, sidewaysRight | StoryStage |
 | `BodyMove` | jump, longJump, dodgeForward, dodgeBackward, dodgeLeft, dodgeRight, pushUps, sitUps, chop, dig, hammer, pickaxe, saw, workA, workB, workC, fishingCast, fishingWait, fishingBite, fishingTug, fishingReel, fishingStruggle, fishingCatch, appearFromAir, appearFromGround, throw, useItem, holdA, holdB, holdC | StoryStage |
+| `TrackDirection` | forwards, backwards | StoryStage |
+| `JoystickButton` | button1, button2 | StoryStage |
 | `ParticleEffect` | smoke, sparkles, snow, embers, splash, bubbles | StoryStage |
 | `Weather` | clear, rain, snow, embers, sparkles, bubbles | StoryStage |
 | `ColorLook` | natural, blackAndWhite, sepia, night, warm, cool | StoryStage |
@@ -253,6 +269,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
 - **`Paint`** is a `Color`, a `#rrggbb` colour (as the contract's `SceneObjectSetup.paint` allows), a Backstage surface or `ModelPaint.original`.
 - **`ModelPaint.original`** ("original colours"; the owner, 24 Dec 2026) takes the paint off, back to the colours the model was made with. It's a type of its own, so that the sky, lights and bubbles never offer it. `Color.white` paints a model white. `getPaint` answers `ModelPaint.original` for something unpainted.
 - **In a program,** a `Color` or a `ModelPaint` is an `enum` node. `Paint` beyond that, `Audio`, `SceneId` and `AnimationClip` are `text`, because `01-ast.md` keeps `enum` values to plain names, which a colour or a Backstage id isn't. `JointId` is the one reference that's an `enum` node (section 5).
+- **A colour read with a question may have no name.** `getAtmosphereColor`, the scene's two lights and a light's `getColor` then give `#rrggbb`, and the blocks that set those colours take it back.
 - **`Color` keeps Alice's spelling in its ids.** The words on screen are British: `darkGray` shows as "dark grey".
 - **`Key`** keeps the letters, digits, arrows and common keys.
 
@@ -287,6 +304,16 @@ Details are Alice's optional keyword arguments, the "add detail" of both editors
 | `effectColor` | `Color` | the effect’s own | — | colour |
 | `heaviness` | `Number` | `0.5` | portion | how heavy |
 | `blur` | `Number` | `0.5` | portion | how blurry the rest is |
+| `volume` | `Number` | `1` | portion | how loud |
+| `fadeIn` | `Number` | `0` | positiveOrZero | fade in for |
+| `fadeOut` | `Number` | `0` | positiveOrZero | fade out for |
+| `playFrom` | `Number` | `0` | positiveOrZero | play from |
+| `playTo` | `Number` | the sound’s end | positive | play to |
+| `speed` | `Number` | its own walk, or 2 metres a second for anything that has none | positive | how fast |
+| `trackDirection` | `TrackDirection` | `forwards` | — | which way |
+| `laps` | `Number` | `1` | positive | how many times round |
+| `faceAlong` | `Boolean` | `true` | — | face along the track |
+| `buttonWords` | `Text` | its number | — | words on the button |
 | `setOfVisuals` | `Thing[]` | every object | — | which objects |
 | `line` | `LineId` | words the script doesn’t have | — | script line |
 <!-- /catalog:details -->
@@ -322,6 +349,8 @@ An event kind is the `event` of a `listener` in the AST.
 | `arrowKeyPress` | — | `moveDirection: MoveDirection`, `turnDirection: TurnDirection` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when an arrow key is pressed |
 | `numberKeyPress` | — | `number: WholeNumber` | `keys`, `heldKeyPolicy`, `multipleEventPolicy` | `key` | when a number key is pressed |
 | `moveWithArrowKeys` | `object: MovableTurnable` | — | — | `key` | move {object} with the arrow keys |
+| `steerWithJoystick` | `object: MovableTurnable` | — | `speed` | `steer` | steer {object} with the joystick |
+| `buttonPress` | `button: JoystickButton` | — | `buttonWords`, `heldKeyPolicy` (`fireOnceOnPress`), `multipleEventPolicy` | `button` | when {button} is pressed |
 | `letViewerMove` | `objects: Model[]` | — | — | `drag` | let the viewer move {objects} |
 | `droppedOn` | `objects: Model[]`, `onto: Model[]` | `object: Model`, `target: Model` | `multipleEventPolicy` (`enqueue`) | `dropped` | when {objects} is dropped on {onto} |
 | `timer` | `seconds: Number` | `seconds: Number` | `multipleEventPolicy` | `runtime` | every {seconds} seconds |
@@ -342,7 +371,10 @@ An event kind is the `event` of a `listener` in the AST.
    - Somebody who sits, lies, falls or leans over is looked for where their body is, not where they stood. Someone in the picture stays in it until they're clearly out, so an arm swinging over the edge as they lie down seldom fires the event twice. A body that moves right across the very edge can still fire it again.
    - Touching, and coming near (`collisionStart`, `proximityEnter`), still go by the model as it stands.
 
-**Planned for the bigger release after 0.1.2 (WP27, 0105, [spec 22](22-games-and-rides.md)), not built:** one set of control events for keyboard, touch and gamepad; a "follow the track" block; and the four "ask" functions of section 3, which nothing runs yet. The menus stop offering them before the next release ([0100](../decisions/0100-question-blocks-hidden.md)).
+**The joystick and its two buttons (S6, 28 Dec 2026; [spec 22](22-games-and-rides.md), section 5.2).** Both editors and the Prompter offer `steerWithJoystick` and `buttonPress` (`OFFERED_EVENTS`, one list for all three), since the runtime and the stage run them (S2, 30 Dec 2026). What's particular to them:
+- **Which button, and the words on it, are fixed before the scene starts,** as its strip is drawn first. The check refuses a value that would be worked out as the scene plays, and the menus don't offer one.
+- **The words** are 12 characters at most, spaces at the ends not counted (`buttonWordsFit`), and none means the button's number. If two events in a scene put different words on one button, the first event's show (`wordsOnButtons`), and both editors say so beside the other.
+- **`buttonPress` and not `controlButtonPress`:** `Key` has `control`, the Ctrl key.
 
 ### 6a. Which keys (approved, 23 Nov 2026)
 
@@ -405,6 +437,8 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
 <!-- catalog:added -->
 | Class | Block | Parameters | Details | Task | On screen | Runs |
 | --- | --- | --- | --- | --- | --- | --- |
+| `Thing` | `getChoiceFromUser` | `message: Text`, `choices: Text[]` | — | 27.6 | ask to choose: {message} from {choices} | `runtime` |
+| `MovableTurnable` | `goAlong` | `track: Track` | `speed`, `duration`, `trackDirection`, `laps`, `faceAlong`, `animationStyle` | 27.3 | go along {track} | `command:goAlong` |
 | `Scene` | `setWeather` | `weather: Weather` | `duration`, `animationStyle`, `heaviness` | 26.4 | change the weather to {weather} | `command:weather` |
 | `Scene` | `goToScene` | `scene: SceneId` | — | 4.4 | go to {scene} | `runtime` |
 | `Scene` | `fadeToBlack` | — | `duration` | 4.4 | fade to black | `runtime` |
@@ -467,7 +501,12 @@ Added by the workplan. S3 builds them (4.4 to 4.6, 4.10), so their parameters ma
    - Animals have no `way`, because sneaking, crawling and the others are clips for a person's body.
    - `Transport` has none of them: a car doesn't walk.
    - The names are the same in code for every class. The words fit the animal: a fish's `walkTo` reads "swim to", a snake's "slither to", and a flyer's "go to", because a duck walks and a butterfly flies (the owner, 25 Dec 2026).
-3. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
+3. **`goAlong` (`24-tracks.md`, section 3)** goes along one of the scene's tracks.
+   - **`speed` or `duration`, never both** (`notWith` in `DETAILS`, `clashOf`). The menus stop offering one once the other is there, and the program check refuses a film that has both.
+   - **Two details left out mean something else on this block** (`leftOut`): with no `duration`, the time is worked out from the speed; with no `animationStyle`, the speed is steady.
+   - **Laps on an open track** are for the check that can see the scene's set-up, as a program doesn't know whether a track is looped.
+   - **`trackDirection`,** not `direction`, as details share one list for every block.
+4. **`speakLine` takes words,** which come from a script line. The link to a line id belongs to WP14.3 and the production format.
 
 ## 8. Dropped from Alice
 
@@ -505,12 +544,10 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 6. **Faces are the model's own.** `expression` uses a VRM model's presets (VRM 0.x and 1.0). A model without that face shows no change, by the owner's decision of 8 Nov 2026.
 7. **Joints in a program** are values of their own, `{kind: 'joint', object, joint}`, the same in the Story API's `Value` and the runtime's. `getJoint` makes one from the object it's called on; `getJointChain` asks the stage `jointChain` for the model's joints in that chain, from the root out. On a joint, `turn`, `roll` and `pointAt` send the stage's `joint` command, in the joint's own axes, and anything that takes a target takes a joint; any other block given a joint is a `bad_value` fault (decision 0051: joints turn only).
 8. **A scene change ends the scene.** `goToScene(scene)` ends this scene and goes to the scene you choose; the film carries on from there. `crossfade(scene)` ends this scene and crossfades into the scene you choose. `fadeToBlack` fades to black and ends the scene; the next scene fades in. A transition's `duration` is the whole of it: a 1 s fade is half a second out, then half a second in. The runtime stops every strand at once (spec 18, 3.1), and the production's player makes the transition (spec 03, 3.1), which the stage draws: a fade to black with its `fade` command, and a crossfade with `load`'s `crossfade` option, the old scene fading out over the new one (`Stage.load`, WP8.3). A scene id is text, so `checkProgram` asks the production with `sceneExists` and names a scene that's gone.
-9. **A sound takes as long as it plays** (decision 0076, workplan 11.7; agreed with S2 and S5, 26 Nov 2026). `playAudio` sends the stage's `sound` command, naming the sound exactly as the block does (an imported clip's id, such as `sn1`, or a shelf sound's Backstage id), with the part the film uses as its `duration` and the block's own `node` (so the Sound view can go to it, even when two start at once), and waits for it, as Alice's does; to play one under the action, put it in a do together. Anything can play a sound, the scene too. The lengths come from the runtime's `load` message, as `StoryContext.sounds` (S2), so nothing is decoded while a program runs. A sound the film hasn't got (a clip that's gone, or a shelf id this Backstage lacks) is `missing`: it takes no time, plays as silence, and the stage's `missing()` lists it once, after what the load couldn't find, for the rough cut's and the automatic check's notes. The stage shows nothing for a sound and plays none: Rehearse's player does (`packages/sound`), and the export mixes each at its command's start, cut by its scene's end, from the measured timeline (spec 08 section 4).
+9. **A sound takes as long as it plays** (decision 0076, workplan 11.7; agreed with S2 and S5, 26 Nov 2026). `playAudio` sends the stage's `sound` command, naming the sound exactly as the block does (an imported clip's id, such as `sn1`, or a shelf sound's Backstage id), with the part the film uses as its `duration` and the block's own `node` (so the Sound view can go to it, even when two start at once), and waits for it, as Alice's does; to play one under the action, put it in a do together. Anything can play a sound, the scene too. The lengths come from the runtime's `load` message, as `StoryContext.sounds` (S2), so nothing is decoded while a program runs. A sound the film hasn't got (a clip that's gone, or a shelf id this Backstage lacks) is `missing`: it takes no time, plays as silence, and the stage's `missing()` lists it once, after what the load couldn't find, for the rough cut's and the automatic check's notes. The stage shows nothing for a sound and plays none: Rehearse's player does (`packages/sound`), and the export mixes each at its command's start, cut by its scene's end, from the measured timeline (spec 08 section 4). A sound nobody has chosen plays nothing and takes no time, so the film goes on: in Alice a method can be given no sound to play (S6, 30 December 2026).
 
 <!-- catalog:stage -->
-| Need | What it asks for | Blocks |
-| --- | --- | --- |
-| `ask` | Ask the learner for a value while a program runs (the runtime, not the stage) | `getBooleanFromUser`, `getStringFromUser`, `getDoubleFromUser`, `getIntegerFromUser` |
+Nothing is waiting: every block runs.
 <!-- /catalog:stage -->
 
 ## 9a. The program check
@@ -521,7 +558,7 @@ Each block's Runs column says what runs it: `command:` and `query:` are in the W
 2. **Values.** Every parameter is given, nothing extra is, and each value and detail fits its type, for story blocks, learners' own procedures and what an event needs.
 3. **Statements and sums.** Conditions are true or false, `count` takes a whole number, loops take a list of the right things, and assignments, locals, returns, defaults, list members, sums and logic fit. A sum of whole numbers is whole, except a division. `equal` and `notEqual` compare anything, and `join` joins anything.
 4. **Names.** Types, event kinds and `enum` values exist. A learner's class extends a concrete class, written `TextModel` for 3D text.
-5. **Handlers.** A listener's `params` are values the event gives, by name. A handler may narrow a type, because `setOfVisuals` can promise only bipeds.
+5. **Handlers.** A listener's `params` are values the event gives, by name. A handler may narrow a type, because `setOfVisuals` can promise only bipeds. An event's own values hold no question to the viewer (section 3).
 6. **Joints.** The program doesn't say which model a field holds, so the caller passes `jointExists`, which asks the scene and the manifest (section 5, rule 3). Without it, joints aren't checked.
 
 **A wrong refusal stops a learner working,** so anything whose type can't be known passes. An empty slot (`none`) never refuses. Whether a text reference exists is for the production's check, and limits (section 2, rule 4) are for the runtime, because a number can come from a sum. Every problem is `outside`, with a `reason` from `check.*` in the strings file.
@@ -541,6 +578,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Thing.getStringFromUser` | — | A UI widget that waits for input |
 | `Thing.getDoubleFromUser` | — | A UI widget that waits for input |
 | `Thing.getIntegerFromUser` | — | A UI widget that waits for input |
+| `Thing.getChoiceFromUser` | — | A UI widget that waits for input |
 | `Turnable.turn` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.roll` | — | Set Actor Location and Rotation, Timeline |
 | `Turnable.turnToFace` | `gaze` | Find Look at Rotation |
@@ -568,6 +606,7 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `MovableTurnable.moveAndOrientTo` | — | Move Component To |
 | `MovableTurnable.place` | — | Set Actor Location, from the target’s bounds |
 | `MovableTurnable.setVehicle` | — | Attach Actor To Actor |
+| `MovableTurnable.goAlong` | — | Spline component, and Set Actor Transform at a distance along it |
 | `Scene.getAtmosphereColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.setAtmosphereColor` | — | Sky Atmosphere and Directional Light settings |
 | `Scene.getFromAboveLightColor` | — | Sky Atmosphere and Directional Light settings |
@@ -671,6 +710,8 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `arrowKeyPress` | — | Input actions |
 | `numberKeyPress` | — | Input actions |
 | `moveWithArrowKeys` | — | Input actions with Add Movement Input |
+| `steerWithJoystick` | — | Input actions with Add Movement Input |
+| `buttonPress` | — | Input actions |
 | `letViewerMove` | — | Input actions with a Physics Handle |
 | `droppedOn` | — | Actor overlap and hit events |
 | `timer` | — | Set Timer by Event |

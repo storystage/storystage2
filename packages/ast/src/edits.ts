@@ -9,6 +9,7 @@ import type {
   AstNode,
   Declaration,
   Expression,
+  FieldDecl,
   Program,
   Statement,
   TypeDecl,
@@ -66,7 +67,7 @@ export interface SetArgument extends Labelled {
 }
 export interface Declare extends Labelled {
   readonly kind: 'declare';
-  /** `null` for a type, which the program holds. */
+  /** `null` for a type or one of the film's own variables, which the program holds. */
   readonly parent: NodeId | null;
   readonly index: number;
   readonly node: Declaration;
@@ -88,7 +89,8 @@ export interface SetComment extends Labelled {
 }
 /**
  * A field of another type: a character's objects becoming the learner's class for it, so it can
- * be taught moves (decision 0074). Whether every use of the field still fits is the Story API's
+ * be taught moves (decision 0074). Or a loop's item, when the loop is given a list of another kind
+ * (27.9; spec 22, section 2.2). Whether every use of it still fits is the Story API's
  * check, which every session runs after each edit (`ValidateOptions.check`); here the type only
  * has to be one the program has.
  */
@@ -107,6 +109,16 @@ export interface SetAi extends Labelled {
   readonly ai: AiMark | null;
 }
 
+/**
+ * Shows a variable to the viewer while an interactive film plays, with these words beside its value,
+ * or stops showing it (`null`). Spec 22, section 2.1.
+ */
+export interface SetShown extends Labelled {
+  readonly kind: 'setShown';
+  readonly node: NodeId;
+  readonly words: string | null;
+}
+
 export type EditOperation =
   | Insert
   | Remove
@@ -117,7 +129,8 @@ export type EditOperation =
   | SetEnabled
   | SetComment
   | Retype
-  | SetAi;
+  | SetAi
+  | SetShown;
 
 // ---- Refusals --------------------------------------------------------------------------------
 
@@ -225,6 +238,17 @@ const removed = <T>(list: readonly T[], at: number): T[] => [
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
+/** The lists the program holds itself. */
+type OwnSlot = 'types' | 'variables';
+const ownList = (program: Program, slot: string): readonly (TypeDecl | FieldDecl)[] =>
+  program[slot as OwnSlot] ?? [];
+
+/** The program with one of its own lists replaced. One with no film variables has no list of them. */
+function withOwnList(program: Program, slot: string, list: readonly AstNode[]): Program {
+  if (slot === 'variables' && list.length === 0) return without(program, 'variables');
+  return { ...program, [slot]: list };
+}
+
 /** The program with the node at `id` replaced, copying only the path down to it. */
 function update(
   program: Program,
@@ -235,9 +259,9 @@ function update(
   const at = index.get(id)!;
   const next = change(at.node);
   if (at.parent === null) {
-    const types = [...program.types];
-    types[at.key as number] = next as TypeDecl;
-    return { ...program, types };
+    const list: AstNode[] = [...ownList(program, at.slot)];
+    list[at.key as number] = next;
+    return withOwnList(program, at.slot, list);
   }
   return update(program, index, at.parent, (parent) => withChild(parent, at.slot, at.key, next));
 }
@@ -299,7 +323,8 @@ function placeInList(
 }
 
 function takeOut(program: Program, index: Index, at: Location): Program {
-  if (at.parent === null) return { ...program, types: removed(program.types, at.key as number) };
+  if (at.parent === null)
+    return withOwnList(program, at.slot, removed(ownList(program, at.slot), at.key as number));
   return update(program, index, at.parent, (p) => ({
     ...p,
     [at.slot]: removed(listAt(p, at.slot), at.key as number),
@@ -410,16 +435,16 @@ function setArgument(program: Program, index: Index, edit: SetArgument) {
   };
 }
 
-/** Which kinds of parent hold each kind of declaration, and in which list. */
-const DECLARATION_HOMES: ReadonlyMap<
+/** The list each kind of declaration goes in, by the kind of its parent: `film` is the program. */
+const DECLARATION_HOMES: ReadonlyMap<string, Readonly<Record<string, string>>> = new Map<
   string,
-  { parents: readonly (string | null)[]; slot: string }
-> = new Map([
-  ['type', { parents: [null], slot: 'types' }],
-  ['field', { parents: ['type'], slot: 'fields' }],
-  ['method', { parents: ['type'], slot: 'methods' }],
-  ['listener', { parents: ['type'], slot: 'listeners' }],
-  ['parameter', { parents: ['method', 'listener'], slot: 'params' }],
+  Readonly<Record<string, string>>
+>([
+  ['type', { film: 'types' }],
+  ['field', { type: 'fields', film: 'variables' }],
+  ['method', { type: 'methods' }],
+  ['listener', { type: 'listeners' }],
+  ['parameter', { method: 'params', listener: 'params' }],
 ]);
 
 function declare(program: Program, index: Index, edit: Declare) {
@@ -429,20 +454,18 @@ function declare(program: Program, index: Index, edit: Declare) {
       : undefined;
   if (!home) throw new EditRefused('not_here');
   const parent = edit.parent === null ? null : found(index, edit.parent);
-  if (!home.parents.includes(parent?.node.kind ?? null)) throw new EditRefused('not_here');
-  const list = parent ? listAt(parent.node, home.slot) : program.types;
+  const slot = home[parent?.node.kind ?? 'film'];
+  if (slot === undefined) throw new EditRefused('not_here');
+  const list = parent ? listAt(parent.node, slot) : ownList(program, slot);
   if (!isIndex(edit.index, list.length)) throw new EditRefused('not_here');
   const inverse = { kind: 'remove', label: edit.label, node: edit.node.id } as EditOperation;
   if (edit.parent === null)
     return {
-      program: {
-        ...program,
-        types: inserted(program.types, edit.index, edit.node as TypeDecl),
-      },
+      program: withOwnList(program, slot, inserted(list, edit.index, edit.node)),
       inverse,
     };
   return {
-    program: placeInList(program, index, edit.parent, home.slot, edit.index, edit.node),
+    program: placeInList(program, index, edit.parent, slot, edit.index, edit.node),
     inverse,
   };
 }
@@ -470,7 +493,7 @@ function setEnabled(program: Program, index: Index, edit: SetEnabled) {
 
 function retype(program: Program, index: Index, edit: Retype) {
   const { node } = found(index, edit.node);
-  if (node.kind !== 'field') throw new EditRefused('not_here');
+  if (node.kind !== 'field' && node.kind !== 'loopItem') throw new EditRefused('not_here');
   return {
     program: update(program, index, edit.node, (n) => ({ ...n, type: edit.type }) as AstNode),
     inverse: { ...edit, type: node.type } as EditOperation,
@@ -497,6 +520,17 @@ function setAi(program: Program, index: Index, edit: SetAi) {
   };
 }
 
+function setShown(program: Program, index: Index, edit: SetShown) {
+  const { node } = found(index, edit.node);
+  if (node.kind !== 'field' || node.initial === null) throw new EditRefused('not_here');
+  return {
+    program: update(program, index, edit.node, (n) =>
+      edit.words === null ? without(n, 'shown') : ({ ...n, shown: edit.words } as AstNode),
+    ),
+    inverse: { ...edit, words: node.shown ?? null } as EditOperation,
+  };
+}
+
 function perform(program: Program, index: Index, edit: EditOperation) {
   switch (edit.kind) {
     case 'insert':
@@ -519,6 +553,8 @@ function perform(program: Program, index: Index, edit: EditOperation) {
       return retype(program, index, edit);
     case 'setAi':
       return setAi(program, index, edit);
+    case 'setShown':
+      return setShown(program, index, edit);
     default:
       throw new EditRefused('would_break');
   }
@@ -563,6 +599,8 @@ function newParts(edit: EditOperation, index: Index): [unknown, string, string?]
       return [[edit.type, 'typeRef']];
     case 'setAi':
       return edit.ai === null ? [] : [[edit.ai, 'aiMark']];
+    case 'setShown':
+      return edit.words === null ? [] : [[edit.words, 'textValue']];
     default:
       return [];
   }
@@ -714,7 +752,8 @@ function spoken(expression: Expression | undefined, index: Index): string {
   switch (expression?.kind) {
     case 'this':
       return 'the scene';
-    case 'fieldRef': {
+    case 'fieldRef':
+    case 'filmRef': {
       const field = index.get(expression.field)?.node;
       return (field && nameOf(field)) ?? 'it';
     }
@@ -773,5 +812,7 @@ export function defaultLabel(program: Program, edit: EditOperation): string {
     case 'setAi':
       if (edit.ai === null) return `Take the AI mark off ${target(edit.node)}`;
       return `Mark ${target(edit.node)} as ${edit.ai === 'made' ? 'made with AI' : 'changed'}`;
+    case 'setShown':
+      return `${edit.words === null ? 'Stop showing' : 'Show'} ${target(edit.node)} to the viewer`;
   }
 }

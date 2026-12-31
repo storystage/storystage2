@@ -13,8 +13,14 @@
  * later: they need their times.
  */
 import { mayDistribute, type BackstageItem } from '@storystage/backstage';
-import { Playback, measure, type RuntimeWorker, type Timeline } from '@storystage/playback';
-import { VIEWER_WAIT, type Production } from '@storystage/production';
+import {
+  Playback,
+  measure,
+  type Missing,
+  type RuntimeWorker,
+  type Timeline,
+} from '@storystage/playback';
+import { VIEWER_WAIT, usedPictures, type Production, type SceneId } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, FilmTarget, Frame } from '../encoder/backend.ts';
@@ -23,6 +29,7 @@ import { stayAwake } from './awake.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
 import {
   filmCredits,
+  joinNames,
   usedModels,
   usedSounds,
   type CreditOptions,
@@ -150,18 +157,67 @@ export interface FilmExport extends FilmMade {
 /** The export can't start. Each reason is in plain words. */
 export class FilmRefused extends Error {
   readonly reasons: readonly string[];
-  constructor(reasons: readonly string[]) {
-    super(reasons.join(' '));
+  constructor(reasons: readonly string[], cause?: unknown) {
+    super(reasons.join(' '), { cause });
     this.name = 'FilmRefused';
     this.reasons = reasons;
   }
 }
 
+/** Places named for the pictures with one problem, before "and 2 other places". */
+const PLACES = 2;
+
+/**
+ * Where the film shows these pictures, in the running order's scenes: "the front of sign in scene
+ * 2", or "crate in scene 1" for a shape, which has one picture all over it. Never a picture's label.
+ */
+function placesOf(production: Production, pictures: ReadonlySet<string>): string {
+  const order = production.manifest.runningOrder.map((r) => r.scene);
+  const places = production.scenes
+    .flatMap(({ id, setup }) =>
+      setup.objects.map((object) => ({ n: order.indexOf(id) + 1, object })),
+    )
+    .sort((a, b) => a.n - b.n)
+    .flatMap(({ n, object }) =>
+      (['front', 'back'] as const)
+        .filter((side) => pictures.has(object[`${side}Picture`] ?? ''))
+        .map((side) => {
+          const which = object.class === 'Billboard' ? `the ${side} of ` : '';
+          return `${which}${object.id}${n > 0 ? ` in scene ${n}` : ''}`;
+        }),
+    );
+  const more = places.length - PLACES;
+  const named = places.slice(0, PLACES);
+  if (more > 0) named.push(more === 1 ? '1 other place' : `${more} other places`);
+  return joinNames(named);
+}
+
+/**
+ * Why the film's pictures can't leave school: one reason for all nobody is sure of, and one for all
+ * the non-commercial ones, as an Alice world can bring 50 (D, 30 Dec 2026).
+ */
+function pictureProblems(production: Production): string[] {
+  const used = usedPictures(production);
+  return [...new Set(used.map((p) => p.licence))].flatMap((licence) => {
+    const all = used.filter((p) => p.licence === licence);
+    const where = placesOf(production, new Set(all.map((p) => p.id)));
+    const one = all.length === 1;
+    const pictures = `${one ? 'picture' : 'pictures'} on ${where}`;
+    if (licence === 'not-sure')
+      return [
+        `We don’t know where the ${pictures} came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside ${one ? 'the' : 'each'} picture on the Production stage, then export again.`,
+      ];
+    const verdict = mayDistribute({ licence, displayName: `The ${pictures}` });
+    return verdict.allowed ? [] : [verdict.reason];
+  });
+}
+
 /**
  * Why the film can't be shared beyond the school: the non-commercial and unchecked models it uses,
- * then its sounds (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not
- * sure" is the learner's to set, so its words say where. So is a model's in `settable`: the film's
- * own, which **Where the models came from…** in the Film menu asks about.
+ * then its pictures (`usedPictures`; format 1.21.0), each by where it's shown, then its sounds
+ * (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not sure" is the learner's
+ * to set, so its words say where. So is a model's in `settable`: the film's own, which **Where the
+ * models came from…** in the Film menu asks about.
  */
 export function distributionProblems(
   production: Production,
@@ -181,6 +237,7 @@ export function distributionProblems(
     const verdict = item ? mayDistribute(item) : { allowed: true as const };
     if (!verdict.allowed) reasons.push(verdict.reason);
   }
+  reasons.push(...pictureProblems(production));
   for (const clip of usedSounds(production)) {
     if (clip.licence === 'not-sure') {
       reasons.push(
@@ -280,6 +337,26 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmMade> 
   }
 }
 
+const stopsWith = ({ words, cause }: { readonly words: string; readonly cause?: unknown }) =>
+  new FilmRefused([`The film stops with an error, so it can’t be exported yet. ${words}`], cause);
+
+/** The first thing a scene can't find that it could when the film was measured, in words. */
+function lostSince(
+  production: Production,
+  known: Timeline['missing'],
+  now: { readonly scene: SceneId; readonly missing: readonly Missing[] },
+): string | null {
+  const before = new Set(
+    known.find((m) => m.scene === now.scene)?.missing.map((m) => JSON.stringify(m)),
+  );
+  // Sounds are added to the list as they'd start, and the film's are read before it's drawn.
+  const lost = now.missing.find((m) => !before.has(JSON.stringify(m)) && m.kind !== 'sound');
+  if (!lost || lost.kind === 'sound') return null;
+  const n = production.manifest.runningOrder.findIndex((r) => r.scene === now.scene) + 1;
+  const what = lost.kind === 'backdrop' ? 'the backdrop' : `the model for ${lost.object}`;
+  return `StoryStage can’t find ${what} in scene ${n} any more, so the export stopped. No video was saved. Open your film, then export it again.`;
+}
+
 async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExport> {
   const { production, stage, signal } = options;
   const problems = distributionProblems(production, options.find, options.settableModels);
@@ -288,10 +365,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExpo
   const timeline = await measureForExport(options).catch((e: unknown) => {
     throw cancelled(e) ? new ExportError('cancelled') : e;
   });
-  if (timeline.end.kind === 'error')
-    throw new FilmRefused([
-      `The film stops with an error, so it can’t be exported yet. ${timeline.end.words}`,
-    ]);
+  if (timeline.end.kind === 'error') throw stopsWith(timeline.end);
   if (timeline.end.kind === 'fault') throw new FilmRefused([timeline.end.message]);
 
   const title =
@@ -386,9 +460,20 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExpo
     viewerWait: VIEWER_WAIT,
     ...(options.shelf ? { shelf: options.shelf } : {}),
   });
+  // The measuring got to the end, but the film is only right if the drawing does too.
+  let stopped: FilmRefused | null = null;
+  playback.on((e) => {
+    if (e.kind === 'error') stopped = stopsWith(e);
+    // Said as each scene loads, before its first picture: never a stand-in for what was there.
+    if (e.kind === 'missing') {
+      const lost = lostSince(production, timeline.missing, e);
+      if (lost) stopped ??= new FilmRefused([lost]);
+    }
+  });
   const seconds = plan.total / 1_000_000;
   try {
     await playback.start();
+    if (stopped) throw stopped;
     const result = await exportMp4({
       ...size,
       fps: FPS,
@@ -398,6 +483,7 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExpo
         let picture: FrameImage | null = null;
         if (part.kind === 'film') {
           if (!playback.ended()) await playback.frame(part.at);
+          if (stopped) throw stopped;
           picture = await stage.renderFrame();
           // A graphics card asked for more than it can draw gives a smaller picture without saying.
           if (fourK && (picture.width !== size.width || picture.height !== size.height))
@@ -441,6 +527,8 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmMade | FilmExpo
       sound,
     };
   } catch (e) {
+    // The encoder gives its own words for whatever stops a frame.
+    if (stopped) throw stopped;
     if (e instanceof ExportError && e.code === 'too_big' && resolution === '720p')
       throw new ExportError('too_big', e.detail, TOO_BIG_AT_720P);
     throw cancelled(e) ? new ExportError('cancelled') : e;

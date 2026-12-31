@@ -8,8 +8,16 @@
  * details, events and the event's values come across by name. Everything that couldn't is in the
  * gaps, in plain words.
  */
-import { mintId, SCHEMA_VERSION, type NodeId } from '@storystage/ast';
+import {
+  childrenOf,
+  mapChildren,
+  mintId,
+  SCHEMA_VERSION,
+  walk,
+  type NodeId,
+} from '@storystage/ast';
 import type {
+  AstNode,
   Call,
   Expression,
   FieldDecl,
@@ -22,7 +30,7 @@ import type {
   TypeRef,
 } from '@storystage/ast';
 import { jointFromAlice, skeletonOf, type Skeleton } from '@storystage/backstage';
-import { MARKER_TYPE } from '@storystage/production';
+import { filmKindFor, MARKER_TYPE } from '@storystage/production';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -30,7 +38,6 @@ import {
   DROPPED,
   DROPPED_VALUES,
   ENTRIES,
-  isBuilt,
   ENUMS,
   EVENTS,
   findEntry,
@@ -44,10 +51,14 @@ import {
 import { word } from '@storystage/story-api/editing';
 import { colourNamed } from './colour-name.ts';
 import { listProp, nodeProp, nodesOf, textProp, type AliceNode } from './decode.ts';
+import { sceneStart } from './start.ts';
 import { fitProgram, keepInside, type Inside } from './fit.ts';
 import { words, type ImportGap } from './gaps.ts';
 import { jointGetter, upperSnake } from './joints.ts';
-import { loopGaps } from './loops.ts';
+import { isChance, NEW_ANSWER } from './loops.ts';
+import { sharedListGaps } from './shared-lists.ts';
+import { askedOfWholes } from './parts.ts';
+import { waitsAdded } from './short-wait.ts';
 import { aliceClassOf, isLearnerMade, lineage, type WorldSetUp } from './world.ts';
 
 /** `SMovableTurnable.move`: Alice's member as the catalog's `alice` lists name it. */
@@ -58,6 +69,19 @@ const ENTRY_BY_ALICE = new Map<string, ApiEntry>();
 for (const entry of ENTRIES)
   for (const member of entry.alice)
     if (!ENTRY_BY_ALICE.has(member)) ENTRY_BY_ALICE.set(member, entry);
+
+/** The classes each of Alice's objects also is, from the nearest. */
+const ALSO = ['SModel', 'SMovableTurnable', 'STurnable', 'SThing'];
+
+/**
+ * The entry for one of Alice's members, or for the same one of a class it also is. Alice 3.5 and
+ * before had `say` and `think` on `SJointedModel`, and had them on `SModel` after that.
+ */
+const entryFor = (member: string): ApiEntry | undefined => {
+  const [declaring = '', name = ''] = member.split('.');
+  const from = /^S[A-Z]/.test(declaring) ? ALSO.slice(ALSO.indexOf(declaring) + 1) : [];
+  return [declaring, ...from].map((c) => ENTRY_BY_ALICE.get(`${c}.${name}`)).find((e) => e);
+};
 
 const EVENT_BY_ALICE = new Map<string, EventDef>();
 const GIVEN_BY_ALICE = new Map<string, string>();
@@ -95,13 +119,7 @@ const REFERENCE_OF_ALICE: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Methods of Alice's scene that are its plumbing, not the learner's (spec 19, 3.3). */
-const SCENE_PLUMBING = new Set([
-  'performGeneratedSetUp',
-  'performCustomSetup',
-  'initializeEventListeners',
-  'handleActiveChanged',
-  'myFirstMethod',
-]);
+const SCENE_PLUMBING = new Set(['performGeneratedSetUp', 'handleActiveChanged']);
 
 const ARITHMETIC: Readonly<
   Record<string, 'add' | 'subtract' | 'multiply' | 'divide' | 'remainder'>
@@ -110,10 +128,32 @@ const ARITHMETIC: Readonly<
   MINUS: 'subtract',
   TIMES: 'multiply',
   REAL_DIVIDE: 'divide',
-  INTEGER_DIVIDE: 'divide',
   REAL_REMAINDER: 'remainder',
   INTEGER_REMAINDER: 'remainder',
 };
+/** The longest value the import writes twice. A file can hold anything, so it can't double for ever. */
+const MOST_REPEATED = 40;
+
+/** Whether a value can be asked for twice in a row and be the same, without the viewer noticing. */
+function canRepeat(value: Expression): boolean {
+  let parts = 0;
+  const same = (node: AstNode): boolean =>
+    ++parts <= MOST_REPEATED &&
+    !isChance(node) &&
+    (node.kind !== 'functionCall' ||
+      (node.callee.kind === 'story' && !NEW_ANSWER.test(node.callee.name))) &&
+    childrenOf(node).every((c) => same(c.node));
+  return same(value);
+}
+
+/** The same value again, each part with an id of its own. */
+const copyOf = <T>(value: T, mint: () => NodeId): T => {
+  if (Array.isArray(value)) return value.map((v) => copyOf(v, mint)) as T;
+  if (typeof value !== 'object' || value === null) return value;
+  const copy = Object.entries(value).map(([key, v]) => [key, copyOf(v, mint)]);
+  return { ...Object.fromEntries(copy), ...('id' in value ? { id: mint() } : {}) } as T;
+};
+
 const COMPARE: Readonly<
   Record<string, 'equal' | 'notEqual' | 'less' | 'lessOrEqual' | 'greater' | 'greaterOrEqual'>
 > = {
@@ -152,12 +192,17 @@ const BY_THE_OTHERS_FRONT: ReadonlySet<string> = new Set([
   ]),
 ]);
 
+/** The blocks that end another way from Alice's when the other thing is a joint (spec 19, 5.2). */
+const BY_A_JOINTS_OWN_AXES: ReadonlySet<string> = new Set(['place', 'orientTo', 'moveAndOrientTo']);
+
 export interface BuiltProgram {
   readonly program: Program;
   /** The scene's class and its script method (`Scene.method`, `03-production-format.md`). */
   readonly sceneType: NodeId;
   readonly sceneMethod: NodeId;
   readonly gaps: readonly ImportGap[];
+  /** Where each loop is that was given a short wait (`waitsAdded`). */
+  readonly waits: readonly string[];
   /** Which of the set-up's calls (`WorldSetUp.asCode`) no block could hold, so they're notes. */
   readonly noted: ReadonlySet<AliceNode>;
 }
@@ -173,10 +218,15 @@ const SHORTEST_TIMER = 0.1;
 
 export interface BuildOptions {
   /**
-   * The film's id for one of the world's own sounds, by its name in Alice and the part played, in
-   * seconds; `stop` is null for the end. Without it, a sound needs choosing again.
+   * The film's id for one of the world's own sounds, and Alice's name for it, by what the code
+   * calls it (its name in an `.a3w`, its id in an `.a3p`) and the part played, in seconds; `stop`
+   * is null for the end. Without it, a sound needs choosing again.
    */
-  readonly sound?: (name: string, start: number, stop: number | null) => string | null;
+  readonly sound?: (
+    key: string,
+    start: number,
+    stop: number | null,
+  ) => { readonly id: string; readonly name: string } | null;
 }
 
 /** The program for an Alice world whose scene and start `importSetUp` has read. */
@@ -199,6 +249,12 @@ export function buildProgram(
   let where = world.sceneName;
 
   const gap = (g: Omit<ImportGap, 'where'>) => gaps.push({ ...g, where });
+
+  /** Every variable that something reads: a loop's counter comes across only if it's one. */
+  const readLocals = new Set<AliceNode | null>();
+  for (const n of nodesOf(aliceProgram))
+    if (n.type === 'LocalAccess') readLocals.add(nodeProp(n, 'local'));
+  let counters = 0;
 
   // ---- Types ----
   const scene = world.sceneType;
@@ -309,6 +365,9 @@ export function buildProgram(
   /** What holds a marker: a marker's own field, or an input, variable or loop's item for one. */
   const holdsMarker = new Set<NodeId>();
   const isMarkerType = (t: TypeRef) => t.kind === 'story' && t.name === 'Marker';
+  /** What can hold a joint: the locals and inputs typed as one. */
+  const holdsJoint = new Set<NodeId>();
+  const isJointType = (t: TypeRef) => t.kind === 'story' && t.name === 'Joint';
   for (const { id: name } of world.setup.markers) {
     const alice = world.markerFields.get(name);
     if (!alice) continue;
@@ -317,15 +376,28 @@ export function buildProgram(
     holdsMarker.add(id);
     sceneFields.push({ id, kind: 'field', name, type: MARKER_TYPE, initial: null });
   }
+  // The scene's own variables have their ids now, as one can start from another, and get what they
+  // start with below, once there's a way to read it.
+  for (const f of world.variableFields) {
+    const id = mint();
+    ids.set(f, id);
+    if (isJointType(typeOf(nodeProp(f, 'valueType')))) holdsJoint.add(id);
+  }
+  // So have the variables of the learner's classes, as the scene can use them.
+  const variablesOf = (t: AliceNode) =>
+    listProp(t, 'fields').filter((f) => textProp(f, 'managementLevel') === 'NONE');
+  for (const t of kept) for (const f of variablesOf(t)) ids.set(f, mint());
   const isMarker = (e: Expression | null): boolean =>
     (e?.kind === 'fieldRef' && holdsMarker.has(e.field)) ||
     (e?.kind === 'variableRef' && holdsMarker.has(e.variable));
 
   // Methods get their ids first: a call may come before the method it calls.
+  const start = sceneStart(aliceProgram, scene, world.asCode.length > 0);
   const learnerMethods = (t: AliceNode, isScene: boolean) =>
     listProp(t, 'methods').filter((m) =>
       isScene
         ? !SCENE_PLUMBING.has(textProp(m, 'name') ?? '') &&
+          ![start.listeners, start.custom, start.script, start.unused].includes(m) &&
           textProp(m, 'managementLevel') === 'NONE'
         : textProp(m, 'managementLevel') === 'NONE',
     );
@@ -337,9 +409,14 @@ export function buildProgram(
     methodsOf.set(t, ms);
     for (const m of ms) ids.set(m, mint());
   }
-  const sceneMethodNode = listProp(scene, 'methods').find(
-    (m) => textProp(m, 'name') === 'myFirstMethod',
-  );
+  const sceneMethodNode = start.script;
+  const methodNames = new Set((methodsOf.get(scene) ?? []).map((m) => textProp(m, 'name')));
+  let scriptName = sceneMethodNode
+    ? (textProp(sceneMethodNode, 'name') ?? 'script')
+    : 'myFirstMethod';
+  // Alice's `myFirstMethod` is there too, as one of the learner's, when the event does more than run it.
+  for (let i = 1; methodNames.has(scriptName); i++)
+    scriptName = `whenTheSceneStarts${i > 1 ? i : ''}`;
   const sceneMethodId = mint();
   if (sceneMethodNode) ids.set(sceneMethodNode, sceneMethodId);
 
@@ -361,6 +438,7 @@ export function buildProgram(
       }
       const type = typeOf(aliceType);
       if (isMarkerType(type)) holdsMarker.add(id);
+      if (isJointType(type)) holdsJoint.add(id);
       return { id, kind: 'parameter', name, type, default: null };
     });
   for (const [t, ms] of methodsOf)
@@ -369,7 +447,7 @@ export function buildProgram(
       where = `${owner}.${textProp(m, 'name') ?? 'method'}`;
       paramsOf.set(m, makeParams(m));
     }
-  where = `${world.sceneName}.myFirstMethod`;
+  where = `${world.sceneName}.${scriptName}`;
   if (sceneMethodNode) paramsOf.set(sceneMethodNode, makeParams(sceneMethodNode));
 
   // ---- Expressions ----
@@ -412,7 +490,7 @@ export function buildProgram(
   /** The learner's class whose code is being read, for what `this` is in it. */
   let inClass: AliceNode | null = null;
   /** The parts of a model that Backstage's hasn't got, by Alice's call for each. */
-  const noPart = new Set<AliceNode>();
+  const noPart = new Map<AliceNode, string>();
   /** Whether no object that `e` can be has this joint, where Backstage says which each has. */
   const partMissing = (e: AliceNode | null, joint: string): boolean => {
     const on =
@@ -433,7 +511,12 @@ export function buildProgram(
   ): Expression | null => {
     const value = jointFromAlice(skeleton, alice);
     if (partMissing(nodeProp(e, 'expression'), value)) {
-      noPart.add(e);
+      noPart.set(
+        e,
+        isStandIn(nodeProp(e, 'expression'))
+          ? 'A stand-in hasn’t got'
+          : 'Backstage’s model hasn’t got',
+      );
       return null;
     }
     return {
@@ -448,6 +531,10 @@ export function buildProgram(
 
   const isJoint = (e: Expression) =>
     e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
+
+  /** A joint, or something that holds one. */
+  const isAJoint = (e: Expression | undefined): boolean =>
+    e !== undefined && (isJoint(e) || (e.kind === 'variableRef' && holdsJoint.has(e.variable)));
 
   /** `getJointChain` with a whole tail or neck, on `target`. */
   const chainCall = (target: Expression, chain: string): Expression => ({
@@ -539,25 +626,44 @@ export function buildProgram(
     return null;
   };
 
-  /** `new AudioSource("bark", 1.0, 0.5, 2.0)`: a sound, its volume, and the part to play. */
-  const soundValue = (e: AliceNode): Expression | null => {
+  /**
+   * `new AudioSource("bark", 1.0, 0.5, 2.0)`: a sound, its volume, and the part to play. An `.a3p`
+   * has the sound's id in the file's list of them, in place of its name.
+   */
+  const soundOf = (e: AliceNode) => {
     const args = listProp(e, 'requiredArguments').map((a) => nodeProp(a, 'expression'));
-    const name = args[0]?.type === 'StringLiteral' ? textProp(args[0], 'value') : null;
-    if (name === null) return null;
+    const given = args[0];
+    const key =
+      given?.type === 'StringLiteral'
+        ? textProp(given, 'value')
+        : given?.type === 'ResourceExpression'
+          ? textProp(given, 'resource')
+          : null;
+    if (key === null) return null;
     const number = (i: number) => {
       const v = args[i]?.props['value'];
       return typeof v === 'number' ? v : null;
     };
-    const id = options.sound?.(name, number(2) ?? 0, number(3)) ?? null;
-    if (id === null) return null;
-    const volume = number(1) ?? 1;
-    if (Math.abs(volume - 1) > 0.01)
+    const found = options.sound?.(key, number(2) ?? 0, number(3));
+    if (!found) return null;
+    const value: Expression = { id: mint(), kind: 'text', value: found.id };
+    const volume = Math.round(Math.max(0, number(1) ?? 1) * 100) / 100;
+    return { value, volume, what: `the volume of the sound ${found.name}` };
+  };
+  /** A sound anywhere but in the block that plays it, such as in an input: its volume can't come. */
+  const soundValue = (e: AliceNode): Expression | null => {
+    const sound = soundOf(e);
+    if (sound && sound.volume !== 1)
       gap({
         kind: 'value',
-        what: `the volume of the sound ${name}`,
-        why: 'StoryStage sets the volume of a film’s sounds together, so it plays at the film’s.',
+        what: sound.what,
+        why: 'In StoryStage the block that plays a sound says how loud it is, so set it there.',
       });
-    return { id: mint(), kind: 'text', value: id };
+    return sound?.value ?? null;
+  };
+  const isSound = (e: AliceNode | null) => {
+    const made = e?.type === 'InstanceCreation' ? nodeProp(e, 'constructor')?.java : null;
+    return made?.kind === 'constructor' && made.declaringClass.endsWith('.AudioSource');
   };
 
   /**
@@ -582,32 +688,45 @@ export function buildProgram(
     return is('key', wanted);
   };
 
-  /** Whether the code being read is the scene's: only the scene picks random numbers. */
-  let onScene = true;
+  /**
+   * Alice's division of two whole numbers, which leaves out what's over: 7 / 2 is 3. StoryStage's
+   * keeps it, so it's taken off first: (7 - remainder of 7 / 2) / 2. Each side is worked out
+   * twice, so one that could change in between, or a long one, keeps its fraction, reported.
+   */
+  const wholeDivision = (left: Expression, right: Expression): Expression => {
+    const sum = (op: 'divide' | 'remainder' | 'subtract', a: Expression, b: Expression) =>
+      ({ id: mint(), kind: 'arithmetic', op, left: a, right: b }) as const;
+    if (!canRepeat(left) || !canRepeat(right)) {
+      gap({
+        kind: 'value',
+        what: 'a division of whole numbers',
+        why: 'Alice leaves out what’s over, so 7 divided by 2 is 3. StoryStage’s answer is 3.5.',
+      });
+      return sum('divide', left, right);
+    }
+    const over = sum('remainder', copyOf(left, mint), copyOf(right, mint));
+    return sum('divide', sum('subtract', left, over), right);
+  };
 
   /**
-   * Alice's random numbers, which are on no object: the scene's `getRandomWholeNumber`, whose ends
-   * are both included (spec 19, 5.3). A random true or false is 1 out of 0 and 1.
+   * Alice's random numbers, which are on no object, as StoryStage's aren't (spec 22, section 7.3).
+   * Both ends of a whole one are included (spec 19, 5.3). A random true or false is 1 out of 0 and 1.
    */
   const randomNumber = (name: string, given: readonly AliceNode[]): Expression | null => {
     const lost = (why: string) => {
       gap({ kind: 'value', what: 'a random number', why });
       return null;
     };
-    const known = /^next(Boolean|Integer(From0ToNExclusive|FromAToBExclusive|FromAToBInclusive))$/;
-    if (!known.test(name)) return lost('StoryStage’s random numbers are whole numbers only.');
-    if (!onScene)
-      return lost(
-        'In StoryStage only the scene picks one. Pick it in one of the scene’s procedures, and give it to this one as an input.',
-      );
+    const known =
+      /^next(Boolean|DoubleInRange|Integer(From0ToNExclusive|FromAToBExclusive|FromAToBInclusive))$/;
+    if (!known.test(name)) return lost('StoryStage has no random number like it.');
     const whole = (value: number): Expression => ({ id: mint(), kind: 'wholeNumber', value });
-    const between = (a: Expression, b: Expression): Expression => ({
+    const between = (from: Expression, to: Expression): Expression => ({
       id: mint(),
-      kind: 'functionCall',
-      target: { id: mint(), kind: 'this' },
-      callee: { kind: 'story', name: 'getRandomWholeNumber' },
-      args: { a, b },
-      details: {},
+      kind: 'randomNumber',
+      gives: name === 'nextDoubleInRange' ? 'Number' : 'WholeNumber',
+      from,
+      to,
     });
     if (name === 'nextBoolean')
       return {
@@ -621,7 +740,7 @@ export function buildProgram(
     const last = ends[ends.length - 1];
     const first = ends.length > 1 ? ends[0] : whole(0);
     if (!first || !last) return null;
-    if (name.endsWith('Inclusive')) return between(first, last);
+    if (!name.endsWith('Exclusive')) return between(first, last);
     // Alice leaves the last one out; here it's in, so it stops one sooner.
     return between(
       first,
@@ -672,6 +791,8 @@ export function buildProgram(
         // An event's value: `event.getModelAtMouseLocation()` is the handler's `model`.
         const target = nodeProp(e, 'expression');
         const method = nodeProp(e, 'method');
+        const own = ownVariable(e);
+        if (own) return own;
         const param = target?.type === 'ParameterAccess' ? nodeProp(target, 'parameter') : null;
         if (param && method?.java?.kind === 'method' && eventParams.has(param)) {
           if (method.java.name === 'isKey')
@@ -694,13 +815,8 @@ export function buildProgram(
             nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'),
           );
           if (!left || !right) return null;
-          if (method.java.name === 'equalsIgnoreCase')
-            gap({
-              kind: 'value',
-              what: `${describe(target)}, whether it’s the same words`,
-              why: 'Alice took capital and small letters as the same here. StoryStage doesn’t, so “Yes” isn’t “yes”.',
-            });
-          return { id: mint(), kind: 'compare', op: 'equal', left, right };
+          const op = method.java.name === 'equalsIgnoreCase' ? 'sameWord' : 'equal';
+          return { id: mint(), kind: 'compare', op, left, right };
         }
         // Joints (spec 19, 5.2): `getJoint(LEFT_ELBOW)`, `getJointArray(TAIL)`, and Alice's
         // generated getters such as `getHandle`, all through the joint map.
@@ -733,7 +849,7 @@ export function buildProgram(
           )
             return jointCall(e, on, upperSnake(name.slice(3)), skeletonFor(target));
         }
-        const call = invocation(e);
+        const call = invocation(e, true);
         return call && !('note' in call) ? { ...call, kind: 'functionCall' } : null;
       }
       case 'ArithmeticInfixExpression':
@@ -752,6 +868,7 @@ export function buildProgram(
         const [a, b] = [nodeProp(e, 'leftOperand'), nodeProp(e, 'rightOperand')];
         if (asksPaint(left, a) && isWhite(b)) right = originalColours();
         else if (asksPaint(right, b) && isWhite(a)) left = originalColours();
+        if (op === 'INTEGER_DIVIDE') return wholeDivision(left, right);
         if (e.type === 'ArithmeticInfixExpression' && ARITHMETIC[op])
           return { id: mint(), kind: 'arithmetic', op: ARITHMETIC[op], left, right };
         if (e.type === 'RelationalInfixExpression' && COMPARE[op])
@@ -796,8 +913,7 @@ export function buildProgram(
         const made = nodeProp(e, 'constructor')?.java;
         if (made?.kind === 'constructor' && made.declaringClass === 'java.lang.Double')
           return expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
-        if (made?.kind === 'constructor' && made.declaringClass.endsWith('.AudioSource'))
-          return soundValue(e);
+        if (isSound(e)) return soundValue(e);
         // The only other value made with `new` that the Story API takes as a value: a colour.
         return nearestColor(e);
       }
@@ -809,6 +925,43 @@ export function buildProgram(
         return null;
     }
   };
+
+  /**
+   * Alice makes hidden methods for each variable of the world's own: `getScore()`, `setScore(3)`,
+   * and for a list `getScores(0)`. This is the variable, or the list's item, one of them is for.
+   */
+  const ownVariable = (e: AliceNode): Expression | null => {
+    const method = nodeProp(e, 'method');
+    if (!method?.owner || !/^(ArrayItem)?[GS]etter$/.test(method.type)) return null;
+    const field = ids.get(method.owner);
+    const target = expression(nodeProp(e, 'expression'));
+    if (!field || !target) return null;
+    const variable: Expression = { id: mint(), kind: 'fieldRef', target, field };
+    if (!method.type.startsWith('ArrayItem')) return variable;
+    const index = expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
+    return index && { id: mint(), kind: 'arrayItem', array: variable, index };
+  };
+
+  // A score, a flag or a list of the scene's own is a scene variable (spec 22, section 2). What
+  // uses one that couldn't come across is reported where it's used, as it has no id by then.
+  where = world.sceneName;
+  const sceneVariables = world.variableFields.flatMap((f): FieldDecl[] => {
+    const name = textProp(f, 'name') ?? 'variable';
+    const type = knownType(nodeProp(f, 'valueType'));
+    const initial = type && expression(nodeProp(f, 'initializer'));
+    if (initial && initial.kind !== 'none')
+      return [{ id: ids.get(f)!, kind: 'field', name, type, initial }];
+    ids.delete(f);
+    gap({
+      kind: 'value',
+      what: `the variable ${words(name)}`,
+      why: type
+        ? 'StoryStage can’t read what it starts as, so it was left out.'
+        : 'StoryStage has nothing that can hold what it holds, so it was left out.',
+    });
+    return [];
+  });
+  sceneFields.push(...sceneVariables);
 
   /** The name of the scene's field an expression is, or null. */
   const sceneFieldNamed = (e: AliceNode | null): string | null => {
@@ -997,16 +1150,23 @@ export function buildProgram(
     return null;
   };
   /** A call, or a note saying what it was and why it couldn't come across (0069, 2). */
-  const invocation = (e: AliceNode): Call | { note: string } | null => {
+  const invocation = (e: AliceNode, asValue = false): Call | { note: string } | null => {
     const method = nodeProp(e, 'method');
     const target = expression(nodeProp(e, 'expression'));
     const what = `${describe(nodeProp(e, 'expression'))} ${words(method?.java?.kind === 'method' ? method.java.name : (textProp(method ?? e, 'name') ?? 'block'))}`;
     if (!target) {
-      const why = noPart.has(nodeProp(e, 'expression') ?? e)
-        ? 'Backstage’s model hasn’t got this part'
-        : 'What it acted on isn’t in StoryStage';
-      gap({ kind: 'block', what, why: `${why}, so a note takes its place.` });
-      return { note: `In Alice: ${what}. ${why}.` };
+      const part = noPart.get(nodeProp(e, 'expression') ?? e);
+      // A sum of Java's own acts on nothing: `Math.sqrt`, `IntegerUtilities.toRoundedInteger`.
+      const sum =
+        nodeProp(e, 'expression')?.type === 'TypeExpression' && method?.java?.kind === 'method';
+      const called = sum ? `a sum, ${words(method.java.name)}` : what;
+      const why = part
+        ? `${part} this part`
+        : sum
+          ? 'StoryStage doesn’t have this sum'
+          : 'What it acted on isn’t in StoryStage';
+      gap({ kind: 'block', what: called, why: `${why}, so a note takes its place.` });
+      return { note: `In Alice: ${called}. ${why}.` };
     }
     // Alice's markers move, turn and answer questions as objects do. Ours only mark a place.
     if (isMarker(target)) {
@@ -1063,9 +1223,9 @@ export function buildProgram(
 
     if (method?.java?.kind !== 'method') return null;
     const member = memberOf(method.java.declaringClass, method.java.name);
-    const entry = ENTRY_BY_ALICE.get(member);
+    const why = ENTRY_BY_ALICE.has(member) ? null : droppedWhy(member);
+    const entry = why ? undefined : entryFor(member);
     if (!entry) {
-      const why = droppedWhy(member);
       gap({
         kind: why ? 'block' : 'unknown',
         what,
@@ -1092,21 +1252,33 @@ export function buildProgram(
       gap({ kind: 'block', what, why: `${cant} A note takes its place.` });
       return { note: `In Alice: ${what}. ${cant}` };
     }
-    if (!isBuilt(entry))
-      gap({
-        kind: 'block',
-        what,
-        why: 'Questions to the audience don’t work in StoryStage yet. The block is kept, but the film stops when it gets there, so take it out or put something else in its place.',
-      });
     if (BY_ITS_FRONT.has(entry.name)) goesByFrontOf(nodeProp(e, 'expression'));
     if (BY_THE_OTHERS_FRONT.has(entry.name))
       for (const a of required) goesByFrontOf(nodeProp(a, 'expression'));
     const args: Record<string, Expression> = {};
+    /** The film would stop at a block of the Story API's with a value missing. */
+    let empty = false;
+    let volume = 1;
     required.forEach((a, i) => {
       const param = nodeProp(a, 'parameter');
       const index = param?.index ?? i;
       const def = entry.params[index];
       const given = nodeProp(a, 'expression');
+      // Alice's sound says how loud it is; here the block that plays it does (workplan 11.13).
+      if (entry.name === 'playAudio' && def && given && isSound(given)) {
+        const sound = soundOf(given);
+        if (sound) {
+          args[def.name] = sound.value;
+          volume = Math.min(1, sound.volume);
+          if (sound.volume > 1)
+            gap({
+              kind: 'value',
+              what: sound.what,
+              why: 'It was louder than the sound itself in Alice. StoryStage can only make a sound quieter, so it plays as it was recorded.',
+            });
+          return;
+        }
+      }
       // As in the set-up (`paintFor` in `world.ts`): the stage would whiten the model.
       const value =
         entry.on === 'Model' &&
@@ -1124,25 +1296,49 @@ export function buildProgram(
           what: `${what}, ${words(def.name)}`,
           why: `It was ${value.value} in Alice. A size in StoryStage is more than 0, so it’s ${SMALLEST_SIZE}, too small to see.`,
         });
-      } else if (def && value && !noMarker) args[def.name] = value;
-      else if (def)
+      } else if (def && value && value.kind !== 'none' && !noMarker) {
+        const whole = def.name === 'vehicle' && value.kind === 'functionCall' && isJoint(value);
+        // The stage has nothing ride on a part, and stops the film (spec 19, 5.2).
+        if (whole)
+          gap({
+            kind: 'value',
+            what: `${what}, ${words(def.name)}`,
+            why: `It rode on ${describe(given)}. In StoryStage a thing rides on the whole of something, so it does, and won’t follow that part.`,
+          });
+        args[def.name] = whole ? value.target! : value;
+      } else if (def) {
+        empty = true;
+        const part = given && noPart.get(given);
+        const why = noMarker
+          ? noMarkerWhy(given, 'this block can’t use one. Choose an object there instead.')
+          : part
+            ? `It was ${describe(given)}. ${part} this part, so choose something else there.`
+            : value
+              ? 'It was empty in Alice, so choose something there.'
+              : 'Its value couldn’t come across, so it needs choosing again.';
         gap({
           kind: 'value',
           what: `${what}, ${words(def.name)}`,
-          why: noMarker
-            ? noMarkerWhy(given, 'this block can’t use one. Choose an object there instead.')
-            : given && noPart.has(given)
-              ? `It was ${describe(given)}. Backstage’s model hasn’t got this part, so choose something else there.`
-              : 'Its value couldn’t come across, so it needs choosing again.',
+          why: asValue
+            ? why
+            : `${why} The block is switched off, so switch it on again after that.`,
         });
-      else
+      } else
         gap({
           kind: 'value',
           what,
           why: 'It had a value StoryStage’s block doesn’t take, which was left out.',
         });
     });
+    if (empty && asValue) return null;
     const details = detailsOf(keyed, entry.details, what, 'StoryStage’s block');
+    if (volume !== 1) details['volume'] = { id: mint(), kind: 'number', value: volume };
+    if (BY_A_JOINTS_OWN_AXES.has(entry.name) && isAJoint(args['target']))
+      gap({
+        kind: 'block',
+        what,
+        why: 'Alice goes by the joint’s own direction, which is often tilted. StoryStage goes by how far the joint has turned. So it may end up somewhere else or face another way. Play the scene and check.',
+      });
     return {
       id: mint(),
       kind: 'call',
@@ -1150,7 +1346,55 @@ export function buildProgram(
       callee: { kind: 'story', name: entry.name },
       args,
       details,
+      ...(empty ? { enabled: false as const } : {}),
     };
+  };
+
+  /** The same value again, as nodes of its own. */
+  const again = <T extends Expression>(e: T): T =>
+    mapChildren({ ...e, id: mint() }, (child) => again(child as Expression));
+
+  /** Whether a value could be something else, or do something else, when it's worked out twice. */
+  const changes = (e: Expression): boolean => {
+    let found = false;
+    walk(e, (n) => {
+      // `randomNumber` and `randomItem` are kinds of their own (spec 22, section 7.3).
+      if (n.kind.startsWith('random')) found = true;
+      if (n.kind === 'functionCall')
+        found ||= n.callee.kind === 'user' || /random/i.test(n.callee.name);
+    });
+    return found;
+  };
+
+  /**
+   * Alice's `place` also turns the thing to face as the other one does. StoryStage's only moves it,
+   * so it comes across as `orientTo` with `place`, together (spec 19, section 5.1). Run against
+   * Alice's own code, the two end in the same place in all six directions.
+   */
+  const placed = (call: Call, what: string): Statement => {
+    const target = call.args['target'];
+    if (!target) return call;
+    if ([call.target, target].some(changes)) {
+      gap({
+        kind: 'block',
+        what,
+        why: 'Alice’s block also turns it to face the same way as the other one. StoryStage’s only moves it, so add “line up with” if you want that too.',
+      });
+      return call;
+    }
+    const { duration, animationStyle } = call.details;
+    const turn: Call = {
+      id: mint(),
+      kind: 'call',
+      target: again(call.target),
+      callee: { kind: 'story', name: 'orientTo' },
+      args: { target: again(target) },
+      details: {
+        ...(duration ? { duration: again(duration) } : {}),
+        ...(animationStyle ? { animationStyle: again(animationStyle) } : {}),
+      },
+    };
+    return { id: mint(), kind: 'doTogether', body: [turn, call] };
   };
 
   // ---- Statements ----
@@ -1169,6 +1413,7 @@ export function buildProgram(
     if (l) ids.set(l, id);
     const type = typeOf(nodeProp(l ?? ({ props: {} } as AliceNode), 'valueType'));
     if (isMarkerType(type)) holdsMarker.add(id);
+    if (isJointType(type)) holdsJoint.add(id);
     return { id, name: textProp(l ?? ({ props: {} } as AliceNode), 'name') ?? 'item', type };
   };
 
@@ -1192,9 +1437,21 @@ export function buildProgram(
             return on({ id: mint(), kind: 'assign', target, value });
           break;
         }
+        if (e?.type === 'MethodInvocation' && nodeProp(e, 'method')?.type.endsWith('Setter')) {
+          const target = ownVariable(e);
+          const given = listProp(e, 'requiredArguments').at(-1);
+          const value = given ? expression(nodeProp(given, 'expression')) : null;
+          if (target && value) return on({ id: mint(), kind: 'assign', target, value });
+          break;
+        }
         if (e?.type === 'MethodInvocation') {
           const call = invocation(e);
           if (call && 'note' in call) return note(call.note, enabled);
+          if (call?.callee.kind === 'story' && call.callee.name === 'place') {
+            const who = nodeProp(e, 'expression');
+            goesByFrontOf(who);
+            return on(placed(call, `${describe(who)} place`));
+          }
           if (call) return on(call);
         }
         break;
@@ -1235,7 +1492,42 @@ export function buildProgram(
       }
       case 'CountLoop': {
         const times = expression(nodeProp(s, 'count'));
+        const index = nodeProp(s, 'variable');
+        const counter = times && index && readLocals.has(index) ? local(index) : null;
         const inside = body(nodeProp(s, 'body'));
+        if (times && counter) {
+          // Alice's loop counts from 0 as it goes round. StoryStage's doesn't say which turn it's
+          // on, so a variable counts beside it.
+          counters++;
+          const now = (): Expression => ({ id: mint(), kind: 'variableRef', variable: counter.id });
+          const whole = (value: number): Expression => ({ id: mint(), kind: 'wholeNumber', value });
+          const value: Expression = {
+            id: mint(),
+            kind: 'arithmetic',
+            op: 'add',
+            left: now(),
+            right: whole(1),
+          };
+          return on({
+            id: mint(),
+            kind: 'doInOrder',
+            body: [
+              {
+                id: counter.id,
+                kind: 'local',
+                name: textProp(index!, 'name') ?? (counters === 1 ? 'index' : `index${counters}`),
+                type: counter.type,
+                value: whole(0),
+              },
+              {
+                id: mint(),
+                kind: 'count',
+                times,
+                body: [...inside, { id: mint(), kind: 'assign', target: now(), value }],
+              },
+            ],
+          });
+        }
         if (times) return on({ id: mint(), kind: 'count', times, body: inside });
         return lost(
           'a count loop',
@@ -1294,12 +1586,17 @@ export function buildProgram(
           enabled,
         );
     }
+    const made = textProp(nodeProp(s, 'local') ?? s, 'name');
+    const what = made ? `the variable ${words(made)}` : `Alice’s ${words(s.type)}`;
     gap({
       kind: 'block',
-      what: `Alice’s ${words(s.type)}`,
+      what,
       why: 'Part of it couldn’t come across, so a note takes its place.',
     });
-    return note(`In Alice: ${words(s.type)}. Part of it couldn’t come across.`, enabled);
+    return note(
+      `In Alice: ${made ? what : words(s.type)}. Part of it couldn’t come across.`,
+      enabled,
+    );
   };
 
   const statements = (list: readonly AliceNode[]): Statement[] =>
@@ -1332,7 +1629,7 @@ export function buildProgram(
     };
   };
 
-  // The script: the set-up kept as code, `performCustomSetup`, then `myFirstMethod` (spec 19, 3.2–3.3, 4.4).
+  // The script: the set-up kept as code, `performCustomSetup`, then what the scene does when it starts (spec 19, 3.2–3.3, 4.4).
   where = `${world.sceneName}, set-up`;
   // `importSetUp` has already reported each of these, so only what's new about a value is kept.
   const reportedBefore = gaps.length;
@@ -1344,24 +1641,24 @@ export function buildProgram(
   });
   for (let i = gaps.length - 1; i >= reportedBefore; i--)
     if (gaps[i]!.kind === 'block' || gaps[i]!.kind === 'unknown') gaps.splice(i, 1);
-  const custom = listProp(scene, 'methods').find(
-    (m) => textProp(m, 'name') === 'performCustomSetup',
-  );
+  const { custom } = start;
   where = `${world.sceneName}.performCustomSetup`;
   const customCode = custom ? body(nodeProp(custom, 'body')) : [];
   // The script's body is mapped once, below, after the set-up's code.
   const script: MethodDecl = {
     id: sceneMethodId,
     kind: 'method',
-    name: 'myFirstMethod',
+    name: scriptName,
     returns: null,
     params: sceneMethodNode ? parameters(sceneMethodNode) : [],
     body: [],
   };
-  where = `${world.sceneName}.myFirstMethod`;
+  where = `${world.sceneName}.${start.event ? 'initializeEventListeners' : scriptName}`;
+  const startBody = statements(start.blocks);
+  where = `${world.sceneName}.${scriptName}`;
   const scriptBody = sceneMethodNode ? body(nodeProp(sceneMethodNode, 'body')) : [];
   const sceneMethods: MethodDecl[] = [
-    { ...script, body: [...startCode, ...customCode, ...scriptBody] },
+    { ...script, body: [...startCode, ...customCode, ...startBody, ...scriptBody] },
   ];
   for (const m of methodsOf.get(scene) ?? [])
     sceneMethods.push(methodDecl(m, ids.get(m)!, world.sceneName));
@@ -1370,10 +1667,10 @@ export function buildProgram(
   where = `${world.sceneName}.initializeEventListeners`;
   const listeners: ListenerDecl[] = [];
   let movesCamera = false;
-  const init = listProp(scene, 'methods').find(
-    (m) => textProp(m, 'name') === 'initializeEventListeners',
-  );
+  const init = start.listeners;
   for (const s of init ? listProp(nodeProp(init, 'body')!, 'statements') : []) {
+    // The script has what this one does.
+    if (s === start.event) continue;
     const call = nodeProp(s, 'expression');
     const method = call ? nodeProp(call, 'method') : null;
     if (method?.java?.kind !== 'method') continue;
@@ -1444,7 +1741,7 @@ export function buildProgram(
       });
     if (event.name === 'moveWithArrowKeys') goesByFrontOf(required[0] ?? null);
     const handler = lambda ? body(nodeProp(lambda, 'body')) : [];
-    // Alice's starter worlds start the script when the scene starts; StoryStage does that anyway.
+    // A second event that starts the script would run it twice at once, as in Alice, to no purpose.
     const onlyStartsScript =
       event.name === 'sceneStart' &&
       handler.length === 1 &&
@@ -1486,23 +1783,16 @@ export function buildProgram(
     });
 
   // ---- Kept classes ----
-  onScene = false;
   const keptTypes: TypeDecl[] = [...kept].map((t) => {
     where = textProp(t, 'name') ?? 'a class';
     inClass = t;
-    const fields: FieldDecl[] = listProp(t, 'fields')
-      .filter((f) => textProp(f, 'managementLevel') === 'NONE')
-      .map((f) => {
-        const id = mint();
-        ids.set(f, id);
-        return {
-          id,
-          kind: 'field',
-          name: textProp(f, 'name') ?? 'field',
-          type: typeOf(nodeProp(f, 'valueType')),
-          initial: expression(nodeProp(f, 'initializer')),
-        };
-      });
+    const fields: FieldDecl[] = variablesOf(t).map((f) => ({
+      id: ids.get(f)!,
+      kind: 'field',
+      name: textProp(f, 'name') ?? 'field',
+      type: typeOf(nodeProp(f, 'valueType')),
+      initial: expression(nodeProp(f, 'initializer')),
+    }));
     return {
       id: ids.get(t)!,
       kind: 'type',
@@ -1525,17 +1815,38 @@ export function buildProgram(
     methods: sceneMethods,
     listeners,
   };
-  const program = fitProgram(
+  const fitted = fitProgram(
     { schemaVersion: SCHEMA_VERSION, types: [sceneDecl, ...keptTypes] },
     mint,
     (g) => gaps.push(g),
   );
-  gaps.push(...loopGaps(program));
+  const { program: wholes, gaps: parts } = askedOfWholes(fitted);
+  const { program, where: waits } = waitsAdded(wholes, mint);
+  gaps.push(...parts, ...sharedListGaps(program));
+  // A film to watch ends when its script does: no event of these keeps it going (spec 03, 3.1).
+  const watching = listeners.filter((l) => l.body.length > 0);
+  if (watching.length > 0 && filmKindFor(program) === 'linear') {
+    const onlyStarts = watching.every((l) => l.event === 'sceneStart');
+    const one = watching.length === 1;
+    gaps.push({
+      kind: 'event',
+      what: !one
+        ? `${watching.length} events`
+        : onlyStarts
+          ? 'a second event for when the scene starts'
+          : 'an event',
+      where: `${world.sceneName}.initializeEventListeners`,
+      why: onlyStarts
+        ? `${one ? 'Its' : 'Their'} blocks run alongside “When the scene starts”, as in Alice. But the film ends when that has finished, so they may be cut short.`
+        : 'Alice goes on waiting for events for as long as the world is open. A film to watch ends when “When the scene starts” has finished, so they may not happen, or may be cut short. A “wait” at the end of it gives them time.',
+    });
+  }
   return {
     program,
     sceneType: sceneTypeId,
     sceneMethod: sceneMethodId,
     gaps,
+    waits,
     noted,
   };
 }

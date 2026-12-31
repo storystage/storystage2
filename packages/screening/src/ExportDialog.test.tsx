@@ -1,5 +1,6 @@
 import type { Timeline } from '@storystage/playback';
-import { exampleProduction, sceneId, type Production } from '@storystage/production';
+import { nodeId, type Statement } from '@storystage/ast';
+import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
 import { estimateBytes, longestFilm } from '@storystage/export';
 import { micros } from '@storystage/story-api';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -183,7 +184,7 @@ describe('ExportDialog', () => {
     // The example plans 4 seconds for scene 2.
     setup({ timeline: timeline(true), production: p });
     expect(
-      screen.getByText(/Scene 2 waits for a click or a key.*for up to 4 seconds, the length you/),
+      screen.getByText(/Scene 2 waits for the viewer, but.*for up to 4 seconds, the length you/),
     ).toBeTruthy();
     cleanup();
     for (const [lengthSeconds, time] of [
@@ -199,10 +200,36 @@ describe('ExportDialog', () => {
     const frames = p.frames.filter((f) => f.scene !== 's2');
     setup({ timeline: timeline(true), production: { ...p, frames } });
     expect(
-      screen.getByText(
-        /Scene 2 waits for a click or a key.*ends 5 seconds after its blocks finish/,
-      ),
+      screen.getByText(/Scene 2 waits for the viewer, but.*ends 5 seconds after its blocks finish/),
     ).toBeTruthy();
+  });
+
+  it('says first which scene asks the viewer something, in an interactive film', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.program.types;
+    const [main, ...others] = first!.methods;
+    const ask: Statement = {
+      id: nodeId('askvar'),
+      kind: 'local',
+      name: 'answer',
+      type: { kind: 'story', name: 'Text' },
+      value: {
+        id: nodeId('askfun'),
+        kind: 'functionCall',
+        target: { id: nodeId('askself'), kind: 'this' },
+        callee: { kind: 'story', name: 'getStringFromUser' },
+        args: { message: { id: nodeId('askmsg'), kind: 'text', value: 'Who?' } },
+        details: {},
+      },
+    };
+    const types = [{ ...first!, methods: [{ ...main!, body: [ask] }, ...others] }, ...rest];
+    const film = { ...p, program: { ...p.program, types } };
+    setup({ production: withFilmKind(film, 'interactive') });
+    expect(screen.getAllByText(/asks the viewer a question/)).toHaveLength(1);
+    expect(screen.getByText(/^Scene 1 asks.*Each answer counts as no, 0 or empty/)).toBeTruthy();
+    cleanup();
+    setup({ production: withFilmKind(film, 'linear') });
+    expect(screen.queryByText(/asks the viewer a question/)).toBeNull();
   });
 
   it('says first which scene the film stops in, where it reaches the limit (#1293)', () => {
@@ -236,8 +263,13 @@ describe('ExportDialog', () => {
         length: at(12),
       };
     };
+    // The app is named only while it makes 15 minutes itself, so raising its line in `size.ts` is
+    // all it takes.
+    const app = { toDisk: true, computer: 'windowsApp' } as const;
     const ELSEWHERE =
-      'To make a film of up to 15 minutes, use the Windows app, or Chrome or Edge on a Windows computer.';
+      longestFilm(app) > micros(600)
+        ? 'To make a film of up to 15 minutes, use the Windows app, or Chrome or Edge on a Windows computer.'
+        : 'To make a film of up to 15 minutes, use Chrome or Edge on a Windows computer.';
     const stops = /Scene 2 would still be playing after 10 minutes.*The scenes after it won’t be/;
     const notes = () => document.querySelector('.sr-export')!.textContent!;
 
@@ -257,6 +289,16 @@ describe('ExportDialog', () => {
       setup({ timeline: long(), device: { toDisk: true } });
       expect(notes()).not.toMatch(/minutes/);
     });
+
+    it.skipIf(longestFilm(app) > micros(600))(
+      'sends the Windows app’s own learners to a browser, until a long one has been made in the app',
+      () => {
+        setup({ timeline: long(), device: app });
+        expect(notes()).toMatch(stops);
+        expect(notes()).toContain(ELSEWHERE);
+        expect(notes()).not.toContain('the Windows app');
+      },
+    );
 
     const chromebook = { toDisk: true, computer: 'chromebook' } as const;
     const chromebookMakesLong = longestFilm(chromebook) > micros(600);
@@ -298,6 +340,42 @@ describe('ExportDialog', () => {
       setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
       expect(notes()).toContain('The film is longer than 15 minutes, so it stops there.');
     });
+  });
+
+  it('takes a game measured part-way to be as long as a film can be (S1, 30 Dec)', () => {
+    const part: Timeline = { ...timeline(), lines: [], end: { kind: 'goesOn' } };
+    const later =
+      'Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.';
+    setup({ timeline: part, fourK: true });
+    expect(screen.getByText(later)).toBeTruthy();
+    cleanup();
+    setup({ timeline: part, fourK: true, workingOut: true });
+    expect(
+      screen.getByText(
+        'StoryStage is working out how long the film will be. Scene 2 may still be playing after 10 minutes. If it is, the film will stop there.',
+      ),
+    ).toBeTruthy();
+    // What's said in the part not measured isn't known, so the captions are still offered.
+    expect(screen.getByRole('switch', { name: /captions/i })).toBeTruthy();
+    const about = () => screen.getByText(/^The file will be about/).textContent;
+    const early = about();
+    cleanup();
+    setup({ timeline: { ...part, length: micros(600), end: { kind: 'cap' } }, fourK: true });
+    expect(about()).toBe(early);
+    cleanup();
+    // Written to the disk, it may be 15 minutes long.
+    setup({ timeline: part, device: { toDisk: true } });
+    expect(screen.getByText(/^Scene 2 may still be playing after 15 minutes\./)).toBeTruthy();
+    expect(about()).not.toBe(early);
+    cleanup();
+    // What's measured is over the limit already: it does stop there, and where is known.
+    const [one, two] = part.scenes;
+    const eleven = [
+      { ...one!, start: micros(0), length: micros(660), own: micros(660) },
+      { ...two!, start: micros(660), length: micros(30), own: micros(30) },
+    ];
+    setup({ timeline: { ...part, scenes: eleven, length: micros(690) } });
+    expect(screen.getByText(/^Scene 1 would still be playing after 10 minutes/)).toBeTruthy();
   });
 
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {

@@ -592,10 +592,18 @@ test('takes clicks and keys on the live canvas, and lets Tab move on', async ({ 
   await page.keyboard.press('F1');
   await page.keyboard.press('Tab');
   await expect(page.locator('#after')).toBeFocused();
+  // A key held as the focus moves to a button is still let go (S2). One pressed there isn't heard.
+  await canvas.focus();
+  await page.keyboard.down('b');
+  await page.locator('#after').focus();
+  await page.keyboard.up('b');
+  await page.keyboard.press('c');
   const heard = await live<{ kind: string; object?: string; key?: string }[]>('heard');
   expect(heard.filter((e) => e.kind === 'click').map((e) => e.object)).toEqual(['cat', null]);
   // Tab is in the Story API's list too: a program can hear it, and focus still moves on.
-  expect(heard.filter((e) => e.kind === 'key').map((e) => e.key)).toEqual(['left', 'a', 'tab']);
+  const keys = ['left', 'a', 'tab', 'b'];
+  expect(heard.filter((e) => e.kind === 'key').map((e) => e.key)).toEqual(keys);
+  expect(heard.filter((e) => e.kind === 'keyRelease').map((e) => e.key)).toEqual(keys);
   expect(await live<number>('time')).toBeGreaterThan(0);
   await live('stop');
   expect(problems).toEqual([]);
@@ -1003,7 +1011,7 @@ test('keeps pictures of the scenes for people to look at', async ({ page }, info
 
 test('crossfades from one scene to the next (8.3)', async ({ page }) => {
   await open(page);
-  const [before, start, middle, end] = await call<number[][]>(page, 'crossfadeSky');
+  const [before, start, middle, end, ...ended] = await call<number[][]>(page, 'crossfadeSky');
   // At the start, the old sky; half way, half of each; at the end, the new sky alone.
   for (let i = 0; i < 3; i++) {
     expect(Math.abs(start![i]! - before![i]!)).toBeLessThan(6);
@@ -1011,6 +1019,8 @@ test('crossfades from one scene to the next (8.3)', async ({ page }) => {
   }
   expect(end![2]!).toBeLessThan(80);
   expect(before![2]!).toBeGreaterThan(200);
+  // Ended early, the new sky alone, at once.
+  expect(ended).toEqual([end, end, end]);
 });
 
 test('measures what characters and crossfades cost each frame (WP4c, 8.3)', async ({ page }) => {
@@ -1097,6 +1107,66 @@ test('the back of a two-sided surface is lit as its front would be there', async
   // A see-through one, such as Saturn's rings, lets light through: its back is lit as its front is,
   // which is turned from the light here.
   expect(apart(await call<Sides>(page, 'twoSidedPanel', true))).toBeGreaterThan(10);
+  expect(problems).toEqual([]);
+});
+
+test('3D text reads the right way round from its front and its back', async ({ page }) => {
+  const problems = await open(page);
+  const right = { before: 0, drawn: true, left: true, low: true };
+  for (const renderer of ['webgl2', 'auto'])
+    expect
+      .soft({ renderer, seen: await call(page, 'wordsBothWays', renderer) })
+      .toEqual({ renderer, seen: { front: right, back: right } });
+  expect(problems).toEqual([]);
+});
+
+test("a billboard's picture is whole and the right way round, and cut out where it's see-through", async ({
+  page,
+}) => {
+  const problems = await open(page);
+  for (const renderer of ['webgl2', 'auto'])
+    for (const side of ['front', 'back']) {
+      const seen = (cutOut: boolean) => call<object>(page, 'picturedBoard', renderer, side, cutOut);
+      expect.soft({ renderer, side, ...(await seen(false)) }).toEqual({
+        renderer,
+        side,
+        its: ['scenery green red', 'blue green scenery'],
+        other: ['scenery green', 'green scenery'],
+      });
+      // Its other side is cut to the same outline, which is the other way round from there.
+      expect.soft({ renderer, side, ...(await seen(true)) }).toEqual({
+        renderer,
+        side,
+        its: ['scenery red', 'scenery'],
+        other: ['scenery', 'green scenery'],
+      });
+    }
+  expect(problems).toEqual([]);
+});
+
+test("a billboard's picture keeps its file's colours by day and by night, and a film's look changes them", async ({
+  page,
+}) => {
+  // Twenty-four scenes, on GitHub without a graphics card.
+  test.setTimeout(120_000);
+  const problems = await open(page);
+  type Colours = Record<'noon' | 'night' | 'blackAndWhite', [number, number, number]>;
+  const file = [200, 120, 40];
+  for (const renderer of ['webgl2', 'auto'])
+    for (const side of ['front', 'back'])
+      for (const cutOut of [false, true]) {
+        const seen = await call<Colours>(page, 'picturesColour', renderer, side, cutOut);
+        const which = `${renderer}, ${side}, ${cutOut ? 'cut out' : 'whole'}`;
+        const off = (colour: readonly number[]) =>
+          Math.max(...colour.map((c, i) => Math.abs(c - file[i]!)));
+        expect.soft(off(seen.noon), `${which}, noon: ${seen.noon}`).toBeLessThanOrEqual(2);
+        expect.soft(off(seen.night), `${which}, night: ${seen.night}`).toBeLessThanOrEqual(2);
+        const [r, g, b] = seen.blackAndWhite;
+        const said = `${which}, black and white: ${seen.blackAndWhite}`;
+        expect.soft(Math.max(r, g, b) - Math.min(r, g, b), said).toBeLessThanOrEqual(2);
+        expect.soft(g, said).toBeGreaterThan(80);
+        expect.soft(g, said).toBeLessThan(180);
+      }
   expect(problems).toEqual([]);
 });
 

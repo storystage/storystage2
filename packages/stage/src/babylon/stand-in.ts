@@ -1,20 +1,25 @@
 /**
  * A stand-in: a plain block with a label, for something that isn't in Backstage yet (WP10.9). It
  * has a nose, so you can see which way it faces, and it keeps its code when the real model
- * replaces it.
+ * replaces it. Or one of Alice's simple shapes, which is drawn as itself.
  */
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
-import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import type { StandInShape, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import { STAND_IN_BOX } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
-import { ObjectView } from './view.ts';
+import { ObjectView, type ViewParts } from './view.ts';
 
 const PALE = { r: 0.82, g: 0.84, b: 0.88 };
 const DARK = { r: 0.32, g: 0.36, b: 0.44 };
@@ -77,6 +82,59 @@ function addLabel(text: string, name: string, scene: Scene): AbstractMesh | null
   return label;
 }
 
+/** Round things have this many sides: a ball a metre across shows no corners a few steps away. */
+const SIDES = 48;
+
+/** 3D text has its words drawn (`words.ts`), and a billboard has two sides (`board.ts`). */
+type DrawnShape = Exclude<StandInShape, 'text' | 'billboard'>;
+
+/** Alice's shapes are white until they're painted. */
+const WHITE = { r: 1, g: 1, b: 1 };
+
+/** The mesh of a simple shape, centred, filling `size`: the box the timeline measures. */
+function shapeMesh(shape: DrawnShape, name: string, { x, y, z }: Vec3, scene: Scene): Mesh {
+  if (shape === 'box') return CreateBox(name, { width: x, height: y, depth: z }, scene);
+  if (shape === 'ball')
+    return CreateSphere(
+      name,
+      { diameterX: x, diameterY: y, diameterZ: z, segments: SIDES / 2 },
+      scene,
+    );
+  // The rest are made round, and then as wide and as deep as they are.
+  if (shape === 'ring') {
+    // A tube no thicker than fits, stretched to its height, so a fat ring closes its hole.
+    const tube = Math.min(y, x / 2);
+    const ring = CreateTorus(
+      name,
+      { diameter: x - tube, thickness: tube, tessellation: SIDES },
+      scene,
+    );
+    ring.bakeTransformIntoVertices(Matrix.Scaling(1, y / tube, z / x));
+    return ring;
+  }
+  const mesh = CreateCylinder(
+    name,
+    { height: y, diameter: x, tessellation: SIDES, ...(shape === 'cone' && { diameterTop: 0 }) },
+    scene,
+  );
+  if (x !== z) mesh.bakeTransformIntoVertices(Matrix.Scaling(1, 1, z / x));
+  return mesh;
+}
+
+/** A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. */
+export function buildShape(name: string, shape: DrawnShape, scene: Scene, box: Box): ObjectView {
+  const { min, max } = box;
+  const root = new TransformNode(name, scene);
+  root.rotationQuaternion = Quaternion.Identity();
+  const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
+  const mesh = shapeMesh(shape, `${name} ${shape}`, size, scene);
+  mesh.parent = root;
+  mesh.position.y = (min.y + max.y) / 2;
+  const surface = plainMaterial(`${name} ${shape}`, WHITE, scene);
+  mesh.material = surface;
+  return new ObjectView({ root, meshes: [mesh], box, paintable: [surface] });
+}
+
 /** The block drawn is the box the timeline measures (`standInBox`), standing on its origin. */
 export function buildStandIn(
   name: string,
@@ -84,6 +142,10 @@ export function buildStandIn(
   scene: Scene,
   box: Box = STAND_IN_BOX,
 ): ObjectView {
+  return new ObjectView(standInParts(name, label, scene, box));
+}
+
+export function standInParts(name: string, label: string, scene: Scene, box: Box): ViewParts {
   const BODY = {
     width: box.max.x - box.min.x,
     height: box.max.y - box.min.y,
@@ -105,11 +167,11 @@ export function buildStandIn(
   nose.position.set(0, BODY.height * 0.75, BODY.depth / 2 + NOSE / 2);
   nose.material = plainMaterial(`${name} nose`, DARK, scene);
   const words = addLabel(label, name, scene);
-  return new ObjectView({
+  return {
     root,
     meshes: words ? [body, nose, words] : [body, nose],
     box,
     paintable: [surface],
     label: words ? { mesh: words, above: BODY.height } : undefined,
-  });
+  };
 }

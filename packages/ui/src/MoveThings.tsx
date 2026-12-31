@@ -45,6 +45,8 @@ export interface MoveThingsProps {
   scene: string;
   /** Whether the film is playing: on a pause the buttons stay, switched off, and keep focus. */
   active: boolean;
+  /** Something else has its place for now, such as a question. It comes back as it was. */
+  hidden?: boolean;
   onStep: (id: string, step: MoveStep, big: boolean) => MoveResult;
   /** What `id` can be put touching, asked again each time it's needed. */
   others: (id: string) => readonly MoveThing[];
@@ -249,6 +251,37 @@ function StepButton(p: {
   );
 }
 
+export interface MoveButtonsProps {
+  /** Without the two that turn it, for something with no turn of its own. */
+  turns?: boolean;
+  /** Switched off, but still there for the keyboard. */
+  off?: boolean;
+  /** One step. `again`: still the same hold. False stops the repeating. */
+  onStep: (step: MoveStep, again: boolean) => boolean;
+}
+
+/** The buttons that slide something, raise and lower it, and turn it. Held, each repeats. */
+export function MoveButtons({ turns = true, off = false, onStep }: MoveButtonsProps) {
+  return GROUPS.filter((g) => turns || g.name !== 'move.turn').map((g) => (
+    <div key={g.name} className="ss-move-group" role="group">
+      <span className="ss-move-caption" aria-hidden="true">
+        {messages.t(g.name)}
+      </span>
+      {g.steps.map((s) => (
+        <StepButton
+          key={s.step}
+          label={messages.t(s.words)}
+          icon={s.icon !== undefined}
+          off={off}
+          onStep={(again) => onStep(s.step, again)}
+        >
+          {s.icon ? <Icon name={s.icon} /> : messages.t(s.shows ?? s.words)}
+        </StepButton>
+      ))}
+    </div>
+  ));
+}
+
 /** Names to choose from: a button for each, or a list with a box to find one by typing. */
 function Names(p: {
   label: string;
@@ -313,7 +346,7 @@ function Names(p: {
  * It's shown inside the player, so it's there in full screen, and its lines are heard there too.
  */
 export function MoveThings(props: MoveThingsProps) {
-  const { things, scene, active, onShow, onFocusHome } = props;
+  const { things, scene, active, hidden = false, onShow, onFocusHome } = props;
   const [open, setOpen] = useState(false);
   // Its name is kept, as it's needed to say that it has gone.
   const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
@@ -331,6 +364,8 @@ export function MoveThings(props: MoveThingsProps) {
   const toldStopped = useRef(false);
   const toldScenes = useRef(new Set<string>());
   const lastScene = useRef(scene);
+  /** It had the focus as it was hidden, so it has it back. */
+  const hadFocus = useRef(false);
 
   const say = useCallback(
     // A new element each time, so a line said twice running is heard twice.
@@ -355,6 +390,22 @@ export function MoveThings(props: MoveThingsProps) {
     // Seen, it would only repeat the names on the buttons.
     say(movableWords(things), true);
   }, [nothing, scene, things, say]);
+
+  // Hidden, it can't hold the focus: what hides it, such as a question, takes that. This is before
+  // the others, so nothing below asks for the focus meanwhile.
+  useLayoutEffect(() => {
+    if (hidden) {
+      if (inside.current || wantFocus.current !== null) hadFocus.current = true;
+      inside.current = false;
+      wantFocus.current = null;
+      return;
+    }
+    if (!hadFocus.current) return;
+    hadFocus.current = false;
+    if (document.activeElement !== document.body) return;
+    if (nothing) onFocusHome?.();
+    else wantFocus.current = 'strip';
+  });
 
   // A new scene, or what was chosen has gone. Before the picture is drawn, so focus never rests on
   // something that isn't there.
@@ -474,6 +525,7 @@ export function MoveThings(props: MoveThingsProps) {
   return (
     <div
       className="ss-move"
+      hidden={hidden}
       onFocus={() => (inside.current = strip.current?.contains(document.activeElement) ?? false)}
       onBlur={(e) => {
         const from = e.target;
@@ -540,24 +592,7 @@ export function MoveThings(props: MoveThingsProps) {
                 {chosen.name}
               </span>
               <div className="ss-move-row">
-                {GROUPS.map((g) => (
-                  <div key={g.name} className="ss-move-group" role="group">
-                    <span className="ss-move-caption" aria-hidden="true">
-                      {messages.t(g.name)}
-                    </span>
-                    {g.steps.map((s) => (
-                      <StepButton
-                        key={s.step}
-                        label={messages.t(s.words)}
-                        icon={s.icon !== undefined}
-                        off={!active}
-                        onStep={(again) => step(s.step, big, again)}
-                      >
-                        {s.icon ? <Icon name={s.icon} /> : messages.t(s.shows ?? s.words)}
-                      </StepButton>
-                    ))}
-                  </div>
-                ))}
+                <MoveButtons off={!active} onStep={(which, again) => step(which, big, again)} />
               </div>
               <div className="ss-move-row">
                 <StripButton off={!active} pressed={big} onPress={() => setBig(!big)}>

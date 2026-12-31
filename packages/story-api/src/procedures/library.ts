@@ -17,9 +17,11 @@ import {
   EFFECTS,
   WEATHERS,
   type BubbleLook,
+  type DrawnPlace,
   type LampLook,
   type Look,
   type SceneLook,
+  type SoundPart,
   type StageCommand,
   type StageQuery,
   type StageQueryResult,
@@ -28,9 +30,11 @@ import {
 import {
   CAMERA,
   SCENE,
+  inLimb,
   micros,
   type AnimationStyle,
   type JointName,
+  type Micros,
   type ObjectId,
   type Quat,
   type Transform,
@@ -61,11 +65,11 @@ type Block = Generator<StoryWait, Value, unknown>;
 // ---- Reading a call's values -------------------------------------------------------------
 
 const isObject = (v: Value): v is ObjectValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'object';
+  typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'object';
 const isEnum = (v: Value): v is EnumValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'enum';
+  typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'enum';
 const isJoint = (v: Value | undefined): v is JointValue =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'joint';
+  typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'joint';
 
 function number(v: Value | undefined, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v))
@@ -83,8 +87,7 @@ function portion(v: Value | undefined, what: string): number {
   return n;
 }
 function object(v: Value | undefined, what: string): ObjectId {
-  if (isJoint(v))
-    throw new StoryFault(`${what} is a joint, which can turn, roll and point, but not do this.`);
+  if (isJoint(v)) throw new StoryFault(`${what} is a joint, which can turn, but not do this.`);
   if (v === undefined || !isObject(v)) throw new StoryFault(`${what} must be an object.`);
   return v.id as ObjectId;
 }
@@ -112,6 +115,11 @@ function paint(v: Value | undefined, what: string): string | null {
   return choice('Color', v, what);
 }
 
+/** A `Color`, or one without a name, as a question can give it (`#rrggbb`). */
+function colour(v: Value | undefined, what: string): string {
+  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : choice('Color', v, what);
+}
+
 /** A detail, or its default. */
 const detail = (call: StoryCall, name: string): Value | undefined =>
   call.details[name] ?? (DETAILS[name]?.default as Value | undefined) ?? undefined;
@@ -122,6 +130,42 @@ const enumDetail = <K extends EnumName>(call: StoryCall, name: string, type: K):
 
 /** The object the block is called on: the scene's blocks are on `SCENE`. */
 const self = (call: StoryCall) => object(call.target, 'The object');
+
+/**
+ * How a `playAudio` block plays a sound of `seconds` (workplan 11.13): the part from `playFrom` to
+ * `playTo`, at `volume`, with its fades. Fades longer than the part are both shortened to fit it.
+ */
+function playedPart(call: StoryCall, seconds: number): SoundPart & { readonly duration: Micros } {
+  const atLeast0 = (name: string) => {
+    const n = number(detail(call, name) ?? 0, name);
+    if (n < 0) throw new StoryFault(`${name} must be 0 or more.`);
+    return n;
+  };
+  const from = atLeast0('playFrom');
+  const to = detail(call, 'playTo');
+  const end = Math.min(seconds, to === undefined ? Infinity : positive(to, 'playTo'));
+  const volume = portion(detail(call, 'volume') ?? 1, 'volume');
+  const fadeIn = atLeast0('fadeIn');
+  const fadeOut = atLeast0('fadeOut');
+  const plays = Math.max(0, end - from);
+  const fit = Math.min(1, plays / (fadeIn + fadeOut || 1));
+  // Rounded first: a fade in too short to have a length mustn't leave the sound at 0.
+  const [up, down, over] = [fadeIn * fit, plays - fadeOut * fit, plays].map(micros) as [
+    Micros,
+    Micros,
+    Micros,
+  ];
+  const points: [Micros, number][] = up > 0 ? [[0, 0]] : [];
+  points.push([up, volume]);
+  if (down < over) points.push([down, volume], [over, 0]);
+  return {
+    ...(from > 0 ? { playFrom: micros(from) } : {}),
+    ...(volume < 1 || points.length > 1
+      ? { level: points.filter(([t], i) => i === 0 || t > points[i - 1]![0]) }
+      : {}),
+    duration: micros(plays),
+  };
+}
 
 /** A block's timing details: `duration` (seconds, 0 or more) and `animationStyle`. */
 function timing(call: StoryCall) {
@@ -243,6 +287,88 @@ function rotate(q: Quat, p: Vec3): Vec3 {
   };
 }
 const back = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+const UP: Vec3 = { x: 0, y: 1, z: 0 };
+const FORWARD: Vec3 = { x: 0, y: 0, z: 1 };
+const scale = (a: Vec3, k: number): Vec3 => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: Vec3, b: Vec3): Vec3 => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+});
+
+/** Where a thing is, and which way it points, as the block starts. */
+function* drawn(object: Target, context: StoryContext): Generator<StoryWait, DrawnPlace, unknown> {
+  return (yield* ask({ kind: 'drawn', object, at: context.now })).value as DrawnPlace;
+}
+
+/** The same as it rests, pointing along +Z of its own axes. */
+function* resting(
+  object: Target,
+  context: StoryContext,
+): Generator<StoryWait, DrawnPlace, unknown> {
+  const at = (yield* ask({ kind: 'transform', object, at: context.now })).value as Transform;
+  return { position: at.position, rotation: at.rotation, axes: at.rotation };
+}
+
+// ---- A joint that faces or lines up (spec 02, section 2b, rule 13) ----------------------------
+// The stage only turns a joint (decision 0051), so each of these works out one turn for it.
+
+/**
+ * Where a thing is, and which way it faces for these blocks. A limb's joint goes by its own axes, as
+ * in Alice: turned until its fingers face something, a hand bends further than a wrist can (the
+ * owner, 30 Dec, of `pointAt`).
+ */
+function* facing(object: Target, context: StoryContext): Generator<StoryWait, DrawnPlace, unknown> {
+  const it = yield* drawn(object, context);
+  return typeof object === 'object' && 'joint' in object && inLimb(object.joint)
+    ? { ...it, rotation: it.axes }
+    : it;
+}
+
+/** A turn about an axis in the scene. */
+interface SceneTurn {
+  readonly axis: Vec3;
+  readonly turns: number;
+}
+
+/** Turns a joint about an axis in the scene, whatever axes of its own it was made with. */
+function* turnJoint(
+  call: StoryCall,
+  joint: JointValue,
+  context: StoryContext,
+  me: DrawnPlace,
+  { axis, turns }: SceneTurn,
+) {
+  return yield* perform(context, {
+    object: joint.object as ObjectId,
+    kind: 'joint',
+    joint: joint.joint as JointName,
+    axis: rotate(back(me.axes), axis),
+    turns,
+    ...timing(call),
+  });
+}
+
+/** The shortest turn that takes one way of facing to another. */
+function turnBetween(from: Quat, to: Quat): SceneTurn {
+  const b = back(from);
+  const q = {
+    x: to.w * b.x + to.x * b.w + to.y * b.z - to.z * b.y,
+    y: to.w * b.y - to.x * b.z + to.y * b.w + to.z * b.x,
+    z: to.w * b.z + to.x * b.y - to.y * b.x + to.z * b.w,
+    w: to.w * b.w - to.x * b.x - to.y * b.y - to.z * b.z,
+  };
+  const n = Math.hypot(q.x, q.y, q.z);
+  if (n < 1e-9) return { axis: UP, turns: 0 };
+  const sign = q.w < 0 ? -1 : 1;
+  return { axis: scale(q, sign / n), turns: Math.atan2(n, sign * q.w) / Math.PI };
+}
+
+/** Which way something goes, seen from above, in turns from +Z; null for straight up or down. */
+const level = (d: Vec3): number | null =>
+  Math.hypot(d.x, d.z) > 1e-9 ? Math.atan2(d.x, d.z) / (2 * Math.PI) : null;
+const wrapTurns = (t: number) => t - Math.round(t);
 
 interface Bounds {
   readonly min: Vec3;
@@ -373,11 +499,11 @@ const up = (call: StoryCall) => {
 
 const sceneColour = (part: 'atmosphere' | 'above' | 'below') =>
   procedure((call) => {
-    const colour = choice('Color', call.args.color, 'color');
+    const to = colour(call.args.color, 'color');
     const common = { object: SCENE, ...timing(call) };
     return part === 'atmosphere'
-      ? { ...common, kind: 'atmosphere', colour }
-      : { ...common, kind: 'light', from: part, colour };
+      ? { ...common, kind: 'atmosphere', colour: to }
+      : { ...common, kind: 'light', from: part, colour: to };
   });
 
 function* lookOf(call: StoryCall, context: StoryContext): Generator<StoryWait, Look, unknown> {
@@ -404,19 +530,43 @@ export const STORY_LIBRARY: StoryLibrary = {
   roll: procedure((call) =>
     turning(call, ROLL_AXES[choice('RollDirection', call.args.direction, 'direction')]),
   ),
-  turnToFace: procedure((call) => ({
-    object: self(call),
-    kind: 'turnToFace',
-    target: thing(call.args.target, 'target'),
-    ...timing(call),
-  })),
-  orientToUpright: procedure((call) => ({
-    object: self(call),
-    kind: 'orient',
-    to: 'upright',
-    ...up(call),
-    ...timing(call),
-  })),
+  turnToFace: function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'turnToFace',
+        target,
+        ...timing(call),
+      });
+    // Only left or right, so a head that's nodding still nods: `pointAt` looks up or down as well.
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(target, context);
+    const faces = level(rotate(me.rotation, FORWARD));
+    const way = level(sub(them.position, me.position));
+    const turns = faces === null || way === null ? 0 : wrapTurns(way - faces);
+    return yield* turnJoint(call, call.target, context, me, { axis: UP, turns });
+  },
+  orientToUpright: function* (call, context) {
+    const by = up(call);
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'orient',
+        to: 'upright',
+        ...by,
+        ...timing(call),
+      });
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const upright = by.up ? rotate((yield* facing(by.up, context)).rotation, UP) : UP;
+    // The shortest turn that takes its own top to there, or half a turn if it's upside down.
+    const top = rotate(me.rotation, UP);
+    const about = cross(top, upright);
+    const n = Math.hypot(about.x, about.y, about.z);
+    const axis = n > 1e-9 ? scale(about, 1 / n) : rotate(me.rotation, FORWARD);
+    const turns = Math.atan2(n, dot(top, upright)) / (2 * Math.PI);
+    return yield* turnJoint(call, call.target, context, me, { axis, turns });
+  },
   pointAt: function* (call, context) {
     if (!isJoint(call.target))
       return yield* perform(context, {
@@ -426,34 +576,47 @@ export const STORY_LIBRARY: StoryLibrary = {
         ...up(call),
         ...timing(call),
       });
-    // A joint points by turning, from the way it faces now (+Z in its own axes) to the target.
+    // A joint points by turning, from the way it points now (`DrawnPlace`) to the target.
     const joint = call.target;
     const at = { object: joint.object as ObjectId, joint: joint.joint as JointName };
-    const me = (yield* ask({ kind: 'transform', object: at, at: context.now })).value as Transform;
-    const there = thing(call.args.target, 'target');
-    const them = (yield* ask({ kind: 'transform', object: there, at: context.now }))
-      .value as Transform;
-    const d = rotate(back(me.rotation), sub(them.position, me.position));
-    const n = Math.hypot(d.x, d.y, d.z);
-    // The turn from +Z to `d`: about +Z × d, by the angle between them.
-    const axis = { x: -d.y, y: d.x, z: 0 };
-    const a = Math.hypot(axis.x, axis.y);
-    const turns = n > 0 && a > 1e-9 ? Math.atan2(a, d.z) / (2 * Math.PI) : 0;
+    // A limb goes as it did before (the owner, 30 Dec): it's to point as a body can, in a later release.
+    const limb = inLimb(at.joint);
+    const place = limb ? resting : drawn;
+    const me = yield* place(at, context);
+    const them = yield* place(thing(call.args.target, 'target'), context);
+    const way = sub(them.position, me.position);
+    const ahead = rotate(me.rotation, FORWARD);
+    const n = Math.hypot(way.x, way.y, way.z);
+    // About `ahead` × `way`, by the angle between them. Straight behind, it's half a turn about its
+    // top, or nothing for a limb.
+    const about = cross(ahead, way);
+    const a = Math.hypot(about.x, about.y, about.z);
+    const axis = a > 1e-9 * n ? scale(about, 1 / a) : rotate(me.rotation, UP);
+    const turns =
+      n > 1e-9 && (a > 1e-9 * n || !limb) ? Math.atan2(a, dot(ahead, way)) / (2 * Math.PI) : 0;
     return yield* perform(context, {
       object: at.object,
       kind: 'joint',
       joint: at.joint,
-      axis: a > 1e-9 ? { x: axis.x / a, y: axis.y / a, z: 0 } : { x: 0, y: 1, z: 0 },
+      axis: rotate(back(me.axes), axis),
       turns,
       ...timing(call),
     });
   },
-  orientTo: procedure((call) => ({
-    object: self(call),
-    kind: 'orient',
-    to: { lineUpWith: thing(call.args.target, 'target') },
-    ...timing(call),
-  })),
+  orientTo: function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'orient',
+        to: { lineUpWith: target },
+        ...timing(call),
+      });
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(target, context);
+    const by = turnBetween(me.rotation, them.rotation);
+    return yield* turnJoint(call, call.target, context, me, by);
+  },
   moveToward: procedure((call) => ({
     object: self(call),
     kind: 'moveToward',
@@ -498,6 +661,34 @@ export const STORY_LIBRARY: StoryLibrary = {
     ...path(call),
     ...timing(call),
   })),
+  // Spec 24, section 3: over its `duration` if it has one, or at its speed, the way to the track
+  // included. It keeps one speed, unless the block says how it starts and stops.
+  goAlong: function* (call, context) {
+    const { speed, laps, duration, animationStyle } = call.details;
+    const untimed = {
+      object: self(call),
+      kind: 'goAlong' as const,
+      track: object(call.args.track, 'track'),
+      ...(speed === undefined ? {} : { speed: positive(speed, 'speed') }),
+      ...(enumDetail(call, 'trackDirection', 'TrackDirection') === 'backwards'
+        ? { backwards: true }
+        : {}),
+      ...(laps === undefined ? {} : { laps: positive(laps, 'laps') }),
+      ...(detail(call, 'faceAlong') === false ? { faceAlong: false } : {}),
+    };
+    const given = duration === undefined ? null : timing(call).duration;
+    return yield* perform(context, {
+      ...untimed,
+      duration:
+        given ??
+        ((yield* ask({ kind: 'naturalDuration', action: untimed, at: context.now }))
+          .value as number),
+      style:
+        animationStyle === undefined
+          ? 'beginAndEndAbruptly'
+          : enumDetail(call, 'animationStyle', 'AnimationStyle'),
+    });
+  },
   setVehicle: procedure((call) => {
     const vehicle = object(call.args.vehicle, 'vehicle');
     const onto = vehicle === SCENE ? null : vehicle;
@@ -577,17 +768,25 @@ export const STORY_LIBRARY: StoryLibrary = {
   think: say('think'),
   // Decision 0076: a sound plays for the part the film uses, and the block waits for it, as
   // Alice's does. One the film hasn't got is missing: silent, instant, and the stage lists it.
-  playAudio: (call, context) => {
+  // A block can play less of it, at its own volume and with fades (workplan 11.13), and then takes
+  // only as long as that. With nothing left to play, it's silent and instant, but not missing.
+  playAudio: function* (call, context) {
+    // A sound nobody has chosen is silent, as one that's missing is (Alice's makers leave it empty
+    // for a method that sometimes has one to play).
+    if (call.args.audioSource === null) return null;
     const sound = words(call.args.audioSource, 'The sound');
     const seconds = Object.hasOwn(context.sounds ?? {}, sound) ? context.sounds![sound]! : null;
     const found = seconds !== null && Number.isFinite(seconds) && seconds > 0;
-    return perform(context, {
-      object: self(call),
+    // Read for a missing sound too, so a wrong number is a fault either way.
+    const { duration, ...part } = playedPart(call, found ? seconds : 0);
+    return yield* perform(context, {
+      object: isJoint(call.target) ? (call.target.object as ObjectId) : self(call),
       kind: 'sound',
       sound,
       ...(found ? {} : { missing: true as const }),
+      ...(duration > 0 ? part : {}),
       node: call.node,
-      duration: found ? micros(seconds) : 0,
+      duration,
       style: 'beginAndEndGently',
     });
   },
@@ -689,7 +888,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   setColor: procedure((call) => ({
     object: self(call),
     kind: 'lamp',
-    colour: choice('Color', call.args.color, 'color'),
+    colour: colour(call.args.color, 'color'),
     ...timing(call),
   })),
   setReach: procedure((call) => ({
@@ -774,7 +973,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   makeEffect: function* (call, context) {
     const effect = choice('ParticleEffect', call.args.effect, 'effect');
     if (!EFFECTS.includes(effect)) throw new StoryFault('effect must be a ParticleEffect.');
-    const colour = call.details.effectColor;
+    const tint = call.details.effectColor;
     const kept = call.details.keepGoingFor;
     const untimed = {
       ...(isJoint(call.target)
@@ -783,7 +982,7 @@ export const STORY_LIBRARY: StoryLibrary = {
       kind: 'effect' as const,
       effect,
       size: positive(detail(call, 'effectSize'), 'effectSize'),
-      ...(colour === undefined ? {} : { colour: choice('Color', colour, 'effectColor') }),
+      ...(tint === undefined ? {} : { colour: colour(tint, 'effectColor') }),
       ...(kept === undefined ? {} : { repeat: true }),
       lingers: EFFECT_LINGERS[effect],
     };
@@ -808,8 +1007,8 @@ export const STORY_LIBRARY: StoryLibrary = {
   *getDistanceTo(call, context) {
     const q = {
       kind: 'distance',
-      from: self(call),
-      to: object(call.args.other, 'other'),
+      from: thing(call.target, 'The object'),
+      to: thing(call.args.other, 'other'),
       at: context.now,
     } as const;
     return (yield* ask(q)).value as number;
@@ -820,11 +1019,8 @@ export const STORY_LIBRARY: StoryLibrary = {
     return objectValue(vehicle ?? SCENE);
   },
   *isFacing(call, context) {
-    const me = (yield* ask({ kind: 'transform', object: self(call), at: context.now }))
-      .value as Transform;
-    const other = object(call.args.other, 'other');
-    const them = (yield* ask({ kind: 'transform', object: other, at: context.now }))
-      .value as Transform;
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(thing(call.args.other, 'other'), context);
     // In my own axes, is it in front of me? Alice's test, with forward +Z (spec 02, Directions).
     return rotate(back(me.rotation), sub(them.position, me.position)).z > 0;
   },

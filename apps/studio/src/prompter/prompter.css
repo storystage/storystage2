@@ -252,7 +252,8 @@
   font-size: calc(14px * var(--ss-text-size, 1));
 }
 .pm-explain,
-.pm-change {
+.pm-change,
+.pm-not-here {
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -265,6 +266,13 @@
 .pm-change .ss-icon {
   flex: none;
   fill: var(--ss-ok);
+}
+.pm-not-here {
+  color: var(--ss-text-2);
+}
+.pm-not-here .ss-icon {
+  flex: none;
+  fill: currentcolor;
 }
 .pm-status {
   display: flex;
@@ -298,6 +306,8 @@
   gap: 8px;
 }
 .pm-plan-head {
+  /* At large text the pill goes under the heading, not out of the panel. */
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -383,6 +393,7 @@
    offer them, then at the same time and how many times. */
 .pm-editor {
   display: flex;
+  container-type: inline-size;
   flex-direction: column;
   gap: 12px;
 }
@@ -400,6 +411,22 @@
   grid-column: 2;
   margin: -4px 0 0;
   color: var(--ss-text-2);
+}
+/* One with no field above it: the steps an “If” holds when an “Otherwise” comes after them. */
+.pm-field-note[data-wide] {
+  margin: 0;
+}
+/* A number that's typed, under the list that offers a variable in its place. */
+.pm-field[data-typed] > .pm-input {
+  grid-column: 2;
+}
+/* The names that can go among a step's words: "Put in: [score] [the number pressed]". */
+.pm-field-names {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  gap: 6px;
+  align-items: center;
 }
 /*
   A step's words, with Talk to type's mic (`SpokenField`): the same two columns, its label in the
@@ -419,6 +446,25 @@
 .pm-field > label::first-letter,
 .pm-field .ss-field-label::first-letter {
   text-transform: uppercase;
+}
+/*
+  At large text, each name goes above its field: beside it, a list was so narrow that "is less than
+  or equal to" was cut to "is less than".
+*/
+@container (max-width: 22em) {
+  .pm-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .pm-field > .ss-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pm-field-note,
+  .pm-field-names,
+  .pm-field[data-typed] > .pm-input,
+  .pm-field > .ss-field > :not(.ss-field-label) {
+    grid-column: 1;
+  }
 }
 .pm-select,
 .pm-input {

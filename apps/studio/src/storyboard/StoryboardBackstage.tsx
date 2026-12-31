@@ -14,8 +14,9 @@ import { useMemo, useState } from 'react';
 import { Input, Label, TextField } from 'react-aria-components';
 import { BackstageRail } from '../production/BackstageRail.tsx';
 import type { Thumbnails } from '../production/BackstageThumb.tsx';
+import type { Shape } from './ShapePicture.tsx';
 import { words } from '../strings.ts';
-import { STAND_IN_NAME_LIMIT, standInName } from './cast.ts';
+import { STAND_IN_NAME_LIMIT, TEXT_LABEL_LIMIT, standInName } from './cast.ts';
 
 export interface StoryboardBackstageProps extends Thumbnails {
   /** The open film's session, which keeps the looks picked in it. */
@@ -32,6 +33,10 @@ export interface StoryboardBackstageProps extends Thumbnails {
   onBackdrop(item: BackstageItem): void;
   /** Adds a stand-in to the cast; says why not when it can't. */
   onStandIn(name: string): string | null;
+  /** A billboard into the cast. */
+  onBillboard(): void;
+  /** 3D text and 3D shapes into the cast; left out in a linear film. */
+  readonly textAndShapes?: { onShape(shape: Shape): void; onText(text: string): void } | undefined;
 }
 
 export function StoryboardBackstage({
@@ -46,6 +51,8 @@ export function StoryboardBackstage({
   onAddToCast,
   onBackdrop,
   onStandIn,
+  onBillboard,
+  textAndShapes,
 }: StoryboardBackstageProps) {
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -122,6 +129,23 @@ export function StoryboardBackstage({
       canAdd={canAdd}
       draggable={false}
       footer={footer}
+      billboard={{
+        label: words.t('storyboard.backstage.castNamed', {
+          name: words.t('production.backstage.a.billboard'),
+          n: scene ?? 0,
+        }),
+        onAdd: onBillboard,
+      }}
+      textAndShapes={
+        textAndShapes && {
+          ...textAndShapes,
+          shapeLabel: (name) => words.t('storyboard.backstage.castNamed', { name, n: scene ?? 0 }),
+          textLabel: words.t('storyboard.backstage.castText', { n: scene ?? 0 }),
+          textLimit: TEXT_LABEL_LIMIT,
+          textAtLimit: words.t('storyboard.backstage.textAtLimit', { limit: TEXT_LABEL_LIMIT }),
+          multiline: false,
+        }
+      }
       addLabel={(item, name) =>
         item.section === 'backdrops'
           ? words.t('storyboard.backstage.backdropNamed', {

@@ -85,6 +85,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1']),
   isBackstageItem: () => true,
   interactive: true,
+  hasSound: () => true,
 };
 const problems = (...steps: PlanStep[]) => checkPlan(steps, world);
 const first = (...steps: PlanStep[]) => problems(...steps)[0];
@@ -237,10 +238,10 @@ describe('the plan check on decisions', () => {
     });
   });
 
-  it('leaves a question to the viewer unoffered, as it isn’t built (3.1)', () => {
+  it('wants the words of a question to the viewer', () => {
     expect(
       first(iff(1, { action: 'getBooleanFromUser', target: '' }), block('a'))?.message,
-    ).toMatch(/ask the viewer a question/);
+    ).toMatch(/^Say what this step asks the viewer/);
   });
 });
 

@@ -45,6 +45,7 @@ import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
 import type { Box } from '../hull.ts';
+import { jointFronts } from '../joint-places.ts';
 import { lightShape, type Shape, type Wings } from '../timeline.ts';
 import { modelLightness } from './main-colour.ts';
 import { plainMaterial } from './materials.ts';
@@ -58,14 +59,20 @@ import {
 } from './faces.ts';
 import { ModelRods } from './rods.ts';
 import { ModelTops } from './tops.ts';
+import { dropUnseenPictures, type GltfMaterial } from './unseen-pictures.ts';
 import { seatPlaces } from '../sitting.ts';
 import { ObjectView, type WingFrames } from './view.ts';
 
 registerBuiltInLoaders();
 
 export interface ModelFile {
-  /** Where its glTF file is. */
+  /** Where its glTF file is. Empty for one that comes as its `bytes`. */
   readonly url: string;
+  /**
+   * The file itself, for a model with no address: a film's own, or a class's. The app's security
+   * policy refuses to read one from a `blob:` address (spec 15). The stage never writes to them.
+   */
+  readonly bytes?: Uint8Array;
   /** Its joints, from its Backstage entry. */
   readonly joints: BackstageItem['joints'];
   /**
@@ -87,6 +94,11 @@ export interface ModelFile {
 /** Where the stage finds a model. The app gives it Backstage (`modelsFromManifest`). */
 export interface ModelSource {
   find(id: BackstageId): ModelFile | null | Promise<ModelFile | null>;
+  /**
+   * The bytes of one of the open film's pictures (`manifest.pictures`), by its id. Without it, or
+   * for one it hasn't got, what the picture is on shows its colour. The stage never writes to them.
+   */
+  picture?(id: string): Uint8Array | null | undefined | Promise<Uint8Array | null | undefined>;
 }
 
 /** Finds models through a manifest, with `folder` the address of the Backstage folder. */
@@ -106,6 +118,25 @@ export function modelsFromManifest(manifest: BackstageManifest, folder: string):
       };
     },
   };
+}
+
+/** What each model given as bytes is called, for as long as something holds those bytes. */
+const names = new WeakMap<Uint8Array, string>();
+let named = 0;
+
+/**
+ * What to load a model from: its address, or the stage's own copy of its bytes. Babylon.js keeps a
+ * model's corners where they are in the bytes it's given, and a film is saved from these, so it
+ * mustn't have them. The copy is also never shared memory, which text can't be read from.
+ *
+ * Its name does what an address does: the next scene's copy of the model finds the pictures this
+ * one's has read already, and shares them. Babylon.js would make up a new name each time.
+ */
+function sourceOf({ url, bytes }: ModelFile): string | Uint8Array {
+  if (!bytes) return url;
+  const name = names.get(bytes) ?? `model-in-memory-${++named}.glb`;
+  names.set(bytes, name);
+  return Object.assign(bytes.slice(), { name });
 }
 
 const noModel = (id: BackstageId) =>
@@ -192,6 +223,7 @@ export class ModelLibrary {
             onParsed: (data: { json: unknown }) => {
               json = data.json as GltfJson;
               table = useBoneTable(json);
+              dropUnseenPictures(json.materials);
             },
             useSRGBBuffers: false,
             // A mesh on several nodes is a mesh for each. An instance can't be given its own
@@ -200,7 +232,7 @@ export class ModelLibrary {
           },
         },
       };
-      const container = await LoadAssetContainerAsync(file.url, this.scene, options);
+      const container = await LoadAssetContainerAsync(sourceOf(file), this.scene, options);
       return { file, container, json, table, rods: new Map() };
     } catch {
       throw noModel(id);
@@ -218,7 +250,7 @@ export class ModelLibrary {
     });
     const root = new TransformNode(object, this.scene);
     try {
-      return this.setUp(object, cls, model, copy, root);
+      return this.setUp(object, id, cls, model, copy, root);
     } catch (e) {
       // Nothing half placed stays in the scene, beside the stand-in it becomes.
       copy.dispose();
@@ -230,6 +262,7 @@ export class ModelLibrary {
   /** Makes a fresh copy the object's: under its root, with its surfaces, joints and gaits. */
   private setUp(
     object: ObjectId,
+    id: BackstageId,
     cls: StoryClass,
     model: LoadedModel,
     copy: InstantiatedEntries,
@@ -292,6 +325,8 @@ export class ModelLibrary {
     const wings = winged ? wingsOf(view, clips, joints, meshes) : undefined;
     // How low its arms can hang beside its body (owner's choice, 24 Nov).
     const hang = human ? armHang(meshes, joints, jointPlaces) : undefined;
+    const turns = view.jointTurns();
+    const parents = parentsOf(joints);
     return {
       view,
       shape: {
@@ -299,8 +334,10 @@ export class ModelLibrary {
         box,
         ...(file.solid ? { solid: file.solid } : {}),
         jointPlaces,
-        jointTurns: view.jointTurns(),
-        jointParents: parentsOf(joints),
+        jointTurns: turns,
+        // Alice's own models have joints made to point: a hand's along its fingers.
+        jointFronts: id.startsWith('alice/') ? turns : jointFronts(jointPlaces, parents),
+        jointParents: parents,
         rods: () => rods.rods(),
         jointBoxes: () => rods.boxes(),
         clips,
@@ -322,6 +359,8 @@ export class ModelLibrary {
         ({ container }) => container.dispose(),
         () => {},
       );
+    this.loaded.clear();
+    this.found.clear();
   }
 }
 
@@ -619,6 +658,7 @@ function meshMiddle(node: TransformNode, meshes: readonly AbstractMesh[]): Vecto
 /** What the stage reads from a model's glTF itself: a VRM's nodes, and whether it's VRM 0.x. */
 interface GltfJson {
   readonly nodes?: { name?: string }[];
+  readonly materials?: readonly GltfMaterial[];
   readonly extensions?: { readonly VRM?: unknown };
 }
 

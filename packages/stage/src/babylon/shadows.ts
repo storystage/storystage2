@@ -22,6 +22,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
+import type { Material } from '@babylonjs/core/Materials/material.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { ObjectId, Vec3 } from '@storystage/story-api';
@@ -194,6 +195,34 @@ class ShadowOnSurface extends MaterialPluginBase {
   }
 }
 
+/** A surface that casts a shadow and has none on it: the scene still waits for its shaders. */
+class ShadowFromSurface extends MaterialPluginBase {
+  private readonly shade: Shade;
+
+  constructor(material: Material, shade: Shade) {
+    super(material, 'StageCasts', 200);
+    this.shade = shade;
+    this._enable(true);
+  }
+
+  override getClassName(): string {
+    return 'StageCasts';
+  }
+
+  override isCompatible(): boolean {
+    return true;
+  }
+
+  override isReadyForSubMesh(
+    _defines: MaterialDefines,
+    _scene: Scene,
+    _engine: AbstractEngine,
+    part: SubMesh,
+  ): boolean {
+    return this.shade.ready(part);
+  }
+}
+
 /** Something that casts a shadow. */
 export interface Caster {
   readonly object: ObjectId;
@@ -201,6 +230,21 @@ export interface Caster {
   /** Its box at scale 1, and the box it stays in however it's posed. */
   readonly box: Box;
   readonly reach: Box;
+}
+
+export interface StillReach {
+  readonly tall: readonly Vec3[];
+  readonly low: readonly Vec3[];
+}
+
+/** Something of the scene's own that casts a shadow and never moves by itself, as rails do. */
+export interface Still {
+  readonly meshes: readonly AbstractMesh[];
+  /**
+   * Its furthest points along and across a light that shines `along`: of what stands up off the
+   * ground, and of what lies on it, which counts only close to the camera (`LOW_REACH`).
+   */
+  reach(along: Vec3): StillReach;
 }
 
 /** A scene's shadows, moved to match the scene before each drawing. */
@@ -212,6 +256,7 @@ export class MappedShadows implements Shadows {
   private readonly light: DirectionalLight;
   private readonly shade: Shade;
   private readonly casters: readonly Caster[];
+  private readonly still: Still | null;
   private readonly look: ShadowLook;
   private region: Region | null = null;
   /** While a frame is drawn, a shadow not ready yet is missed, and its surface isn't. */
@@ -222,10 +267,12 @@ export class MappedShadows implements Shadows {
   constructor(
     scene: Scene,
     casters: readonly Caster[],
-    surfaces: Iterable<StandardMaterial>,
+    surfaces: ReadonlySet<StandardMaterial>,
     look: ShadowLook,
+    still: Still | null = null,
   ) {
     this.casters = casters;
+    this.still = still;
     this.look = look;
     const { x, y, z } = shadowDirection(look);
     const light = new DirectionalLight('shadows', new Vector3(x, y, z), scene);
@@ -241,7 +288,7 @@ export class MappedShadows implements Shadows {
     generator.transparencyShadow = true;
     generator.enableSoftTransparentShadow = true;
     const map = generator.getShadowMap()!;
-    map.renderList = casters.flatMap((c) => [...c.meshes]);
+    map.renderList = [...casters, ...(still ? [still] : [])].flatMap((c) => [...c.meshes]);
     // A skin off the picture is posed for its shadow, which may be on it.
     map.onBeforeRenderObservable.add(() => {
       for (const mesh of map.renderList!) mesh.skeleton?.prepare();
@@ -261,6 +308,10 @@ export class MappedShadows implements Shadows {
       ready: (part) => this.drawing || !casting.has(part.getMesh()) || this.partReady(part),
     };
     for (const surface of surfaces) new ShadowOnSurface(surface, this.shade);
+    const unlit = new Set(casters.flatMap((c) => c.meshes.map((m) => m.material)));
+    for (const surface of unlit)
+      if (surface && !surfaces.has(surface as StandardMaterial))
+        new ShadowFromSurface(surface, this.shade);
     scene.customRenderTargets.push(map);
     scene.onBeforeRenderObservable.add(() => (this.drawing = true));
     scene.onAfterRenderObservable.add(() => (this.drawing = false));
@@ -279,13 +330,20 @@ export class MappedShadows implements Shadows {
     const forward = camera.getDirection(Vector3.Backward());
     const up = camera.getDirection(Vector3.Up());
     const right = Vector3.Cross(forward, up);
+    const still = this.still?.reach(light.direction);
     this.region = fitShadow(
       light.direction,
-      this.casters.flatMap(({ object, reach }) =>
-        timeline.current().get(object)!.opacity > 0 ? boxPoints(reach, timeline.drawn(object)) : [],
-      ),
+      [
+        ...this.casters.flatMap(({ object, reach }) =>
+          timeline.current().get(object)!.opacity > 0
+            ? boxPoints(reach, timeline.drawn(object))
+            : [],
+        ),
+        ...(still?.tall ?? []),
+      ],
       { at, forward, up, right, tall: Math.tan(camera.fov / 2), wide: width / height },
       MAP,
+      still?.low,
     );
     const { region } = this;
     // Nothing that casts is near: the map isn't drawn, and no surface reads it.
@@ -345,9 +403,20 @@ export class MappedShadows implements Shadows {
     try {
       const mode = material.transparencyMode;
       if (mode !== null && !this.fadeReady.has(part)) {
-        material.transparencyMode = blending(mode);
-        const ready = ask();
-        material.transparencyMode = mode;
+        // It's back as it was at once, so Babylon.js needn't go through the whole scene to mark
+        // what this material draws, twice for each part: the map's shaders never read the marks
+        // (S2, 30 Dec 2026).
+        const { scene } = this;
+        const held = scene.blockMaterialDirtyMechanism;
+        scene._forceBlockMaterialDirtyMechanism(true);
+        let ready: boolean;
+        try {
+          material.transparencyMode = blending(mode);
+          ready = ask();
+        } finally {
+          material.transparencyMode = mode;
+          scene._forceBlockMaterialDirtyMechanism(held);
+        }
         if (!ready) return false;
         this.fadeReady.add(part);
       }

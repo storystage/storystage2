@@ -13,7 +13,14 @@ import type {
   PlacedSketch,
   ScriptLine,
 } from '@storystage/production';
-import type { BackstageId, Micros, StandIn, Transform } from '@storystage/story-api';
+import {
+  sameModel,
+  modelKeyOf,
+  type BackstageId,
+  type Micros,
+  type StandIn,
+  type Transform,
+} from '@storystage/story-api';
 import { facing, figureOnPicture, heightOnPicture, type OnPicture, type View } from './geometry.ts';
 import type { Overlapping } from './overlaps.ts';
 import type { FrameSpan } from './spans.ts';
@@ -84,8 +91,21 @@ export interface SilentSound {
   readonly start: Micros;
 }
 
+/** A list item a block wanted that isn't there (spec 22, section 2.2). It went on without it. */
+export interface NoItemNote {
+  readonly node: NodeId;
+  readonly words: string;
+  readonly at: Micros;
+}
+
 export interface FrameRun {
+  /** With only the sketches that say where something goes (`plannedSketches`). */
   readonly frame: Frame;
+  /**
+   * Whether the frame still has sketches an Alice import drew (spec 19, section 8). It isn't a
+   * picture of the shot yet, so what's on screen and not on it says nothing.
+   */
+  readonly importDrew?: boolean;
   /** The scene's place in the running order, and the frame's number ("2.1"). */
   readonly sceneNumber: number;
   readonly frameNumber: string;
@@ -122,6 +142,10 @@ export interface FrameRun {
    * frame run built before decision 0076 (staging's tests, say) still compares, with none.
    */
   readonly silent?: readonly SilentSound[];
+  /** The scene's sounds with no part to play: they stop before they start. */
+  readonly empty?: readonly SilentSound[];
+  /** The list items that weren't there, in this frame. */
+  readonly noItems?: readonly NoItemNote[];
   /** Who's in whom at the frame's end (`overlapsAt`), deepest first. */
   readonly overlapping?: readonly Overlapping[];
   /** The scene card's cast: a sketch of one of them is a character, even with no object for it. */
@@ -144,9 +168,6 @@ const WIDE = 0.6;
 export const UNFLIPPED_FACES: 'left' | 'right' = 'left';
 
 const VIEWS: readonly View[] = ['front', 'threeQuarter', 'side', 'back'];
-
-const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn) =>
-  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** Words compared as captions compare them: case, spacing and end marks aside. */
 function sameWords(a: string, b: string): boolean {
@@ -233,7 +254,7 @@ function match(
       !cast.some((c) => sameModel(c, s.item))
     )
       continue;
-    const key = typeof s.item === 'string' ? s.item : `standIn:${s.item.standIn}`;
+    const key = modelKeyOf(s.item);
     models.set(key, [...(models.get(key) ?? []), s]);
   }
   const x = (c: Seen) => pictured.get(c)!.x;
@@ -391,7 +412,7 @@ export function compareFrame(run: FrameRun): CheckItem[] {
     }
 
   // Characters on screen that the sketch hasn't got. A light can't be seen (S3, 26 Dec).
-  for (const c of unsketched)
+  for (const c of run.importDrew ? [] : unsketched)
     if (onScreen(c) && !c.light)
       add({
         id: `extra:${c.object}`,
@@ -568,21 +589,28 @@ export function compareFrame(run: FrameRun): CheckItem[] {
       outcome: 'note',
       words: plural('missingJoints.note', joints.length, { name: object, joints: names(joints) }),
     });
-  // A sound the film hasn't got: a note where it plays, once for each block (decision 0076).
-  const silentBlocks = new Set<string>();
-  for (const s of run.silent ?? []) {
-    if (s.start < run.span.start || s.start >= run.span.end) continue;
-    const key = s.node ?? `${s.sound}@${s.start}`;
-    if (silentBlocks.has(key)) continue;
-    silentBlocks.add(key);
-    add({
-      id: `silentSound:${key}`,
-      kind: 'missing',
-      outcome: 'note',
-      words: t('silentSound.note'),
-      ...(s.node ? { node: s.node } : {}),
-    });
-  }
+  // A sound the film hasn't got (decision 0076), and one whose block leaves no part of it to play
+  // (11.13): a note where it plays, once for each block.
+  const soundNotes = (sounds: readonly SilentSound[], key: 'silentSound' | 'emptySound') => {
+    const noted = new Set<string>();
+    for (const s of sounds) {
+      if (s.start < run.span.start || s.start >= run.span.end) continue;
+      const block = s.node ?? `${s.sound}@${s.start}`;
+      if (noted.has(block)) continue;
+      noted.add(block);
+      add({
+        id: `${key}:${block}`,
+        kind: 'missing',
+        outcome: 'note',
+        words: t(`${key}.note`),
+        ...(s.node ? { node: s.node } : {}),
+      });
+    }
+  };
+  soundNotes(run.silent ?? [], 'silentSound');
+  soundNotes(run.empty ?? [], 'emptySound');
+  for (const { node, words } of run.noItems ?? [])
+    add({ id: `noItem:${node}`, kind: 'missing', outcome: 'note', words, node });
 
   return items.sort((a, b) => ITEM_ORDER.indexOf(a.outcome) - ITEM_ORDER.indexOf(b.outcome));
 }

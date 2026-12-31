@@ -1,6 +1,5 @@
 import {
   SCHEMA_VERSION,
-  applyEdits,
   nodeId,
   validateProgram,
   type Expression,
@@ -15,8 +14,8 @@ import { Interpreter, Scheduler, type RuntimeFault, type StoryLibrary } from '@s
 import { ENTRIES, micros } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
-import { AT_ONCE, endlessLoops, loopGaps } from './loops.ts';
-import { SHORT_WAIT, shortWait } from './short-wait.ts';
+import { AT_ONCE, endlessLoops } from './loops.ts';
+import { SHORT_WAIT, waitsAdded } from './short-wait.ts';
 
 // Spec 19, 5.5: the report's loops are the ones the runtime itself stops the film at.
 
@@ -159,10 +158,8 @@ function look(body: Statement[], methods: MethodDecl[] = []) {
   expect(validateProgram(made)).toEqual([]);
   const named = endlessLoops(made);
   // Whatever the loop is, a short wait in it is enough (9.8).
-  const waiting = named.reduce(
-    (p, { loop: l }) => applyEdits(p, [shortWait(p, l.id, 'Add a short wait')!]),
-    made,
-  );
+  const { program: waiting, where } = waitsAdded(made, id);
+  expect(where).toHaveLength(named.length);
   expect(validateProgram(waiting)).toEqual([]);
   expect(endlessLoops(waiting)).toEqual([]);
   if (named.length > 0) expect(stopsFor(waiting)).toBe(false);
@@ -189,11 +186,18 @@ describe('a loop that would stop the film', () => {
   it('takes time only when a test says so, as in an Alice world that watches for a touch', () => {
     expect(look([loop(bool(true), when(above(), [say()]))])).toEqual(NAMED);
     expect(look([loop(bool(true), when(above(), [say()]), when(below(), [say()]))])).toEqual(NAMED);
+  });
+
+  // Each of these plays a loop to the most a film may do at once, so only a few go in one test.
+  it('takes time only when a test inside it says so, whatever the test goes by', () => {
     expect(look([loop(bool(true), loop(above(), say()))])).toEqual(NAMED);
     const d = done();
     expect(look([d, loop(not(read(d)), when(above(), [say(), give(d, bool(true))]))])).toEqual(
       NAMED,
     );
+  });
+
+  it('takes time only when a variable made inside it says so', () => {
     const near = variable('near', above(), BOOLEAN);
     expect(look([loop(bool(true), near, when(read(near), [say()]))])).toEqual(NAMED);
   });
@@ -205,49 +209,41 @@ describe('a loop that would stop the film', () => {
     expect(look([loop(bool(true), start(early))], [early])).toEqual(NAMED);
   });
 
-  it('is said in plain words, with where it is and what to do', () => {
-    const [always, whileAbove] = [loop(bool(true)), loop(above())];
-    expect(loopGaps(program([always, whileAbove]))).toEqual([
-      {
-        kind: 'block',
-        what: 'a while loop',
-        where: 'Scene1.script',
-        why: 'It can go round without taking any time. Alice allows that, but StoryStage stops the film there. Put a short wait inside it.',
-        loop: always.id,
-      },
-      {
-        kind: 'block',
-        what: 'a while loop',
-        where: 'Scene1.script',
-        why: 'Once it starts, it can go round without taking any time. Alice allows that, but StoryStage stops the film there. Put a short wait inside it.',
-        loop: whileAbove.id,
-      },
-    ]);
-  });
-
   it('isn’t one that takes time, or ends', () => {
     const FINE = { named: 0, stops: false };
     expect(look([loop(bool(true), say())])).toEqual(FINE);
     expect(look([loop(bool(false))])).toEqual(FINE);
     expect(look([loop(bool(true), when(above(), [say()], [say(0.1)]))])).toEqual(FINE);
     expect(look([loop(bool(true), when(above(), [say()], [leave()]))])).toEqual(FINE);
-    // Between them, these two always take time.
-    expect(look([loop(bool(true), when(above(), [say()]), when(not(above()), [say()]))])).toEqual(
-      FINE,
-    );
     const n = count();
     expect(look([n, loop(less(read(n), num(5)), oneMore(n))])).toEqual(FINE);
     const m = count();
     expect(look([m, loop(bool(true), oneMore(m), when(less(num(5), read(m)), [leave()]))])).toEqual(
       FINE,
     );
-    // Nothing changes this one, so it's always the way that takes time.
-    const on = variable('on', bool(true), BOOLEAN);
-    expect(look([on, loop(bool(true), when(read(on), [say()]))])).toEqual(FINE);
     const slow = method('slow', say());
     expect(look([loop(bool(true), start(slow))], [slow])).toEqual(FINE);
     const late = method('late', when(above(), [say(), leave()]), say());
     expect(look([loop(bool(true), start(late))], [late])).toEqual(FINE);
+  });
+
+  it('can be one that would have been all right, where that’s hard to tell', () => {
+    // Between them, these two always take time.
+    const both = [when(above(), [say()]), when(not(above()), [say()])];
+    expect(look([loop(bool(true), ...both)])).toEqual({ named: 1, stops: false });
+    // Nothing changes this one, so it's always the way that takes time.
+    const on = variable('on', bool(true), BOOLEAN);
+    expect(look([on, loop(bool(true), when(read(on), [say()]))])).toEqual({
+      named: 1,
+      stops: false,
+    });
+    // Games watch like this, for something that's true one day.
+    const done = variable('done', bool(false), BOOLEAN);
+    const watch = loop(not(read(done)), when(above(), [give(done, bool(true))]));
+    expect(look([done, watch])).toEqual(NAMED);
+    // It's set every time round, so the loop ends by itself.
+    const once = loop(not(read(done)), give(done, bool(true)));
+    expect(look([done, once])).toEqual({ named: 0, stops: false });
   });
 
   it('isn’t one that’s switched off', () => {
@@ -258,46 +254,39 @@ describe('a loop that would stop the film', () => {
     const ask = (name: string) => less(asks(name), num(3));
     expect(endlessLoops(program([loop(ask('getIntegerFromUser'))]))).toEqual([]);
     expect(endlessLoops(program([loop(ask('getRandomWholeNumber'))]))).toEqual([]);
+    const dice: Expression = {
+      ...{ id: id(), kind: 'randomNumber', gives: 'WholeNumber' },
+      ...{ from: num(1), to: num(6) },
+    };
+    expect(endlessLoops(program([loop(less(dice, num(3)))]))).toEqual([]);
   });
 });
 
 describe('a short wait (9.8)', () => {
-  const LABEL = 'Add a short wait';
-
-  it('goes last in the loop, for the scene to do, and nothing else changes', () => {
+  it('goes last in each loop that could stop the film, for the scene to do', () => {
     const greet = when(above(), [say()]);
     const watch = loop(bool(true), greet);
-    const made = program([say(), watch]);
-    const edit = shortWait(made, watch.id, LABEL)!;
-    expect(edit).toMatchObject({ kind: 'insert', label: LABEL, parent: watch.id, index: 1 });
-    const after = applyEdits(made, [edit]);
-    expect(checkProgram(after)).toEqual(checkProgram(made));
-    const [first, second] = after.types[0]!.methods[0]!.body;
-    expect(first).toEqual(made.types[0]!.methods[0]!.body[0]);
-    expect(second).toMatchObject({
-      id: watch.id,
-      body: [
-        greet,
-        {
-          kind: 'call',
-          target: { kind: 'this' },
-          callee: { kind: 'story', name: 'delay' },
-          args: { duration: { kind: 'number', value: SHORT_WAIT } },
-        },
-      ],
-    });
+    const fine = loop(bool(true), say());
+    const { program: after, where } = waitsAdded(program([say(), watch, fine]), id);
+    expect(where).toEqual(['Scene1.script']);
+    expect(checkProgram(after)).toEqual(checkProgram(program([say(), watch, fine])));
+    const wait = {
+      kind: 'call',
+      target: { kind: 'this' },
+      callee: { kind: 'story', name: 'delay' },
+      args: { duration: { kind: 'number', value: SHORT_WAIT } },
+    };
+    expect(after.types[0]!.methods[0]!.body).toMatchObject([
+      { kind: 'call' },
+      { id: watch.id, body: [greet, wait] },
+      fine,
+    ]);
   });
 
-  it('is for that loop only, and only while it would stop the film', () => {
-    const [one, two] = [loop(bool(true)), loop(bool(true))];
-    const made = program([one, two]);
-    const after = applyEdits(made, [shortWait(made, one.id, LABEL)!]);
-    expect(endlessLoops(after).map((f) => f.loop.id)).toEqual([two.id]);
-    // Pressed again, or the learner has put something in it or taken it out.
-    expect(shortWait(after, one.id, LABEL)).toBeNull();
-    const fine = loop(bool(true), say());
-    expect(shortWait(program([fine]), fine.id, LABEL)).toBeNull();
-    expect(shortWait(program([]), one.id, LABEL)).toBeNull();
+  it('changes nothing in a program with no such loop', () => {
+    const made = program([say(), loop(bool(true), say())]);
+    expect(waitsAdded(made, id)).toEqual({ program: made, where: [] });
+    expect(waitsAdded(made, id).program).toBe(made);
   });
 });
 

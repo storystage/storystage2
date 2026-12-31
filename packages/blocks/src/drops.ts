@@ -18,10 +18,12 @@ import {
   type Statement,
   type StatementSlot,
   walk,
+  withChild,
 } from '@storystage/ast';
 import {
   canDrop,
   emptySlots,
+  fill,
   readyFor,
   type Place,
   type ValuePlace,
@@ -111,6 +113,9 @@ const BLOCK_WORDS = blockWords as Readonly<Record<string, string>>;
 export function slotWords(place: ValuePlace, node: Statement | Expression): string {
   // As Tiles names its question (spec 14, 2.3): a parameter's or detail's words, a variable's
   // own name for what it starts as, or else the slot's words ("how many times").
+  // A list counts from 0, as Python and Java do (the owner's choice of 30 Dec 2026; spec 22, 2.2).
+  if (place.slot === 'items' && place.param !== undefined)
+    return fill(BLOCK_WORDS['slot.itemAt']!, { n: place.param });
   if (place.param !== undefined)
     return STORY[`param.${place.param}`] ?? STORY[`detail.${place.param}`] ?? place.param;
   if (node.kind === 'local') return node.name;
@@ -146,8 +151,20 @@ function replaced<T>(root: T, id: NodeId, by: Statement | Expression): T {
 function filled(node: Statement | Expression, slot: ValuePlace, value: Expression) {
   const holder = node as unknown as Record<string, unknown>;
   if (slot.param === undefined) return { ...node, [slot.slot]: value } as typeof node;
+  if (slot.slot === 'items') return withChild(node, 'items', Number(slot.param), value);
   const values = holder[slot.slot] as Record<string, Expression>;
   return { ...node, [slot.slot]: { ...values, [slot.param]: value } } as typeof node;
+}
+
+/**
+ * The next empty value of the node `id` in `root`, and the node that holds it: "set item ??? of
+ * squares to ???" asks first for a value inside its own target (27.9).
+ */
+function nextEmpty(root: Statement | Expression, id: NodeId) {
+  const node = within(root, id);
+  const place = node && emptySlots(node)[0];
+  const holder = place && within(root, place.node);
+  return place && holder ? { place, holder } : null;
 }
 
 /**
@@ -167,12 +184,12 @@ export async function askSides(
   let value = answer;
   const open: NodeId[] = [value.id];
   while (open.length > 0) {
-    const holder = within(value, open.at(-1)!);
-    const place = holder ? emptySlots(holder)[0] : undefined;
-    if (!holder || !place) {
+    const next = nextEmpty(value, open.at(-1)!);
+    if (!next) {
       open.pop();
       continue;
     }
+    const { place, holder } = next;
     const program = preview(value);
     if (!program) return null;
     const side = await ask({ program, place, label: slotWords(place, holder) });
@@ -214,12 +231,12 @@ export async function dropFromPalette(
     // Tiles: "first value", then that side's "first value" and "second value", and so on.
     const open: NodeId[] = [node.id];
     while (open.length > 0) {
-      const holder = within(node, open.at(-1)!);
-      const place = holder ? emptySlots(holder)[0] : undefined;
-      if (!holder || !place) {
+      const next = nextEmpty(node, open.at(-1)!);
+      if (!next) {
         open.pop();
         continue;
       }
+      const { place, holder } = next;
       const value = await ask({ program: drop.program, place, label: slotWords(place, holder) });
       if (value === null) return { kind: 'cancelled' };
       // The answer takes the program's own ids too, whoever made it.

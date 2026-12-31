@@ -103,6 +103,29 @@ export const EVENTS: readonly EventDef[] = [
     alice: ['SScene.addObjectMoverFor'],
     unreal: 'Input actions with Add Movement Input',
   },
+  // The joystick and its two buttons (spec 22, section 5.2). A gamepad, and the arrows where no
+  // other event takes them, work them too. A scene has them because an event in it uses one.
+  {
+    name: 'steerWithJoystick',
+    args: [arg('object', 'MovableTurnable')],
+    gives: [],
+    details: ['speed'],
+    from: 'steer',
+    alone: true,
+    alice: [],
+    unreal: 'Input actions with Add Movement Input',
+  },
+  {
+    name: 'buttonPress',
+    args: [arg('button', 'JoystickButton')],
+    gives: [],
+    details: ['buttonWords', 'heldKeyPolicy', ...POLICY],
+    // Holding Jump jumps once, unless the maker says otherwise.
+    defaults: { heldKeyPolicy: 'fireOnceOnPress' },
+    from: 'button',
+    alice: [],
+    unreal: 'Input actions',
+  },
   // The viewer moves things (spec 23). A `Model` is what's drawn, so what's listed is never the
   // camera, a marker or a light: there'd be nothing to take hold of.
   {

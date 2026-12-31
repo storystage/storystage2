@@ -7,6 +7,7 @@ import { startFakeClaude, type FakeClaude } from '@storystage/fake-claude';
 import { exampleProduction } from '@storystage/production';
 import type { JsonObject, PlanStep } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
+import { openSettings, settingsTab } from '../openSettings.ts';
 
 // The M5 gate in the desktop app itself (workplan section 5; WP18.2): the studio inside the real
 // Windows app, on the app's native layer (#391), not the browser version's. The rest of the M5
@@ -124,7 +125,7 @@ test('M5: in the desktop app, the studio is on the native layer, with its versio
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
 
   // The installed version, read from the native layer, in the report a teacher attaches.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   await page.getByRole('button', { name: 'Make the report' }).click();
   const report = page.getByLabel('Problem report');
   await expect(report).toContainText(/StoryStage: \d+\.\d+\.\d+/, { timeout: 180_000 });
@@ -134,6 +135,7 @@ test('M5: in the desktop app, the studio is on the native layer, with its versio
 
   // Talk to type is offered, since the native layer gives the speech models, and once on, the
   // Logline has its mic. (CI has no microphone: the take itself is the owner's, script section 3.)
+  await settingsTab(page, 'Accessibility');
   await expect(page.getByRole('heading', { name: 'Talk to type' })).toBeVisible();
   // The switch's words, as a teacher taps them: the input itself lies under the drawn track.
   await page.getByText('Talk to type: a mic beside every place you write').click();
@@ -339,7 +341,7 @@ test('M5: in the desktop app, the Prompter plans, builds and undoes through the 
   await page.goto(`${origin}/?example`);
 
   // No key on this device yet: Settings says so, and the panel asks for an adult.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'The Prompter');
   const card = page.getByRole('region', { name: 'The Prompter' });
   await expect(card.getByText(/Not set up on this device/)).toBeVisible();
   await page.getByRole('button', { name: /^Back to / }).click();
@@ -352,7 +354,7 @@ test('M5: in the desktop app, the Prompter plans, builds and undoes through the 
   // An adult's key goes into the system's store, as Add key's system dialog would put it.
   testKey('set', join(mkdtempSync(join(tmpdir(), 'storystage-m5-')), 'key.hash'));
   await page.goto(`${origin}/?example`);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'The Prompter');
   await expect(card.getByText(/a Claude key is in its secure store/)).toBeVisible();
   await page.getByRole('button', { name: /^Back to / }).click();
   await page.getByRole('tab', { name: /Production stage/ }).click();

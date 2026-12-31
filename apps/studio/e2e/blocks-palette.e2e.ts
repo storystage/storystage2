@@ -3,6 +3,7 @@ import type { Expression, NodeId } from '@storystage/ast';
 import { exampleProduction } from '@storystage/production';
 import { CONTROL_KINDS, palette, paletteKey, type PaletteTab } from '@storystage/story-api/editing';
 import { paletteLines } from '../src/production/scriptLines.ts';
+import { openSettings } from './openSettings.ts';
 
 // The Blocks editor's palette in a browser (docs/spec/14-editors.md sections 2.1, 3i.2 and 5.6):
 // each block Blockly draws in the flyout names its entry (`data-callee`), in the shared palette's
@@ -79,11 +80,31 @@ test('the palette stays as chosen when the blocks are drawn again at a new text 
   await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
   await chooseTab(page, 'questions');
   await expect.poll(() => drawn(page)).toEqual(expected(self, 'questions'));
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Accessibility');
   await page.getByRole('radiogroup', { name: 'Text size' }).getByText('125%').click();
   await page.getByRole('button', { name: 'Back to Production stage' }).click();
   await expect(
     page.getByRole('radiogroup', { name: 'Kind of block' }).getByRole('radio', { checked: true }),
   ).toHaveAccessibleName(TAB_WORDS.questions);
   await expect.poll(() => drawn(page)).toEqual(expected(self, 'questions'));
+});
+
+test('a choice inside a maths, test or chance block can be read on its white block', async ({
+  page,
+}) => {
+  // Zelos draws the words of these drop-downs white, for a coloured block (production.css).
+  await page.goto('/?example');
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  await chooseTab(page, 'questions');
+  const choices = page.locator('.blocklyFlyout .blocklyDropdownField > .blocklyDropdownText');
+  await expect.poll(() => choices.count()).toBeGreaterThan(3);
+  const unread = await choices.evaluateAll((all) =>
+    all.flatMap((words) => {
+      const block = words.closest('.blocklyDraggable')!;
+      const under = getComputedStyle(block.querySelector(':scope > .blocklyPath')!).fill;
+      return getComputedStyle(words).fill === under ? [words.textContent] : [];
+    }),
+  );
+  expect(unread).toEqual([]);
 });

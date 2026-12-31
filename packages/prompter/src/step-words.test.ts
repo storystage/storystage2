@@ -13,6 +13,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1']),
   isBackstageItem: () => true,
   interactive: true,
+  hasSound: () => true,
 };
 
 const step = (s: Partial<PlanStep>): PlanStep => ({
@@ -125,11 +126,25 @@ describe('stepWords (spec 04, section 6.1, step 5)', () => {
     expect(stepWords(step({ kind: 'add', actor: 'owl', action: 'example/Flyer/owl' }), world)).toBe(
       'Add owl.',
     );
-    expect(stepWords(step({ kind: 'when', action: 'clickOnObject' }), world)).toBe(
-      'When an object is clicked.',
-    );
     expect(stepWords(step({ kind: 'stage', actor: 'this', action: 's1' }), world)).toBe(
       'Set up the scene from the storyboard.',
     );
+  });
+
+  it('says what is clicked and which key, as the learner agrees to it (30 Dec 2026)', () => {
+    const when = (action: string, actor: string, name = '', value = '', target = '') =>
+      stepWords(
+        step({ kind: 'when', actor, action, target, details: name ? [{ name, value }] : [] }),
+        world,
+      );
+    expect(when('clickOnObject', 'ball')).toBe('When ball is clicked.');
+    expect(when('clickOnObject', 'ball', '', '', 'sign')).toBe('When ball or sign is clicked.');
+    expect(when('clickOnObject', 'scene')).toBe('When an object is clicked.');
+    expect(when('clickOnScreen', 'scene')).toBe('When the screen is clicked.');
+    expect(when('keyPress', 'scene')).toBe('When a key is pressed.');
+    expect(when('keyPress', 'scene', 'keys', 'a, space')).toBe(
+      'When the A key or the space bar is pressed.',
+    );
+    expect(when('arrowKeyPress', 'scene', 'keys', 'left')).toBe('When the left arrow is pressed.');
   });
 });

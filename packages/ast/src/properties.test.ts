@@ -21,7 +21,7 @@ import { isMarkable, markAll, type Markable } from './mark.ts';
 import type { AstNode, Declaration, Expression, Program, Statement, TypeRef } from './nodes.ts';
 import { isStatement, EXPRESSION_KINDS } from './nodes.ts';
 import { serializeProgram } from './serialize.ts';
-import { sampleProgram } from './testing.ts';
+import { filmProgram, sampleProgram } from './testing.ts';
 import { validateProgram } from './validate.ts';
 import { indexProgram, shapeOf, walkProgram } from './walk.ts';
 
@@ -54,7 +54,7 @@ function expression(
 ): Expression {
   const id = mint();
   const inner = () => expression(pick, mint, nodes, depth + 1);
-  switch (depth > 2 ? pick(4) : pick(10)) {
+  switch (depth > 2 ? pick(4) : pick(11)) {
     case 0:
       return { id, kind: 'number', value: pick(100) / 4 };
     case 1:
@@ -84,6 +84,12 @@ function expression(
       return { id, kind: 'arithmetic', op: 'add', left: inner(), right: inner() };
     case 7:
       return { id, kind: 'not', value: inner() };
+    case 9: {
+      const fields = nodes.filter((n) => n.kind === 'field');
+      return fields.length === 0
+        ? { id, kind: 'none' }
+        : { id, kind: 'filmRef', field: one(pick, fields).id };
+    }
     case 8:
       return { id, kind: 'arrayOf', of: NUMBER, items: [inner(), inner()] };
     default:
@@ -226,7 +232,7 @@ function editFrom(program: Program, numbers: readonly number[], kind?: number): 
   const place = list && { parent: list.parent, slot: list.slot, index: pick(list.length + 1) };
   const expressions = nodes.filter((n) => (EXPRESSION_KINDS as readonly string[]).includes(n.kind));
   const statements = nodes.filter(isStatement);
-  switch (kind ?? pick(12)) {
+  switch (kind ?? pick(13)) {
     case 0:
       if (place) return { kind: 'insert', label, ...place, node: statement(pick, mint, nodes) };
       break;
@@ -268,6 +274,11 @@ function editFrom(program: Program, numbers: readonly number[], kind?: number): 
       const parents = nodes.filter((n) =>
         node.kind === 'parameter' ? n.kind === 'method' : n.kind === 'type',
       );
+      // A field can be the film's own, which needs a written value to begin with.
+      if (node.kind === 'field' && pick(2) === 0) {
+        const initial = { id: mint(), kind: 'number', value: pick(9) } as const;
+        return { kind: 'declare', label, parent: null, index: 0, node: { ...node, initial } };
+      }
       const parent =
         node.kind === 'type' ? null : parents.length > 0 ? one(pick, parents).id : null;
       return { kind: 'declare', label, parent, index: pick(2), node };
@@ -295,6 +306,12 @@ function editFrom(program: Program, numbers: readonly number[], kind?: number): 
     }
     case 10:
       return { kind: 'setAi', label, node: anyNode.id, ai: one(pick, ['made', 'changed', null]) };
+    case 11: {
+      // Few nodes are fields, so half the time it's one of those.
+      const fields = nodes.filter((n) => n.kind === 'field');
+      const node = fields.length > 0 && pick(2) === 0 ? one(pick, fields) : anyNode;
+      return { kind: 'setShown', label, node: node.id, words: one(pick, [...NAMES, null]) };
+    }
     default:
       if (expressions.length > 0) return { kind: 'remove', label, node: one(pick, expressions).id };
   }
@@ -344,6 +361,8 @@ const starts = fc.constantFrom<() => Program>(
   sampleProgram,
   () => newProgram(),
   () => markAll(sampleProgram()),
+  filmProgram,
+  () => markAll(filmProgram()),
 );
 
 describe('any sequence of edits', () => {
@@ -432,6 +451,7 @@ describe('any sequence of edits', () => {
       'setArgument',
       'setComment',
       'setEnabled',
+      'setShown',
     ]);
   });
 });
@@ -450,7 +470,7 @@ const contentOf = (node: AstNode): string =>
   );
 
 /** The kinds of edit, as `editFrom` numbers them, that change what a node says, and some that don't. */
-const SAYS = [4, 4, 4, 5, 6, 6, 8, 9, 0, 2, 3, 7];
+const SAYS = [4, 4, 4, 5, 6, 6, 8, 9, 11, 0, 2, 3, 7];
 
 /** Long runs, without the usual leaning to small numbers, which here nearly always mean the scene. */
 const evenSteps = fc.noBias(

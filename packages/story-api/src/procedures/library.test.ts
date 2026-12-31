@@ -58,6 +58,35 @@ describe('the library', () => {
 });
 
 describe('procedures', () => {
+  it('point a joint at what’s straight behind it by half a turn, and stay at what’s in one place', () => {
+    const target = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const point = (z: number) =>
+      run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
+        const { position, rotation } = at(0, 0, q.kind === 'drawn' && q.object === 'dog' ? z : 0);
+        return { kind: 'drawn', value: { position, rotation, axes: rotation } };
+      }).sent;
+    const head = { object: 'cat', kind: 'joint', joint: 'head' };
+    expect(point(-2)).toMatchObject([{ ...head, axis: { x: 0, y: 1, z: 0 }, turns: 0.5 }]);
+    expect(point(2)).toMatchObject([{ ...head, turns: 0 }]);
+    expect(point(0)).toMatchObject([{ ...head, turns: 0 }]);
+  });
+
+  it('point a hand from where it rests, by its own axes, as they always have', () => {
+    const asked: string[] = [];
+    const target = { kind: 'joint', object: 'cat', joint: 'leftHand' } as const;
+    const point = (x: number, z: number) =>
+      run('pointAt', { target, args: { target: obj('dog') } }, (q) => {
+        asked.push(q.kind);
+        const dog = q.kind === 'transform' && q.object === 'dog';
+        return { kind: 'transform', value: dog ? at(x, 0, z) : IDENTITY };
+      }).sent;
+    const turned = { joint: 'leftHand', axis: { x: 0, y: 1, z: 0 }, turns: 0.25 };
+    expect(point(2, 0)).toMatchObject([turned]);
+    expect(asked).toEqual(['transform', 'transform']);
+    // Straight behind, it stays as it is.
+    expect(point(0, -2)).toMatchObject([{ joint: 'leftHand', turns: 0 }]);
+  });
+
   it('send one command, with Alice’s default second and style, and wait for it', () => {
     const { sent, waits, value } = run('move', {
       args: { direction: choice('MoveDirection', 'left'), amount: 2 },
@@ -181,6 +210,73 @@ describe('procedures', () => {
     expect(() => run('playAudio', { args: { audioSource: 3 } }, none, sounds)).toThrow(StoryFault);
   });
 
+  it('play audio: a part of the sound, at its own volume and with its fades (11.13)', () => {
+    const none = () => {
+      throw new Error('No questions expected.');
+    };
+    const play = (details: Record<string, number>, sound = 'sn1') =>
+      run('playAudio', { args: { audioSource: sound }, details }, none, { sn1: 4 }).sent[0] as {
+        duration: number;
+        playFrom?: number;
+        level?: readonly (readonly [number, number])[];
+        missing?: true;
+      };
+    const seconds = (level?: readonly (readonly [number, number])[]) =>
+      level?.map(([t, v]) => [t / 1_000_000, v]);
+    // The block waits only for what it plays.
+    const part = run(
+      'playAudio',
+      { args: { audioSource: 'sn1' }, details: { playFrom: 1, playTo: 3 } },
+      none,
+      { sn1: 4 },
+    );
+    expect(part.sent[0]).toMatchObject({ playFrom: micros(1), duration: micros(2) });
+    expect(part.sent[0]).not.toHaveProperty('level');
+    expect(part.waits).toEqual([{ kind: 'sleep', duration: micros(2) }]);
+    // An end past the sound's is its end.
+    expect(play({ playTo: 9 }).duration).toBe(micros(4));
+    expect(play({ playTo: 9 })).not.toHaveProperty('playFrom');
+    expect(seconds(play({ volume: 0.5 }).level)).toEqual([[0, 0.5]]);
+    expect(seconds(play({ volume: 0.5, fadeIn: 1, fadeOut: 2, playFrom: 0.5 }).level)).toEqual([
+      [0, 0],
+      [1, 0.5],
+      [1.5, 0.5],
+      [3.5, 0],
+    ]);
+    // Together longer than the part: both shortened, 3 to 1.
+    expect(seconds(play({ fadeIn: 6, fadeOut: 2 }).level)).toEqual([
+      [0, 0],
+      [3, 1],
+      [4, 0],
+    ]);
+    // A fade too short to have a length is none: it doesn't leave the sound at 0 (S3).
+    expect(seconds(play({ fadeIn: 1e-7, fadeOut: 1e-7, volume: 0.5 }).level)).toEqual([[0, 0.5]]);
+    expect(play({ fadeIn: 1e-7 })).toEqual(play({}));
+    // The usual values send just what a block without them does.
+    expect(play({ volume: 1, fadeIn: 0, fadeOut: 0, playFrom: 0 })).toEqual(play({}));
+    // Nothing left to play: silent and instant, and not missing.
+    for (const details of [{ playFrom: 4 }, { playFrom: 3, playTo: 2 }] as Record<
+      string,
+      number
+    >[]) {
+      const nothing = play({ ...details, fadeIn: 1, volume: 0.2 });
+      expect(nothing).toMatchObject({ duration: 0 });
+      for (const key of ['missing', 'playFrom', 'level']) expect(nothing).not.toHaveProperty(key);
+    }
+    const bad: Record<string, number>[] = [
+      { volume: 1.5 },
+      { volume: -1 },
+      { fadeIn: -1 },
+      { fadeOut: Number.NaN },
+      { playFrom: -0.1 },
+      { playTo: 0 },
+    ];
+    for (const details of bad) {
+      expect(() => play(details)).toThrow(StoryFault);
+      expect(() => play(details, 'gone')).toThrow(StoryFault);
+    }
+  });
+
   it('play audio: a sound the film hasn’t got is missing, silent and instant', () => {
     const none = () => {
       throw new Error('No questions expected.');
@@ -212,6 +308,19 @@ describe('procedures', () => {
         missing: true,
       },
     );
+  });
+
+  it('play nothing where no sound was chosen, and a joint’s sound from its object', () => {
+    const none = () => {
+      throw new Error('asked the stage');
+    };
+    expect(run('playAudio', { args: { audioSource: null } }, none, { sn1: 4 })).toMatchObject({
+      sent: [],
+      waits: [],
+    });
+    const target = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const made = run('playAudio', { target, args: { audioSource: 'sn1' } }, none, { sn1: 4 });
+    expect(made.sent).toMatchObject([{ object: 'cat', kind: 'sound', sound: 'sn1' }]);
   });
 
   it('say and think with Alice’s bubble, naming their block', () => {
@@ -434,6 +543,41 @@ describe('procedures', () => {
     ]);
   });
 
+  it('go along a track over the time the stage says, at one speed (spec 24)', () => {
+    const asked: StageQuery[] = [];
+    const natural = (q: StageQuery): StageQueryResult => {
+      asked.push(q);
+      return { kind: 'naturalDuration', value: micros(12.5) };
+    };
+    const go = { object: 'cat', kind: 'goAlong', track: 'line' };
+    const plain = { args: { track: obj('line') } };
+    const { sent, waits } = run('goAlong', plain, natural);
+    expect(sent).toEqual([{ ...go, duration: micros(12.5), style: 'beginAndEndAbruptly' }]);
+    expect(asked).toEqual([{ kind: 'naturalDuration', action: go, at: micros(3) }]);
+    expect(waits.at(-1)).toEqual({ kind: 'sleep', duration: micros(12.5) });
+
+    // Its speed and the rest are in the question too, as they change the answer.
+    const details = {
+      speed: 3,
+      laps: 2,
+      trackDirection: choice('TrackDirection', 'backwards'),
+      faceAlong: false,
+      animationStyle: choice('AnimationStyle', 'beginGentlyAndEndAbruptly'),
+    };
+    const all = { ...go, speed: 3, laps: 2, backwards: true, faceAlong: false };
+    expect(run('goAlong', { ...plain, details }, natural).sent).toEqual([
+      { ...all, duration: micros(12.5), style: 'beginGentlyAndEndAbruptly' },
+    ]);
+    expect(asked[1]).toMatchObject({ action: all });
+    // The usual values say no more than none.
+    const usual = { trackDirection: choice('TrackDirection', 'forwards'), faceAlong: true };
+    expect(run('goAlong', { ...plain, details: usual }, natural).sent).toEqual(sent);
+    // Given how long it takes, it asks nothing.
+    expect(run('goAlong', { ...plain, details: { duration: 4 } }).sent).toEqual([
+      { ...go, duration: micros(4), style: 'beginAndEndAbruptly' },
+    ]);
+  });
+
   it('change the weather, half as heavy as it can be unless told', () => {
     const rain = { target: obj(SCENE), args: { weather: choice('Weather', 'rain') } };
     const sent = { object: SCENE, kind: 'weather', weather: 'rain', style: 'beginAndEndGently' };
@@ -490,6 +634,10 @@ describe('procedures', () => {
     const smoke = { effect: choice('ParticleEffect', 'smoke') };
     const bad: [string, Partial<StoryCall>][] = [
       ['makeEffect', { args: { effect: choice('ParticleEffect', 'fire') } }],
+      ['goAlong', {}],
+      ['goAlong', { args: { track: obj('line') }, details: { speed: 0 } }],
+      ['goAlong', { args: { track: obj('line') }, details: { laps: 0 } }],
+      ['goAlong', { args: { track: obj('line') }, details: { duration: -1 } }],
       ['makeEffect', { args: smoke, details: { keepGoingFor: 0 } }],
       ['makeEffect', { args: smoke, details: { effectSize: 0 } }],
       ['makeEffect', { args: smoke, details: { effectColor: 'cheese' } }],
@@ -503,7 +651,8 @@ describe('procedures', () => {
       ['setOpacity', { args: { opacity: 2 } }],
       ['setBrightness', { args: { brightness: 1.5 } }],
       ['setReach', { args: { reach: 0 } }],
-      ['setColor', { args: { color: '#ff0000' } }],
+      ['setColor', { args: { color: 'reddish' } }],
+      ['setAtmosphereColor', { target: obj(SCENE), args: { color: '#12345' } }],
       ['resize', { args: { factor: 0 } }],
       ['move', { args: { direction: choice('TurnDirection', 'left'), amount: 1 } }],
       ['move', { args: { direction: choice('MoveDirection', 'left'), amount: Number.NaN } }],
@@ -523,6 +672,22 @@ describe('functions', () => {
     expect(value).toBe(4);
     expect(waits).toEqual([
       { kind: 'ask', query: { kind: 'distance', from: 'cat', to: 'dog', at: micros(3) } },
+    ]);
+    // A joint too, at either end.
+    const hand = { kind: 'joint', object: 'dog', joint: 'rightHand' } as const;
+    const head = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const far = run('getDistanceTo', { target: head, args: { other: hand } }, () => ({
+      kind: 'distance',
+      value: 2,
+    }));
+    expect(far.value).toBe(2);
+    expect(far.waits).toMatchObject([
+      {
+        query: {
+          from: { object: 'cat', joint: 'head' },
+          to: { object: 'dog', joint: 'rightHand' },
+        },
+      },
     ]);
   });
 
@@ -548,6 +713,22 @@ describe('functions', () => {
     expect(run('getFogDensity', scene, sky).value).toBe(0.3);
   });
 
+  it('set the sky and lights to a colour with no name, as the questions give it', () => {
+    const none = () => {
+      throw new Error('asked the stage');
+    };
+    const args = { color: '#010203' };
+    for (const name of ['setAtmosphereColor', 'setFromAboveLightColor', 'setFromBelowLightColor'])
+      expect(run(name, { target: obj(SCENE), args }, none).sent[0], name).toMatchObject({
+        colour: '#010203',
+      });
+    expect(run('setColor', { args }, none).sent[0]).toMatchObject({ colour: '#010203' });
+    const smoke = { effect: choice('ParticleEffect', 'smoke') };
+    const details = { keepGoingFor: 4, effectColor: '#010203' };
+    const puff = run('makeEffect', { args: smoke, details }, none);
+    expect(puff.sent[0]).toMatchObject({ colour: '#010203' });
+  });
+
   it('give a light’s own values, its colour by name where they can', () => {
     const lamp = (colour: string) => () =>
       ({ kind: 'lamp', value: { brightness: 0.4, colour, reach: 6 } }) as const;
@@ -569,11 +750,18 @@ describe('functions', () => {
   it('tell whether one thing faces another', () => {
     const where = (dogZ: number) => (q: StageQuery) =>
       ({
-        kind: 'transform',
-        value: q.kind === 'transform' && q.object === 'dog' ? at(0, 0, dogZ) : at(0, 0, 0),
+        kind: 'drawn',
+        value: {
+          ...at(0, 0, q.kind === 'drawn' && q.object === 'dog' ? dogZ : 0),
+          axes: at(0, 0, 0).rotation,
+        },
       }) as const;
     expect(run('isFacing', { args: { other: obj('dog') } }, where(3)).value).toBe(true);
     expect(run('isFacing', { args: { other: obj('dog') } }, where(-3)).value).toBe(false);
+    const head = { kind: 'joint', object: 'cat', joint: 'head' } as const;
+    const facing = run('isFacing', { target: head, args: { other: obj('dog') } }, where(3));
+    expect(facing.value).toBe(true);
+    expect(facing.waits[0]).toMatchObject({ query: { object: { object: 'cat', joint: 'head' } } });
   });
 
   it('measure above and to the left by the gap between their boxes', () => {

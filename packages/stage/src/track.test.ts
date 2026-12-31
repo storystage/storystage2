@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { length, sub, v } from './math.ts';
 import {
-  TRACK_LIMITS,
+  TRACK_EDIT_LIMITS,
   TRACK_SHAPES,
   addTrackPoint,
   loopTrack,
@@ -10,7 +10,7 @@ import {
   placeAfter,
   removeTrackPoint,
   resizeTrack,
-  straightLength,
+  trackMetres,
   trackCurve,
   trackDirection,
   turnTrackPoint,
@@ -197,8 +197,8 @@ describe('moving a point', () => {
   it("stops at 2,000 m, with the scene's other tracks", () => {
     const { track, stopped } = moveTrackPoint(hill, 2, v(0, 0, 900), 1500);
     expect(stopped).toBe('length');
-    expect(straightLength(track)).toBeCloseTo(500, 0);
-    expect(straightLength(track)).toBeLessThanOrEqual(500 + 1e-6);
+    expect(trackMetres(track)).toBeCloseTo(500, 0);
+    expect(trackMetres(track)).toBeLessThanOrEqual(500 + 1e-6);
   });
 
   it('lets somebody mend a track that was too steep already, but not make it worse', () => {
@@ -209,7 +209,7 @@ describe('moving a point', () => {
   });
 
   it('is quick enough to drag, with the most points there can be', () => {
-    const many = circle(TRACK_LIMITS.pointsMost, 100);
+    const many = circle(TRACK_EDIT_LIMITS.pointsMost, 100);
     const start = performance.now();
     for (let k = 0; k < 10; k++) moveTrackPoint(many, 3, v(0, 300, 0));
     // A frame is 16 ms. Room for a busy computer, and for one six times slower.
@@ -254,7 +254,7 @@ describe('the rest of what the panel needs', () => {
   });
 
   it('adds none where there is no room', () => {
-    const full = circle(TRACK_LIMITS.pointsMost, 100);
+    const full = circle(TRACK_EDIT_LIMITS.pointsMost, 100);
     expect(addTrackPoint(full, 0)).toEqual({ track: full, stopped: 'points' });
     const short = line(false, [0, 0, 0], [0, 0, 0.15]);
     expect(addTrackPoint(short, 0)).toEqual({ track: short, stopped: 'close' });
@@ -267,10 +267,10 @@ describe('the rest of what the panel needs', () => {
     expect(stopped).toBeNull();
     expect(big.points.map((p) => p.position)).toEqual([v(-2, 1, -4), v(6, 5, 12)]);
     expect(resizeTrack(track, 1000).stopped).toBe('length');
-    expect(straightLength(resizeTrack(track, 1000, 500).track)).toBeCloseTo(1500, 6);
+    expect(trackMetres(resizeTrack(track, 1000, 500).track)).toBeCloseTo(1500, 6);
     const small = resizeTrack(track, 0.0001);
     expect(small.stopped).toBe('close');
-    expect(straightLength(small.track)).toBeCloseTo(TRACK_LIMITS.gap, 9);
+    expect(trackMetres(small.track)).toBeCloseTo(TRACK_EDIT_LIMITS.gap, 9);
   });
 });
 
@@ -308,7 +308,7 @@ describe('changes that are made whole or not at all', () => {
         if (stopped) {
           expect(after).toBe(track);
           refused[kind as keyof typeof refused]++;
-        } else expect(steepest(after, 0.25)).toBeLessThan(TRACK_LIMITS.slope + 1e-6);
+        } else expect(steepest(after, 0.25)).toBeLessThan(TRACK_EDIT_LIMITS.slope + 1e-6);
       }
     }
     expect(refused.remove).toBeGreaterThan(0);
@@ -395,9 +395,9 @@ describe('newTrack', () => {
     for (const shape of TRACK_SHAPES) {
       const big = newTrack(shape, at, { rails: true });
       expect(tightest(big, 0.5), shape).toBeGreaterThan(16);
-      expect(straightLength(big)).toBeLessThan(TRACK_LIMITS.metres / 4);
+      expect(trackMetres(big)).toBeLessThan(TRACK_EDIT_LIMITS.metres / 4);
       const small = newTrack(shape, at, { rails: false });
-      expect(straightLength(small), shape).toBeLessThan(60);
+      expect(trackMetres(small), shape).toBeLessThan(60);
       expect(big.looped).toBe(shape !== 'straight');
       // Every point can be moved, as nothing is past a limit from the start.
       expect(moveTrackPoint(small, 0, add1(small)).stopped, shape).toBeNull();

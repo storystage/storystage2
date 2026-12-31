@@ -9,6 +9,7 @@
  * implementation passes `describeClassFoldersContract` (`@storystage/host/testing`).
  */
 
+import type { Progress } from './progress.ts';
 import type { FileStore } from './store.ts';
 
 export type PupilId = string;
@@ -57,6 +58,16 @@ export interface SavedProduction extends ProductionInfo {
  * `@storystage/production` lists the same types, and a test there is to keep them equal.
  */
 export const KEPT_FILE = /^sound-[0-9a-f]{32}\.(mp3|wav|m4a)$/;
+
+/**
+ * A kept picture's name (spec 03 1.9), made as a sound's is. `PICTURE_TYPES` in
+ * `@storystage/production` lists the same types, and a test there is to keep them equal.
+ */
+export const KEPT_PICTURE = /^picture-[0-9a-f]{32}\.(png|jpg)$/;
+
+/** Whether a name is a kept sound's or a kept picture's. */
+export const isKeptName = (name: string): boolean =>
+  KEPT_FILE.test(name) || KEPT_PICTURE.test(name);
 
 /** One kept file a save adds: bytes the folder doesn't have yet, under the name of their hash. */
 export interface KeptFile {
@@ -122,6 +133,8 @@ export const FILE_ERROR_CODES = [
   'full',
   /** The file is there but can't be read, or the system can't write it. */
   'unreadable',
+  /** Only a newer StoryStage can read or change it: this one is too old, and nothing is damaged. */
+  'newer',
   /** Another program has the file open. */
   'locked',
   /** No such pupil, production, or kept file. */
@@ -175,7 +188,7 @@ export interface WriteOptions {
   /**
    * The kept files this version uses (spec 03 1.4.1); none if left out. `uses` names every one,
    * and `add` gives the bytes of those the folder lacks. Nothing is written if:
-   * - a name isn't a `KEPT_FILE`, an add isn't among `uses`, or an add's SHA-256 doesn't match
+   * - a name isn't a kept file's (`isKeptName`), an add isn't among `uses`, or an add's SHA-256 doesn't match
    *   its name (`invalid`);
    * - an add is larger than `FILE_LIMIT` (`too_big`);
    * - a use is neither kept already nor added (`not_found`): the saver's list is out of date, so
@@ -241,7 +254,7 @@ export interface PupilFolder {
    */
   kept(key: ProductionKey): Promise<readonly string[]>;
   /**
-   * One kept file's bytes: `invalid` for a name that isn't a `KEPT_FILE`, `not_found` for one no
+   * One kept file's bytes: `invalid` for a name that isn't a kept file's, `not_found` for one no
    * version uses or the folder doesn't have, as `kept` counts them. So a missing sound makes its
    * version damaged, not the folder unreadable.
    */
@@ -252,9 +265,23 @@ export interface PupilFolder {
   /**
    * Moves a production, its backups and its original to the class's bin. A `damaged` one goes as it
    * is. One that can't be read just now is `locked`, and one only a newer StoryStage can read is
-   * `unreadable`: both stay.
+   * `newer`: both stay.
    */
   remove(key: ProductionKey): Promise<void>;
+  /**
+   * Where somebody had got to in this film (spec 05 section 6.8), or `null` if nothing usable is
+   * saved: none, a damaged one, one of another version, or saving is off. The film may have
+   * changed since, so compare its fingerprint before using any of it.
+   */
+  progress(key: ProductionKey): Promise<Progress | null>;
+  /**
+   * Saves it over the last one: at a change of scene in a real play, never in Rehearse. `false` if
+   * saving is off, with nothing written. `invalid` for anything that isn't a `Progress`. If it
+   * fails, the film plays on.
+   */
+  saveProgress(key: ProductionKey, progress: Progress): Promise<boolean>;
+  /** "Start again": deletes it at once. Nothing to delete is fine, and it works when saving is off. */
+  clearProgress(key: ProductionKey): Promise<void>;
 }
 
 /** The device's own folder's pupil (`ClassFolders.openDevice`). No class pupil has this id. */
@@ -358,9 +385,16 @@ export interface ClassFolders {
   /** The films in the device's own folder that `deviceFilms()` leaves out (`PupilFolder.unread`). */
   unreadDeviceFilms(): Promise<readonly UnreadProduction[]>;
   /**
+   * Whether any of those films, the unread ones too, has a saved place that `moveDeviceFilms` would
+   * delete, so the studio can say so first. It looks for the file only, whether saving is on or
+   * off. If a folder can't be looked in, it fails: say it then too.
+   */
+  deviceFilmsHaveProgress(): Promise<boolean>;
+  /**
    * Moves every film in the device's own folder, with its backups and original, into a pupil's
-   * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't in the class. For the teacher
-   * or the adult at home: the studio checks who may.
+   * folder. Gives how many moved, with those that can't be read. `not_found` for a pupil who isn't
+   * in the class. For the teacher or the adult at home: the studio checks who may. **The place
+   * saved in each is deleted,** as nobody can tell whose it was: the studio says so first.
    */
   moveDeviceFilms(to: PupilId): Promise<number>;
   /** The folder in use, if a pupil has chosen their name. */
@@ -394,6 +428,11 @@ export interface ClassFolders {
    * if it can't look, it fails and deletes nothing.
    */
   emptyBin(shown: readonly Pick<UnreadProduction, 'pupil' | 'key'>[]): Promise<void>;
+  /**
+   * Deletes the place saved in every film on the device, the bin's too: a school has turned saving
+   * off (`PolicyInForce.progress.clear`). It does them all, then fails if any couldn't go.
+   */
+  clearAllProgress(): Promise<void>;
   /**
    * The class Backstage on this device (decision 0066). Removing a pupil sends their own items
    * to its bin, with their productions.

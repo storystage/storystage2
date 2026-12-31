@@ -29,6 +29,7 @@ const world: PlanWorld = {
   scenes: new Set(['s1', 's2']),
   isBackstageItem: (id) => id === 'Quadruped/Fox/RedFox',
   interactive: true,
+  hasSound: () => true,
 };
 
 describe('checkPlan (spec 04, section 6.3)', () => {
@@ -370,6 +371,18 @@ describe('a plan that repeats several steps (spec 04, section 6.8)', () => {
     expect(messages([step({ holds: 1 }), step({})])).toEqual([
       '1: This kind of step can’t hold other steps.',
     ]);
+  });
+
+  it('lets only block steps repeat, or go with the step before', () => {
+    const when = { kind: 'when', action: 'clickOnObject', target: '' } as const;
+    expect(messages([step({}), step(when)])).toEqual([]);
+    expect(messages([step({}), step({ ...when, repeat: 3 })])).toEqual([
+      '2: This kind of step can’t repeat.',
+    ]);
+    expect(messages([step({}), step({ ...when, together: true })])).toEqual([
+      '2: This kind of step can’t happen at the same time as another.',
+    ]);
+    expect(messages([step({}), step({ repeat: 3, together: true })])).toEqual([]);
   });
 
   it('holds only block steps, once each, and not at the same time as the repeat', () => {

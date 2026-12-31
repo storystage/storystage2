@@ -205,21 +205,21 @@ fn goes_into_its_place_by_its_path_once_it_is_let_go() {
     for (name, used) in [("Our film.mp4", "Our film"), ("New.mp4", "New")] {
         let mut film = scratch.start(name).unwrap();
         film.write(0, b"new").unwrap();
-        film.file = None;
+        film.let_go();
         assert_eq!(film.finish(BODY, &captions()), Ok((used.to_string(), true)));
         assert_eq!(scratch.text(name), "new");
     }
     // One that turned up isn't replaced this way either.
     let mut film = scratch.start("Later.mp4").unwrap();
     film.write(0, b"new").unwrap();
-    film.file = None;
+    film.let_go();
     fs::write(scratch.at("Later.mp4"), "theirs").unwrap();
     assert_eq!(film.finish(b"", &[]), Ok(("Later (2)".to_string(), true)));
     assert_eq!(scratch.text("Later.mp4"), "theirs");
 
     let mut film = scratch.start("Gone.mp4").unwrap();
     film.write(0, b"new").unwrap();
-    film.file = None;
+    film.let_go();
     film.discard();
     assert!(!scratch.names("films").iter().any(|name| name.ends_with(ENDING)));
     assert!(scratch.names("notes").is_empty());
@@ -279,12 +279,14 @@ mod on_windows {
             assert!(!film.is_being_made() && !film.is_in_place());
             drop(player);
         }
-        // Moved by its path, it waits for a player too.
-        film.file = None;
+        // Moved by its path, it waits for a player too, and still says so in the end.
+        assert!(!film.went_by_path());
+        film.let_go();
         let player = fs::OpenOptions::new().read(true).share_mode(1).open(scratch.at("Our film.mp4")).unwrap();
         assert_eq!(film.finish(BODY, &captions()), Err(Code::Locked));
         drop(player);
         assert_eq!(film.finish(BODY, &captions()), Ok(("Our film".to_string(), true)));
+        assert!(film.went_by_path());
         assert_eq!(scratch.text("Our film.mp4"), "new");
     }
 

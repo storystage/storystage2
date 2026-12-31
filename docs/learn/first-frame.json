@@ -20,14 +20,14 @@
     {
       "id": "logline",
       "say": "Write one sentence. Who wants what, and what stands in their way?",
-      "check": "the logline isn't empty",
+      "check": "the logline isn't empty, or still the one an Alice import starts with",
       "where": "the Logline box",
       "notYet": "Write your sentence in the Logline box."
     },
     {
       "id": "synopsis",
       "say": "Now say what happens, from the beginning to the end. Two or three sentences is plenty.",
-      "check": "the synopsis isn't empty",
+      "check": "the synopsis isn't empty, or still the one an Alice import starts with",
       "where": "the Synopsis box",
       "notYet": "Write what happens in the Synopsis box."
     },
@@ -62,7 +62,7 @@
     {
       "id": "sketch",
       "say": "Drag your character onto the frame.",
-      "check": "scene 1's first frame has a sketch of someone in scene 1's cast on it",
+      "check": "scene 1's first frame has a sketch of someone in scene 1's cast on it, other than where an Alice import put it",
       "where": "the character's sketch in Sketches, under Cast and props",
       "notYet": "Find your character in Sketches and drag them onto the frame."
     },

@@ -41,6 +41,30 @@ function named(tip: Tip, name: string): boolean {
   return name.startsWith(start) && name.length > start.length;
 }
 
+/** The tip for the mark "made with AI" (spec 14, 3j). It isn't a control, so nobody presses it. */
+export const AI_TIP = 'AI';
+/** The mark that's saved with a film, in Blocks, in Tiles and beside a scene variable. */
+const AI_MARKS = '.ss-ai-saved, .tl-ai-saved, .pr-ai-saved';
+
+/**
+ * The tip for the AI mark, beside the top one of those that can be seen: in view, with nothing over
+ * it. Blockly draws the blocks below a block before the block's own words, so the page's order won't do.
+ */
+export function aiTip(): TipAt | null {
+  const tip = TIPS.find((t) => t.control === AI_TIP);
+  if (!tip) return null;
+  let first: { readonly mark: Element; readonly top: number } | null = null;
+  for (const mark of document.querySelectorAll(AI_MARKS)) {
+    const { left, top, right, bottom, width } = mark.getBoundingClientRect();
+    if (width === 0 || left < 0 || top < 0) continue;
+    if (right > window.innerWidth || bottom > window.innerHeight) continue;
+    if (first && first.top <= top) continue;
+    const over = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    if (mark.parentElement?.contains(over)) first = { mark, top };
+  }
+  return first && { tip, anchor: first.mark };
+}
+
 /** What a learner uses: a button, a tab, a choice, a switch, a box, or a row in a list. */
 const USED = [
   'button',

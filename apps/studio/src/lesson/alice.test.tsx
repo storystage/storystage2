@@ -64,7 +64,8 @@ function moonWalk(gaps: boolean): ImportResult {
   return {
     ok: true,
     production,
-    report: { gaps: list, counts, swaps: [] },
+    report: { gaps: list, counts, swaps: [], waits: [] },
+    poses: [],
     sizes: new Map(),
     modelFiles: new Map(),
     broughtModels: [],
@@ -158,6 +159,13 @@ describe('Open an Alice world (spec 19)', () => {
     const [film] = await folder.list();
     const opened = openProduction(await folder.read(film!.key));
     expect(opened.status === 'ok' && opened.production.manifest.origin).toBe('alice');
+  });
+
+  // An Alice world is a zip, and some computers add that to its name (S6's find, 30 Dec 2026).
+  it.each(['moon walk.a3p.zip', 'moon walk.a3w.ZIP'])('offers and opens %s', async (name) => {
+    await inStudio(aliceWorker(moonWalk(false)));
+    await pick(name, 'a world');
+    expect(await screen.findByRole('dialog', { name: 'From Alice: Moon walk' })).toBeTruthy();
   });
 
   it('opens the same world again as another film, and leaves the first as it was', async () => {

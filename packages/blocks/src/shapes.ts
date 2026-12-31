@@ -7,7 +7,13 @@
  * classes has the same parameters on both) and one for each node kind of spec 01 section 1.
  * Words come from the Story API's strings and this package's own, never from code.
  */
-import { ARITHMETIC_OPS, COMPARE_OPS, LOGIC_OPS, type Statement } from '@storystage/ast';
+import {
+  ARITHMETIC_OPS,
+  COMPARE_OPS,
+  LOGIC_OPS,
+  RANDOM_NUMBERS,
+  type Statement,
+} from '@storystage/ast';
 import {
   DETAILS,
   ENTRIES,
@@ -18,7 +24,7 @@ import {
   type EnumName,
   type TypeName,
 } from '@storystage/story-api';
-import { arrowOf } from '@storystage/story-api/editing';
+import { arrowOf, listJoin } from '@storystage/story-api/editing';
 import { inputCheck, outputCheck, targetCheck } from './checks.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 
@@ -102,8 +108,11 @@ export function partsFrom(template: string, slot: (name: string) => Part): Part[
 const controlWord = (key: string): string =>
   STORY[`control.${key.slice('block.'.length)}`] ?? word(key);
 
-/** "or", between a listener's keys or objects: the shared words' ("{left} or {right}"). */
-const OR = (STORY['words.or'] ?? 'or').replace(/\{\w+\}/g, '').trim();
+/** What goes between a listener's keys or objects, on its own: "or", from "{left} or {right}". */
+export const joinWord = (event: string): string =>
+  listJoin(event)
+    .replace(/\{\w+\}/g, '')
+    .trim();
 
 const word = (key: string): string => {
   const text = WORDS[key];
@@ -192,20 +201,23 @@ export const methodShape = (): Shape => ({
   ],
 });
 
-/** A listener: the event's words, with a slot for each argument and detail, then its body. */
+/**
+ * A listener: the event's words, with a slot for each argument and detail, then its body, unless
+ * the event holds no blocks (`alone`: spec 23, section 3).
+ */
 export function listenerShape(
   event: string,
   details: readonly string[] = [],
   phrase?: string,
+  alone = false,
 ): Shape {
-  const def = findEvent(event);
   // A scene's own `sceneStart` listener reads "also when the scene starts" (spec 14, 2).
   const template = STORY[`listener.${event}`] ?? STORY[`event.${event}`] ?? event;
   // A detail with a phrase of its own goes in it: "when {keys} is pressed" (24 Nov 2026).
   const named = details.filter((d) => phrase?.includes(`{${d}}`));
   // So does what the event needs: "every {seconds} seconds".
   const args = new Map(
-    (def?.args ?? []).map((a): [string, Part] => [
+    (findEvent(event)?.args ?? []).map((a): [string, Part] => [
       a.name,
       { kind: 'value', input: argInput(a.name), check: inputCheck(a.type) },
     ]),
@@ -224,7 +236,7 @@ export function listenerShape(
       // Any its words leave out.
       ...args.values(),
       ...details.filter((d) => !named.includes(d)).flatMap(detailParts),
-      { kind: 'statements', input: 'BODY' },
+      ...(alone ? [] : [{ kind: 'statements', input: 'BODY' } as const]),
     ],
   };
 }
@@ -321,7 +333,7 @@ const options = (ops: readonly string[]): [string, string][] =>
 /** The block for an expression kind other than a function call or an enum value. */
 export function expressionShape(
   kind: string,
-  extra: { count?: number; of?: TypeName | null; oneOf?: true } = {},
+  extra: { count?: number; of?: TypeName | null; join?: string; needed?: true } = {},
 ): Shape {
   const type = nodeType(kind);
   const value = (input: string, check: string[] | null = null): Part => ({
@@ -356,11 +368,16 @@ export function expressionShape(
     case 'text':
       return v('Text', [{ kind: 'text', field: 'TEXT' }]);
     case 'none':
-      return v(null, [{ kind: 'words', text: word('block.none') }]);
+      // What an event needs, not chosen yet, reads as its tab does: "let the viewer move ???".
+      return v(null, [
+        { kind: 'words', text: extra.needed ? STORY['words.empty']! : word('block.none') },
+      ]);
     case 'this':
       return v(null, [{ kind: 'words', text: word('block.this') }]);
     case 'fieldRef':
       return v(null, row('block.fieldRef', { target: value('TARGET') }));
+    case 'filmRef':
+      return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'variableRef':
       return v(null, [{ kind: 'label', name: 'variable' }]);
     case 'arithmetic':
@@ -391,10 +408,11 @@ export function expressionShape(
         value(itemInput(i), of ? inputCheck(of) : null),
       );
       // A listener's keys or objects read "W or up arrow" (24 Nov 2026).
-      if (extra.oneOf)
+      const { join } = extra;
+      if (join !== undefined)
         return v(
           of ? (`${of}[]` as TypeName) : null,
-          items.flatMap((item, i) => (i === 0 ? [item] : [{ kind: 'words', text: OR }, item])),
+          items.flatMap((item, i) => (i === 0 ? [item] : [{ kind: 'words', text: join }, item])),
         );
       return v(of ? (`${of}[]` as TypeName) : null, [
         { kind: 'words', text: word('block.arrayOf') },
@@ -408,6 +426,13 @@ export function expressionShape(
       );
     case 'arrayLength':
       return v('WholeNumber', row('block.arrayLength', { array: value('ARRAY') }));
+    case 'randomNumber':
+      return v(null, [
+        { kind: 'choice', field: 'OP', options: options(RANDOM_NUMBERS) },
+        ...row('block.randomNumber', { from: value('FROM'), to: value('TO') }),
+      ]);
+    case 'randomItem':
+      return v(null, row('block.randomItem', { list: value('LIST') }));
     default:
       throw new Error(`No block for an expression of kind ${kind}`);
   }
@@ -498,6 +523,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'arithmetic',
   'compare',
@@ -507,4 +533,6 @@ export const EXPRESSION_KINDS = [
   'arrayOf',
   'arrayItem',
   'arrayLength',
+  'randomNumber',
+  'randomItem',
 ] as const;

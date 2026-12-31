@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { openSettings } from '../openSettings.ts';
 
 /**
  * Each gate's own film plays with the same scene state on every renderer this browser has, frame
@@ -8,7 +9,7 @@ import { expect, type Page } from '@playwright/test';
  * checked twice on WebGL2 and the step says so; a device with WebGPU checks both.
  */
 export async function expectSameSceneState(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Checks & updates');
   const card = page.getByRole('region', { name: 'Self-test' });
   await card.getByRole('button', { name: 'Run the self-test' }).click();
   const step = card

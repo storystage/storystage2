@@ -1,10 +1,16 @@
-import { applyEdits, nodeId, type Expression, type Program } from '@storystage/ast';
+import {
+  applyEdits,
+  nodeId,
+  type Expression,
+  type ListenerDecl,
+  type Program,
+} from '@storystage/ast';
 import { sampleProgram } from '@storystage/ast/testing';
 import * as Blockly from 'blockly/core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineBlocks } from './definitions.ts';
 import { toBlocks } from './mapping.ts';
-import { limitsFor, NumberField, numberProblem } from './numberField.ts';
+import { limitsFor, NumberField, valueProblem, WordsField } from './numberField.ts';
 
 // A number typed into a block is checked against its place's limit, and one a film already holds
 // is left as it is (S6, 28 Dec 2026).
@@ -64,15 +70,15 @@ function program(opacity: number): Program {
   );
 }
 
-describe('numberProblem', () => {
+describe('valueProblem', () => {
   it('is the limit of the number’s own place, in the shared words', () => {
     const p = program(1);
-    expect(numberProblem(p, OPACITY, 0.5)).toBeNull();
-    expect(numberProblem(p, OPACITY, 5)).toBe('That needs a number from 0 to 1.');
-    expect(numberProblem(p, SECONDS, 0)).toBeNull();
-    expect(numberProblem(p, SECONDS, -1)).toBe('That needs 0 or more.');
-    expect(numberProblem(p, LOOSE, -200)).toBeNull();
-    expect(numberProblem(p, nodeId('nothere'), 5)).toBeNull();
+    expect(valueProblem(p, OPACITY, 0.5)).toBeNull();
+    expect(valueProblem(p, OPACITY, 5)).toBe('That needs a number from 0 to 1.');
+    expect(valueProblem(p, SECONDS, 0)).toBeNull();
+    expect(valueProblem(p, SECONDS, -1)).toBe('That needs 0 or more.');
+    expect(valueProblem(p, LOOSE, -200)).toBeNull();
+    expect(valueProblem(p, nodeId('nothere'), 5)).toBeNull();
   });
 });
 
@@ -105,7 +111,7 @@ describe('a number block’s box', () => {
     const p = program(opacity);
     ws = new Blockly.Workspace();
     limitsFor(ws, {
-      problem: (block, typed) => numberProblem(p, nodeId(block.id), typed),
+      problem: (block, typed) => valueProblem(p, nodeId(block.id), typed),
       refuse,
     });
     const method = p.types[0]!.methods[0]!;
@@ -160,5 +166,55 @@ describe('a number block’s box', () => {
     // And one that isn't being typed, as when the film's drawn again, is never checked.
     box.setValue(7);
     expect(box.getValue()).toBe(7);
+  });
+});
+
+describe('a box for the words on a joystick’s button', () => {
+  const WORDS = nodeId('nfwords');
+  const named = (words: string): Program => {
+    const p = sampleProgram();
+    const listener: ListenerDecl = {
+      id: nodeId('nfpress'),
+      kind: 'listener',
+      event: 'buttonPress',
+      args: {
+        button: { id: nodeId('nfbutn'), kind: 'enum', type: 'JoystickButton', value: 'button1' },
+      },
+      details: { buttonWords: { id: WORDS, kind: 'text', value: words } },
+      params: [],
+      body: [],
+    };
+    return { ...p, types: p.types.map((t, i) => (i > 0 ? t : { ...t, listeners: [listener] })) };
+  };
+  class Words extends WordsField {
+    open() {
+      this.isBeingEdited_ = true;
+      this.valueWhenEditorWasOpened_ = this.getValue();
+    }
+    leave() {
+      this.isBeingEdited_ = false;
+      this.onFinishEditing_(this.getValue());
+    }
+  }
+
+  it('takes 12 characters and no more, and says why once it’s left', () => {
+    const p = named('Jump');
+    expect(valueProblem(p, WORDS, 'Pick it up!!')).toBeNull();
+    expect(valueProblem(p, WORDS, 'Pick it up now')).toBe('Keep it to 12 characters or fewer.');
+    const ws = new Blockly.Workspace();
+    const refuse = vi.fn();
+    limitsFor(ws, { problem: (b, typed) => valueProblem(p, nodeId(b.id), typed), refuse });
+    const listener = p.types[0]!.listeners.find((l) => l.id === nodeId('nfpress'))!;
+    Blockly.serialization.workspaces.load(toBlocks(p, listener) as never, ws);
+    const block = ws.getBlockById(WORDS)!;
+    expect(block.getField('TEXT')).toBeInstanceOf(WordsField);
+    const box = new Words('Jump');
+    block.appendDummyInput().appendField(box as Blockly.Field, 'BOX');
+    box.open();
+    box.setValue('Pick it up now');
+    box.leave();
+    expect(box.getValue()).toBe('Jump');
+    expect(refuse).toHaveBeenCalledExactlyOnceWith('Keep it to 12 characters or fewer.');
+    ws.dispose();
   });
 });

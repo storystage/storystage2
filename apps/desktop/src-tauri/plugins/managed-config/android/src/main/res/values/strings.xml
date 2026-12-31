@@ -12,8 +12,10 @@
     <string name="policy_editor_locked">Lock the code editor for pupils</string>
     <string name="policy_study_enabled">Turn on study mode</string>
     <string name="policy_speech_dictation">Allow dictation, on the device, into any text field</string>
+    <string name="policy_progress_save">Remember a pupil\'s place in stories they play (off also deletes what is saved)</string>
     <string name="policy_backstage_import">Who can import models</string>
     <string name="policy_backstage_search">Allow searching for CC0 models online</string>
+    <string name="policy_pictures_add">Allow adding pictures, such as photos, to billboards</string>
     <string name="policy_cap_explain_only">Switch to Explain only</string>
     <string name="policy_cap_off">Turn the Prompter off</string>
     <string name="policy_editor_blocks">Blocks</string>

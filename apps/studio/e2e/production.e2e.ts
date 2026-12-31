@@ -346,6 +346,37 @@ test('a timer reads “every … seconds” in Blocks, and a question goes in it
   await expect(undoButton(page)).toHaveText(/height/);
 });
 
+test('a question to the viewer won’t go into how often a timer goes, and says so (27.6)', async ({
+  page,
+}) => {
+  // S6: it's read before the scene starts, when nobody can answer yet.
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /^every .* seconds$/ }).click();
+  await expect(undoButton(page)).toHaveText(/^Undo: Add /);
+  const added = await undoButton(page).textContent();
+  await page.getByRole('button', { name: /Blocks for/ }).click();
+  await page.locator('.sb-menu-item', { hasText: 'penguin' }).click();
+  await paletteTab(page, 'Questions', 'pointer');
+  await page.locator('.pr-workspace').scrollIntoViewIfNeeded();
+  const seconds = page.locator('.pr-workspace .ss_listener .ss_none');
+  const question = flyoutBlock(page, 'getDoubleFromUser');
+  await flyoutScrolledTo(page, question);
+  const from = (await question.boundingBox())!;
+  const to = (await seconds.boundingBox())!;
+  await page.mouse.move(from.x + 12, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + 14, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('.pr-workspace .ss-drop-note')).toContainText(
+    'A question can’t go here, because StoryStage works this out before the scene starts. Ask it inside the event instead.',
+  );
+  await expect(undoButton(page)).toHaveText(added!);
+  // Still empty, and still asking to be chosen.
+  await expect(seconds).toHaveText(/^\?\?\?choose/);
+});
+
 test('New adds a procedure in its own tab, offered in the palette, one undo step', async ({
   page,
 }) => {
@@ -920,7 +951,7 @@ test('with Show as text, Rehearse keeps the scene view in sight: only the text s
 // The controls took another line as the scene started, and one fewer as it ended, so the picture
 // went down by 58 px and then up by 93 under the eyes of whoever was watching it (27 Dec 2026).
 test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await openCode(page);
   const view = page.getByRole('region', { name: 'Scene view' });
   const press = (name: string) => view.getByRole('button', { name, exact: true }).click();
@@ -936,11 +967,18 @@ test('nothing on the page moves as a scene is rehearsed (07-ux 7.4)', async ({ p
       );
     });
   await expect(view.getByRole('button', { name: 'Rehearse to here' })).toBeEnabled();
-  for (const width of [1024, 1180, 1366]) {
-    await page.setViewportSize({ width, height: 900 });
+  // At a small laptop's height the cards beside the picture are what the code starts below.
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 900],
+    [1180, 900],
+    [1366, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
     await shows('Rehearse');
     const before = await places();
-    const still = (when: string) => expect.poll(places, `${when} at ${width} px`).toEqual(before);
+    const still = (when: string) =>
+      expect.poll(places, `${when} at ${width} × ${height}`).toEqual(before);
     await press('Rehearse');
     await shows('Pause');
     await still('playing');
@@ -1044,7 +1082,8 @@ test('Check this frame plays the scene on a hidden stage and lists what it found
 test('the view moves by its buttons: Look around’s own, and the scene’s camera as undo steps', async ({
   page,
 }) => {
-  // 07-ux 7.2 (the owner, 24 Nov 2026): slide, circle round, tilt and zoom, as buttons.
+  // 07-ux 7.2 (the owner, 24 Nov and 29 Dec 2026): slide, circle round, tilt and zoom, as arrows
+  // over the foot of the picture.
   await openCode(page);
   const pad = page.getByRole('toolbar', { name: 'Move the view' });
   await expect(pad.getByRole('button')).toHaveCount(10);
@@ -1070,6 +1109,27 @@ test('the view moves by its buttons: Look around’s own, and the scene’s came
   for (const name of ['Slide left', 'Rise and look down', 'Zoom out'])
     await pad.getByRole('button', { name }).click();
   await expect(undoButton(page)).toHaveText('Undo: Zoom the camera in');
+
+  // On the picture, each 44 px or more to press, right to a quarter's corner.
+  const picture = (await page.locator('.pr-canvas').boundingBox())!;
+  for (const button of await pad.getByRole('button').all()) {
+    const it = (await button.boundingBox())!;
+    expect(Math.min(it.width, it.height)).toBeGreaterThanOrEqual(44);
+    expect(it.y).toBeGreaterThan(picture.y);
+    expect(it.y + it.height).toBeLessThanOrEqual(picture.y + picture.height + 1);
+  }
+  const up = (await pad.getByRole('button', { name: 'Slide up' }).boundingBox())!;
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.ariaLabel,
+    [up.x + 8, up.y + 3],
+  );
+  expect(under).toBe('Slide up');
+
+  // The film has the whole picture while it plays.
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(pad).toBeHidden();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(pad).toBeVisible();
 });
 
 test('the Shadows switch takes the scene’s shadows off the view, one undo step each way', async ({
@@ -1149,6 +1209,45 @@ test('an arrow key listener’s keys are chosen one at a time, added with “or 
   await expect(header()).toHaveAccessibleName(/^Begin stack, when an arrow key is pressed,/);
   // Focus goes to the listener, not lost with the list (S6's review).
   await expect.poll(() => focusedBlock(page)).toBeTruthy();
+});
+
+test('what the viewer moves is chosen in Blocks, one after another, with no place for blocks', async ({
+  page,
+}) => {
+  // Spec 23, sections 3 and 6.
+  await openCode(page);
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Make this film interactive' }).click();
+  await page.getByRole('menuitem', { name: /^let the viewer move/ }).click();
+  await expect(page.locator('.pr-workspace[data-ready]')).toBeVisible();
+  const header = () => page.getByRole('figure', { name: /^Begin stack, let the viewer move/ });
+  await expect(header()).toHaveAccessibleName(/let the viewer move, \?\?\?/);
+  await page.getByRole('button', { name: 'choose what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await page.getByRole('button', { name: 'and, add another to what the viewer moves' }).click();
+  await expect(page.getByRole('menuitem', { name: 'penguin' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'fox' }).click();
+  await expect(
+    page.getByRole('tab', { name: 'let the viewer move penguin and fox' }),
+  ).toBeVisible();
+  await expect(header()).toHaveAccessibleName(/let the viewer move, .*penguin, and, .*fox/);
+
+  await undoButton(page).click();
+  await expect(page.getByRole('tab', { name: 'let the viewer move penguin' })).toBeVisible();
+
+  // A drop that nothing in the scene can cause says so, until the viewer can move the thing.
+  await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
+  await page.getByRole('menuitem', { name: /is dropped on/ }).click();
+  await page.getByRole('button', { name: 'choose what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'fox' }).click();
+  await page.getByRole('button', { name: 'choose what it’s dropped on' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await expect(page.getByRole('tab', { name: 'when fox is dropped on penguin' })).toBeVisible();
+  const never = page.getByText('The viewer can’t move fox, so this never runs.');
+  await expect(never).toBeVisible();
+  await page.getByRole('button', { name: 'or, add another to what the viewer moves' }).click();
+  await page.getByRole('menuitem', { name: 'penguin' }).click();
+  await expect(never).toHaveCount(0);
 });
 
 test('Use on a sky sets it, with its light, and Undo puts the old one back', async ({ page }) => {

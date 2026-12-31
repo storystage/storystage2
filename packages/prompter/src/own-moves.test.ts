@@ -1248,7 +1248,7 @@ describe('an event is for what its step showed (spec 04, section 6.4)', () => {
 
   it("holds an event's number to its step, which must give one", () => {
     expect(setUp().problem({ kind: 'when', action: 'timer', details: [] })).toBe(
-      'A timer event needs a value for seconds.',
+      '“every … seconds” needs a number for seconds.',
     );
     const { agree, run } = setUp();
     agree([when('timer', { actor: 'scene', details: pairs({ seconds: '2' }) })]);
@@ -1308,9 +1308,9 @@ describe("S6's recheck: an event's objects are read by the list the listener use
     const event = (action: string, actor: string) =>
       problem({ kind: 'when', action, actor, details: [] });
     expect(event('collisionStart', 'penguin')).toBe(
-      'A collisionStart event needs two objects: who, and what it meets.',
+      '“when … touches …” needs two things: who, and what it meets.',
     );
-    expect(event('viewEnter', 'scene')).toBe('A viewEnter event needs an object.');
+    expect(event('viewEnter', 'scene')).toBe('“when … comes into shot” needs at least one thing.');
   });
 
   it("refuses a plan about someone who isn't in the scene", () => {

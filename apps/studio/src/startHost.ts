@@ -32,9 +32,18 @@ export const inWindowsApp = (
   userAgent: string = navigator.userAgent,
 ): boolean => inTauri(window) && /\bWindows NT\b/.test(userAgent);
 
-/** A Chromebook or a Mac, whose longest film may differ (`longestFilm`; spec 08 section 4). */
-export const whichComputer = (userAgent: string = navigator.userAgent): FilmDevice['computer'] =>
-  /\bCrOS\b/.test(userAgent) ? 'chromebook' : /\bMacintosh\b/.test(userAgent) ? 'mac' : undefined;
+/**
+ * A Chromebook, a Mac or the Windows app, whose longest film may differ (`longestFilm`; spec 08
+ * section 4).
+ */
+export const whichComputer = (
+  userAgent: string = navigator.userAgent,
+  window: object = globalThis,
+): FilmDevice['computer'] => {
+  if (/\bCrOS\b/.test(userAgent)) return 'chromebook';
+  if (/\bMacintosh\b/.test(userAgent)) return 'mac';
+  return inWindowsApp(window, userAgent) ? 'windowsApp' : undefined;
+};
 
 const loadTauri = async (): Promise<TauriCore> => {
   const core = await import('@tauri-apps/api/core');
@@ -56,6 +65,7 @@ export async function startHost(
       globalThis.window &&
       ('__storystagePrompter' in globalThis.window ||
         '__storystageStudy' in globalThis.window ||
+        '__storystagePolicy' in globalThis.window ||
         '__storystageUpdates' in globalThis.window ||
         '__storystageClosing' in globalThis.window)
     ) {
@@ -66,7 +76,9 @@ export async function startHost(
   }
   try {
     const { invoke, Channel } = await (options.load ?? loadTauri)();
-    return await tauriHost(invoke, tauriTransport(invoke, Channel), Channel);
+    return await tauriHost(invoke, tauriTransport(invoke, Channel), Channel, () =>
+      logProblem('A film went into its place by its path: the disk refused the usual way.'),
+    );
   } catch (e) {
     logProblem(
       'StoryStage could not reach the app’s native layer; it runs as the browser version.',

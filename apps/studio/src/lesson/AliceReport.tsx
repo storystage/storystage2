@@ -3,8 +3,9 @@
  * in as linear or interactive (decision 0097; the owner's ask, 25 Dec 2026), then a list grouped by
  * kind (models, set-up, blocks…) with the count of each, every gap with what it was in Alice,
  * where, and why. A world with no gaps says so in one line. Then every model of The Sims 2's that
- * was swapped for Backstage's closest, the same ones together. An `.a3w` brings its models and
- * sounds with it (decision 0095), so what came in is listed too, last.
+ * was swapped for Backstage's closest, the same ones together, and each loop that was given a short
+ * wait, as it could have stopped the film (9.8). An `.a3w` brings its models and sounds with it
+ * (decision 0095), so what came in is listed too, last.
  */
 import type { GapKind, ImportReport } from '@storystage/a3p-import';
 import type { FilmKind } from '@storystage/production';
@@ -20,6 +21,7 @@ export function AliceReport({
   report,
   models = [],
   sounds = [],
+  pictures = 0,
   onClose,
 }: {
   title: string;
@@ -30,6 +32,8 @@ export function AliceReport({
   models?: readonly string[];
   /** The names of its sounds that came in. */
   sounds?: readonly string[];
+  /** How many pictures came in, on its billboards and shapes. They have no names. */
+  pictures?: number;
   onClose: () => void;
 }) {
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
@@ -60,8 +64,10 @@ export function AliceReport({
                     .filter((g) => g.kind === kind)
                     .map((g, i) => (
                       <li key={`${kind}-${i}`}>
-                        <span className="al-what">{g.what}</span>
-                        <span className="al-where">{g.where}</span>
+                        <span className="al-line">
+                          <span className="al-what">{g.what}</span>{' '}
+                          <span className="al-where">{g.where}</span>
+                        </span>
                         <span className="al-why">{g.why}</span>
                       </li>
                     ))}
@@ -74,8 +80,12 @@ export function AliceReport({
         {kinds.length === 0 && report.swaps.length > 0 && (
           <p className="al-summary">{words.t('alice.restCame')}</p>
         )}
+        <Waits where={report.waits} />
         <CameIn heading="alice.came.models" id="al-came-models" names={models} />
         <CameIn heading="alice.came.sounds" id="al-came-sounds" names={sounds} />
+        {pictures > 0 && (
+          <p className="al-summary">{words.plural('alice.came.pictures', pictures)}</p>
+        )}
         <div className="al-actions">
           <Button variant="primary" onPress={onClose}>
             {words.t('alice.close')}
@@ -106,6 +116,30 @@ function Swapped({ swaps }: { swaps: ImportReport['swaps'] }) {
             {count === 1
               ? words.t('alice.swap', { what, model })
               : words.t('alice.swapMany', { what, model, count: String(count) })}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Where a short wait was added, each script once: nothing at all when none was. */
+function Waits({ where }: { where: readonly string[] }) {
+  if (where.length === 0) return null;
+  const scripts = new Map<string, number>();
+  for (const script of where) scripts.set(script, (scripts.get(script) ?? 0) + 1);
+  return (
+    <section aria-labelledby="al-waits">
+      <h3 id="al-waits" className="al-kind">
+        {words.t('alice.waits', { count: String(where.length) })}
+      </h3>
+      <p className="al-summary">{words.t('alice.waitsWhy')}</p>
+      <ul className="al-came">
+        {[...scripts].map(([script, count]) => (
+          <li key={script}>
+            {count === 1
+              ? words.t('alice.waitIn', { where: script })
+              : words.t('alice.waitsIn', { where: script, count: String(count) })}
           </li>
         ))}
       </ul>

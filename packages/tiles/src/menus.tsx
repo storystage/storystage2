@@ -8,13 +8,13 @@
 import { idMinter, indexProgram } from '@storystage/ast';
 import type { Expression, NodeId, Program } from '@storystage/ast';
 import {
-  answer,
+  answerAt,
   cascadeFor,
   describer,
   detailsToAdd,
   isJoint,
   menuFor,
-  rangeAt,
+  noteAt,
   type MenuAction,
   type Ask,
   type CascadeOptions,
@@ -25,8 +25,9 @@ import {
   type ValuePlace,
   VARIABLE_TYPES,
   wantedAt,
+  word,
 } from '@storystage/story-api/editing';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Button,
   Dialog,
@@ -38,6 +39,7 @@ import {
   Radio,
   RadioGroup,
   SubmenuTrigger,
+  Text,
   TextField,
 } from 'react-aria-components';
 import { tileVariables } from './tokens.ts';
@@ -81,13 +83,41 @@ function useItemFocus() {
   useEffect(() => {
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        if (menu.current && document.activeElement === menu.current)
-          menu.current.querySelector<HTMLElement>('[data-focused]')?.focus();
+        const list = menu.current;
+        const active = document.activeElement;
+        if (!list || !active) return;
+        if (active === list) list.querySelector<HTMLElement>('[data-focused]')?.focus();
+        // Or on the box around it, which takes it when the menu has a line above its choices. The item
+        // to open on is then the one Tab would reach.
+        else if (active !== document.body && active.contains(list))
+          (
+            list.querySelector<HTMLElement>('[role^="menuitem"][tabindex="0"]') ??
+            list.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled])')
+          )?.focus();
       });
     });
     return () => cancelAnimationFrame(frame);
   }, []);
   return menu;
+}
+
+/**
+ * Puts focus in a box's field as it opens, if React Aria hasn't. In the Claude app's browser
+ * (28 Dec 2026) the second "Other words…" in a row left focus on the box, so what was typed went
+ * nowhere. Edge didn't do it, so no test can show it.
+ */
+function useFieldFocus() {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const box = field.current?.closest('.tl-ask');
+        if (box && !box.contains(document.activeElement)) field.current!.focus();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return field;
 }
 
 /** Everything a menu's popover takes but its anchor, which is passed straight in as `triggerRef`. */
@@ -133,8 +163,17 @@ export interface ValueMenuProps extends Anchored {
   readonly offerMaths?: boolean;
 }
 
-/** The kinds the maths and tests put in. */
-const OPERATORS: ReadonlySet<string> = new Set(['arithmetic', 'compare', 'logic', 'not', 'join']);
+/** The kinds the maths, chance, tests and "an item of squares" put in, each with a value to ask for. */
+const OPERATORS: ReadonlySet<string> = new Set([
+  'arithmetic',
+  'compare',
+  'logic',
+  'not',
+  'join',
+  'randomNumber',
+  'randomItem',
+  'arrayItem',
+]);
 
 /** `choices` without the maths and tests, and without a group they leave empty. */
 function withoutOperators(choices: readonly Choice[]): Choice[] {
@@ -272,11 +311,19 @@ export function ValueMenu(props: ValueMenuProps) {
       return c.value ? [item, sub] : [sub];
     });
 
+  const note = useMemo(() => noteAt(program, place), [program, place]);
+  const noteId = useId();
   return (
     <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={props.label}>
+      {note ? (
+        <p id={noteId} className="tl-menu-says">
+          {note}
+        </p>
+      ) : null}
       <Menu
         ref={menu}
         aria-label={props.label}
+        {...(note ? { 'aria-describedby': noteId } : {})}
         autoFocus={chosen ? true : 'first'}
         {...marked(chosen, '')}
         onAction={(k) => pick(String(k))}
@@ -318,11 +365,13 @@ export interface AskProps extends Anchored {
 export function AskValue(props: AskProps) {
   const { program, place, ask, label, anchor } = props;
   const anchorRef = useRef(anchor);
+  const field = useFieldFocus();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const note = useMemo(() => noteAt(program, place), [program, place]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = answer(ask, text, idMinter(program), rangeAt(program, place));
+    const result = answerAt(program, place, ask, text, idMinter(program));
     if (result.ok) props.onAnswer(result.value);
     else setProblem(result.reason);
   };
@@ -341,7 +390,16 @@ export function AskValue(props: AskProps) {
             autoFocus
           >
             <Label className="tl-ask-label">{label}</Label>
-            <Input className="tl-ask-input" inputMode={ask === 'text' ? 'text' : 'decimal'} />
+            <Input
+              ref={field}
+              className="tl-ask-input"
+              inputMode={ask === 'text' ? 'text' : 'decimal'}
+            />
+            {note ? (
+              <Text slot="description" className="tl-ask-note">
+                {note}
+              </Text>
+            ) : null}
           </TextField>
           {problem ? (
             <p role="alert" className="tl-ask-problem">
@@ -442,7 +500,9 @@ export function variableNameProblem(name: string, taken: readonly string[]): str
   if (name === '') return t('variable.noName');
   if (name.length > NAME_MAX) return t('variable.long');
   if (!NAME.test(name)) return t('variable.badName');
-  if (taken.includes(name)) return t('variable.taken', { name });
+  // "Coins" and "coins" can't be told apart in a menu read aloud, and one may be the film's.
+  if (taken.some((x) => x.toLowerCase() === name.toLowerCase()))
+    return t('variable.taken', { name });
   return null;
 }
 
@@ -458,6 +518,7 @@ export interface NewVariableProps extends Anchored {
  */
 export function NewVariable(props: NewVariableProps) {
   const anchorRef = useRef(props.anchor);
+  const field = useFieldFocus();
   const [name, setName] = useState('');
   const [type, setType] = useState<VariableType>('Number');
   const [problem, setProblem] = useState<string | null>(null);
@@ -483,7 +544,7 @@ export function NewVariable(props: NewVariableProps) {
             autoFocus
           >
             <Label className="tl-ask-label">{t('variable.name')}</Label>
-            <Input className="tl-ask-input" />
+            <Input ref={field} className="tl-ask-input" />
           </TextField>
           {problem ? (
             <p role="alert" className="tl-ask-problem">
@@ -513,28 +574,51 @@ export function NewVariable(props: NewVariableProps) {
 
 export interface ChooseVariableProps extends Anchored {
   readonly names: readonly NameInScope[];
-  readonly onChoose: (variable: NodeId) => void;
+  /** What it's called: "Which variable to set" unless it says otherwise. */
+  readonly title?: string;
+  /**
+   * Offers "an item of squares" after each list (27.9), for an editor that then makes "set item"
+   * (`newSetItem`). Off, a list can only be set as a whole.
+   */
+  readonly offerItems?: boolean;
+  /** `item`: one item of the list was chosen, not the whole of it. */
+  readonly onChoose: (variable: NodeId, item: boolean) => void;
 }
 
-/** The assign tile's question: which variable it sets (only those that may be changed). */
+const ITEM_OF = '/item';
+
+/** The set tile's question, which variable it sets (only those that may be changed), or set item's. */
 export function ChooseVariable(props: ChooseVariableProps) {
   const anchorRef = useRef(props.anchor);
   const close = useCloseUnlessActed(props.onClose);
   const menu = useItemFocus();
+  const title = props.title ?? t('assign.title');
+  const choices = props.names.flatMap((v) => [
+    { key: String(v.id), words: v.name },
+    ...(props.offerItems && v.type.kind === 'array'
+      ? [
+          {
+            key: `${v.id}${ITEM_OF}`,
+            words: word('cascade.itemOf').replace('{list}', () => v.name),
+          },
+        ]
+      : []),
+  ]);
   return (
-    <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={t('assign.title')}>
+    <Popover triggerRef={anchorRef} {...popoverProps(close.closed)} aria-label={title}>
       <Menu
         ref={menu}
-        aria-label={t('assign.title')}
+        aria-label={title}
         autoFocus="first"
         onAction={(k) => {
           close.acted();
-          props.onChoose(String(k) as NodeId);
+          const [id, item] = String(k).split('/');
+          props.onChoose(id as NodeId, item !== undefined);
         }}
       >
-        {props.names.map((v) => (
-          <MenuItem key={v.id} id={v.id} className="tl-menu-item">
-            {v.name}
+        {choices.map((c) => (
+          <MenuItem key={c.key} id={c.key} className="tl-menu-item">
+            {c.words}
           </MenuItem>
         ))}
       </Menu>

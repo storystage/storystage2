@@ -12,7 +12,7 @@ import {
   type Resolution,
 } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
-import { plannedLength, type Production } from '@storystage/production';
+import { plannedLength, sceneAsks, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
 import { useId, useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
@@ -31,8 +31,13 @@ export interface ExportDialogProps {
   readonly isOpen: boolean;
   onOpenChange(isOpen: boolean): void;
   readonly production: Production;
-  /** The measured film, for its length and the scenes that wait; `null` while measuring. */
+  /**
+   * The measured film, for its length and the scenes that wait; `null` while measuring. For one
+   * whose measuring stopped early (`goesOn`), the film as the export will play it, once that's known.
+   */
   readonly timeline: Timeline | null;
+  /** While how long such a film will be is still being worked out. */
+  readonly workingOut?: boolean;
   /** The film's whole credits, for its length; left out until they're known. */
   readonly credits?: readonly CreditBlock[] | null;
   /**
@@ -85,6 +90,14 @@ export interface ExportDialogProps {
 const HELD: FilmDevice = { toDisk: false };
 const minutes = (length: number) => length / 60_000_000;
 
+/** Which words say where a longer film can be made than this one's `limit`. */
+const longerWhere = (device: FilmDevice, limit: number) => {
+  if (longestFilm(device) > limit) return 'export.longerAt720p';
+  // The Windows app is named only while it makes longer ones itself (`LONGEST_ON`).
+  const app = longestFilm({ toDisk: true, computer: 'windowsApp' });
+  return app < longestFilm({ toDisk: true }) ? 'export.longerInBrowser' : 'export.longerElsewhere';
+};
+
 const STEPS = ['frames', 'credits', 'saving'] as const;
 /** A film with speak lines prepares their voices first (section 4). */
 const VOICED_STEPS = ['voices', ...STEPS] as const;
@@ -130,8 +143,10 @@ export function ExportDialog(props: ExportDialogProps) {
   // 4K stays chosen only while the device can make it.
   const resolution = chosen === '4k' && !props.fourK ? '1080p' : chosen;
   const running = job.kind === 'running';
+  // Its last scene here may go on for as long as a film can.
+  const unsure = timeline?.end.kind === 'goesOn';
   // Until the film is measured it's taken to have captions, as most do.
-  const captioned = timeline === null || captionsFor(timeline.lines, p.script).length > 0;
+  const captioned = timeline === null || unsure || captionsFor(timeline.lines, p.script).length > 0;
   const willBeSilent = props.canSound === false && timeline !== null && hasSound(p, timeline);
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
@@ -139,12 +154,20 @@ export function ExportDialog(props: ExportDialogProps) {
   const limit = longestFilm(device, resolution);
   const most = longestFilm({ toDisk: true });
   const never = timeline?.end.kind === 'cap';
-  const cut = timeline !== null && (never || timeline.length > limit);
-  // The scene still playing when the film reaches its limit, by its place in the running order.
-  const last = cut ? timeline.scenes.filter((s) => s.start < limit).at(-1) : undefined;
+  // Longer than this device can make, whatever its last scene does.
+  const longer = timeline !== null && timeline.length > limit;
+  // The scene still playing when the film reaches its limit, by its place in the running order. The
+  // last one measured may go on, so it's that one unless the film stops before it.
+  const last =
+    never || longer
+      ? timeline.scenes.filter((s) => s.start < limit).at(-1)
+      : unsure
+        ? timeline?.scenes.at(-1)
+        : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds =
-    (Math.min(timeline?.length ?? 0, limit) + (props.credits ? creditsLength(props.credits) : 0)) /
+    ((unsure ? limit : Math.min(timeline?.length ?? 0, limit)) +
+      (props.credits ? creditsLength(props.credits) : 0)) /
       1_000_000 +
     (titleCard ? 4 : 0);
   const fits = fitsResolution(seconds, resolution);
@@ -223,20 +246,30 @@ export function ExportDialog(props: ExportDialogProps) {
             </NeutralNote>
           );
         })}
+        {[...new Set(order)]
+          .filter((scene) => sceneAsks(p, scene))
+          .map((scene) => (
+            <NeutralNote key={`asks ${scene}`}>
+              {words.t('export.asks', { n: order.indexOf(scene) + 1 })}
+            </NeutralNote>
+          ))}
         {cutAt >= 0 && (
           <NeutralNote>
-            {words.t('export.tooLong', { n: cutAt + 1, minutes: minutes(limit) })}
-            {cutAt < order.length - 1 && <> {words.t('export.tooLongMissing')}</>}
-            {/* One that never ends stops at any limit, so nowhere else would help it (D). It can't be told
-                from one longer than the longest, as measuring stops there. */}
-            {never ? (
-              <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>
+            {unsure && !longer ? (
+              <>
+                {props.workingOut && <>{words.t('export.workingOut')} </>}
+                {words.t('export.mayBeTooLong', { n: cutAt + 1, minutes: minutes(limit) })}
+              </>
             ) : (
               <>
-                {' '}
-                {words.t(
-                  longestFilm(device) > limit ? 'export.longerAt720p' : 'export.longerElsewhere',
-                  { most: minutes(most) },
+                {words.t('export.tooLong', { n: cutAt + 1, minutes: minutes(limit) })}
+                {cutAt < order.length - 1 && <> {words.t('export.tooLongMissing')}</>}
+                {/* One that never ends stops at any limit, so nowhere else would help it (D). It
+                    can't be told from one longer than the longest, as measuring stops there. */}
+                {never ? (
+                  <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>
+                ) : (
+                  <> {words.t(longerWhere(device, limit), { most: minutes(most) })}</>
                 )}
               </>
             )}

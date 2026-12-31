@@ -23,8 +23,8 @@ const SIZES = [
   { name: 'iPad', width: 1180, height: 820 },
 ] as const;
 
-async function open(page: Page) {
-  await page.goto(PAGE);
+async function open(page: Page, query = '') {
+  await page.goto(PAGE + query);
   await expect(page.getByRole('tree', { name: 'When the scene starts' })).toBeVisible();
 }
 
@@ -488,7 +488,9 @@ for (const size of SIZES)
     page,
   }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    await open(page);
+    // With "set item" too, which is there only when the scene has a list.
+    await open(page, '?list=squares');
+    await expect(page.getByRole('button', { name: 'set item', exact: true })).toBeVisible();
     // The bar may wrap where the font is wider (fonts differ by system); nothing may be cut off.
     const boxes = await page
       .getByRole('toolbar', { name: 'Control blocks' })
@@ -499,7 +501,7 @@ for (const size of SIZES)
           return { left: r.left, right: r.right, height: r.height };
         }),
       );
-    expect(boxes).toHaveLength(10);
+    expect(boxes).toHaveLength(11);
     for (const box of boxes) {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(size.width);
@@ -649,4 +651,120 @@ test('what the viewer moves is chosen by keyboard alone, one after another (spec
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab', { name: 'let the viewer move cat and chair' })).toBeVisible();
   await expect(another).toBeFocused();
+});
+
+test('a random item is built by keyboard, and added to, with the field ready to type in (spec 22)', async ({
+  page,
+}) => {
+  await open(page);
+  const field = page.locator('.tl-ask-input');
+  const typed = async (words: string) => {
+    await expect(field).toBeFocused();
+    await page.keyboard.type(words);
+    await page.keyboard.press('Enter');
+  };
+  await page.getByRole('button', { name: 'Hello' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Other words…' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: 'random item from ???' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'A new list' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'item 0' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Other words…' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await typed('Boo!');
+  // Chosen by a click, as a screen reader does it: the field has the focus all the same.
+  await expect(page.getByRole('menu', { name: 'item 1' })).toBeVisible();
+  const other = page.getByRole('menuitem', { name: 'Other words…' });
+  await expect(other).toBeFocused();
+  await other.evaluate((el: HTMLElement) => el.click());
+  await typed('Hi');
+  await expect(
+    item(page, 'cat say random item from a list of Boo! Hi add add detail'),
+  ).toBeVisible();
+
+  const add = page.getByRole('button', { name: 'add', exact: true });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await expect(other).toBeFocused();
+  expect(await seriousWithMenuOpen(page)).toEqual([]);
+  await page.keyboard.press('Enter');
+  await typed('Go away');
+  // Focus waits at "add ▾", ready for the next one.
+  await expect(add).toBeFocused();
+  expect(await last(page)).toMatch(/^Add Go away to /);
+});
+
+test('a square of a board is set and read by keyboard, counting from 0 (spec 22, 2.2)', async ({
+  page,
+}) => {
+  await open(page, '?list=squares');
+  const note = page.getByText('A list counts from 0, so its first item is item 0.');
+  // "set item 4 of squares to 1": one list, so the first question is which item.
+  await page.getByRole('button', { name: 'set item', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const which = page.getByRole('menu', { name: 'which item' });
+  await expect(which).toBeVisible();
+  await expect(note).toBeVisible();
+  await expect(which).toHaveAccessibleDescription(
+    'A list counts from 0, so its first item is item 0.',
+  );
+  expect(await seriousWithMenuOpen(page)).toEqual([]);
+  await expect(page.getByRole('menuitemradio', { name: '0', exact: true })).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitemradio', { name: '1', exact: true })).toBeFocused();
+  await expect(note).toBeHidden();
+  await page.keyboard.press('Enter');
+  expect(await last(page)).toBe('Add set item 4 of squares to 1');
+
+  // Opened again, it's on the 4 it has, so Enter keeps it.
+  await item(page, 'set item 4 of squares to 1').getByRole('button', { name: '4' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: '4', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeHidden();
+  await expect(item(page, 'set item 4 of squares to 1')).toBeVisible();
+
+  // "if item 4 of squares = 0", each side asked for in turn.
+  await page.getByRole('button', { name: 'if', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const choose = async (name: string) => {
+    const choice = page
+      .getByRole('menuitem', { name, exact: true })
+      .or(page.getByRole('menuitemradio', { name, exact: true }))
+      .or(page.getByRole('menuitem', { name: `${name} ▸`, exact: true }));
+    await expect(choice).toBeVisible();
+    await choice.focus();
+    await page.keyboard.press('Enter');
+  };
+  await choose('compare');
+  await choose('??? = ???');
+  await expect(page.getByRole('menu', { name: 'first value' })).toBeVisible();
+  await choose('an item of squares');
+  await expect(which).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: '0', exact: true })).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'second value' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  expect(await last(page)).toMatch(/^Add if item 4 of squares = \d+$/);
+
+  // Dragged, it asks the same.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const tile = (await page.getByRole('button', { name: 'set item', exact: true }).boundingBox())!;
+  const row = (await item(page, 'cat say Hello add detail').boundingBox())!;
+  await page.mouse.move(tile.x + 10, tile.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(tile.x + 40, tile.y + 40, { steps: 5 });
+  await page.mouse.move(row.x + 40, row.y + row.height - 4, { steps: 10 });
+  await expect(page.locator('.tl-drop-line')).toBeVisible();
+  await page.mouse.up();
+  await expect(which).toBeVisible();
+  await which.getByRole('menuitemradio', { name: '8', exact: true }).click();
+  await page.getByRole('menu', { name: 'value' }).getByRole('menuitemradio', { name: '2' }).click();
+  await expect(item(page, 'set item 8 of squares to 2')).toBeVisible();
 });

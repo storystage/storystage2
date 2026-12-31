@@ -14,15 +14,19 @@ import {
   filmKindFor,
   FORMAT_VERSION,
   sceneId,
+  STARTING_STORY,
   type PackedModel,
   type Production,
   type SceneCard,
 } from '@storystage/production';
-import type { BackstageId, StandIn, Vec3 } from '@storystage/story-api';
+import { modelKeyOf, type BackstageId, type StandIn, type Vec3 } from '@storystage/story-api';
 import { buildProgram, type BuildOptions } from './code.ts';
 import { AliceDecodeError, decodeAlice, type AliceNode } from './decode.ts';
+import { firstFrame } from './first-frame.ts';
 import type { GapKind, ImportGap } from './gaps.ts';
 import { readA3p, refuse, type A3pProblem, type ReadA3pOptions } from './read.ts';
+import type { AlicePose } from './poses.ts';
+import { soundParts, type SoundFile } from './sound-parts.ts';
 import { importSetUp, WHY_NOTE, type AliceSwap, type WorldOptions } from './world.ts';
 
 export interface ImportOptions extends WorldOptions, ReadA3pOptions {
@@ -92,6 +96,11 @@ export interface ImportReport {
    * them; empty if none was. Not gaps, and not in `counts`. One with nothing close is a gap.
    */
   readonly swaps: readonly AliceSwap[];
+  /**
+   * Where each loop is that was given a short wait, as it could have stopped the film (section 5.5).
+   * Not gaps, and not in `counts`.
+   */
+  readonly waits: readonly string[];
 }
 
 /** One of the world's own sounds, as it was in the file (`addAliceSounds` puts it in the film). */
@@ -127,6 +136,8 @@ export type ImportResult =
       readonly ok: true;
       readonly production: Production;
       readonly report: ImportReport;
+      /** Poses from Alice's scene editor, which `withPoses` puts in the set-up. */
+      readonly poses: readonly AlicePose[];
       /**
        * Alice's size, in metres, for each Backstage model Backstage gives no size for. A stand-in
        * carries its own (`StandIn.size`).
@@ -151,11 +162,14 @@ export type ImportResult =
 
 const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 'event', 'unknown'];
 
-/** `wonderland.a3p` is "wonderland"; no name at all is "Alice world". */
+/**
+ * `wonderland.a3p` is "wonderland"; no name at all is "Alice world". An Alice file is a zip, so some
+ * computers save one as `wonderland.a3p.zip` (4 of the owner's own 5, 30 Dec 2026).
+ */
 const titleOf = (fileName: string | undefined) => {
   const base = (fileName ?? '')
     .replace(/^.*[\\/]/, '')
-    .replace(/\.a3[pw]$/i, '')
+    .replace(/\.a3[pw](\.zip)?$/i, '')
     .trim();
   return base === '' ? 'Alice world' : base;
 };
@@ -181,7 +195,20 @@ export function importAliceWorld(bytes: Uint8Array, options: ImportOptions = {})
     return refuse('badXml');
   }
 
-  return ifWhole(importDecodedWorld(alice, options));
+  // Its own sounds, by the id the code calls each one. The page puts them in the film.
+  const files = new Map(
+    read.file.resources.flatMap((r): [string, SoundFile][] =>
+      r.bytes && r.className.endsWith('.AudioResource')
+        ? [[r.uuid, { name: r.name || 'sound', path: r.entryName }]]
+        : [],
+    ),
+  );
+  const sounds = soundParts((id) => files.get(id) ?? null);
+  const result = importDecodedWorld(alice, options, { sound: sounds.sound });
+  const bytesOf = new Map(
+    read.file.resources.flatMap((r) => (r.bytes ? [[r.entryName, r.bytes] as const] : [])),
+  );
+  return ifWhole({ ...result, sounds: sounds.all(bytesOf) });
 }
 
 /**
@@ -196,7 +223,7 @@ export const ifWhole = (result: Extract<ImportResult, { ok: true }>): ImportResu
 export function importDecodedWorld(
   alice: AliceNode,
   options: ImportOptions = {},
-  /** What an `.a3w` carries besides: its models, packed for the film, and its sounds. */
+  /** What the file carries besides: its own sounds and, in an `.a3w`, its models, packed. */
   carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
 ): Extract<ImportResult, { ok: true }> {
   const world = importSetUp(alice, {
@@ -212,7 +239,7 @@ export function importDecodedWorld(
   const cast: (BackstageId | StandIn)[] = [];
   const seen = new Set<string>();
   for (const object of world.setup.objects) {
-    const key = typeof object.model === 'string' ? object.model : `standIn:${object.model.standIn}`;
+    const key = modelKeyOf(object.model);
     if (seen.has(key)) continue;
     seen.add(key);
     cast.push(object.model);
@@ -233,9 +260,14 @@ export function importDecodedWorld(
     },
     program: built.program,
     scenes: [{ id: scene, setup: world.setup, method: built.sceneMethod }],
-    storyboard: { logline: '', synopsis: '', arc: { template: 'free', parts: [] }, cards: [card] },
+    storyboard: {
+      ...STARTING_STORY,
+      arc: { template: 'free', parts: [] },
+      cards: [card],
+    },
     script: [],
-    frames: [],
+    // The page draws the models on it (`drawFirstFrame`).
+    frames: [firstFrame(scene)],
   };
 
   // The import makes what `checkReferences` asks for; anything else is a bug here, not the file's.
@@ -254,7 +286,8 @@ export function importDecodedWorld(
   return {
     ok: true,
     production,
-    report: { gaps, counts, swaps: world.swaps },
+    report: { gaps, counts, swaps: world.swaps, waits: built.waits },
+    poses: world.poses,
     sizes: world.sizes,
     modelFiles: new Map(),
     broughtModels: [],

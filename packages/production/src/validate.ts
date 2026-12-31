@@ -9,7 +9,18 @@
  * fields are allowed (spec 03, section 1.2: a minor version adds what an older reader can skip).
  */
 import { validateManifest as validateBackstage, MANIFEST_VERSION } from '@storystage/backstage';
-import { SHOT_TYPES, STORY_CLASSES, type TrackSetup } from '@storystage/story-api';
+import {
+  SHOT_TYPES,
+  STAND_IN_SHAPES,
+  STORY_CLASSES,
+  TEXT_MODEL_LENGTH,
+  shapeOf,
+  PICTURE_LAYOUTS,
+  takesPicture,
+  classOfShape,
+  type StandIn,
+  type TrackSetup,
+} from '@storystage/story-api';
 import {
   CHECK_KINDS,
   CHECK_OUTCOMES,
@@ -19,6 +30,7 @@ import {
   SOUND_LINES,
   type PlanStepKind,
 } from './types.ts';
+import { FILM_PICTURE_LIMITS } from './picture.ts';
 import { SOUND_LIMITS } from './sound.ts';
 import { trackProblems } from './tracks.ts';
 
@@ -54,6 +66,11 @@ class Shape {
   constructor(where: string, options: ShapeOptions) {
     this.where = where;
     this.options = options;
+  }
+
+  /** Whether a newer StoryStage may have made the file, so it can have values unknown here. */
+  get newer(): boolean {
+    return this.options.allowExtra === true;
   }
 
   private add(path: string, what: string) {
@@ -149,11 +166,14 @@ function transform(s: Shape, v: unknown, path: string) {
 /** The largest stand-in box, in metres on each side (format 1.2.0; S6's `StandIn.size`). */
 export const STAND_IN_SIZE_MAX = 1000;
 
-/** A Backstage id (text) or a stand-in (`{ standIn, size? }`). */
+/** A Backstage id (text) or a stand-in (`{ standIn, shape?, size? }`). */
 function modelRef(s: Shape, v: unknown, path: string) {
   if (typeof v === 'string') return;
-  if (!s.object(v, path, ['standIn'], ['size'])) return;
+  if (!s.object(v, path, ['standIn'], ['shape', 'size'])) return;
   s.string(v.standIn, join(path, 'standIn'));
+  // Format 1.21.0. A newer film's own shape is let in, and drawn as a labelled outline.
+  if (v.shape !== undefined && s.string(v.shape, join(path, 'shape')) && !s.newer)
+    s.oneOf(v.shape, join(path, 'shape'), STAND_IN_SHAPES);
   if (v.size === undefined) return;
   const at = join(path, 'size');
   if (s.object(v.size, at, ['x', 'y', 'z']))
@@ -185,7 +205,8 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
     'models',
   ];
   // `voices` is only allowed here: `keptVoices` keeps what fits when the file opens (format 1.4.0).
-  if (!s.object(v, '', keys, ['ownCredits', 'voices', 'sounds', 'mix'])) return s.problems;
+  if (!s.object(v, '', keys, ['ownCredits', 'voices', 'sounds', 'pictures', 'mix']))
+    return s.problems;
   // Imported sounds and the tracks' volumes (format 1.9.0); `checkReferences` checks the rest.
   if (v.sounds !== undefined)
     s.array(v.sounds, 'sounds', (c, p) => {
@@ -201,6 +222,20 @@ export function checkManifestShape(v: unknown, options: ShapeOptions = {}): stri
         s.number(c.trim.end, join(p, 'trim.end'), 0);
       }
       // Where it came from (format 1.11.0); `checkReferences` checks the licence and the page.
+      s.string(c.licence, join(p, 'licence'));
+      s.string(c.credit, join(p, 'credit'));
+      if (c.source !== undefined && s.object(c.source, join(p, 'source'), ['url']))
+        s.string(c.source.url, join(p, 'source.url'));
+    });
+  // Billboards' pictures (format 1.21.0), checked as sounds are.
+  if (v.pictures !== undefined)
+    s.array(v.pictures, 'pictures', (c, p) => {
+      const required = ['id', 'file', 'label', 'width', 'height', 'bytes', 'licence', 'credit'];
+      if (!s.object(c, p, required, ['source'])) return;
+      s.string(c.id, join(p, 'id'));
+      s.string(c.file, join(p, 'file'));
+      s.string(c.label, join(p, 'label'), FILM_PICTURE_LIMITS.label);
+      for (const k of ['width', 'height', 'bytes'] as const) s.number(c[k], join(p, k), 0);
       s.string(c.licence, join(p, 'licence'));
       s.string(c.credit, join(p, 'credit'));
       if (c.source !== undefined && s.object(c.source, join(p, 'source'), ['url']))
@@ -273,6 +308,14 @@ function lightChange(s: Shape, v: unknown, path: string) {
   if (v.coneDegrees !== undefined) s.number(v.coneDegrees, join(path, 'coneDegrees'), 1, 160);
 }
 
+/** A shape has no joints, only a billboard has a back and only 3D text has words: one class each. */
+function shapeClass(s: Shape, model: unknown, cls: unknown, path: string) {
+  const shape = typeof model === 'object' && model !== null ? shapeOf(model as StandIn) : null;
+  if (shape === null) return;
+  const needs = classOfShape(shape);
+  if (cls !== needs) s.fail(join(path, 'model.shape'), `should be only on a ${needs}`);
+}
+
 /** What's wrong with a set-up's `light`, for `withObject`: the file's own check. */
 export function lightChangeProblems(light: unknown): string[] {
   const s = new Shape('light', {});
@@ -343,18 +386,46 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   s.array(setup.objects, 'setup.objects', (o, p) => {
     // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
     // opens.
-    const optional = ['opacity', 'paint', 'vehicle', 'joints', 'light'];
+    const optional = ['opacity', 'paint', 'backPaint', 'frontPicture', 'backPicture'];
+    optional.push('pictureLayout', 'vehicle', 'joints', 'light', 'text');
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
     s.oneOf(o.class, join(p, 'class'), STORY_CLASSES);
+    shapeClass(s, o.model, o.class, p);
     transform(s, o.transform, join(p, 'transform'));
     if (o.opacity !== undefined) s.number(o.opacity, join(p, 'opacity'), 0, 1);
     if (o.paint !== undefined) s.string(o.paint, join(p, 'paint'));
+    if (o.backPaint !== undefined) {
+      s.string(o.backPaint, join(p, 'backPaint'));
+      if (o.class !== 'Billboard') s.fail(join(p, 'backPaint'), 'should be only on a billboard');
+    }
+    for (const [k, side] of [
+      ['frontPicture', 'front'],
+      ['backPicture', 'back'],
+    ] as const) {
+      if (o[k] === undefined) continue;
+      s.string(o[k], join(p, k));
+      const model = typeof o.model === 'object' ? (o.model as StandIn | null) : null;
+      // A newer film's own shape may have one: it's drawn as a labelled outline, without it.
+      if (!s.newer && !(model && takesPicture({ class: String(o.class), model }, side)))
+        s.fail(join(p, k), `should be only on a billboard${side === 'front' ? ' or a shape' : ''}`);
+    }
+    if (o.pictureLayout !== undefined && s.string(o.pictureLayout, join(p, 'pictureLayout'))) {
+      // A newer film's own layout is let in, and drawn the usual way.
+      if (!s.newer) s.oneOf(o.pictureLayout, join(p, 'pictureLayout'), PICTURE_LAYOUTS);
+      if (o.frontPicture === undefined || o.class === 'Billboard')
+        s.fail(join(p, 'pictureLayout'), 'should be only on a shape with a picture');
+    }
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
     if (o.light !== undefined) {
       lightChange(s, o.light, join(p, 'light'));
       if (o.class !== 'Light') s.fail(join(p, 'light'), 'should be only on a light');
+    }
+    // The words 3D text starts with (format 1.21.0).
+    if (o.text !== undefined) {
+      s.string(o.text, join(p, 'text'), TEXT_MODEL_LENGTH);
+      if (o.class !== 'Text') s.fail(join(p, 'text'), 'should be only on 3D text');
     }
   });
   if (s.object(setup.camera, 'setup.camera', ['transform'], ['fieldOfViewDegrees'])) {

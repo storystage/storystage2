@@ -125,6 +125,7 @@ function build(steps: PlanStep[]) {
       case 'variable':
         result = t.run('add_variable', {
           name: s.action,
+          for: 'scene',
           ...Object.fromEntries(s.details.map((d) => [d.name, d.value])),
           plan_step: i + 1,
         });
@@ -294,15 +295,15 @@ describe('setting a variable', () => {
   it.each([
     [
       set('secret', {}),
-      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.',
     ],
     [
       set('secret', { to: '1', by: '1' }),
-      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.',
     ],
     [
       set('secret', { lowest: '1' }),
-      'Choose one thing for this step to do: set the variable to a value, add a number to it, or set it to a random whole number.',
+      'Choose one thing for this step to do: set the variable to a value, add a number to it, set it to a random whole number, or ask the viewer.',
     ],
     [set('secret', { times: '2' }), 'A set step has no times setting.'],
     [set('secret', { to: 'high' }), 'high isn’t a whole number.'],
@@ -385,6 +386,10 @@ describe('a question that compares', () => {
       'found is already true or false, so there’s nothing to compare it with. Ask only if it’s true, or if it’s false.',
     ],
     [near({ is: 'less' }), 'Say what to compare “distance to” with.'],
+    [
+      iff('{secret}', { is: 'sameWord', value: '3' }),
+      'secret is a number, so it has no capitals to ignore. Use “is equal to” instead.',
+    ],
   ] as [PlanStep, string | RegExp][])('refuses %j', (s, message) => {
     expect(asks(s)).toMatchObject({ step: 5 });
     expect(asks(s)!.message).toMatch(message);
@@ -451,6 +456,10 @@ describe('the words of the new steps', () => {
     [[iff('{guess}', { is: 'equal', value: '{secret}' })], 'If guess is equal to secret:'],
     [[otherwise('{guess}', { is: 'less', value: '3' })], 'Otherwise, if guess is less than 3:'],
     [[reply, iff('{reply}', { is: 'equal', value: 'Yes' })], 'If reply is equal to “Yes”:'],
+    [
+      [reply, iff('{reply}', { is: 'sameWord', value: 'Yes' })],
+      'If reply is equal to “Yes”, ignoring capitals:',
+    ],
     [[iff('{found}', { is: 'false' })], 'If found is false:'],
     [
       [iff('penguin', { is: 'less', value: '2' }, { action: 'getDistanceTo', target: 'fox' })],
@@ -587,6 +596,53 @@ describe('ticking the learner’s own', () => {
     });
     expect(with_((c) => not(c, 'lessOrEqual'))).toEqual(all);
     expect(with_((c) => not(c, 'greater'))).toEqual([true, false, false]);
+  });
+
+  it('builds a random number on no object, as the editors do, and reads an older film’s too', () => {
+    const plan = [secret, set('secret', { lowest: '1', highest: '9' })];
+    const t = built(plan);
+    const made = lastOf(t.scene().methods[0]!.body) as { value: Expression };
+    expect(made.value).toMatchObject({ kind: 'randomNumber', gives: 'WholeNumber' });
+    const with_ = (change: (r: RandomNumber) => Expression) => {
+      const scene = structuredClone(t.scene()) as ReturnType<typeof t.scene>;
+      const block = lastOf(scene.methods[0]!.body) as { value: Expression };
+      block.value = change(block.value as RandomNumber);
+      return ticks(scene, plan);
+    };
+    type RandomNumber = Extract<Expression, { kind: 'randomNumber' }>;
+    expect(with_((r) => r)).toEqual([true, true]);
+    // The learner's block takes its ends either way round.
+    expect(with_((r) => ({ ...r, from: r.to, to: r.from }))).toEqual([true, true]);
+    expect(with_((r) => ({ ...r, gives: 'Number' }))).toEqual([true, false]);
+    expect(with_((r) => ({ ...r, to: r.from }))).toEqual([true, false]);
+    const older = (r: RandomNumber): Expression => ({
+      id: r.id,
+      kind: 'functionCall',
+      target: { id: 'thisnode' as NodeId, kind: 'this' },
+      callee: { kind: 'story', name: 'getRandomWholeNumber' },
+      args: { a: r.from, b: r.to },
+      details: {},
+    });
+    expect(with_(older)).toEqual([true, true]);
+  });
+
+  it('builds and reads "ignoring capitals", which has no opposite', () => {
+    const plan = [reply, iff('{reply}', { is: 'sameWord', value: '{reply}' }), say('Higher!')];
+    const t = built(plan);
+    const with_ = (change: (c: Expression) => Expression) => {
+      const scene = structuredClone(t.scene()) as ReturnType<typeof t.scene>;
+      const made = lastOf(scene.methods[0]!.body) as { condition: Expression };
+      made.condition = change(made.condition);
+      return ticks(scene, plan);
+    };
+    expect(with_((c) => c)).toEqual([true, true, true]);
+    expect(lastOf(t.scene().methods[0]!.body)).toMatchObject({ condition: { op: 'sameWord' } });
+    const not = (value: Expression): Expression => ({
+      id: 'notnode' as NodeId,
+      kind: 'not',
+      value,
+    });
+    expect(with_(not)).toEqual([true, false, false]);
   });
 
   it('wants the variable to be the same kind, starting the same', () => {

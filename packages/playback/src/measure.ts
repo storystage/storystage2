@@ -4,10 +4,21 @@
  * for captions. The rough cut (11.1) and the export (11.3) start with one. A deterministic run
  * (WP6.5) gives the same timeline every time.
  */
-import type { NodeId } from '@storystage/ast';
-import { waitsForViewer, type SceneId, type Transition } from '@storystage/production';
+import type { FilmValues, NodeId } from '@storystage/ast';
+import {
+  plannedLength,
+  waitsForViewer,
+  type SceneId,
+  type Transition,
+} from '@storystage/production';
 import type { RuntimeError } from '@storystage/runtime';
-import { micros, type Micros, type StageCommand } from '@storystage/story-api';
+import {
+  micros,
+  soundPart,
+  type Micros,
+  type SoundPart,
+  type StageCommand,
+} from '@storystage/story-api';
 import { Playback, type Missing, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
 
 /**
@@ -35,6 +46,11 @@ export interface MeasuredScene {
    * its last stage command, so its segment shows how long it plays before it waits.
    */
   readonly waits: boolean;
+  /**
+   * What the film's own variables hold as it starts, for playing it by itself as the film does.
+   * `measure` always gives it; optional so a timeline built by hand needn't.
+   */
+  readonly variables?: FilmValues;
 }
 
 /**
@@ -70,18 +86,26 @@ export type MeasuredEnd =
       readonly scene: SceneId;
       readonly error: RuntimeError;
       readonly words: string;
+      /** What was thrown, for a fault of StoryStage's own (`internal`). */
+      readonly cause?: unknown;
     }
   /** The player gave up, for example after too many scene starts. */
   | { readonly kind: 'fault'; readonly message: string }
   /** It reached the length cap. */
-  | { readonly kind: 'cap' };
+  | { readonly kind: 'cap' }
+  /**
+   * Its last scene here waits for the viewer, and was still going `waitsPast` its planned length: it
+   * may never end by itself. There may be scenes after it.
+   */
+  | { readonly kind: 'goesOn' };
 
 /**
  * A sound the film plays (`playAudio`'s `sound` command; decision 0076), on the film's clock:
- * `duration` is how long it plays: the part it uses, cut at its scene's end. One the film hasn't got
- * plays silent, so it isn't here.
+ * `duration` is how long it plays: the part it uses, cut at its scene's end, and `playFrom` and `level`
+ * are the block's own (`SoundPart`). One the film hasn't got plays silent, so it isn't here, and
+ * neither is one with nothing left to play.
  */
-export interface MeasuredSound {
+export interface MeasuredSound extends SoundPart {
   readonly scene: SceneId;
   /** As the block names it: an imported clip's id, or a shelf sound's Backstage id. */
   readonly sound: string;
@@ -116,6 +140,12 @@ export interface MeasureOptions extends Omit<PlaybackOptions, 'mode' | 'trace'> 
   readonly fps?: number;
   /** Default `FILM_CAP`. */
   readonly limit?: Micros;
+  /**
+   * Stops the run in a scene that waits for the viewer and is still going this long past its planned
+   * length (`goesOn`). A game that never ends is played live, so the rough cut needn't measure ten
+   * minutes of it first. Left out, the run goes on to `limit`, as an export's and the check's do.
+   */
+  readonly waitsPast?: Micros;
   /** Stops the run, when the learner leaves the Screening room: `measure` rejects with an `AbortError`. */
   readonly signal?: AbortSignal;
 }
@@ -137,13 +167,15 @@ export function lineSaid(scene: SceneId, start: Micros, c: StageCommand): Measur
 
 /** Plays the running order through in fixed steps, drawing nothing, and says what happened. */
 export async function measure(options: MeasureOptions): Promise<Timeline> {
-  const { fps = 30, limit = FILM_CAP, signal, viewerWait = 0, ...rest } = options;
+  const { fps = 30, limit = FILM_CAP, signal, viewerWait = 0, waitsPast, ...rest } = options;
+  const { production } = options;
   // A scene that waits on the viewer ends after its last command, so the run goes on.
   const playback = new Playback({ ...rest, mode: 'production', viewerWait, trace: true });
   const scenes: {
     scene: SceneId;
     transition: Transition | null;
     start: Micros;
+    variables: FilmValues;
     ownEnd?: Micros;
   }[] = [];
   const blocks: MeasuredBlock[] = [];
@@ -151,11 +183,22 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
   const sounds: MeasuredSound[] = [];
   const missing: { scene: SceneId; missing: readonly Missing[] }[] = [];
   let end: MeasuredEnd | null = null;
+  /** When the scene playing has gone on for longer than `waitsPast` lets it. */
+  let enough = Infinity;
 
   const heard = (e: PlaybackEvent) => {
     switch (e.kind) {
       case 'scene':
-        scenes.push({ scene: e.scene, transition: e.transition, start: e.at });
+        enough =
+          waitsPast !== undefined && waitsForViewer(production.program, production, e.scene)
+            ? e.at + (plannedLength(production, e.scene) ?? 0) + waitsPast
+            : Infinity;
+        scenes.push({
+          scene: e.scene,
+          transition: e.transition,
+          start: e.at,
+          variables: e.variables,
+        });
         break;
       case 'own':
         scenes.at(-1)!.ownEnd = e.at;
@@ -163,12 +206,13 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
       case 'commands': {
         const start = scenes.at(-1)?.start ?? 0;
         for (const c of e.commands) {
-          if (c.kind === 'sound' && !c.missing)
+          if (c.kind === 'sound' && !c.missing && c.duration > 0)
             sounds.push({
               scene: e.scene,
               sound: c.sound,
               start: start + c.start,
               duration: c.duration,
+              ...soundPart(c),
             });
           const line = lineSaid(e.scene, start, c);
           if (line) lines.push(line);
@@ -179,7 +223,13 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
         for (const b of e.blocks) blocks.push({ scene: e.scene, node: b.node, at: b.at });
         break;
       case 'error':
-        end = { kind: 'error', scene: e.scene, error: e.error, words: e.words };
+        end = {
+          kind: 'error',
+          scene: e.scene,
+          error: e.error,
+          words: e.words,
+          ...(e.cause === undefined ? {} : { cause: e.cause }),
+        };
         break;
       case 'fault':
         end = { kind: 'fault', message: e.message };
@@ -209,6 +259,9 @@ export async function measure(options: MeasureOptions): Promise<Timeline> {
       if (t >= limit && !playback.ended()) {
         await playback.stop();
         end = { kind: 'cap' };
+      } else if (t >= enough && !playback.ended()) {
+        await playback.stop();
+        end = { kind: 'goesOn' };
       }
     }
   } finally {

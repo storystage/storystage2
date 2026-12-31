@@ -1,9 +1,13 @@
 /**
- * The report's "Add a short wait" (9.8; spec 19, section 5.5), for a loop that would stop the film.
- *
- * Light: the page can load it (`@storystage/a3p-import/short-wait`) without the importer.
+ * A short wait in each loop that could stop the film (9.8; spec 19, section 5.5).
  */
-import { idMinter, type Insert, type NodeId, type Program } from '@storystage/ast';
+import {
+  mapChildren,
+  type AstNode,
+  type NodeId,
+  type Program,
+  type Statement,
+} from '@storystage/ast';
 import { endlessLoops } from './loops.ts';
 
 /**
@@ -12,32 +16,34 @@ import { endlessLoops } from './loops.ts';
  */
 export const SHORT_WAIT = 0.1;
 
+const waitBlock = (mint: () => NodeId): Statement => ({
+  id: mint(),
+  kind: 'call',
+  target: { id: mint(), kind: 'this' },
+  callee: { kind: 'story', name: 'delay' },
+  args: { duration: { id: mint(), kind: 'number', value: SHORT_WAIT } },
+  details: {},
+});
+
 /**
- * The edit that puts a short wait last in this loop, so what's already there still comes first. Null
- * when there's nothing to do: the loop isn't there any more, or the learner has already changed it
- * so that it wouldn't stop the film. `label` is the edit's name, for Undo.
+ * The program an import makes, with a short wait last in each loop that could stop the film, and
+ * where each of those loops is, for the report (spec 19, section 5.5).
  */
-export function shortWait(
+export function waitsAdded(
   program: Program,
-  loop: NodeId,
-  label: string,
-  mint: () => NodeId = idMinter(program),
-): Insert | null {
-  const found = endlessLoops(program).find((f) => f.loop.id === loop);
-  if (!found) return null;
+  mint: () => NodeId,
+): { readonly program: Program; readonly where: readonly string[] } {
+  const found = endlessLoops(program);
+  if (found.length === 0) return { program, where: [] };
+  const loops = new Set(found.map((f) => f.loop.id));
+  const again = <T extends AstNode>(node: T): T => {
+    const made = mapChildren(node, (child) => again(child));
+    return made.kind === 'while' && loops.has(made.id)
+      ? { ...made, body: [...made.body, waitBlock(mint)] }
+      : made;
+  };
   return {
-    kind: 'insert',
-    label,
-    parent: loop,
-    slot: 'body',
-    index: found.loop.body.length,
-    node: {
-      id: mint(),
-      kind: 'call',
-      target: { id: mint(), kind: 'this' },
-      callee: { kind: 'story', name: 'delay' },
-      args: { duration: { id: mint(), kind: 'number', value: SHORT_WAIT } },
-      details: {},
-    },
+    program: { ...program, types: program.types.map((t) => again(t)) },
+    where: found.map((f) => f.where),
   };
 }

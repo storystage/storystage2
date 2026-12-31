@@ -16,6 +16,8 @@ import { checkState } from '@storystage/check';
 import {
   isInteractive,
   isMarkerField,
+  ownStory,
+  plannedSketches,
   type Frame,
   type Production,
   type SceneCard,
@@ -23,7 +25,7 @@ import {
 } from '@storystage/production';
 import type { ExportJobState } from '@storystage/screening';
 import { sceneType } from '@storystage/staging';
-import type { BackstageId, StandIn } from '@storystage/story-api';
+import { sameModel } from '@storystage/story-api';
 import type { Mode } from '@storystage/ui';
 import { groundedPlace } from '../production/markers.ts';
 import type { Screen } from './signals.ts';
@@ -61,10 +63,6 @@ export const changedFrom = (check: StepCheck, now: LearnView, start: LearnView):
   JSON.stringify(check.value(now)) !== JSON.stringify(check.value(start));
 
 const filled = (s: string | undefined) => (s ?? '').trim() !== '';
-
-/** The same model: the same Backstage id, or stand-ins alike (as `@storystage/staging` has it). */
-const sameModel = (a: BackstageId | StandIn, b: BackstageId | StandIn): boolean =>
-  typeof a === 'string' || typeof b === 'string' ? a === b : a.standIn === b.standIn;
 
 /** Scene 1: the first in the running order. */
 export const sceneOne = (p: Production): SceneId | null =>
@@ -232,15 +230,18 @@ export const CHECKS: Readonly<Record<string, Readonly<Record<string, StepCheck>>
   'first-frame': {
     'open-storyboard': now((v) => v.mode === 'storyboard'),
     title: now((v) => filled(v.production.manifest.title)),
-    logline: now((v) => filled(v.production.storyboard.logline)),
-    synopsis: now((v) => filled(v.production.storyboard.synopsis)),
+    // What an imported Alice world starts with isn't the learner's own, here or in `sketch`.
+    logline: now((v) => filled(ownStory(v.production.storyboard).logline)),
+    synopsis: now((v) => filled(ownStory(v.production.storyboard).synopsis)),
     'add-scene': now((v) => v.production.storyboard.cards.length > 0),
     heading: inScene1((p, s) => filled(cardOf(p, s)?.heading)),
     cast: inScene1((p, s) => (cardOf(p, s)?.cast.length ?? 0) > 0),
     'add-frame': inScene1((p, s) => firstFrame(p, s) !== undefined),
     sketch: inScene1((p, s) => {
       const cast = cardOf(p, s)?.cast ?? [];
-      return (firstFrame(p, s)?.sketches ?? []).some((k) => cast.some((c) => sameModel(c, k.item)));
+      const frame = firstFrame(p, s);
+      const sketches = frame ? plannedSketches(p, frame) : [];
+      return sketches.some((k) => cast.some((c) => sameModel(c, k.item)));
     }),
     shot: {
       kind: 'changed',

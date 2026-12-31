@@ -31,6 +31,10 @@ describe('the policy in force', () => {
     ['a missing section', { ...fixture, study: undefined }],
     ['a set that is not a list', { ...fixture, set: 'prompter.enabled' }],
     ['a pin that is not text', { ...fixture, update: { ...fixture.update, pin: 1 } }],
+    ['no pictures section', { ...fixture, pictures: undefined }],
+    ['a pictures.add that is not yes or no', { ...fixture, pictures: { add: 'false' } }],
+    ['no progress section', { ...fixture, progress: undefined }],
+    ['a progress.clear that is not yes or no', { ...fixture, progress: { save: false } }],
     ['no speech section', { ...fixture, speech: undefined }],
   ])('rejects %s', (_name, value) => {
     expect(isPolicyInForce(value)).toBe(false);
@@ -41,6 +45,7 @@ describe('the policy in force', () => {
     expect(BROWSER_POLICY.prompter.level).toBe('off');
     expect(BROWSER_POLICY.prompter.voiceInput).toBe(false);
     expect(BROWSER_POLICY.speech.dictation).toBe(false);
+    expect(BROWSER_POLICY.progress).toEqual({ save: true, clear: false });
     expect(await browserHost.prompter.status()).toEqual({
       available: false,
       reason: 'prompter_off',
@@ -60,6 +65,9 @@ describe('the policy in force', () => {
       backstage: { import: 'off', search: false },
       study: { enabled: false },
       speech: { dictation: false },
+      pictures: { add: false },
+      // Nothing saved, and nothing deleted: no school has plainly said to.
+      progress: { save: false, clear: false },
       update: { channel: 'off', pin: null },
     });
   });

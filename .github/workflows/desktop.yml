@@ -240,6 +240,11 @@ jobs:
         run: pnpm -w run speech:fetch
       - name: Fetch whisper.js for Talk to type and check it against its pin (spec 06, 1.11)
         run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: No file that a public Windows version has is missing (spec 05, 4.9)
+        if: matrix.name == 'windows'
+        run: >-
+          node apps/desktop/scripts/dropped-files.mjs --backstage .backstage
+          --speech .speech --speech apps/desktop/src-tauri/resources/speech
       # Windows: signed with a throwaway certificate through the release's own sign command, then
       # every file is checked, so a file Tauri leaves unsigned fails here, not after the launch
       # (0085). The artifacts are signed by "StoryStage CI test", which no other machine trusts.
@@ -256,12 +261,17 @@ jobs:
           $config = node apps/desktop/scripts/windows-signing.mjs test (Join-Path $env:RUNNER_TEMP 'signing') $cert.Thumbprint
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "SIGNING_CONFIG=$config" >> $env:GITHUB_ENV
+      - name: List the files a small update leaves alone (spec 05, 4.10)
+        if: matrix.name == 'windows'
+        run: node apps/desktop/scripts/kept-files.mjs
       - name: Build the app
         shell: bash
         run: |
           signing=()
           if [ -n "$SIGNING_CONFIG" ]; then signing=(--config "$SIGNING_CONFIG"); fi
-          pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} "${signing[@]}" -- --locked
+          kept=()
+          if [ -f apps/desktop/src-tauri/resources/kept/tauri.json ]; then kept=(--config src-tauri/resources/kept/tauri.json); fi
+          pnpm --filter @storystage/desktop tauri build ${{ matrix.args }} "${kept[@]}" "${signing[@]}" -- --locked
       - name: The app leaves the browser version's AAC encoder out (WP11.5, decision 0094)
         # The studio this app was built from: no file holds a stretch of the encoder's own
         # WebAssembly string (beforeBuildCommand builds it into apps/studio/dist).
@@ -270,6 +280,13 @@ jobs:
           test -f apps/studio/dist/index.html
           test ! -e apps/studio/dist/aac-encoder
           node apps/studio/build/aac-encoder-check.ts absent apps/studio/dist
+      - name: The app and its installer know the kept files (spec 05, 4.10)
+        if: matrix.name == 'windows'
+        shell: bash
+        working-directory: apps/desktop/src-tauri
+        run: |
+          grep -qaF "$(cat resources/kept/kept-files.txt)" target/release/storystage-desktop.exe
+          grep -qF 'kept-files.txt' target/release/nsis/x64/installer.nsi
       - name: Every file in the installers is signed (0085)
         if: matrix.name == 'windows'
         shell: pwsh

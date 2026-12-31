@@ -23,10 +23,12 @@ import {
   type StageQuery,
   type StageQueryResult,
   type StoryClass,
+  type TrackSetup,
   type Transform,
   type Vec3,
   type Watch,
   jointName,
+  shapeOf,
 } from '@storystage/story-api';
 import type {
   EditEvent,
@@ -40,10 +42,12 @@ import type {
   PoseEvent,
   PoseHandle,
   Speech,
+  TrackEvent,
   ViewStep,
 } from '../contract.ts';
 import { reachTurns } from '../ik.ts';
 import { POSE_HANDLES, limbOf, poleFor } from '../posing.ts';
+import type { Viewing } from '../handles.ts';
 import {
   boxPoints,
   groundPoint,
@@ -64,6 +68,15 @@ import { humanoidsFor } from '../humanoid/library.ts';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { inOrder } from '../missing.ts';
 import { ViewerMover } from '../viewer-moves.ts';
+import {
+  TRACK_MOUSE,
+  hasTrack,
+  placeOnView,
+  stillChosen,
+  trackAt,
+  trackHandleAt,
+  trackHandles,
+} from '../track-view.ts';
 
 export { hashState };
 
@@ -80,6 +93,8 @@ export interface FakeStageOptions {
     cls: StoryClass,
     model: SceneSetup['objects'][number]['model'],
   ) => readonly JointName[];
+  /** How each joint's own axes are turned at rest, as most models' are. Default: as it faces. */
+  readonly jointTurns?: ReadonlyMap<JointName, Quat>;
   /** The view's size in pixels, for `pick`, `tap` and `inShot`. Default 640 by 360. */
   readonly view?: { readonly width: number; readonly height: number };
   /**
@@ -110,6 +125,7 @@ export class FakeStage implements EditableStage {
   private loads = 0;
   private chosenTarget: EditTarget | null = null;
   private readonly poseListeners = new Set<(e: PoseEvent) => void>();
+  private readonly trackListeners = new Set<(e: TrackEvent) => void>();
   private posing: ObjectId | null = null;
   /** A live `dragPose`'s object and its pose before the drag, for `cancelDrag`. */
   private dragging: { object: ObjectId; start: { readonly [joint: JointName]: Quat } } | null =
@@ -143,9 +159,19 @@ export class FakeStage implements EditableStage {
     return [...this.lost, ...this.timeline.missingSounds()];
   }
 
+  /** How black the scene's fade makes the picture now, from 0 to 1. */
+  fade(): number {
+    return this.timeline.fade();
+  }
+
   /** Records preloading; there's nothing to get ready. */
   async preload(setup: SceneSetup): Promise<void> {
     this.record('preload', [setup]);
+  }
+
+  /** Recorded: the fake stage draws no crossfade. */
+  endCrossfade(): void {
+    this.record('endCrossfade', []);
   }
 
   /** A crossfade is recorded; the fake stage draws nothing, so the old scene simply goes. */
@@ -169,10 +195,13 @@ export class FakeStage implements EditableStage {
     // Every object is the size of a stand-in, so the fake and the real stage agree on them.
     this.timeline.load(setup, (o) => {
       if (isLight(o)) return lightShape(PLAIN_LIGHT);
-      return standInShape(
-        jointsFor(o.class, o.model),
-        typeof o.model === 'string' ? undefined : o.model.size,
-      );
+      const { jointTurns } = this.options;
+      const { model } = o;
+      const [size, shape] = typeof model === 'string' ? [] : [model.size, shapeOf(model)];
+      return {
+        ...standInShape(jointsFor(o.class, model), size, shape),
+        ...(jointTurns && { jointTurns }),
+      };
     });
     this.lost = inOrder(setup, lost, (id) => this.timeline.joints(id));
     const humanoids = await humanoidsFor(setup);
@@ -183,8 +212,7 @@ export class FakeStage implements EditableStage {
     this.viewer.forget();
     // The scene view stays as it was: edit mode, what's chosen if it's still here, Look around.
     if (this.isEditing) this.timeline.reset();
-    const chosen = this.chosenTarget;
-    if (chosen && !this.has(chosen)) this.chosenTarget = null;
+    this.chosenTarget = stillChosen(this.chosenTarget, (t) => this.has(t));
   }
 
   objects(): readonly ObjectId[] {
@@ -280,12 +308,17 @@ export class FakeStage implements EditableStage {
     this.editListeners.clear();
     this.tapListeners.clear();
     this.poseListeners.clear();
+    this.trackListeners.clear();
   }
 
   editing(on: boolean): void {
     this.record('editing', [on]);
     this.isEditing = on;
     if (on) this.timeline.reset();
+  }
+
+  emptyBoards(words: string | null): void {
+    this.record('emptyBoards', [words]);
   }
 
   /** Whether edit mode is on, for a test. */
@@ -329,6 +362,8 @@ export class FakeStage implements EditableStage {
       return nearest;
     };
     if (this.isEditing) {
+      const handle = this.trackHandleHit(ray);
+      if (handle) return handle;
       // A light is seen only while editing, as a small lamp. The lamps and markers are drawn over
       // everything, so they come first, as on the real stage.
       const lamp = objects(true);
@@ -340,8 +375,49 @@ export class FakeStage implements EditableStage {
         ),
       );
       if (on) return { target: { marker: on.marker }, distance: on.distance };
+      const line = this.trackHit(ray, (to) => this.objectHit(to));
+      if (line) return line;
     }
     return objects(false);
+  }
+
+  /** How far along a ray the nearest object is, by its box. */
+  private objectHit(ray: Ray): number | null {
+    const hits = this.objects().flatMap((object) => {
+      const box = this.timeline.box(object);
+      if (object === CAMERA || !box || this.timeline.isLight(object) || !this.showing(object))
+        return [];
+      return rayHitsBox(ray, box, this.timeline.transform(object)) ?? [];
+    });
+    return hits.length > 0 ? Math.min(...hits) : null;
+  }
+
+  private viewing(): Viewing {
+    return { pose: this.viewTransform(), lens: this.timeline.lens(), ...this.size() };
+  }
+
+  /** The chosen track's handle that a ray goes near, as on the real stage. */
+  private trackHandleHit(ray: Ray): { target: EditTarget; distance: number } | null {
+    const target = this.chosenTarget;
+    if (this.posing || !target || !('track' in target)) return null;
+    const track = this.timeline.tracks().find((t) => t.id === target.track);
+    const view = this.viewing();
+    const at = placeOnView(ray, view);
+    const found = track && trackHandleAt(trackHandles(track, view), at.x, at.y, TRACK_MOUSE);
+    if (!found) return null;
+    const point = found.kind === 'point' ? { point: found.index } : {};
+    const distance = length(sub(found.place, ray.origin));
+    return { target: { track: target.track, ...point }, distance };
+  }
+
+  private trackHit(
+    ray: Ray,
+    blocked: (ray: Ray) => number | null,
+  ): { target: EditTarget; distance: number } | null {
+    const view = this.viewing();
+    const { x, y } = placeOnView(ray, view);
+    const hit = trackAt(this.timeline.tracks(), view, ray, x, y, TRACK_MOUSE, blocked);
+    return hit && { target: { track: hit.track }, distance: hit.distance };
   }
 
   choose(target: EditTarget | null): void {
@@ -351,7 +427,9 @@ export class FakeStage implements EditableStage {
         'unknown_object',
         'object' in target
           ? `There is nothing called ${target.object} in this scene.`
-          : `There is no marker called ${target.marker} in this scene.`,
+          : 'marker' in target
+            ? `There is no marker called ${target.marker} in this scene.`
+            : `There is no track called ${target.track} in this scene, or no such point on it.`,
       );
     this.chosenTarget = target;
   }
@@ -469,7 +547,9 @@ export class FakeStage implements EditableStage {
   private has(target: EditTarget): boolean {
     return 'object' in target
       ? this.objects().includes(target.object)
-      : this.timeline.markerPlaces().has(target.marker);
+      : 'marker' in target
+        ? this.timeline.markerPlaces().has(target.marker)
+        : hasTrack(this.timeline.tracks(), target);
   }
 
   /** What's chosen, for a test. */
@@ -482,6 +562,11 @@ export class FakeStage implements EditableStage {
     return () => this.editListeners.delete(listener);
   }
 
+  onTrack(listener: (event: TrackEvent) => void): () => void {
+    this.trackListeners.add(listener);
+    return () => this.trackListeners.delete(listener);
+  }
+
   onTap(listener: (picked: Picked) => void): () => void {
     this.tapListeners.add(listener);
     return () => this.tapListeners.delete(listener);
@@ -490,6 +575,12 @@ export class FakeStage implements EditableStage {
   /** Test helper: a handle drag, as the real stage's handles report one. */
   drag(event: EditEvent): void {
     for (const l of [...this.editListeners]) l(event);
+  }
+
+  /** Test helper: a change to a track on the picture, as the real stage's handles report one. */
+  dragTrack(event: TrackEvent): void {
+    this.timeline.setTrack(event.track.id, event.track);
+    for (const l of [...this.trackListeners]) l(event);
   }
 
   /** Test helper: a click or tap at (x, y), reported only while editing. */
@@ -514,6 +605,12 @@ export class FakeStage implements EditableStage {
   setMarker(id: string, transform: Transform): void {
     this.record('setMarker', [id, transform]);
     this.timeline.setMarker(id, transform);
+  }
+
+  setTrack(id: string, track: Omit<TrackSetup, 'id'>): void {
+    this.record('setTrack', [id, track]);
+    this.timeline.setTrack(id, track);
+    this.chosenTarget = stillChosen(this.chosenTarget, (t) => this.has(t));
   }
 
   lookAround(on: boolean): void {

@@ -32,7 +32,11 @@ export type Part =
       readonly arrow: string | null;
       /** The parameter or detail, in words, for screen readers ("amount"). */
       readonly label: string;
+      /** What its menu is called, when that isn't its label: "item 2", for the one being added. */
+      readonly asks?: string;
       readonly node: NodeId;
+      /** What finds it on the page, when `node` is another pill's: a list's "add ▾". */
+      readonly key?: string;
       readonly place: ValuePlace;
       readonly empty: boolean;
       /** A value that's a question (a function), drawn green. */
@@ -48,6 +52,9 @@ export type Part =
     }
   /** A value's own words, inside its pill: the button that opens the whole value's menu. */
   | { readonly kind: 'whole'; readonly text: string; readonly node: NodeId };
+
+/** The key of the "add ▾" at the end of a list in a row, whose own words have the list's. */
+export const addKey = (list: NodeId) => `${list}/add`;
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
@@ -107,7 +114,11 @@ const SLOTS: Record<string, { slot: string; label: string }> = {
   value: { slot: 'value', label: 'slot.value' },
   index: { slot: 'index', label: 'slot.index' },
   list: { slot: 'array', label: 'slot.items' },
+  from: { slot: 'from', label: 'slot.from' },
+  to: { slot: 'to', label: 'slot.to' },
 };
+/** "random item from {list}" holds its list in a slot of that name. */
+const LIST_SLOT = { slot: 'list', label: 'slot.list' };
 
 /**
  * The parts inside a value made of others, or null. Its first words become its `whole` part,
@@ -120,7 +131,7 @@ function innerOf(e: Expression, describe: Describer, self: TypeRef): Part[] | nu
   const phrase = (key: string) =>
     withWhole(
       phraseParts(word(key), (name) => {
-        const s = SLOTS[name];
+        const s = e.kind === 'randomItem' ? LIST_SLOT : SLOTS[name];
         const held = (e as unknown as Record<string, Expression | undefined>)[s?.slot ?? ''];
         return s ? pill(held, s.slot, t(s.label)) : null;
       }),
@@ -139,12 +150,30 @@ function innerOf(e: Expression, describe: Describer, self: TypeRef): Part[] | nu
       return phrase('words.item');
     case 'arrayLength':
       return phrase('words.length');
+    case 'randomNumber':
+      return phrase(`words.random${e.gives}`);
+    case 'randomItem':
+      return phrase('words.randomItem');
     case 'arrayOf': {
       // The AST sets a list as a whole, so choosing an item makes the list again with that item
       // changed (`setValue`).
       const items = e.items.flatMap((x, i) => pill(x, 'items', t('slot.item'), String(i)) ?? []);
       const words = word('words.list').replace('{items}', '').trim();
-      return withWhole([{ kind: 'text', text: words }, ...items], e.id);
+      // "add ▾" after the last asks for another, as an event's "or ▾" does.
+      const add: Part = {
+        kind: 'value',
+        text: t('addToList'),
+        arrow: '▾',
+        label: t('addItem', { detail: t('slot.items') }),
+        asks: t('slot.itemAt', { n: String(e.items.length) }),
+        node: e.id,
+        key: addKey(e.id),
+        place: placeIn(e.id, 'items', String(e.items.length)),
+        empty: true,
+        question: false,
+        inner: null,
+      };
+      return withWhole([{ kind: 'text', text: words }, ...items, add], e.id);
     }
     case 'functionCall': {
       const target = describe(e.target);
@@ -331,19 +360,21 @@ export function partsOf(
         };
         return [...items, add];
       });
-      // An empty list reads as the event, with its pill after, to choose one (24 Nov 2026).
-      const empty = Object.entries(node.details).flatMap(([name, detail]): Part[] => {
-        if (detail.kind !== 'arrayOf' || detail.items.length > 0) return [];
+      // The details the event's own words have no place for come after them, as on a row: "when the
+      // key is held", say, and an empty list, to choose one (24 Nov 2026).
+      const said = new Set([...listenerPhrase(node).matchAll(PLACEHOLDER)].map((m) => m[1]));
+      const others = Object.entries(node.details).flatMap(([name, detail]): Part[] => {
+        if (said.has(name)) return [];
         const label = word(`detail.${name}`);
         const pill = value(detail, at('details', name), label);
-        return pill?.kind === 'value'
-          ? [
-              { kind: 'text', text: label },
-              { ...pill, empty: true },
-            ]
-          : [];
+        if (pill?.kind !== 'value') return [];
+        const empty = pill.empty || (detail.kind === 'arrayOf' && detail.items.length === 0);
+        return [
+          { kind: 'text', text: label },
+          { ...pill, empty },
+        ];
       });
-      return [...parts, ...empty];
+      return [...parts, ...others];
     }
     case 'return':
       return node.value

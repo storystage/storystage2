@@ -7,32 +7,38 @@ import {
   type ProductionInfo,
   type Pupil,
   type PupilFolder,
+  type UnreadProduction,
 } from '@storystage/host';
 import {
   ProductionSaver,
+  type SaveProblem,
   isInteractive,
   mixOf,
   openFromFolder,
   openFromPicker,
   openProduction,
   saveCopy,
+  usedPictures,
   type FilmKind,
   type OpenedProduction,
   type Production,
   type ProductionFiles,
 } from '@storystage/production';
-import { Button, NeutralNote, ThemeRoot, type Mode } from '@storystage/ui';
+import { Button, NeutralNote, ThemeRoot, messages, type Mode } from '@storystage/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
 import { asksOf, fileMark, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
+import { drawingOf, modelFileOf } from './lesson/aliceFrame.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
+import { AskWhoContext, askWho } from './lesson/askWho.ts';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
+import { UnopenedFilm } from './lesson/UnopenedFilm.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
 import { loadStarters, starterBytes, type Starter } from './lesson/starters.ts';
 import { classPacking } from './lesson/packing.ts';
@@ -44,6 +50,8 @@ import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
 import { useSceneLengths } from './lengths/useSceneLengths.ts';
 import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
 import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
+import { FilmPictures, packingPictures } from './picture/filmPictures.ts';
+import { lostPicturesMessage } from './picture/lostPictures.ts';
 import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
 import { readSound } from './sound/readSound.ts';
 import { StudioSoundOut } from './sound/rehearseSounds.ts';
@@ -65,11 +73,23 @@ import { HelpCard } from './settings/HelpCard.tsx';
 import { AccessibilityCard } from './settings/AccessibilityCard.tsx';
 import { ReportProblemCard } from './settings/ReportProblemCard.tsx';
 import { GamepadCard } from './settings/GamepadCard.tsx';
+import { SettingsFromContext, settingsFrom } from './settings/settingsFrom.ts';
+import { PrompterUseCard } from './settings/PrompterUse.tsx';
+import { SettingsInForceCard, SettingsInForceMark } from './settings/SettingsInForceCard.tsx';
+import { SettingsTabs } from './settings/SettingsTabs.tsx';
 import { SelfTestCard } from './settings/SelfTestCard.tsx';
-import { UpdateNotice, WithUpdates, useCloseToUpdate } from './settings/Updates.tsx';
+import {
+  UpdateMark,
+  UpdateNotice,
+  WithUpdates,
+  thisVersionHasAFault,
+  useCloseToUpdate,
+} from './settings/Updates.tsx';
 import { useAppearance } from './settings/appearance.ts';
+import { lookForFilms, type Unopened } from './settings/unopened.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
 import { exportSlot } from './screening/exportSlot.ts';
+import { placeKeeper } from './screening/useSavedPlace.ts';
 import { Shell, type Overlay } from './shell/Shell.tsx';
 import type { LicenceFields } from './sound/SoundLicence.tsx';
 import { TalkToType, TalkToTypeCard, type DictationMaker } from './speech/talkToType.tsx';
@@ -95,12 +115,17 @@ type Phase =
   | { readonly kind: 'starting' }
   | { readonly kind: 'names'; readonly pupils: readonly Pupil[]; readonly problem?: string }
   | { readonly kind: 'unavailable'; readonly message: string }
-  | { readonly kind: 'films'; readonly films: readonly ProductionInfo[] }
+  | {
+      readonly kind: 'films';
+      readonly films: readonly ProductionInfo[];
+      readonly unopened: Unopened;
+    }
+  | { readonly kind: 'unopened'; readonly film: UnreadProduction }
   | {
       readonly kind: 'problem';
       readonly key: string;
       readonly message: string;
-      readonly backups: readonly BackupInfo[];
+      readonly backups: readonly BackupInfo[] | null;
     }
   | { readonly kind: 'settings' }
   | { readonly kind: 'studio' };
@@ -176,8 +201,10 @@ export function missingWords(ids: readonly string[]): string {
 const codeOf = (error: unknown) => (error as { code?: unknown } | null)?.code;
 
 /** Why the class list or a films' folder couldn't be opened, in plain words. */
-const folderProblem = (error: unknown) =>
-  codeOf(error) === 'full' ? words.t('lesson.folderFull') : words.t('lesson.folderProblem');
+const folderProblem = (error: unknown, atHome: boolean) =>
+  codeOf(error) === 'full'
+    ? askWho(words.t('lesson.folderFull'), atHome)
+    : words.t('lesson.folderProblem');
 
 /** An Alice world as it came in, ready to open as a film. */
 interface AliceWorld {
@@ -210,6 +237,7 @@ type AliceStep =
       readonly report: ImportReport;
       readonly models: readonly string[];
       readonly sounds: readonly string[];
+      readonly pictures: number;
     };
 
 /** A film as opened, with its kept sounds' names when the folder gave them (S4's #711). */
@@ -222,18 +250,8 @@ function unavailableAsBroken(result: Awaited<ReturnType<typeof openFromFolder>>)
     : result;
 }
 
-/**
- * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
- * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
- * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
- */
-export function App({
-  start,
-  host = browserHost,
-  startAlice = startAliceWorker,
-  makeDictation,
-  makeVoices,
-}: {
+/** What the studio can be given; only the host outside tests. */
+interface AppProps {
   start?: Production;
   host?: HostInterface;
   /** A fresh worker for opening an Alice world; tests pass their own. */
@@ -242,7 +260,29 @@ export function App({
   makeDictation?: DictationMaker;
   /** Speak lines' engine and sound; tests pass fakes. */
   makeVoices?: VoicesOptions;
-}) {
+}
+
+/** The studio, whose lines know whose settings are in force (spec 05 section 3.9). */
+export function App(props: AppProps) {
+  return (
+    <SettingsFromContext value={settingsFrom((props.host ?? browserHost).policy)}>
+      <StudioApp {...props} />
+    </SettingsFromContext>
+  );
+}
+
+/**
+ * The studio. A lesson starts on the name page and the pupil's films (07-ux section 9), then
+ * the three tabs on the production's own session (`studio.ts`), saved into the pupil's folder as
+ * it changes. With `start` (tests, and `?example`) it opens on that production, unsaved.
+ */
+function StudioApp({
+  start,
+  host = browserHost,
+  startAlice = startAliceWorker,
+  makeDictation,
+  makeVoices,
+}: AppProps) {
   const studio = useStudio(start ?? newProduction());
   // Settings › Accessibility on this device: the theme and the text size, for every screen.
   const appearance = useAppearance();
@@ -271,6 +311,8 @@ export function App({
   // Learn or Settings over the panels: the Screening room pauses under them.
   const [overlayOpen, setOverlayOpen] = useState(false);
   const overlayShown = useRef<Overlay | null>(null);
+  // The bytes of the pictures on the film's billboards, kept with the studio as its sounds are.
+  const filmPictures = useMemo(() => new FilmPictures(), []);
   // One model source for every stage, and the running export, above the tabs (S5's review of
   // #317), so an export goes on when the learner changes tab, and stops when the studio closes.
   // A study task's film is in memory only, with the shipped Backstage's models (spec 14 6.4).
@@ -278,6 +320,7 @@ export function App({
     host,
     studio.production,
     studio.inTask ? NO_FILES : (film?.files ?? NO_FILES),
+    { pictures: filmPictures },
   );
   // Models' own sketches for the Storyboard (WP10.9): the cast's class models are read from the
   // device first, as a stage reads them, and drawn again once they are.
@@ -393,20 +436,44 @@ export function App({
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
+  const pictures = useMemo(
+    () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
+    [filmPictures, host],
+  );
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
+  /** Shows a block in the code, which Sound may be lying over. */
+  const showBlock = (node: NodeId) => {
+    setCodeView('code');
+    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+  };
   // One packer for the host: a new one each render would make every save look new to useSaving.
-  const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
+  const pack = useMemo(
+    () => packingPictures(packingSounds(classPacking(host), filmSounds), filmPictures),
+    [host, filmSounds, filmPictures],
+  );
   // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
   // opened, then kept, and the class's own, read at each.
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
   // Nothing of a study task is saved: saving waits while one is open (spec 14 6.4).
   const saving = useSaving(studio.production, studio.inTask ? null : film, studio.readOnly, pack);
+  /** Saves the film now, and says whether it's saved: a study task's film never is. */
+  const saveNow = async () => film !== null && !studio.inTask && (await saving.saveAll());
   const { closeToUpdate, cover: updateCover } = useCloseToUpdate({
     updates: host.updates,
     exporting: exportState.kind === 'running' || exportState.kind === 'unsaved',
     save: saving.saveAll,
   });
+  /** There's no class list, so there may be no teacher to ask. */
+  const atHome = !hasClass;
+  /** The browser version, where reloading the page is how to update. */
+  const inBrowser = host.version === null;
+  const asked = useMemo(() => ({ atHome, inBrowser }), [atHome, inBrowser]);
+  const ask = (message: string) => askWho(message, atHome, inBrowser);
+  /** Why a save failed. Reloading loses what's only in this tab, so a copy comes first. */
+  const notSaved = ({ code, message }: SaveProblem) =>
+    code === 'newer' && inBrowser ? words.t('lesson.reloadUnsaved') : ask(message);
+  const failed = saving.status.kind === 'failed' ? notSaved(saving.status.problem) : null;
   const closingQuestion = useClosing({
     closing: host.closing,
     save: saving.saveAll,
@@ -414,7 +481,7 @@ export function App({
       const kind = exports.get()?.state.kind;
       return kind === 'running' || kind === 'unsaved';
     },
-    problem: saving.status.kind === 'failed' ? saving.status.problem.message : null,
+    problem: failed,
   });
   const storageKept = useStorageKept(host);
   const p = studio.production;
@@ -476,6 +543,28 @@ export function App({
     onAnnounce: setSaid,
   });
 
+  // Somebody's place in the film that's open (spec 22, section 3).
+  const saver = film?.saver;
+  const { readOnly } = studio;
+  const { saveAsked } = saving;
+  const savedPlace = useMemo(
+    () =>
+      folder && saver
+        ? placeKeeper(folder, () => saver.key, {
+            // The apps have a version; the browser keeps films itself, and may clear them.
+            keptIn: host.version === null ? 'browser' : 'device',
+            // `clear` is only for an "off" that was read, and that the school set.
+            off: host.policy.progress.save
+              ? null
+              : host.policy.progress.clear
+                ? 'school'
+                : 'unread',
+            keepFilm: readOnly === null ? saveAsked : null,
+          })
+        : null,
+    [folder, saver, host, readOnly, saveAsked],
+  );
+
   /** Starts working on `production`, saved with `saver`. */
   const begin = (
     production: Production,
@@ -485,6 +574,7 @@ export function App({
     message: string | null,
   ) => {
     filmSounds.reset(files.sounds, production);
+    filmPictures.reset(files.pictures);
     studio.open(production, readOnly);
     setFilm({ saver, files });
     setPlace(NOWHERE);
@@ -516,11 +606,15 @@ export function App({
     saveAtOnce = false,
   ) => {
     if (result.status === 'broken') {
-      if (!key) return setNote(result.message);
-      const backups = await into.backups(key).catch(() => []);
-      return setPhase({ kind: 'problem', key, message: result.message, backups });
+      const message = ask(result.message);
+      if (!key) return setNote(message);
+      // Its earlier versions are only a newer StoryStage's to read too, so none is offered.
+      const backups = result.problems.includes('newer')
+        ? null
+        : await into.backups(key).catch(() => []);
+      return setPhase({ kind: 'problem', key, message, backups });
     }
-    const readOnly = result.status === 'readOnly' ? result.message : null;
+    const readOnly = result.status === 'readOnly' && result.message ? ask(result.message) : null;
     // Opening checked each kept sound, so the first save doesn't hash them again.
     const saver = new ProductionSaver(into, {
       key,
@@ -532,12 +626,16 @@ export function App({
       result.status === 'migrated'
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
+    if (result.picturesLost?.length) {
+      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      message = message ? `${message} ${lost}` : lost;
+    }
     // An earlier version opened in place of a broken film becomes the film at once: the broken
     // one is kept as a backup, and the next lesson opens this one. An Alice world, opened as a
     // new film, is saved at once too, so it's in My films straight away.
     if (saveAtOnce && readOnly === null) {
       const saved = await saver.save(result.production, result.files, 'asked');
-      if (!saved.ok) message = saved.problem.message;
+      if (!saved.ok) message = notSaved(saved.problem);
     }
     begin(result.production, saver, result.files, readOnly, message);
   };
@@ -562,11 +660,17 @@ export function App({
     await opened(into, result, null, true);
   };
 
+  /** A folder's films, with those StoryStage can't open (issue 1496). */
+  const listFilms = (into: PupilFolder) =>
+    lookForFilms(
+      () => into.unread(),
+      () => into.list(),
+    );
   const showFilms = async (into: PupilFolder) => {
     setFolder(into);
-    const films = await into.list();
-    if (films.length === 0) newFilm(into);
-    else setPhase({ kind: 'films', films });
+    const found = await listFilms(into);
+    if (found.films.length === 0 && found.unopened?.length === 0) newFilm(into);
+    else setPhase({ kind: 'films', ...found });
   };
 
   const backToNames = async () => {
@@ -598,7 +702,7 @@ export function App({
       }
     };
     start(1).catch((error: unknown) => {
-      if (!gone) setPhase({ kind: 'unavailable', message: folderProblem(error) });
+      if (!gone) setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) });
     });
     return () => {
       gone = true;
@@ -612,7 +716,7 @@ export function App({
       .open(id)
       .then(showFilms)
       .catch((error: unknown) =>
-        setPhase({ kind: 'names', pupils, problem: folderProblem(error) }),
+        setPhase({ kind: 'names', pupils, problem: folderProblem(error, atHome) }),
       );
 
   const onFilmAction = async (action: FilmAction) => {
@@ -621,7 +725,7 @@ export function App({
       // A copy carries the film's class models too, so it opens on any device.
       const copy = await saving.packed();
       const copied = await saveCopy(host.picker, copy.production, copy.files);
-      if (!copied.ok && copied.problem.code !== 'cancelled') setNote(copied.problem.message);
+      if (!copied.ok && copied.problem.code !== 'cancelled') setNote(ask(copied.problem.message));
       return;
     }
     if (action === 'whereModels') return setAskingModels(true);
@@ -633,7 +737,7 @@ export function App({
     if (action === 'openCopy') {
       const picked = await openFromPicker(host.picker);
       if ('problem' in picked) {
-        if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
+        if (picked.problem.code !== 'cancelled') setNote(ask(picked.problem.message));
         return;
       }
       if (!(await saving.saveAll())) return;
@@ -673,9 +777,9 @@ export function App({
     show(null);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const [models, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
+      const [found, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
       if (stopped) return;
-      const result = await importAliceInWorker(start, bytes, file.name, models, {
+      const result = await importAliceInWorker(start, bytes, file.name, found, {
         taken: taken ?? [],
         onModel: (n, total) => !stopped && show({ n, total }),
       });
@@ -684,11 +788,26 @@ export function App({
         setAliceStep(null);
         return setNote(result.problem.message);
       }
+      // The class's models are read from the device before anything needs one.
+      await prepare(
+        result.production.storyboard.cards.flatMap((c) =>
+          c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
+        ),
+      ).catch(() => undefined);
+      const { withPoses } = await import('@storystage/a3p-import/poses');
+      const posed = await withPoses(result, (id) => modelFileOf(models.source, id));
+      if (stopped) return;
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
-      const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
+      const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
+      if (stopped) return;
+      // The world's models, drawn on its first frame.
+      const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
+      const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
+        drawingOf(sketchSource, id),
+      );
       if (stopped) return;
       const world: AliceWorld = {
-        production: added.production,
+        production,
         files: { audio: new Map(), models: result.modelFiles, sounds: added.files },
         report: added.report,
         models: result.broughtModels.map((m) => m.name),
@@ -747,6 +866,7 @@ export function App({
       report,
       models,
       sounds: soundsOf(production, files.sounds ?? new Map()).map((sound) => sound.name),
+      pictures: usedPictures(production).length,
     });
   };
 
@@ -762,15 +882,24 @@ export function App({
         }}
         onStarter={(starter) =>
           void openStarter(folder, starter).catch((error: unknown) =>
-            setChoosing({ opening: null, problem: folderProblem(error) }),
+            setChoosing({ opening: null, problem: folderProblem(error, atHome) }),
           )
         }
         onClose={() => setChoosing(null)}
       />
     ) : null;
 
+  const mustSee = () => (thisVersionHasAFault(host.updates) ? ('checks' as const) : null);
+  // The browser version has no Prompter, and its tab says so.
+  const prompterCards = (
+    <>
+      {setup.card ?? <NeutralNote>{messages.t('note.prompterNotInBrowser')}</NeutralNote>}
+      <PrompterUseCard host={host} />
+    </>
+  );
+
   if (phase.kind !== 'studio') {
-    return (
+    const page = (
       <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
         <div className="ls-shell">
           {phase.kind === 'names' && (
@@ -796,14 +925,38 @@ export function App({
               >
                 {words.t('lesson.backToNames')}
               </Button>
-              <WithUpdates
-                version={host.version}
-                updates={host.updates}
-                onCloseToUpdate={closeToUpdate}
-              >
-                {setup.card}
-                <ClassSetup host={host} />
-              </WithUpdates>
+              <SettingsTabs
+                start="class"
+                mustSee={mustSee}
+                pages={[
+                  {
+                    id: 'class',
+                    mark: <SettingsInForceMark policy={host.policy} />,
+                    cards: (
+                      <>
+                        <SettingsInForceCard policy={host.policy} />
+                        <ClassSetup host={host} />
+                      </>
+                    ),
+                  },
+                  ...(host.updates
+                    ? [
+                        {
+                          id: 'checks' as const,
+                          mark: <UpdateMark updates={host.updates} />,
+                          cards: (
+                            <WithUpdates
+                              version={host.version}
+                              updates={host.updates}
+                              onCloseToUpdate={closeToUpdate}
+                            />
+                          ),
+                        },
+                      ]
+                    : []),
+                  ...(setup.card ? [{ id: 'prompter' as const, cards: prompterCards }] : []),
+                ]}
+              />
             </main>
           )}
           {phase.kind === 'unavailable' && (
@@ -813,7 +966,9 @@ export function App({
             <FilmList
               pupilName={folder.pupil.name || null}
               films={phase.films}
+              unopened={phase.unopened}
               onNew={() => askNewFilm(folder)}
+              onUnopened={(film) => setPhase({ kind: 'unopened', film })}
               onOpen={(key) =>
                 void openFromFolder(folder, key).then((r) =>
                   opened(folder, unavailableAsBroken(r), key),
@@ -823,7 +978,7 @@ export function App({
                 hasClass
                   ? () =>
                       void backToNames().catch((error: unknown) =>
-                        setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                        setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) }),
                       )
                   : undefined
               }
@@ -834,7 +989,7 @@ export function App({
                       await folder.remove(key);
                       // The film just left, saved as it was, is closed too: nothing saves it back.
                       if (film?.saver.key === key) setFilm(null);
-                      setPhase({ kind: 'films', films: await folder.list() });
+                      setPhase({ kind: 'films', ...(await listFilms(folder)) });
                     }
               }
             >
@@ -846,6 +1001,22 @@ export function App({
                 />
               )}
             </FilmList>
+          )}
+          {phase.kind === 'unopened' && folder && (
+            <UnopenedFilm
+              folder={folder}
+              film={phase.film}
+              atHome={atHome}
+              inBrowser={inBrowser}
+              onKept={({ production, files }, { saver }, message) =>
+                begin(production, saver, files, null, message)
+              }
+              onBack={() =>
+                void showFilms(folder).catch((error: unknown) =>
+                  setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) }),
+                )
+              }
+            />
           )}
           {phase.kind === 'problem' && folder && (
             <OpenProblem
@@ -859,7 +1030,7 @@ export function App({
               }
               onBack={() =>
                 void showFilms(folder).catch((error: unknown) =>
-                  setPhase({ kind: 'unavailable', message: folderProblem(error) }),
+                  setPhase({ kind: 'unavailable', message: folderProblem(error, atHome) }),
                 )
               }
             />
@@ -871,6 +1042,7 @@ export function App({
         {setup.wizard}
       </ThemeRoot>
     );
+    return <AskWhoContext value={asked}>{page}</AskWhoContext>;
   }
 
   const title = p.manifest.title.trim() || words.t('storyboard.untitled');
@@ -880,20 +1052,21 @@ export function App({
       : saving.status.kind === 'saved'
         ? words.t('save.saved')
         : null;
-  const failed = saving.status.kind === 'failed' ? saving.status.problem.message : null;
   const missing = saving.status.kind === 'saved' ? saving.status.missing : [];
-  return (
+  const page = (
     <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
       <input
         ref={aliceInput}
         type="file"
-        accept={acceptFor('.a3p,.a3w')}
+        // `.zip` too: a world is one, and some computers add it to the name. S6's import goes by
+        // what's in the file, and refuses any other zip.
+        accept={acceptFor('.a3p,.a3w,.zip')}
         hidden
         aria-label={words.t('alice.file')}
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
-          void openAlice(file).catch((error: unknown) => setNote(folderProblem(error)));
+          void openAlice(file).catch((error: unknown) => setNote(folderProblem(error, atHome)));
         }}
       />
       <StudyQuestion isOpen={study.asking} onAnswer={study.answer} />
@@ -938,7 +1111,7 @@ export function App({
           problem={aliceStep.notSaved ? failed : null}
           onDone={(production) =>
             void openWorld({ ...aliceStep.world, production }, aliceStep).catch((error: unknown) =>
-              setNote(folderProblem(error)),
+              setNote(folderProblem(error, atHome)),
             )
           }
           onCancel={() => setAliceStep(null)}
@@ -999,7 +1172,7 @@ export function App({
                   ownModels={(own?.asks.length ?? 0) > 0}
                   onAction={(action) =>
                     void onFilmAction(action).catch((error: unknown) =>
-                      setNote(folderProblem(error)),
+                      setNote(folderProblem(error, atHome)),
                     )
                   }
                 />
@@ -1050,34 +1223,75 @@ export function App({
               setMode(next);
             }}
             settings={
-              <WithUpdates
-                version={host.version}
-                updates={host.updates}
-                onCloseToUpdate={closeToUpdate}
-                last={
-                  <AboutCard
-                    version={host.version}
-                    credits={models.credits}
-                    openLink={host.openLink}
-                  />
-                }
-              >
-                <AccessibilityCard />
-                <TalkToTypeCard host={host} />
-                <VoicesCard studio={phase.kind === 'studio' ? studio : null} voices={voices} />
-                {setup.card}
-                <ClassSetup
-                  host={host}
-                  open={{ pupil: folder?.pupil.id ?? null, film: film?.saver.key ?? null }}
-                />
-                <HelpCard openLink={host.openLink} />
-                <SelfTestCard
-                  models={models}
-                  {...(phase.kind === 'studio' ? { film: () => studio.session.production() } : {})}
-                />
-                <GamepadCard />
-                <ReportProblemCard host={host} models={models} />
-              </WithUpdates>
+              <SettingsTabs
+                start={hasClass ? 'class' : 'access'}
+                mustSee={mustSee}
+                pages={[
+                  {
+                    id: 'class',
+                    mark: <SettingsInForceMark policy={host.policy} />,
+                    cards: (
+                      <>
+                        <SettingsInForceCard policy={host.policy} />
+                        <ClassSetup
+                          host={host}
+                          open={{ pupil: folder?.pupil.id ?? null, film: film?.saver.key ?? null }}
+                        />
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'checks',
+                    mark: <UpdateMark updates={host.updates} />,
+                    cards: (
+                      <WithUpdates
+                        version={host.version}
+                        updates={host.updates}
+                        onCloseToUpdate={closeToUpdate}
+                      >
+                        <SelfTestCard
+                          models={models}
+                          {...(phase.kind === 'studio'
+                            ? { film: () => studio.session.production() }
+                            : {})}
+                        />
+                        <GamepadCard />
+                        <ReportProblemCard host={host} models={models} />
+                      </WithUpdates>
+                    ),
+                  },
+                  {
+                    id: 'access',
+                    cards: (
+                      <>
+                        <AccessibilityCard />
+                        <TalkToTypeCard host={host} />
+                      </>
+                    ),
+                  },
+                  {
+                    id: 'voices',
+                    cards: (
+                      <VoicesCard
+                        studio={phase.kind === 'studio' ? studio : null}
+                        voices={voices}
+                      />
+                    ),
+                  },
+                  { id: 'prompter', cards: prompterCards },
+                  { id: 'help', cards: <HelpCard openLink={host.openLink} /> },
+                  {
+                    id: 'about',
+                    cards: (
+                      <AboutCard
+                        version={host.version}
+                        credits={models.credits}
+                        openLink={host.openLink}
+                      />
+                    ),
+                  },
+                ]}
+              />
             }
             panels={{
               storyboard: (
@@ -1112,7 +1326,7 @@ export function App({
                   }
                   studio={studio}
                   voices={voices}
-                  onReveal={(node) => setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }))}
+                  onReveal={showBlock}
                   host={editors}
                   editorDefault={host.policy.editor.default}
                   allowImportedWithoutStoryboard={
@@ -1124,6 +1338,7 @@ export function App({
                   models={models}
                   onAnnounce={setSaid}
                   active={!overlayOpen}
+                  saveFilm={saveNow}
                   prompter={prompter}
                   {...(setup.openSetUp ? { onSetUp: setup.openSetUp } : {})}
                   learner={folder?.pupil.id ?? null}
@@ -1131,12 +1346,13 @@ export function App({
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}
+                  pictures={pictures}
                   soundOut={soundOut}
                   view={codeView}
                   onViewChange={setCodeView}
                   onGoToBlock={(scene, node) => {
                     setPlace({ scene, frame: null });
-                    setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                    showBlock(node);
                   }}
                 />
               ),
@@ -1152,6 +1368,7 @@ export function App({
                     sounds={filmSounds}
                     // The rough cut's music and sounds play through the studio's one output.
                     soundOut={soundOut}
+                    {...(savedPlace ? { savedPlace } : {})}
                     host={host}
                     models={models}
                     settableModels={settableModels}
@@ -1159,11 +1376,12 @@ export function App({
                     exportOpen={exportOpen}
                     onExportOpenChange={setExportOpen}
                     active={!overlayOpen}
+                    saveNow={saveNow}
                     onPlaceChange={setPlace}
                     onPlayed={sceneLengths.onPlayed}
                     onOpenProductionStage={(node, at) => {
                       if (at) setPlace(at);
-                      setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
+                      showBlock(node);
                       setMode('production');
                     }}
                   />
@@ -1192,4 +1410,5 @@ export function App({
       {setup.wizard}
     </ThemeRoot>
   );
+  return <AskWhoContext value={asked}>{page}</AskWhoContext>;
 }

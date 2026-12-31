@@ -38,6 +38,7 @@ interface Options {
   readonly unreal: string;
   readonly bml?: string;
   readonly details?: readonly string[];
+  readonly leftOut?: Readonly<Record<string, string>>;
   readonly task?: Task;
   readonly alice?: readonly string[];
 }
@@ -50,6 +51,7 @@ const fields = (on: ApiClass, name: string, params: readonly ParamDef[], o: Opti
   name,
   params,
   details: o.details ?? [],
+  ...(o.leftOut === undefined ? {} : { leftOut: o.leftOut }),
   runs: o.runs,
   task: o.task ?? '4.3',
   alice: o.alice ?? (o.task ? [] : [`${ALICE[on]}.${name}`]),
@@ -158,7 +160,7 @@ const paintAndOpacity = (on: 'Model' | 'Ground'): readonly ApiEntry[] => [
 ];
 
 const fromUser = (name: string, returns: TypeName): FunctionEntry =>
-  func('Thing', name, [param('message', 'Text')], returns, { runs: 'needs:ask', unreal: ASK });
+  func('Thing', name, [param('message', 'Text')], returns, { runs: 'runtime', unreal: ASK });
 
 const BUBBLE = [
   'duration',
@@ -211,6 +213,7 @@ export const ENTRIES: readonly ApiEntry[] = [
     unreal: 'Delay',
   }),
   proc('Thing', 'playAudio', [param('audioSource', 'Audio')], {
+    details: ['volume', 'fadeIn', 'fadeOut', 'playFrom', 'playTo'],
     runs: 'command:sound',
     unreal: 'Play Sound 2D',
   }),
@@ -226,6 +229,14 @@ export const ENTRIES: readonly ApiEntry[] = [
   fromUser('getStringFromUser', 'Text'),
   fromUser('getDoubleFromUser', 'Number'),
   fromUser('getIntegerFromUser', 'WholeNumber'),
+  // StoryStage's own (the owner's choice of 27 Dec 2026; spec 22, section 7.1): the words chosen.
+  func(
+    'Thing',
+    'getChoiceFromUser',
+    [param('message', 'Text'), param('choices', 'Text[]')],
+    'Text',
+    { alice: [], task: '27.6', runs: 'runtime', unreal: ASK },
+  ),
 
   // Turnable
   proc('Turnable', 'turn', [param('direction', 'TurnDirection'), param('amount', 'Number')], {
@@ -308,6 +319,17 @@ export const ENTRIES: readonly ApiEntry[] = [
     runs: 'command:vehicle',
     unreal: 'Attach Actor To Actor',
     alice: ['SModel.setVehicle', 'SCamera.setVehicle', 'SMarker.setVehicle'],
+  }),
+  // StoryStage's own (spec 24): a train along its rails, a camera along a line nobody sees.
+  proc('MovableTurnable', 'goAlong', [param('track', 'Track')], {
+    task: '27.3',
+    details: ['speed', 'duration', 'trackDirection', 'laps', 'faceAlong', 'animationStyle'],
+    leftOut: {
+      duration: 'worked out from the speed',
+      animationStyle: 'the same speed from start to finish',
+    },
+    runs: 'command:goAlong',
+    unreal: 'Spline component, and Set Actor Transform at a distance along it',
   }),
 
   // Scene
@@ -592,12 +614,10 @@ export const ENTRIES: readonly ApiEntry[] = [
 ];
 
 /**
- * What each `needs:` asks of the stage contract. The rest of WP4.3's needs are in the contract
- * now; these wait for their own work packages.
+ * What each `needs:` asks of the stage contract. A block or an event whose work isn't done says what
+ * it waits for here, and nothing offers it until then (`isBuilt`, `OFFERED_EVENTS`). None waits today.
  */
-export const STAGE_NEEDS: Readonly<Record<string, string>> = {
-  ask: 'Ask the learner for a value while a program runs (the runtime, not the stage)',
-};
+export const STAGE_NEEDS: Readonly<Record<string, string>> = {};
 
 /** Changes to commands the contract already has, still to make. */
 export const STAGE_CHANGES: readonly string[] = [];

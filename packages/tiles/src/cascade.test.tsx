@@ -1,5 +1,5 @@
 import type { Expression, Program } from '@storystage/ast';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DetailMenu, ValueMenu } from './cascade.ts';
@@ -67,7 +67,7 @@ describe('@storystage/tiles/cascade', () => {
       />,
     );
     const group = await screen.findByRole('menuitem', { name: 'work and tools' });
-    // Where the focus goes (happy-dom leaves it on the popover; tiles.e2e.ts sees it move).
+    await waitFor(() => expect(document.activeElement).toBe(group));
     expect(group.tabIndex).toBe(0);
     expect(group.hasAttribute('data-selected')).toBe(true);
     expect(document.querySelectorAll('[data-selected]')).toHaveLength(1);

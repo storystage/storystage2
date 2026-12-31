@@ -1,24 +1,38 @@
 import type { EditorHost } from '@storystage/editor-contract';
 import { applyAll } from '@storystage/ast';
 import type { BackstageItem } from '@storystage/backstage';
-import { exampleProduction, isMarkerField, type Production } from '@storystage/production';
+import {
+  exampleProduction,
+  isMarkerField,
+  openProduction,
+  saveProduction,
+  type Production,
+} from '@storystage/production';
 import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
-import type { Stage } from '@storystage/stage';
+import { newTrack, type Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
-import { CAMERA, STORY_LIBRARY, type ObjectId, type Transform } from '@storystage/story-api';
+import {
+  CAMERA,
+  STORY_LIBRARY,
+  type ObjectId,
+  type TrackSetup,
+  type Transform,
+} from '@storystage/story-api';
 import { classFor } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { useState } from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FilmPictures } from '../picture/filmPictures.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useStudio, type Studio } from '../studio.ts';
 import { modelFields, sceneType } from './characters.ts';
 import { ProductionStage } from './ProductionStage.tsx';
 import { stageFolds } from './folds.ts';
+import { addTrack } from './tracks.ts';
 
 // Both cards beside the stage start rolled up; these tests use what's in them.
 beforeEach(() => stageFolds.set({ objects: false, check: false }));
@@ -65,8 +79,10 @@ async function stage(
   source: ModelSourceHandle = models,
   /** Runs before the set-up has been shown. */
   loading?: () => Promise<void>,
+  canAdd = true,
 ) {
   let fake: FakeStage | null = null;
+  const files = new FilmPictures();
   let latest: Studio | null = null;
   const onAnnounce = vi.fn<(text: string) => void>();
   const makeStage: StageMaker = async () => (fake = new FakeStage()) as Stage;
@@ -95,6 +111,7 @@ async function stage(
           makeStage={makeStage}
           startWorker={startWorker}
           studio={studio}
+          pictures={{ files, canAdd }}
           onAnnounce={onAnnounce}
         />
       </ThemeRoot>
@@ -141,6 +158,19 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
   });
 
   // A press before then threw "nothing called camera", and did nothing (27 Dec 2026).
+  it('has the stage say an empty billboard’s best size only where a picture can be added', async () => {
+    const said = (fake: FakeStage) =>
+      fake.calls.filter((c) => c.method === 'emptyBoards').at(-1)?.args[0];
+    const on = await stage();
+    expect(said(on.fake())).toBe('Best size: about 2,000 pixels on the longer side');
+    act(() => on.studio().open(example, 'You can look at this film.'));
+    await waitFor(() => expect(said(on.fake())).toBeNull());
+    cleanup();
+    // A school can switch adding pictures off.
+    const off = await stage(example, models, undefined, false);
+    expect(said(off.fake())).toBeNull();
+  });
+
   it('leaves the view’s buttons off until the set-up is on the stage', async () => {
     let arrive = () => {};
     const held = new Promise<void>((resolve) => (arrive = resolve));
@@ -673,5 +703,314 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(screen.queryByRole('button', { name: 'Add a marker here' })).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Look around' }));
     expect(screen.queryByRole('button', { name: 'Move the camera here' })).toBeNull();
+  });
+});
+
+describe('tracks (spec 24, section 6)', () => {
+  const tracks = (s: Studio) => setupOf(s).tracks ?? [];
+  const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(screen.getByRole('button', { name }));
+  /** Add a track, chosen by its shape. */
+  async function add(user: ReturnType<typeof userEvent.setup>, shape: string, rails = true) {
+    await press(user, 'Add a track');
+    await user.click(screen.getByRole('radio', { name: shape }));
+    if (!rails) await user.click(screen.getByRole('switch', { name: 'With rails' }));
+    await press(user, 'Add track');
+  }
+  /** Chooses the whole track, or a point of it. */
+  async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: /What to change/ }));
+    await user.click(await screen.findByRole('option', { name }));
+  }
+
+  it('adds a shape where they look, chosen and listed, as one undo step', async () => {
+    const { fake, studio, onAnnounce } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Oval');
+    expect(tracks(studio())).toMatchObject([
+      { id: 'track1', looped: true, rails: { gauge: 2.02 }, points: { length: 6 } },
+    ]);
+    expect(studio().undoLabel).toBe('Add track1');
+    expect(onAnnounce).toHaveBeenCalledWith(expect.stringMatching(/^track1 is on the ground/));
+    expect(within(list()).getByRole('option', { name: /^track1/ }).textContent).toBe('track1Track');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1' }));
+    act(() => studio().undo());
+    expect(tracks(studio())).toEqual([]);
+  });
+
+  it('by keyboard and buttons alone: a point added, raised and taken out, and the rails off', async () => {
+    const { fake, studio, onAnnounce } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Circle', false);
+    expect(tracks(studio())[0]).not.toHaveProperty('rails');
+    await choose(user, 'Point 2 of 4');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1', point: 1 }));
+    await press(user, 'Add a point after this');
+    expect(tracks(studio())[0]!.points).toHaveLength(5);
+    expect(onAnnounce).toHaveBeenCalledWith('Added point 3 of 5.');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1', point: 2 }));
+    // The arrow keys and Page Up, from any of the buttons that move it.
+    act(() => screen.getByRole('button', { name: 'Move up' }).focus());
+    await user.keyboard('{PageUp}{PageUp}');
+    expect(tracks(studio())[0]!.points[2]!.position.y).toBeCloseTo(0.2, 6);
+    expect(studio().undoLabel).toBe('Move Point 3 of track1');
+    await press(user, 'Put on the ground');
+    expect(tracks(studio())[0]!.points[2]!.position.y).toBe(0);
+    await press(user, 'Remove this point');
+    expect(tracks(studio())[0]!.points).toHaveLength(4);
+    expect(onAnnounce).toHaveBeenCalledWith('Removed point 3. 4 points are left.');
+    await user.click(screen.getByRole('switch', { name: 'Show the rails' }));
+    expect(tracks(studio())[0]!.rails).toEqual({ gauge: 2.02 });
+    // Undone to where it began, one press at a time.
+    for (let n = 0; n < 7; n++) act(() => studio().undo());
+    expect(tracks(studio())).toEqual([]);
+  });
+
+  it('chooses the whole track when the chosen point is undone', async () => {
+    const { fake, studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    await choose(user, 'Point 2 of 2');
+    await press(user, 'Add a point after this');
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1', point: 2 }));
+    act(() => studio().undo());
+    await waitFor(() => expect(fake().chosen()).toEqual({ track: 'track1' }));
+    expect(screen.getByRole('button', { name: /What to change/ }).textContent).toMatch(
+      /The whole track/,
+    );
+  });
+
+  it('says what stopped a change, and leaves the track as it was', async () => {
+    const { studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    const before = tracks(studio());
+    await user.click(screen.getByRole('switch', { name: 'Loop' }));
+    expect(screen.getByText('A loop needs at least 3 points.').getAttribute('role')).toBe('status');
+    await choose(user, 'Point 1 of 2');
+    await press(user, 'Remove this point');
+    expect(screen.getByText('A track needs at least 2 points.')).toBeTruthy();
+    expect(tracks(studio())).toEqual(before);
+    const y = screen.getByRole('textbox', { name: 'y (m)' });
+    await user.clear(y);
+    await user.type(y, '45{Enter}');
+    expect(screen.getByText('That’s as steep as a track can be.')).toBeTruthy();
+    expect(tracks(studio())[0]!.points[0]!.position.y).toBeGreaterThan(10);
+  });
+
+  it('writes a drag on the picture once it’s let go, and says what stopped it', async () => {
+    const { fake, studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    const was = tracks(studio())[0]!;
+    const track = {
+      ...was,
+      points: was.points.map((p, n) => (n === 1 ? { position: { ...p.position, z: 9 } } : p)),
+    };
+    const target = { track: 'track1', point: 1 };
+    const drag = { did: 'movedPoint', target, track, stopped: null } as const;
+    act(() => fake().dragTrack({ ...drag, final: false }));
+    expect(tracks(studio())[0]).toEqual(was);
+    act(() => fake().dragTrack({ ...drag, stopped: 'slope', final: true }));
+    expect(tracks(studio())[0]).toEqual(track);
+    expect(studio().undoLabel).toBe('Move a point of track1');
+    expect(screen.getByText('That’s as steep as a track can be.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /What to change/ }).textContent).toMatch(/Point 2/);
+    // A plus where there's no room for a point changes nothing, and is no step to undo.
+    act(() =>
+      fake().dragTrack({
+        did: 'addedPoint',
+        target: { track: 'track1' },
+        track,
+        stopped: 'close',
+        final: true,
+      }),
+    );
+    expect(studio().undoLabel).toBe('Move a point of track1');
+    expect(
+      screen.getByText(/^That would put two points less than 10 centimetres apart/),
+    ).toBeTruthy();
+  });
+
+  // The stage's own drag has no edge (S3's find, 30 Dec).
+  it('keeps a drag on the picture within the panel’s edges, in the film and on the picture', async () => {
+    const { fake, studio } = await stage();
+    const user = userEvent.setup();
+    await press(user, 'Add a track');
+    await user.click(screen.getByRole('radio', { name: 'Straight line' }));
+    await press(user, 'Add track');
+    const raised = (up: number, only?: number) => {
+      const was = tracks(studio())[0]!;
+      const points = was.points.map((p, n) =>
+        only === undefined || n === only
+          ? { position: { ...p.position, y: p.position.y + up } }
+          : p,
+      );
+      return { ...was, points };
+    };
+    const drag = { target: { track: 'track1' }, stopped: null, final: true } as const;
+    /** The heights on the picture, as the stage was last told. */
+    const onPicture = () => {
+      const told = fake().calls.findLast((c) => c.method === 'setTrack' || c.method === 'load')!;
+      const track =
+        told.method === 'load'
+          ? (told.args[0] as Production['scenes'][number]['setup']).tracks![0]!
+          : (told.args[1] as TrackSetup);
+      return track.points.map((p) => p.position.y);
+    };
+    const inFilm = () => tracks(studio())[0]!.points.map((p) => p.position.y);
+
+    act(() => fake().dragTrack({ ...drag, did: 'movedTrack', track: raised(60) }));
+    expect(inFilm()).toEqual([50, 50]);
+    await waitFor(() => expect(onPicture()).toEqual([50, 50]));
+    expect(screen.getByText('track1 can’t go any further that way.')).toBeTruthy();
+    // At the edge already: no step, and the picture goes back.
+    const label = studio().undoLabel;
+    const film = studio().production;
+    act(() => fake().dragTrack({ ...drag, did: 'movedTrack', track: raised(5) }));
+    expect(studio().production).toBe(film);
+    expect(studio().undoLabel).toBe(label);
+    await waitFor(() => expect(onPicture()).toEqual([50, 50]));
+
+    const target = { track: 'track1', point: 1 };
+    act(() => fake().dragTrack({ ...drag, target, did: 'movedPoint', track: raised(3, 1) }));
+    expect(inFilm()).toEqual([50, 50]);
+    await waitFor(() => expect(onPicture()).toEqual([50, 50]));
+    expect(screen.getByText('Point 2 can’t go any further that way.')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'y (m)' }).value).toBe('50');
+  });
+
+  // Undo took back steps with nothing to see (S1's find, 30 Dec).
+  it('makes no step of a press that a limit stops at once, in the panel or in the list', async () => {
+    const line = newTrack('straight', { x: 0, y: 0, z: 0 }, { rails: false });
+    const points = line.points.map((p) => ({ position: { ...p.position, y: 50 } }));
+    const high = addTrack(example, example.scenes[0]!.id, { ...line, points }, false, (n) => n);
+    if (!high.ok) throw new Error(high.refusal.code);
+    const { studio, onAnnounce } = await stage(high.step.production);
+    const user = userEvent.setup();
+    await user.click(within(list()).getByRole('option', { name: /^track1/ }));
+    await press(user, 'Move up');
+    expect(screen.getByText('track1 can’t go any further that way.')).toBeTruthy();
+    expect(studio().undoLabel).toBeNull();
+    act(() =>
+      within(list())
+        .getByRole('option', { name: /^track1/ })
+        .focus(),
+    );
+    await user.keyboard('{Enter}{PageUp}{Enter}');
+    expect(onAnnounce).toHaveBeenLastCalledWith('Put down track1.');
+    expect(studio().undoLabel).toBeNull();
+  });
+
+  it('keeps how far apart the rails were when they’re hidden and shown again', async () => {
+    const { studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Circle');
+    const gap = screen.getByRole('textbox', { name: 'Gap between rails (m)' });
+    await user.clear(gap);
+    await user.type(gap, '1.5{Enter}');
+    const rails = screen.getByRole('switch', { name: 'Show the rails' });
+    await user.click(rails);
+    expect(tracks(studio())[0]).not.toHaveProperty('rails');
+    await user.click(rails);
+    expect(tracks(studio())[0]!.rails).toEqual({ gauge: 1.5 });
+  });
+
+  it('starts a direction of its own from the one worked out', async () => {
+    const { studio } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Straight line');
+    await choose(user, 'Point 1 of 2');
+    expect(screen.queryByRole('textbox', { name: 'Turn (turns)' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'My own' }));
+    const heading = tracks(studio())[0]!.points[0]!.heading!;
+    expect([0, 0.25, 0.5, 0.75]).toContain(heading);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Turn (turns)' }).value).toBe(
+      String(heading),
+    );
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    expect(tracks(studio())[0]!.points[0]).not.toHaveProperty('heading');
+  });
+
+  it('picks all of it up from the list: moved, made bigger and put down as one step', async () => {
+    const { studio, onAnnounce } = await stage();
+    const user = userEvent.setup();
+    await add(user, 'Circle');
+    const before = tracks(studio())[0]!;
+    act(() =>
+      within(list())
+        .getByRole('option', { name: /^track1/ })
+        .focus(),
+    );
+    await user.keyboard('{Enter}{PageUp}{+}{Enter}');
+    expect(onAnnounce).toHaveBeenCalledWith(expect.stringMatching(/^Picked up track1\./));
+    expect(onAnnounce).toHaveBeenLastCalledWith('Put down track1.');
+    const now = tracks(studio())[0]!;
+    expect(now.points.every((p) => Math.abs(p.position.y - 0.1) < 1e-9)).toBe(true);
+    const wide = (t: typeof now) =>
+      Math.max(...t.points.map((p) => p.position.x)) -
+      Math.min(...t.points.map((p) => p.position.x));
+    expect(wide(now) / wide(before)).toBeCloseTo(1.1, 6);
+    act(() => studio().undo());
+    expect(tracks(studio())[0]).toEqual(before);
+  });
+});
+
+describe('3D text and 3D shapes in an interactive film', () => {
+  const interactive: Production = {
+    ...example,
+    manifest: { ...example.manifest, filmKind: 'interactive' },
+  };
+
+  it('puts a ball in the scene, on the ground and chosen, in a film that opens again', async () => {
+    const { studio, onAnnounce } = await stage(interactive);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '3D shapes' }));
+    await user.click(screen.getByRole('button', { name: 'Add a ball to the scene' }));
+    const ball = setupOf(studio()).objects.at(-1)!;
+    expect(ball).toMatchObject({
+      id: 'ball',
+      class: 'Prop',
+      model: { standIn: 'Ball', shape: 'ball', size: { x: 1, y: 1, z: 1 } },
+    });
+    expect(ball.transform.position.y).toBe(0.5);
+    expect(studio().undoLabel).toBe('Add ball');
+    expect(onAnnounce).toHaveBeenCalledWith('ball is in the scene, in front of the camera.');
+    expect(within(list()).getByRole('option', { selected: true }).textContent).toBe('ballBall');
+    await user.click(screen.getByRole('button', { name: 'Add a ball to the scene' }));
+    expect(setupOf(studio()).objects.at(-1)!.id).toBe('ball2');
+    const opened = openProduction(saveProduction(studio().production));
+    if (opened.status !== 'ok') throw new Error(opened.message ?? opened.status);
+    expect(opened.production.scenes[0]!.setup.objects.at(-1)!.model).toEqual(ball.model);
+  });
+
+  it('puts 3D text in the scene with its words, on more than one line', async () => {
+    const { studio, onAnnounce } = await stage(interactive);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '3D text' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'What should it say?' }),
+      'Find{Enter}the key',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add 3D text to the scene' }));
+    expect(setupOf(studio()).objects.at(-1)).toMatchObject({
+      id: 'text',
+      class: 'Text',
+      text: 'Find\nthe key',
+      model: { standIn: '3D text', shape: 'text' },
+    });
+    expect(onAnnounce).toHaveBeenCalledWith(
+      'text is in the scene, in front of the camera. It says: Find\nthe key',
+    );
+    expect(openProduction(saveProduction(studio().production)).status).toBe('ok');
+  });
+
+  it('goes to 3D shapes from a search for one', async () => {
+    await stage(interactive);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Props' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search Backstage' }), 'cone');
+    await user.click(await screen.findByRole('button', { name: 'Go to 3D shapes' }));
+    expect(screen.getByRole('button', { name: 'Add a cone to the scene' })).toBeTruthy();
   });
 });

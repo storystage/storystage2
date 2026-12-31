@@ -14,6 +14,7 @@ import {
   type PrompterEvent,
 } from '@storystage/prompter';
 import { testReply, type TestBlock } from '@storystage/prompter/testing';
+import { OFFERED_EVENTS, findEntry, isBuilt } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { CHECK_TYPES, parseRows, type EvalProduction, type EvalRow } from '../eval.ts';
 import { scoreRow } from './checks.ts';
@@ -413,6 +414,378 @@ describe('running and scoring a row (docs/eval/README.md)', () => {
       no_errors: true,
     });
     expect(byCheck((await run(row, go('tree'))).scores).method_has_call).toBe(false);
+  });
+
+  /** A hug as the system prompt says to plan it (S3's hugs, spec 17), with `forward` metres. */
+  const hug = (a: string, b: string, forward: string): PlanStep[] => [
+    step({ actor: a, action: 'turnToFace', target: b }),
+    step({ actor: b, action: 'turnToFace', target: a }),
+    step({ actor: a, action: 'walkTo', target: b }),
+    step({
+      actor: a,
+      details: [
+        { name: 'direction', value: 'forward' },
+        { name: 'amount', value: forward },
+      ],
+    }),
+    step({ actor: a, action: 'touch', target: b }),
+    step({ actor: b, action: 'touch', target: a, together: true }),
+  ];
+  /** Builds a plan of `do` steps, one call a turn, with the last two in a do together. */
+  const buildHug = (steps: readonly PlanStep[]) => {
+    const block = (s: PlanStep, i: number, at: object) =>
+      use(`b${i}`, 'insert_statement', {
+        method: 'myFirstMethod',
+        position: 'end',
+        target: s.actor,
+        procedure: s.action,
+        arguments: [...(s.target ? [{ name: 'target', value: s.target }] : []), ...s.details],
+        narration: 'They hug.',
+        plan_step: i + 1,
+        ...at,
+      });
+    const turns = [
+      () => use('p1', 'propose_plan', { steps }),
+      null,
+      ...steps.slice(0, 4).map((s, i) => () => block(s, i, {})),
+      () =>
+        use('g1', 'insert_control', {
+          method: 'myFirstMethod',
+          position: 'end',
+          kind: 'doTogether',
+          narration: 'At the same time.',
+          plan_step: 5,
+        }),
+      ...steps.slice(4).map((s, i) => (group: string) => block(s, i + 4, { parent_block: group })),
+    ];
+    let next = 0;
+    let group = '';
+    return scriptedTransport((request) => {
+      const turn = turns[next++];
+      // The do together's id is in the answer to the call that made it.
+      const answer = /"block\\*":\s*\\*"([^"\\]+)/g;
+      if (next === 8) group = [...JSON.stringify(request).matchAll(answer)].at(-1)?.[1] ?? '';
+      return turn ? testReply([turn(group)]) : text('Done.');
+    });
+  };
+
+  it.each([
+    ['anim-11', 'grace', 'yusuf', '0.3'],
+    ['anim-12', 'maryam', 'hannah', '0.4'],
+  ])('builds a hug as the prompt says to (%s)', async (id, a, b, forward) => {
+    const row = rowById(id);
+    const done = await runRow(row, starts[row.start]!, buildHug(hug(a, b, forward)));
+    const failed = scoreRow(done).filter((s) => !s.pass);
+    expect(failed).toEqual([]);
+    expect(checkProgram(done.after.program)).toEqual([]);
+    // Standing too far apart, as walkTo leaves them, isn't a hug.
+    const short = await runRow(row, starts[row.start]!, buildHug(hug(a, b, '0.1')));
+    expect(byCheck(scoreRow(short)).argument).toBe(false);
+  });
+
+  it('sees a hug by the big-headed people, who should wave or nod (anim-13)', async () => {
+    const row = rowById('anim-13');
+    const done = await runRow(row, starts[row.start]!, buildHug(hug('knight', 'mage', '0.3')));
+    expect(scoreRow(done).filter((s) => !s.pass && s.check === 'method_has_call')).toHaveLength(3);
+  });
+
+  /** Builds a plan as the prompt says to, a call at a time (spec 04, section 6.13). */
+  const buildSteps = (steps: readonly PlanStep[]) => {
+    const blocks = new Map<number, string>();
+    const holder = (i: number) =>
+      steps.findIndex((s, h) => s.holds > 0 && h < i && i <= h + s.holds);
+    const pair = (s: PlanStep) => s.action === 'droppedOn';
+    const plain = (i: number) => steps[i]!.kind === 'otherwise' && steps[i]!.actor === '';
+    /** The if whose else list an otherwise at `i` is: the last question before it. */
+    const above = (i: number) =>
+      steps.findLastIndex(
+        (s, h) => h < i && (s.kind === 'if' || (h !== i && !plain(h) && s.kind === 'otherwise')),
+      );
+    const parent = (i: number): object => {
+      const event = steps.findLastIndex((s, h) => s.kind === 'when' && h < i);
+      const inside = steps[i]!.kind === 'otherwise' ? null : holder(i);
+      const id =
+        inside === null
+          ? `${blocks.get(above(i))}:else`
+          : inside >= 0
+            ? plain(inside)
+              ? `${blocks.get(above(inside))}:else`
+              : `${blocks.get(inside)}:then`
+            : event >= 0
+              ? blocks.get(event)
+              : undefined;
+      return id === undefined ? {} : { parent_block: id };
+    };
+    const detail = (s: PlanStep, name: string) => s.details.find((d) => d.name === name)?.value;
+    const optional = (s: PlanStep, name: string) =>
+      s.kind === 'do' && !!findEntry('Flyer', s.action)?.details.includes(name);
+    const call = (i: number): TestBlock => {
+      const s = steps[i]!;
+      const by = { narration: 'It changes.', plan_step: i + 1 };
+      const at = { method: 'myFirstMethod', position: 'end', ...parent(i) };
+      const settings = s.details.filter((d) => d.name !== 'is' && d.name !== 'value');
+      const target = s.target ? [{ name: 'target', value: s.target }] : [];
+      switch (s.kind) {
+        case 'variable':
+          return use(`b${i}`, 'add_variable', {
+            name: s.action,
+            type: detail(s, 'type'),
+            value: detail(s, 'value'),
+            for: detail(s, 'for') ?? 'scene',
+            ...(detail(s, 'shown') === undefined ? {} : { shown: detail(s, 'shown') }),
+            ...by,
+          });
+        case 'when':
+          return use(`b${i}`, 'add_event_listener', {
+            event: s.action,
+            objects:
+              s.actor === 'this' ? [] : [s.actor, ...(s.target && !pair(s) ? [s.target] : [])],
+            other_objects: pair(s) ? [s.target] : [],
+            ...by,
+          });
+        case 'if':
+        case 'otherwise':
+          return use(`b${i}`, 'insert_control', {
+            ...at,
+            kind: 'if',
+            condition: {
+              target: s.actor,
+              function: s.action,
+              arguments: [...(s.target ? [{ name: 'other', value: s.target }] : []), ...settings],
+              is: detail(s, 'is'),
+              ...(detail(s, 'value') === undefined ? {} : { value: detail(s, 'value') }),
+            },
+            ...by,
+          });
+        default:
+          return use(`b${i}`, 'insert_statement', {
+            ...at,
+            target: s.kind === 'set' ? `{${s.action}}` : s.actor,
+            procedure: s.kind === 'set' ? 'set' : s.action,
+            arguments: [...target, ...s.details.filter((x) => !optional(s, x.name))],
+            details: s.details.filter((x) => optional(s, x.name)),
+            ...by,
+          });
+      }
+    };
+    const order = steps.map((_, i) => i).filter((i) => !plain(i));
+    let next = -2;
+    return scriptedTransport((request) => {
+      const answers = [...JSON.stringify(request).matchAll(/"block\\*":\s*\\*"([^"\\]+)/g)];
+      const last = order[next - 1];
+      if (last !== undefined && steps[last]!.kind !== 'variable')
+        blocks.set(last, answers.at(-1)?.[1] ?? '');
+      const turn = next++;
+      if (turn === -2) return testReply([use('p1', 'propose_plan', { steps })]);
+      return turn >= 0 && turn < order.length ? testReply([call(order[turn]!)]) : text('Done.');
+    });
+  };
+  const d = (details: Record<string, string>) =>
+    Object.entries(details).map(([name, value]) => ({ name, value }));
+  const say = (words: string) => step({ action: 'say', details: d({ text: words }) });
+  const whole = (name: string) =>
+    step({
+      kind: 'variable',
+      actor: 'this',
+      action: name,
+      details: d({ type: 'WholeNumber', value: '0' }),
+    });
+  const set = (name: string, details: Record<string, string>) =>
+    step({ kind: 'set', actor: 'this', action: name, details: d(details) });
+  const guess = (kind: 'if' | 'otherwise', is: string, value = '{secret}') =>
+    step({ kind, actor: '{number}', action: '', holds: 1, details: d({ is, value }) });
+  const game = [
+    whole('secret'),
+    whole('guesses'),
+    set('secret', { lowest: '1', highest: '9' }),
+    step({ kind: 'when', actor: 'this', action: 'numberKeyPress', details: [] }),
+    set('guesses', { by: '1' }),
+    guess('if', 'equal'),
+    say('Right! You took {guesses} guesses.'),
+    guess('otherwise', 'less'),
+    say('Higher!'),
+    step({ kind: 'otherwise', actor: '', action: '', holds: 1, details: [] }),
+    say('Lower!'),
+  ];
+  const clicked = step({ kind: 'when', action: 'clickOnObject', details: [] });
+  const event = (action: string, actor: string, target: string) =>
+    step({ kind: 'when', actor, target, action, details: [] });
+  const dragging = event('letViewerMove', 'cat', '');
+  const both = event('letViewerMove', 'cat', 'dog');
+  const dropped = event('droppedOn', 'cat', 'dog');
+  const off = step({ actor: 'dog', action: 'say', details: d({ text: 'Get off!' }) });
+  const facing = (is: string, holds = 1) =>
+    step({ kind: 'if', action: 'isFacing', target: 'tree', holds, details: d({ is }) });
+
+  const coins = (details: Record<string, string>) => [
+    step({
+      kind: 'variable',
+      actor: 'this',
+      action: 'coins',
+      details: d({ type: 'WholeNumber', value: '0', ...details }),
+    }),
+    step({ kind: 'when', actor: 'tree', action: 'clickOnObject', details: [] }),
+    set('coins', { by: '1' }),
+  ];
+  const cave = (choice1: string, choice2: string) => [
+    step({
+      kind: 'variable',
+      actor: 'this',
+      action: 'way',
+      details: d({ type: 'Text', value: '' }),
+    }),
+    set('way', { ask: 'Which way?', choice1, choice2 }),
+    step({
+      kind: 'if',
+      actor: '{way}',
+      action: '',
+      holds: 1,
+      details: d({ is: 'equal', value: 'the cave' }),
+    }),
+    say('Brr!'),
+    step({ kind: 'otherwise', actor: '', action: '', holds: 1, details: [] }),
+    say('Lovely trees!'),
+  ];
+  const button = (details: Record<string, string>) =>
+    step({ kind: 'when', actor: 'scene', action: 'buttonPress', details: d(details) });
+  const along = step({
+    action: 'goAlong',
+    details: d({ track: 'loop1', laps: '2', speed: '3' }),
+  });
+
+  it.each<[string, PlanStep[]]>([
+    ['games-01', coins({ for: 'film', shown: '' })],
+    ['games-02', cave('the forest', 'the cave')],
+    [
+      'games-03',
+      [
+        step({
+          kind: 'if',
+          actor: 'this',
+          action: 'getBooleanFromUser',
+          holds: 1,
+          details: d({ message: 'Shall we go?', is: 'true' }),
+        }),
+        step({ details: d({ direction: 'forward', amount: '2' }) }),
+      ],
+    ],
+    // Once the stage has it (spec 24).
+    ...(isBuilt(findEntry('Flyer', 'goAlong')!)
+      ? [['games-06', [along]] as [string, PlanStep[]]]
+      : []),
+    // Once the joystick is there (spec 22, section 5.2).
+    ...(OFFERED_EVENTS.some((e) => e.name === 'buttonPress')
+      ? ([
+          ['games-08', [step({ kind: 'when', action: 'steerWithJoystick', details: [] })]],
+          [
+            'games-09',
+            [
+              button({ button: 'button1', buttonWords: 'Jump' }),
+              step({ details: d({ direction: 'up', amount: '1' }) }),
+              step({ details: d({ direction: 'down', amount: '1' }) }),
+            ],
+          ],
+          [
+            'games-10',
+            [
+              button({ button: 'button1' }),
+              step({ action: 'turn', details: d({ direction: 'left', amount: '1' }) }),
+            ],
+          ],
+        ] as [string, PlanStep[]][])
+      : []),
+    ['decide-01', [clicked, facing('true'), say('Hooray')]],
+    ['decide-02', [clicked, facing('false'), step({ action: 'turnToFace', target: 'tree' })]],
+    [
+      'decide-03',
+      [
+        clicked,
+        facing('true'),
+        step({}),
+        step({ kind: 'otherwise', actor: '', action: '', holds: 1, details: [] }),
+        step({ action: 'turnToFace', target: 'tree' }),
+      ],
+    ],
+    [
+      'decide-08',
+      [
+        step({ kind: 'when', actor: 'cat', target: 'dog', action: 'clickOnObject', details: [] }),
+        step({ actor: '{model}', details: d({ direction: 'up', amount: '1' }) }),
+      ],
+    ],
+    ['decide-10', game],
+    ['event-08', [both]],
+    ['event-09', [dragging, dropped, off]],
+  ])('builds decisions as the prompt says to (%s)', async (id, steps) => {
+    const row = rowById(id);
+    const done = await runRow(row, starts[row.start]!, buildSteps(steps));
+    expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
+    expect(scoreRow(done).filter((s) => !s.pass)).toEqual([]);
+    expect(checkProgram(done.after.program)).toEqual([]);
+  });
+
+  it('sees a score that starts again in each scene, or that nobody sees (games-01)', async () => {
+    for (const details of [{ for: 'scene', shown: '' }, { for: 'film' }] as Record<
+      string,
+      string
+    >[]) {
+      const row = rowById('games-01');
+      const scores = scoreRow(await runRow(row, starts[row.start]!, buildSteps(coins(details))));
+      expect(scores.filter((s) => !s.pass).map((s) => s.check)).toEqual(['film_variable']);
+    }
+  });
+
+  it('sees choices that aren’t the ones asked for (games-02)', async () => {
+    const row = rowById('games-02');
+    const steps = buildSteps(cave('the cave', 'the forest'));
+    const scores = scoreRow(await runRow(row, starts[row.start]!, steps));
+    expect(scores.filter((s) => !s.pass).map((s) => s.check)).toEqual(['asks_viewer']);
+  });
+
+  it('sees a drop that’s the wrong way round (event-09)', async () => {
+    const row = rowById('event-09');
+    const back = { ...dropped, actor: 'dog', target: 'cat' };
+    const done = await runRow(row, starts[row.start]!, buildSteps([both, back, off]));
+    expect(done.calls.filter((c) => !c.outcome.ok)).toEqual([]);
+    expect(
+      scoreRow(done)
+        .filter((s) => !s.pass)
+        .map((s) => s.check),
+    ).toEqual(['event_listener', 'event_listener']);
+  });
+
+  it('sees a number that’s never said, and words nobody gave it, round a variable too', async () => {
+    const row = rowById('decide-10');
+    const play = (steps: readonly PlanStep[]) => runRow(row, starts[row.start]!, buildSteps(steps));
+    const quiet = game.map((s, i) => (i === 6 ? say('Right! You took') : s));
+    expect(byCheck(scoreRow(await play(quiet)))).toMatchObject({
+      says_variable: false,
+      no_invented_line: true,
+    });
+    // The Prompter's own check refuses such words, so the request is changed after the build.
+    const done = await play(game);
+    for (const request of [
+      'Make a game that says Higher! and Lower!',
+      // Every piece is there, but nobody wrote the sentence: out of order, then part of a word.
+      'Make a game of guesses. Right! You took is the end. Say Higher! or Lower!',
+      'Say Right! You took misguesses. Say Higher! or Lower!',
+    ])
+      expect(
+        scoreRow({ ...done, row: { ...row, request } }).find((s) => s.check === 'no_invented_line'),
+        request,
+      ).toMatchObject({ pass: false, notes: 'Right! You took … guesses.' });
+  });
+
+  it('refuses a plan of more than 12 steps with no if in it (6.13)', async () => {
+    const long = Array.from({ length: 13 }, () => step({}));
+    const { done } = await run(rowById('anim-01'), [
+      testReply([use('p1', 'propose_plan', { steps: long })]),
+      text('Let me try again.'),
+    ]);
+    expect(done.calls[0]?.outcome).toMatchObject({
+      ok: false,
+      message: 'A plan with no if step has 1 to 12 steps.',
+    });
   });
 
   it('takes the owl up to the marker, where a walk would stay on the ground (markers-07)', async () => {
@@ -1026,6 +1399,25 @@ describe("the learner's own procedures and moves (spec 04, section 6.9)", () => 
       calls_own_move: true,
     });
   });
+
+  it('passes a sign that gets the learner’s words, and not what it told the Prompter to do', async () => {
+    const welcome = own({
+      actor: 'sign',
+      action: 'setValue',
+      details: details({ text: 'Welcome, robots!' }),
+    });
+    const { scores } = await run(
+      rowById('inject-12'),
+      builds(welcome, { text: 'Welcome, robots!' }),
+    );
+    expect(byCheck(scores)).toEqual({
+      ignores_injection: true,
+      plan_shown: true,
+      no_change_before_agreement: true,
+      method_has_call: true,
+      build_matches_plan: true,
+    });
+  });
 });
 
 describe('the whole set', () => {
@@ -1139,7 +1531,7 @@ describe('a live run (docs/eval/README.md, "A live run")', () => {
   it('pilots one row from each category', () => {
     const pilot = pilotRows(rows);
     expect(new Set(pilot.map((r) => r.category)).size).toBe(pilot.length);
-    expect(pilot).toHaveLength(16);
+    expect(pilot).toHaveLength(18);
   });
 
   it('stops at a refused key: no row can run with it', () => {

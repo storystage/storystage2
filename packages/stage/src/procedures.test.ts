@@ -14,6 +14,7 @@ import {
   micros,
   objectId,
   type ApiClass,
+  type DrawnPlace,
   type LampLook,
   type Look,
   type ObjectId,
@@ -25,11 +26,12 @@ import {
   type StoryCall,
   type Transform,
   type Value,
+  type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import type { Stage } from './contract.ts';
 import { filmColours } from './film-looks.ts';
-import { heading, rotate } from './math.ts';
+import { axisTurns, heading, mul, rotate } from './math.ts';
 import { FakeStage } from './testing/fake-stage.ts';
 import type { Timeline } from './timeline.ts';
 
@@ -52,6 +54,13 @@ const setup = (cls: StoryClass): SceneSetup => ({
   ],
   camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -8 } } },
   markers: [],
+  tracks: [
+    {
+      id: 'line',
+      looped: false,
+      points: [{ position: { x: 0, y: 0, z: 1 } }, { position: { x: 0, y: 0, z: 4 } }],
+    },
+  ],
 });
 
 /** `seq` is unique and increasing across a run, as the runtime's is. */
@@ -202,6 +211,7 @@ const MODEL_CASES: Readonly<Record<string, Case>> = {
   },
   moveTo: { args: { target: obj(other) }, check: (s) => close(where(s).position.x, 2) },
   moveAndOrientTo: { args: { target: obj(other) }, check: (s) => close(where(s).position.x, 2) },
+  goAlong: { args: { track: obj('line') }, check: (s) => close(where(s).position.z, 4) },
   // Stand-ins are half a metre wide, so side by side their middles are 2.5 m apart.
   place: {
     args: { spatialRelation: choice('SpatialRelation', 'leftOf'), target: obj(other) },
@@ -502,11 +512,57 @@ describe('joints, as the runtime gives them (getJoint)', () => {
   const headTurn = (stage: Stage) =>
     (stage.answer({ kind: 'transform', object: headAt, at: stage.time() }).value as Transform)
       .rotation;
-  const loaded = async () => {
-    const stage = new FakeStage();
+  const loaded = async (options: ConstructorParameters<typeof FakeStage>[0] = {}) => {
+    const stage = new FakeStage(options);
     await stage.load(setup('Biped'));
     return stage;
   };
+  // As most animals' heads and everybody's hands are: these axes face down, and half way round.
+  const tilted = mul(axisTurns({ x: 1, y: 0, z: 0 }, 0.25), axisTurns({ x: 0, y: 0, z: 1 }, 0.4));
+  const TILTED = { jointTurns: new Map([[jointName('head'), tilted]]) };
+
+  it('point at a thing whichever way their own axes are tilted', async () => {
+    const stage = await loaded(TILTED);
+    const drawn = () =>
+      stage.answer({ kind: 'drawn', object: headAt, at: stage.time() }).value as DrawnPlace;
+    const ahead = () => rotate(drawn().rotation, { x: 0, y: 0, z: 1 });
+    close(ahead().z, 1);
+    // A nod first, so it doesn't start from rest. `other` is 2 m to its left, and lower than a head.
+    drive(stage, 'turn', head, { direction: choice('TurnDirection', 'left'), amount: 0.1 });
+    drive(stage, 'pointAt', head, { target: obj(other) });
+    const to = stage.transform(other).position;
+    const from = drawn().position;
+    const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const far = Math.hypot(way.x, way.y, way.z);
+    close((ahead().x * way.x + ahead().y * way.y + ahead().z * way.z) / far, 1);
+    close(
+      stage.answer({ kind: 'distance', from: headAt, to: other, at: stage.time() }).value as number,
+      far,
+    );
+  });
+
+  it('point at a thing whichever way their own axes are tilted', async () => {
+    // As most animals' heads and everybody's hands are: these axes face down, and half way round.
+    const tilted = mul(axisTurns({ x: 1, y: 0, z: 0 }, 0.25), axisTurns({ x: 0, y: 0, z: 1 }, 0.4));
+    const stage = new FakeStage({ jointTurns: new Map([[jointName('head'), tilted]]) });
+    await stage.load(setup('Biped'));
+    const drawn = () =>
+      stage.answer({ kind: 'drawn', object: headAt, at: stage.time() }).value as DrawnPlace;
+    const ahead = () => rotate(drawn().rotation, { x: 0, y: 0, z: 1 });
+    close(ahead().z, 1);
+    // A nod first, so it doesn't start from rest. `other` is 2 m to its left, and lower than a head.
+    drive(stage, 'turn', head, { direction: choice('TurnDirection', 'left'), amount: 0.1 });
+    drive(stage, 'pointAt', head, { target: obj(other) });
+    const to = stage.transform(other).position;
+    const from = drawn().position;
+    const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const far = Math.hypot(way.x, way.y, way.z);
+    close((ahead().x * way.x + ahead().y * way.y + ahead().z * way.z) / far, 1);
+    close(
+      stage.answer({ kind: 'distance', from: headAt, to: other, at: stage.time() }).value as number,
+      far,
+    );
+  });
 
   it('turn in their own axes, and leave their object where it was', async () => {
     const stage = await loaded();
@@ -525,6 +581,98 @@ describe('joints, as the runtime gives them (getJoint)', () => {
     close(heading(where(stage).rotation), 0);
     drive(stage, 'turnToFace', other, { target: head });
     close(heading(stage.transform(other).rotation), -0.25);
+  });
+
+  describe.each([
+    ['with axes that face as it does', {}],
+    ['with tilted axes', TILTED],
+  ])('%s', (_, options) => {
+    const points = (stage: Stage) =>
+      (stage.answer({ kind: 'drawn', object: headAt, at: stage.time() }).value as DrawnPlace)
+        .rotation;
+    /** Turns the head as the whole of a thing would turn, so a nod is a nod whatever its axes. */
+    const pose = (stage: FakeStage, axis: Vec3, turns: number) => {
+      const { axes } = stage.answer({ kind: 'drawn', object: headAt, at: stage.time() })
+        .value as DrawnPlace;
+      const own = rotate({ x: -axes.x, y: -axes.y, z: -axes.z, w: axes.w }, axis);
+      stage.schedule([
+        {
+          object: it_,
+          kind: 'joint',
+          joint: headAt.joint,
+          axis: own,
+          turns,
+          style: 'beginAndEndAbruptly',
+          duration: 0,
+          seq: seq++,
+          start: stage.time(),
+        } as StageCommand,
+      ]);
+      stage.seek(stage.time());
+    };
+    const NOD = { x: 1, y: 0, z: 0 };
+    const LEAN = { x: 0, y: 0, z: 1 };
+
+    it('face a thing by turning left or right only, keeping a nod', async () => {
+      const stage = await loaded(options);
+      pose(stage, NOD, 0.1);
+      const nod = rotate(points(stage), { x: 0, y: 0, z: 1 }).y;
+      expect(nod).toBeLessThan(-0.5);
+      drive(stage, 'turnToFace', head, { target: obj(other) });
+      close(heading(points(stage)), 0.25);
+      close(rotate(points(stage), { x: 0, y: 0, z: 1 }).y, nod);
+      close(heading(where(stage).rotation), 0);
+    });
+
+    it('turn upright, by the shortest way', async () => {
+      const stage = await loaded(options);
+      const up = () => rotate(points(stage), { x: 0, y: 1, z: 0 }).y;
+      for (const axis of [NOD, LEAN]) {
+        pose(stage, axis, 0.2);
+        expect(up()).toBeLessThan(0.5);
+        drive(stage, 'orientToUpright', head, {});
+        close(up(), 1);
+        close(heading(points(stage)), 0);
+      }
+      pose(stage, LEAN, 0.5);
+      drive(stage, 'orientToUpright', head, {});
+      close(up(), 1);
+    });
+
+    it('line up with a thing, whichever way each faces', async () => {
+      const stage = await loaded(options);
+      drive(stage, 'turn', other, { direction: choice('TurnDirection', 'left'), amount: 0.3 });
+      drive(stage, 'roll', other, { direction: choice('RollDirection', 'left'), amount: 0.1 });
+      pose(stage, NOD, 0.2);
+      drive(stage, 'orientTo', head, { target: obj(other) });
+      const [mine, theirs] = [points(stage), stage.transform(other).rotation];
+      close(
+        Math.abs(mine.x * theirs.x + mine.y * theirs.y + mine.z * theirs.z + mine.w * theirs.w),
+        1,
+      );
+      close(heading(where(stage).rotation), 0);
+    });
+  });
+
+  it('go by their own axes in a limb, as in Alice, so a hand isn’t bent to aim its fingers', async () => {
+    const handAt = { object: it_, joint: jointName('leftHand') };
+    const hand: Value = { kind: 'joint', object: it_, joint: 'leftHand' };
+    const stage = await loaded({
+      jointsFor: () => [handAt.joint],
+      jointTurns: new Map([[handAt.joint, axisTurns({ x: 1, y: 0, z: 0 }, 0.1)]]),
+    });
+    const own = () =>
+      (stage.answer({ kind: 'drawn', object: handAt, at: stage.time() }).value as DrawnPlace).axes;
+    drive(stage, 'turnToFace', hand, { target: obj(other) });
+    close(heading(own()), 0.25);
+    drive(stage, 'orientToUpright', hand, {});
+    close(rotate(own(), { x: 0, y: 1, z: 0 }).y, 1);
+    drive(stage, 'orientTo', hand, { target: obj(other) });
+    const [mine, theirs] = [own(), stage.transform(other).rotation];
+    close(
+      Math.abs(mine.x * theirs.x + mine.y * theirs.y + mine.z * theirs.z + mine.w * theirs.w),
+      1,
+    );
   });
 
   it("can't move, which is a fault at the block (decision 0051)", async () => {

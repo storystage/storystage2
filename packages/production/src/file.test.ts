@@ -447,6 +447,52 @@ describe('openProduction and versions (spec 03, 1.2)', () => {
     expect(lights.map((o) => o.light)).toEqual([light, undefined, undefined, undefined]);
   });
 
+  it('keeps 3D text’s words, a stand-in’s shape and a back colour (format 1.21.0)', () => {
+    const scene = p.scenes[0]!.id;
+    const { transform } = p.scenes[0]!.setup.objects[0]!;
+    let film: Production = p;
+    for (const what of [
+      { name: 'Title', class: 'Text', model: { standIn: 'Title' } },
+      {
+        name: 'Hoop',
+        class: 'Prop',
+        model: { standIn: 'Hoop', shape: 'ring', size: { x: 1, y: 0.1, z: 1 } },
+      },
+      { name: 'Sign', class: 'Billboard', model: { standIn: 'Sign', shape: 'billboard' } },
+    ] as const) {
+      const added = addObject(film, scene, { ...what, transform }, `Add ${what.name}`);
+      if (!added.ok) throw new Error(added.refusal.code);
+      film = added.step.production;
+    }
+    const words: Production = {
+      ...film,
+      scenes: film.scenes.map((s) => ({
+        ...s,
+        setup: {
+          ...s.setup,
+          objects: s.setup.objects.map((o) =>
+            o.class === 'Text'
+              ? { ...o, text: 'Once upon\na time' }
+              : o.class === 'Billboard'
+                ? { ...o, backPaint: '#000000' }
+                : o,
+          ),
+        },
+      })),
+    };
+    const opened = openProduction(saveProduction(words));
+    if (opened.status === 'broken') throw new Error(opened.problems.join(' / '));
+    expect(opened.status).toBe('ok');
+    expect(opened.production).toEqual(words);
+    // Moving it keeps them.
+    const moved = withObject(opened.production, scene, 'title', { opacity: 0.5 });
+    if ('code' in moved) throw new Error(moved.code);
+    expect(moved.scenes[0]!.setup.objects.find((o) => o.class === 'Text')).toMatchObject({
+      text: 'Once upon\na time',
+      opacity: 0.5,
+    });
+  });
+
   it('carries a stand-in’s size (format 1.2.0), and refuses one misshapen', () => {
     const [first, ...rest] = p.scenes;
     const [object, ...others] = first!.setup.objects;

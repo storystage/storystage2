@@ -6,11 +6,11 @@
 import { EVENTS } from './events.ts';
 
 /**
- * The events that wait for a click, a key, or something moved by the viewer. The others happen by themselves. A scene listening for
+ * The events that wait for a click, a key, the joystick, or something moved by the viewer. The others happen by themselves. A scene listening for
  * one of these waits for the viewer; one with only a question doesn't (spec 03, section 3.1).
  */
 export const VIEWER_EVENTS: readonly string[] = EVENTS.filter((e) =>
-  ['click', 'key', 'drag', 'dropped'].includes(e.from),
+  ['click', 'key', 'drag', 'dropped', 'steer', 'button'].includes(e.from),
 ).map((e) => e.name);
 
 /** The questions to the viewer. */
@@ -19,6 +19,7 @@ export const VIEWER_QUESTIONS = [
   'getStringFromUser',
   'getDoubleFromUser',
   'getIntegerFromUser',
+  'getChoiceFromUser',
 ] as const;
 
 export type ViewerQuestion = (typeof VIEWER_QUESTIONS)[number];

@@ -3,23 +3,33 @@
  * learner's own building matches, by the rule a build is held to (6.4). The learner builds every
  * block; code ticks a step off when one matches it. Pure: the runner gives it the scene as it is.
  */
-import type { Expression, ListenerDecl, NodeId, Statement, TypeDecl } from '@storystage/ast';
+import type {
+  Expression,
+  FieldDecl,
+  ListenerDecl,
+  NodeId,
+  Statement,
+  TypeDecl,
+} from '@storystage/ast';
 import type { SceneObjectSetup } from '@storystage/story-api';
 import { turnOf } from '@storystage/production';
-import { classOfType, findEntry, type ApiClass } from '@storystage/story-api';
+import { classOfType, findEntry, isViewerQuestion, type ApiClass } from '@storystage/story-api';
 import { defaultText, onlyInput, type OwnMove } from './own-moves.ts';
 import { asks, isDecision } from './decisions.ts';
 import { targetOf, type PlanStep } from './plans.ts';
 import { heldBy } from './repeats.ts';
 import { eventOf, holderOf } from './shape.ts';
 import { inBraces, variableType, variablesIn } from './names.ts';
-import { given, isCompareOp, type CompareOp } from './variables.ts';
+import { given, isCompareOp, setForm, type CompareOp } from './variables.ts';
+import { choicesOf, forFilm, shownWords } from './viewer.ts';
 import { listText, paintName, plainText } from './values.ts';
 
 /** What the ticks are worked out against: the scene now, and what counts as the learner's. */
 export interface ProgressWorld {
   /** The scene's class in the program: its fields, methods and listeners. */
   readonly type: TypeDecl;
+  /** The film's own variables (section 6.13). */
+  readonly film?: readonly FieldDecl[];
   /** An object's class, by its name in the scene (`this` is the scene). */
   readonly classOf: (name: string) => ApiClass | null;
   /** The scene's set-up objects, for `add` and `change` steps. */
@@ -106,6 +116,7 @@ function calls(world: ProgressWorld, loops: Loop[] = [], questions: Asked[] = []
   // A variable reads as a step gives it, in braces (6.13).
   const variables = new Set(variablesIn(world.type));
   const fields = new Map([
+    ...(world.film ?? []).map((f) => [f.id, inBraces(f.name)] as const),
     ...world.type.fields.map((f) => [f.id, variables.has(f) ? inBraces(f.name) : f.name] as const),
     // What each event gives, too.
     ...world.type.listeners.flatMap((l) => l.params.map((p) => [p.id, inBraces(p.name)] as const)),
@@ -250,26 +261,63 @@ function setValues(
     // Taking 1 away is adding -1; taking a variable away has no step yet.
     return Number.isFinite(Number(right)) ? new Map([['by', String(-Number(right))]]) : null;
   }
+  const asked = askedOfViewer(value, fields);
+  if (asked !== null) return asked;
+  const ends = randomEnds(value)?.map((end) => plainText(end, fields));
+  if (!ends || ends.includes(null)) return null;
+  // The block takes its ends either way round; a step's lowest comes first.
+  const [lowest, highest] =
+    Number(ends[0]) > Number(ends[1]) ? [ends[1]!, ends[0]!] : [ends[0]!, ends[1]!];
+  return new Map([
+    ['lowest', lowest],
+    ['highest', highest],
+  ]);
+}
+
+/** A question to the viewer, as a `set` step's settings say it, or null for anything else. */
+function askedOfViewer(
+  value: Expression,
+  fields: ReadonlyMap<NodeId, string>,
+): ReadonlyMap<string, string> | null {
   if (
-    value.kind === 'functionCall' &&
-    value.callee.kind === 'story' &&
-    value.callee.name === 'getRandomWholeNumber'
-  ) {
-    const lowest = value.args.a ? plainText(value.args.a, fields) : null;
-    const highest = value.args.b ? plainText(value.args.b, fields) : null;
-    if (lowest !== null && highest !== null)
-      return new Map([
-        ['lowest', lowest],
-        ['highest', highest],
-      ]);
-  }
-  return null;
+    value.kind !== 'functionCall' ||
+    value.callee.kind !== 'story' ||
+    !isViewerQuestion(value.callee.name)
+  )
+    return null;
+  const { message, choices } = value.args;
+  const said = [message, ...(choices?.kind === 'arrayOf' ? choices.items : [])].map((e) =>
+    e ? plainText(e, fields) : null,
+  );
+  if (said.includes(null) || (choices && choices.kind !== 'arrayOf')) return null;
+  return new Map(said.map((words, i) => [i === 0 ? 'ask' : `choice${i}`, words!] as const));
+}
+
+/**
+ * The two ends of a random whole number, or null for anything else. It's on no object now (spec 22,
+ * section 7.3), but a film made before that has the scene's own, which still plays.
+ */
+export function randomEnds(value: Expression): readonly [Expression, Expression] | null {
+  if (value.kind === 'randomNumber')
+    return value.gives === 'WholeNumber' ? [value.from, value.to] : null;
+  if (
+    value.kind !== 'functionCall' ||
+    value.callee.kind !== 'story' ||
+    value.callee.name !== 'getRandomWholeNumber'
+  )
+    return null;
+  const { a, b } = value.args;
+  return a && b ? [a, b] : null;
 }
 
 type Question = Pick<Asked, 'target' | 'question' | 'values' | 'is' | 'value'>;
-/** Each comparison's opposite, and the same one read from the other side. */
-const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
+/**
+ * Each comparison's opposite, and the same one read from the other side. "Ignoring capitals" has no
+ * opposite, so no step asks for one.
+ */
+const OPPOSITE: Readonly<Record<CompareOp, CompareOp | null>> = {
   equal: 'notEqual',
+  sameWord: null,
   notEqual: 'equal',
   less: 'greaterOrEqual',
   greaterOrEqual: 'less',
@@ -278,6 +326,7 @@ const OPPOSITE: Readonly<Record<CompareOp, CompareOp>> = {
 };
 const FLIPPED: Readonly<Record<CompareOp, CompareOp>> = {
   equal: 'equal',
+  sameWord: 'sameWord',
   notEqual: 'notEqual',
   less: 'greater',
   greater: 'less',
@@ -295,6 +344,7 @@ function question(condition: Expression, fields: ReadonlyMap<NodeId, string>): Q
   for (; e.kind === 'not'; e = e.value) is = !is;
   if (e.kind === 'compare') {
     const op = is ? e.op : OPPOSITE[e.op];
+    if (op === null) return [];
     const side = (asked: Expression, other: Expression, read: CompareOp): Question[] => {
       const value = plainText(other, fields);
       return value === null ? [] : askedOf(asked, fields).map((q) => ({ ...q, is: read, value }));
@@ -309,7 +359,7 @@ function askedOf(
   e: Expression,
   fields: ReadonlyMap<NodeId, string>,
 ): Pick<Asked, 'target' | 'question' | 'values'>[] {
-  if (e.kind === 'fieldRef' || e.kind === 'variableRef') {
+  if (e.kind === 'fieldRef' || e.kind === 'filmRef' || e.kind === 'variableRef') {
     const target = plainText(e, fields);
     return target === null ? [] : [{ target, question: '', values: new Map() }];
   }
@@ -327,7 +377,9 @@ function askedOf(
 
 /** Whether an if block asks a decision's question, with the same answer (section 6.13). */
 function asksIt(step: PlanStep, asked: Asked): boolean {
-  if (asked.target !== step.actor || asked.question !== step.action) return false;
+  if (asked.question !== step.action) return false;
+  // Nobody in the story asks the viewer, so whoever the learner's block is on will do.
+  if (asked.target !== step.actor && !isViewerQuestion(step.action)) return false;
   if (asked.is !== (given(step, 'is') ?? 'true')) return false;
   if (isCompareOp(asked.is) && !same(asked.value, given(step, 'value') ?? '')) return false;
   const target = targetOf(step);
@@ -359,6 +411,9 @@ function matches(
     const v = call.values.get(d.name);
     if (v === undefined || !same(v, d.value)) return false;
   }
+  // A choice the step didn't show is a different question.
+  if (step.kind === 'set' && setForm(step) === 'ask')
+    return call.values.size === choicesOf(step).length + 1;
   const target = targetOf(step);
   if (target !== '' && ![...call.values.values()].includes(target)) return false;
   // A line's words are a built-in's `text`, or the learner's only text input, whatever its name.
@@ -506,9 +561,10 @@ export function stepsDone(steps: readonly PlanStep[], world: ProgressWorld): boo
           (o) => o.id === step.actor && typeof o.model === 'string' && o.model === step.action,
         );
       case 'variable':
-        return variablesIn(world.type).some(
+        return (forFilm(step) ? (world.film ?? []) : variablesIn(world.type)).some(
           (f) =>
             f.name === step.action &&
+            (shownWords(step) === null || f.shown === shownWords(step)) &&
             variableType(f) === given(step, 'type') &&
             same(plainText(f.initial!, new Map()) ?? '', given(step, 'value') ?? ''),
         );

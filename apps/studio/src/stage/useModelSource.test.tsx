@@ -1,12 +1,18 @@
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
-import { exampleProduction, type Production, type ProductionFiles } from '@storystage/production';
+import {
+  exampleProduction,
+  type FilmPicture,
+  type Production,
+  type ProductionFiles,
+} from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { servingShelf, shelfSound, SHELF_DOOR, SHELF_WAVES } from '../sound/testing.ts';
 
 const SHELF_RAIN = shelfSound('kenney/Effect/rain', 'Rain', 4);
+import { FilmPictures } from '../picture/filmPictures.ts';
 import { useModelSource } from './useModelSource.ts';
 
 const host: HostInterface = {
@@ -87,6 +93,115 @@ describe('useModelSource', () => {
     rerender({ p: relisted({ id: 'class/Biped/another' }) });
     await result.current.prepare([]);
     expect(f.checks()).toBe(2);
+  });
+
+  it('holds a film’s models for an export while another film is opened, then lets them go', async () => {
+    const id = 'class/Prop/crate' as BackstageId;
+    const item = {
+      id,
+      section: 'props',
+      class: 'Prop',
+      displayName: 'Crate',
+      themes: [],
+      files: { model: 'model.glb', thumbnail: 'thumb.webp' },
+      joints: 'prop-only',
+      defaultSize: { height: 1 },
+      budget: { triangles: 12, textureMaxPx: 0 },
+      licence: 'own-work',
+      credit: 'Crate, made by our class',
+      source: { author: 'our class' },
+      origin: 'imported',
+      sketches: [],
+    };
+    const other = exampleProduction();
+    const p = {
+      ...other,
+      manifest: { ...other.manifest, models: [{ folder: 'crate', item }] },
+    } as unknown as Production;
+    const files: ProductionFiles = {
+      audio: new Map(),
+      models: new Map([['models/crate/model.glb', new Uint8Array([1])]]),
+    };
+    const startWorker = (): ImportWorker => {
+      let answer: ((event: { data: unknown }) => void) | null = null;
+      const data = { type: 'filmChecked', result: { checked: ['crate'], refused: [] } };
+      return {
+        postMessage: () => queueMicrotask(() => answer?.({ data })),
+        addEventListener: (type: string, listener: (event: { data: unknown }) => void) => {
+          if (type === 'message') answer = listener;
+        },
+        terminate: () => undefined,
+      } as ImportWorker;
+    };
+    const { result, rerender } = renderHook(
+      ({ film, given }) => useModelSource(host, film, given, { startWorker }),
+      { initialProps: { film: p, given: files } },
+    );
+    const first = result.current.hold();
+    const second = result.current.hold();
+    // Another film is opened before the first one's models have even been checked.
+    rerender({ film: other, given: NO_FILES });
+    await first.prepare([id]);
+    expect(first.source.find(id)).toMatchObject({ bytes: new Uint8Array([1]) });
+    expect(first.item(id)?.displayName).toBe('Crate');
+    // They aren't the film's that's open now.
+    await result.current.prepare([id]);
+    expect(result.current.source.find(id)).toBeNull();
+
+    first.release();
+    first.release();
+    expect(second.source.find(id)).not.toBeNull();
+    second.release();
+    expect(second.source.find(id)).toBeNull();
+  });
+
+  it('holds a film’s pictures for an export while another film is opened', () => {
+    const [sea, sky] = [new Uint8Array([1]), new Uint8Array([2])];
+    const pictures = new FilmPictures();
+    pictures.reset(new Map([['pictures/sea.png', sea]]));
+    const { result } = renderHook(() =>
+      useModelSource(host, exampleProduction(), NO_FILES, { pictures }),
+    );
+    const held = result.current.hold();
+    expect(held.source.picture('sea')).toBe(sea);
+    pictures.reset(new Map([['pictures/sky.png', sky]]));
+    expect(held.source.picture('sea')).toBe(sea);
+    // Nor has it the other film's.
+    expect(held.source.picture('sky')).toBeNull();
+    expect(result.current.source.picture!('sea')).toBeNull();
+    held.release();
+    expect(held.source.picture('sea')).toBeNull();
+  });
+
+  it('gives a stage the film’s pictures, one just added too, and one taken off, by their ids', () => {
+    const picture = (id: string): FilmPicture => ({
+      ...{ id, label: 'A picture', file: `${id}.png`, bytes: 1, width: 1, height: 1 },
+      ...{ licence: 'own-work', credit: 'Our class' },
+    });
+    const filmWith = (...ids: string[]): Production => {
+      const p = exampleProduction();
+      return { ...p, manifest: { ...p.manifest, pictures: ids.map(picture) } };
+    };
+    const pictures = new FilmPictures();
+    pictures.reset(new Map([['pictures/sea.png', new Uint8Array([1])]]));
+    const { result, rerender } = renderHook(
+      ({ p }) => useModelSource(host, p, NO_FILES, { pictures }),
+      { initialProps: { p: filmWith('sea') } },
+    );
+    const { source } = result.current;
+    expect(source.picture!('sea')).toEqual(new Uint8Array([1]));
+    expect(source.picture!('sky')).toBeNull();
+    pictures.add(picture('sky'), new Uint8Array([2]));
+    rerender({ p: filmWith('sea', 'sky', 'lost') });
+    expect(source.picture!('sky')).toEqual(new Uint8Array([2]));
+    expect(source.picture!('lost')).toBeNull();
+    // Only a whole id is a picture's.
+    expect(source.picture!('se')).toBeNull();
+    // An export that began before it was taken off still shows it.
+    rerender({ p: filmWith('sky') });
+    expect(source.picture!('sea')).toEqual(new Uint8Array([1]));
+    // The same source, so no stage starts again.
+    expect(result.current.source).toBe(source);
   });
 
   it('lists the shipped sound shelf, and reads a shelf sound’s file once (spec 17 section 2b)', async () => {
@@ -255,7 +370,7 @@ describe('useModelSource', () => {
     await result.current.prepare([crate.id]);
     const found = () => result.current.source.find(crate.id as BackstageId);
     const before = found();
-    expect(before).toMatchObject({ url: expect.stringMatching(/^blob:/) });
+    expect(before).toMatchObject({ url: '', bytes: new Uint8Array([1]) });
 
     stored = [crate, duck];
     await act(() => result.current.relistClass());

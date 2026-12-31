@@ -37,6 +37,24 @@ describe('what a gamepad says', () => {
       button2: false,
     });
   });
+
+  // The owner's, over Bluetooth on Windows (30 Dec 2026): 18 buttons, where a cable gives 17.
+  it('does nothing with any other button, one past the standard layout included', () => {
+    const others = Array.from({ length: 18 }, (_, i) => i).filter(
+      (i) => ![0, 1, 12, 13, 14, 15].includes(i),
+    );
+    const all = Array.from({ length: 18 }, (_, i) => ({
+      pressed: others.includes(i),
+      touched: false,
+      value: 0,
+    }));
+    expect(others).toContain(17);
+    expect(readPad(pad({ buttons: all }))).toEqual({
+      push: NO_PUSH,
+      button1: false,
+      button2: false,
+    });
+  });
 });
 
 describe('following one', () => {
@@ -64,6 +82,7 @@ describe('following one', () => {
     const stop = watchPads({
       onReady: () => heard.push('ready'),
       onLost: () => heard.push('lost'),
+      onUnknown: (there) => heard.push(there ? 'unknown' : 'no unknown'),
       onState: (s) => (state = s),
     });
     return { heard, stop, state: () => state };
@@ -95,16 +114,43 @@ describe('following one', () => {
     expect(frames).toHaveLength(0);
   });
 
-  it('takes no notice of one whose layout isn’t known, or never touched', () => {
+  it('only says there’s one whose layout isn’t known, and takes no notice of one never touched', () => {
     const { heard, state } = watching();
     here = [pad({ mapping: '' as GamepadMappingType, buttons: buttons(0) })];
     tell('gamepadconnected', here[0]!);
-    expect(heard).toEqual([]);
-    here = [pad()];
     tell('gamepadconnected', here[0]!);
+    expect(heard).toEqual(['unknown']);
+    // One that works is there too, so there's nothing to put right.
+    here = [here[0]!, pad({ index: 1 })];
+    tell('gamepadconnected', here[1]!);
     frame();
-    tell('gamepaddisconnected', here[0]!);
-    expect(heard).toEqual(['ready']);
+    expect(heard).toEqual(['unknown', 'no unknown', 'ready']);
+    const known = here[1]!;
+    here = [here[0]!];
+    tell('gamepaddisconnected', known);
+    expect(heard.slice(3)).toEqual(['unknown']);
+    here = [];
+    tell('gamepaddisconnected', pad({ mapping: '' as GamepadMappingType }));
+    expect(heard.slice(4)).toEqual(['no unknown']);
     expect(state()).toBeNull();
+  });
+
+  it('knows of one that was there before the film was opened', () => {
+    here = [pad({ mapping: '' as GamepadMappingType })];
+    expect(watching().heard).toEqual(['unknown']);
+  });
+
+  it('finds none where a page may not ask, as in another site’s frame (S1)', () => {
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => {
+        throw new DOMException('Not allowed', 'SecurityError');
+      },
+    });
+    const { heard, state, stop } = watching();
+    tell('gamepaddisconnected', pad());
+    expect(heard).toEqual([]);
+    expect(state()).toBeNull();
+    stop();
   });
 });

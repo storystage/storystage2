@@ -5,7 +5,8 @@
  * with a starting value (`FieldDecl.initial`), as Alice's scene properties are; the scene's
  * objects are fields too, but with no starting value, as their set-up says where they start.
  * Each function here gives the edits for one undo step and applies nothing, as `parameters.ts`'s
- * do; the studio's "Add a scene variable…" (S5) calls them.
+ * do; the studio's "Add a scene variable…" (S5) calls them. The film's own variables are fields too,
+ * of no type (`film-variables.ts`), and what changes, removes or looks for a variable takes either.
  */
 import {
   idMinter,
@@ -21,12 +22,14 @@ import {
 } from '@storystage/ast';
 import { indexOf } from './cache.ts';
 import { PARAMETER_TYPES, parameterNameProblem, type ParameterProblem } from './parameters.ts';
+import { filmVariableNameProblem } from './film-variables.ts';
 import { fill, word } from './words.ts';
 
 /** What a scene variable can hold: a number, a whole number, words, or true or false. */
 export const SCENE_VARIABLE_TYPES: readonly TypeRef[] = PARAMETER_TYPES;
 
-const holds = (type: TypeRef): boolean =>
+/** Whether `type` is one of those four. */
+export const holds = (type: TypeRef): boolean =>
   type.kind === 'story' &&
   SCENE_VARIABLE_TYPES.some((t) => t.kind === 'story' && t.name === type.name);
 
@@ -35,16 +38,32 @@ export function isSceneVariable(field: FieldDecl): boolean {
   return field.initial !== null && holds(field.type);
 }
 
+/**
+ * Whether `field` is a list the scene remembers (27.9; `scene-lists.ts`). Kept apart from
+ * `isSceneVariable`, so that nothing that expects one value is handed a list.
+ */
+export function isSceneList(field: FieldDecl): boolean {
+  return field.initial !== null && field.type.kind === 'array';
+}
+
 /** The scene variables of the type `scene`, in the order they were made. */
 export function sceneVariablesOf(program: Program, scene: NodeId): readonly FieldDecl[] {
   const type = indexOf(program).get(scene)?.node;
   return type?.kind === 'type' ? type.fields.filter(isSceneVariable) : [];
 }
 
-/** The scene variable `id` and its type, or `null` if it isn't one. */
-function variableOf(program: Program, id: NodeId): { field: FieldDecl; owner: TypeDecl } | null {
+/**
+ * The scene variable or scene list `id` and its type, or one of the film's variables, with no type;
+ * `null` for anything else.
+ */
+function variableOf(
+  program: Program,
+  id: NodeId,
+): { field: FieldDecl; owner: TypeDecl | null } | null {
   const at = indexOf(program).get(id);
-  if (at?.node.kind !== 'field' || at.parent === null || !isSceneVariable(at.node)) return null;
+  if (at?.node.kind !== 'field') return null;
+  if (!isSceneVariable(at.node) && !isSceneList(at.node)) return null;
+  if (at.parent === null) return { field: at.node, owner: null };
   const owner = indexOf(program).get(at.parent)?.node;
   return owner?.kind === 'type' ? { field: at.node, owner } : null;
 }
@@ -52,7 +71,8 @@ function variableOf(program: Program, id: NodeId): { field: FieldDecl; owner: Ty
 /**
  * Why `name` can't be a scene variable of `scene`, or `null` if it can: the same rules as an
  * input's name, and not the name of anything else in the scene (an object, a method, another
- * variable, or a name inside its code). `except`: one being renamed.
+ * variable, or a name inside its code) or of one of the film's variables. `except`: one being
+ * renamed.
  */
 export function sceneVariableNameProblem(
   program: Program,
@@ -98,7 +118,7 @@ export function startingValue(type: TypeRef, mint: () => NodeId): Expression {
 }
 
 /** Whether `value` is a fixed value of `type`, as a starting value must be. */
-function startsAs(value: Expression, type: TypeRef): boolean {
+export function startsAs(value: Expression, type: TypeRef): boolean {
   if (type.kind !== 'story') return false;
   switch (type.name) {
     case 'Number':
@@ -148,7 +168,7 @@ export function addSceneVariable(
   };
 }
 
-/** Renames the scene variable `variable`, or `null` if the name won't do. Its uses follow by id. */
+/** Renames a scene or film variable, or `null` if the name won't do. Its uses follow by id. */
 export function renameSceneVariable(
   program: Program,
   variable: NodeId,
@@ -158,12 +178,20 @@ export function renameSceneVariable(
   const found = variableOf(program, variable);
   if (!found) return null;
   if (name === found.field.name) return [];
-  if (sceneVariableNameProblem(program, found.owner.id, name, variable) !== null) return null;
-  const said = label ?? fill(word('sceneVariable.renamed'), { old: found.field.name, name });
+  const problem = found.owner
+    ? sceneVariableNameProblem(program, found.owner.id, name, variable)
+    : filmVariableNameProblem(program, name, variable);
+  if (problem !== null) return null;
+  const said =
+    label ??
+    fill(word(found.owner ? 'sceneVariable.renamed' : 'filmVariable.renamed'), {
+      old: found.field.name,
+      name,
+    });
   return [{ kind: 'rename', node: variable, name, label: said }];
 }
 
-/** Changes what the scene variable starts as, or `null` if it isn't a fixed value of its type. */
+/** Changes what a scene or film variable starts as, or `null` if it isn't a fixed value of its type. */
 export function restartSceneVariable(
   program: Program,
   variable: NodeId,
@@ -176,11 +204,11 @@ export function restartSceneVariable(
   return [{ kind: 'setArgument', node: variable, slot: 'initial', value: initial, label: said }];
 }
 
-/** Every value that reads or sets the scene variable `variable`. */
+/** Every value that reads or sets a scene variable, or one of the film's, in any scene. */
 export function sceneVariableUses(program: Program, variable: NodeId): readonly NodeId[] {
   const uses: NodeId[] = [];
   walkProgram(program, (n) => {
-    if (n.kind === 'fieldRef' && n.field === variable) uses.push(n.id);
+    if ((n.kind === 'fieldRef' || n.kind === 'filmRef') && n.field === variable) uses.push(n.id);
   });
   return uses;
 }
@@ -191,8 +219,8 @@ export type RemovedSceneVariable =
   | { readonly usedBy: readonly NodeId[] };
 
 /**
- * Takes the scene variable `variable` out. Refused while the code uses it, with the values that
- * do, as an input in use is. `null` if it isn't a scene variable.
+ * Takes a scene variable, or one of the film's, out. Refused while the code uses it, with the values
+ * that do, as an input in use is. `null` if it's neither.
  */
 export function removeSceneVariable(
   program: Program,
@@ -203,6 +231,10 @@ export function removeSceneVariable(
   if (!found) return null;
   const usedBy = sceneVariableUses(program, variable);
   if (usedBy.length > 0) return { usedBy };
-  const said = label ?? fill(word('sceneVariable.removed'), { name: found.field.name });
+  const said =
+    label ??
+    fill(word(found.owner ? 'sceneVariable.removed' : 'filmVariable.removed'), {
+      name: found.field.name,
+    });
   return { edits: [{ kind: 'remove', node: variable, label: said }] };
 }
