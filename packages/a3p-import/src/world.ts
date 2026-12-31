@@ -441,6 +441,12 @@ function inkHeight(text: string): number {
   return top + (/[gjpqyQ,;()[\]{}|@$_]/.test(text) ? 0.21 : 0);
 }
 
+/**
+ * How thick letters come in, for their height: as StoryStage's own are (the owner, 31 December
+ * 2026). Alice's are 2%, which from the side is hardly there.
+ */
+const TEXT_THICKNESS = 0.08;
+
 /** Alice's letters are 12 high before they're scaled, and start scaled to 1 metre. */
 const ALICE_LETTERS = 12;
 
@@ -455,12 +461,12 @@ function textSize(text: string, size: Vec3 | null, scale: Vec3 | null): Vec3 {
       : size && size.y > 0
         ? size.y / inkHeight(text)
         : 1;
-  // Only the height counts. The width is about what its words come to.
+  // The height and thickness count. The width is about what its words come to.
   return {
     x: size && size.x > 0 && !scale ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
     // Alice gives the letters' size, and `StandIn.size` the whole line's.
     y: letters / TEXT_LETTERS,
-    z: 0.02 * letters,
+    z: TEXT_THICKNESS * letters,
   };
 }
 
