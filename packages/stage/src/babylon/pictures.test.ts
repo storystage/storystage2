@@ -336,6 +336,20 @@ describe('pictures on a billboard', () => {
       }
   });
 
+  it('has shadows fall on it on a shape, but not on a billboard', async () => {
+    const model = { standIn: 'Shape', shape: 'box', size: { x: 1, y: 1, z: 1 } } as const;
+    const shape = { class: 'Prop', model, frontPicture: 'square' } as const;
+    const { stage } = await load(setup({ frontPicture: 'square' }, shape), {
+      square: png(10, 10),
+    });
+    const isShaded = (name: string) =>
+      !!sceneOf(stage)
+        .meshes.find((m) => m.name === name)!
+        .material!.pluginManager?.getPlugin('StageShadow');
+    expect(isShaded('sign1 picture')).toBe(true);
+    expect(isShaded('sign front picture')).toBe(false);
+  });
+
   it('changes its light on a shape as soon as the set-up says so', async () => {
     const model = { standIn: 'Shape', shape: 'box', size: { x: 1, y: 1, z: 1 } } as const;
     const box = (more: object) =>

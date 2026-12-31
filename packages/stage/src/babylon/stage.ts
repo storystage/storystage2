@@ -2437,8 +2437,9 @@ function castShadows(
   if (casters.length === 0 && !rails) return null;
   if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
+  const shaded = new Set([...objects.values()].flatMap((o) => o.view.unlitShaded));
   const surfaces = scene.meshes
-    .filter((mesh) => lit(mesh) && !glowing.has(mesh))
+    .filter((mesh) => (lit(mesh) || shaded.has(mesh)) && !glowing.has(mesh))
     .map((mesh) => mesh.material as StandardMaterial);
   return new MappedShadows(scene, casters, new Set(surfaces), SHADOW, rails);
 }

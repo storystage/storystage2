@@ -860,6 +860,11 @@ export class ObjectView {
     return this.meshes.filter((m) => m.isEnabled() && m.visibility > 0);
   }
 
+  /** What of it has shadows fall on it though no light does: a shape's picture. */
+  get unlitShaded(): readonly AbstractMesh[] {
+    return [];
+  }
+
   /** What of it casts a shadow though no light falls on it: a billboard's pictures. */
   get unlitCasters(): readonly AbstractMesh[] {
     return [];

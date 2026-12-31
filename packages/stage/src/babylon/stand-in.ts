@@ -209,6 +209,11 @@ class PicturedShape extends ObjectView {
     if (this.fit) this.refit(this.fit, where.scale);
   }
 
+  /** Shadows fall on it, or whatever stands on it would seem to float. */
+  override get unlitShaded(): readonly AbstractMesh[] {
+    return [this.picture];
+  }
+
   /** Alice's is the shape itself, so it casts the shadow. A learner's lies on what casts it. */
   override get unlitCasters(): readonly AbstractMesh[] {
     return this.hidden ? [this.picture] : [];
