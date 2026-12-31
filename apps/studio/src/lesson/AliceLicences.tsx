@@ -1,7 +1,7 @@
 /**
  * **Where did these come from?** (decision 0095; `07-ux.md` section 9.3): the licence questions
- * for the sounds and models an Alice file brought in, all in one dialog before its film opens. Each
- * is a row that unfolds to the questions a sound's or a model's own import asks, one at a time.
+ * for the sounds, models and pictures an Alice file brought in, all in one dialog before its film
+ * opens. Each is a row (all the pictures are one) that unfolds to the questions a sound's or a model's own import asks, one at a time.
  * "Not sure about the rest" answers every row nobody has answered. Cancel opens nothing.
  *
  * **Where the models came from…** in the Film menu is the same list for a film that's open already
@@ -21,6 +21,20 @@ import {
 import '../sound/sound.css';
 import { words } from '../strings.ts';
 import { withAnswers, type AliceAsk } from './aliceAsk.ts';
+
+const ICONS = { sound: 'music_note', model: 'view_in_ar', picture: 'image' } as const;
+
+/** One answer stands for them all, and what to do first if one shows somebody (D). */
+function AboutPictures({ count }: { readonly count: number }) {
+  return (
+    <>
+      {count > 1 && (
+        <p className="al-summary">{words.t('alice.ask.forAll', { count: String(count) })}</p>
+      )}
+      <p className="al-summary">{words.plural('alice.ask.people', count)}</p>
+    </>
+  );
+}
 
 export function AliceLicences({
   production,
@@ -67,6 +81,9 @@ export function AliceLicences({
     list.current.scrollTop +=
       item.getBoundingClientRect().top - list.current.getBoundingClientRect().top;
   }, [open, missing]);
+  /** How many things there are, as all the pictures are one row. */
+  const count = asks.reduce((n, a) => n + (a.kind === 'picture' ? a.ids.length : 1), 0);
+  const onlyPictures = asks.every((a) => a.kind === 'picture');
   const left = fields.filter((f) => f.choice === '').length;
 
   const answer = (next: readonly LicenceFields[]) => {
@@ -90,12 +107,14 @@ export function AliceLicences({
       // Not by a stray click or Escape, which would lose every answer: Cancel does it.
       isDismissable={false}
       onOpenChange={(isOpen) => !isOpen && onCancel()}
-      title={before ? words.t('film.models.title') : words.plural('alice.ask.title', asks.length)}
+      title={before ? words.t('film.models.title') : words.plural('alice.ask.title', count)}
       icon="edit_note"
       width={680}
     >
       <p className="al-summary">
-        {before ? words.t('film.models.intro') : words.plural('alice.ask.intro', asks.length)}
+        {before
+          ? words.t('film.models.intro')
+          : words.plural(onlyPictures ? 'alice.ask.introPictures' : 'alice.ask.intro', count)}
       </p>
       {problem && <LicenceProblems problems={[problem]} />}
       <ul className="al-asks" ref={list}>
@@ -113,7 +132,7 @@ export function AliceLicences({
                   aria-expanded={isOpen}
                   onPress={() => setOpen(isOpen ? null : at)}
                 >
-                  <Icon name={ask.kind === 'sound' ? 'music_note' : 'view_in_ar'} />
+                  <Icon name={ICONS[ask.kind]} />
                   <span className="al-ask-name">
                     <span className="al-what">{ask.name}</span>{' '}
                     <span className="al-where">{words.t(`alice.ask.${ask.kind}`)}</span>
@@ -134,9 +153,10 @@ export function AliceLicences({
                       {words.t('alice.ask.saidMaker', { maker: ask.maker })}
                     </p>
                   )}
+                  {ask.kind === 'picture' && <AboutPictures count={ask.ids.length} />}
                   <LicenceStep
-                    of={ask.kind}
-                    firstNames={before !== undefined}
+                    of={ask.kind === 'picture' && ask.ids.length > 1 ? 'pictures' : ask.kind}
+                    firstNames={before !== undefined || ask.kind === 'picture'}
                     value={value}
                     onChange={(next) => change(at, next)}
                     {...(ask.maker ? { suggestedMaker: ask.maker } : {})}

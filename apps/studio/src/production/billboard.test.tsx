@@ -3,6 +3,8 @@ import {
   exampleProduction,
   isInteractive,
   PICTURE_REFUSALS,
+  withPicture,
+  type FilmPicture,
   type Production,
 } from '@storystage/production';
 import { IDENTITY, STARTING_SIZE } from '@storystage/story-api';
@@ -64,16 +66,56 @@ function withBoard(): Production {
   return added.step.production;
 }
 
+/** A picture an Alice world brought in, as S6's import leaves it. */
+const PICTURE: FilmPicture = {
+  id: 'picture1',
+  file: 'picture1.png',
+  label: 'A picture',
+  width: 200,
+  height: 100,
+  bytes: 9,
+  licence: 'not-sure',
+  credit: 'Picture, source not checked',
+};
+
+/** A ball called billboard, which the import gave a picture. */
+function withBall(): Production {
+  const p = exampleProduction();
+  const added = addObject(
+    p,
+    p.scenes[0]!.id,
+    {
+      model: { standIn: 'Ball', shape: 'ball', size: STARTING_SIZE.ball },
+      class: 'Prop',
+      name: 'billboard',
+      transform: IDENTITY,
+    },
+    'Add ball',
+  );
+  if (!added.ok) throw new Error(added.refusal.code);
+  const pictured = withPicture(
+    added.step.production,
+    p.scenes[0]!.id,
+    'billboard',
+    'front',
+    PICTURE,
+  );
+  if ('code' in pictured) throw new Error(pictured.code);
+  return pictured;
+}
+
 function show({
+  film = withBoard(),
   canAdd = true,
   from = 'school',
   redraw = async (bytes) => ({ bytes, width: 200, height: 100 }),
 }: {
+  film?: Production;
   canAdd?: boolean;
   from?: SettingsFrom;
   redraw?: NonNullable<PictureTools['redraw']>;
 } = {}) {
-  const p = withBoard();
+  const p = film;
   const files = new FilmPictures();
   const said: string[] = [];
   let latest: Studio;
@@ -224,6 +266,18 @@ describe('a billboard’s pictures', () => {
     expect(pictures()[0]!.licence).toBe('own-work');
   });
 
+  it('aren’t asked about in another film, opened while one was being read (S8)', async () => {
+    let drawn = (_: { bytes: Uint8Array; width: number; height: number }) => {};
+    const redraw = vi.fn(() => new Promise<Parameters<typeof drawn>[0]>((done) => (drawn = done)));
+    const { files, side } = show({ redraw });
+    give('front');
+    await waitFor(() => expect(redraw).toHaveBeenCalled());
+    files.reset(undefined);
+    await act(async () => drawn({ bytes: png(200, 100), width: 200, height: 100 }));
+    await waitFor(() => expect(side('Front picture').queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('say why one can’t be added', async () => {
     const { side, pictures } = show({ redraw: () => Promise.reject(new Error('no')) });
     give('front', new Uint8Array([1, 2, 3]));
@@ -285,6 +339,49 @@ describe('how big a picture is best (the owner, 30 Dec 2026)', () => {
     await finish(user);
     expect(side('Front picture').getByRole('img')).toBeTruthy();
     expect(screen.queryByText(/^This picture is small/)).toBeNull();
+  });
+});
+
+describe('a picture on a shape, which only an Alice world brings', () => {
+  it('can be described, said where it’s from and taken off, but not added or changed', async () => {
+    const user = userEvent.setup();
+    const { board, pictures, said, studio } = show({ film: withBall() });
+    const row = () => screen.queryByRole('group', { name: 'Picture' });
+    const inRow = within(row()!);
+    expect(inRow.queryByRole('button', { name: /^(Add|Change)/ })).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    // Nobody can choose a bigger one here.
+    expect(screen.queryByText(/^(This picture is small|Best size)/)).toBeNull();
+    // Why its colour seems to do nothing.
+    expect(screen.getByText('The colour shows where there’s no picture.')).toBeTruthy();
+
+    await user.type(inRow.getByRole('textbox', { name: 'What’s in the picture?' }), '!');
+    expect(pictures()[0]!.label).toBe('A picture!');
+    await user.click(
+      inRow.getByRole('button', { name: 'Where it came from… (the picture on billboard)' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Where the picture came from' });
+    await user.click(within(dialog).getByText('Made it myself', { exact: true }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(pictures()[0]!.licence).toBe('own-work');
+
+    await user.click(inRow.getByRole('button', { name: 'Remove picture from billboard' }));
+    expect(board().frontPicture).toBeUndefined();
+    expect(said.at(-1)).toBe('billboard has no picture now.');
+    // The whole row has gone, so the object's own settings have the keyboard.
+    expect(row()).toBeNull();
+    expect(screen.queryByText('The colour shows where there’s no picture.')).toBeNull();
+    expect(document.activeElement?.className).toBe('pr-object-fields');
+    act(() => void studio().undo());
+    expect(row()).not.toBeNull();
+  });
+
+  it('has no row on a shape without one', () => {
+    const film = withPicture(withBall(), withBall().scenes[0]!.id, 'billboard', 'front', null);
+    if ('code' in film) throw new Error(film.code);
+    show({ film });
+    expect(screen.queryByRole('group', { name: 'Picture' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Where billboard is' })).toBeTruthy();
   });
 });
 

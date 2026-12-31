@@ -121,6 +121,58 @@ function placement(t: Transform): JsonObject {
   };
 }
 
+/**
+ * The parts of `from` named in `parts`, and nothing else it holds. The rule (spec 04, section 2.6):
+ * nothing new in a film goes to Claude until it's named in this file.
+ */
+function only<T extends object>(from: T, parts: readonly (keyof T & string)[]): JsonObject {
+  return Object.fromEntries(
+    parts.flatMap((part) => (from[part] === undefined ? [] : [[part, from[part] as Json]])),
+  );
+}
+
+/**
+ * A model as it's sent: its Backstage id, or what a stand-in is called, its shape and its size. So
+ * nothing the film's file keeps of a billboard's pictures can go along: not a picture, nor its file's
+ * name, nor the name a learner gave it (the owner, 30 Dec 2026). Any of them can be a child's name.
+ */
+function modelSent(model: SceneObjectSetup['model']): Json {
+  if (typeof model === 'string') return model;
+  const { standIn, shape, size } = model;
+  return {
+    standIn,
+    ...(shape !== undefined ? { shape } : {}),
+    ...(size !== undefined
+      ? { size: { x: round(size.x), y: round(size.y), z: round(size.z) } }
+      : {}),
+  };
+}
+
+/** The most characters of a 3D text's words that are sent: a scene can have many, of 1,000 each. */
+const WORDS_SENT = 200;
+
+/** Words as they're sent, whole or cut with "…". Counted by character, so an emoji isn't halved. */
+function cutWords(words: string): string {
+  const all = [...words];
+  return all.length <= WORDS_SENT ? words : `${all.slice(0, WORDS_SENT).join('')}…`;
+}
+
+/**
+ * Which sides of a billboard have a picture, or that a shape from an Alice world has one, and nothing
+ * else about it: not even its id, which is made from its bytes (the owner, 30 Dec 2026). Anything
+ * more needs asking D first.
+ */
+function picturesOn({ class: cls, frontPicture, backPicture }: SceneObjectSetup): JsonObject {
+  // A ball has no front.
+  if (cls !== 'Billboard')
+    return frontPicture === undefined && backPicture === undefined ? {} : { picture: true };
+  const sides = [
+    ...(frontPicture === undefined ? [] : ['front']),
+    ...(backPicture === undefined ? [] : ['back']),
+  ];
+  return sides.length > 0 ? { pictures: sides } : {};
+}
+
 function object(
   o: SceneObjectSetup,
   camera: SceneSetup['camera'],
@@ -128,15 +180,20 @@ function object(
 ): JsonObject {
   return {
     id: o.id,
-    model: o.model as Json,
+    model: modelSent(o.model),
     class: o.class,
+    // What a 3D text says as the scene starts. Empty, it shows nothing.
+    ...(o.text !== undefined ? { text: cutWords(o.text) } : {}),
     ...placement(o.transform),
     side: pictureSide(camera, o.transform.position),
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),
-    ...(o.paint !== undefined ? { paint: o.paint } : {}),
+    ...only(o, ['paint', 'backPaint']),
+    ...picturesOn(o),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
     // A light's own values, where its set-up changes its item's; and whether it gives any light.
-    ...(o.light && Object.keys(o.light).length > 0 ? { light: o.light as JsonObject } : {}),
+    ...(o.light && Object.keys(o.light).length > 0
+      ? { light: only(o.light, ['colour', 'brightness', 'reach', 'coneDegrees']) }
+      : {}),
     ...(dark.has(String(o.id)) ? { shines: false } : {}),
   };
 }
@@ -163,7 +220,7 @@ function setupData(setup: SceneSetup): JsonObject {
   const { camera } = setup;
   const dark = darkLights(setup.objects);
   return {
-    backdrop: setup.backdrop as JsonObject,
+    backdrop: only(setup.backdrop, ['ground', 'sky', 'lighting', 'fog']),
     objects: setup.objects.map((o) => object(o, camera, dark)),
     camera: {
       ...placement(camera.transform),
@@ -247,7 +304,7 @@ function line(l: ScriptLine): JsonObject {
 function sketch(s: PlacedSketch): JsonObject {
   return {
     id: s.id,
-    item: s.item as Json,
+    item: modelSent(s.item),
     facing: s.facing,
     x: round(s.x),
     y: round(s.y),
@@ -304,8 +361,16 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
   return {
     // Empty while they're still what an Alice import put there: nobody's story yet (#1609).
     ...ownStory(p.storyboard),
-    arc: arc as unknown as Json,
-    cards: cards as unknown as Json,
+    arc: {
+      template:
+        typeof arc.template === 'string' ? arc.template : only(arc.template, ['curriculum']),
+      parts: [...arc.parts],
+    },
+    cards: cards.map((c) => ({
+      // Not its retake notes: learners write those to each other, about a performance (S1, 30 Dec).
+      ...only(c, ['id', 'heading', 'arcPart']),
+      cast: c.cast.map(modelSent),
+    })),
     script: p.script.filter((l) => keep(l.scene)).map(line),
     frames: frames.map((f) => frame(p, f, numberOf(f), keep(f.scene))),
   };

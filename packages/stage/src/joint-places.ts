@@ -7,13 +7,19 @@
  * learner's turns alone put it.
  */
 import { jointsOf, skeletonOf } from '@storystage/backstage';
-import type { JointName, Quat, StoryClass, Vec3 } from '@storystage/story-api';
+import {
+  inLimb,
+  type JointName,
+  type Quat,
+  type StoryClass,
+  type Vec3,
+} from '@storystage/story-api';
 import type { Shown } from './actions.ts';
 import type { Box } from './hull.ts';
 import type { Body } from './humanoid/body.ts';
 import { modelTurns, type HumanPose } from './humanoid/pose.ts';
 import { restCorrections } from './humanoid/rest.ts';
-import { IDENTITY_Q, add, conjugate, mul, rotate, sub } from './math.ts';
+import { IDENTITY_Q, add, conjugate, length, mul, rotate, sub, unit } from './math.ts';
 import type { Rod } from './rods.ts';
 
 type Turns = ReadonlyMap<JointName, Quat>;
@@ -135,6 +141,39 @@ function swung(now: JointsNow, posed: Frames = () => null): Frames {
 /** Where `joint` is, and how it's turned from its rest, in its model's axes at scale 1. */
 export function jointNow(joint: JointName, now: JointsNow): Frame | null {
   return frames(now)(joint);
+}
+
+/** A foot and its toes point as the model faces, not along the leg. */
+const FOOT = /[Ff]oot|Toe/;
+
+/**
+ * Which way each joint points at rest, in the model's axes: an arm's, a leg's or a tail's along it,
+ * to the joints that hang from it, or on from the one it hangs from; any other's as its model faces.
+ * It's what Alice's own models do, whose joints were made to point (S3 measured all 476 characters).
+ */
+export function jointFronts(
+  rest: ReadonlyMap<JointName, Vec3>,
+  parents: ReadonlyMap<JointName, JointName | null>,
+): Map<JointName, Quat> {
+  const fronts = new Map<JointName, Quat>();
+  for (const [joint, here] of rest) {
+    if (!inLimb(joint) || FOOT.test(joint)) continue;
+    const next = [...rest].filter(([j]) => parents.get(j) === joint);
+    const above = rest.get(parents.get(joint) ?? ('' as JointName));
+    const on = next.reduce((sum, [, p]) => add(sum, sub(p, here)), { x: 0, y: 0, z: 0 });
+    const along = length(on) > SAME_PLACE ? on : above ? sub(here, above) : null;
+    if (along && length(along) > SAME_PLACE) fronts.set(joint, fromFront(unit(along)!));
+  }
+  return fronts;
+}
+
+/** Joints closer than this, in metres, are in one place. */
+const SAME_PLACE = 1e-4;
+
+/** The shortest turn from +Z to `way`; for straight behind, half a turn about +Y. */
+function fromFront(way: Vec3): Quat {
+  const n = Math.sqrt(2 * (1 + way.z));
+  return n < 1e-6 ? { x: 0, y: 1, z: 0, w: 0 } : { x: -way.y / n, y: way.x / n, z: 0, w: n / 2 };
 }
 
 /** What small joints a hand, a foot or a head carries with it, and counts as its own skin. */

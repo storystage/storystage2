@@ -37,6 +37,24 @@ describe('what a gamepad says', () => {
       button2: false,
     });
   });
+
+  // The owner's, over Bluetooth on Windows (30 Dec 2026): 18 buttons, where a cable gives 17.
+  it('does nothing with any other button, one past the standard layout included', () => {
+    const others = Array.from({ length: 18 }, (_, i) => i).filter(
+      (i) => ![0, 1, 12, 13, 14, 15].includes(i),
+    );
+    const all = Array.from({ length: 18 }, (_, i) => ({
+      pressed: others.includes(i),
+      touched: false,
+      value: 0,
+    }));
+    expect(others).toContain(17);
+    expect(readPad(pad({ buttons: all }))).toEqual({
+      push: NO_PUSH,
+      button1: false,
+      button2: false,
+    });
+  });
 });
 
 describe('following one', () => {
