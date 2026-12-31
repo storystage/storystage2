@@ -198,6 +198,7 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   delete rest.frontPicture;
   delete rest.backPicture;
   delete rest.pictureLayout;
+  delete rest.pictureLight;
   const has = new Set<string>(item.joints === 'prop-only' ? [] : item.joints);
   const turned = Object.entries(joints ?? {});
   const fits = item.class === object.class ? turned.filter(([joint]) => has.has(joint)) : [];
