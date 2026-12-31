@@ -1165,7 +1165,7 @@ export function buildProgram(
       if (def?.name !== 'paint') continue;
       const made = given && nodeProp(given, 'constructor')?.java;
       if (made?.kind === 'constructor' && made.declaringClass.endsWith('.ImageSource'))
-        return 'StoryStage can’t paint something with a picture yet';
+        return 'No block here can put a picture on something';
       if (given?.type === 'NullLiteral') return 'It had no paint in Alice';
     }
     return null;

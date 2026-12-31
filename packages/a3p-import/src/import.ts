@@ -116,6 +116,18 @@ export interface AliceSound {
   readonly stop: number | null;
 }
 
+/**
+ * A picture on one side of a billboard, or on a simple shape (`front`), as it was in the file
+ * (`addAlicePictures` puts it in).
+ */
+export interface AlicePicture {
+  /** The billboard or shape, as the scene's set-up names it. */
+  readonly object: string;
+  readonly side: 'front' | 'back';
+  /** Its file, or null if the Alice file hasn't got it. Things with one picture share it. */
+  readonly bytes: Uint8Array | null;
+}
+
 /** A model that came in with the world, for the report and the licence questions. */
 export interface BroughtModel {
   /** Its Backstage id in the film. */
@@ -148,6 +160,7 @@ export type ImportResult =
       /** Those models, each with its name and whose it is. */
       readonly broughtModels: readonly BroughtModel[];
       readonly sounds: readonly AliceSound[];
+      readonly pictures: readonly AlicePicture[];
     }
   | {
       readonly ok: false;
@@ -204,7 +217,12 @@ export function importAliceWorld(bytes: Uint8Array, options: ImportOptions = {})
     ),
   );
   const sounds = soundParts((id) => files.get(id) ?? null);
-  const result = importDecodedWorld(alice, options, { sound: sounds.sound });
+  const pictures = new Map(
+    read.file.resources.flatMap((r) =>
+      r.bytes && r.className.endsWith('.ImageResource') ? [[r.uuid, r.bytes] as const] : [],
+    ),
+  );
+  const result = importDecodedWorld(alice, options, { sound: sounds.sound, pictures });
   const bytesOf = new Map(
     read.file.resources.flatMap((r) => (r.bytes ? [[r.entryName, r.bytes] as const] : [])),
   );
@@ -223,8 +241,14 @@ export const ifWhole = (result: Extract<ImportResult, { ok: true }>): ImportResu
 export function importDecodedWorld(
   alice: AliceNode,
   options: ImportOptions = {},
-  /** What the file carries besides: its own sounds and, in an `.a3w`, its models, packed. */
-  carried: BuildOptions & { readonly models?: readonly PackedModel[] } = {},
+  /**
+   * What the file carries besides: its own sounds, its pictures by what the code calls each and, in
+   * an `.a3w`, its models, packed.
+   */
+  carried: BuildOptions & {
+    readonly models?: readonly PackedModel[];
+    readonly pictures?: ReadonlyMap<string, Uint8Array>;
+  } = {},
 ): Extract<ImportResult, { ok: true }> {
   const world = importSetUp(alice, {
     grounds: ALICE_GROUNDS,
@@ -292,5 +316,11 @@ export function importDecodedWorld(
     modelFiles: new Map(),
     broughtModels: [],
     sounds: [],
+    // What the code calls each one stays here: it can be a file's name, and so a child's.
+    pictures: world.pictures.map(({ object, side, key }) => ({
+      object,
+      side,
+      bytes: carried.pictures?.get(key) ?? null,
+    })),
   };
 }
