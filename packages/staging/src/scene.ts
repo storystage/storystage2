@@ -59,8 +59,8 @@ const SHIPPED_SKY = 'storystage/Sky/';
  * The production with one scene's ground, sky or lighting set to a Backstage item. It changes the
  * set-up directly, outside the production's steps: use it inside a step, as
  * `placeFromStoryboard` does, with an id checked against Backstage first, never with a model's
- * raw input (S4's review). A new ground is as solid as it's made: the last one's `groundOpacity`
- * goes, or the ground just chosen might not be seen.
+ * raw input (S4's review). A new ground starts as it's made: what the set-up said of the last one,
+ * `groundOpacity` and `roomOpen`, goes, or the ground just chosen might not be seen.
  */
 export function withBackdrop(
   p: Production,
@@ -69,9 +69,30 @@ export function withBackdrop(
   id: string,
 ): Production {
   return withSetup(p, scene, (setup) => {
-    const { groundOpacity, ...others } = setup.backdrop;
-    const kept = part === 'ground' || groundOpacity === undefined ? {} : { groundOpacity };
-    return { ...setup, backdrop: { ...others, ...kept, [part]: id } };
+    const backdrop: { -readonly [K in keyof SceneSetup['backdrop']]: SceneSetup['backdrop'][K] } = {
+      ...setup.backdrop,
+      [part]: id,
+    };
+    if (part === 'ground') {
+      delete backdrop.groundOpacity;
+      delete backdrop.roomOpen;
+    }
+    return { ...setup, backdrop };
+  });
+}
+
+/**
+ * The production with a scene's Room open to a camera outside it, or with solid walls (format
+ * 1.21.0): directly, inside a step only, as `withBackdrop` says. Solid walls leave nothing in the
+ * file. A scene with no ground has no room, so it stays as it is. The caller asks whether the
+ * ground is a room, which the stage knows.
+ */
+export function withRoomOpen(p: Production, scene: SceneId, open: boolean): Production {
+  return withSetup(p, scene, (setup) => {
+    if (setup.backdrop.ground === undefined) return setup;
+    const backdrop = { ...setup.backdrop, roomOpen: true };
+    if (!open) delete (backdrop as { roomOpen?: boolean }).roomOpen;
+    return { ...setup, backdrop };
   });
 }
 

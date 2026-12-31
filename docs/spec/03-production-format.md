@@ -259,6 +259,8 @@ A scene is two things, kept in step:
 
 **How solid the ground is** (format 1.21.0; the owner's choice of 31 Dec 2026, for imported Alice worlds): `setup.backdrop.groundOpacity`, from 0 (can't be seen) to 1, only beside a `ground`. Left out, it's the ground's own, as in every older film, and it's left out when it would say the same. A number given replaces the ground's own, so 1 makes the sea solid. The Room takes no notice of it, as only its floor would clear. It stays the same all through the scene, as no block can reach a scene's ground. Choosing another ground takes it away (`withBackdrop`), so the new one is seen.
 
+**Whether the Room is seen into from outside** (format 1.21.0; the owner's choice of 31 Dec 2026): `setup.backdrop.roomOpen`, true or false, only beside a `ground`. Left out, its walls are solid from both sides, as in every older film, and StoryStage saves only `true` (`withRoomOpen`). It means something only in the Room: which ground is a room is the stage's to know, so the file check lets it stand beside any, and the stage takes no notice of it there. Choosing another ground takes it away (`withBackdrop`). Claude isn't told.
+
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;

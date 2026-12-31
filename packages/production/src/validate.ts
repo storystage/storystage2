@@ -379,7 +379,14 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   // Everything casts a shadow unless this is false (format 1.12.0).
   if (setup.shadows !== undefined) s.boolean(setup.shadows, 'setup.shadows');
   const b = setup.backdrop;
-  if (s.object(b, 'setup.backdrop', [], ['ground', 'groundOpacity', 'sky', 'lighting', 'fog'])) {
+  if (
+    s.object(
+      b,
+      'setup.backdrop',
+      [],
+      ['ground', 'groundOpacity', 'roomOpen', 'sky', 'lighting', 'fog'],
+    )
+  ) {
     for (const k of ['ground', 'sky', 'lighting'] as const)
       if (b[k] !== undefined) s.string(b[k], `setup.backdrop.${k}`);
     if (b.fog !== undefined) s.number(b.fog, 'setup.backdrop.fog', 0, 1);
@@ -388,6 +395,13 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
       if (b.ground === undefined)
         s.fail('setup.backdrop.groundOpacity', 'should be only beside a ground');
       else s.number(b.groundOpacity, 'setup.backdrop.groundOpacity', 0, 1);
+    }
+    // Whether the Room is seen into from outside (format 1.21.0). Which ground is a room is the
+    // stage's to know: on any other it means nothing.
+    if (b.roomOpen !== undefined) {
+      if (b.ground === undefined)
+        s.fail('setup.backdrop.roomOpen', 'should be only beside a ground');
+      else s.boolean(b.roomOpen, 'setup.backdrop.roomOpen');
     }
   }
   s.array(setup.objects, 'setup.objects', (o, p) => {
