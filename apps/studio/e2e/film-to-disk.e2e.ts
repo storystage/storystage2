@@ -41,6 +41,7 @@ test('a folder is chosen before the film is made, and a second film never replac
   // Stopped part-way, it leaves nothing behind.
   await answerFolder(page, {});
   await start.click();
+  await expect(dialog.getByText(/^Keep StoryStage where you can see it/)).toBeVisible();
   await expect(dialog.getByText(/^Keep StoryStage open and the computer awake/)).toBeVisible();
   // Leaving the page now would lose it, so the browser asks first.
   const asked = page.waitForEvent('dialog');

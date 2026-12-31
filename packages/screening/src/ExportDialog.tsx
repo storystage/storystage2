@@ -352,8 +352,16 @@ export function ExportDialog(props: ExportDialogProps) {
               <span style={{ width: `${Math.round(job.fraction * 100)}%` }} />
             </div>
             {job.secondsLeft !== null && <p role="status">{timeLeft(job.secondsLeft)}</p>}
-            {device.toDisk && <p className="sr-export-note">{words.t('export.savedAsMade')}</p>}
           </div>
+        )}
+        {/* Always here, so that a screen reader says what's put in it, once, as the film starts. */}
+        <div className={running ? undefined : 'sr-export-idle'}>
+          <p className="sr-export-note" aria-live="polite">
+            {running && words.t('export.keepInSight')}
+          </p>
+        </div>
+        {running && device.toDisk && (
+          <p className="sr-export-note">{words.t('export.savedAsMade')}</p>
         )}
         {job.kind === 'done' && (
           <NeutralNote>
