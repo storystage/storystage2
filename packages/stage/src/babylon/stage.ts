@@ -2446,8 +2446,10 @@ function castShadows(
 /** Copies a timeline's state onto its scene. */
 function showScene(s: Showing): void {
   const state = s.timeline.current();
+  const { fromAbove } = s.timeline.sky();
   for (const [id, view] of s.views) {
     const shown = s.timeline.shown(id);
+    view.lightFrom(fromAbove);
     view.show(state.get(id)!, s.timeline.drawn(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),

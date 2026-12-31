@@ -605,7 +605,7 @@ async function picturesColour(
   const picture = await png(32, 32, (x, y) =>
     !cutOut || (inside(x) && inside(y)) ? 'rgb(200, 120, 40)' : 'rgba(0, 0, 0, 0)',
   );
-  const middle = async (night: boolean, look: boolean) => {
+  const middle = async (sky: string | null, look: boolean) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -619,9 +619,9 @@ async function picturesColour(
     await stage.load({
       backdrop: {
         ...backdrop,
-        ...(night && {
-          sky: backstageId('storystage/Sky/night'),
-          lighting: backstageId('storystage/Lighting/night'),
+        ...(sky && {
+          sky: backstageId(`storystage/Sky/${sky}`),
+          lighting: backstageId(`storystage/Lighting/${sky}`),
         }),
       },
       objects: [
@@ -658,9 +658,10 @@ async function picturesColour(
     return [...data.slice(at, at + 3)];
   };
   return {
-    noon: await middle(false, false),
-    night: await middle(true, false),
-    blackAndWhite: await middle(false, true),
+    noon: await middle(null, false),
+    clearDay: await middle('clearDay', false),
+    night: await middle('night', false),
+    blackAndWhite: await middle(null, true),
   };
 }
 

@@ -1175,7 +1175,7 @@ test("a shape's picture is as bright as its file, or dim at night if it's asked 
 }) => {
   test.setTimeout(120_000);
   const problems = await open(page);
-  type Colours = Record<'noon' | 'night', [number, number, number]>;
+  type Colours = Record<'noon' | 'clearDay' | 'night', [number, number, number]>;
   const file = [200, 120, 40];
   for (const renderer of ['webgl2', 'auto']) {
     const off = (colour: readonly number[]) =>
@@ -1184,7 +1184,9 @@ test("a shape's picture is as bright as its file, or dim at night if it's asked 
     expect.soft(off(bright.noon), `${renderer}, noon: ${bright.noon}`).toBeLessThanOrEqual(2);
     expect.soft(off(bright.night), `${renderer}, night: ${bright.night}`).toBeLessThanOrEqual(2);
     const lit = await call<Colours>(page, 'picturesColour', renderer, 'front', false, 'scene');
-    expect.soft(off(lit.noon), `${renderer}, lit, noon: ${lit.noon}`).toBeLessThan(25);
+    expect.soft(off(lit.noon), `${renderer}, lit, noon: ${lit.noon}`).toBeLessThan(10);
+    // A blue sky's light gives it no tint.
+    expect.soft(off(lit.clearDay), `${renderer}, lit, day: ${lit.clearDay}`).toBeLessThan(10);
     expect.soft(lit.night[0], `${renderer}, lit, night: ${lit.night}`).toBeLessThan(100);
   }
   expect(problems).toEqual([]);

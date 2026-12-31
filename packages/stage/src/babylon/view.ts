@@ -9,6 +9,7 @@ import type { MorphTargetManager } from '@babylonjs/core/Morph/morphTargetManage
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Node } from '@babylonjs/core/node.js';
 import type { JointName, Quat, Transform, Vec3 } from '@storystage/story-api';
+import type { Colour } from '../backdrops.ts';
 import type { Box } from '../hull.ts';
 import type { HumanClip, HumanPose } from '../humanoid/pose.ts';
 import { localAfter, lookTurn, reachTurns } from '../ik.ts';
@@ -859,6 +860,9 @@ export class ObjectView {
   get seen(): readonly AbstractMesh[] {
     return this.meshes.filter((m) => m.isEnabled() && m.visibility > 0);
   }
+
+  /** The colour of the light from above, before each `show`: a shape's picture may go by it. */
+  lightFrom(_above: Colour): void {}
 
   /** What of it casts a shadow though no light falls on it: a billboard's pictures. */
   get unlitCasters(): readonly AbstractMesh[] {

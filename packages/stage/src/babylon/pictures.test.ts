@@ -2,18 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import {
+  backstageId,
   IDENTITY,
   micros,
   objectId,
   type SceneObjectSetup,
   type SceneSetup,
 } from '@storystage/story-api';
+import { resolveBackdrop } from '../backdrops.ts';
 import { cmd } from '../testing/conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
 import { fitted } from './board.ts';
 import { headlessEngine } from './headless.ts';
 import { drawnSizes, PICTURE_MEMORY } from './pictures.ts';
 import { BabylonStage } from './stage.ts';
+import { inThisLight } from './stand-in.ts';
 
 const sign = objectId('sign');
 
@@ -334,6 +337,31 @@ describe('pictures on a billboard', () => {
         expect(shown()).toEqual(withPicture);
         expect(surface.diffuseColor.asArray()).toEqual([own, own, own]);
       }
+  });
+
+  it('lit by the scene, has its file’s colours by day under any sky, and is dim at night', () => {
+    // How the lights show a white one that faces the camera, 0 to 1.
+    const white = (name: string) => {
+      const { above } = resolveBackdrop({
+        lighting: backstageId(`storystage/Lighting/${name}`),
+      }).lighting;
+      const { r, g, b } = inThisLight(above);
+      return [above.r * r, above.g * g, above.b * b].map((c) => Math.min(1, c * 0.68));
+    };
+    for (const name of ['clearDay', 'cloudy', 'sunset', 'ice', 'northwestForest', 'amazon'])
+      for (const c of white(name)) expect(c, name).toBeGreaterThan(0.97);
+    const [r, g, b] = white('night');
+    expect(Math.max(r!, g!)).toBeLessThan(0.35);
+    expect(b).toBeLessThan(0.6);
+    // A strong colour that a learner gives the light still shows on it.
+    expect(0.68 * 0.1 * inThisLight({ r: 1, g: 0.5, b: 0.1 }).b).toBeLessThan(0.35);
+    // Getting dark, it never gets brighter.
+    const grey = Array.from(
+      { length: 101 },
+      (_, i) => (i / 100) * inThisLight({ r: i / 100, g: i / 100, b: i / 100 }).r,
+    );
+    for (const [i, c] of grey.entries())
+      if (i) expect(c).toBeGreaterThanOrEqual(grey[i - 1]! - 1e-9);
   });
 
   it('changes its light on a shape as soon as the set-up says so', async () => {
