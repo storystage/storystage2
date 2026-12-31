@@ -15,6 +15,7 @@ import {
   STORY_CLASSES,
   TEXT_MODEL_LENGTH,
   shapeOf,
+  takesPicture,
   classOfShape,
   type StandIn,
   type TrackSetup,
@@ -394,10 +395,20 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     transform(s, o.transform, join(p, 'transform'));
     if (o.opacity !== undefined) s.number(o.opacity, join(p, 'opacity'), 0, 1);
     if (o.paint !== undefined) s.string(o.paint, join(p, 'paint'));
-    for (const k of ['backPaint', 'frontPicture', 'backPicture'] as const) {
+    if (o.backPaint !== undefined) {
+      s.string(o.backPaint, join(p, 'backPaint'));
+      if (o.class !== 'Billboard') s.fail(join(p, 'backPaint'), 'should be only on a billboard');
+    }
+    for (const [k, side] of [
+      ['frontPicture', 'front'],
+      ['backPicture', 'back'],
+    ] as const) {
       if (o[k] === undefined) continue;
       s.string(o[k], join(p, k));
-      if (o.class !== 'Billboard') s.fail(join(p, k), 'should be only on a billboard');
+      const model = typeof o.model === 'object' ? (o.model as StandIn | null) : null;
+      // A newer film's own shape may have one: it's drawn as a labelled outline, without it.
+      if (!s.newer && !(model && takesPicture({ class: String(o.class), model }, side)))
+        s.fail(join(p, k), `should be only on a billboard${side === 'front' ? ' or a shape' : ''}`);
     }
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
     if (o.light !== undefined) {
