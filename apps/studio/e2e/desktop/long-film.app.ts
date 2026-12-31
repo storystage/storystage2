@@ -312,7 +312,7 @@ test('A film of nearly 15 minutes, at 1080p with music and voices', async () => 
   for (;;) {
     if (await saved.isVisible()) break;
     const minutes = Math.round((Date.now() - from) / 60_000);
-    const said = (await dialog.innerText()).replaceAll('\n', ' ').slice(0, 160);
+    const said = (await dialog.innerText()).replaceAll('\n', ' ').slice(-110);
     console.log(`${minutes} min: ${onDisk()} MB on the disk. ${said}`);
     expect(minutes, 'took too long').toBeLessThan(320);
     // Still being made, or it has stopped and says why.

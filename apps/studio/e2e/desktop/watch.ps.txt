@@ -1,10 +1,14 @@
 $id = $env:WATCH_ID; $out = $env:WATCH_OUT
-"time,app_mb,page_mb,all_mb,gpu_mb,part_mb,free_ram_mb" | Out-File $out -Encoding ascii
+"time,app_mb,page_mb,all_mb,gpu_mb,part_mb,free_ram_mb,web_main_mb,web_gpu_mb,web_other_mb" | Out-File $out -Encoding ascii
 while (-not (Test-Path "$out.stop")) {
   $all = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' OR Name='$($env:WATCH_EXE)'" |
     Where-Object { $_.Name -eq $env:WATCH_EXE -or ($_.CommandLine -like "*$id*") }
   $app = ($all | Where-Object Name -eq $env:WATCH_EXE | Measure-Object PrivatePageCount -Sum).Sum
   $page = ($all | Where-Object { $_.CommandLine -like '*--type=renderer*' } | Measure-Object PrivatePageCount -Maximum).Maximum
+  $web = @($all | Where-Object { $_.Name -eq 'msedgewebview2.exe' })
+  $gpuproc = ($web | Where-Object { $_.CommandLine -like '*--type=gpu-process*' } | Measure-Object PrivatePageCount -Sum).Sum
+  $main = ($web | Where-Object { $_.CommandLine -notlike '*--type=*' } | Measure-Object PrivatePageCount -Sum).Sum
+  $other = ($web | Where-Object { $_.CommandLine -like '*--type=*' -and $_.CommandLine -notlike '*--type=gpu-process*' -and $_.CommandLine -notlike '*--type=renderer*' } | Measure-Object PrivatePageCount -Sum).Sum
   $sum = ($all | Measure-Object PrivatePageCount -Sum).Sum
   $ids = @($all | ForEach-Object ProcessId)
   $gpu = 0
@@ -14,6 +18,6 @@ while (-not (Test-Path "$out.stop")) {
   if ($env:WATCH_FOLDER) { $part = (Get-ChildItem $env:WATCH_FOLDER -File -ErrorAction SilentlyContinue | ForEach-Object { try { $s=[IO.File]::Open($_.FullName,'Open','Read','ReadWrite,Delete'); $s.Length; $s.Close() } catch { $_.Length } } | Measure-Object -Sum).Sum }
   $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB
   $f = { param($n) [math]::Round($n / 1MB) }
-  "{0:HH:mm:ss},{1},{2},{3},{4},{5},{6}" -f (Get-Date), (& $f $app), (& $f $page), (& $f $sum), (& $f $gpu), (& $f $part), [math]::Round($free) | Out-File $out -Append -Encoding ascii
+  "{0:HH:mm:ss},{1},{2},{3},{4},{5},{6},{7},{8},{9}" -f (Get-Date), (& $f $app), (& $f $page), (& $f $sum), (& $f $gpu), (& $f $part), [math]::Round($free), (& $f $main), (& $f $gpuproc), (& $f $other) | Out-File $out -Append -Encoding ascii
   Start-Sleep -Seconds 5
 }
