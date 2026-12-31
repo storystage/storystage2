@@ -6,37 +6,51 @@
  * was swapped for Backstage's closest, the same ones together, and each loop that was given a short
  * wait, as it could have stopped the film (9.8). An `.a3w` brings its models and sounds with it
  * (decision 0095), so what came in is listed too, last.
+ *
+ * It can't be opened again once the film is, so it can be kept as a text file (`reportText`).
  */
-import type { GapKind, ImportReport } from '@storystage/a3p-import';
-import type { FilmKind } from '@storystage/production';
+import type { ImportReport } from '@storystage/a3p-import';
+import type { FilePicker } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
+import { useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
-
-/** The order the report's groups are shown in. */
-const KINDS: readonly GapKind[] = ['model', 'setUp', 'class', 'block', 'value', 'event', 'unknown'];
+import {
+  KINDS,
+  reportFileName,
+  reportText,
+  swapLines,
+  waitLines,
+  type AliceReportContent,
+} from './aliceReportText.ts';
 
 export function AliceReport({
-  title,
-  filmKind,
-  report,
-  models = [],
-  sounds = [],
-  pictures = 0,
+  picker,
   onClose,
-}: {
-  title: string;
-  /** Which kind of film the import made of it, by its blocks. */
-  filmKind: FilmKind;
-  report: ImportReport;
-  /** The names of the models that came in with the world. */
-  models?: readonly string[];
-  /** The names of its sounds that came in. */
-  sounds?: readonly string[];
-  /** How many pictures came in, on its billboards and shapes. They have no names. */
-  pictures?: number;
+  ...content
+}: AliceReportContent & {
+  /** Where the report can be saved as a text file. */
+  picker?: Pick<FilePicker, 'saveCopy'>;
   onClose: () => void;
 }) {
+  const { title, filmKind, report, models = [], sounds = [], pictures = 0 } = content;
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
+  const [saving, setSaving] = useState(false);
+  const [said, setSaid] = useState('');
+  const exportText = async () => {
+    if (!picker) return;
+    setSaid('');
+    setSaving(true);
+    try {
+      await picker.saveCopy(reportFileName(title), new TextEncoder().encode(reportText(content)));
+      setSaid(words.t('alice.export.done'));
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      if (code === 'cancelled') return;
+      setSaid(words.t(code === 'full' ? 'alice.export.full' : 'alice.export.failed'));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <Dialog
       isOpen
@@ -86,7 +100,17 @@ export function AliceReport({
         {pictures > 0 && (
           <p className="al-summary">{words.plural('alice.came.pictures', pictures)}</p>
         )}
+        {picker && (
+          <p role="status" className="al-summary">
+            {said || words.t('alice.export.why')}
+          </p>
+        )}
         <div className="al-actions">
+          {picker && (
+            <Button isDisabled={saving} onPress={() => void exportText()}>
+              {words.t('alice.export')}
+            </Button>
+          )}
           <Button variant="primary" onPress={onClose}>
             {words.t('alice.close')}
           </Button>
@@ -99,11 +123,6 @@ export function AliceReport({
 /** Each swap once, with how many objects had it: nothing at all when there were none. */
 function Swapped({ swaps }: { swaps: ImportReport['swaps'] }) {
   if (swaps.length === 0) return null;
-  const lines = new Map<string, { what: string; model: string; count: number }>();
-  for (const { what, model } of swaps) {
-    const key = JSON.stringify([what, model]);
-    lines.set(key, { what, model, count: (lines.get(key)?.count ?? 0) + 1 });
-  }
   return (
     <section aria-labelledby="al-swaps">
       <h3 id="al-swaps" className="al-kind">
@@ -111,12 +130,8 @@ function Swapped({ swaps }: { swaps: ImportReport['swaps'] }) {
       </h3>
       <p className="al-summary">{words.t('alice.swapsWhy')}</p>
       <ul className="al-came">
-        {[...lines].map(([key, { what, model, count }]) => (
-          <li key={key}>
-            {count === 1
-              ? words.t('alice.swap', { what, model })
-              : words.t('alice.swapMany', { what, model, count: String(count) })}
-          </li>
+        {swapLines(swaps).map((line, i) => (
+          <li key={i}>{line}</li>
         ))}
       </ul>
     </section>
@@ -126,8 +141,6 @@ function Swapped({ swaps }: { swaps: ImportReport['swaps'] }) {
 /** Where a short wait was added, each script once: nothing at all when none was. */
 function Waits({ where }: { where: readonly string[] }) {
   if (where.length === 0) return null;
-  const scripts = new Map<string, number>();
-  for (const script of where) scripts.set(script, (scripts.get(script) ?? 0) + 1);
   return (
     <section aria-labelledby="al-waits">
       <h3 id="al-waits" className="al-kind">
@@ -135,12 +148,8 @@ function Waits({ where }: { where: readonly string[] }) {
       </h3>
       <p className="al-summary">{words.t('alice.waitsWhy')}</p>
       <ul className="al-came">
-        {[...scripts].map(([script, count]) => (
-          <li key={script}>
-            {count === 1
-              ? words.t('alice.waitIn', { where: script })
-              : words.t('alice.waitsIn', { where: script, count: String(count) })}
-          </li>
+        {waitLines(where).map((line, i) => (
+          <li key={i}>{line}</li>
         ))}
       </ul>
     </section>
