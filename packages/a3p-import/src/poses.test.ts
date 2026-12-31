@@ -1,4 +1,4 @@
-import { backstageId, type Quat, type Vec3 } from '@storystage/story-api';
+import { backstageId, type JointName, type Quat, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImportGap } from './gaps.ts';
 import type { ImportResult } from './import.ts';
@@ -53,6 +53,7 @@ function imported(
   posed: Record<string, Record<string, Quat>>,
   model = 'alice/Biped/witch',
   places: Record<string, Vec3> = {},
+  cls = 'Biped',
 ) {
   const other = gapOf('the fog');
   const poses = Object.entries(posed).map(([object, turns]) => ({
@@ -64,7 +65,7 @@ function imported(
   }));
   const objects = Object.keys(posed).map((id) => ({
     id,
-    class: 'Biped',
+    class: cls,
     model: backstageId(model),
   }));
   const gaps = [other, ...poses.flatMap((p) => p.gap ?? [])];
@@ -138,32 +139,86 @@ describe('withPoses', () => {
     expect((await withPoses(world, () => Promise.resolve(nonsense))).report).toEqual(world.report);
   });
 
-  it('says a joint was moved only when it was, and not when the model was made bigger', async () => {
+  describe('a joint that was moved, not only turned (spec 25, section 2)', () => {
     const usual = {
       NECK: { x: 0, y: 0.5, z: 0.1 },
       HEAD: { x: 0, y: 0.2, z: 0 },
       JAW: { x: 0, y: 0, z: 0 },
       TAIL: { x: 0.1, y: 0, z: -1 },
     };
-    const bones = { NECK: null, HEAD: null, JAW: null, TAIL: null };
-    const said = async (change: (p: Vec3, joint: string) => Vec3, turned = {}, round = false) => {
+    const bigger = ({ x, y, z }: Vec3) => ({ x: x * 1.86, y: y * 1.86, z: z * 1.86 });
+    /** The world with its joints' places changed, and its head at rest turned as given. */
+    const moved = async (
+      change: (p: Vec3, joint: string) => Vec3,
+      { turned = {}, round = false, head = WHOLE, cls = 'Biped' } = {},
+    ) => {
       const places = Object.fromEntries(
         Object.entries(usual).map(([joint, p]) => [joint, change(p, joint)]),
       );
-      const world = imported({ witch: turned }, 'alice/Biped/witch', places);
-      const file = () => Promise.resolve(glb(bones, round, usual));
-      return (await withPoses(world, file)).report.gaps.map((g) => g.what);
+      const world = imported({ witch: turned }, 'alice/Biped/witch', places, cls);
+      const bones = { NECK: null, HEAD: head, JAW: null, TAIL: null };
+      const got = await withPoses(world, () => Promise.resolve(glb(bones, round, usual)));
+      const { joints, jointPlaces } = got.production.scenes[0]!.setup.objects[0]!;
+      return { joints, jointPlaces, gaps: got.report.gaps };
     };
-    const bigger = ({ x, y, z }: Vec3) => ({ x: x * 1.86, y: y * 1.86, z: z * 1.86 });
-    expect(await said((p) => p)).toEqual(['the fog']);
-    expect(await said(bigger)).toEqual(['the fog']);
-    // One turned round to face the front keeps its joints where Alice has them.
-    expect(await said(bigger, {}, true)).toEqual(['the fog']);
-    const headUp = (p: Vec3, joint: string) =>
-      joint === 'HEAD' ? { ...bigger(p), y: 1 } : bigger(p);
-    expect(await said(headUp)).toEqual(['the fog', 'witch’s joints']);
-    // Its turns come in, and it's still said that one was moved.
-    expect(await said(headUp, { NECK: about('x', 20) })).toEqual(['the fog', 'witch’s joints']);
+    /** The head moved by this much, in metres, on a model 1.86 times its size. */
+    const headBy = (by: Vec3) => (p: Vec3, joint: string) => {
+      const at = bigger(p);
+      return joint === 'HEAD' ? { x: at.x + by.x, y: at.y + by.y, z: at.z + by.z } : at;
+    };
+    const is = (a: Vec3 | undefined, b: Vec3) => {
+      for (const k of ['x', 'y', 'z'] as const) expect(a?.[k]).toBeCloseTo(b[k], 6);
+    };
+
+    it('comes in only where it was moved, and not when the model was made bigger', async () => {
+      for (const same of [await moved((p) => p), await moved(bigger)]) {
+        expect(same.jointPlaces).toBeUndefined();
+        expect(same.gaps.map((g) => g.what)).toEqual(['the fog']);
+      }
+      // One turned round to face the front keeps its joints where Alice has them.
+      expect((await moved(bigger, { round: true })).jointPlaces).toBeUndefined();
+      // Four centimetres is what a stretched model can come to.
+      expect((await moved(headBy({ x: 0, y: 0.04, z: 0 }))).jointPlaces).toBeUndefined();
+      const up = await moved(headBy({ x: 0, y: 0.93, z: 0 }));
+      expect(Object.keys(up.jointPlaces!)).toEqual(['head']);
+      // At the model's own size: 0.93 / 1.86.
+      is(up.jointPlaces!['head' as JointName], { x: 0, y: 0.5, z: 0 });
+      expect(up.gaps.map((g) => g.what)).toEqual(['the fog']);
+    });
+
+    it('is moved in the axes it rests in, and half a turn about on a model turned round', async () => {
+      // The head rests a quarter turn about Z: its own X is its neck's Y.
+      const head = about('z', 90);
+      const by = headBy({ x: 0, y: 0.93, z: 0.186 });
+      is((await moved(by, { head })).jointPlaces!['head' as JointName], { x: 0.5, y: 0, z: 0.1 });
+      is((await moved(by, { head, round: true })).jointPlaces!['head' as JointName], {
+        x: -0.5,
+        y: 0,
+        z: -0.1,
+      });
+    });
+
+    it('comes in with its turns', async () => {
+      const both = await moved(headBy({ x: 0, y: 0.93, z: 0 }), {
+        turned: { NECK: about('x', 20) },
+      });
+      expect(Object.keys(both.joints!)).toEqual(['neck']);
+      expect(Object.keys(both.jointPlaces!)).toEqual(['head']);
+      expect(both.gaps.map((g) => g.what)).toEqual(['the fog']);
+    });
+
+    it('stays in the report where the film can’t hold it: too far, or on a prop', async () => {
+      const far = await moved(headBy({ x: 0, y: 1.86 * 10.1, z: 0 }));
+      expect(far.jointPlaces).toBeUndefined();
+      expect(far.gaps.map((g) => g.what)).toEqual(['the fog', 'witch’s joints']);
+      const prop = await moved(headBy({ x: 0, y: 0.93, z: 0 }), { cls: 'Prop' });
+      expect(prop.jointPlaces).toBeUndefined();
+      expect(prop.gaps[1]).toMatchObject({
+        what: 'witch’s joints',
+        why: expect.stringMatching(/a prop’s parts can’t move/) as string,
+      });
+      expect((await moved(bigger, { cls: 'Prop' })).gaps).toHaveLength(1);
+    });
   });
 
   it('reads one of the world’s own models from the files that came with it', async () => {

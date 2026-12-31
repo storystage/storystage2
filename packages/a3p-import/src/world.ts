@@ -894,7 +894,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       kind: 'setUp',
       what: `${words(name)}’s joints`,
       where,
-      why: 'Some joints were moved in Alice’s scene editor, not only turned. In StoryStage a joint can turn but not move, so those joints are in their usual places.',
+      why: 'Some joints were moved in Alice’s scene editor. That couldn’t be brought in, so those joints are in their usual places.',
     };
     if (turned > 0) {
       const pose: ImportGap = {

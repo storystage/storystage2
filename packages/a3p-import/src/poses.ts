@@ -1,7 +1,8 @@
 /**
  * Poses made in Alice's scene editor (spec 19, section 4.4). Alice saves which way each joint is
- * turned within the one before it. A film's set-up holds how far each is turned from rest. How a
- * model's joints rest is only in its file, so the page, which has those, finishes the import here.
+ * turned within the one before it, and where it is. A film's set-up holds how far each is turned from
+ * rest, and how far it was moved (spec 25). How a model's joints rest is only in its file, so the
+ * page, which has those, finishes the import here.
  *
  * It works for Alice's own models, whose bones are the ones Alice posed. Somebody who takes a Sims 2
  * person's place has other bones, so that pose stays in the report.
@@ -23,7 +24,7 @@ export interface AlicePose {
   readonly gap: ImportGap | null;
   /** Where each joint is within the one before it, by Alice's name for the joint. */
   readonly places: ReadonlyMap<string, Vec3>;
-  /** What the report says if a joint was moved, not only turned. */
+  /** What the report says of a joint that was moved, not only turned, and couldn't come in. */
   readonly moved: ImportGap;
 }
 
@@ -75,25 +76,46 @@ const long = ({ x, y, z }: Vec3) => Math.hypot(x, y, z);
 /** How far out of its usual place a joint is before it's said to have moved, in metres. */
 const MOVED = 0.05;
 
+/** Further than this from its usual place, at the model's own size, the set-up can't hold it. */
+const FURTHEST = 10;
+
 /**
- * Whether any joint was moved, not only turned. Alice writes every joint's place, and making a model
- * bigger or smaller moves them all by the same share, so that share is found first: the middle one.
+ * How far each joint that was moved, not only turned, is from where it rests: in the axes it rests
+ * in, at the model's own size (spec 25, section 2.2). Alice writes every joint's place, and making a
+ * model bigger or smaller moves them all by the same share, so that share is found first: the middle
+ * one.
  */
-function anyMoved(places: AlicePose['places'], rest: Rest): boolean {
+function movedFrom(places: AlicePose['places'], rest: Rest): Map<string, Vec3> {
   const both = [...places].flatMap(([joint, to]) => {
     const at = rest.places.get(joint);
     if (!at) return [];
-    return [{ at, to }];
+    return [{ joint, at, to }];
   });
   const shares = both
     .filter(({ at }) => long(at) > 0.005)
     .map(({ at, to }) => long(to) / long(at))
     .sort((a, b) => a - b);
   const share = shares[Math.floor(shares.length / 2)] ?? 1;
-  return both.some(
-    ({ at, to }) =>
-      long({ x: to.x - at.x * share, y: to.y - at.y * share, z: to.z - at.z * share }) > MOVED,
-  );
+  const moved = new Map<string, Vec3>();
+  for (const { joint, at, to } of both) {
+    const by = { x: to.x - at.x * share, y: to.y - at.y * share, z: to.z - at.z * share };
+    if (long(by) <= MOVED) continue;
+    const { x, y, z } = turnedBack(rest.turns.get(joint) ?? { x: 0, y: 0, z: 0, w: 1 }, by);
+    // A model turned round to face the front has its joints' axes half a turn about, as for turns.
+    const front = rest.turnedRound ? -1 : 1;
+    moved.set(joint, { x: (x / share) * front, y: y / share, z: (z / share) * front });
+  }
+  return moved;
+}
+
+/** `v`, out of the axes that `q` turns things into. */
+function turnedBack({ x, y, z, w }: Quat, v: Vec3): Vec3 {
+  const t = { x: 2 * (z * v.y - y * v.z), y: 2 * (x * v.z - z * v.x), z: 2 * (y * v.x - x * v.y) };
+  return {
+    x: v.x + w * t.x + z * t.y - y * t.z,
+    y: v.y + w * t.y + x * t.z - z * t.x,
+    z: v.z + w * t.z + y * t.x - x * t.y,
+  };
 }
 
 /** `rest`, undone, then `to`: how far a joint is turned from rest, in its own axes. */
@@ -108,6 +130,7 @@ function from(rest: Quat, to: Quat): Quat | null {
   const n = Math.hypot(q.x, q.y, q.z, q.w);
   return n > 1e-6 ? { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n } : null;
 }
+const fits = ({ x, y, z }: Vec3) => [x, y, z].every((n) => Math.abs(n) <= FURTHEST);
 /** `-0` can't be saved, and what's imported is what's saved. */
 const plain = ({ x, y, z, w }: Quat): Quat => ({ x: x + 0, y: y + 0, z: z + 0, w: w + 0 });
 
@@ -116,6 +139,9 @@ const AT_REST = Math.cos((0.25 * Math.PI) / 180);
 
 const PART =
   'Some of its joints were turned in Alice’s scene editor, and some of those turns couldn’t come across. You can finish its pose on the Production stage.';
+
+const PARTS =
+  'Some of its parts were moved in Alice’s scene editor. In StoryStage a prop’s parts can’t move, so they’re in their usual places.';
 
 /**
  * The world with each pose in its set-up, and out of the report. `backstage` gives the file of one
@@ -142,7 +168,7 @@ export async function withPoses(
   for (const { object, turns, gap, places, moved } of result.poses) {
     const posed = objects.get(object);
     const skeleton = posed && skeletonOf(posed.class);
-    if (!posed || typeof posed.model !== 'string' || !skeleton) continue;
+    if (!posed || typeof posed.model !== 'string') continue;
     const id = posed.model;
     if (!files.has(id)) {
       const bytes = await file(id);
@@ -150,7 +176,19 @@ export async function withPoses(
     }
     const rest = files.get(id);
     if (!rest) continue;
-    if (anyMoved(places, rest)) shifted.push(moved);
+    const far = movedFrom(places, rest);
+    // A prop has no joints here.
+    if (!skeleton) {
+      if (far.size > 0) shifted.push({ ...moved, why: PARTS });
+      continue;
+    }
+    const jointPlaces: Record<JointName, Vec3> = {};
+    for (const [alice, by] of far)
+      if (fits(by))
+        jointPlaces[jointFromAlice(skeleton, alice)] = { x: by.x + 0, y: by.y + 0, z: by.z + 0 };
+    const came = Object.keys(jointPlaces).length;
+    if (came < far.size) shifted.push(moved);
+    if (came > 0) objects.set(object, { ...posed, jointPlaces });
     if (!gap) continue;
     const joints: Record<JointName, Quat> = {};
     let missed = 0;
@@ -165,7 +203,7 @@ export async function withPoses(
         );
     }
     if (missed === turns.size) continue;
-    if (Object.keys(joints).length > 0) objects.set(object, { ...posed, joints });
+    if (Object.keys(joints).length > 0) objects.set(object, { ...objects.get(object)!, joints });
     gaps.set(gap, missed > 0 ? { ...gap, why: PART } : null);
   }
   const left = result.report.gaps.flatMap((g) => {
