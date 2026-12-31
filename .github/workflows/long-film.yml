@@ -1,0 +1,92 @@
+# TRIAL ONLY, never merged: a test copy of the Windows app that makes 15-minute films (S1, 31 Dec 2026).
+# The copy isn't a release. It has a name, folder and identifier of its own, no updates, no debugging
+# port and no key.
+name: Long film test
+on:
+  push:
+    branches: [s8/long-film-test]
+permissions:
+  contents: read
+jobs:
+  short-film:
+    name: a short film in the real app
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - run: node apps/desktop/scripts/fetch-models.mjs
+      - run: pnpm -w run backstage:fetch
+      - run: pnpm -w run speech:fetch
+      - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: Build the test app
+        working-directory: apps/desktop
+        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
+      - name: Export a short film, and write 300 MB
+        env:
+          SHORT_FILM: apps/studio/e2e/desktop/Short export.storystage
+        run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-film --retries=0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: short-film-report
+          path: apps/studio/e2e/desktop/test-results/
+          retention-days: 3
+  copy:
+    name: the test copy
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - run: node apps/desktop/scripts/fetch-models.mjs
+      - run: pnpm -w run backstage:fetch
+      - run: pnpm -w run speech:fetch
+      - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: Build it, with no debugging port and no update key
+        run: |
+          if grep -q remote-debugging apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/long-film-test.conf.json; then exit 1; fi
+          pnpm --filter @storystage/desktop tauri build --no-bundle --config src-tauri/long-film-test.conf.json -- --locked
+      - name: Put it in a folder of its own, and see that it opens
+        run: |
+          cd apps/desktop/src-tauri/target/release
+          mkdir -p "$RUNNER_TEMP/copy/Long film test"
+          cp storystage-desktop.exe "$RUNNER_TEMP/copy/Long film test/Long film test.exe"
+          cp -r backstage speech "$RUNNER_TEMP/copy/Long film test/"
+          echo "A test copy made to try one 15-minute film. It isn't a release of StoryStage: get that from https://storystage.org/download/" > "$RUNNER_TEMP/copy/Long film test/NOT A RELEASE.txt"
+          cd "$RUNNER_TEMP/copy/Long film test"
+          "./Long film test.exe" &
+          for i in $(seq 60); do
+            [ -d "$LOCALAPPDATA/org.storystage.longfilmtest/EBWebView" ] && break; sleep 1
+          done
+          sleep 20
+          ls "$LOCALAPPDATA/org.storystage.longfilmtest"
+          if [ -e "$LOCALAPPDATA/org.storystage.storystage2" ]; then echo "$LOCALAPPDATA/org.storystage.storystage2 is there"; exit 1; fi
+          if [ -e "$LOCALAPPDATA/org.storystage.longfilmtest/updates.json" ]; then echo "$LOCALAPPDATA/org.storystage.longfilmtest/updates.json is there"; exit 1; fi
+          tasklist | grep -i "Long film test"
+          taskkill //F //T //IM "Long film test.exe"
+          du -sh . ; sha256sum "Long film test.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-film-test-NOT-A-RELEASE
+          path: ${{ runner.temp }}/copy
+          retention-days: 4
+          if-no-files-found: error

@@ -36,7 +36,7 @@ export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
 const LONGEST_ON = {
   chromebook: micros(600),
   mac: FILM_CAP,
-  windowsApp: micros(600),
+  windowsApp: FILM_CAP,
 } as const;
 
 /** What a device can do that decides how long a film it can export (11.11). */
