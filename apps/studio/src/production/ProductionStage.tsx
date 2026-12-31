@@ -232,6 +232,7 @@ function FrameCheckArea({
   host,
   onAsk,
   onPlayed,
+  rehearsing,
 }: {
   studio: Studio;
   models: ModelSourceHandle;
@@ -245,6 +246,8 @@ function FrameCheckArea({
   /** Asks the Prompter about a flag, with the frame's number; left out when it can't be asked. */
   onAsk?: ((item: CheckItem, frame: FrameId, number: string) => void) | undefined;
   onPlayed?: OnPlayed | undefined;
+  /** While Rehearse plays: the check waits. */
+  rehearsing: boolean;
 }) {
   const check = useCheckRun({
     studio,
@@ -252,6 +255,7 @@ function FrameCheckArea({
     ...(makeStage ? { makeStage } : {}),
     ...(startWorker ? { startWorker } : {}),
     onPlayed,
+    aside: rehearsing,
   });
   const p = studio.production;
   const frame = p.frames.find((f) => f.id === frameId);
@@ -1137,6 +1141,7 @@ export function ProductionStage({
                     host={host}
                     onAsk={askAbout}
                     onPlayed={onPlayed}
+                    rehearsing={status === 'starting' || status === 'playing'}
                     onShowFrame={() => {
                       const chosen = p.frames.find((f) => f.id === frame);
                       if (chosen) onPlaceChange?.({ scene: chosen.scene, frame: chosen.id });

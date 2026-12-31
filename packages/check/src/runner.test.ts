@@ -643,6 +643,42 @@ describe('running the check', () => {
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
+  it('stands aside part-way, and goes on from there with the same results (S1, 30 Dec)', async () => {
+    const run = { production: film(), stage: new FakeStage(), startWorker: workers().start };
+    await settle();
+    const plain = await checkScene({ ...run, scene: S1 });
+    let asked = 0;
+    let goOn = () => {};
+    const giveWay = () =>
+      ++asked === 20 ? new Promise<void>((resolve) => (goOn = resolve)) : undefined;
+    const later = checkScene({ ...run, stage: new FakeStage(), scene: S1, giveWay });
+    await vi.waitFor(() => expect(asked).toBe(20));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(asked).toBe(20);
+    goOn();
+    expect(await later).toEqual(plain);
+    expect(asked).toBeGreaterThan(20);
+  });
+
+  it('stops when the learner leaves while it stands aside', async () => {
+    await settle();
+    const stop = new AbortController();
+    let goOn = () => {};
+    const run = checkScene({
+      production: film(),
+      stage: new FakeStage(),
+      startWorker: workers().start,
+      scene: S1,
+      signal: stop.signal,
+      giveWay: () => new Promise<void>((resolve) => (goOn = resolve)),
+    });
+    const stopped = expect(run).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => expect(String(goOn)).not.toBe('() => {}'));
+    stop.abort();
+    goOn();
+    await stopped;
+  });
+
   it('hands back the previous result unchanged when nothing in it changed', () => {
     const items = [
       { id: 'length', kind: 'length' as const, outcome: 'passed' as const, words: 'x' },
