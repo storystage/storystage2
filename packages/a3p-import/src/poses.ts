@@ -10,7 +10,7 @@
  * Light: the page can load it (`@storystage/a3p-import/poses`) without the importer.
  */
 import { isTurnedRound, jointFromAlice, skeletonOf } from '@storystage/backstage';
-import { ZIP_LAYOUT } from '@storystage/production';
+import { isJointPlace, ZIP_LAYOUT } from '@storystage/production';
 import type { BackstageId, JointName, Quat, SceneObjectSetup, Vec3 } from '@storystage/story-api';
 import type { ImportGap } from './gaps.ts';
 import type { ImportResult } from './import.ts';
@@ -76,9 +76,6 @@ const long = ({ x, y, z }: Vec3) => Math.hypot(x, y, z);
 /** How far out of its usual place a joint is before it's said to have moved, in metres. */
 const MOVED = 0.05;
 
-/** Further than this from its usual place, at the model's own size, the set-up can't hold it. */
-const FURTHEST = 10;
-
 /**
  * How far each joint that was moved, not only turned, is from where it rests: in the axes it rests
  * in, at the model's own size (spec 25, section 2.2). Alice writes every joint's place, and making a
@@ -130,7 +127,6 @@ function from(rest: Quat, to: Quat): Quat | null {
   const n = Math.hypot(q.x, q.y, q.z, q.w);
   return n > 1e-6 ? { x: q.x / n, y: q.y / n, z: q.z / n, w: q.w / n } : null;
 }
-const fits = ({ x, y, z }: Vec3) => [x, y, z].every((n) => Math.abs(n) <= FURTHEST);
 /** `-0` can't be saved, and what's imported is what's saved. */
 const plain = ({ x, y, z, w }: Quat): Quat => ({ x: x + 0, y: y + 0, z: z + 0, w: w + 0 });
 
@@ -184,7 +180,8 @@ export async function withPoses(
     }
     const jointPlaces: Record<JointName, Vec3> = {};
     for (const [alice, by] of far)
-      if (fits(by))
+      // One further than the set-up can hold stays in the report.
+      if (isJointPlace(by))
         jointPlaces[jointFromAlice(skeleton, alice)] = { x: by.x + 0, y: by.y + 0, z: by.z + 0 };
     const came = Object.keys(jointPlaces).length;
     if (came < far.size) shifted.push(moved);
