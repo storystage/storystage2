@@ -336,6 +336,25 @@ describe('pictures on a billboard', () => {
       }
   });
 
+  it('changes its light on a shape as soon as the set-up says so', async () => {
+    const model = { standIn: 'Shape', shape: 'box', size: { x: 1, y: 1, z: 1 } } as const;
+    const box = (more: object) =>
+      setup({ class: 'Prop', model, frontPicture: 'square', ...more } as Partial<SceneObjectSetup>);
+    const { stage } = await load(box({}), { square: png(10, 10) });
+    const isLit = () => {
+      const { material } = sceneOf(stage).meshes.find((m) => m.name === 'sign picture')!;
+      return !(material as StandardMaterial).disableLighting;
+    };
+    expect(isLit()).toBe(false);
+    await stage.load(box({ pictureLight: 'scene' }));
+    expect(isLit()).toBe(true);
+    await stage.load(box({}));
+    expect(isLit()).toBe(false);
+    // One from a newer film is drawn the usual way.
+    await stage.load(box({ pictureLight: 'moon' }));
+    expect(isLit()).toBe(false);
+  });
+
   it('is read once for scenes that follow each other, and let go when none shows it', async () => {
     const files = { square: png(10, 10), wide: png(20, 10) };
     const { stage } = await load(setup({ frontPicture: 'square' }), files);
