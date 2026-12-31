@@ -1139,7 +1139,7 @@ function StudioApp({
         />
       )}
       {aliceStep?.kind === 'report' && (
-        <AliceReport {...aliceStep} onClose={() => setAliceStep(null)} />
+        <AliceReport {...aliceStep} picker={host.picker} onClose={() => setAliceStep(null)} />
       )}
       <SketchSourceProvider source={sketchSource}>
         <TalkToType
