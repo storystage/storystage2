@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./babylon": "./src/babylon/index.ts",
     "./headless": "./src/babylon/headless.ts",
+    "./standing": "./src/babylon/standing-turns.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
