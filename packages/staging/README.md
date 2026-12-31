@@ -13,5 +13,5 @@ Set the stage from the storyboard (WP10.10; `docs/spec/07-ux.md` section 7.2): w
 | `sketchedModels(p, scene)` | The models a scene's storyboard shows, in any frame, so the studio can tell new cast from old |
 | `chosenPlan(…)` | The plan narrowed to what the learner ticked in Choose what to place |
 | `sceneFrames`, `STANDARD_HEIGHT` | A scene's frames in order; a sketch's height on its frame at size 1 |
-| `backdropPartOf`, `withBackdrop`, `withCamera`, `withSetup` | A scene's ground, sky or lighting, and its camera, as pure changes to a production |
+| `backdropPartOf`, `withBackdrop`, `withRoomOpen`, `withCamera`, `withSetup` | A scene's ground, sky or lighting, whether its Room is open, and its camera, as pure changes to a production |
 | `partOfBackdrop`, `withChosenBackdrop` | The part a Backstage item sets (a shipped sky's class is `Scene`), and the scene with it chosen: a sky brings the lighting of its own name |
