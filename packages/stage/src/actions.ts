@@ -718,12 +718,15 @@ export function steeredWalk(
 export function resolveAction(
   world: World,
   c: ActionCommand,
-  state: ReadonlyMap<ObjectId, { body: BodyState | null; vehicle: ObjectId | null; scale: Vec3 }>,
+  state: ReadonlyMap<
+    ObjectId,
+    { body: BodyState | null; vehicle: ObjectId | null; scale: Vec3; moved: Moved | null }
+  >,
   here: Pose,
 ): Action {
   const self = state.get(c.object)!;
   const was = self.body ?? freshBody();
-  const body = world.body(c.object);
+  const body = world.body(c.object, self.moved);
   const size = self.scale;
   const ground = world.ground();
   switch (c.kind) {

@@ -14,7 +14,7 @@ import { axisTurns, length, rotate, sub, v } from '../math.ts';
 import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
-import { tinyHumanUrl } from './tiny-model.ts';
+import { tinyHumanUrl, tinySkeletonUrl } from './tiny-model.ts';
 
 /** Joints out of their usual place (spec 25, section 2): somebody is as if they were made so. */
 const J = jointName;
@@ -33,19 +33,28 @@ const JOINTS = [
 
 type Model = Parameters<typeof tinyHumanUrl>[0];
 type Places = Record<string, Vec3>;
+interface Inside {
+  timeline: { state: unknown; targetNow(s: unknown, t: object, at: number): { position: Vec3 } };
+  views: Map<string, { jointPlace(joint: string): Vec3 | null }>;
+}
 interface Scene {
   readonly model?: Model;
   readonly setup?: Partial<SceneObjectSetup>;
   readonly commands?: readonly object[];
+  readonly backdrop?: SceneSetup['backdrop'];
 }
 
-async function scene({ model = {}, setup = {}, commands = [] }: Scene, jointPlaces?: Places) {
+async function scene(
+  { model = {}, setup = {}, commands = [], backdrop = SETUP.backdrop }: Scene,
+  jointPlaces?: Places,
+) {
   const url = tinyHumanUrl(model);
   const stage = new BabylonStage(headlessEngine(), {
     models: { find: (id) => (id === person ? { url, joints: JOINTS } : null) },
   });
   const all: SceneSetup = {
     ...SETUP,
+    backdrop,
     objects: [
       {
         ...{ id: pat, model: person, class: 'Biped', transform: IDENTITY },
@@ -62,11 +71,9 @@ async function scene({ model = {}, setup = {}, commands = [] }: Scene, jointPlac
     ],
   };
   await stage.load(all);
+  expect(stage.missing()).toEqual([]);
   stage.schedule(commands.map((c, i) => ({ ...cmd(0, 1, c as never), ...c, seq: i + 1 }) as never));
-  const inside = stage as unknown as {
-    timeline: { state: unknown; targetNow(s: unknown, t: object, at: number): { position: Vec3 } };
-    views: Map<string, { jointPlace(joint: string): Vec3 | null }>;
-  };
+  const inside = stage as unknown as Inside;
   return {
     stage,
     at(seconds: number) {
@@ -188,6 +195,39 @@ describe('a joint out of its usual place', () => {
     }
   });
 
+  it("is as far out on an animal, whose maker's bones have sizes of their own", async () => {
+    const bones = [
+      { name: 'Armature', size: 0.01, turn: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] as const },
+      { name: 'spineBase', parent: 'Armature', at: [0, 0, -50] as const, size: 2 },
+      { name: 'neck', parent: 'spineBase', at: [0, 20, -10] as const },
+      { name: 'head', parent: 'neck', at: [0, 5, -5] as const, size: 0.5 },
+      { name: 'frontLeftShoulder', parent: 'spineBase', at: [5, 10, 0] as const },
+    ];
+    const names = bones.slice(1).map((b) => b.name);
+    const stage = new BabylonStage(headlessEngine(), {
+      models: { find: () => ({ url: tinySkeletonUrl(bones), joints: names.map(jointName) }) },
+    });
+    const by = v(0.1, 0.05, -0.04);
+    const at = async (jointPlaces: Places) => {
+      await stage.load({
+        ...SETUP,
+        objects: [{ id: pat, model: person, class: 'Quadruped', transform: IDENTITY, jointPlaces }],
+      });
+      const { timeline, views } = stage as unknown as Inside;
+      return names.map((joint) => {
+        const drawn = views.get(pat)!.jointPlace(joint)!;
+        near(drawn, timeline.targetNow(timeline.state, { object: pat, joint }, 0).position, joint);
+        return drawn;
+      });
+    };
+    const was = await at({});
+    const now = await at({ neck: by });
+    now.forEach((p, i) => {
+      const goes = ['neck', 'head'].includes(names[i]!);
+      expect(length(sub(p, was[i]!)), names[i]).toBeCloseTo(goes ? length(by) : 0, 5);
+    });
+  });
+
   it('goes back when it is put back, and when it has never been anywhere', async () => {
     const { stage, at } = await scene({});
     const was = at(0);
@@ -206,6 +246,30 @@ describe('a joint out of its usual place', () => {
   });
 });
 
+describe('an arm out of its place', () => {
+  /** The ball is up to Pat's left. */
+  const reaching: Scene = {
+    commands: [{ object: pat, kind: 'reach', target: ball, then: 'stay' }],
+  };
+  const gap = (at: ReturnType<At>, hand: string) => length(sub(drawn(at, hand), v(0.6, 1.9, 1)));
+
+  it('reaches from where its shoulder is now', async () => {
+    const [was, now] = [
+      await scene(reaching),
+      await scene(reaching, { leftUpperArm: v(0, 0.3, 0.3) }),
+    ];
+    expect(gap(now.at(2), 'leftHand')).toBeLessThan(gap(was.at(2), 'leftHand') - 0.1);
+  });
+
+  it('reaches with the hand that is nearer now', async () => {
+    const up = (at: ReturnType<At>, side: string) => drawn(at, `${side}Hand`).y > 1.4;
+    const was = (await scene(reaching)).at(2);
+    expect([up(was, 'left'), up(was, 'right')]).toEqual([true, false]);
+    const now = (await scene(reaching, { rightUpperArm: v(1.4, 0.2, 0.5) })).at(2);
+    expect([up(now, 'left'), up(now, 'right')]).toEqual([false, true]);
+  });
+});
+
 /** Up or down, one foot or both, or a whole leg. */
 const FEET: Record<string, Places> = {
   'a foot lower': { leftFoot: v(0, -0.3, 0) },
@@ -216,7 +280,7 @@ const FEET: Record<string, Places> = {
 };
 const STANDS: Record<string, Scene> = {
   'on the ground': {},
-  'on a see-through ground': {},
+  'on a see-through ground': { backdrop: { ground: backstageId('storystage/Ground/ocean') } },
   'on top of something': {
     setup: { transform: { ...IDENTITY, position: v(3, 0.6, 0) } },
   },
