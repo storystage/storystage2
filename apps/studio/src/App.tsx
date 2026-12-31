@@ -796,7 +796,11 @@ function StudioApp({
       const pictured = await addAlicePictures(
         { ...added, pictures: result.pictures },
         redrawPicture,
-        host.policy.pictures.add,
+        host.policy.pictures.add
+          ? null
+          : settingsFrom(host.policy) === 'school'
+            ? 'school'
+            : 'device',
       );
       if (stopped) return;
       // The world's models, drawn on its first frame.

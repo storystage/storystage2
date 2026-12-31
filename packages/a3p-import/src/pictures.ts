@@ -29,21 +29,29 @@ export interface WithAlicePictures {
   readonly report: ImportReport;
 }
 
-/** Why a side is plain, by `importPicture`'s code: its own words are for somebody choosing one. */
+/** Why a side is plain, by `importPicture`'s code: its own words are for somebody choosing one (D's words). */
 const WHY: Readonly<Record<PictureRefusal | 'missing', string>> = {
-  tooBig: 'It’s too big to bring in',
-  notPicture: 'It isn’t a PNG, JPEG or WebP picture',
-  wontOpen: 'It won’t open on this device',
+  tooBig: 'It’s too big for StoryStage',
+  notPicture: 'StoryStage couldn’t read it',
+  // Not "it's damaged": it may only be this device that can't open it.
+  wontOpen: 'StoryStage couldn’t read it',
   filmFull: 'The film has all the pictures it can hold',
   missing: 'The Alice file hasn’t got it',
 };
+const PLAIN = ', so you’ll see a plain colour there.';
+/** Said once, after the last billboard a learner could put it right on. */
+const TIP =
+  ' You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in the billboard’s settings.';
+
+/** Whose setting stops pictures being added. Only a school's own may name the school. */
+export type PicturesOff = 'school' | 'device';
 
 /**
  * An imported world with its pictures. `redraw` is `importPicture`'s: it draws one
  * afresh, here, in its own proportions. Alice stretches a picture to its board; on a
  * billboard here it's as big as fits, with the board's colour in any space left over, so it's never
- * distorted (the owner, 30 Dec 2026). On a shape it goes round it, as in Alice. `allowed` is the school's switch for adding pictures (`pictures.add`): off, none come in,
- * and the report says so.
+ * distorted (the owner, 30 Dec 2026). On a shape it goes round it, as in Alice. `off` is whose setting has switched adding pictures off (`pictures.add`), if any has: then none come in,
+ * and the report says so once.
  */
 export async function addAlicePictures(
   {
@@ -56,18 +64,19 @@ export async function addAlicePictures(
     readonly report: ImportReport;
   },
   redraw: (bytes: Uint8Array) => Promise<RedrawnPicture>,
-  allowed: boolean,
+  off: PicturesOff | null,
 ): Promise<WithAlicePictures> {
   let p = production;
   const files = new Map<string, Uint8Array>();
   const gaps: ImportGap[] = [];
   const where = production.manifest.title;
   const nameOf = (picture: AlicePicture) =>
-    `the picture on ${words(picture.object)}${picture.side === 'back' ? '’s back' : ''}`;
+    `the picture on ${isBoard(p, picture.object) ? `the ${picture.side} of ` : ''}${words(picture.object)}`;
   const scene = p.scenes[0]!.id;
   // One picture can be on many things: it's drawn once, whether or not it can be.
   const drawn = new Map<Uint8Array, PictureImport>();
-  for (const picture of allowed ? pictures : []) {
+  let tipAt = -1;
+  for (const picture of off ? [] : pictures) {
     const { object, side, bytes } = picture;
     let made = bytes && drawn.get(bytes);
     if (bytes && !made) {
@@ -79,11 +88,12 @@ export async function addAlicePictures(
       drawn.set(bytes, made);
     }
     if (!made?.ok) {
+      if (isBoard(p, object) && made?.code !== 'filmFull') tipAt = gaps.length;
       gaps.push({
         kind: 'value',
         what: nameOf(picture),
         where,
-        why: `${WHY[made?.code ?? 'missing']}, so ${picture.side === 'back' ? 'the back is' : 'it’s'} plain.`,
+        why: WHY[made?.code ?? 'missing'] + PLAIN,
       });
       continue;
     }
@@ -92,16 +102,21 @@ export async function addAlicePictures(
     p = withSizeOf(next, production, object);
     files.set(`pictures/${made.picture.file}`, made.bytes);
   }
-  if (!allowed && pictures.length > 0)
+  if (tipAt >= 0) gaps[tipAt] = { ...gaps[tipAt]!, why: gaps[tipAt]!.why + TIP };
+  if (off && pictures.length > 0) {
+    // One picture on many things is one picture.
+    const many = new Set(pictures.map((c) => c.bytes ?? c)).size;
+    const [it, was] = many === 1 ? ['it', 'it was'] : ['they', 'they were'];
     gaps.push({
       kind: 'value',
-      what:
-        pictures.length === 1
-          ? nameOf(pictures[0]!)
-          : `the pictures on ${new Set(pictures.map((c) => c.object)).size} things`,
+      what: many === 1 ? 'one picture from this world' : `${many} pictures from this world`,
       where,
-      why: `Your school has switched off adding pictures, so ${pictures.length === 1 ? 'it’s' : 'they’re'} plain.`,
+      why:
+        off === 'school'
+          ? `Your school has switched off adding pictures on this device, so ${it} didn’t come in. You’ll see a plain colour where ${was}.`
+          : `You can’t add pictures on this device, so ${it} didn’t come in. You’ll see a plain colour where ${was}. Settings says why, under Class set-up.`,
     });
+  }
   return {
     production: p,
     files,
@@ -112,6 +127,11 @@ export async function addAlicePictures(
     },
   };
 }
+
+const isBoard = (p: Production, name: string): boolean => {
+  const { model } = boardOf(p, name);
+  return typeof model !== 'string' && model.shape === 'billboard';
+};
 
 const boardOf = (p: Production, name: string) =>
   p.scenes[0]!.setup.objects.find((o) => o.id === name)!;

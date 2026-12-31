@@ -17,7 +17,7 @@ import {
 } from './alice-testing.ts';
 import type { AliceNode } from './decode.ts';
 import { importAliceWorld } from './import.ts';
-import { addAlicePictures } from './pictures.ts';
+import { addAlicePictures, type PicturesOff } from './pictures.ts';
 import { aliceArchive, type ArchiveResource } from './testing.ts';
 
 // The pictures on a world's billboards (spec 19, section 4; spec 03, section 1.9). Made-up ones, and
@@ -88,9 +88,9 @@ async function opened(
   calls: AliceNode[],
   {
     resources = files,
-    allowed = true,
+    off = null,
     boards = [sign, poster],
-  }: { resources?: ArchiveResource[]; allowed?: boolean; boards?: AliceNode[] } = {},
+  }: { resources?: ArchiveResource[]; off?: PicturesOff | null; boards?: AliceNode[] } = {},
 ) {
   const r = importAliceWorld(
     aliceArchive(world([camera, ...boards], calls), undefined, resources),
@@ -100,7 +100,7 @@ async function opened(
   );
   if (!r.ok) throw new Error(r.problem.message);
   const { redraw, times } = drawing();
-  const added = await addAlicePictures(r, redraw, allowed);
+  const added = await addAlicePictures(r, redraw, off);
   const objects = Object.fromEntries(
     added.production.scenes[0]!.setup.objects.map((o) => [o.id, o]),
   );
@@ -143,7 +143,7 @@ describe('addAlicePictures', () => {
     ];
     for (const r of [
       await opened(paints),
-      await opened(paints, { allowed: false }),
+      await opened(paints, { off: 'school' }),
       await opened(paints, {
         resources: [
           file(WIDE, 'Zebedee at home.png'),
@@ -171,12 +171,26 @@ describe('addAlicePictures', () => {
     const photo = png(40, 20, note);
     const text = (bytes: Uint8Array) => String.fromCharCode(...bytes);
     expect(text(photo)).toContain(note);
-    const r = await opened([set(sign, 'setPaint', pictureOf(WIDE))], {
-      resources: [file(WIDE, 'a.png', photo)],
-    });
-    expect(r.sign).toHaveProperty('frontPicture');
-    expect([...r.files.values()].map(text)).toEqual([text(png(40, 20))]);
-    expect(JSON.stringify([r.production, r.report])).not.toMatch(/GPS|51\.4934|2026:12/);
+    // A billboard and a simple shape go the same way.
+    const ball = field('ball', javaType('SSphere'), create(javaType('SSphere')));
+    const onBall = statement(
+      invoke(on(ball), javaMethod('SSphere', 'setPaint'), [pictureOf(WIDE)]),
+    );
+    for (const [board, paint] of [
+      [sign, set(sign, 'setPaint', pictureOf(WIDE))],
+      [ball, onBall],
+    ] as const) {
+      const r = await opened([paint], {
+        boards: [board],
+        resources: [file(WIDE, 'a.png', photo)],
+      });
+      expect(r.production.scenes[0]!.setup.objects[0]).toHaveProperty('frontPicture');
+      expect([...r.files.values()].map(text)).toEqual([text(png(40, 20))]);
+      expect(JSON.stringify([r.production, r.report])).not.toMatch(/GPS|51\.4934|2026:12/);
+      const none = await opened([paint], { boards: [board], off: 'school' });
+      expect([none.times, none.files.size]).toEqual([0, 0]);
+      expect(none.production.scenes[0]!.setup.objects[0]).not.toHaveProperty('frontPicture');
+    }
   });
 
   it('says which billboards are plain when the film is full', async () => {
@@ -189,7 +203,10 @@ describe('addAlicePictures', () => {
     );
     expect(r.production.manifest.pictures).toHaveLength(most);
     expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
-      [`the picture on board${most}`, 'The film has all the pictures it can hold, so it’s plain.'],
+      [
+        `the picture on the front of board${most}`,
+        'The film has all the pictures it can hold, so you’ll see a plain colour there.',
+      ],
     ]);
   });
 
@@ -246,22 +263,27 @@ describe('addAlicePictures', () => {
 
   it('leaves the pictures out where the school has switched adding them off, and says so once', async () => {
     const front = set(sign, 'setPaint', pictureOf(WIDE));
-    const one = await opened([front], { allowed: false });
+    const one = await opened([front], { off: 'school' });
     expect(one.times).toBe(0);
     expect(one.production.manifest).not.toHaveProperty('pictures');
     expect(one.report.gaps).toEqual([
       {
         kind: 'value',
-        what: 'the picture on sign',
+        what: 'one picture from this world',
         where: 'show',
-        why: 'Your school has switched off adding pictures, so it’s plain.',
+        why: 'Your school has switched off adding pictures on this device, so it didn’t come in. You’ll see a plain colour where it was.',
       },
     ]);
-    const two = await opened([front, set(poster, 'setPaint', pictureOf(TALL))], { allowed: false });
-    expect(two.report.gaps.map((g) => g.what)).toEqual(['the pictures on 2 things']);
+    const two = await opened([front, set(poster, 'setPaint', pictureOf(TALL))], { off: 'school' });
+    expect(two.report.gaps.map((g) => g.what)).toEqual(['2 pictures from this world']);
     expect(two.report.counts.value).toBe(1);
+    // Only a school's own setting names the school: a learner may have made any other.
+    const here = await opened([front], { off: 'device' });
+    expect(here.report.gaps[0]!.why).toBe(
+      'You can’t add pictures on this device, so it didn’t come in. You’ll see a plain colour where it was. Settings says why, under Class set-up.',
+    );
     // Nothing to say where there were none.
-    expect((await opened([], { allowed: false })).report.gaps).toEqual([]);
+    expect((await opened([], { off: 'school' })).report.gaps).toEqual([]);
   });
 
   it('says which billboard is plain when its picture can’t come in, and brings the rest', async () => {
@@ -276,8 +298,14 @@ describe('addAlicePictures', () => {
     expect(r.poster).toHaveProperty('frontPicture');
     expect(r.sign).not.toHaveProperty('backPicture');
     expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
-      ['the picture on sign’s back', 'It isn’t a PNG, JPEG or WebP picture, so the back is plain.'],
-      ['the picture on poster’s back', 'The Alice file hasn’t got it, so the back is plain.'],
+      [
+        'the picture on the back of sign',
+        'StoryStage couldn’t read it, so you’ll see a plain colour there.',
+      ],
+      [
+        'the picture on the back of poster',
+        'The Alice file hasn’t got it, so you’ll see a plain colour there. You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in the billboard’s settings.',
+      ],
     ]);
   });
 });
