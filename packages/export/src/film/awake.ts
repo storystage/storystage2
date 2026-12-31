@@ -33,3 +33,22 @@ export function stayAwake(): () => void {
     held = null;
   };
 }
+
+/**
+ * Keeps the page running while a film is made, even when its window is covered or minimised (11.11).
+ * Edge freezes a page that has been hidden for some minutes (31 Dec 2026: 6 minimised, 10 covered),
+ * and the film stops until somebody comes back; it doesn't freeze one that holds a lock. The lock's
+ * name is this export's own, so two tabs can each make a film. A browser that has no locks, or
+ * refuses, exports as it did before.
+ */
+export function stayRunning(): () => void {
+  let letGo = () => {};
+  const made = new Promise<void>((done) => (letGo = done));
+  // Held until `made`, so one that comes after the film has ended is let go of at once.
+  const hold = async () => {
+    if (typeof navigator === 'undefined' || !navigator.locks) return;
+    await navigator.locks.request(`storystage-film-${crypto.randomUUID()}`, () => made);
+  };
+  void hold().catch(() => undefined);
+  return letGo;
+}

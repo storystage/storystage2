@@ -170,6 +170,46 @@ describe('exportFilm', () => {
     }
   });
 
+  it('holds a lock while it runs, and lets go when it ends, is stopped or fails', async () => {
+    await settle();
+    let held = 0;
+    const request = async (_name: string, hold: () => Promise<void>) => {
+      held++;
+      await hold();
+      held--;
+    };
+    vi.stubGlobal('navigator', { locks: { request } });
+    try {
+      const during: number[] = [];
+      await exportFilm(setup({ onProgress: () => void during.push(held) }).options);
+      await settle();
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+      const stop = new AbortController();
+      const stopped = setup({
+        signal: stop.signal,
+        onProgress: () => {
+          during.push(held);
+          stop.abort();
+        },
+      });
+      await expect(exportFilm(stopped.options)).rejects.toThrow();
+      await settle();
+      const failing = setup({
+        onProgress: () => {
+          during.push(held);
+          throw new Error('It broke');
+        },
+      });
+      await expect(exportFilm(failing.options)).rejects.toThrow('Something went wrong');
+      await settle();
+      expect(new Set(during)).toEqual(new Set([1]));
+      expect(held).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('draws the title card, the film and the credits, frame by frame at 30 a second', async () => {
     await settle();
     const { options, parts, encoder, workers } = setup();
