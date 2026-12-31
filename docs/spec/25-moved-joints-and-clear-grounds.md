@@ -24,11 +24,11 @@ One world has both B and C, so 9 worlds have a moved joint. **A, B and C can eac
 4. **Shadows still fall on it, and are as faint as it is.** At 30% solid, a shadow shows at 30%. They need no rule of their own if the ground's material draws them. `shadows: false` still turns them off.
 5. **At 0** no ground is drawn, and no shadows on it. The import goes on leaving the ground out, as it does now.
 6. **It's only how the ground looks.** Things stand on it, walk on it and fall to it as before.
-7. **It needs a ground.** Without `backdrop.ground` it means nothing, and the file check doesn't refuse it.
+7. **It needs a ground.** The file check refuses it without `backdrop.ground`.
 8. **Choosing another ground takes it off,** in Backstage and in a change from Claude. Until there's a slider, a learner whose new grass came out at 30% would have no way to put it right.
 9. **The slider** is S5's, once the covered-window work is done. It may miss this release.
 
-**The import** sets the field when Alice's number differs from the ground's own by more than half a per cent. The report's line, "how see-through the ground is", goes. A `setOpacity` block that sets the ground to what it already is goes too, without a note (2 worlds). One that changes it as the film plays still leaves a note.
+**The import** sets the field when Alice's number differs from the ground's own by more than half a per cent. The report's line, "how see-through the ground is", goes. A block that changes the ground as the film plays is still a note, and says that a scene's ground stays the same all through. No world changes how see-through it is in play; 2 change its paint.
 
 ## 2. Where a joint is (B and C)
 
