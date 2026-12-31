@@ -9,7 +9,11 @@ permissions:
   contents: read
 jobs:
   names:
-    name: saved names, mended
+    name: saved names, ${{ matrix.code }}
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [today, mended]
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -23,6 +27,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/desktop/src-tauri -> target
+      - name: The code before the mend
+        if: matrix.code == 'today'
+        run: |
+          git fetch --depth=1 origin 6c575e92308568fef98e743d8ef2377211dae9b3
+          git checkout FETCH_HEAD -- apps/desktop/src-tauri/src apps/desktop/src-tauri/classes
+          git status --short
       - uses: ./.github/actions/setup
       - run: node apps/desktop/scripts/fetch-models.mjs
       - run: pnpm -w run backstage:fetch
@@ -31,5 +41,8 @@ jobs:
       - name: Build the test app
         working-directory: apps/desktop
         run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
-      - name: Save each kind of file
+      - name: Press Save on each offered name
+        run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts pressing -g "Pressed as offered" --retries=0
+      - name: Type each name
+        if: ${{ !cancelled() }}
         run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts film-writer -g "keeps its own ending" --retries=0
