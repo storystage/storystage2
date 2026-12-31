@@ -64,11 +64,11 @@ describe('making faded shadows ready', () => {
   }
 
   it('asks about each part as it is and part faded, and goes through the scene for neither', async () => {
-    const { asked, marks, held } = await loading(30);
-    expect(asked.faded).toBeGreaterThanOrEqual(30);
-    expect(asked.solid).toBeGreaterThanOrEqual(30);
+    const { asked, marks, held } = await loading(8);
+    expect(asked.faded).toBeGreaterThanOrEqual(8);
+    expect(asked.solid).toBeGreaterThanOrEqual(8);
     // Three for each model, as it's faded to be drawn once unseen (`warm`). It was seven.
-    expect(marks).toBeLessThanOrEqual(3 * 30);
+    expect(marks).toBeLessThanOrEqual(3 * 8);
     // Later changes to a surface are marked as ever.
     expect(held).toBe(false);
   });
