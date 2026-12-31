@@ -611,7 +611,9 @@ describe('ExportDialog', () => {
   });
 
   it('says to keep StoryStage in sight while a film is made, once, on every device', () => {
-    const line =
+    // Held in memory, it may be lost with the page, so nothing's promised.
+    const line = 'Keep StoryStage on the screen until your film is finished.';
+    const waits =
       'Keep StoryStage where you can see it. If it’s hidden, your film may stop and wait until you come back.';
     const props = setup();
     cleanup();
@@ -634,7 +636,8 @@ describe('ExportDialog', () => {
     cleanup();
     setup({ job: running, device: { toDisk: true } });
     const saved = screen.getByText(/^Keep StoryStage open and the computer awake/);
-    expect(screen.getByText(line).compareDocumentPosition(saved)).toBe(
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.getByText(waits).compareDocumentPosition(saved)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });

@@ -357,7 +357,7 @@ export function ExportDialog(props: ExportDialogProps) {
         {/* Always here, so that a screen reader says what's put in it, once, as the film starts. */}
         <div className={running ? undefined : 'sr-export-idle'}>
           <p className="sr-export-note" aria-live="polite">
-            {running && words.t('export.keepInSight')}
+            {running && words.t(device.toDisk ? 'export.keepInSight' : 'export.keepOnScreen')}
           </p>
         </div>
         {running && device.toDisk && (
