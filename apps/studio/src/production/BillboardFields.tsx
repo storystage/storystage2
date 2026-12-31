@@ -19,7 +19,7 @@ import {
   type RedrawnPicture,
   type SceneId,
 } from '@storystage/production';
-import type { SceneObjectSetup } from '@storystage/story-api';
+import { takesPicture, type SceneObjectSetup } from '@storystage/story-api';
 import { Button, NeutralNote } from '@storystage/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { acceptFor } from '../fileInputs.ts';
@@ -43,6 +43,16 @@ export interface PictureTools {
   /** Draws a picked one afresh. A test gives its own. */
   readonly redraw?: (bytes: Uint8Array) => Promise<RedrawnPicture>;
 }
+
+/** A picture is on one side of a billboard, or all round a shape, as an Alice world brings it. */
+const placeOf = (o: SceneObjectSetup, side: BillboardSide) => (isBillboard(o) ? side : 'shape');
+
+/**
+ * Whether an object is a shape with a picture, which only an Alice world gives it. The learner can
+ * take it off, say what's in it and say where it's from, but not put one there (the owner, 30 Dec).
+ */
+export const isPicturedShape = (o: SceneObjectSetup): boolean =>
+  !isBillboard(o) && o.frontPicture !== undefined && takesPicture(o, 'front');
 
 /** Whether an object is a billboard that can show pictures: a board, not a model. */
 export const isBillboard = (o: SceneObjectSetup): boolean =>
@@ -75,6 +85,17 @@ export function BillboardPictures({
             {words.t(from === 'school' ? 'billboard.addOff' : 'billboard.addOffHere')}
           </NeutralNote>
         ))}
+    </div>
+  );
+}
+
+/** A shape's own picture. The whole row goes when the picture does. */
+export function PictureOnShape(
+  props: Props & { tools: PictureTools; onAnnounce: (words: string) => void },
+) {
+  return (
+    <div className="bp-pictures">
+      <OneSide side="front" {...props} />
     </div>
   );
 }
@@ -117,7 +138,9 @@ function OneSide({
   const readOnly = studio.readOnly !== null;
   const id = object[SHOWN[side]];
   const picture = studio.production.manifest.pictures?.find((c) => c.id === id) ?? null;
-  const said = (key: 'add' | 'change' | 'remove') => words.t(`billboard.${key}.${side}`, { name });
+  const at = placeOf(object, side);
+  const canAdd = tools.canAdd && at !== 'shape';
+  const said = (key: 'add' | 'change') => words.t(`billboard.${key}.${side}`, { name });
 
   const place = (next: FilmPicture, bytes: Uint8Array) => {
     setAsking(null);
@@ -134,6 +157,7 @@ function OneSide({
   const pick = async (file: File) => {
     setProblem(null);
     setReading(true);
+    const film = tools.files.film;
     let longest = 0;
     const read = async () => {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -148,6 +172,8 @@ function OneSide({
     ).catch(() => ({ ok: false, message: PICTURE_REFUSALS.wontOpen }) as const);
     if (!here.current) return;
     setReading(false);
+    // Another film with the same scene and billboard was opened meanwhile (S8).
+    if (tools.files.film !== film) return;
     if (!result.ok) return setProblem(result.message);
     // The film shows it already, so where it's from has been answered.
     if (result.there) return place(result.picture, result.bytes);
@@ -157,9 +183,12 @@ function OneSide({
   const remove = () => {
     const changed = withPicture(studio.production, scene, name, side, null);
     if ('code' in changed) return;
+    // A shape's whole row goes with its picture, so the object's own fields get the keyboard first.
+    if (at === 'shape') group.current?.closest<HTMLElement>('.pr-object-fields')?.focus();
     studio.commit(words.t('billboard.step.remove', { name }), changed);
-    onAnnounce(words.t(`billboard.removed.${side}`, { name }));
+    onAnnounce(words.t(`billboard.removed.${at}`, { name }));
     setProblem(null);
+    if (at === 'shape') return;
     // Its own button goes with the picture.
     const add = group.current?.querySelector<HTMLElement>('.bp-choose button');
     (add ?? group.current)?.focus();
@@ -178,15 +207,15 @@ function OneSide({
   return (
     <div ref={group} className="bp-side" role="group" aria-labelledby={titleId} tabIndex={-1}>
       <span id={titleId} className="pr-picker-label">
-        {words.t(`billboard.${side}`)}
+        {words.t(`billboard.${at}`)}
       </span>
       <div className="bp-row">
         {picture && <PictureThumb picture={picture} bytes={tools.files.bytes(picture)} />}
-        {picture === null && (readOnly || !tools.canAdd) && (
+        {picture === null && (readOnly || !canAdd) && (
           <p className="bp-note">{words.t('billboard.none')}</p>
         )}
         <div className="bp-buttons">
-          {!readOnly && tools.canAdd && (
+          {!readOnly && canAdd && (
             <span className="bp-choose">
               <Button
                 variant="quiet"
@@ -217,7 +246,11 @@ function OneSide({
             </span>
           )}
           {!readOnly && picture && (
-            <Button variant="quiet" aria-label={said('remove')} onPress={remove}>
+            <Button
+              variant="quiet"
+              aria-label={words.t(`billboard.remove.${at}`, { name })}
+              onPress={remove}
+            >
               {words.t('billboard.remove')}
             </Button>
           )}
@@ -265,7 +298,7 @@ function OneSide({
               <Button
                 variant="quiet"
                 icon="edit_note"
-                aria-label={words.t(`billboard.licence.edit.${side}`, { name })}
+                aria-label={words.t(`billboard.licence.edit.${at}`, { name })}
                 onPress={() => setSourcing(true)}
               >
                 {words.t('sound.licence.edit')}

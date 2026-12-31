@@ -151,7 +151,7 @@ import { GraphicsLost, goneNow } from './lost.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildShape, buildStandIn } from './stand-in.ts';
 import { BoardView, buildBoard } from './board.ts';
-import { scenePictures, type ScenePictures } from './pictures.ts';
+import { dropPictures, pictureIds, scenePictures, type ScenePictures } from './pictures.ts';
 import { buildWords, wordsReady } from './words.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
@@ -303,7 +303,15 @@ export class BabylonStage implements EditableStage {
   /** What the last `load` couldn't find (spec 03 section 1.3). */
   private lost: readonly Missing[] = [];
   /** A scene that will probably come next, its models loading (WP8.2). */
-  private preloaded: { scene: Scene; library: ModelLibrary } | null = null;
+  private preloaded: {
+    scene: Scene;
+    library: ModelLibrary;
+    /** Which pictures it has read, in order, as how many there are says how big each one is. */
+    ids: string;
+    pictures: Promise<ScenePictures>;
+  } | null = null;
+  /** The scene's pictures, which the next one takes those it shows too from. */
+  private pictures: ScenePictures = new Map();
   /** The scene before, fading out over this one (WP8.3). */
   private leaving: Leaving | null = null;
   private readonly offscreen: boolean;
@@ -378,12 +386,19 @@ export class BabylonStage implements EditableStage {
     if (!this.closed) await this.unlessGone(this.building(this.prefetch(setup)));
   }
 
+  private readPictures(setup: SceneSetup, scene: Scene): Promise<ScenePictures> {
+    const find = (id: string) => this.models.picture?.(id) ?? null;
+    return scenePictures(setup.objects, find, scene, this.pictures);
+  }
+
   private async prefetch(setup: SceneSetup): Promise<void> {
     this.dropPreloaded();
     const scene = this.newScene();
     const library = new ModelLibrary(scene, this.models);
-    this.preloaded = { scene, library };
+    const pictures = this.readPictures(setup, scene);
+    this.preloaded = { scene, library, ids: pictureIds(setup.objects).join(), pictures };
     await Promise.all([
+      pictures.then(() => {}),
       ...setup.objects.flatMap((o) =>
         typeof o.model === 'string' ? [library.prefetch(o.model)] : [],
       ),
@@ -442,11 +457,10 @@ export class BabylonStage implements EditableStage {
       const camera = new FreeCamera('camera', Vector3.Zero(), scene);
       camera.minZ = NEAR;
       camera.maxZ = FAR;
-      const pictures = await scenePictures(
-        setup.objects,
-        (id) => this.models.picture?.(id) ?? null,
-        scene,
-      );
+      const readAhead = ready && (await ready.pictures);
+      const isRead = ready?.ids === pictureIds(setup.objects).join();
+      if (readAhead && !isRead) dropPictures(readAhead);
+      const pictures = readAhead && isRead ? readAhead : await this.readPictures(setup, scene);
       const placed = await Promise.all(
         setup.objects.map((o) => place(o, library, scene, missing, pictures)),
       );
@@ -494,6 +508,7 @@ export class BabylonStage implements EditableStage {
       this.lost = inOrder(setup, missing, (id) => objects.get(id)?.shape.joints ?? []);
       this.scene = scene;
       this.library = library;
+      this.pictures = pictures;
       this.camera = camera;
       this.showSky = showSky;
       this.showFade = buildFade(scene, camera);
@@ -1139,6 +1154,7 @@ export class BabylonStage implements EditableStage {
    * component's last state), and Babylon.js of the last scene drawn: about 50 MB for seven people.
    */
   private forget(): void {
+    this.pictures = new Map();
     this.library = null;
     this.camera = null;
     this.timeline = new Timeline();
@@ -2560,7 +2576,7 @@ function place(
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'
-          ? buildShape(object.id, shape, scene, box, on('front'))
+          ? buildShape(object.id, shape, scene, box, on('front'), object.pictureLayout)
           : buildStandIn(object.id, label, scene, box);
     return {
       view,

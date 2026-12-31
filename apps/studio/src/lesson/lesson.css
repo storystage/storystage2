@@ -353,7 +353,7 @@
 }
 /* The licence questions for what an Alice file brought in: the list scrolls, the buttons stay. */
 .al-asks {
-  max-height: 58vh;
+  max-height: max(160px, min(58vh, 100vh - 245px * var(--ss-text-size, 1)));
   margin: 0;
   padding: 0;
   overflow-y: auto;

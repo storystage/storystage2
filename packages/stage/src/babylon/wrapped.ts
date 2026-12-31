@@ -1,16 +1,26 @@
 /**
- * How a picture goes round a simple shape, as Alice puts it there (spec 03 section 1.9), so that an
- * Alice world's boxes and balls look as they did. A picture's left is on the left of the shape as
- * it's faced, and its top is up.
+ * How a picture goes round a simple shape (spec 03 section 1.9). Its left is on the left of the shape
+ * as it's faced, and its top is up.
  *
+ * **As a learner puts it there** (`laidWhole`), it's never cut up:
+ * - A **box** has it whole on each face, and a **disc** on its top and its bottom, in its own
+ *   proportions. The shape's colour is round it.
+ * - A **cylinder** or a **cone** has it once round the side. The ends are the shape's colour.
+ *
+ * **As Alice puts it there** (`wrappedShape`; `pictureLayout: 'net'`), so that a world's shapes look as
+ * they did:
  * - A **box** is a net: a cross four faces wide and three tall. The front is second from the left.
- * - A **ball** has the picture once round it. Its middle is at the front, and its edges meet behind.
  * - A **cylinder** or a **cone** has the middle third of it once round the side. The ends are circles
  *   in the thirds above and below.
+ * - A **disc** has the biggest circle that fits in it on its top, and on its bottom.
+ *
+ * Both ways, a **ball** has it once round, its middle at the front, and its edges meeting behind. So
+ * has a **ring**, which it also goes round the tube of: its top edge is inside, by the hole, and it
+ * goes over the top, down the outside and back underneath.
  */
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import type { Vec3 } from '@storystage/story-api';
-import { add, cross, dot, scale, sub, v } from '../math.ts';
+import type { StandInShape, Vec3 } from '@storystage/story-api';
+import { add, cross, dot, scale as times, sub, v } from '../math.ts';
 
 /** Alice's own numbers for where a box's net and a cylinder's side start and stop. */
 const [ABOVE, BELOW] = [0.33, 0.66];
@@ -80,13 +90,13 @@ const FACES = [
   { out: v(0, -1, 0), right: v(1, 0, 0), up: v(0, 0, 1), net: [0.25, 0.5, BELOW, 1] },
 ] as const;
 
-/** A box centred on nothing, with its picture as a net, or whole on each side. */
-export function wrappedBox({ x, y, z }: Vec3, asNet = true): VertexData {
+/** A box centred on nothing, with its picture as a net. */
+export function wrappedBox({ x, y, z }: Vec3): VertexData {
   const surface = new Surface();
   for (const { out, right, up, net } of FACES) {
-    const [left, end, top, bottom] = asNet ? net : [0, 1, 0, 1];
+    const [left, end, top, bottom] = net;
     const corner = (across: -1 | 1, high: -1 | 1): Corner => {
-      const p = add(out, add(scale(right, across), scale(up, high)));
+      const p = add(out, add(times(right, across), times(up, high)));
       return {
         at: v((p.x * x) / 2, (p.y * y) / 2, (p.z * z) / 2),
         facing: out,
@@ -130,14 +140,14 @@ export function wrappedBall({ x, y, z }: Vec3, sides: number): VertexData {
   return surface.data();
 }
 
-/** A cylinder, or a cone with its point up. */
-export function wrappedCylinder(
+/** The side of a cylinder, or of a cone with its point up, with part of the picture's height on it. */
+function side(
+  surface: Surface,
   { x, y, z }: Vec3,
   sides: number,
-  top: 'flat' | 'point' = 'flat',
-): VertexData {
-  const surface = new Surface();
-  const isCone = top === 'point';
+  isCone: boolean,
+  [top, bottom]: readonly [number, number],
+): void {
   // A cone's side narrows, so a picture on it needs rows to stay straight.
   surface.sheet(
     steps(isCone ? sides / 4 : 1).map((down) =>
@@ -148,11 +158,22 @@ export function wrappedCylinder(
           at: v((way.x * wide * x) / 2, (0.5 - down) * y, (way.z * wide * z) / 2),
           facing: v(way.x / x, isCone ? 0.5 / y : 0, way.z / z),
           across,
-          down: ABOVE + (BELOW - ABOVE) * down,
+          down: top + (bottom - top) * down,
         };
       }),
     ),
   );
+}
+
+/** A cylinder, or a cone with its point up. */
+export function wrappedCylinder(
+  { x, y, z }: Vec3,
+  sides: number,
+  top: 'flat' | 'point' = 'flat',
+): VertexData {
+  const surface = new Surface();
+  const isCone = top === 'point';
+  side(surface, { x, y, z }, sides, isCone, [ABOVE, BELOW]);
   for (const up of isCone ? [-1] : [1, -1]) {
     const middle = up > 0 ? 1 / 6 : 5 / 6;
     // The edge nearest the side's part of the picture is at the front.
@@ -166,6 +187,97 @@ export function wrappedCylinder(
     const centre = place({ x: 0, z: 0 });
     const edge = steps(sides).map((across) => place(round(across)));
     for (let i = 1; i < edge.length; i++) surface.triangle(centre, edge[i - 1]!, edge[i]!);
+  }
+  return surface.data();
+}
+
+/** A disc lying flat, with the circle in the middle of its picture on both faces. */
+export function wrappedDisc({ x, y, z }: Vec3, sides: number): VertexData {
+  const surface = new Surface();
+  for (const up of [1, -1]) {
+    // Seen from above with the front nearest, or from below, its top is furthest away.
+    const place = (p: { readonly x: number; readonly z: number }) =>
+      surface.corner({
+        at: v((p.x * x) / 2, (up * y) / 2, (p.z * z) / 2),
+        facing: v(0, up, 0),
+        across: 0.5 + p.x / 2,
+        down: 0.5 + (up * p.z) / 2,
+      });
+    const centre = place({ x: 0, z: 0 });
+    const edge = steps(sides).map((across) => place(round(across)));
+    for (let i = 1; i < edge.length; i++) surface.triangle(centre, edge[i - 1]!, edge[i]!);
+  }
+  return surface.data();
+}
+
+/** A ring lying flat, its tube `tube` thick before it's stretched to its height and its depth. */
+export function wrappedRing({ x, y, z }: Vec3, tube: number, sides: number): VertexData {
+  const surface = new Surface();
+  const [middle, thick] = [(x - tube) / 2, tube / 2];
+  surface.sheet(
+    steps(sides / 2).map((down) => {
+      // From the hole, over the top, to the outside, and back underneath.
+      const angle = 2 * Math.PI * down;
+      const [out, up] = [-Math.cos(angle), Math.sin(angle)];
+      return steps(sides).map((across) => {
+        const way = round(across);
+        const from = middle + thick * out;
+        return {
+          at: v(way.x * from, (up * y) / 2, (way.z * from * z) / x),
+          facing: v(way.x * out, (up * tube) / y, (way.z * out * x) / z),
+          across,
+          down,
+        };
+      });
+    }),
+  );
+  return surface.data();
+}
+
+/** Whether a learner's picture on this shape depends on how its sides compare, as on a billboard. */
+export const isFitted = (shape: StandInShape): boolean => shape === 'box' || shape === 'disc';
+
+/**
+ * A learner's picture, for the shape's own surface to show round. `scale` is how far the shape is
+ * stretched: a picture on a flat face keeps its proportions, `across` for each 1 of its height.
+ */
+export function laidWhole(
+  shape: 'box' | 'disc' | 'cylinder' | 'cone',
+  size: Vec3,
+  sides: number,
+  scale: Vec3,
+  across: number,
+): VertexData {
+  const surface = new Surface();
+  if (shape === 'cylinder' || shape === 'cone') {
+    side(surface, size, sides, shape === 'cone', [0, 1]);
+    return surface.data();
+  }
+  const real = v(
+    size.x * Math.abs(scale.x),
+    size.y * Math.abs(scale.y),
+    size.z * Math.abs(scale.z),
+  );
+  for (const { out, right, up } of FACES) {
+    if (shape === 'disc' && out.y === 0) continue;
+    const [wide, high] = [Math.abs(dot(right, real)), Math.abs(dot(up, real))];
+    // How much of the face it takes each way. On a disc its corners touch the edge.
+    const h =
+      shape === 'disc' ? 1 / Math.hypot(across / wide, 1 / high) : Math.min(high, wide / across);
+    const part = { across: (h * across) / wide, high: h / high };
+    const corner = (x: -1 | 1, y: -1 | 1): Corner => {
+      const p = add(out, add(times(right, x * part.across), times(up, y * part.high)));
+      return {
+        at: v((p.x * size.x) / 2, (p.y * size.y) / 2, (p.z * size.z) / 2),
+        facing: out,
+        across: x < 0 ? 0 : 1,
+        down: y > 0 ? 0 : 1,
+      };
+    };
+    surface.sheet([
+      [corner(-1, 1), corner(1, 1)],
+      [corner(-1, -1), corner(1, -1)],
+    ]);
   }
   return surface.data();
 }

@@ -589,6 +589,74 @@ async function picturedBoard(renderer: 'webgl2' | 'auto', side: 'front' | 'back'
   return { its: await seen(side), other: await seen(side === 'front' ? 'back' : 'front') };
 }
 
+/**
+ * A billboard's picture, all one colour (see-through round its edge if `cutOut`), at noon, at night,
+ * and at noon in black and white: the colour in the middle of the board each time.
+ */
+async function picturesColour(
+  renderer: 'webgl2' | 'auto',
+  side: 'front' | 'back',
+  cutOut: boolean,
+) {
+  const inside = (at: number) => at >= 8 && at < 24;
+  const picture = await png(32, 32, (x, y) =>
+    !cutOut || (inside(x) && inside(y)) ? 'rgb(200, 120, 40)' : 'rgba(0, 0, 0, 0)',
+  );
+  const middle = async (night: boolean, look: boolean) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => null, picture: () => picture },
+      offscreen: true,
+      renderer,
+    });
+    const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+    await stage.load({
+      backdrop: {
+        ...backdrop,
+        ...(night && {
+          sky: backstageId('storystage/Sky/night'),
+          lighting: backstageId('storystage/Lighting/night'),
+        }),
+      },
+      objects: [
+        {
+          id: objectId('board'),
+          model: { standIn: 'Board', shape: 'billboard', size: { x: 1, y: 1, z: 0.05 } },
+          class: 'Billboard',
+          // The camera looks along +Z, so it sees the front of a board that's turned round.
+          transform: {
+            ...IDENTITY,
+            rotation: side === 'front' ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation,
+          },
+          ...(side === 'front' ? { frontPicture: 'p' } : { backPicture: 'p' }),
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+      markers: [],
+    });
+    if (look)
+      stage.schedule([
+        {
+          ...{ seq: 0, start: micros(0), duration: micros(0), style: 'beginAndEndGently' },
+          ...{ object: CAMERA, kind: 'colourLook', look: 'blackAndWhite' },
+        },
+      ]);
+    stage.seek(micros(1));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    const at = 4 * ((H / 2) * W + W / 2);
+    return [...data.slice(at, at + 3)];
+  };
+  return {
+    noon: await middle(false, false),
+    night: await middle(true, false),
+    blackAndWhite: await middle(false, true),
+  };
+}
+
 async function firstCutOutFade() {
   // Stripes, every other one cut away.
   const picture = await png(8, 8, (x) => (x % 2 ? 'rgba(0, 0, 0, 0)' : 'rgb(200, 80, 40)'));
@@ -2808,6 +2876,7 @@ Object.assign(window, {
     twoSidedPanel,
     wordsBothWays,
     picturedBoard,
+    picturesColour,
     crossfadeSky,
     goLive,
     sceneView,

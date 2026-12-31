@@ -1144,6 +1144,30 @@ test("a billboard's picture is whole and the right way round, and cut out where 
   expect(problems).toEqual([]);
 });
 
+test("a billboard's picture keeps its file's colours by day and by night, and a film's look changes them", async ({
+  page,
+}) => {
+  const problems = await open(page);
+  type Colours = Record<'noon' | 'night' | 'blackAndWhite', [number, number, number]>;
+  const file = [200, 120, 40];
+  for (const renderer of ['webgl2', 'auto'])
+    for (const side of ['front', 'back'])
+      for (const cutOut of [false, true]) {
+        const seen = await call<Colours>(page, 'picturesColour', renderer, side, cutOut);
+        const which = `${renderer}, ${side}, ${cutOut ? 'cut out' : 'whole'}`;
+        const off = (colour: readonly number[]) =>
+          Math.max(...colour.map((c, i) => Math.abs(c - file[i]!)));
+        expect.soft(off(seen.noon), `${which}, noon: ${seen.noon}`).toBeLessThanOrEqual(2);
+        expect.soft(off(seen.night), `${which}, night: ${seen.night}`).toBeLessThanOrEqual(2);
+        const [r, g, b] = seen.blackAndWhite;
+        const said = `${which}, black and white: ${seen.blackAndWhite}`;
+        expect.soft(Math.max(r, g, b) - Math.min(r, g, b), said).toBeLessThanOrEqual(2);
+        expect.soft(g, said).toBeGreaterThan(80);
+        expect.soft(g, said).toBeLessThan(180);
+      }
+  expect(problems).toEqual([]);
+});
+
 test('a stage closed while it loads, or asked to load once closed, says nothing', async ({
   page,
 }) => {

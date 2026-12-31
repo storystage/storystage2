@@ -5,12 +5,13 @@
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { pictureSize, type PictureSize } from '@storystage/backstage';
 import type { SceneObjectSetup } from '@storystage/story-api';
-import { canvas2d } from './canvas.ts';
+import { canvas2d, type Canvas2D } from './canvas.ts';
 import { plainMaterial } from './materials.ts';
 
 /** What a scene's pictures may take on the graphics card, on every device, so a film looks the same. */
@@ -23,19 +24,19 @@ const PIXEL_BYTES = 4 * (4 / 3);
 const SOLID = 250;
 
 export interface ScenePicture {
-  readonly texture: Texture;
+  readonly texture: BaseTexture;
   /** How wide it is for each 1 of its height. */
   readonly across: number;
   /**
    * If parts of it can be seen through, the same outline in white, for a side of something that has
    * no picture of its own. Null if it's solid all over.
    */
-  readonly outline: Texture | null;
+  readonly outline: BaseTexture | null;
 }
 export type ScenePictures = ReadonlyMap<string, ScenePicture>;
 
 /** Every picture that something in a scene can show. */
-const pictureIds = (objects: readonly SceneObjectSetup[]): string[] => [
+export const pictureIds = (objects: readonly SceneObjectSetup[]): string[] => [
   ...new Set(
     objects.flatMap((o) => [o.frontPicture, o.backPicture]).filter((id) => id !== undefined),
   ),
@@ -72,6 +73,24 @@ export function drawnSizes(
   });
 }
 
+/** Lets the page draw a frame between one picture's work and the next's, as a film may be playing. */
+let last: Promise<void> = Promise.resolve();
+function turn(): Promise<void> {
+  // Not a timer, which a page out of sight holds back.
+  last = last.then(
+    () =>
+      new Promise((ok) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+          port1.close();
+          ok();
+        };
+        port2.postMessage(null);
+      }),
+  );
+  return last;
+}
+
 interface Pixels {
   readonly pixels: Uint8Array;
   readonly width: number;
@@ -91,11 +110,16 @@ async function read(
   if (typeof createImageBitmap === 'undefined') return null;
   let image: ImageBitmap | null = null;
   try {
-    image = await createImageBitmap(new Blob([bytes.slice()], { type: `image/${kind}` }));
+    // Read, and made smaller, away from the page, so that a film playing meanwhile goes on.
+    image = await createImageBitmap(new Blob([bytes.slice()], { type: `image/${kind}` }), {
+      resizeWidth: width,
+      resizeHeight: height,
+      resizeQuality: 'high',
+    });
+    await turn();
     const g = canvas2d(width, height);
     if (!g) return null;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(image, 0, 0, width, height);
+    g.drawImage(image, 0, 0);
     const { data } = g.getImageData(0, 0, width, height);
     const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     if (kind === 'jpeg') return { pixels, width, height, seeThrough: false };
@@ -115,23 +139,29 @@ async function read(
  * round what's cut out, as an edge is drawn from the pixels on both sides of it.
  */
 function fillClear(pixels: Uint8Array, image: ImageBitmap, width: number, height: number): void {
-  const filled = canvas2d(width, height);
-  if (!filled) return;
-  filled.imageSmoothingQuality = 'high';
-  filled.drawImage(image, 0, 0, width, height);
-  filled.globalCompositeOperation = 'destination-over';
-  // Smaller and smaller copies, each stretched out again under what's there already.
-  for (let k = 2; k < 2 * Math.max(width, height); k *= 2) {
-    const [w, h] = [Math.max(1, Math.round(width / k)), Math.max(1, Math.round(height / k))];
-    const small = canvas2d(w, h);
-    if (!small) return;
-    small.imageSmoothingQuality = 'high';
-    small.drawImage(image, 0, 0, w, h);
-    filled.drawImage(small.canvas, 0, 0, width, height);
+  // Each half the size of the one before, so its colours reach twice as far into what's clear.
+  const sizes = [{ w: width, h: height }];
+  for (let k = 2; k < 2 * Math.max(width, height); k *= 2)
+    sizes.push({ w: Math.max(1, Math.round(width / k)), h: Math.max(1, Math.round(height / k)) });
+  const copies: Canvas2D[] = [];
+  for (const { w, h } of sizes) {
+    const copy = canvas2d(w, h);
+    if (!copy) return;
+    copy.drawImage(copies.at(-1)?.canvas ?? image, 0, 0, w, h);
+    copies.push(copy);
   }
-  const { data } = filled.getImageData(0, 0, width, height);
+  // Then each is put under the one before, from the smallest up.
+  for (let i = copies.length - 2; i >= 0; i--) {
+    copies[i]!.globalCompositeOperation = 'destination-over';
+    copies[i]!.drawImage(copies[i + 1]!.canvas, 0, 0, sizes[i]!.w, sizes[i]!.h);
+  }
+  const { data } = copies[0]!.getImageData(0, 0, width, height);
   for (let i = 0; i < pixels.length; i += 4)
-    if (pixels[i + 3]! < SOLID && data[i + 3]! > 0) pixels.set(data.subarray(i, i + 3), i);
+    if (pixels[i + 3]! < SOLID && data[i + 3]! > 0) {
+      pixels[i] = data[i]!;
+      pixels[i + 1] = data[i + 1]!;
+      pixels[i + 2] = data[i + 2]!;
+    }
 }
 
 function textureOf(name: string, { pixels, width, height }: Pixels, scene: Scene): RawTexture {
@@ -144,6 +174,11 @@ function textureOf(name: string, { pixels, width, height }: Pixels, scene: Scene
     false,
     Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,
   );
+  return edged(texture, name);
+}
+
+/** No edge of a picture runs into the other side, and it stays sharp seen from the side. */
+function edged<T extends BaseTexture>(texture: T, name: string): T {
   texture.name = name;
   texture.wrapU = Texture.CLAMP_ADDRESSMODE;
   texture.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -158,14 +193,45 @@ function outlineOf({ pixels, ...size }: Pixels): Pixels {
   return { ...size, pixels: white };
 }
 
+/** The same picture for another scene: only the first one is read, and the last to go lets it go. */
+function shared(texture: BaseTexture, scene: Scene): BaseTexture | null {
+  const inner = texture.getInternalTexture();
+  if (!inner) return null;
+  inner.incrementReferences();
+  const same = edged(new BaseTexture(scene, inner), texture.name);
+  // A scene lets go only of those it knows.
+  if (!scene.textures.includes(same)) scene.addTexture(same);
+  same.hasAlpha = texture.hasAlpha;
+  return same;
+}
+
+/** A picture that a scene still on the stage shows, if it's the size wanted. */
+function takenFrom(
+  shown: ScenePictures,
+  id: string,
+  { width, height }: { readonly width: number; readonly height: number },
+  scene: Scene,
+): ScenePicture | null {
+  const was = shown.get(id);
+  const size = was?.texture.getInternalTexture() && was.texture.getSize();
+  if (!was || !size || size.width !== width || size.height !== height) return null;
+  const texture = shared(was.texture, scene);
+  const outline = was.outline && shared(was.outline, scene);
+  return texture && { texture, outline, across: was.across };
+}
+
+/** How many pictures are read at a time: each takes up to 16 MB while it is. */
+const AT_ONCE = 3;
+
 /**
- * Reads the pictures a scene shows, one at a time, as each takes 16 MB while it's read. One that
- * can't be had or read isn't among them: what it's on shows its colour.
+ * Reads the pictures a scene shows, or takes them from the scene before it (`shown`). One that can't
+ * be had or read isn't among them: what it's on shows its colour.
  */
 export async function scenePictures(
   objects: readonly SceneObjectSetup[],
   find: (id: string) => Uint8Array | null | undefined | Promise<Uint8Array | null | undefined>,
   scene: Scene,
+  shown: ScenePictures = new Map(),
 ): Promise<ScenePictures> {
   const pictures = new Map<string, ScenePicture>();
   const found: { id: string; bytes: Uint8Array; size: PictureSize }[] = [];
@@ -177,22 +243,33 @@ export async function scenePictures(
     if (size && size.width > 0 && size.height > 0) found.push({ id, bytes, size });
   }
   const sizes = drawnSizes(found.map((f) => f.size));
-  for (const [i, { id, bytes, size }] of found.entries()) {
-    const drawn = await read(bytes, size, sizes[i]!);
-    // A newer load may have dropped this scene meanwhile.
-    if (scene.isDisposed) break;
-    if (!drawn) continue;
-    const texture = textureOf(`picture ${id}`, drawn, scene);
-    texture.hasAlpha = drawn.seeThrough;
-    const outline = drawn.seeThrough ? textureOf(`outline ${id}`, outlineOf(drawn), scene) : null;
-    if (outline) outline.hasAlpha = true;
-    pictures.set(id, { texture, outline, across: size.width / size.height });
-  }
+  const waiting = [...found.entries()];
+  const readSome = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [i, { id, bytes, size }] = next;
+      // A newer load may have dropped this scene meanwhile.
+      if (scene.isDisposed) return;
+      const same = takenFrom(shown, id, sizes[i]!, scene);
+      if (same) {
+        pictures.set(id, same);
+        continue;
+      }
+      const drawn = await read(bytes, size, sizes[i]!);
+      if (scene.isDisposed) return;
+      if (!drawn) continue;
+      const texture = textureOf(`picture ${id}`, drawn, scene);
+      texture.hasAlpha = drawn.seeThrough;
+      const outline = drawn.seeThrough ? textureOf(`outline ${id}`, outlineOf(drawn), scene) : null;
+      if (outline) outline.hasAlpha = true;
+      pictures.set(id, { texture, outline, across: size.width / size.height });
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, readSome));
   return pictures;
 }
 
 /** A surface with a picture on it, cut out where that can be seen through. */
-export function pictured(name: string, texture: Texture, scene: Scene): StandardMaterial {
+export function pictured(name: string, texture: BaseTexture, scene: Scene): StandardMaterial {
   const surface = plainMaterial(name, { r: 1, g: 1, b: 1 }, scene);
   surface.diffuseTexture = texture;
   if (texture.hasAlpha) {
@@ -202,4 +279,12 @@ export function pictured(name: string, texture: Texture, scene: Scene): Standard
     surface.alphaCutOff = 0.5;
   }
   return surface;
+}
+
+/** Lets go of pictures that a scene won't show after all. */
+export function dropPictures(pictures: ScenePictures): void {
+  for (const { texture, outline } of pictures.values()) {
+    texture.dispose();
+    outline?.dispose();
+  }
 }
