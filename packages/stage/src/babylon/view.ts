@@ -668,6 +668,20 @@ export class ObjectView {
   }
 
   /**
+   * Each joint's turn from where the stage's own pose has it back to its rest, as
+   * `SceneObjectSetup.joints` has a turn; null for a model the stage isn't posing as a person.
+   */
+  turnsToRest(): ReadonlyMap<JointName, Quat> | null {
+    if (!this.humanPosed) return null;
+    return new Map(
+      this.bones.flatMap(({ joint, rest }) => {
+        const base = this.bases.get(joint);
+        return base ? [[joint, this.inOwnAxes(mul(conjugate(base), rest))] as const] : [];
+      }),
+    );
+  }
+
+  /**
    * A learner's turn of a joint, in the axes its bone has, and the other way: it's its own undoing.
    * They're the same, but for a model that was turned round to face the front (issue 1441): there,
    * half a turn about Y apart, so that forwards is forwards on everybody.
