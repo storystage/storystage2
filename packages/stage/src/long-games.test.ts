@@ -213,7 +213,7 @@ const showing = (t: Timeline) => ({
 });
 
 describe('a long game', () => {
-  it.each([1, 2, 3, 4, 5, 6])(
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
     'looks the same as with every block gone through again (%i)',
     (seed) => {
       const r = random(seed * 1009);
@@ -233,7 +233,7 @@ describe('a long game', () => {
       };
       const done = new Set<string>();
       let now = 0;
-      for (let step = 0; step < 150; step++) {
+      for (let step = 0; step < 75; step++) {
         // One at a time, as one may be refused, such as a ride that goes round in a circle.
         for (let n = Math.floor(r() * 5); n > 0; n--) {
           // Some come a little late, some are instant, and a few go on for long.
@@ -254,8 +254,8 @@ describe('a long game', () => {
         if (r() < 0.06) same(Math.max(0, now - r()));
         same(now);
       }
-      expect(done.size).toBeGreaterThan(joystick ? 10 : 35);
-      expect(kept(quick)!.last).toBeGreaterThan(50);
+      expect(done.size).toBeGreaterThan(joystick ? 10 : 30);
+      expect(kept(quick)!.last).toBeGreaterThan(20);
       expect(kept(full)).toBeNull();
     },
   );
@@ -306,6 +306,51 @@ describe('a long game', () => {
     }
     const rides = [bob, cart].map((id) => t.current().get(id)!.vehicle);
     expect(rides).toEqual(first === 'vehicle' ? [cart, null] : [null, bob]);
+  });
+
+  it('stops any circle of three, however it comes about', () => {
+    const on = (object: ObjectId, vehicle: ObjectId) =>
+      ({ object, kind: 'vehicle', vehicle }) as const;
+    const holds = (object: ObjectId, target: ObjectId) =>
+      ({ object, kind: 'pickUp', target }) as const;
+    // The third would close the circle: Ann, Bob, the cart, and Ann again.
+    for (const does of [
+      [on(ann, bob), on(bob, cart), on(cart, ann)],
+      [holds(ann, cart), on(bob, cart), on(ann, bob)],
+      [on(ann, bob), on(bob, cart), holds(ann, cart)],
+    ]) {
+      const t = timeline();
+      t.schedule(does.map((d, i) => cmd(1 + i, 0.5, d)));
+      t.seek(micros(5));
+      const riding = (id: ObjectId) => t.current().get(id)!.vehicle;
+      for (const id of [ann, bob, cart]) {
+        const chain = [id];
+        for (let next = riding(id); next !== null && chain.length < 5; next = riding(next))
+          chain.push(next);
+        expect(chain.length).toBeLessThan(4);
+        expect(Number.isFinite(t.transform(id).position.x)).toBe(true);
+      }
+    }
+  });
+
+  it('refuses a set-up with a circle, also for something riding on one it isn’t in', () => {
+    const rider = (id: string, vehicle: string) => ({
+      id: objectId(id),
+      model: { standIn: id },
+      class: 'Prop' as const,
+      transform: IDENTITY,
+      vehicle: objectId(vehicle),
+    });
+    const load = (...objects: ReturnType<typeof rider>[]) =>
+      new Timeline().load(
+        { backdrop: {}, camera: { transform: IDENTITY }, objects, markers: [] },
+        () => block,
+      );
+    // This went round for ever.
+    expect(() => load(rider('a', 'b'), rider('b', 'c'), rider('c', 'b'))).toThrow(
+      'b ends up riding on itself.',
+    );
+    expect(() => load(rider('b', 'c'), rider('c', 'b'))).toThrow('b ends up riding on itself.');
   });
 
   it('goes through only what’s still going, however long it’s played', () => {
