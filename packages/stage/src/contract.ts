@@ -436,6 +436,14 @@ export interface EditableStage extends Stage {
   pick(x: number, y: number): Picked;
 
   /**
+   * What an empty billboard shows while editing: a cross from corner to corner on both its sides,
+   * with `words` over it where there's room to read them. Null, as a stage starts, shows none. Empty
+   * is with no colour and no picture on either side. It's on the live canvas only, as handles are,
+   * and a click there is on the board. A `load` keeps the words.
+   */
+  emptyBoards(words: string | null): void;
+
+  /**
    * Chooses what has the amber outline and handles: move along the ground (with Shift, up and
    * down), turn about the vertical, and resize evenly. A chosen track has its line in amber, a
    * handle on each point, the chosen point's the largest, and a small plus between two points that
