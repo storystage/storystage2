@@ -55,6 +55,7 @@ export function useCheckRun({
   makeStage,
   startWorker,
   onPlayed,
+  aside = false,
 }: {
   studio: Studio;
   models: ModelSourceHandle;
@@ -64,12 +65,28 @@ export function useCheckRun({
   startWorker?: () => RuntimeWorker;
   /** Told each scene the check played, for how long it is now (0097). */
   onPlayed?: OnPlayed | undefined;
+  /**
+   * While a film or Rehearse plays: a check that's running waits, so the picture doesn't stutter,
+   * and then goes on from where it was (S1, 30 Dec 2026).
+   */
+  aside?: boolean;
 }): CheckRun {
   const [running, setRunning] = useState<CheckRunState['running']>(null);
   const [failed, setFailed] = useState(false);
   const stopping = useRef<AbortController | null>(null);
-  // Leaving the tab stops a check that's running.
-  useEffect(() => () => stopping.current?.abort(), []);
+  const wait = useRef({ aside, goOn: () => {} });
+  useEffect(() => {
+    wait.current.aside = aside;
+    if (!aside) wait.current.goOn();
+  }, [aside]);
+  // Leaving the tab stops a check that's running, or waiting.
+  useEffect(
+    () => () => {
+      stopping.current?.abort();
+      wait.current.goOn();
+    },
+    [],
+  );
 
   const run = async (scope: CheckScope) => {
     if (stopping.current || studio.readOnly !== null) return;
@@ -100,6 +117,10 @@ export function useCheckRun({
           // A shelf sound a block plays lasts its length, and isn't noted as silent.
           shelf: models.shelf,
           signal: stop.signal,
+          giveWay: () =>
+            wait.current.aside && !stop.signal.aborted
+              ? new Promise<void>((resolve) => (wait.current.goOn = resolve))
+              : undefined,
           ...(onPlayed
             ? {
                 onPlayed: (scene: MeasuredScene, blocks: readonly MeasuredBlock[]) =>

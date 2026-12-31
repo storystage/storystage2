@@ -24,6 +24,7 @@ import type { Voices } from '../speech/voices.ts';
 import { VoicesDownload } from '../speech/VoicesDownload.tsx';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { useAskWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
 import { sceneNumber } from '../storyboard/edits.ts';
 import { sceneFrames } from '../storyboard/frames.ts';
@@ -70,19 +71,36 @@ import {
   dragKind,
   asNewLight,
   facingCamera,
+  freeInFront,
   inFrontOfCamera,
+  inTheView,
   withCamera,
   withMarker,
 } from './setup.ts';
-import { addObject, objectName, withObject } from '@storystage/production';
+import {
+  addObject,
+  isInteractive,
+  objectName,
+  withObject,
+  type NewObject,
+} from '@storystage/production';
+import { newShape } from '../storyboard/ShapePicture.tsx';
+import type { PictureTools } from './BillboardFields.tsx';
+import { shapeName, shortened } from './ShapeFields.tsx';
 import type { EditTarget, EditableStage, PlacedTarget, TrackLine } from '@storystage/stage';
 import { AddTrackDialog } from './AddTrackDialog.tsx';
 import { stoppedWords } from './TrackPanel.tsx';
 import { addTrack, keptDrag, otherMetres, tracksOf, writeTrack, type LookingAt } from './tracks.ts';
 import {
   CAMERA,
+  STARTING_SIZE,
+  TEXT_MODEL_LENGTH,
+  classOfShape,
+  originHeight,
+  shapeOf,
   type BackstageId,
   type ObjectId,
+  type StandIn,
   type Transform,
   type Vec3,
 } from '@storystage/story-api';
@@ -101,6 +119,9 @@ import type { SceneSounds, StudioSoundOut } from '../sound/rehearseSounds.ts';
 const SceneView = lazy(() => import('./SceneView.tsx'));
 // The Sound view loads when it's first chosen (07-ux 7.7).
 const SoundView = lazy(() => import('../sound/SoundView.tsx'));
+
+/** How tall a new 3D text's lines are, in metres, so a short clue fits the camera's view. */
+const TEXT_TALL = 0.3;
 
 /** Backstage's themes for its people, by age. */
 const PEOPLE_THEMES: ReadonlySet<string> = new Set([
@@ -188,6 +209,8 @@ export interface ProductionStageProps {
    * editor's area has the Code | Sound switch; without them, only the Code editor.
    */
   sounds?: FilmSounds;
+  /** The film's pictures, for its billboards. */
+  pictures?: PictureTools | null;
   /** The studio's audio: with `sounds`, Rehearse plays the film's music and sounds (decision 0076). */
   soundOut?: StudioSoundOut;
   /** Code or Sound, kept by the App while the studio is open; the stage keeps its own without. */
@@ -209,6 +232,7 @@ function FrameCheckArea({
   host,
   onAsk,
   onPlayed,
+  rehearsing,
 }: {
   studio: Studio;
   models: ModelSourceHandle;
@@ -222,6 +246,8 @@ function FrameCheckArea({
   /** Asks the Prompter about a flag, with the frame's number; left out when it can't be asked. */
   onAsk?: ((item: CheckItem, frame: FrameId, number: string) => void) | undefined;
   onPlayed?: OnPlayed | undefined;
+  /** While Rehearse plays: the check waits. */
+  rehearsing: boolean;
 }) {
   const check = useCheckRun({
     studio,
@@ -229,6 +255,7 @@ function FrameCheckArea({
     ...(makeStage ? { makeStage } : {}),
     ...(startWorker ? { startWorker } : {}),
     onPlayed,
+    aside: rehearsing,
   });
   const p = studio.production;
   const frame = p.frames.find((f) => f.id === frameId);
@@ -337,12 +364,12 @@ function useChosenBlock(editorRef: { current: { selection(): readonly NodeId[] }
 }
 
 /** Rehearse's state as the Code editor's marks: the blocks running, and the error with its words. */
-function marksOf(state: RehearsalState | null): Highlights {
+function marksOf(state: RehearsalState | null, ask: (words: string) => string): Highlights {
   if (!state) return NO_MARKS;
   const node = state.error?.node;
   return {
     rehearse: state.running.map((n) => ({ node: n })),
-    error: node && state.error ? [{ node, message: state.error.words }] : [],
+    error: node && state.error ? [{ node, message: ask(state.error.words) }] : [],
   };
 }
 
@@ -452,6 +479,7 @@ export function ProductionStage({
   taskCard,
   heldEditor = null,
   sounds,
+  pictures = null,
   soundOut,
   view,
   onViewChange,
@@ -524,6 +552,7 @@ export function ProductionStage({
         }
       : undefined;
   const [rehearsal, setRehearsal] = useState<RehearsalState | null>(null);
+  const ask = useAskWho();
   // Where Rehearse is, read each frame by the Sound view's playhead (07-ux section 7.7).
   const clockRef = useRef<(() => number) | null>(null);
   const onClock = useCallback((read: (() => number) | null) => {
@@ -625,7 +654,7 @@ export function ProductionStage({
   // Only a change in what's marked gives the editor new marks.
   const running = rehearsal?.running;
   const error = rehearsal?.error;
-  const marks = useMemo(() => marksOf(rehearsal), [running, error]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => marksOf(rehearsal, ask), [running, error, ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const editorRef = useRef<{ selection(): readonly NodeId[] } | null>(null);
   const chosenBlock = useChosenBlock(editorRef);
   // The current frame, when it's this scene's, and its links marked on the blocks (WP10.8).
@@ -683,15 +712,11 @@ export function ProductionStage({
       setStageNote(null);
       return;
     }
-    const name = objectName(now, scene, item.displayName);
-    if (!name) return;
     // Where it was dropped, or in front of the camera for Add and Enter.
     const at = ground
       ? facingCamera(setup.camera.transform, ground)
       : inFrontOfCamera(setup.camera.transform, setup.objects.length);
-    const result = addObject(
-      now,
-      scene,
+    put(
       {
         model: item.id,
         class: item.class,
@@ -700,16 +725,60 @@ export function ProductionStage({
         type: newObjectType(now, { model: item.id, class: item.class, name: item.displayName }),
         transform: item.light ? asNewLight(at, item.light.kind) : at,
       },
+      ground ? 'dropped' : 'added',
+    );
+  };
+
+  /** A simple shape, on the ground in front of the camera, or 3D text, in the middle of its view. */
+  const addMade = (model: StandIn, name: string, text?: string) => {
+    if (!studio || scene === null) return;
+    const now = studio.production;
+    const setup = now.scenes.find((s) => s.id === scene)?.setup;
+    const shape = shapeOf(model);
+    if (!setup || !shape) return;
+    const camera = setup.camera.transform;
+    const cls = classOfShape(shape);
+    const at = freeInFront(
+      camera,
+      setup.objects.map((o) => o.transform),
+    );
+    put(
+      {
+        model,
+        class: cls,
+        name,
+        type: newObjectType(now, { model, class: cls, name: model.standIn }),
+        transform:
+          cls === 'Text'
+            ? inTheView(camera, TEXT_TALL, setup.objects.filter((o) => o.class === cls).length)
+            : // A ball's own place is its middle: it would be half in the ground.
+              { ...at, position: { ...at.position, y: originHeight(model) } },
+        ...(text === undefined ? {} : { text }),
+      },
+      'added',
+    );
+  };
+
+  /** One new object, as one undo step, chosen so its handles show where it landed. */
+  const put = (object: NewObject, how: 'added' | 'dropped') => {
+    if (!studio || scene === null) return;
+    const name = objectName(studio.production, scene, object.name);
+    if (!name) return;
+    const result = addObject(
+      studio.production,
+      scene,
+      object,
       words.t('production.backstage.addStep', { name }),
     );
     if (!result.ok) return setStageNote(refusalWords(result.refusal, name));
     const done = studio.step(result.step);
     if (!done.ok) return setStageNote(done.reason);
     setStageNote(null);
-    // The new object is chosen, so its handles show where it landed.
     choose({ object: name as ObjectId });
     onAnnounce(
-      words.t(ground ? 'production.backstage.dropped' : 'production.backstage.added', { name }),
+      object.text === undefined
+        ? words.t(`production.backstage.${how}`, { name })
+        : words.t('production.backstage.addedText', { name, words: shortened(object.text) }),
     );
   };
 
@@ -767,6 +836,37 @@ export function ProductionStage({
                 readThumbnail={models.readThumbnail}
                 canAdd={studio.readOnly === null}
                 onUse={(item) => use(item)}
+                billboard={{
+                  label: words.t('production.backstage.addNamed', {
+                    name: words.t('production.backstage.a.billboard'),
+                  }),
+                  onAdd: () => addMade(newShape('billboard'), 'billboard'),
+                }}
+                textAndShapes={
+                  isInteractive(p)
+                    ? {
+                        onShape: (shape) => {
+                          const model = newShape(shape);
+                          addMade(model, model.standIn);
+                        },
+                        onText: (text) =>
+                          addMade(
+                            {
+                              standIn: words.t('production.backstage.text'),
+                              shape: 'text',
+                              size: { ...STARTING_SIZE.text, y: TEXT_TALL },
+                            },
+                            'text',
+                            text,
+                          ),
+                        shapeLabel: (name) => words.t('production.backstage.addNamed', { name }),
+                        textLabel: words.t('production.backstage.addText'),
+                        textLimit: TEXT_MODEL_LENGTH,
+                        textAtLimit: words.t('production.backstage.textAtLimit'),
+                        multiline: true,
+                      }
+                    : undefined
+                }
               />
             )}
             {scene !== null && models && (
@@ -954,6 +1054,7 @@ export function ProductionStage({
                     note: trackNote,
                     onNote: setTrackNote,
                   }}
+                  pictures={pictures}
                   onAnnounce={onAnnounce}
                   poseStage={poseStage?.stage ?? null}
                   poseShown={poseStage?.shown ?? 0}
@@ -975,7 +1076,8 @@ export function ProductionStage({
                   modelName={(o) =>
                     typeof o.model === 'string'
                       ? (models.item(o.model)?.displayName ?? null)
-                      : words.t('production.objects.standIn', { kind: o.model.standIn })
+                      : (shapeName(o) ??
+                        words.t('production.objects.standIn', { kind: o.model.standIn }))
                   }
                 />
                 {adding?.scene === scene && (
@@ -1039,6 +1141,7 @@ export function ProductionStage({
                     host={host}
                     onAsk={askAbout}
                     onPlayed={onPlayed}
+                    rehearsing={status === 'starting' || status === 'playing'}
                     onShowFrame={() => {
                       const chosen = p.frames.find((f) => f.id === frame);
                       if (chosen) onPlaceChange?.({ scene: chosen.scene, frame: chosen.id });

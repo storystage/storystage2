@@ -9,6 +9,8 @@ import { v } from './math.ts';
 export const STEER_TURN = 0.25;
 /** How long somebody's steps take to come in as they set off and to go as they stop, in seconds. */
 const EASE = 0.2;
+/** The same, in microseconds. */
+export const STEPS_EASE = EASE * 1_000_000;
 
 /** Where a push takes its object in `seconds`: level, from facing `facing` turns round from +Z. */
 export function steered(

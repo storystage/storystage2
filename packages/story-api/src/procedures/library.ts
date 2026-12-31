@@ -580,17 +580,20 @@ export const STORY_LIBRARY: StoryLibrary = {
     const joint = call.target;
     const at = { object: joint.object as ObjectId, joint: joint.joint as JointName };
     // A limb goes as it did before (the owner, 30 Dec): it's to point as a body can, in a later release.
-    const place = inLimb(at.joint) ? resting : drawn;
+    const limb = inLimb(at.joint);
+    const place = limb ? resting : drawn;
     const me = yield* place(at, context);
     const them = yield* place(thing(call.args.target, 'target'), context);
     const way = sub(them.position, me.position);
     const ahead = rotate(me.rotation, FORWARD);
     const n = Math.hypot(way.x, way.y, way.z);
-    // About `ahead` × `way`, by the angle between them. Straight behind, it's half a turn about its top.
+    // About `ahead` × `way`, by the angle between them. Straight behind, it's half a turn about its
+    // top, or nothing for a limb.
     const about = cross(ahead, way);
     const a = Math.hypot(about.x, about.y, about.z);
     const axis = a > 1e-9 * n ? scale(about, 1 / a) : rotate(me.rotation, UP);
-    const turns = n > 1e-9 ? Math.atan2(a, dot(ahead, way)) / (2 * Math.PI) : 0;
+    const turns =
+      n > 1e-9 && (a > 1e-9 * n || !limb) ? Math.atan2(a, dot(ahead, way)) / (2 * Math.PI) : 0;
     return yield* perform(context, {
       object: at.object,
       kind: 'joint',

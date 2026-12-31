@@ -74,6 +74,11 @@ export interface CheckRun {
   readonly shelf?: PlaybackOptions['shelf'];
   /** The learner leaves, or the code changes: the run stops with an `AbortError`. */
   readonly signal?: AbortSignal;
+  /**
+   * Asked before each step: while something else needs the computer, such as a film playing, a
+   * promise that resolves once the check may go on. The results are the same either way.
+   */
+  readonly giveWay?: () => Promise<void> | undefined;
   /** Frames done of frames to do: "Checking frame 2 of 5…". */
   readonly onProgress?: (done: number, total: number) => void;
   /**
@@ -151,6 +156,12 @@ function ask(stage: Stage, query: StageQuery, kind: StageQueryResult['kind']): u
  * first step at or after its `at`, once the runtime has started and its listeners are there, so
  * it takes effect within about a tenth of a second after `at`, as a click in Rehearse does.
  */
+/** Stands aside if asked to, and throws an `AbortError` once the run is stopped. */
+async function turn({ giveWay, signal }: Pick<CheckRun, 'giveWay' | 'signal'>): Promise<void> {
+  await giveWay?.();
+  signal?.throwIfAborted();
+}
+
 async function runScene(
   run: CheckRun,
   scene: SceneId,
@@ -269,7 +280,7 @@ async function runScene(
     await playback.start();
     sample(0);
     for (let frame = 1; !playback.ended(); frame++) {
-      signal?.throwIfAborted();
+      await turn(run);
       now = Math.min(FILM_CAP, Math.round((frame * 1_000_000) / FPS));
       await playback.frame(now);
       // After the step, not before: on the first step the runtime hasn't started its listeners.
@@ -329,7 +340,7 @@ async function filmStarts(
     signal?.throwIfAborted();
     await playback.start();
     for (let frame = 1; !playback.ended() && wanted.some((s) => !starts.has(s)); frame++) {
-      signal?.throwIfAborted();
+      await turn(run);
       const now = Math.round((frame * 1_000_000) / FPS);
       if (now >= FILM_CAP) break;
       await playback.frame(now);
@@ -506,7 +517,10 @@ async function judge(
           camera: end.camera,
           lens: end.lens,
           characters: characters.filter((c) => c.showing && !c.thing).map((c) => c.object),
-          pause: nextTurn,
+          pause: async () => {
+            await nextTurn();
+            await turn(run);
+          },
           fitted,
         });
         run.signal?.throwIfAborted();

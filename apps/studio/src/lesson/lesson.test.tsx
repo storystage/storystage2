@@ -119,6 +119,72 @@ describe('My films (07-ux 9.1)', () => {
     expect(now.status === 'ok' && now.production.manifest.title).toBe('The Lost Kite');
   });
 
+  // Its record can be read, so it's in the list like any other (spec 05 section 6.2).
+  it.each([
+    ['in a class', 'app', 'Update StoryStage, or ask your teacher to.'],
+    ['at home', 'app', 'Update StoryStage.'],
+    ['in a class', 'browser', 'Reload this page to get the newest one, then try again.'],
+    ['at home', 'browser', 'Reload this page to get the newest one, then try again.'],
+  ])(
+    'says a listed film was made with a newer StoryStage, %s in the %s',
+    async (where, build, update) => {
+      const store = memoryStore();
+      const classes = memoryClassFolders(undefined, undefined, store);
+      const folder =
+        where === 'at home'
+          ? await classes.openDevice()
+          : await classes.folder((await classes.addPupil('Sam')).id);
+      // Saved twice, so it has an earlier version, which can't be opened either.
+      const film = new TextEncoder().encode('any');
+      const { key } = await folder.write(null, 'The Lost Kite', film);
+      await folder.write(key, 'The Lost Kite', film);
+      const path = ['pupils', folder.pupil.id, key, 'meta.json'];
+      const record = JSON.parse(new TextDecoder().decode((await store.read(path))!));
+      await store.write(path, new TextEncoder().encode(JSON.stringify({ ...record, layout: 99 })));
+      await classes.close();
+      const host = hostWith(classes);
+      render(<App host={build === 'app' ? host : { ...host, version: null }} />);
+      if (where !== 'at home')
+        await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
+      await userEvent.click(await screen.findByRole('row', { name: /The Lost Kite/ }));
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        `This film was made with a newer StoryStage, and this one can’t open or change it. ${update}`,
+      );
+      expect(screen.queryByRole('button', { name: /Open the version saved/ })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Earlier versions' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Back to my films' })).toBeTruthy();
+    },
+  );
+
+  // As when another tab has loaded a newer StoryStage. Reloading this one loses its last changes.
+  it('says to save a copy before reloading, when a newer StoryStage has saved the open film', async () => {
+    const classes = memoryClassFolders();
+    const device = await classes.openDevice();
+    const film = exampleProduction();
+    await new ProductionSaver(device, { key: null }).save(film, NO_FILES, 'asked');
+    const newer = () => Promise.reject(new FileError('newer'));
+    const picker = memoryFilePicker();
+    const host = hostWith(
+      { ...classes, openDevice: async () => ({ ...device, write: newer, kept: newer }) },
+      picker,
+    );
+    render(<App host={{ ...host, version: null }} />);
+    const title = film.manifest.title;
+    await userEvent.click(await screen.findByRole('row', { name: new RegExp(title) }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), ' again');
+    await screen.findByText(
+      'This film was made with a newer StoryStage, and this one can’t change it. Save a copy of your film first, then reload this page to get the newest StoryStage.',
+      {},
+      SLOW,
+    );
+    // The copy is made from what's open, not from the folder.
+    await userEvent.click(screen.getByRole('button', { name: /^Film: / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Save a copy…' }));
+    await waitFor(() => expect(picker.saved).toHaveLength(1));
+    const copy = openProduction(picker.saved[0]!.bytes);
+    expect(copy.status !== 'broken' && copy.production.manifest.title).toBe(`${title} again`);
+  });
+
   describe('a film StoryStage can’t open (issue 1496, step 2)', () => {
     /** Sam's film The Lost Kite, saved twice, whose record is then damaged, held or newer. */
     async function withDamaged(record: string | 'held' = '{') {

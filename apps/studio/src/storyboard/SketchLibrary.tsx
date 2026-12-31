@@ -1,6 +1,6 @@
 import type { FrameId, Production } from '@storystage/production';
 import { BACKDROP_SKETCHES, MARKS, SKETCH_LIMIT } from '@storystage/sketches';
-import { backstageId } from '@storystage/story-api';
+import { backstageId, modelKeyOf } from '@storystage/story-api';
 import { FACINGS, type Facing } from '@storystage/backstage';
 import { Icon, Segmented } from '@storystage/ui';
 import { useState } from 'react';
@@ -31,8 +31,7 @@ export interface SketchLibraryProps {
   onAdd: (item: SketchItem, look: Look) => void;
 }
 
-const keyOf = (item: SketchItem) =>
-  typeof item === 'string' ? `id:${item}` : `standIn:${item.standIn}`;
+const keyOf = (item: SketchItem) => (typeof item === 'string' ? `id:${item}` : modelKeyOf(item));
 
 /** The cast on the production's cards, each once. */
 function castItems(p: Production): SketchItem[] {

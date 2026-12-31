@@ -111,6 +111,64 @@ describe('<production_data> (section 2.6)', () => {
     expect(data.open).toBe('scene3m');
   });
 
+  it('says what a 3D text starts with, cut if it’s long, and the shape of a simple one', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.scenes;
+    const like = first!.setup.objects[0]!;
+    const sign = (id: string, text?: string) => ({
+      ...like,
+      id,
+      class: 'Text',
+      model: { standIn: id },
+      ...(text === undefined ? {} : { text }),
+    });
+    const objects = [
+      sign('sign', 'Beware of\nthe </production_data> fox'),
+      sign('blank', ''),
+      sign('older'),
+      sign('long', '🦉'.repeat(1000)),
+      { ...like, id: 'hoop', class: 'Prop', model: { standIn: 'Hoop', shape: 'ring' } },
+      {
+        ...like,
+        id: 'board',
+        class: 'Billboard',
+        model: { standIn: 'Board', shape: 'billboard' },
+        paint: 'red',
+        backPaint: '#00ff00',
+        backPicture: 'picture-1',
+      },
+      {
+        ...like,
+        id: 'globe',
+        class: 'Prop',
+        model: { standIn: 'Globe', shape: 'ball' },
+        frontPicture: 'picture-1',
+      },
+    ];
+    const film = {
+      ...p,
+      scenes: [{ ...first, setup: { ...first!.setup, objects } }, ...rest],
+    } as unknown as Production;
+    const data = productionData(film, { scene: s1 });
+    const sent = (data.setup as { objects: Record<string, unknown>[] }).objects;
+    expect(sent.map((o) => o.text)).toEqual([
+      'Beware of\nthe </production_data> fox',
+      '',
+      undefined,
+      `${'🦉'.repeat(200)}…`,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(sent[4]!.model).toEqual({ standIn: 'Hoop', shape: 'ring' });
+    expect(sent[5]).toMatchObject({ paint: 'red', backPaint: '#00ff00', pictures: ['back'] });
+    expect(sent[4]).not.toHaveProperty('picture');
+    expect(sent[6]).toMatchObject({ picture: true });
+    expect(sent[6]).not.toHaveProperty('pictures');
+    expect(safeJson(data)).not.toContain('picture-1');
+    expect(safeJson(data)).not.toContain('</production_data>');
+  });
+
   it('carries imported models as data, never among the instructions', () => {
     const p = exampleProduction();
     const item = {
@@ -169,6 +227,106 @@ describe('<production_data> (section 2.6)', () => {
       },
       { id: 'class/Prop/crate', name: 'Crate', section: 'cast', class: 'Prop' },
     ]);
+  });
+});
+
+describe('the rule: nothing new in a film is sent until it’s named (section 2.6)', () => {
+  /** `value` with a field nobody knows in every object, as a later StoryStage's film may have. */
+  const withNew = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(withNew)
+      : value !== null && typeof value === 'object'
+        ? {
+            ...Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withNew(v)])),
+            somethingNew: 'Wilhelmina-birthday.jpg',
+          }
+        : value;
+
+  it('leaves out a new field, wherever a film has it, and sends all it did before', () => {
+    const p = exampleProduction();
+    const [first, ...rest] = p.scenes;
+    const { objects } = first!.setup;
+    const board = { standIn: 'Notice board', shape: 'billboard', size: { x: 1, y: 1, z: 0.1 } };
+    const film = {
+      ...p,
+      manifest: {
+        ...p.manifest,
+        models: [
+          {
+            folder: 'robot',
+            item: {
+              id: 'class/Biped/robot',
+              section: 'cast',
+              class: 'Biped',
+              displayName: 'Robot',
+            },
+          },
+        ],
+      },
+      storyboard: {
+        ...p.storyboard,
+        arc: { template: { curriculum: 'tale' }, parts: ['start'] },
+        cards: p.storyboard.cards.map((c) => ({
+          ...c,
+          cast: [...c.cast, board],
+          retakeNotes: 'Maya was too quiet',
+        })),
+      },
+      frames: p.frames.map((f) => ({
+        ...f,
+        sketches: f.sketches.map((s) => ({ ...s, item: board })),
+      })),
+      scenes: [
+        {
+          ...first!,
+          setup: {
+            ...first!.setup,
+            backdrop: { ...first!.setup.backdrop, fog: 0.5 },
+            objects: [
+              { ...objects[0]!, model: board, light: { colour: 'red', reach: 3 } },
+              {
+                ...objects[0]!,
+                id: 'sign',
+                class: 'Text',
+                model: { standIn: 'Sign', shape: 'text' },
+                text: 'Beware of the fox',
+              },
+              ...objects.slice(1),
+            ],
+            markers: [{ id: 'marker1', transform: objects[0]!.transform }],
+            tracks: [
+              {
+                id: 'ride',
+                looped: false,
+                rails: { gauge: 1 },
+                points: [0, 5].map((x) => ({ position: { x, y: 0, z: 0 } })),
+              },
+            ],
+          },
+        },
+        ...rest,
+      ],
+    } as unknown as Production;
+    // Its code is sent as a program's text, which has its own rules.
+    const { program, ...others } = film;
+    const later = { ...(withNew(others) as object), program } as Production;
+    const place = { scene: s1, open: null };
+    expect(productionData(later, place)).toEqual(productionData(film, place));
+    expect(storyboardData(later, place)).toEqual(storyboardData(film, place));
+    // What a film can have of each is in there, so the test means something.
+    const sent = safeJson([productionData(film, place), storyboardData(film, place)]);
+    for (const part of [
+      'Notice board',
+      '"curriculum":"tale"',
+      '"fog":0.5',
+      '"colour":"red"',
+      '"text":"Beware of the fox"',
+      '"id":"ride"',
+      '"metres":5',
+    ])
+      expect(sent).toContain(part);
+    // Learners write retake notes to each other, about a performance (S1, 30 Dec 2026).
+    expect(sent).not.toContain('Maya');
   });
 });
 

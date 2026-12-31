@@ -4,6 +4,7 @@ import type { EditorHost } from '@storystage/editor-contract';
 import {
   ProductionSession,
   exampleProduction,
+  withFilmKind,
   type Frame,
   type Production,
 } from '@storystage/production';
@@ -170,6 +171,33 @@ describe('the frame’s automatic check (spec 08 section 9)', () => {
     expect(within(card()).queryByText(/^Not checked yet/)).toBeNull();
     expect(within(card()).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
+
+  it('waits while Rehearse plays, and finishes once it’s paused (S2, 30 Dec)', async () => {
+    const user = userEvent.setup();
+    // A game, so it plays on until it's paused.
+    const film = withFilmKind(example, 'interactive');
+    const click = {
+      id: nodeId('playson'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const types = film.program.types.map((t, i) => (i > 0 ? t : { ...t, listeners: [click] }));
+    const production = { ...film, program: { ...film.program, types } };
+    const { studio } = stage(production);
+    await user.click(await screen.findByRole('button', { name: 'Rehearse' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    await user.click(within(card()).getByRole('button', { name: 'Check this frame' }));
+    // Longer than the check takes by itself.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_500)));
+    const checked = () => studio().production.frames.some((f) => f.check);
+    expect(checked()).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(checked()).toBe(true), { timeout: 5_000 });
+  }, 15_000);
 
   it('lists flags first, goes to the block or the sketch, and keeps a flag as an undo step', async () => {
     const user = userEvent.setup();

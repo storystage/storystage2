@@ -3,6 +3,7 @@ import {
   type BackstageId,
   type Quat,
   type SceneObjectSetup,
+  type StandIn,
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
@@ -155,14 +156,40 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     ]);
   });
 
-  it('says once that the words of 3D text don’t show', () => {
-    const type = userType('Text', javaType('STextModel'));
-    const w = importSetUp(world([field('score', type), field('lives', type)], []));
-    expect(w.setup.objects.map((o) => o.model)).toEqual([
-      { standIn: 'Score' },
-      { standIn: 'Lives' },
-    ]);
-    expect(w.gaps).toMatchObject([{ kind: 'model', what: '3D text', why: /can’t show the words/ }]);
+  it('brings 3D text in with its words, as tall as its letters were in Alice (format 1.21.0)', () => {
+    const score = field('score', javaType('STextModel'));
+    const says = (value: string) =>
+      call(on(score), 'STextModel', 'setValue', n('StringLiteral', { value }));
+    const made = (...calls: AliceNode[]) => {
+      const w = importSetUp(world([score], calls));
+      expect(w.asCode).toEqual([]);
+      return { gaps: w.gaps, ...w.setup.objects[0]! };
+    };
+    const lineOf = ({ model }: ReturnType<typeof made>) =>
+      typeof model === 'string' ? 0 : model.size!.y;
+    // Letters 1 metre in size, until the world says.
+    const plain = made(says('Score: 0'));
+    expect(plain).toMatchObject({
+      class: 'Text',
+      model: { standIn: 'Score', shape: 'text' },
+      text: 'Score: 0',
+      gaps: [],
+    });
+    expect(lineOf(plain)).toBeCloseTo(1.28);
+    // Alice's size is its first words' own: the same letters, whatever is in them.
+    const tall = (value: string, height: number) =>
+      lineOf(made(says(value), call(on(score), 'SModel', 'setSize', make('Size', 2, height, 0.1))));
+    expect(tall('CAT', 0.73)).toBeCloseTo(1.28);
+    expect(tall('ace', 0.53)).toBeCloseTo(1.28);
+    expect(tall('Page', 0.94)).toBeCloseTo(1.28);
+    const scaled = made(says('Hi'), call(on(score), 'SModel', 'setScale', make('Scale', 2, 2, 2)));
+    expect(lineOf(scaled)).toBeCloseTo(1.28);
+    near(scaled.transform.scale, { x: 2, y: 2, z: 2 });
+    // One that says nothing yet shows nothing, not a labelled outline.
+    expect(made().text).toBe('');
+    const long = made(says('🦉'.repeat(1001)));
+    expect(long.text).toBe('🦉'.repeat(1000));
+    expect(long.gaps).toMatchObject([{ what: 'the words of score', why: /at most 1,000/ }]);
   });
 
   it('finds the model in the class’s constructor, as Alice 3.3 writes it', () => {
@@ -675,17 +702,20 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     });
   });
 
-  it('gives each of Alice’s shapes its true size, from its radius and length', () => {
+  it('makes each of Alice’s shapes our own, at its true size and place', () => {
+    const shapes: (string | undefined)[] = [];
     const made = (cls: string, ...set: [string, number][]) => {
       const shape = field('shape', javaType(cls), create(javaType(cls)));
       const place = call(on(shape), cls, 'setPositionRelativeToVehicle', make('Position', 0, 2, 0));
       const calls = set.map(([name, r]) =>
         call(on(shape), cls, name, n('DoubleLiteral', { value: r })),
       );
-      const { setup, asCode } = importSetUp(world([shape], [place, ...calls]));
+      const { setup, asCode, gaps } = importSetUp(world([shape], [place, ...calls]));
       expect(asCode).toEqual([]);
+      expect(gaps).toEqual([]);
       const { model, transform } = setup.objects[0]!;
-      const { size } = model as { size?: { x: number; y: number; z: number } };
+      const { size, shape: drawn } = model as StandIn;
+      shapes.push(drawn);
       return [size?.x, size?.y, size?.z, transform.position.y];
     };
     // As Alice makes them, where the world says nothing.
@@ -695,9 +725,43 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     expect(made('SCylinder', ['setRadius', 3], ['setLength', 5])).toEqual([6, 5, 6, 2]);
     expect(made('SCone', ['setBaseRadius', 2])).toEqual([4, 1, 4, 2]);
     expect(made('SDisc', ['setOuterRadius', 4], ['setInnerRadius', 1])).toEqual([8, 0.01, 8, 2]);
-    // Alice has these two round their own middle, and a stand-in stands on the ground.
-    expect(made('SSphere', ['setRadius', 0.5])).toEqual([1, 1, 1, 1.5]);
-    expect(made('STorus', ['setInnerRadius', 1], ['setOuterRadius', 3])).toEqual([6, 2, 6, 1]);
+    // Alice has these two round their own middle, and so have we.
+    expect(made('SSphere', ['setRadius', 0.5])).toEqual([1, 1, 1, 2]);
+    expect(made('STorus', ['setInnerRadius', 1], ['setOuterRadius', 3])).toEqual([6, 2, 6, 2]);
+    expect([...new Set(shapes)]).toEqual([
+      'box',
+      'cylinder',
+      'billboard',
+      'cone',
+      'disc',
+      'ball',
+      'ring',
+    ]);
+  });
+
+  it('keeps the colour of a billboard’s back', () => {
+    const sign = field('sign', javaType('SBillboard'), create(javaType('SBillboard')));
+    const paint = (name: string, colour: string) =>
+      call(on(sign), 'SBillboard', name, constant('Color', colour));
+    const { setup, asCode } = importSetUp(
+      world([sign], [paint('setPaint', 'WHITE'), paint('setBackPaint', 'BLACK')]),
+    );
+    expect(asCode).toEqual([]);
+    expect(setup.objects[0]).toMatchObject({ paint: 'white', backPaint: 'black' });
+    // Alice's is white behind until it's painted. With none in the set-up, ours is as its front.
+    const back = (...calls: AliceNode[]) =>
+      importSetUp(world([sign], calls)).setup.objects[0]!.backPaint;
+    expect(back(paint('setPaint', 'RED'))).toBe('white');
+    expect(back(paint('setPaint', 'WHITE'))).toBeUndefined();
+    expect(back()).toBeUndefined();
+  });
+
+  it('gives a billboard no thickness, whatever its size says, as Alice draws it with none', () => {
+    const sign = field('sign', javaType('SBillboard'), create(javaType('SBillboard')));
+    const sized = call(on(sign), 'SModel', 'setSize', make('Size', 2, 1, 0.5));
+    expect(importSetUp(world([sign], [sized])).setup.objects[0]!.model).toMatchObject({
+      size: { x: 2, y: 1, z: 0.01 },
+    });
   });
 
   it('says once that somebody’s pose, or a picture, didn’t come in, with no notes in the script', () => {
@@ -719,6 +783,31 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       make('Orientation', 0, 0, 0, 1),
     );
     expect(says(turned, turned, at('getHead', 1))).toEqual(['cat’s pose']);
+    // Read for `withPoses`, which has the model's file, by Alice's own names for its joints.
+    const pose = (model: boolean, ...calls: AliceNode[]) =>
+      importSetUp(
+        world([cat], calls),
+        model ? { findModel: () => backstageId('Quadruped/Cat/AbyssinianCat') } : {},
+      );
+    const tail = call(
+      part('getTail2'),
+      'SJoint',
+      'setOrientationRelativeToVehicle',
+      make('Orientation', 0.5, -0.5, 0.5, 0.5),
+    );
+    const read = pose(true, turned, tail);
+    expect(read.poses).toEqual([
+      {
+        object: 'cat',
+        turns: new Map([
+          ['HEAD', { x: 0, y: 0, z: 0, w: 1 }],
+          ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
+        ]),
+        gap: read.gaps[0],
+      },
+    ]);
+    // Whatever takes the place of the one Alice posed has other bones.
+    expect(pose(false, turned).poses).toEqual([]);
     expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
     // Alice writes them all when the cat is made bigger, and nothing is lost.
     expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);

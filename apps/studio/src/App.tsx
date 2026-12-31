@@ -11,6 +11,7 @@ import {
 } from '@storystage/host';
 import {
   ProductionSaver,
+  type SaveProblem,
   isInteractive,
   mixOf,
   openFromFolder,
@@ -26,16 +27,15 @@ import { Button, NeutralNote, ThemeRoot, messages, type Mode } from '@storystage
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { importAliceInWorker, type ImportWorker } from '@storystage/a3p-import/worker-client';
 import type { ImportReport } from '@storystage/a3p-import';
-import { loopsToMend, shortWait } from '@storystage/a3p-import/short-wait';
 import { asksOf, fileMark, filmModelAsks, soundsOf, type AliceAsk } from './lesson/aliceAsk.ts';
-import { drawingOf } from './lesson/aliceFrame.ts';
+import { drawingOf, modelFileOf } from './lesson/aliceFrame.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
-import { askWho } from './lesson/askWho.ts';
+import { AskWhoContext, askWho } from './lesson/askWho.ts';
 import { FilmList, FolderProblem, NamePage, OpenProblem } from './lesson/LessonPages.tsx';
 import { UnopenedFilm } from './lesson/UnopenedFilm.tsx';
 import { NewFilm } from './lesson/NewFilm.tsx';
@@ -49,6 +49,8 @@ import { NONE_REHEARSED, type Rehearsed } from './production/frameProgress.ts';
 import { useSceneLengths } from './lengths/useSceneLengths.ts';
 import { NO_TIMINGS, type RunTimings } from './production/runTiming.ts';
 import { ProductionStage, type CodeView } from './production/ProductionStage.tsx';
+import { FilmPictures, packingPictures } from './picture/filmPictures.ts';
+import { lostPicturesMessage } from './picture/lostPictures.ts';
 import { FilmSounds, packingSounds } from './sound/filmSounds.ts';
 import { readSound } from './sound/readSound.ts';
 import { StudioSoundOut } from './sound/rehearseSounds.ts';
@@ -82,7 +84,6 @@ import {
   thisVersionHasAFault,
   useCloseToUpdate,
 } from './settings/Updates.tsx';
-import { logProblem } from '@storystage/diagnostics';
 import { useAppearance } from './settings/appearance.ts';
 import { lookForFilms, type Unopened } from './settings/unopened.ts';
 import type { ExportJob, ExportJobState } from '@storystage/screening';
@@ -123,7 +124,7 @@ type Phase =
       readonly kind: 'problem';
       readonly key: string;
       readonly message: string;
-      readonly backups: readonly BackupInfo[];
+      readonly backups: readonly BackupInfo[] | null;
     }
   | { readonly kind: 'settings' }
   | { readonly kind: 'studio' };
@@ -430,6 +431,12 @@ function StudioApp({
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
+  // The same for the pictures on its billboards.
+  const filmPictures = useMemo(() => new FilmPictures(), []);
+  const pictures = useMemo(
+    () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
+    [filmPictures, host],
+  );
   // Code or Sound under the scene view, for as long as the studio is open (07-ux 7.7).
   const [codeView, setCodeView] = useState<CodeView>('code');
   /** Shows a block in the code, which Sound may be lying over. */
@@ -438,7 +445,10 @@ function StudioApp({
     setReveal((r) => ({ node, n: (r?.n ?? 0) + 1 }));
   };
   // One packer for the host: a new one each render would make every save look new to useSaving.
-  const pack = useMemo(() => packingSounds(classPacking(host), filmSounds), [host, filmSounds]);
+  const pack = useMemo(
+    () => packingPictures(packingSounds(classPacking(host), filmSounds), filmPictures),
+    [host, filmSounds, filmPictures],
+  );
   // Backstage's Alice models for an Alice world: the shipped ones, read when the first world is
   // opened, then kept, and the class's own, read at each.
   const aliceModels = useMemo(() => aliceModelSource(host), [host]);
@@ -453,8 +463,14 @@ function StudioApp({
   });
   /** There's no class list, so there may be no teacher to ask. */
   const atHome = !hasClass;
-  const failed =
-    saving.status.kind === 'failed' ? askWho(saving.status.problem.message, atHome) : null;
+  /** The browser version, where reloading the page is how to update. */
+  const inBrowser = host.version === null;
+  const asked = useMemo(() => ({ atHome, inBrowser }), [atHome, inBrowser]);
+  const ask = (message: string) => askWho(message, atHome, inBrowser);
+  /** Why a save failed. Reloading loses what's only in this tab, so a copy comes first. */
+  const notSaved = ({ code, message }: SaveProblem) =>
+    code === 'newer' && inBrowser ? words.t('lesson.reloadUnsaved') : ask(message);
+  const failed = saving.status.kind === 'failed' ? notSaved(saving.status.problem) : null;
   const closingQuestion = useClosing({
     closing: host.closing,
     save: saving.saveAll,
@@ -466,12 +482,6 @@ function StudioApp({
   });
   const storageKept = useStorageKept(host);
   const p = studio.production;
-  // An Alice world's loops that would stop the film, while its report is up.
-  const reporting = aliceStep?.kind === 'report';
-  const toMend = useMemo(
-    () => (reporting ? loopsToMend(p.program) : new Set<NodeId>()),
-    [reporting, p.program],
-  );
   // The film's own models, for **Where the models came from…**: all but the class's, and none
   // while the class's can't be read.
   const hasModels = p.manifest.models.length > 0;
@@ -561,6 +571,7 @@ function StudioApp({
     message: string | null,
   ) => {
     filmSounds.reset(files.sounds, production);
+    filmPictures.reset(files.pictures);
     studio.open(production, readOnly);
     setFilm({ saver, files });
     setPlace(NOWHERE);
@@ -592,11 +603,15 @@ function StudioApp({
     saveAtOnce = false,
   ) => {
     if (result.status === 'broken') {
-      if (!key) return setNote(result.message);
-      const backups = await into.backups(key).catch(() => []);
-      return setPhase({ kind: 'problem', key, message: result.message, backups });
+      const message = ask(result.message);
+      if (!key) return setNote(message);
+      // Its earlier versions are only a newer StoryStage's to read too, so none is offered.
+      const backups = result.problems.includes('newer')
+        ? null
+        : await into.backups(key).catch(() => []);
+      return setPhase({ kind: 'problem', key, message, backups });
     }
-    const readOnly = result.status === 'readOnly' ? result.message : null;
+    const readOnly = result.status === 'readOnly' && result.message ? ask(result.message) : null;
     // Opening checked each kept sound, so the first save doesn't hash them again.
     const saver = new ProductionSaver(into, {
       key,
@@ -608,12 +623,16 @@ function StudioApp({
       result.status === 'migrated'
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
+    if (result.picturesLost?.length) {
+      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      message = message ? `${message} ${lost}` : lost;
+    }
     // An earlier version opened in place of a broken film becomes the film at once: the broken
     // one is kept as a backup, and the next lesson opens this one. An Alice world, opened as a
     // new film, is saved at once too, so it's in My films straight away.
     if (saveAtOnce && readOnly === null) {
       const saved = await saver.save(result.production, result.files, 'asked');
-      if (!saved.ok) message = askWho(saved.problem.message, atHome);
+      if (!saved.ok) message = notSaved(saved.problem);
     }
     begin(result.production, saver, result.files, readOnly, message);
   };
@@ -703,8 +722,7 @@ function StudioApp({
       // A copy carries the film's class models too, so it opens on any device.
       const copy = await saving.packed();
       const copied = await saveCopy(host.picker, copy.production, copy.files);
-      if (!copied.ok && copied.problem.code !== 'cancelled')
-        setNote(askWho(copied.problem.message, atHome));
+      if (!copied.ok && copied.problem.code !== 'cancelled') setNote(ask(copied.problem.message));
       return;
     }
     if (action === 'whereModels') return setAskingModels(true);
@@ -716,7 +734,7 @@ function StudioApp({
     if (action === 'openCopy') {
       const picked = await openFromPicker(host.picker);
       if ('problem' in picked) {
-        if (picked.problem.code !== 'cancelled') setNote(picked.problem.message);
+        if (picked.problem.code !== 'cancelled') setNote(ask(picked.problem.message));
         return;
       }
       if (!(await saving.saveAll())) return;
@@ -756,9 +774,9 @@ function StudioApp({
     show(null);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const [models, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
+      const [found, taken] = await Promise.all([aliceModels(), usedModelIds(host)]);
       if (stopped) return;
-      const result = await importAliceInWorker(start, bytes, file.name, models, {
+      const result = await importAliceInWorker(start, bytes, file.name, found, {
         taken: taken ?? [],
         onModel: (n, total) => !stopped && show({ n, total }),
       });
@@ -767,16 +785,20 @@ function StudioApp({
         setAliceStep(null);
         return setNote(result.problem.message);
       }
-      const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
-      const added = await addAliceSounds(result, (b, type) => readSound().measure(b, type));
-      if (stopped) return;
-      // The world's models, drawn on its first frame. The class's are read from the device first.
-      const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
+      // The class's models are read from the device before anything needs one.
       await prepare(
-        added.production.storyboard.cards.flatMap((c) =>
+        result.production.storyboard.cards.flatMap((c) =>
           c.cast.flatMap((m) => (typeof m === 'string' ? [m] : [])),
         ),
       ).catch(() => undefined);
+      const { withPoses } = await import('@storystage/a3p-import/poses');
+      const posed = await withPoses(result, (id) => modelFileOf(models.source, id));
+      if (stopped) return;
+      const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
+      const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
+      if (stopped) return;
+      // The world's models, drawn on its first frame.
+      const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
       const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
         drawingOf(sketchSource, id),
       );
@@ -873,7 +895,7 @@ function StudioApp({
   );
 
   if (phase.kind !== 'studio') {
-    return (
+    const page = (
       <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
         <div className="ls-shell">
           {phase.kind === 'names' && (
@@ -981,6 +1003,7 @@ function StudioApp({
               folder={folder}
               film={phase.film}
               atHome={atHome}
+              inBrowser={inBrowser}
               onKept={({ production, files }, { saver }, message) =>
                 begin(production, saver, files, null, message)
               }
@@ -1015,6 +1038,7 @@ function StudioApp({
         {setup.wizard}
       </ThemeRoot>
     );
+    return <AskWhoContext value={asked}>{page}</AskWhoContext>;
   }
 
   const title = p.manifest.title.trim() || words.t('storyboard.untitled');
@@ -1025,7 +1049,7 @@ function StudioApp({
         ? words.t('save.saved')
         : null;
   const missing = saving.status.kind === 'saved' ? saving.status.missing : [];
-  return (
+  const page = (
     <ThemeRoot theme={appearance.theme} textSize={appearance.textSize}>
       <input
         ref={aliceInput}
@@ -1090,19 +1114,7 @@ function StudioApp({
         />
       )}
       {aliceStep?.kind === 'report' && (
-        <AliceReport
-          {...aliceStep}
-          waits={{
-            needed: (loop) => toMend.has(loop),
-            add: (loop) => {
-              const edit = shortWait(p.program, loop, words.t('alice.wait.step'));
-              const made = edit && studio.session.apply([edit], edit.label, 'storyboard');
-              if (made && !made.ok)
-                logProblem('A short wait could not be added to a loop.', made.reason);
-            },
-          }}
-          onClose={() => setAliceStep(null)}
-        />
+        <AliceReport {...aliceStep} onClose={() => setAliceStep(null)} />
       )}
       <SketchSourceProvider source={sketchSource}>
         <TalkToType
@@ -1330,6 +1342,7 @@ function StudioApp({
                   {...(tasks.open ? { taskCard: <TaskCard tasks={tasks} /> } : {})}
                   heldEditor={tasks.heldNote}
                   sounds={filmSounds}
+                  pictures={pictures}
                   soundOut={soundOut}
                   view={codeView}
                   onViewChange={setCodeView}
@@ -1393,4 +1406,5 @@ function StudioApp({
       {setup.wizard}
     </ThemeRoot>
   );
+  return <AskWhoContext value={asked}>{page}</AskWhoContext>;
 }

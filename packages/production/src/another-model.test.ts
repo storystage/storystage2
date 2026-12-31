@@ -19,11 +19,12 @@ import {
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { changeModel, type AnotherModel, type ModelChange } from './another-model.ts';
+import { usedPictures, withPicture } from './picture.ts';
 import { exampleProduction } from './example.ts';
 import { openProduction, saveProduction } from './file.ts';
 import { addObject } from './objects.ts';
 import { ProductionSession } from './session.ts';
-import { checkReferences, sceneId, type Production } from './types.ts';
+import { checkReferences, sceneId, type Production, type FilmPicture } from './types.ts';
 
 // "Choose another model": what an object keeps, what goes, and what's said first.
 
@@ -370,6 +371,48 @@ describe('changeModel', () => {
     expect(objectOf(next, s1, 'thing')).toMatchObject({ class: 'Prop', paint: 'red' });
     expect(objectOf(next, s1, 'thing')).not.toHaveProperty('backPaint');
     expect(openProduction(saveProduction(next)).status).toBe('ok');
+    // Its pictures too, which were drawn on its board. They're left in no file.
+    const picture: FilmPicture = {
+      id: 'p1',
+      file: 'p1.png',
+      label: 'Picture',
+      width: 4,
+      height: 2,
+      bytes: 9,
+      licence: 'own-work',
+      credit: 'Picture, made by our class',
+    };
+    const shown = withPicture(p, s1, 'thing', 'back', picture);
+    if ('code' in shown) throw new Error(shown.code);
+    const without = done(shown, s1, 'thing', aProp).step.production;
+    expect(objectOf(without, s1, 'thing')).not.toHaveProperty('backPicture');
+    expect(openProduction(saveProduction(without)).status).toBe('ok');
+  });
+
+  it('leaves a shape’s picture behind, and one undo brings it back (format 1.21.0)', () => {
+    const { transform } = objectOf(exampleProduction());
+    const box = withThing('Prop', { standIn: 'Crate', shape: 'box' }, transform);
+    const shown = withPicture(box, s1, 'thing', 'front', {
+      id: 'p1',
+      file: 'p1.png',
+      label: 'A picture',
+      width: 4,
+      height: 2,
+      bytes: 9,
+      licence: 'not-sure',
+      credit: 'Picture, source not checked',
+    });
+    if ('code' in shown) throw new Error(shown.code);
+    const session = new ProductionSession(shown);
+    session.step(done(shown, s1, 'thing', aProp).step, 'stage');
+    const chair = session.production();
+    expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('frontPicture');
+    // It's in no file, and the film opens.
+    expect(usedPictures(chair)).toEqual([]);
+    expect(openProduction(saveProduction(chair)).status).toBe('ok');
+    session.undo();
+    expect(session.production().scenes).toEqual(shown.scenes);
+    expect(usedPictures(session.production())).toHaveLength(1);
   });
 
   it('keeps the joints of its pose that the model has, and none of it in another class', () => {
