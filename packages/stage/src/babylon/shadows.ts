@@ -22,6 +22,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
+import type { Material } from '@babylonjs/core/Materials/material.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { ObjectId, Vec3 } from '@storystage/story-api';
@@ -194,6 +195,34 @@ class ShadowOnSurface extends MaterialPluginBase {
   }
 }
 
+/** A surface that casts a shadow and has none on it: the scene still waits for its shaders. */
+class ShadowFromSurface extends MaterialPluginBase {
+  private readonly shade: Shade;
+
+  constructor(material: Material, shade: Shade) {
+    super(material, 'StageCasts', 200);
+    this.shade = shade;
+    this._enable(true);
+  }
+
+  override getClassName(): string {
+    return 'StageCasts';
+  }
+
+  override isCompatible(): boolean {
+    return true;
+  }
+
+  override isReadyForSubMesh(
+    _defines: MaterialDefines,
+    _scene: Scene,
+    _engine: AbstractEngine,
+    part: SubMesh,
+  ): boolean {
+    return this.shade.ready(part);
+  }
+}
+
 /** Something that casts a shadow. */
 export interface Caster {
   readonly object: ObjectId;
@@ -238,7 +267,7 @@ export class MappedShadows implements Shadows {
   constructor(
     scene: Scene,
     casters: readonly Caster[],
-    surfaces: Iterable<StandardMaterial>,
+    surfaces: ReadonlySet<StandardMaterial>,
     look: ShadowLook,
     still: Still | null = null,
   ) {
@@ -279,6 +308,10 @@ export class MappedShadows implements Shadows {
       ready: (part) => this.drawing || !casting.has(part.getMesh()) || this.partReady(part),
     };
     for (const surface of surfaces) new ShadowOnSurface(surface, this.shade);
+    const unlit = new Set(casters.flatMap((c) => c.meshes.map((m) => m.material)));
+    for (const surface of unlit)
+      if (surface && !surfaces.has(surface as StandardMaterial))
+        new ShadowFromSurface(surface, this.shade);
     scene.customRenderTargets.push(map);
     scene.onBeforeRenderObservable.add(() => (this.drawing = true));
     scene.onAfterRenderObservable.add(() => (this.drawing = false));

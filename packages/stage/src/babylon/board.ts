@@ -1,7 +1,8 @@
 /**
  * A billboard: a flat board with a front and a back, each with a colour, and a picture if the film
  * gives it one (spec 03 section 1.9). A picture is shown whole and in its own proportions, in the
- * middle, with the board's colour round it.
+ * middle, with the board's colour round it, and as bright as its file, day or night (the owner's
+ * choice of 30 Dec 2026).
  *
  * Where a picture can be seen through, the board is cut out, all the way through: a side with no
  * picture is cut to the other's outline. A board that's cut out has no edges.
@@ -13,6 +14,7 @@ import type { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -21,19 +23,13 @@ import type { Transform, Vec3 } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
 import { paintColour } from '../paint.ts';
 import type { ObjectState } from '../timeline.ts';
+import { EmptyBoard } from './empty-board.ts';
 import { color3, plainMaterial } from './materials.ts';
 import type { ScenePicture } from './pictures.ts';
 import { ObjectView, type Motion } from './view.ts';
 
 /** Alice's boards are white until they're painted. */
 const WHITE = { r: 1, g: 1, b: 1 };
-
-/**
- * Daylight gives something upright 63 to 68% of its colour, whichever way it faces, which made
- * photos dull. So a picture is this much brighter: its own colours by day, and dimmer at night.
- */
-const BRIGHTER = 1.5;
-const PICTURE = { r: BRIGHTER, g: BRIGHTER, b: BRIGHTER };
 
 const SIDES = ['front', 'back'] as const;
 type Side = (typeof SIDES)[number];
@@ -47,34 +43,22 @@ interface Patch {
   readonly top: number;
 }
 
-/** Flat patches facing one way, `z` in front of the middle, with a picture the right way round. */
-function flat(
-  name: string,
-  patches: readonly Patch[],
-  z: number,
-  side: Side,
-  mirrored: boolean,
-  scene: Scene,
-): Mesh {
+/** A flat sheet a metre each way, facing the way its side does, with a picture the right way round. */
+function sheet(name: string, side: Side, mirrored: boolean, scene: Scene): Mesh {
   const data = new VertexData();
-  const way = side === 'front' ? 1 : -1;
-  data.positions = patches.flatMap(({ left: l, right: r, bottom: b, top: t }) => [
-    ...[l, b, z, r, b, z],
-    ...[r, t, z, l, t, z],
-  ]);
-  data.normals = patches.flatMap(() => [0, 0, way, 0, 0, way, 0, 0, way, 0, 0, way]);
+  const front = side === 'front';
+  data.positions = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
+  data.normals = [0, 0, 0, 0].flatMap(() => [0, 0, front ? 1 : -1]);
   // Seen from the back, a picture starts at the other edge, unless it's the front's outline.
-  const [from, to] = (side === 'front') !== mirrored ? [0, 1] : [1, 0];
-  data.uvs = patches.flatMap(() => [from, 1, to, 1, to, 0, from, 0]);
-  data.indices = patches.flatMap((_, i) =>
-    (side === 'front' ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => 4 * i + k),
-  );
+  const [from, to] = front !== mirrored ? [0, 1] : [1, 0];
+  data.uvs = [from, 1, to, 1, to, 0, from, 0];
+  data.indices = front ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
   return mesh;
 }
 
-/** Where a picture goes on a board, whole and in the middle, and what's left round it. */
+/** Where a picture goes on a board of these sides, whole and in the middle, and what's left round it. */
 export function fitted(
   { x, y }: { readonly x: number; readonly y: number },
   across: number,
@@ -106,10 +90,16 @@ export function fitted(
 interface SideParts {
   readonly surface: StandardMaterial;
   readonly plain: Mesh;
-  readonly picture: { readonly mesh: Mesh; readonly surface: StandardMaterial } | null;
-  readonly round: Mesh | null;
+  readonly picture: Pictured | null;
+  readonly round: readonly Mesh[];
   /** This side in its colour, cut to the other's picture. */
-  readonly outline: { readonly mesh: Mesh; readonly surface: StandardMaterial } | null;
+  readonly outline: Pictured | null;
+}
+
+interface Pictured {
+  readonly mesh: Mesh;
+  readonly surface: StandardMaterial;
+  readonly across: number;
 }
 
 /** A side of a board, or its edges: a box's faces, without the rest. */
@@ -123,7 +113,7 @@ function boxPart(name: string, { x, y, z }: Vec3, which: Side | 'edges', scene: 
 
 /** A surface with a picture on it, cut out where that can be seen through. */
 function pictured(name: string, texture: Texture, scene: Scene): StandardMaterial {
-  const surface = plainMaterial(name, PICTURE, scene);
+  const surface = plainMaterial(name, WHITE, scene);
   surface.diffuseTexture = texture;
   if (texture.hasAlpha) {
     surface.transparencyMode = Material.MATERIAL_ALPHATEST;
@@ -134,9 +124,13 @@ function pictured(name: string, texture: Texture, scene: Scene): StandardMateria
   return surface;
 }
 
-class BoardView extends ObjectView {
+export class BoardView extends ObjectView {
   private readonly sides: { readonly [S in Side]: SideParts };
   private readonly edges: Mesh;
+  private readonly size: Vec3;
+  /** Its height for each 1 of its width, when its pictures were last fitted. */
+  private fittedTo = NaN;
+  private readonly reminder: EmptyBoard;
 
   constructor(
     root: TransformNode,
@@ -151,7 +145,7 @@ class BoardView extends ObjectView {
       meshes: [
         edges,
         ...all.flatMap((s) =>
-          [s.plain, s.picture?.mesh, s.round, s.outline?.mesh].filter((m) => !!m),
+          [s.plain, s.picture?.mesh, ...s.round, s.outline?.mesh].filter((m) => !!m),
         ),
       ],
       // `show` gives each its own colour, but they all fade.
@@ -161,7 +155,21 @@ class BoardView extends ObjectView {
     });
     this.sides = sides;
     this.edges = edges;
+    const { min, max } = box;
+    this.size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
+    this.reminder = new EmptyBoard(root, this.size, (min.y + max.y) / 2);
+    this.fit({ x: 1, y: 1 });
     this.arrange({ front: true, back: true });
+  }
+
+  /** What an empty board says, or null for nothing (`EditableStage.emptyBoards`). */
+  remind(words: string | null): void {
+    this.reminder.say(words);
+  }
+
+  /** Its pictures aren't lit, and still cast. */
+  override get unlitCasters(): readonly AbstractMesh[] {
+    return SIDES.flatMap((side) => this.sides[side].picture?.mesh ?? []);
   }
 
   override show(state: ObjectState, where: Transform, motion?: Motion): void {
@@ -176,11 +184,42 @@ class BoardView extends ObjectView {
     back.surface.diffuseColor = blend
       ? Color3.Lerp(painted(blend.from), painted(backPaint), blend.amount)
       : painted(backPaint);
-    for (const { surface, picture, outline } of [front, back]) {
-      if (picture) picture.surface.diffuseColor = color3(PICTURE);
+    for (const { surface, outline } of [front, back])
       if (outline) outline.surface.diffuseColor = surface.diffuseColor;
-    }
+    this.fit(where.scale);
     this.arrange({ front: state.picture !== null, back: state.backPicture !== null });
+    const { paint, picture, backPicture } = state;
+    this.reminder.show(
+      state.opacity > 0 &&
+        [paint, backPaint, picture, backPicture].every((given) => given === null),
+      where.scale,
+    );
+  }
+
+  /** Fits its pictures to the sides it has now: it can be stretched one way. */
+  private fit(scale: { readonly x: number; readonly y: number }): void {
+    const sides = { x: this.size.x * Math.abs(scale.x), y: this.size.y * Math.abs(scale.y) };
+    const shape = sides.y / sides.x;
+    if (shape === this.fittedTo || !(shape > 0 && shape < Infinity)) return;
+    this.fittedTo = shape;
+    // In the board's own metres, before it's stretched.
+    const lay = (mesh: Mesh, { left, right, bottom, top }: Patch) => {
+      const [x, y] = [this.size.x / sides.x, this.size.y / sides.y];
+      mesh.scaling.set((right - left) * x, (top - bottom) * y, 1);
+      mesh.position.x = ((left + right) / 2) * x;
+      mesh.position.y = this.box.min.y + this.size.y / 2 + ((bottom + top) / 2) * y;
+    };
+    for (const { picture, round, outline } of [this.sides.front, this.sides.back]) {
+      if (outline) lay(outline.mesh, fitted(sides, outline.across).picture);
+      if (!picture) continue;
+      const places = fitted(sides, picture.across);
+      lay(picture.mesh, places.picture);
+      round.forEach((mesh, i) => {
+        const place = places.round[i];
+        if (place) lay(mesh, place);
+        else mesh.scaling.setAll(0);
+      });
+    }
   }
 
   /** Switches on the parts that show, with a picture on each side or not. */
@@ -193,7 +232,7 @@ class BoardView extends ObjectView {
       const cutToOther = !own && isCut(side === 'front' ? 'back' : 'front');
       plain.setEnabled(!own && !cutToOther);
       picture?.mesh.setEnabled(!!own);
-      round?.setEnabled(!!own && !isCut(side));
+      for (const mesh of round) mesh.setEnabled(!!own && !isCut(side) && mesh.scaling.x !== 0);
       outline?.mesh.setEnabled(cutToOther);
       if (side === 'front') this.edges.setEnabled(own ? !isCut(side) : !cutToOther);
     }
@@ -206,7 +245,7 @@ export function buildBoard(
   scene: Scene,
   box: Box,
   pictures: BoardPictures = {},
-): ObjectView {
+): BoardView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
   root.rotationQuaternion = Quaternion.Identity();
@@ -224,28 +263,37 @@ export function buildBoard(
     const own = pictures[side];
     const other = pictures[side === 'front' ? 'back' : 'front'];
     const out = side === 'front' ? size.z / 2 : -size.z / 2;
-    const picturePart = (
-      called: string,
-      given: ScenePicture,
-      texture: Texture,
-      mirrored: boolean,
-    ) => {
-      const { picture } = fitted(size, given.across);
-      // One that's cut out is as thin as paper, or it would show as two sheets.
-      const z = given.outline ? 0 : out;
-      const its = pictured(called, texture, scene);
-      return { mesh: placed(flat(called, [picture], z, side, mirrored, scene), its), surface: its };
+    const onSheet = (called: string, on: StandardMaterial, z: number, mirrored = false) => {
+      const mesh = placed(sheet(called, side, mirrored, scene), on);
+      mesh.position.z = z;
+      return mesh;
     };
-    const round = own ? fitted(size, own.across).round : [];
+    // One that's cut out is as thin as paper, or it would show as two sheets.
+    const picture = own && pictured(`${part} picture`, own.texture, scene);
+    if (picture) {
+      // As bright as its file, whatever the light.
+      picture.disableLighting = true;
+      picture.emissiveColor = Color3.White();
+    }
+    const outline = other?.outline && pictured(`${part} outline`, other.outline, scene);
     return {
       surface,
       plain,
-      picture: own ? picturePart(`${part} picture`, own, own.texture, false) : null,
-      round:
-        round.length > 0
-          ? placed(flat(`${part} round`, round, out, side, false, scene), surface)
-          : null,
-      outline: other?.outline ? picturePart(`${part} outline`, other, other.outline, true) : null,
+      picture: picture
+        ? {
+            mesh: onSheet(picture.name, picture, own.outline ? 0 : out),
+            surface: picture,
+            across: own.across,
+          }
+        : null,
+      round: own ? [0, 1].map((i) => onSheet(`${part} round ${i}`, surface, out)) : [],
+      outline: outline
+        ? {
+            mesh: onSheet(outline.name, outline, 0, true),
+            surface: outline,
+            across: other.across,
+          }
+        : null,
     };
   };
   const sides = { front: sideParts('front'), back: sideParts('back') };

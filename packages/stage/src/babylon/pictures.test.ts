@@ -42,6 +42,8 @@ const setup = (...objects: Partial<SceneObjectSetup>[]): SceneSetup => ({
 
 /** How big each picture was when its pixels were read, in turn. */
 let drawn: string[] = [];
+/** The lines of words drawn on an empty board. */
+let said: string[] = [];
 
 class Canvas {
   readonly width: number;
@@ -53,8 +55,13 @@ class Canvas {
   getContext() {
     const { width, height } = this;
     let clear = false;
+    const nothing = () => undefined;
     return {
       canvas: this,
+      ...{ beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing },
+      fillRect: nothing,
+      measureText: (text: string) => ({ width: 20 * text.length }),
+      fillText: (text: string) => said.push(text),
       drawImage: (image: { clear?: boolean }) => (clear ||= !!image.clear),
       getImageData: () => {
         drawn.push(`${width} x ${height}`);
@@ -75,6 +82,7 @@ describe('pictures on a billboard', () => {
   const stages: BabylonStage[] = [];
   beforeEach(() => {
     drawn = [];
+    said = [];
     vi.stubGlobal('OffscreenCanvas', Canvas);
     vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -99,7 +107,8 @@ describe('pictures on a billboard', () => {
   const parts = (stage: BabylonStage) =>
     sceneOf(stage)
       .meshes.filter((m) => m.name.startsWith('sign ') && m.isEnabled())
-      .map((m) => m.name.slice(5))
+      .map((m) => m.name.slice(5).replace(/ [01]$/, ''))
+      .filter((name, i, all) => all.indexOf(name) === i)
       .sort();
 
   it('goes in the middle, whole, with the board’s colour round it', () => {
@@ -173,6 +182,41 @@ describe('pictures on a billboard', () => {
     expect(at(1.1).parts).toEqual(['back picture', 'back round', 'front']);
   });
 
+  it('is as bright as its file, casts a shadow, and leaves the board lit', async () => {
+    const { stage } = await load(setup({ frontPicture: 'square', backPicture: 'square' }), {
+      square: png(10, 10),
+    });
+    const scene = sceneOf(stage);
+    const surface = (name: string) =>
+      scene.meshes.find((m) => m.name === `sign ${name}`)!.material as StandardMaterial;
+    expect(surface('front picture').disableLighting).toBe(true);
+    expect(surface('front picture').emissiveColor.toHexString()).toBe('#FFFFFF');
+    expect(surface('front round 0').disableLighting).toBe(false);
+    const casting = scene.customRenderTargets.flatMap((t) => t.renderList ?? []);
+    const names = casting.map((m) => m.name);
+    for (const side of ['front', 'back']) expect(names).toContain(`sign ${side} picture`);
+  });
+
+  it('keeps its own proportions when its board is stretched', async () => {
+    const stretched = { ...IDENTITY, scale: { x: 3, y: 1, z: 1 } };
+    const { stage } = await load(
+      setup({ frontPicture: 'wide' }, { frontPicture: 'wide', transform: stretched }),
+      { wide: png(20, 10) },
+    );
+    const size = (name: string) => {
+      const { minimumWorld: min, maximumWorld: max } = sceneOf(stage)
+        .meshes.find((m) => m.name === name)!
+        .getBoundingInfo().boundingBox;
+      return [max.x - min.x, max.y - min.y].map((n) => Number(n.toFixed(6)));
+    };
+    for (const mesh of sceneOf(stage).meshes) mesh.computeWorldMatrix(true);
+    expect(size('sign front picture')).toEqual([2, 1]);
+    // The board is 6 metres by 1 now. What's over is on both sides of the picture.
+    expect(size('sign1 front picture')).toEqual([2, 1]);
+    expect(size('sign1 front round 0')).toEqual([2, 1]);
+    expect(size('sign1 front round 1')).toEqual([2, 1]);
+  });
+
   it('shows its colour when its picture is lost, damaged or not one', async () => {
     const damaged = png(10, 10);
     damaged[31] = 9;
@@ -238,5 +282,68 @@ describe('pictures on a billboard', () => {
     const taken = (bytes.reduce((a, b) => a + b, 0) * 4) / 3;
     expect(taken).toBeLessThanOrEqual(PICTURE_MEMORY);
     expect(taken).toBeGreaterThan(0.97 * PICTURE_MEMORY);
+  });
+
+  describe('on an empty board', () => {
+    const WORDS = 'Best size: about 2,000 pixels on the longer side';
+    const crosses = (stage: BabylonStage) =>
+      sceneOf(stage)
+        .meshes.filter((m) => m.name.endsWith(' empty') && m.isEnabled())
+        .map((m) => m.name);
+
+    it('a cross shows only while setting up, and only when it’s asked for', async () => {
+      const { stage } = await load(setup({}), {});
+      expect(crosses(stage)).toEqual([]);
+      stage.editing(true);
+      expect(crosses(stage)).toEqual([]);
+      stage.emptyBoards(WORDS);
+      expect(crosses(stage)).toEqual(['sign empty']);
+      expect(said.join(' ')).toBe(WORDS);
+      // It casts nothing, isn't there to click, and stays through a load.
+      const cross = sceneOf(stage).meshes.find((m) => m.name === 'sign empty')!;
+      expect(cross.isPickable).toBe(false);
+      expect(sceneOf(stage).customRenderTargets.flatMap((t) => t.renderList ?? [])).not.toContain(
+        cross,
+      );
+      await stage.load(setup({}, {}));
+      expect(crosses(stage)).toEqual(['sign empty', 'sign1 empty']);
+      stage.editing(false);
+      expect(crosses(stage)).toEqual([]);
+      stage.editing(true);
+      expect(crosses(stage)).toHaveLength(2);
+      stage.emptyBoards(null);
+      expect(crosses(stage)).toEqual([]);
+    });
+
+    it('is no longer there once either side has a colour or a picture', async () => {
+      const wide = { wide: png(20, 10) };
+      for (const more of [
+        { paint: 'white' },
+        { backPaint: 'white' },
+        { frontPicture: 'wide' },
+        { backPicture: 'wide' },
+      ]) {
+        const { stage } = await load(setup(more), wide);
+        stage.editing(true);
+        stage.emptyBoards(WORDS);
+        expect(crosses(stage)).toEqual([]);
+      }
+    });
+
+    it('isn’t on a board that can’t be seen', async () => {
+      const { stage } = await load(setup({ opacity: 0 }), {});
+      stage.editing(true);
+      stage.emptyBoards(WORDS);
+      expect(crosses(stage)).toEqual([]);
+    });
+
+    it('has no words where they’d be too small to read', async () => {
+      const thin = { standIn: 'Sign', shape: 'billboard' as const, size: { x: 0.1, y: 2, z: 0.1 } };
+      const { stage } = await load(setup({ model: thin }), {});
+      stage.editing(true);
+      stage.emptyBoards(WORDS);
+      expect(crosses(stage)).toEqual(['sign empty']);
+      expect(said).toEqual([]);
+    });
   });
 });

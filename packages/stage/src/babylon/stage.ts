@@ -150,7 +150,7 @@ import { showsInView, unlikeStanding } from './in-view.ts';
 import { GraphicsLost, goneNow } from './lost.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildShape, buildStandIn } from './stand-in.ts';
-import { buildBoard } from './board.ts';
+import { BoardView, buildBoard } from './board.ts';
 import { scenePictures, type ScenePictures } from './pictures.ts';
 import { buildWords, wordsReady } from './words.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
@@ -315,6 +315,8 @@ export class BabylonStage implements EditableStage {
   private placedAs = '';
   // The scene view (07-ux section 7.2).
   private isEditing = false;
+  /** What an empty billboard says while editing (`emptyBoards`). */
+  private emptyWords: string | null = null;
   private chosenTarget: EditTarget | null = null;
   /** Look around's camera while it's on: where it is, and its orbit once it has moved. */
   private around: { view: Transform; orbit: Orbit | null } | null = null;
@@ -841,7 +843,7 @@ export class BabylonStage implements EditableStage {
     // A frame is always the scene's camera, and never shows handles or markers.
     const view = scene.activeCamera;
     scene.activeCamera = this.camera;
-    if (this.editView) this.editView.showing = false;
+    this.showSetUpMarks(false);
     this.readyEffects();
     let pixels: ArrayBufferView;
     try {
@@ -849,7 +851,7 @@ export class BabylonStage implements EditableStage {
       pixels = await this.engine.readPixels(0, 0, drawnWidth, drawnHeight);
     } finally {
       scene.activeCamera = view;
-      if (this.editView) this.editView.showing = true;
+      this.showSetUpMarks(true);
     }
     // What's read once they've gone is blank.
     this.stillDraws();
@@ -927,7 +929,7 @@ export class BabylonStage implements EditableStage {
         this.timeline.seek(at);
         this.show();
         // The scene's own picture: no handles, and nothing of a scene fading out over it.
-        if (this.editView) this.editView.showing = false;
+        this.showSetUpMarks(false);
         if (this.leaving) this.leaving.layer.isEnabled = false;
         const { glow, shadows, particles, film, timeline } = this;
         drawInto(target, scene, this.camera!, { glow, shadows, particles, film, timeline });
@@ -935,7 +937,7 @@ export class BabylonStage implements EditableStage {
         // would draw the bones put back below (S1 found it, 22 Dec 2026).
         this.engine.flushFramebuffer();
       } finally {
-        if (this.editView) this.editView.showing = true;
+        this.showSetUpMarks(true);
         if (this.leaving) this.leaving.layer.isEnabled = true;
         this.timeline.seek(now);
         this.show();
@@ -1243,6 +1245,21 @@ export class BabylonStage implements EditableStage {
     if (on && this.scene) this.reset();
     this.touchAction();
     this.showView();
+  }
+
+  emptyBoards(words: string | null): void {
+    this.emptyWords = words;
+    this.showSetUpMarks(true);
+  }
+
+  /**
+   * Shows what's only for the person setting up, or hides it while a frame is drawn: the handles and
+   * markers, and an empty billboard's cross.
+   */
+  private showSetUpMarks(on: boolean): void {
+    if (this.editView) this.editView.showing = on;
+    const words = on && this.isEditing ? this.emptyWords : null;
+    for (const view of this.views.values()) if (view instanceof BoardView) view.remind(words);
   }
 
   pick(x: number, y: number): Picked {
@@ -2079,6 +2096,7 @@ export class BabylonStage implements EditableStage {
       this.showSky?.(this.timeline.sky(), reach);
       scene.activeCamera = this.viewCamera;
     } else if (this.camera) scene.activeCamera = this.camera;
+    this.showSetUpMarks(true);
     if (!this.isEditing) {
       this.editView?.draw(null);
       return;
@@ -2362,7 +2380,8 @@ const castersOf = (objects: ReadonlyMap<ObjectId, PlacedModel>): readonly Caster
     if (glows || shape.light) return [];
     const { box } = view;
     const reach = shape.joints.length ? grown(box) : box;
-    return [{ object: id, meshes: view.meshes.filter(lit), box, reach }];
+    const casts = (mesh: AbstractMesh) => lit(mesh) || view.unlitCasters.includes(mesh);
+    return [{ object: id, meshes: view.meshes.filter(casts), box, reach }];
   });
 
 /**

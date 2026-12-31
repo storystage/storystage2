@@ -311,6 +311,10 @@ export class FakeStage implements EditableStage {
     if (on) this.timeline.reset();
   }
 
+  emptyBoards(words: string | null): void {
+    this.record('emptyBoards', [words]);
+  }
+
   /** Whether edit mode is on, for a test. */
   isEditingNow(): boolean {
     return this.isEditing;
