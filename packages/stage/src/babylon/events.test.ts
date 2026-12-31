@@ -237,6 +237,35 @@ describe('live play', () => {
     expect(frame.mock.calls.length).toBeLessThanOrEqual(stopped + 1);
   });
 
+  it('takes a new size just before it draws, so no blank picture is seen (S3, S5)', async () => {
+    const engine = headlessEngine();
+    const stage = new BabylonStage(engine);
+    await stage.load(SETUP);
+    const sized = vi.spyOn(engine, 'resize');
+    // Nobody watches it yet, so nothing is lost.
+    stage.resize();
+    expect(sized).toHaveBeenCalledTimes(1);
+    const frame = vi.fn();
+    const drawn = async () => {
+      const before = frame.mock.calls.length;
+      await vi.waitFor(() => expect(frame.mock.calls.length).toBeGreaterThan(before + 1));
+    };
+    stage.startLive(frame);
+    stage.resize();
+    stage.resize();
+    expect(sized).toHaveBeenCalledTimes(1);
+    await drawn();
+    expect(sized).toHaveBeenCalledTimes(2);
+    stage.stopLive();
+    stage.resize();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(sized).toHaveBeenCalledTimes(2);
+    stage.startLive(frame);
+    await drawn();
+    expect(sized).toHaveBeenCalledTimes(3);
+    stage.dispose();
+  });
+
   it('has one loop at a time', async () => {
     const stage = new BabylonStage(headlessEngine());
     await stage.load(SETUP);
