@@ -132,6 +132,49 @@ const plain = ({ x, y, z, w }: Quat): Quat => ({ x: x + 0, y: y + 0, z: z + 0, w
 
 /** Less than half a degree: Alice writes joints that nobody turned as well. */
 const AT_REST = Math.cos((0.25 * Math.PI) / 180);
+const turned = (q: Quat): boolean => Math.abs(q.w) < AT_REST;
+
+/** `a`, then `b` in the axes that `a` leaves the joint with. */
+const then = (a: Quat, b: Quat): Quat => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+});
+
+/** Each arm, from the collar bone to the hand. Legs aren't here: a whole one put back walks oddly. */
+const ARMS = (['left', 'right'] as const).map((side) =>
+  ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'].map((part) => `${side}${part}` as JointName),
+);
+
+/**
+ * For each joint of a model, the turn that takes it from how StoryStage stands somebody back to how
+ * the model rests, in the axes a set-up's `joints` go by. Null for a model that's drawn as it rests.
+ */
+export type Standing = (
+  file: Uint8Array,
+  cls: SceneObjectSetup['class'],
+) => Promise<ReadonlyMap<JointName, Quat> | null>;
+
+/**
+ * The same pose for somebody StoryStage stands its own way. Alice turns joints from how the model
+ * rests, and the stage turns them from how it stands, so each posed joint is first put back to rest.
+ * With any of an arm posed, all of it is, so that the hand is where Alice had it.
+ */
+function fromStanding(
+  joints: Readonly<Record<JointName, Quat>>,
+  back: ReadonlyMap<JointName, Quat>,
+): Record<JointName, Quat> {
+  const whole = new Set(Object.keys(joints) as JointName[]);
+  for (const arm of ARMS) if (arm.some((j) => whole.has(j))) for (const j of arm) whole.add(j);
+  const out: Record<JointName, Quat> = {};
+  for (const joint of whole) {
+    const [rest, turn] = [back.get(joint), joints[joint]];
+    const q = rest && turn ? then(rest, turn) : (turn ?? rest);
+    if (q && turned(q)) out[joint] = plain(q);
+  }
+  return out;
+}
 
 const PART =
   'Some of its joints were turned in Alice’s scene editor, and some of those turns couldn’t come across. You can finish its pose on the Production stage.';
@@ -142,11 +185,13 @@ const PARTS =
 /**
  * The world with each pose in its set-up, and out of the report. `backstage` gives the file of one
  * of Backstage's models, or null: then its pose stays in the report, as it does where a bone isn't
- * there. The world's own models' files came with it.
+ * there. The world's own models' files came with it. `standing` is the stage's, as only that knows
+ * how it stands people; without it, or for a joint it doesn't give, a pose goes on top of that.
  */
 export async function withPoses(
   result: Imported,
   backstage: (id: BackstageId) => Promise<Uint8Array | null>,
+  standing: Standing = () => Promise.resolve(null),
 ): Promise<Imported> {
   if (result.poses.length === 0) return result;
   const [scene, ...others] = result.production.scenes;
@@ -158,7 +203,14 @@ export async function withPoses(
       ? (result.modelFiles.get(ZIP_LAYOUT.model(m.folder, m.item.files.model)) ?? null)
       : backstage(id);
   };
-  const files = new Map<BackstageId, ReturnType<typeof restIn>>();
+  const files = new Map<BackstageId, { bytes: Uint8Array; rest: Rest } | null>();
+  // Asked for once for each model, and only when somebody is posed. A pose still comes in without.
+  const stands = new Map<BackstageId, ReturnType<Standing>>();
+  const standsHow = (id: BackstageId, bytes: Uint8Array, cls: SceneObjectSetup['class']) => {
+    const known = stands.get(id) ?? standing(bytes, cls).catch(() => null);
+    stands.set(id, known);
+    return known;
+  };
   const gaps = new Map<ImportGap, ImportGap | null>();
   const shifted: ImportGap[] = [];
   for (const { object, turns, gap, places, moved } of result.poses) {
@@ -168,10 +220,12 @@ export async function withPoses(
     const id = posed.model;
     if (!files.has(id)) {
       const bytes = await file(id);
-      files.set(id, bytes && restIn(bytes));
+      const rest = bytes && restIn(bytes);
+      files.set(id, rest ? { bytes, rest } : null);
     }
-    const rest = files.get(id);
-    if (!rest) continue;
+    const read = files.get(id);
+    if (!read) continue;
+    const { bytes, rest } = read;
     const far = movedFrom(places, rest);
     // A prop has no joints here.
     if (!skeleton) {
@@ -194,13 +248,18 @@ export async function withPoses(
       const q = at ? from(at, to) : null;
       if (!q) missed++;
       // A model turned round to face the front has its joints' axes half a turn about (issue 1441).
-      else if (Math.abs(q.w) < AT_REST)
+      else if (turned(q))
         joints[jointFromAlice(skeleton, alice)] = plain(
           rest.turnedRound ? { x: -q.x, y: q.y, z: -q.z, w: q.w } : q,
         );
     }
     if (missed === turns.size) continue;
-    if (Object.keys(joints).length > 0) objects.set(object, { ...objects.get(object)!, joints });
+    if (Object.keys(joints).length > 0) {
+      const back = await standsHow(id, bytes, posed.class);
+      const pose = back ? fromStanding(joints, back) : joints;
+      if (Object.keys(pose).length > 0)
+        objects.set(object, { ...objects.get(object)!, joints: pose });
+    }
     gaps.set(gap, missed > 0 ? { ...gap, why: PART } : null);
   }
   const left = result.report.gaps.flatMap((g) => {
