@@ -66,6 +66,8 @@ export interface ModelChange {
   readonly losesPaint: boolean;
   /** What goes of how it stands: all of it, or these joints' turns. */
   readonly losesPose: 'all' | readonly string[];
+  /** Joints that start out of place (`jointPlaces`) go back, as the distances fit one model only. */
+  readonly losesPlaces: boolean;
   /** Blocks that ask it for a joint the new model hasn't got. The film stops at each of them. */
   readonly joints: readonly { readonly node: NodeId; readonly joint: string }[];
   /** Blocks that play one of a model's own animations: the film stops there if this one hasn't it. */
@@ -171,6 +173,7 @@ export function changeModel(
       keepsHeight,
       losesPaint,
       losesPose,
+      losesPlaces: object.jointPlaces !== undefined,
       joints: stops?.joints ?? [],
       animations: stops?.animations ?? [],
       frames: board.changed,
@@ -199,6 +202,8 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   delete rest.backPicture;
   delete rest.pictureLayout;
   delete rest.pictureLight;
+  // How far a joint is from its place is measured on the old model.
+  delete rest.jointPlaces;
   const has = new Set<string>(item.joints === 'prop-only' ? [] : item.joints);
   const turned = Object.entries(joints ?? {});
   const fits = item.class === object.class ? turned.filter(([joint]) => has.has(joint)) : [];

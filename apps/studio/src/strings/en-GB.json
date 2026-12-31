@@ -1559,6 +1559,7 @@
   "production.another.colour": "The colour you gave it won’t be kept, as this model glows.",
   "production.another.pose": "Its pose won’t be kept. You can pose it again.",
   "production.another.somePose": "Part of its pose won’t be kept, as this model hasn’t got all the same joints.",
+  "production.another.places": "Some of its joints were moved in Alice. They’ll be back in their usual places.",
   "production.another.frames.one": "Its sketch changes on one frame of the storyboard too.",
   "production.another.frames.other": "Its sketch changes on {count} frames of the storyboard too.",
   "production.another.keepsDrawings": "The sketches on the storyboard stay the same, because something else in this scene still has the old model.",
