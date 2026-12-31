@@ -12,6 +12,7 @@ import { inMemoryPorts, serve, type Timers } from '@storystage/runtime';
 import { newTrack, type Stage } from '@storystage/stage';
 import type { ModelSource } from '@storystage/stage/babylon';
 import { FakeStage } from '@storystage/stage/testing';
+import { withSetup } from '@storystage/staging';
 import {
   CAMERA,
   STORY_LIBRARY,
@@ -377,7 +378,11 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
         ),
       );
     expect(open()).toBeNull();
+    const shadows = screen.getByRole('switch', { name: 'Shadows in this scene' });
+    shadows.focus();
     ground('storystage/Ground/room');
+    // It comes without moving the keyboard.
+    expect(document.activeElement).toBe(shadows);
     // Solid walls to begin with, and the film says nothing about them.
     expect(open()!.checked).toBe(false);
     expect('roomOpen' in setupOf(studio()).backdrop).toBe(false);
@@ -390,7 +395,7 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(open()!.checked).toBe(true);
     expect(document.activeElement).toBe(open());
     expect(setupOf(studio()).backdrop.roomOpen).toBe(true);
-    expect(studio().undoLabel).toBe('Change whether the camera can see into the Room');
+    expect(studio().undoLabel).toBe('Turn on seeing into the Room in scene 1');
     // Only this scene's, and the stage is given it.
     expect(studio().production.scenes.slice(1)).toEqual(before.scenes.slice(1));
     await waitFor(() =>
@@ -398,6 +403,7 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     );
     // Off leaves the field out, so the film is as if it had never been changed.
     await user.keyboard(' ');
+    expect(studio().undoLabel).toBe('Turn off seeing into the Room in scene 1');
     expect(studio().production.scenes).toEqual(before.scenes);
     act(() => studio().undo());
     expect(open()!.checked).toBe(true);
@@ -407,6 +413,21 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect('roomOpen' in setupOf(studio()).backdrop).toBe(false);
     ground('storystage/Ground/room');
     expect(open()!.checked).toBe(false);
+    // The Room chosen again when it's the ground already starts it afresh, solid too.
+    await user.click(open()!);
+    act(() =>
+      studio().commit(
+        'See through the ground',
+        withSetup(studio().production, studio().production.scenes[0]!.id, (setup) => ({
+          ...setup,
+          backdrop: { ...setup.backdrop, groundOpacity: 0.5 },
+        })),
+      ),
+    );
+    expect(setupOf(studio()).backdrop).toMatchObject({ roomOpen: true, groundOpacity: 0.5 });
+    ground('storystage/Ground/room');
+    expect(setupOf(studio()).backdrop).not.toHaveProperty('roomOpen');
+    expect(setupOf(studio()).backdrop).not.toHaveProperty('groundOpacity');
   });
 
   it('shows whether the Room can be seen into, but can’t change it, in a film that can’t be', async () => {

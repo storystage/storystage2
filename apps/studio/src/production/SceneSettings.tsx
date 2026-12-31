@@ -39,7 +39,7 @@ export function SceneSettings({ studio, scene }: { studio: Studio; scene: SceneI
             isDisabled={studio.readOnly !== null}
             onChange={(open) =>
               studio.commit(
-                words.t('production.roomOpen.step'),
+                words.t(open ? 'production.roomOpen.onStep' : 'production.roomOpen.offStep', { n }),
                 withRoomOpen(studio.production, scene, open),
               )
             }
