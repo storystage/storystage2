@@ -539,6 +539,8 @@
   "billboard.people": "Ask a teacher, parent or carer before you add a photo of a person. Anyone who watches your film will see it.",
   "billboard.addOff": "Your school has switched off adding pictures on this device. Pictures already in the film stay.",
   "billboard.addOffHere": "You can’t add pictures on this device. Settings says why, under Class set-up. Pictures already in the film stay.",
+  "billboard.bestSize": "Best size: about 2,000 pixels on the longer side. Most photos taken on a phone or tablet are big enough.",
+  "billboard.small": "This picture is small ({width} × {height} pixels), so it may look blurry in your film. You can still use it.",
   "billboard.smaller": "This picture was very big, so StoryStage made it smaller.",
   "billboard.licence.heading": "Where the picture came from",
   "billboard.licence.edit.front": "Where it came from… (the picture on the front of {name})",
