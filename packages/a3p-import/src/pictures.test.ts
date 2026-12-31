@@ -304,7 +304,7 @@ describe('addAlicePictures', () => {
       ],
       [
         'the picture on the back of poster',
-        'The Alice file hasn’t got it, so you’ll see a plain colour there. You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in the billboard’s settings.',
+        'It isn’t in the Alice file, so you’ll see a plain colour there. You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in the billboard’s settings.',
       ],
     ]);
   });

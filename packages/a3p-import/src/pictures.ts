@@ -36,7 +36,7 @@ const WHY: Readonly<Record<PictureRefusal | 'missing', string>> = {
   // Not "it's damaged": it may only be this device that can't open it.
   wontOpen: 'StoryStage couldn’t read it',
   filmFull: 'The film has all the pictures it can hold',
-  missing: 'The Alice file hasn’t got it',
+  missing: 'It isn’t in the Alice file',
 };
 const PLAIN = ', so you’ll see a plain colour there.';
 /** Said once, after the last billboard a learner could put it right on. */
