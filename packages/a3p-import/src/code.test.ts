@@ -165,12 +165,18 @@ describe('calls (spec 19, 5.1)', () => {
       [statement(invoke(on(ground), javaMethod('SGround', 'setOpacity'), [num(0.5)]))],
       { fields: [ground] },
     );
-    const why = 'In StoryStage a scene’s ground stays the same all through';
     expect(body).toMatchObject([
-      { kind: 'comment', text: `In Alice: ground set opacity. ${why}.` },
+      {
+        kind: 'comment',
+        text: 'In Alice: ground set opacity. In StoryStage a scene’s ground stays the same all through.',
+      },
     ]);
     expect(built.gaps).toMatchObject([
-      { kind: 'block', what: 'ground set opacity', why: `${why}, so a note takes its place.` },
+      {
+        kind: 'block',
+        what: 'ground set opacity',
+        why: 'In StoryStage, a scene’s ground stays the same all through. A note takes this block’s place.',
+      },
     ]);
   });
 
