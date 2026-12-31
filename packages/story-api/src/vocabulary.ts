@@ -358,6 +358,11 @@ export interface SceneSetup {
   /** Backstage's Backdrops section: ground, sky, lighting and fog. */
   readonly backdrop: {
     readonly ground?: BackstageId;
+    /**
+     * How solid the ground is as the scene starts, 0 (can't be seen) to 1 (format 1.21.0). Left
+     * out, it's the ground's own. Only beside a `ground`.
+     */
+    readonly groundOpacity?: number;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */

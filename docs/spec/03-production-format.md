@@ -257,6 +257,8 @@ A scene is two things, kept in step:
 - **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, tracks, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
+**How solid the ground is** (format 1.21.0; the owner's choice of 31 Dec 2026, for imported Alice worlds): `setup.backdrop.groundOpacity`, from 0 (can't be seen) to 1, only beside a `ground`. Left out, it's the ground's own, as in every older film. It's how the scene starts, and the ground's "change opacity" block changes it from there. Choosing another ground takes it away (`withBackdrop`), so the new one is seen.
+
 **In step** means, and `checkReferences` confirms:
 
 - each scene's method exists, in a type extending `Scene`, and no two scenes share a type;
