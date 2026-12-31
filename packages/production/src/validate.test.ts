@@ -167,6 +167,22 @@ describe('the shape checks', () => {
     expect(shaped('pyramid', 'Prop', front, { allowExtra: true })).toEqual([]);
   });
 
+  it('a picture’s layout is only beside the picture on a simple shape (format 1.21.0)', () => {
+    const shaped = (shape: string, cls: string, more: object, options = {}) =>
+      withObject({ class: cls, model: { standIn: 'Thing', shape }, ...more }, options);
+    const net = { frontPicture: 'p1', pictureLayout: 'net' };
+    for (const shape of STAND_IN_SHAPES)
+      if (classOfShape(shape) === 'Prop') expect(shaped(shape, 'Prop', net), shape).toEqual([]);
+    const only = [expect.stringMatching(/\.pictureLayout: should be only on a shape with a/)];
+    expect(shaped('box', 'Prop', { pictureLayout: 'net' })).toEqual(only);
+    expect(shaped('billboard', 'Billboard', net)).toEqual(only);
+    expect(shaped('box', 'Prop', { ...net, pictureLayout: 3 })).toHaveLength(1);
+    // One this version doesn't know is let in only from a newer film.
+    const tiled = { ...net, pictureLayout: 'tiled' };
+    expect(shaped('box', 'Prop', tiled)).toHaveLength(1);
+    expect(shaped('box', 'Prop', tiled, { allowExtra: true })).toEqual([]);
+  });
+
   it('lets in a shape from a newer StoryStage, to draw as a labelled outline', () => {
     const model = { standIn: 'Pyramid', shape: 'pyramid' };
     expect(withObject({ class: 'Prop', model })).toHaveLength(1);

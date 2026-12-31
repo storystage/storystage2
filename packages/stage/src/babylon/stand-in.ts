@@ -22,11 +22,12 @@ import type { PictureLayout, StandInShape, Transform, Vec3 } from '@storystage/s
 import type { Box } from '../hull.ts';
 import { STAND_IN_BOX, type ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
-import { pictured, type ScenePicture } from './pictures.ts';
+import { pictured, repeating, type ScenePicture } from './pictures.ts';
 import { ObjectView, type Motion, type ViewParts } from './view.ts';
 import {
   isFitted,
   laidWhole,
+  timesRound,
   wrappedBall,
   wrappedBox,
   wrappedCylinder,
@@ -201,7 +202,8 @@ class PicturedShape extends ObjectView {
     const { x, y, z } = this.fittedTo;
     // The same proportions, only bigger or smaller, need nothing.
     if (scale.x * y === scale.y * x && scale.x * z === scale.z * x) return;
-    if (![scale.x, scale.y, scale.z].every((s) => Math.abs(s) > 0 && Math.abs(s) < Infinity)) return;
+    if (![scale.x, scale.y, scale.z].every((s) => Math.abs(s) > 0 && Math.abs(s) < Infinity))
+      return;
     this.fittedTo = scale;
     fit(scale).applyToMesh(this.picture, true);
   }
@@ -218,6 +220,8 @@ export function buildShape(
   box: Box,
   picture?: ScenePicture,
   layout?: PictureLayout,
+  /** How far its set-up stretches it, which says how many times a picture goes round it. */
+  setUp: Vec3 = { x: 1, y: 1, z: 1 },
 ): ObjectView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
@@ -231,20 +235,31 @@ export function buildShape(
   const parts = { root, meshes: [mesh], box, paintable: [surface] };
   if (!picture) return new ObjectView(parts);
   const isAlices = layout === 'net';
+  const isRound = !isAlices && (shape === 'cylinder' || shape === 'cone');
+  const [x, y, z] = [size.x * setUp.x, size.y * setUp.y, size.z * setUp.z].map(Math.abs);
+  const times = isRound ? timesRound(shape, { x: x!, y: y!, z: z! }, picture.across) : 1;
   const lay = (scale: Vec3) =>
     isAlices || shape === 'ball' || shape === 'ring'
       ? wrappedShape(shape, size)
-      : laidWhole(shape, size, SIDES, scale, picture.across);
+      : laidWhole(shape, size, SIDES, scale, picture.across, times);
   const shown = new Mesh(`${name} picture`, scene);
   lay({ x: 1, y: 1, z: 1 }).applyToMesh(shown, true);
   shown.parent = root;
   shown.position.y = mesh.position.y;
-  const paper = pictured(shown.name, picture.texture, scene);
+  const paper = pictured(
+    shown.name,
+    times > 1 ? repeating(picture.texture, scene) : picture.texture,
+    scene,
+  );
   shown.material = paper;
   // Alice's is the shape itself. Where it's cut out, its far side shows through from inside.
   if (isAlices) paper.backFaceCulling = picture.outline === null;
-  // A learner's lies on the shape, whose colour shows round it and where it's cut out.
-  else paper.zOffset = -1;
+  else {
+    // A learner's lies on the shape, whose colour shows round it and where it's cut out. The shape is
+    // made of the same triangles, or its corners would come through.
+    wrappedShape(shape, size).applyToMesh(mesh);
+    paper.zOffset = -1;
+  }
   return new PicturedShape(
     parts,
     shown,

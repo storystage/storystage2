@@ -193,7 +193,14 @@ function outlineOf({ pixels, ...size }: Pixels): Pixels {
   return { ...size, pixels: white };
 }
 
-/** The same picture for another scene: only the first one is read, and the last to go lets it go. */
+/** The same picture, to go more than once round something. */
+export function repeating(texture: BaseTexture, scene: Scene): BaseTexture {
+  const same = shared(texture, scene);
+  if (same) same.wrapU = Texture.WRAP_ADDRESSMODE;
+  return same ?? texture;
+}
+
+/** The same picture for another scene, or another use: only the first one is read, and the last to go lets it go. */
 function shared(texture: BaseTexture, scene: Scene): BaseTexture | null {
   const inner = texture.getInternalTexture();
   if (!inner) return null;

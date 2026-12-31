@@ -2350,6 +2350,13 @@ function asTransform(pose: { readonly position: Vec3; readonly rotation: Quat })
   return { position: pose.position, rotation: pose.rotation, scale: size ?? v(1, 1, 1) };
 }
 
+/** Whether a learner's picture goes round it more than once if it's wide enough (`timesRound`). */
+const goesRound = ({ model, frontPicture, pictureLayout }: SceneObjectSetup): boolean =>
+  typeof model !== 'string' &&
+  (model.shape === 'cylinder' || model.shape === 'cone') &&
+  !!frontPicture &&
+  !pictureLayout;
+
 /** What a scene is built from: a load that changes nothing here keeps the scene (`loadInPlace`). */
 function placement(setup: SceneSetup): string {
   return JSON.stringify([
@@ -2358,7 +2365,9 @@ function placement(setup: SceneSetup): string {
     setup.backdrop,
     setup.objects.map((o) => [
       ...[o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)],
-      ...[o.frontPicture, o.backPicture],
+      ...[o.frontPicture, o.backPicture, o.pictureLayout],
+      // How many times its picture goes round something goes by its size.
+      goesRound(o) ? o.transform.scale : null,
     ]),
   ]);
 }
@@ -2576,7 +2585,15 @@ function place(
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'
-          ? buildShape(object.id, shape, scene, box, on('front'), object.pictureLayout)
+          ? buildShape(
+              object.id,
+              shape,
+              scene,
+              box,
+              on('front'),
+              object.pictureLayout,
+              object.transform.scale,
+            )
           : buildStandIn(object.id, label, scene, box);
     return {
       view,

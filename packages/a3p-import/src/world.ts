@@ -109,6 +109,13 @@ export interface WorldSetUp {
   readonly poses: readonly AlicePose[];
 }
 
+/** Why a model from its maker's own gallery is a stand-in, and what to do about it (D's words). */
+const WHY_MAKERS =
+  'This model came from the maker’s own Alice gallery, so it isn’t in the file. A labelled stand-in takes its place.';
+/** Said once, after the last of them. */
+const MAKERS_ADVICE =
+  'You can use “Choose another model” to swap it. Or export the world for the Alice Player on the computer it was made on, then open that file (.a3w) here.';
+
 /** Why a call of the set-up's that no block could hold either is a note (`asCodeGaps`). */
 export const WHY_NOTE =
   'The scene’s set-up can’t hold it, and it couldn’t be a block either, so a note takes its place.';
@@ -333,11 +340,32 @@ const firstArgument = (initializer: AliceNode | null): AliceNode | null => {
  * (`new Alice(AliceResource.DEFAULT)`), or, from Alice 3.3, in its class's constructor
  * (`ZumaRock() { super(ZumaRockResource.DEFAULT) }`), so the constructors are followed up.
  */
-function resourceOf(
+const resourceOf = (initializer: AliceNode | null) => madeFrom(initializer, resourceIn);
+
+/**
+ * What the maker called a model from a gallery of their own (`new DynamicPropResource("Road", …)`),
+ * which stays on their computer: the world has only its name.
+ */
+const makersModel = (initializer: AliceNode | null) =>
+  madeFrom(initializer, (args) => {
+    for (const argument of args) {
+      const given = nodeProp(argument, 'expression');
+      const made = given && nodeProp(given, 'constructor')?.java;
+      if (made?.kind !== 'constructor' || !/\.Dynamic\w*Resource$/.test(made.declaringClass))
+        continue;
+      const called = nodeProp(listProp(given!, 'requiredArguments')[0] ?? argument, 'expression');
+      return (called?.type === 'StringLiteral' && textProp(called, 'value')?.trim()) || null;
+    }
+    return null;
+  });
+
+/** What `read` finds in the arguments an object is made with, or in its class's constructors. */
+function madeFrom<T>(
   initializer: AliceNode | null,
-): { key: string; name: string; variant: string } | null {
+  read: (args: readonly AliceNode[]) => T | null,
+): T | null {
   if (!initializer || initializer.type !== 'InstanceCreation') return null;
-  const direct = resourceIn(listProp(initializer, 'requiredArguments'));
+  const direct = read(listProp(initializer, 'requiredArguments'));
   if (direct) return direct;
   const seen = new Set<AliceNode>();
   for (
@@ -355,7 +383,7 @@ function resourceOf(
       'constructorInvocationStatement',
     );
     if (!invocation) return null;
-    const found = resourceIn(listProp(invocation, 'requiredArguments'));
+    const found = read(listProp(invocation, 'requiredArguments'));
     if (found) return found;
   }
   return null;
@@ -548,8 +576,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const isText = aliceClass === 'STextModel';
     // Alice's `SBox`, `SBillboard` and the rest, which the stage draws as they are.
     const simple = !resource && aliceClass ? (SHAPES[aliceClass.slice(1)] ?? null) : null;
-    const label = simple?.label ?? sims?.what ?? words(resource?.name ?? shape ?? name);
-    const once = sims?.line ?? key ?? label;
+    const theirs = resource ? null : makersModel(initializer);
+    const label = simple?.label ?? sims?.what ?? words(resource?.name ?? theirs ?? shape ?? name);
+    const once = sims?.line ?? (theirs ? label : (key ?? label));
     if (!found && !simple && !isText && !reported.has(once)) {
       reported.add(once);
       gap({
@@ -562,7 +591,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
             ? 'StoryStage can’t use this one, as it copies a real brand, and has nothing close to it yet, so a labelled stand-in takes its place.'
             : sims
               ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
-              : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
+              : theirs
+                ? WHY_MAKERS
+                : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
     objects.set(name, {
@@ -576,6 +607,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       own: known !== null,
     });
   }
+  const last = gaps.findLastIndex((g) => g.why === WHY_MAKERS);
+  if (last >= 0) gaps[last] = { ...gaps[last]!, why: `${WHY_MAKERS} ${MAKERS_ADVICE}` };
 
   // ---- performGeneratedSetUp ----
   const classes = new Map(fields.map((f) => [f.name, f.storyClass]));
