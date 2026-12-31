@@ -11,6 +11,7 @@
  * Light: the page can load it (`@storystage/a3p-import/pictures`) without the importer.
  */
 import {
+  FILM_PICTURE_LIMITS,
   importPicture,
   withPicture,
   type PictureImport,
@@ -50,8 +51,9 @@ export type PicturesOff = 'school' | 'device';
  * An imported world with its pictures. `redraw` is `importPicture`'s: it draws one
  * afresh, here, in its own proportions. Alice stretches a picture to its board; on a
  * billboard here it's as big as fits, with the board's colour in any space left over, so it's never
- * distorted (the owner, 30 Dec 2026). On a shape it goes round it, as in Alice. `off` is whose setting has switched adding pictures off (`pictures.add`), if any has: then none come in,
- * and the report says so once.
+ * distorted (the owner, 30 Dec 2026). On a shape it goes round it, as in Alice. `off` is whose
+ * setting has switched adding pictures off (`pictures.add`), if any has: then none come in, and the
+ * report says so once. `stopped` says whether the learner has pressed Cancel, so no more are drawn.
  */
 export async function addAlicePictures(
   {
@@ -65,6 +67,7 @@ export async function addAlicePictures(
   },
   redraw: (bytes: Uint8Array) => Promise<RedrawnPicture>,
   off: PicturesOff | null,
+  stopped: () => boolean = () => false,
 ): Promise<WithAlicePictures> {
   let p = production;
   const files = new Map<string, Uint8Array>();
@@ -76,9 +79,13 @@ export async function addAlicePictures(
   // One picture can be on many things: it's drawn once, whether or not it can be.
   const drawn = new Map<Uint8Array, PictureImport>();
   let tipAt = -1;
+  // Once it has as many as it can hold, the rest aren't drawn just to be refused.
+  let full: PictureImport | null = null;
   for (const picture of off ? [] : pictures) {
+    if (stopped()) break;
     const { object, side, bytes } = picture;
     let made = bytes && drawn.get(bytes);
+    if (bytes && !made) made = full ?? undefined;
     if (bytes && !made) {
       made = await importPicture(
         p,
@@ -86,6 +93,8 @@ export async function addAlicePictures(
         redraw,
       );
       drawn.set(bytes, made);
+      const held = p.manifest.pictures?.length ?? 0;
+      if (!made.ok && made.code === 'filmFull' && held >= FILM_PICTURE_LIMITS.pictures) full = made;
     }
     if (!made?.ok) {
       if (isBoard(p, object) && made?.code !== 'filmFull') tipAt = gaps.length;
@@ -97,7 +106,8 @@ export async function addAlicePictures(
       });
       continue;
     }
-    const next = withPicture(p, scene, object, side, made.picture);
+    // On a shape it lies as Alice has it: one picture over the whole of it, like a paper net.
+    const next = withPicture(p, scene, object, side, made.picture, 'net');
     if ('code' in next) throw new Error(`An Alice picture’s place: ${next.code}`);
     p = withSizeOf(next, production, object);
     files.set(`pictures/${made.picture.file}`, made.bytes);

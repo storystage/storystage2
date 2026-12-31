@@ -809,6 +809,7 @@ function StudioApp({
           : settingsFrom(host.policy) === 'school'
             ? 'school'
             : 'device',
+        () => stopped,
       );
       if (stopped) return;
       // The world's models, drawn on its first frame.

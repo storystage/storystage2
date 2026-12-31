@@ -90,7 +90,13 @@ async function opened(
     resources = files,
     off = null,
     boards = [sign, poster],
-  }: { resources?: ArchiveResource[]; off?: PicturesOff | null; boards?: AliceNode[] } = {},
+    stopped,
+  }: {
+    resources?: ArchiveResource[];
+    off?: PicturesOff | null;
+    boards?: AliceNode[];
+    stopped?: (times: number) => boolean;
+  } = {},
 ) {
   const r = importAliceWorld(
     aliceArchive(world([camera, ...boards], calls), undefined, resources),
@@ -100,7 +106,7 @@ async function opened(
   );
   if (!r.ok) throw new Error(r.problem.message);
   const { redraw, times } = drawing();
-  const added = await addAlicePictures(r, redraw, off);
+  const added = await addAlicePictures(r, redraw, off, () => stopped?.(times()) ?? false);
   const objects = Object.fromEntries(
     added.production.scenes[0]!.setup.objects.map((o) => [o.id, o]),
   );
@@ -125,6 +131,7 @@ describe('addAlicePictures', () => {
       backPicture: tall!.id,
       model: { shape: 'billboard', size: { x: 3, y: 1, z: 0.01 } },
     });
+    expect(r.sign).not.toHaveProperty('pictureLayout');
     expect(r.poster).not.toHaveProperty('frontPicture');
     expect(r.report.gaps).toEqual([]);
     const again = openProduction(
@@ -195,19 +202,30 @@ describe('addAlicePictures', () => {
 
   it('says which billboards are plain when the film is full', async () => {
     const most = FILM_PICTURE_LIMITS.pictures;
-    const ids = Array.from({ length: most + 1 }, (_, i) => `picture-${i}`);
+    const ids = Array.from({ length: most + 3 }, (_, i) => `picture-${i}`);
     const boards = ids.map((_, i) => board(`board${i}`));
     const r = await opened(
       boards.map((b, i) => set(b, 'setPaint', pictureOf(ids[i]!))),
       { boards, resources: ids.map((id, i) => file(id, `${id}.png`, png(8 + i, 8))) },
     );
     expect(r.production.manifest.pictures).toHaveLength(most);
-    expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
-      [
-        `the picture on the front of board${most}`,
+    expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual(
+      [0, 1, 2].map((i) => [
+        `the picture on the front of board${most + i}`,
         'The film has all the pictures it can hold, so you’ll see a plain colour there.',
-      ],
-    ]);
+      ]),
+    );
+    // One was drawn to find that out, and no more.
+    expect(r.times).toBe(most + 1);
+  });
+
+  it('draws no more once the learner presses Cancel', async () => {
+    const paints = [
+      set(sign, 'setPaint', pictureOf(WIDE)),
+      set(poster, 'setPaint', pictureOf(TALL)),
+    ];
+    expect((await opened(paints)).times).toBe(2);
+    expect((await opened(paints, { stopped: (times) => times > 0 })).times).toBe(1);
   });
 
   it('puts one on a simple shape, at the shape’s own size, and on no model', async () => {
@@ -233,9 +251,14 @@ describe('addAlicePictures', () => {
     expect(r.times).toBe(1);
     expect(at['ball']).toMatchObject({
       frontPicture: r.production.manifest.pictures![0]!.id,
+      // As Alice lays it. Without this it's whole on each face, as a learner's own is.
+      pictureLayout: 'net',
       model: { shape: 'ball', size: { x: 4, y: 4, z: 4 } },
     });
-    expect(at['crate']).toMatchObject({ model: { shape: 'box', size: { x: 1, y: 1, z: 1 } } });
+    expect(at['crate']).toMatchObject({
+      pictureLayout: 'net',
+      model: { shape: 'box', size: { x: 1, y: 1, z: 1 } },
+    });
     expect(at['crate']!.frontPicture).toBe(at['ball']!.frontPicture);
     expect(at['cat']).not.toHaveProperty('frontPicture');
     expect(r.report.gaps.map((g) => g.what)).toContain('the picture on cat');

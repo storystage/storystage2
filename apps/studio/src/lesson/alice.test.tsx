@@ -74,6 +74,16 @@ function moonWalk(gaps: boolean): ImportResult {
   };
 }
 
+/** A whole PNG, 4 by 2, as its chunks. */
+const tinyPng = new Uint8Array(
+  [
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    [0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 4, 0, 0, 0, 2, 8, 6, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 1, 0x49, 0x44, 0x41, 0x54, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0],
+  ].flat(),
+);
+
 /** Moon walk with a model of a learner's own, really imported, as an .a3w brings one. */
 async function withRocket(inScene = false): Promise<ImportResult> {
   const result = moonWalk(false);
@@ -113,7 +123,7 @@ async function withRocket(inScene = false): Promise<ImportResult> {
   };
 }
 
-async function inStudio(startAlice: () => ImportWorker) {
+async function inStudio(startAlice: () => ImportWorker, more: Partial<HostInterface> = {}) {
   const store = memoryStore();
   const classes = memoryClassFolders(undefined, undefined, store);
   const sam = await classes.addPupil('Sam');
@@ -126,6 +136,7 @@ async function inStudio(startAlice: () => ImportWorker) {
     classes,
     picker: memoryFilePicker(),
     storagePersistent: async () => true,
+    ...more,
   };
   render(<App host={host} startAlice={startAlice} />);
   await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
@@ -160,6 +171,47 @@ describe('Open an Alice world (spec 19)', () => {
     const [film] = await folder.list();
     const opened = openProduction(await folder.read(film!.key));
     expect(opened.status === 'ok' && opened.production.manifest.origin).toBe('alice');
+  });
+
+  // The other way a picture can get into a film (S8, 31 Dec 2026).
+  it.each([
+    [false, 'one picture from this world', /^Your school has switched off adding pictures/],
+    // There's nothing here to draw it with, so it was tried.
+    [true, 'the picture on the front of sign', /^StoryStage couldn’t read it/],
+  ])('goes by the school’s setting for adding pictures: %s', async (add, what, why) => {
+    const world = moonWalk(false);
+    if (!world.ok) throw new Error('The world should open.');
+    const sign = {
+      name: 'sign',
+      class: 'Billboard',
+      model: { standIn: 'Sign', shape: 'billboard', size: { x: 1, y: 1, z: 0.01 } },
+      transform: {
+        position: { x: 0, y: 0, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+        scale: { x: 1, y: 1, z: 1 },
+      },
+    };
+    const scene = world.production.scenes[0]!.id;
+    const added = addObject(world.production, scene, sign as never, 'Add sign');
+    if (!added.ok) throw new Error('The sign wasn’t added.');
+    const { folder } = await inStudio(
+      aliceWorker({
+        ...world,
+        production: added.step.production,
+        pictures: [{ object: 'sign', side: 'front', bytes: tinyPng }],
+      }),
+      { policy: { ...browserHost.policy, source: 'file', trusted: true, pictures: { add } } },
+    );
+    await pick('moon walk.a3p', 'a world');
+    const report = await screen.findByRole('dialog', { name: 'From Alice: Moon walk' });
+    expect(within(report).getByText(what)).toBeTruthy();
+    expect(within(report).getByText(why)).toBeTruthy();
+    await waitFor(async () => expect(await folder.list()).toHaveLength(1));
+    const [film] = await folder.list();
+    const opened = openProduction(await folder.read(film!.key));
+    if (opened.status !== 'ok') throw new Error('The film should open.');
+    expect(opened.production.manifest).not.toHaveProperty('pictures');
+    expect(opened.files.pictures?.size ?? 0).toBe(0);
   });
 
   // An Alice world is a zip, and some computers add that to its name (S6's find, 30 Dec 2026).
