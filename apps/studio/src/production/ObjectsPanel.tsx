@@ -49,6 +49,8 @@ import {
   BillboardLook,
   BillboardPictures,
   isBillboard,
+  isPicturedShape,
+  PictureOnShape,
   type PictureTools,
 } from './BillboardFields.tsx';
 import { ShapeSides, TextWords, hasSides } from './ShapeFields.tsx';
@@ -418,11 +420,22 @@ export function ObjectsPanel({
         <div
           className="pr-object-fields"
           role="group"
+          tabIndex={-1}
           aria-label={words.t('production.objects.fieldsOf', { name: entry.name })}
         >
           {entry.object && isBillboard(entry.object) && pictures && (
             <BillboardPictures
               key={`${entry.key}-pictures`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+              tools={pictures}
+              onAnnounce={onAnnounce}
+            />
+          )}
+          {entry.object && isPicturedShape(entry.object) && pictures && (
+            <PictureOnShape
+              key={`${entry.key}-picture`}
               studio={studio}
               scene={scene}
               object={entry.object}
@@ -481,7 +494,9 @@ export function ObjectsPanel({
               hint={
                 isPerson(entry.object)
                   ? words.t('production.objects.colourPerson', { name: entry.name })
-                  : undefined
+                  : isPicturedShape(entry.object)
+                    ? words.t('billboard.shapeColourHelp')
+                    : undefined
               }
               isDisabled={readOnly}
               onChoose={(id) => entry.object && paint(entry.object, id)}

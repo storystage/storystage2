@@ -10,9 +10,16 @@ import type { Pack } from '../lesson/useSaving.ts';
 
 export class FilmPictures {
   readonly #bytes = new Map<string, Uint8Array>();
+  #film = {};
+
+  /** Which film they're for: another once another film opens. */
+  get film(): object {
+    return this.#film;
+  }
 
   /** A newly opened film's pictures, as it opened with them; nothing of the last film's is kept. */
   reset(pictures: ReadonlyMap<string, Uint8Array> | undefined): void {
+    this.#film = {};
     this.#bytes.clear();
     for (const [path, bytes] of pictures ?? []) this.#bytes.set(path, bytes);
   }

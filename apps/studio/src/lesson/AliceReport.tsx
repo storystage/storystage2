@@ -21,6 +21,7 @@ export function AliceReport({
   report,
   models = [],
   sounds = [],
+  pictures = 0,
   onClose,
 }: {
   title: string;
@@ -31,6 +32,8 @@ export function AliceReport({
   models?: readonly string[];
   /** The names of its sounds that came in. */
   sounds?: readonly string[];
+  /** How many pictures came in, on its billboards and shapes. They have no names. */
+  pictures?: number;
   onClose: () => void;
 }) {
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
@@ -80,6 +83,9 @@ export function AliceReport({
         <Waits where={report.waits} />
         <CameIn heading="alice.came.models" id="al-came-models" names={models} />
         <CameIn heading="alice.came.sounds" id="al-came-sounds" names={sounds} />
+        {pictures > 0 && (
+          <p className="al-summary">{words.plural('alice.came.pictures', pictures)}</p>
+        )}
         <div className="al-actions">
           <Button variant="primary" onPress={onClose}>
             {words.t('alice.close')}
