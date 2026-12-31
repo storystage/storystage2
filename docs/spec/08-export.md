@@ -109,6 +109,7 @@ The Screening room's left column, as on screen 03, at the widths in `07-ux.md` s
     - **The button is Pause in the press itself** (`ScreeningState.starting`), though the film may not play yet: its scene has to start, its sounds be read, and its speak lines be made, which can take minutes each time the film is opened. Pressed again, it stops the film from starting. Lines being made go on, so the next Play waits less. Leaving the tab stops it too.
     - **While speak lines are made,** a note under the bar says that the film will start by itself, and, with more than two lines left, that it can take a few minutes, over a progress bar of how many are done. A wait of under 0.3 seconds shows neither.
     - **A jump meanwhile** is where the film then plays from.
+- **While the film is measured,** a note says "Getting the film ready…" in place of the buttons and the bar. After 20 seconds a second line comes under it, which a screen reader reads by itself, once: "Still getting ready. This can take a few minutes if a film is long or has a lot in it." (D's words, 31 Dec 2026). A scene with hundreds of objects takes that long, and longer on a slow computer.
 - **The bar under the player** is the whole film, from the measuring run:
     - one segment per scene, numbered in running order; each segment's name is its number and heading;
     - the time so far and the length, as "0:38 / 1:12".
