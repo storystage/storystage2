@@ -167,6 +167,21 @@ describe('a move that a turn bends', () => {
     t.place(car, { position, rotation: axisTurns(UP, 0.25) });
     near(place(t, 2), v(4.5, 0, 1.5), 9);
   });
+  it('comes back to where it began, twice round a ride of straights and bends', () => {
+    const bends = [0, 1, 3, 4, 6, 7, 9, 10];
+    const ride = [
+      ...[-1, 2, 5, 8].map((s) => forward(s + 1, 1, 10)),
+      ...bends.flatMap((s) => [forward(s + 1, 1, 30), turn(s + 1, 1)]),
+    ];
+    near(place(timeline(...ride), 12), v(0, 0, 0), 7);
+  });
+  it('is where it’s asked about, part of the way round', () => {
+    const t = timeline(forward(0, 2, 30), turn(0, 2));
+    const then = place(t, 1.3);
+    t.seek(micros(5));
+    const answer = t.answer({ kind: 'transform', object: car, at: micros(1.3) }, () => false);
+    expect(answer).toMatchObject({ value: { position: then } });
+  });
   it('is the camera’s too', () => {
     const t = timeline(forward(0, 2, 30, CAMERA), turn(0, 2, 0.25, CAMERA));
     near(sub(place(t, 2, CAMERA), v(0, 1.5, -8)), v(60 / Math.PI, 0, 60 / Math.PI));

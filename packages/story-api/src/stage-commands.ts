@@ -36,8 +36,9 @@ type EnumOf<K extends keyof typeof ENUMS> = (typeof ENUMS)[K][number];
 export type Target = ObjectId | { readonly object: ObjectId; readonly joint: JointName };
 
 /**
- * Which axes a relative command uses: the scene's, the object's own (as they are when the
- * command starts), or another object's or a marker's (Alice's "as seen by").
+ * Which axes a relative command uses: the scene's, the object's own, or another object's or a
+ * marker's (Alice's "as seen by"). They're as they are when the command starts, but for a move by
+ * the object's own, which follows its turns.
  */
 export type Space = 'scene' | 'self' | { readonly asSeenBy: ObjectId };
 
