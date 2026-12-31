@@ -164,11 +164,14 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
     - An animal moved by its own animation, such as a horse's own walk: the joint is where the learner's turns alone put it, as for particle effects.
     - `pointAt` and `turnToFace` written after a `place` that starts at the same moment aren't counted in rule 3. They go by where the thing will be, so each would wait for the other.
     - `moveTo` a joint goes to the joint itself, so a ball ends partly inside a hand. `place` rests something against it.
-10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3.
+10. **As before:** the camera's shots, `moveAndOrientToAGoodVantagePointOf`, `asSeenBy` and the questions in section 3, but for `getDistanceTo`, which measures to where a joint really is.
 11. **Three differences from Alice** (S1's choices, 27 and 28 December 2026; S6 found the third by running Alice's own code).
     - `place` beside a joint: Alice goes by the joint's own axes at every joint, so "above" a raised hand can be sideways. Here only the head's turn counts, from the way its object faces.
     - `place` beside a joint: Alice lines the thing up with the joint. Here it's with the middle of the joint's skin.
     - `orientTo` and `moveAndOrientTo` a joint: Alice goes by the joint's own axes, which are tilted at most joints. Here it's by how far the joint has turned from rest, as it was before issue 1488.
+12. **Which way a joint points,** for `pointAt` on a joint. A head, and any other joint that isn't in a limb, points the way its object faces at rest. This is so in every film, as rule 1 is: before, it went by the joint's own axes, so most animals' heads missed.
+    - A joint in a limb (`inLimb`: an arm, a hand, a leg, a wing, a tail) goes by its own axes, as before, so most hands miss. Turned until its fingers aim, a hand bends further than a wrist can (the owner, 30 December 2026), so that waits for a design of its own.
+    - The `drawn` question says where any joint is and which way it points: a limb's points along it, so a hand's is the way of its fingers. Alice's own models are as they were, as their joints were made to point.
 
 ## 3. Functions
 
