@@ -1185,7 +1185,9 @@ export function buildProgram(
         ? `${part} this part`
         : sum
           ? 'StoryStage doesn’t have this sum'
-          : 'What it acted on isn’t in StoryStage';
+          : method?.java?.kind === 'method' && method.java.declaringClass.endsWith('.SGround')
+            ? 'In StoryStage a scene’s ground stays the same all through'
+            : 'What it acted on isn’t in StoryStage';
       gap({ kind: 'block', what: called, why: `${why}, so a note takes its place.` });
       return { note: `In Alice: ${called}. ${why}.` };
     }
