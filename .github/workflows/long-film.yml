@@ -14,11 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: as the app is
-            more: ''
-          - name: holding a Web Lock
-            more: ''
-            lock: 'yes'
+          - name: in view
+            way: in view
+          - name: covered
+            way: covered
+          - name: minimised
+            way: minimised
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -37,19 +38,13 @@ jobs:
       - run: pnpm -w run backstage:fetch
       - run: pnpm -w run speech:fetch
       - run: node apps/desktop/scripts/fetch-whisper.mjs
-      - name: What the web engine is told
-        env:
-          MORE: ${{ matrix.more }}
-        run: |
-          sed -i "s/--remote-debugging-port=9223/--remote-debugging-port=9223$MORE/" apps/studio/e2e/desktop/tauri.conf.json
-          grep additionalBrowserArgs apps/studio/e2e/desktop/tauri.conf.json
       - name: Build the test app
         working-directory: apps/desktop
         run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
-      - name: In view, minimised and covered
+      - name: The window out of sight
         env:
-          LOCK: ${{ matrix.lock }}
-          WINDOW_FILM: apps/studio/e2e/desktop/Window.storystage
+          WAY: ${{ matrix.way }}
+          WINDOW_FILM: docs/curriculum/teacher-pack/class-films/three-little-pigs.storystage
         run: |
           mkdir -p "$RUNNER_TEMP/seen"
           SEEN="$(cygpath -w "$RUNNER_TEMP/seen")" pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-window --retries=0

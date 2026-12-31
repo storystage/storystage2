@@ -243,14 +243,16 @@ function ps(script: string) {
   if (ran.status !== 0) console.log(`PowerShell: ${ran.stdout}${ran.stderr}`);
   return ran.stdout.trim();
 }
-const WINDOWS = `Add-Type -Namespace W -Name U -MemberDefinition '
+/** The app's own window, found by its title: minimises it if asked, and says how it stands. */
+const appWindow = (minimise: boolean) =>
+  ps(`Add-Type -Namespace W -Name U -MemberDefinition '
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string title);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);'`;
-/** 6 minimises, 9 puts it back. */
-const show = (how: 6 | 9) =>
-  ps(
-    `${WINDOWS}; $w = (Get-Process -Id ${app!.pid}).MainWindowHandle; if ($w -eq 0) { throw 'no window' }; [void][W.U]::ShowWindow($w, ${how}); if (${how} -eq 9) { [void][W.U]::SetForegroundWindow($w) }`,
-  );
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();'
+  $w = [W.U]::FindWindow([NullString]::Value, 'StoryStage 2'); if ($w -eq 0) { throw 'no window' }
+  ${minimise ? '[void][W.U]::ShowWindow($w, 6); Start-Sleep 2' : ''}
+  "minimised $([W.U]::IsIconic($w)), in front $([W.U]::GetForegroundWindow() -eq $w)"`);
 /** A plain window over the whole screen, until it's ended. */
 const cover = () =>
   spawn('powershell', [
@@ -266,9 +268,9 @@ const photograph = (name: string) =>
 /** Kept by the page itself: pictures sent to the encoder each minute, when it's hidden, and late timers. */
 const WATCH = `(() => {
   const w = window, from = performance.now(), minute = () => Math.floor((performance.now() - from) / 60000);
-  const it = (w.__watch = { from: Date.now(), pictures: [], seen: [], late: {}, frames: 0 });
+  const it = (w.__watch = { from: Date.now(), pictures: [], seen: [], late: {}, n: 0, last: 0, gaps: [] });
   const encode = VideoEncoder.prototype.encode;
-  VideoEncoder.prototype.encode = function (...a) { const m = minute(); it.pictures[m] = (it.pictures[m] || 0) + 1; return encode.apply(this, a); };
+  VideoEncoder.prototype.encode = function (...a) { const m = minute(), now = performance.now(); if (it.last && now - it.last > 1500) it.gaps.push([Math.round((now - from) / 1000), Math.round(now - it.last), it.n, document.visibilityState]); it.last = now; it.n++; it.pictures[m] = (it.pictures[m] || 0) + 1; return encode.apply(this, a); };
   const tell = () => it.seen.push([Math.round((performance.now() - from) / 1000), document.visibilityState]);
   tell(); document.addEventListener('visibilitychange', tell);
   for (const what of ['freeze', 'resume']) document.addEventListener(what, () => it.seen.push([Math.round((performance.now() - from) / 1000), what]));
@@ -283,17 +285,17 @@ const WATCH = `(() => {
   return 'ready';
 })()`;
 
-test('An export goes on with the window in view, minimised and covered', async () => {
+test('An export goes on with the window out of sight', async () => {
   test.setTimeout(100 * 60_000);
   let page: Page | undefined = await start();
-  await openFromFile(page, process.env.WINDOW_FILM!, 'Fifteen minutes');
+  await openFromFile(page, process.env.WINDOW_FILM!, 'The Three Little Pigs');
   await page.getByRole('tab', { name: /Screening room/ }).click();
   await page.getByRole('button', { name: 'Export film' }).click();
   const dialog = page.getByRole('dialog', { name: 'Export film' });
   await expect(dialog.getByText('Checking the film against its storyboard…')).toHaveCount(0, {
     timeout: 15 * 60_000,
   });
-  await dialog.getByText('1080p', { exact: true }).click();
+  await dialog.getByText('720p', { exact: true }).click();
   console.log(await page.evaluate(WATCH));
   if (process.env.LOCK)
     await page.evaluate(
@@ -308,37 +310,38 @@ test('An export goes on with the window in view, minimised and covered', async (
   page = undefined;
   const began = await peek<number>(PORT, 'window.__watch.from');
   const at = () => ((Date.now() - began) / 60_000).toFixed(1);
-  const phase = async (name: string, minutes: number) => {
-    console.log(`${at()} min: ${name}, for ${minutes}`);
-    await new Promise((r) => setTimeout(r, 10_000));
-    photograph(name);
-    console.log(
-      `  What keeps the PC awake: ${ps('powercfg /requests').replaceAll(/\s*\r?\n\s*/g, ' | ')}`,
-    );
-    for (let n = 0; n < minutes; n++) {
-      await new Promise((r) => setTimeout(r, 60_000));
-      const [part] = parts();
-      if (!part) return void console.log(`  ${at()} min: no part-file, so it's made`);
-      const file = openSync(join(folder, part), 'r');
-      console.log(`  ${at()} min: ${(fstatSync(file).size / 1e6).toFixed(0)} MB`);
-      closeSync(file);
-    }
-  };
-  await phase('in view', 4);
-  show(6);
-  await phase('minimised', 9);
-  show(9);
-  await phase('in view again', 3);
-  const over = cover();
-  await phase('covered', 9);
-  spawnSync('taskkill', ['/PID', String(over.pid), '/T', '/F']);
-  await phase('uncovered', 3);
+  const way = process.env.WAY!;
+  const count = () => peek<number>(PORT, 'window.__watch.n');
+  await expect.poll(count, { timeout: 15 * 60_000, intervals: [5000] }).toBeGreaterThan(0);
+  await new Promise((r) => setTimeout(r, 90_000));
+  photograph('before');
+  console.log(`${at()} min: before: ${appWindow(false)}, ${await count()} pictures`);
+  const over = way === 'covered' ? cover() : undefined;
+  await new Promise((r) => setTimeout(r, 5000));
+  console.log(`${at()} min: ${way}: ${appWindow(way === 'minimised')}`);
+  photograph(way);
+  console.log(
+    `  ${at()} min, awake: ${ps('powercfg /requests').replaceAll(/\s*\r?\n\s*/g, ' | ')}`,
+  );
+  for (let n = 1; parts().length && n <= 70; n++) {
+    await new Promise((r) => setTimeout(r, 60_000));
+    if (n % 5 === 0) console.log(`  ${at()} min: ${appWindow(false)}, ${await count()} pictures`);
+  }
+  photograph('end');
+  console.log(`${at()} min: ${parts().length ? 'not made yet' : 'made'}: ${appWindow(false)}`);
+  if (over) spawnSync('taskkill', ['/PID', String(over.pid), '/T', '/F']);
   const seen = await peek<{
     pictures: (number | null)[];
     seen: [number, string][];
     late: Record<string, [number, number]>;
     beats: (number | null)[];
+    n: number;
+    gaps: [number, number, number, string][];
   }>(PORT, 'window.__watch');
+  console.log(
+    `Longest waits between pictures (second, ms, picture): ${seen.gaps.map((g) => g.join(' ')).join(', ')}`,
+  );
+  console.log(`Pictures in all: ${seen.n}`);
   console.log(`Pictures each minute: ${seen.pictures.map((n) => n ?? 0).join(' ')}`);
   console.log(`The page says, by seconds: ${seen.seen.map((s) => s.join(' ')).join(', ')}`);
   console.log(`Its own one-second timer, each minute: ${seen.beats.map((n) => n ?? 0).join(' ')}`);
