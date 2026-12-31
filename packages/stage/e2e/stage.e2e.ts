@@ -1147,6 +1147,8 @@ test("a billboard's picture is whole and the right way round, and cut out where 
 test("a billboard's picture keeps its file's colours by day and by night, and a film's look changes them", async ({
   page,
 }) => {
+  // Twenty-four scenes, on GitHub without a graphics card.
+  test.setTimeout(120_000);
   const problems = await open(page);
   type Colours = Record<'noon' | 'night' | 'blackAndWhite', [number, number, number]>;
   const file = [200, 120, 40];
