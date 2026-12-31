@@ -110,6 +110,9 @@ interface StoryBlock extends Blockly.Block {
   ssExtra: Extra;
 }
 
+/** "Change the words to", which can show a score. */
+const SETS_WORDS = storyStatementType('setValue');
+
 /** Lays out a block's row from its shape, replacing whatever it had. */
 function build(block: StoryBlock, shape: Shape) {
   while (block.inputList.length > 0) block.removeInput(block.inputList[0]!.name);
@@ -122,7 +125,13 @@ function build(block: StoryBlock, shape: Shape) {
   for (const part of shape.parts) {
     switch (part.kind) {
       case 'words':
-        pending.push(new Blockly.FieldLabel(part.text));
+        // Learn's tip about scores is drawn beside these words (`learn/tips.ts`).
+        pending.push(
+          new Blockly.FieldLabel(
+            part.text,
+            block.type === SETS_WORDS ? 'ss-sets-words' : undefined,
+          ),
+        );
         break;
       case 'label':
         pending.push(new Blockly.FieldLabel(block.ssExtra.label ?? ''));

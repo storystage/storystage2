@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import enGB from '../strings/en-GB.json' with { type: 'json' };
+import api from '../../../../packages/story-api/src/strings/en-GB.json' with { type: 'json' };
 import ui from '../../../../packages/ui/src/strings/en-GB.json' with { type: 'json' };
 import { placeTip, readTips, tipAt, TIP_DEFAULTS, tipHeading, TIPS, writeTips } from './tips.ts';
 
@@ -23,7 +24,8 @@ const at = (selector: string) => tipAt(document.querySelector(selector));
 
 describe('first-time tips', () => {
   it('names each control as the studio shows it', () => {
-    const shown = new Set([...Object.values(enGB), ...Object.values(ui)]);
+    const words = api['entry.Text.setValue'].replace(' {text}', '');
+    const shown = new Set([...Object.values(enGB), ...Object.values(ui), words]);
     expect(TIPS.length).toBeGreaterThan(0);
     for (const { control } of TIPS)
       if (control !== 'the mic') expect(shown, control).toContain(control);

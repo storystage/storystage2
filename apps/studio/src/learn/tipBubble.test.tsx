@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readingVoice, ReadingVoiceContext } from '../speech/readingVoice.ts';
 import { LearnPanel } from './LearnPanel.tsx';
 import { TipBubble } from './TipBubble.tsx';
-import { aiTip, readTips } from './tips.ts';
+import { readTips, sightTip } from './tips.ts';
 import { useTips } from './useTips.ts';
 
 // The first-time tips (decision 0077; Direction A 13a and 13c): each shows once, the first time
@@ -172,7 +172,7 @@ describe('first-time tips', () => {
       const above = badge(200);
       document.elementFromPoint = (_, y) =>
         document.querySelectorAll('.ss-ai-saved')[y > 300 ? 0 : 1]!;
-      expect(aiTip()?.anchor).toBe(above.firstElementChild);
+      expect(sightTip([])?.anchor).toBe(above.firstElementChild);
     });
 
     it('waits while tips can’t show, and isn’t counted as seen', () => {
@@ -183,6 +183,45 @@ describe('first-time tips', () => {
       rerender(<Harness />);
       wait();
       expect(tip('AI')).toBeTruthy();
+    });
+  });
+
+  describe('for “change the words to”, which can show a score', () => {
+    const words = 'change the words to';
+    let under: Element | null = null;
+    const put = (html: string, mark: string) => {
+      const box = document.createElement('div');
+      box.className = 'put';
+      box.innerHTML = html;
+      document.body.append(box);
+      const found = box.querySelector(mark)!;
+      found.getBoundingClientRect = () => new DOMRect(100, 200, 90, 20);
+      return found;
+    };
+    beforeEach(() => {
+      document.elementFromPoint = () => under;
+    });
+    afterEach(() => {
+      document.querySelectorAll('.put').forEach((el) => el.remove());
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    });
+
+    it.each([
+      ['Blocks', '<svg><g><text class="ss-sets-words">change the words to</text></g></svg>'],
+      ['Tiles', '<ul><li class="tl-row tl-sets-words">score: change the words to 0</li></ul>'],
+    ])('shows beside it in %s, once the AI mark’s has been seen or isn’t there', (_, html) => {
+      under = put(html, '.ss-sets-words, .tl-sets-words');
+      expect(sightTip(['AI'])).toMatchObject({ tip: { control: words }, anchor: under });
+      expect(sightTip([])?.tip.control).toBe(words);
+      expect(sightTip(['AI', words])).toBeNull();
+    });
+
+    it('waits in Blocks’ palette, where the block hasn’t been chosen', () => {
+      under = put(
+        '<svg class="blocklyFlyout"><text class="ss-sets-words">change the words to</text></svg>',
+        '.ss-sets-words',
+      );
+      expect(sightTip(['AI'])).toBeNull();
     });
   });
 
