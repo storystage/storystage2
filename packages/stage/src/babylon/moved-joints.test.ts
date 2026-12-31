@@ -10,7 +10,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { add, axisTurns, length, rotate, sub, v } from '../math.ts';
+import { axisTurns, length, rotate, sub, v } from '../math.ts';
 import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
