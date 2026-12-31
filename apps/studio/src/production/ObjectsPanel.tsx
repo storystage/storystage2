@@ -13,7 +13,7 @@
 import type { SceneId } from '@storystage/production';
 import type { EditableStage } from '@storystage/stage';
 import type { LightLook, SceneObjectSetup, TrackSetup, Transform } from '@storystage/story-api';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ListBox, ListBoxItem, type Key } from 'react-aria-components';
 import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
@@ -170,6 +170,16 @@ export function ObjectsPanel({
   modelName: (object: SceneObjectSetup) => string | null;
 }) {
   const [rolled, roll] = useStageFold('objects');
+  // One chosen on the stage comes into view in a long list. Only the list moves, not the page.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = list.current?.querySelector('[role="option"][aria-selected="true"]');
+    if (!list.current || !row) return;
+    const all = list.current.getBoundingClientRect();
+    const one = row.getBoundingClientRect();
+    if (one.top < all.top) list.current.scrollTop -= all.top - one.top + 3;
+    else if (one.bottom > all.bottom) list.current.scrollTop += one.bottom - all.bottom + 3;
+  }, [chosen, rolled]);
   const p = studio.production;
   const setup = p.scenes.find((s) => s.id === scene)?.setup;
   const entries: Entry[] = [
@@ -359,6 +369,7 @@ export function ObjectsPanel({
           }}
         >
           <ListBox
+            ref={list}
             className="pr-objects-list"
             aria-labelledby="pr-objects-title"
             selectionMode="single"

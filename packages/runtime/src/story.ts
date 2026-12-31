@@ -90,7 +90,7 @@ function choice(call: StoryCall, name: string, type: string): string {
 
 /**
  * `getJoint` and `getJointChain` (spec 02 section 5): a joint is its object and its name, which
- * the Story API's blocks turn, roll and point. `getJoint` doesn't ask the stage: a joint the
+ * the Story API's blocks turn. `getJoint` doesn't ask the stage: a joint the
  * model hasn't got is the stage's `unknown_joint` when a block uses it (and the editor's
  * `noSuchJoint` before that). `getJointChain` asks the stage which joints the chain has.
  */
