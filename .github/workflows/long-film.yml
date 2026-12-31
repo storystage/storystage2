@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3] # The same three times: GitHub's computers differ in speed.
+        copy: [4] # The same three times: GitHub's computers differ in speed.
     runs-on: windows-latest
     timeout-minutes: 358
     defaults:

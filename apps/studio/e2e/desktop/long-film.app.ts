@@ -302,6 +302,16 @@ test('A film of nearly 15 minutes, at 1080p with music and voices', async () => 
   await dialog.getByText('1080p', { exact: true }).click();
   await expect(dialog.getByRole('radio', { name: '1080p', exact: true })).toBeChecked();
   console.log('Before: ' + (await dialog.innerText()).replaceAll('\n', ' '));
+  // Counts the pictures handed to the encoder.
+  await page.evaluate(() => {
+    const w = window as unknown as { __pictures: number };
+    w.__pictures = 0;
+    const encode = VideoEncoder.prototype.encode;
+    VideoEncoder.prototype.encode = function (...all) {
+      w.__pictures++;
+      return encode.apply(this, all);
+    };
+  });
   await dialog.getByRole('button', { name: 'Export film' }).click();
   await saveWindow(join(folder, 'Fifteen minutes.mp4'));
   await expect.poll(() => parts().length, { timeout: 120_000 }).toBe(1);
@@ -320,10 +330,10 @@ test('A film of nearly 15 minutes, at 1080p with music and voices', async () => 
   for (;;) {
     if (await saved.isVisible()) break;
     const minutes = Math.round((Date.now() - from) / 60_000);
-    const bar = dialog.getByRole('progressbar').first();
-    const far = (await bar.count()) ? await bar.getAttribute('aria-valuenow') : null;
-    const said = (await dialog.innerText()).match(/[\d.,]+ ?%|[\d,]+ of [\d,]+/g)?.join(', ') ?? '';
-    console.log(`${minutes} min: ${onDisk()} MB on the disk, ${far} on the bar. ${said}`);
+    const pictures = await page.evaluate(
+      () => (window as unknown as { __pictures: number }).__pictures,
+    );
+    console.log(`${minutes} min: ${onDisk()} MB on the disk, ${pictures} pictures.`);
     expect(minutes, 'took too long').toBeLessThan(338);
     // Still being made, or it has stopped and says why.
     const going = await dialog.getByRole('button', { name: 'Stop export' }).isVisible();
