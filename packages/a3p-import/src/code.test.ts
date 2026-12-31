@@ -750,6 +750,89 @@ describe('values (spec 19, 5.3)', () => {
   });
 });
 
+describe('how big round a simple shape is (spec 19, 5.1)', () => {
+  const shape = (cls: string) => field('shape', javaType(cls), create(javaType(cls)));
+  const ask = (s: AliceNode, cls: string, name: string) => invoke(on(s), javaMethod(cls, name), []);
+  const lines = (statements: readonly Statement[]): string[] =>
+    statements.flatMap((s) => {
+      if (s.kind === 'doTogether') return ['together', ...lines(s.body)];
+      if (s.kind !== 'call' || s.callee.kind !== 'story') return [s.kind];
+      const [size] = Object.values(s.args);
+      const { policy, duration } = s.details;
+      const said = [size, duration].map((v) => (v?.kind === 'number' ? v.value : v?.kind));
+      return [`${s.callee.name} ${said.join(' ')} ${policy?.kind === 'enum' ? policy.value : ''}`];
+    });
+  const set = (cls: string, name: string, value: AliceNode, seconds = 0) => {
+    const s = shape(cls);
+    const { built, body } = build(
+      [
+        statement(
+          invoke(on(s), javaMethod(cls, name), [value], [['SetRadius', 'duration', num(seconds)]]),
+        ),
+      ],
+      { fields: [s] },
+    );
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+    return lines(body);
+  };
+
+  it('is set as its width and depth, and its height stays as it was', () => {
+    expect(set('SCylinder', 'setRadius', num(0.5), 2)).toEqual([
+      'together',
+      'setWidth 1 2 preserveNothing',
+      'setDepth 1 2 preserveNothing',
+    ]);
+    expect(set('SCone', 'setBaseRadius', num(3))).toContain('setWidth 6 0 preserveNothing');
+    expect(set('SDisc', 'setRadius', num(3))).toHaveLength(3);
+    // A ball is the same all round.
+    expect(set('SSphere', 'setRadius', num(3))).toEqual(['setWidth 6 0 preserveAspectRatio']);
+    expect(set('SCylinder', 'setLength', num(3))).toEqual(['setHeight 3 0 preserveNothing']);
+    // The film would stop at a size of nothing.
+    expect(set('SSphere', 'setRadius', num(0))).toEqual(['setWidth 0.01 0 preserveAspectRatio']);
+  });
+
+  it('is asked as half its width, and can set another’s', () => {
+    const ball = shape('SSphere');
+    const { built, body } = build(
+      [
+        statement(
+          invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+            constant('MoveDirection', 'UP'),
+            ask(ball, 'SSphere', 'getRadius'),
+          ]),
+        ),
+        statement(
+          invoke(on(ball), javaMethod('SSphere', 'setRadius'), [ask(ball, 'SSphere', 'getRadius')]),
+        ),
+      ],
+      { fields: [ball] },
+    );
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+    const half = {
+      kind: 'arithmetic',
+      op: 'divide',
+      left: { kind: 'functionCall', callee: { name: 'getWidth' } },
+      right: { value: 2 },
+    };
+    expect(body).toMatchObject([
+      { args: { amount: half } },
+      { args: { width: { kind: 'arithmetic', op: 'multiply', left: half } } },
+    ]);
+  });
+
+  it('is a note for a ring, whose two radii don’t say how high it is', () => {
+    const ring = shape('STorus');
+    const { built, body } = build(
+      [statement(invoke(on(ring), javaMethod('STorus', 'setOuterRadius'), [num(1)]))],
+      { fields: [ring] },
+    );
+    expect(body.map((s) => s.kind)).toEqual(['comment']);
+    expect(built.gaps.map((g) => g.kind)).toEqual(['block']);
+  });
+});
+
 describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1)', () => {
   const paint = (name: string, value: AliceNode) =>
     statement(invoke(on(cat), javaMethod('SModel', name), [value]));

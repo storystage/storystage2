@@ -835,13 +835,18 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
           ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
         ]),
         gap: read.gaps[0],
+        places: new Map(),
+        moved: expect.objectContaining({ what: 'cat’s joints' }) as unknown,
       },
     ]);
     // Whatever takes the place of the one Alice posed has other bones.
     expect(pose(false, turned).poses).toEqual([]);
-    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
-    // Alice writes them all when the cat is made bigger, and nothing is lost.
-    expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);
+    // Alice writes where each joint is when the cat is only made bigger. So it's `withPoses`, which
+    // can see where they usually are, that says whether one was moved.
+    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual([]);
+    expect(pose(true, at('getHead', 1)).poses).toMatchObject([
+      { gap: null, places: new Map([['HEAD', { x: 1, y: 0, z: 0 }]]) },
+    ]);
 
     const picture = make('ImageSource');
     const none = n('NullLiteral');
@@ -902,10 +907,26 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       );
     const moon = constant('SGround$SurfaceAppearance', 'MOON');
     expect(painted(moon).setup.backdrop).toEqual({ ground: 'Ground/Moon' });
-    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [] });
+    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [], asCode: [] });
+    // One you can see into is a block at the start, unless it's as that ground always is.
+    expect(painted(moon, 0.3).asCode).toHaveLength(1);
+    expect(painted(moon, 0.3).gaps).toEqual([]);
+    const swamp = importSetUp(
+      world(
+        [ground],
+        [
+          call(on(ground), 'SGround', 'setPaint', constant('SGround$SurfaceAppearance', 'SWAMP')),
+          call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value: 0.7 })),
+        ],
+      ),
+      { grounds: { SWAMP: backstageId('Ground/Swamp') } },
+    );
+    expect(swamp).toMatchObject({ asCode: [], gaps: [] });
     const own = painted(make('Color', 0.1, 0.2, 0.3));
     expect(own.setup.backdrop).toEqual({});
     expect(own.gaps.map((g) => g.what)).toEqual(['the ground’s own colour or picture']);
+    // With no ground there's nothing to see into, and the film would stop at the block.
+    expect(painted(make('Color', 0.1, 0.2, 0.3), 0.3).asCode).toEqual([]);
   });
 
   it('scales flat terrain by its width, as it has no height, and never to nothing', () => {

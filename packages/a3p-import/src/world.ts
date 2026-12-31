@@ -7,7 +7,7 @@
  * handed back to be kept as code (`asCode`). Alice's world turns half a turn about Y on the way
  * in, so its forward (-Z) is StoryStage's (+Z).
  */
-import { jointsOf, skeletonOf } from '@storystage/backstage';
+import { ALICE_CLEAR_GROUNDS, jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   CLASS_MAP,
   COLOR_BYTES,
@@ -257,12 +257,6 @@ const isPicture = (e: AliceNode | null): boolean => {
   const made = e?.type === 'InstanceCreation' ? nodeProp(e, 'constructor')?.java : null;
   return made?.kind === 'constructor' && made.declaringClass.endsWith('.ImageSource');
 };
-
-/**
- * Alice writes where every joint is when somebody's size changes, which is nothing to report. A
- * learner who moves joints by hand moves a few.
- */
-const EVERY_JOINT = 10;
 
 /** The object that a part belongs to: `alice` for `this.alice.getHead()`. */
 const partOf = (part: AliceNode): string | null => {
@@ -636,13 +630,15 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   /** The joints turned and moved in Alice's scene editor, by the object that has them. */
   const posed = new Map<
     string,
-    { turned: number; moved: number; unread: number; turns: Map<string, Quat> }
+    { turned: number; unread: number; turns: Map<string, Quat>; places: Map<string, Vec3> }
   >();
   const asCode: AliceNode[] = [];
   const asCodeGaps = new Map<AliceNode, ImportGap>();
   /** The ground's appearance, `null` for a colour or picture of its own; unset with no paint. */
   let groundAppearance: string | null | undefined;
   let groundSeen = true;
+  /** How see-through the ground is made, where it's neither solid nor out of sight. */
+  let groundOpacity: { readonly statement: AliceNode; readonly value: number } | null = null;
   /** The scene's sky, lights and fog, by the call that sets each. */
   const sceneCalls = new Map<string, { statement: AliceNode; value: AliceNode | null }[]>();
 
@@ -673,11 +669,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     if (poser !== null) {
       const so = posed.get(poser) ?? {
         turned: 0,
-        moved: 0,
         unread: 0,
         turns: new Map<string, Quat>(),
+        places: new Map<string, Vec3>(),
       };
-      so[joint === 'Orientation' ? 'turned' : 'moved']++;
+      if (joint === 'Orientation') so.turned++;
+      const p = joint === 'Position' ? numbersOf(argument(0), 'Position') : null;
+      if (p?.length === 3)
+        so.places.set(jointOf(target!, objects.get(poser)?.field.storyClass), {
+          x: p[0]!,
+          y: p[1]!,
+          z: p[2]!,
+        });
       const q = joint === 'Orientation' ? numbersOf(argument(0), 'Orientation') : null;
       if (q?.length === 4) {
         const [x, y, z, w] = q as [number, number, number, number];
@@ -780,13 +783,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       const opacity = numberOf(argument(0));
       // One made see-through isn't there to look at, so the scene has none.
       if (name === 'setOpacity' && opacity === 0) groundSeen = false;
-      else if (name === 'setOpacity' && opacity !== null && opacity !== 1)
-        gap({
-          kind: 'setUp',
-          what: 'the ground’s opacity',
-          where,
-          why: 'The ground is always solid in StoryStage.',
-        });
+      else if (name === 'setOpacity' && opacity !== null)
+        groundOpacity = { statement, value: opacity };
       continue;
     }
     // No paint: it's as it was made.
@@ -847,10 +845,23 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     gap(kept);
   }
 
+  // Water, ice and swamp are see-through in Backstage as in Alice. Any other way is a block.
+  const asked = groundOpacity as { statement: AliceNode; value: number } | null;
+  const usual = ALICE_CLEAR_GROUNDS[groundAppearance ?? ''] ?? 1;
+  const none =
+    !groundSeen || (groundAppearance !== undefined && !options.grounds?.[groundAppearance ?? '']);
+  if (asked && !none && Math.abs(asked.value - usual) > 0.005) asCode.push(asked.statement);
+
   const poses: AlicePose[] = [];
-  for (const [name, { turned, moved, unread, turns }] of posed) {
+  for (const [name, { turned, unread, turns, places }] of posed) {
+    const own = objects.get(name)?.own ?? false;
+    const moved: ImportGap = {
+      kind: 'setUp',
+      what: `${words(name)}’s joints`,
+      where,
+      why: 'Some of them were moved in Alice’s scene editor, not only turned. In StoryStage a joint turns, but it doesn’t move, so they’re in their usual places.',
+    };
     if (turned > 0) {
-      const own = objects.get(name)?.own ?? false;
       const pose: ImportGap = {
         kind: 'setUp',
         what: `${words(name)}’s pose`,
@@ -860,14 +871,9 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       gap(pose);
       // Its bones are the ones Alice posed only if it's Alice's own model.
       if (own && unread === 0)
-        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose });
-    } else if (moved < EVERY_JOINT)
-      gap({
-        kind: 'setUp',
-        what: `${words(name)}’s joints`,
-        where,
-        why: 'Some of them were moved in Alice’s scene editor. In StoryStage a joint turns, but it doesn’t move, so they’re in their usual places.',
-      });
+        poses.push({ object: name as SceneObjectSetup['id'], turns, gap: pose, places, moved });
+    } else if (own && places.size > 0)
+      poses.push({ object: name as SceneObjectSetup['id'], turns, gap: null, places, moved });
   }
 
   // ---- The sky, lights and fog ----
