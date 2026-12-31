@@ -638,7 +638,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   let groundAppearance: string | null | undefined;
   let groundSeen = true;
   /** How see-through the ground is made, where it's neither solid nor out of sight. */
-  let groundOpacity: { readonly statement: AliceNode; readonly value: number } | null = null;
+  let groundOpacity: number | null = null;
   /** The scene's sky, lights and fog, by the call that sets each. */
   const sceneCalls = new Map<string, { statement: AliceNode; value: AliceNode | null }[]>();
 
@@ -783,8 +783,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       const opacity = numberOf(argument(0));
       // One made see-through isn't there to look at, so the scene has none.
       if (name === 'setOpacity' && opacity === 0) groundSeen = false;
-      else if (name === 'setOpacity' && opacity !== null)
-        groundOpacity = { statement, value: opacity };
+      else if (name === 'setOpacity' && opacity !== null) groundOpacity = opacity;
       continue;
     }
     // No paint: it's as it was made.
@@ -845,12 +844,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     gap(kept);
   }
 
-  // Water, ice and swamp are see-through in Backstage as in Alice. Any other way is a block.
-  const asked = groundOpacity as { statement: AliceNode; value: number } | null;
+  // A film can't reach its ground, and the set-up has no place for this.
+  const asked = groundOpacity as number | null;
   const usual = ALICE_CLEAR_GROUNDS[groundAppearance ?? ''] ?? 1;
   const none =
     !groundSeen || (groundAppearance !== undefined && !options.grounds?.[groundAppearance ?? '']);
-  if (asked && !none && Math.abs(asked.value - usual) > 0.005) asCode.push(asked.statement);
+  if (asked !== null && !none && Math.abs(asked - usual) > 0.005)
+    gap({
+      kind: 'setUp',
+      what: 'how see-through the ground is',
+      where,
+      why: `It was ${Math.round(asked * 100)}% solid in Alice. In StoryStage this ground is always ${usual === 1 ? 'solid' : `${usual * 100}% solid`}.`,
+    });
 
   const poses: AlicePose[] = [];
   for (const [name, { turned, unread, turns, places }] of posed) {

@@ -908,9 +908,16 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     const moon = constant('SGround$SurfaceAppearance', 'MOON');
     expect(painted(moon).setup.backdrop).toEqual({ ground: 'Ground/Moon' });
     expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [], asCode: [] });
-    // One you can see into is a block at the start, unless it's as that ground always is.
-    expect(painted(moon, 0.3).asCode).toHaveLength(1);
-    expect(painted(moon, 0.3).gaps).toEqual([]);
+    // One you can see into is reported, unless it's as that ground always is.
+    expect(painted(moon, 0.3)).toMatchObject({
+      asCode: [],
+      gaps: [
+        {
+          what: 'how see-through the ground is',
+          why: 'It was 30% solid in Alice. In StoryStage this ground is always solid.',
+        },
+      ],
+    });
     const swamp = importSetUp(
       world(
         [ground],
@@ -925,8 +932,8 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
     const own = painted(make('Color', 0.1, 0.2, 0.3));
     expect(own.setup.backdrop).toEqual({});
     expect(own.gaps.map((g) => g.what)).toEqual(['the ground’s own colour or picture']);
-    // With no ground there's nothing to see into, and the film would stop at the block.
-    expect(painted(make('Color', 0.1, 0.2, 0.3), 0.3).asCode).toEqual([]);
+    // With no ground there's nothing more to say.
+    expect(painted(make('Color', 0.1, 0.2, 0.3), 0.3).gaps).toHaveLength(1);
   });
 
   it('scales flat terrain by its width, as it has no height, and never to nothing', () => {
