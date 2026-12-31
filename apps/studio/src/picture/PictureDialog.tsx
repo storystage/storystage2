@@ -9,7 +9,7 @@ import {
   type FilmPicture,
 } from '@storystage/production';
 import { Button, Dialog, NeutralNote } from '@storystage/ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   answersOf,
   fieldsOf,
@@ -20,6 +20,7 @@ import {
 import '../sound/sound.css';
 import { words } from '../strings.ts';
 import { PictureThumb } from './PictureThumb.tsx';
+import { smallPicture } from './smallPicture.ts';
 
 export function PictureDialog({
   title,
@@ -42,6 +43,8 @@ export function PictureDialog({
 }) {
   const [fields, setFields] = useState(() => (adding ? NO_LICENCE : fieldsOf(picture)));
   const [problems, setProblems] = useState<readonly string[]>([]);
+  const aboutSize = useId();
+  const size = smaller ? words.t('billboard.smaller') : adding ? smallPicture(picture) : null;
   const save = () => {
     const answers = answersOf(fields);
     if (!answers) return setProblems([words.t('billboard.licence.choose')]);
@@ -55,13 +58,18 @@ export function PictureDialog({
       title={title}
       icon="edit_note"
       width={640}
+      {...(size ? { describedBy: aboutSize } : {})}
       onOpenChange={(isOpen) => {
         if (!isOpen) onCancel();
       }}
     >
       <div className="sd-trim">
         <PictureThumb picture={picture} bytes={bytes} />
-        {smaller && <NeutralNote>{words.t('billboard.smaller')}</NeutralNote>}
+        {size && (
+          <div id={aboutSize}>
+            <NeutralNote>{size}</NeutralNote>
+          </div>
+        )}
         <LicenceStep
           of="picture"
           firstNames

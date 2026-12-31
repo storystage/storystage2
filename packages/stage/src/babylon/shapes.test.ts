@@ -102,9 +102,13 @@ describe('a simple shape', () => {
       { object: it1, kind: 'opacity', to: 0.5 },
     ]);
     const colours = () =>
-      meshes.map((m) => (m.material as StandardMaterial).diffuseColor.toHexString());
-    expect(meshes.map((m) => m.name)).toEqual(['it front', 'it back']);
-    expect(meshes.map((m) => m.visibility)).toEqual([0.5, 0.5]);
+      named(meshes).map((m) => (m.material as StandardMaterial).diffuseColor.toHexString());
+    const named = (all: typeof meshes) =>
+      ['it front', 'it back'].map((n) => all.find((m) => m.name === n)!);
+    expect(meshes.map((m) => m.name).sort()).toEqual(['it back', 'it edges', 'it front']);
+    expect(meshes.map((m) => m.visibility)).toEqual([0.5, 0.5, 0.5]);
+    // Its edges have the front's paint, always.
+    expect(meshes.find((m) => m.name === 'it edges')!.material).toBe(named(meshes)[0]!.material);
     expect(colours()).toEqual(['#FF0000', '#FF0000']);
     stage.schedule([cmd(1, 2, { object: it1, kind: 'backPaint', paint: '#0000ff' })]);
     stage.seek(micros(2));
@@ -118,17 +122,17 @@ describe('a simple shape', () => {
 
   it('is a board as thick as its size says, with the front’s colour round its edges', async () => {
     const { meshes } = await drawn({ standIn: 'Sign', shape: 'billboard', size: SIZE });
-    const depths = meshes.map((m) => {
+    const parts = meshes.map((m) => {
       const places = m.getVerticesData('position')!;
       const z = [...m.getIndices()!].map((v) => places[3 * v + 2]!);
-      return [Math.min(...z), Math.max(...z)];
+      return [m.name, Math.min(...z), Math.max(...z), m.getTotalIndices() / 3];
     });
-    expect(depths).toEqual([
-      [-0.5, 0.5],
-      [-0.5, -0.5],
+    // Four edges, each of two triangles.
+    expect(parts.sort()).toEqual([
+      ['it back', -0.5, -0.5, 2],
+      ['it edges', -0.5, 0.5, 8],
+      ['it front', 0.5, 0.5, 2],
     ]);
-    // The front and four edges, and then the back: two triangles each.
-    expect(meshes.map((m) => m.getTotalIndices())).toEqual([30, 6]);
     expect(standInBox(undefined, 'billboard').max.z).toBe(0.005);
   });
 
