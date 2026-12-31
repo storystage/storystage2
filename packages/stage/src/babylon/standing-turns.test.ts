@@ -103,7 +103,9 @@ describe('a pose from Alice', () => {
       const still = await drawn(url, turns);
       expect(between(still.now(arm), still.inAlice(arm, LIFTED))).toBeLessThan(BREATH);
       expect(between(still.now(elbow), still.inAlice(elbow, BENT))).toBeLessThan(ROUNDING);
-      expect(between(still.now(hand), still.inAlice(hand, IDENTITY.rotation))).toBeLessThan(ROUNDING);
+      expect(between(still.now(hand), still.inAlice(hand, IDENTITY.rotation))).toBeLessThan(
+        ROUNDING,
+      );
       // As it came in before: this far out.
       const before = await drawn(url, { [elbow]: BENT });
       expect(between(before.now(elbow), before.inAlice(elbow, BENT))).toBeGreaterThan(10);
