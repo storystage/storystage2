@@ -89,6 +89,66 @@ describe('useModelSource', () => {
     expect(f.checks()).toBe(2);
   });
 
+  it('holds a film’s models for an export while another film is opened, then lets them go', async () => {
+    const id = 'class/Prop/crate' as BackstageId;
+    const item = {
+      id,
+      section: 'props',
+      class: 'Prop',
+      displayName: 'Crate',
+      themes: [],
+      files: { model: 'model.glb', thumbnail: 'thumb.webp' },
+      joints: 'prop-only',
+      defaultSize: { height: 1 },
+      budget: { triangles: 12, textureMaxPx: 0 },
+      licence: 'own-work',
+      credit: 'Crate, made by our class',
+      source: { author: 'our class' },
+      origin: 'imported',
+      sketches: [],
+    };
+    const other = exampleProduction();
+    const p = {
+      ...other,
+      manifest: { ...other.manifest, models: [{ folder: 'crate', item }] },
+    } as unknown as Production;
+    const files: ProductionFiles = {
+      audio: new Map(),
+      models: new Map([['models/crate/model.glb', new Uint8Array([1])]]),
+    };
+    const startWorker = (): ImportWorker => {
+      let answer: ((event: { data: unknown }) => void) | null = null;
+      const data = { type: 'filmChecked', result: { checked: ['crate'], refused: [] } };
+      return {
+        postMessage: () => queueMicrotask(() => answer?.({ data })),
+        addEventListener: (type: string, listener: (event: { data: unknown }) => void) => {
+          if (type === 'message') answer = listener;
+        },
+        terminate: () => undefined,
+      } as ImportWorker;
+    };
+    const { result, rerender } = renderHook(
+      ({ film, given }) => useModelSource(host, film, given, { startWorker }),
+      { initialProps: { film: p, given: files } },
+    );
+    const first = result.current.hold();
+    const second = result.current.hold();
+    // Another film is opened before the first one's models have even been checked.
+    rerender({ film: other, given: NO_FILES });
+    await first.prepare([id]);
+    expect(first.source.find(id)).toMatchObject({ bytes: new Uint8Array([1]) });
+    expect(first.item(id)?.displayName).toBe('Crate');
+    // They aren't the film's that's open now.
+    await result.current.prepare([id]);
+    expect(result.current.source.find(id)).toBeNull();
+
+    first.release();
+    first.release();
+    expect(second.source.find(id)).not.toBeNull();
+    second.release();
+    expect(second.source.find(id)).toBeNull();
+  });
+
   it('lists the shipped sound shelf, and reads a shelf sound’s file once (spec 17 section 2b)', async () => {
     const folder = '/shelf-test';
     const served = servingShelf(folder, [SHELF_WAVES, SHELF_DOOR]);

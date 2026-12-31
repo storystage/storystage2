@@ -30,7 +30,7 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { filmPlaces } from '@storystage/progress';
-import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
+import { STORY_LIBRARY, micros, objectId, type BackstageId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
@@ -1491,6 +1491,90 @@ describe('ScreeningTab', () => {
     // It took over 40 seconds twice on a busy computer (S1).
     90_000,
   );
+
+  it('keeps an exported film’s own models and sounds when another film is opened meanwhile', async () => {
+    const film = everything();
+    const crate = 'class/Prop/crate' as BackstageId;
+    const item = {
+      id: crate,
+      section: 'props',
+      class: 'Prop',
+      displayName: 'Crate',
+      themes: [],
+      files: { model: 'model.glb', thumbnail: 'thumb.webp' },
+      joints: 'prop-only',
+      defaultSize: { height: 1 },
+      budget: { triangles: 12, textureMaxPx: 0 },
+      licence: 'own-work',
+      credit: 'Crate, made by our class',
+      source: { author: 'our class' },
+      origin: 'imported',
+      sketches: [],
+    };
+    const production = {
+      ...film,
+      manifest: {
+        ...film.manifest,
+        models: [...film.manifest.models, { folder: 'crate', item }],
+      },
+    } as unknown as Production;
+    let goOn = () => {};
+    const opened = new Promise<void>((resolve) => (goOn = resolve));
+    const voicing = vi.fn(() => opened);
+    /** Whether the export's own stage could find the crate, asked as each scene loads. Others stop. */
+    const found: boolean[] = [];
+    let asking = false;
+    let shared: object | undefined;
+    let bytes: Uint8Array | null = new Uint8Array([7]);
+    const decoded: Uint8Array[] = [];
+    const saved: FilmExport[] = [];
+    const { studio, setShown, slot } = harness({
+      production,
+      files: {
+        audio: new Map(),
+        models: new Map([['models/crate/model.glb', new Uint8Array([1])]]),
+      },
+      importWorker: checkingWorker({ checked: ['crate'], refused: [] }),
+      stage: async (_canvas, { models }) => {
+        const stage = new FakeStage();
+        shared ??= models;
+        if (models === shared) return stage as Stage;
+        const load = stage.load.bind(stage);
+        stage.load = async (setup, options) => {
+          if (asking) found.push(models!.find(crate) !== null);
+          await load(setup, options);
+        };
+        return stage as Stage;
+      },
+      voices: { ...SPOKEN, prepare: () => (asking ? voicing() : Promise.resolve()) },
+      sounds: { bytes: () => bytes },
+      decodeSound: async (b) => {
+        if (asking) decoded.push(b);
+        return { channels: [new Float32Array(48_000)], sampleRate: 48_000 };
+      },
+      saveFilm: async (f) => void saved.push(f),
+    });
+    await screen.findByRole('button', { name: 'Play' }, { timeout: 10_000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    asking = true;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+    await waitFor(() => expect(voicing).toHaveBeenCalled(), { timeout: 20_000 });
+
+    // As the App does: the tab closes, and the last film's sounds go.
+    const measured = found.length;
+    expect(found).toContain(true);
+    setShown(false);
+    act(() => studio().open(exampleProduction()));
+    bytes = null;
+    goOn();
+    await waitFor(() => expect(slot.get()?.state.kind).not.toBe('running'), { timeout: 30_000 });
+    expect(slot.get()?.state.kind).toBe('done');
+    expect(saved).toHaveLength(1);
+    expect(found.length).toBeGreaterThan(measured);
+    expect(found.every(Boolean)).toBe(true);
+    expect(decoded.map((b) => b[0])).toEqual([7]);
+  }, 90_000);
 
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {
     let hiddenMade = 0;

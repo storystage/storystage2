@@ -91,8 +91,19 @@ export interface ModelSourceHandle {
   readonly opening?: boolean;
 }
 
+/** The models of the film that was open, for as long as they're held (`AppModelSource.hold`). */
+export interface HeldModels extends Pick<ModelSourceHandle, 'source' | 'item' | 'prepare'> {
+  /** Lets them go: with another film open by now, its own models leave memory. */
+  release(): void;
+}
+
 /** The App's own handle, which can also be told that the class's models have changed. */
 export interface AppModelSource extends ModelSourceHandle {
+  /**
+   * Holds the open film's models until `release`, whatever is opened meanwhile. An export loads each
+   * scene as it comes to it, minutes after it began, and goes on when another film is opened.
+   */
+  hold(): HeldModels;
   /**
    * Lists the class's models again, as Settings closes: one imported joins the catalogue, and one
    * moved to the bin leaves it. A film open now still finds a model it uses.
@@ -136,6 +147,23 @@ const sameModels = (a: Production['manifest']['models'], b: typeof a) =>
   a === b ||
   (a.length === b.length &&
     a.every((m, i) => m.folder === b[i]!.folder && m.item.id === b[i]!.item.id));
+
+/** A film's packed models, checked, for as long as it's open or held. */
+interface OpenFilm {
+  readonly models: Production['manifest']['models'];
+  readonly packed: ProductionFiles['models'];
+  ready: Promise<void>;
+  made: DisposableBackstage | null;
+  /** It's the film that's open. */
+  live: boolean;
+  /** How many exports hold it. */
+  holds: number;
+}
+
+/** Its models leave memory once it's neither open nor held. */
+const letGo = (film: OpenFilm) => {
+  if (!film.live && film.holds === 0) film.made?.dispose();
+};
 
 export function useModelSource(
   host: HostInterface,
@@ -250,13 +278,7 @@ export function useModelSource(
   // new packed models, checks again; the last film's URLs go (S5: on `studio.open`).
   const models = production.manifest.models;
   const packed = files.models;
-  const filmFor = useRef<{
-    readonly models: typeof models;
-    readonly packed: typeof packed;
-    readonly ready: Promise<void>;
-    made: DisposableBackstage | null;
-    live: boolean;
-  } | null>(null);
+  const filmFor = useRef<OpenFilm | null>(null);
   const latest = useRef({ models, packed, startWorker });
   useEffect(() => {
     latest.current = { models, packed, startWorker };
@@ -264,7 +286,7 @@ export function useModelSource(
     const was = filmFor.current;
     if (was && (!sameModels(was.models, models) || was.packed !== packed)) {
       was.live = false;
-      was.made?.dispose();
+      letGo(was);
       filmFor.current = null;
       film.current = null;
     }
@@ -274,21 +296,22 @@ export function useModelSource(
       const was = filmFor.current;
       if (was) {
         was.live = false;
-        was.made?.dispose();
+        letGo(was);
       }
     },
     [],
   );
   /** Checks the open film's packed models once, and gives their Backstage to the source. */
-  const checkFilm = useCallback((): Promise<void> => {
+  const checkFilm = useCallback((): OpenFilm => {
     const now = latest.current;
     const was = filmFor.current;
-    if (was && sameModels(was.models, now.models) && was.packed === now.packed) return was.ready;
-    const entry = {
+    if (was && sameModels(was.models, now.models) && was.packed === now.packed) return was;
+    const entry: OpenFilm = {
       models: now.models,
       packed: now.packed,
-      made: null as DisposableBackstage | null,
+      made: null,
       live: true,
+      holds: 0,
       ready: Promise.resolve(),
     };
     entry.ready = (
@@ -296,13 +319,15 @@ export function useModelSource(
         ? Promise.resolve<FilmCheckResult>({ checked: [], refused: [] })
         : checkFilmInWorker(now.startWorker, now.models, now.packed)
     ).then((result) => {
-      if (!entry.live) return;
+      if (!entry.live && entry.holds === 0) return;
       entry.made = filmBackstage(now.models, now.packed, { checked: result.checked });
+      // Another film is open by now, and this one's are only held.
+      if (!entry.live) return;
       film.current = entry.made.backstage;
       setRefused(result.refused.length === 0 ? NOTHING_REFUSED : result.refused);
     });
     filmFor.current = entry;
-    return entry.ready;
+    return entry;
   }, []);
 
   const handle = useMemo(
@@ -327,8 +352,36 @@ export function useModelSource(
         classView.current?.backstage.sketch(id, facing, pose) ??
         null,
       prepare: async (ids: readonly string[]) => {
-        await checkFilm();
+        await checkFilm().ready;
         await classView.current?.prepare(ids);
+      },
+      hold: (): HeldModels => {
+        const held = checkFilm();
+        held.holds++;
+        let over = false;
+        return {
+          source: {
+            find: (id: Parameters<ModelSource['find']>[0]) =>
+              shipped.current?.find(id) ??
+              held.made?.backstage.find(id) ??
+              classView.current?.backstage.find(id) ??
+              null,
+          },
+          item: (id: BackstageId) =>
+            shipped.current?.item(id) ??
+            held.made?.backstage.item(id) ??
+            classView.current?.backstage.item(id),
+          prepare: async (ids: readonly string[]) => {
+            await held.ready;
+            await classView.current?.prepare(ids);
+          },
+          release: () => {
+            if (over) return;
+            over = true;
+            held.holds--;
+            letGo(held);
+          },
+        };
       },
       relistClass: async () => {
         const view = await classOpened.current;
