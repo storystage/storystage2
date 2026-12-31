@@ -708,7 +708,7 @@ export default function SceneView(props: SceneViewProps) {
         (stage && !idle ? (
           <MoveStrip
             hidden={!!state.question}
-            key={run.n}
+            key={`moves-${run.n}`}
             viewer={stage.viewer}
             scene={scene}
             playing={state.status === 'playing'}
@@ -721,7 +721,7 @@ export default function SceneView(props: SceneViewProps) {
         ))}
       {state.question && (
         <QuestionBox
-          key={state.question.id}
+          key={`question-${state.question.id}`}
           {...state.question}
           onAnswer={(answer) => rehearsal()?.answer(state.question!.id, answer)}
         />

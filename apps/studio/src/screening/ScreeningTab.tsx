@@ -81,8 +81,9 @@ import { frameDrawer } from '../storyboard/FramePicture.tsx';
 import { useCheckRun } from '../check/useCheckRun.ts';
 import type { OnPlayed } from '../lengths/sceneLengths.ts';
 import { LostPicture } from '../stage/LostPicture.tsx';
+import type { Stage } from '@storystage/stage';
 import { makeStage, hiddenCanvas, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
-import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import type { AppModelSource, ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useShownStage } from '../stage/useShownStage.ts';
 import { decodeForExport } from './decodeSound.ts';
 import type { ExportSlot } from './exportSlot.ts';
@@ -110,7 +111,7 @@ export interface ScreeningTabProps {
   readonly studio: Studio;
   readonly host: HostInterface;
   /** The App's one model source, for every stage (`useModelSource`). */
-  readonly models: ModelSourceHandle;
+  readonly models: ModelSourceHandle & Pick<AppModelSource, 'hold'>;
   /**
    * Where the App keeps the running export, so it goes on when the learner changes tab (Keep
    * working); the App stops it when the studio closes.
@@ -697,15 +698,21 @@ export function ScreeningTab(props: ScreeningTabProps) {
   const exportRun =
     (chosen: ExportChoices): ExportRun =>
     async (signal, onProgress) => {
-      await models.prepare(usedModels(production));
-      const hidden = await make(hiddenCanvas(RESOLUTIONS[chosen.resolution]), {
-        hidden: true,
-        models: models.source,
-      });
+      // The film's own files, held from the press: it goes on when another film is opened.
+      const held = models.hold();
+      const clips = new Map(
+        (production.manifest.sounds ?? []).map((clip) => [clip.id, soundSource.bytes(clip)]),
+      );
+      let hidden: Stage | null = null;
       try {
+        await held.prepare(usedModels(production));
+        hidden = await make(hiddenCanvas(RESOLUTIONS[chosen.resolution]), {
+          hidden: true,
+          models: held.source,
+        });
         return await exportFilm({
           production,
-          find: models.item,
+          find: held.item,
           ...(props.settableModels ? { settableModels: props.settableModels } : {}),
           stage: hidden,
           startWorker,
@@ -716,13 +723,18 @@ export function ScreeningTab(props: ScreeningTabProps) {
           ...(props.voices ? { voices: props.voices } : {}),
           // Its Sound FX and music: the film's imported files and the shelf's.
           shelf: models.shelf,
-          sounds: filmSoundFiles(production, soundSource, props.decodeSound ?? decodeForExport),
+          sounds: filmSoundFiles(
+            production,
+            { ...soundSource, bytes: (clip) => clips.get(clip.id) ?? null },
+            props.decodeSound ?? decodeForExport,
+          ),
           // An app refuses a file over the host's limit; a browser saves any.
           ...(host.picker.saveFilm ? { maxBytes: FILE_LIMIT } : {}),
           ...props.exportOptions,
         });
       } finally {
-        hidden.dispose();
+        hidden?.dispose();
+        held.release();
       }
     };
   const exportState = useSyncExternalStore(
@@ -998,7 +1010,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                       (stage && run > 0 && playingScene ? (
                         <MoveStrip
                           hidden={!!state.question}
-                          key={run}
+                          key={`moves-${run}`}
                           viewer={stage.viewer}
                           scene={playingScene}
                           playing={state.playing}
@@ -1012,7 +1024,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                       ))}
                     {state.question && (
                       <QuestionBox
-                        key={state.question.id}
+                        key={`question-${state.question.id}`}
                         {...state.question}
                         onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
                       />
