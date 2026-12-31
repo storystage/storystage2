@@ -899,7 +899,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       kind: 'setUp',
       what: 'how see-through the ground is',
       where,
-      why: `It was ${Math.round(asked * 100)}% solid in Alice. In StoryStage this ground is always ${usual === 1 ? 'solid' : `${usual * 100}% solid`}.`,
+      why: `Its opacity was ${Math.round(asked * 100)}% in Alice. In StoryStage, this ground’s opacity is always ${Math.round(usual * 100)}%.`,
     });
 
   const poses: AlicePose[] = [];
@@ -909,7 +909,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       kind: 'setUp',
       what: `${words(name)}’s joints`,
       where,
-      why: 'Some of them were moved in Alice’s scene editor, not only turned. In StoryStage a joint turns, but it doesn’t move, so they’re in their usual places.',
+      why: 'Some joints were moved in Alice’s scene editor, not only turned. In StoryStage a joint can turn but not move, so those joints are in their usual places.',
     };
     if (turned > 0) {
       const pose: ImportGap = {

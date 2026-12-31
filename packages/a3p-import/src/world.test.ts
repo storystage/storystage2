@@ -921,7 +921,7 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       gaps: [
         {
           what: 'how see-through the ground is',
-          why: 'It was 30% solid in Alice. In StoryStage this ground is always solid.',
+          why: 'Its opacity was 30% in Alice. In StoryStage, this ground’s opacity is always 100%.',
         },
       ],
     });
