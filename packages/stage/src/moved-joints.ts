@@ -32,6 +32,13 @@ export function* upFrom(joint: JointName, parents: Parents): Generator<JointName
   }
 }
 
+/**
+ * The hips are beside the spine, not under it, as in Alice's own people: both hang from a root. So
+ * the hips' own turn, or move, takes the legs alone.
+ */
+export const hipsApart = (parents: Parents): boolean =>
+  ![...upFrom('spine' as JointName, parents)].includes('hips' as JointName);
+
 /** Where each joint rests once some have moved, in the model's axes at scale 1. */
 export function movedRest(
   rest: ReadonlyMap<JointName, Vec3>,

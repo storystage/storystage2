@@ -118,7 +118,7 @@ import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
 import { backNow, jointNow, rodsNow, skinBox, type JointsNow } from './joint-places.ts';
-import { movedRest, parentsOf, upFrom, type Moved } from './moved-joints.ts';
+import { hipsApart, movedRest, parentsOf, type Moved } from './moved-joints.ts';
 import { between, isHugged, type Hug } from './hug.ts';
 import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
@@ -878,8 +878,7 @@ export class Timeline {
     const { jointPlaces, jointTurns, jointParents, armHang } = this.shapes.get(object)!;
     const parents = parentsOf(this.classes.get(object)!, jointParents);
     const rest = movedRest(jointPlaces, jointTurns ?? new Map(), parents, moved);
-    const hipsApart = ![...upFrom('spine' as JointName, parents)].includes('hips' as JointName);
-    const body = Body.of(jointPlaces, armHang, { rest, hipsApart });
+    const body = Body.of(jointPlaces, armHang, { rest, hipsApart: hipsApart(parents) });
     const parts = { rest, body };
     this.movedParts.set(moved, parts);
     return parts;
