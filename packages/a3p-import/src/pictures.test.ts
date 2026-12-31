@@ -269,6 +269,20 @@ describe('addAlicePictures', () => {
     expect(again.production.scenes).toEqual(r.production.scenes);
   });
 
+  it('says how to put it right on a shape too, where its picture can’t come in', async () => {
+    const crate = field('crate', javaType('SBox'), create(javaType('SBox')));
+    const r = await opened(
+      [statement(invoke(on(crate), javaMethod('SBox', 'setPaint'), [pictureOf(WIDE)]))],
+      { boards: [crate], resources: [file(WIDE, 'a.png', new Uint8Array([1, 2, 3]))] },
+    );
+    expect(r.report.gaps.map((g) => [g.what, g.why])).toEqual([
+      [
+        'the picture on crate',
+        'StoryStage couldn’t read it, so you’ll see a plain colour there. You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in its settings.',
+      ],
+    ]);
+  });
+
   it('goes by the last of a side’s paints', async () => {
     const red = constant('Color', 'RED');
     const painted = await opened([
@@ -327,7 +341,7 @@ describe('addAlicePictures', () => {
       ],
       [
         'the picture on the back of poster',
-        'It isn’t in the Alice file, so you’ll see a plain colour there. You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in the billboard’s settings.',
+        'It isn’t in the Alice file, so you’ll see a plain colour there. You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in its settings.',
       ],
     ]);
   });
