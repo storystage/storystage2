@@ -370,9 +370,20 @@ export class MappedShadows implements Shadows {
     try {
       const mode = material.transparencyMode;
       if (mode !== null && !this.fadeReady.has(part)) {
-        material.transparencyMode = blending(mode);
-        const ready = ask();
-        material.transparencyMode = mode;
+        // It's back as it was at once, so Babylon.js needn't go through the whole scene to mark
+        // what this material draws, twice for each part: the map's shaders never read the marks
+        // (S2, 30 Dec 2026).
+        const { scene } = this;
+        const held = scene.blockMaterialDirtyMechanism;
+        scene._forceBlockMaterialDirtyMechanism(true);
+        let ready: boolean;
+        try {
+          material.transparencyMode = blending(mode);
+          ready = ask();
+        } finally {
+          material.transparencyMode = mode;
+          scene._forceBlockMaterialDirtyMechanism(held);
+        }
         if (!ready) return false;
         this.fadeReady.add(part);
       }
