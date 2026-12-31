@@ -1,16 +1,23 @@
 # TRIAL ONLY, never merged: a test copy of the Windows app that makes 15-minute films (S1, 31 Dec 2026).
 # The copy isn't a release. It has a name, folder and identifier of its own, no updates, no debugging
 # port and no key.
-name: Long film test
+name: Long film window test
 on:
   push:
-    branches: [s8/long-film-test]
+    branches: [s8/long-window-test]
 permissions:
   contents: read
 jobs:
-  short-film:
-    name: a short film in the real app
-    if: false # Passed at 2363e84bd.
+  window:
+    name: window ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: as the app is
+            more: ""
+          - name: with the engine told not to slow down
+            more: " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -29,126 +36,24 @@ jobs:
       - run: pnpm -w run backstage:fetch
       - run: pnpm -w run speech:fetch
       - run: node apps/desktop/scripts/fetch-whisper.mjs
-      - name: Build the test app
-        working-directory: apps/desktop
-        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
-      - name: Export a short film, and write 300 MB
+      - name: What the web engine is told
         env:
-          SHORT_FILM: apps/studio/e2e/desktop/Short export.storystage
-        run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-film --retries=0
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: short-film-report
-          path: apps/studio/e2e/desktop/test-results/
-          retention-days: 3
-  long-film:
-    name: a film of nearly 15 minutes in the real app
-    runs-on: windows-latest
-    timeout-minutes: 358
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: apps/desktop/src-tauri -> target
-      - uses: ./.github/actions/setup
-      - run: node apps/desktop/scripts/fetch-models.mjs
-      - run: pnpm -w run backstage:fetch
-      - run: pnpm -w run speech:fetch
-      - run: node apps/desktop/scripts/fetch-whisper.mjs
-      - name: Build the test app
-        working-directory: apps/desktop
-        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
-      - name: Something to read the finished film with
-        run: choco install ffmpeg --no-progress -y | tail -3
-      - name: Make the film, writing down the memory every few seconds
-        env:
-          LONG_FILM: apps/studio/e2e/desktop/Fifteen minutes.storystage
-          LONG_OUT: ${{ runner.temp }}/film
-          WATCH_ID: org.storystage.storystage2
-          WATCH_EXE: storystage-desktop.exe
-          WATCH_OUT: ${{ runner.temp }}/memory.csv
+          MORE: ${{ matrix.more }}
         run: |
-          powershell -NoProfile -Command "$(cat apps/studio/e2e/desktop/watch.ps.txt)" &
-          code=0
-          pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-film -g "nearly 15" --retries=0 || code=$?
-          touch "$WATCH_OUT.stop"
-          wait || true
-          awk -F, 'NR>1 { for (i=2;i<=5;i++) if ($i+0>m[i]) m[i]=$i+0; if (!f || $7+0<f) f=$7+0 } END { print "Most memory in MB: app " m[2] ", page " m[3] ", all together " m[4] ", graphics " m[5] "; least free " f }' "$WATCH_OUT"
-          awk 'NR==1 || NR%120==2' "$WATCH_OUT"
-          echo "The last 8 minutes:"
-          tail -96 "$WATCH_OUT" | awk 'NR%4==1'
-          exit $code
-      - name: Is the film whole, and do its words and its sound agree?
-        run: node apps/studio/e2e/desktop/check.cjs "$RUNNER_TEMP/film/Fifteen minutes.mp4" "$RUNNER_TEMP/seen"
+          sed -i "s/--remote-debugging-port=9223/--remote-debugging-port=9223$MORE/" apps/studio/e2e/desktop/tauri.conf.json
+          grep additionalBrowserArgs apps/studio/e2e/desktop/tauri.conf.json
+      - name: Build the test app
+        working-directory: apps/desktop
+        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
+      - name: In view, minimised and covered
+        env:
+          WINDOW_FILM: apps/studio/e2e/desktop/Window.storystage
+        run: |
+          mkdir -p "$RUNNER_TEMP/seen"
+          SEEN="$(cygpath -w "$RUNNER_TEMP/seen")" pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-window --retries=0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: long-film-report
-          path: |
-            ${{ runner.temp }}/memory.csv
-            ${{ runner.temp }}/seen
-            apps/studio/e2e/desktop/test-results/
+          name: window-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/seen
           retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: long-film-NOT-A-RELEASE
-          path: ${{ runner.temp }}/film
-          retention-days: 4
-  copy:
-    name: the test copy
-    if: false # Made by the run before, at bac43e4157279df5e8ed05a30e7f300e97ba7d39.
-    runs-on: windows-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: apps/desktop/src-tauri -> target
-      - uses: ./.github/actions/setup
-      - run: node apps/desktop/scripts/fetch-models.mjs
-      - run: pnpm -w run backstage:fetch
-      - run: pnpm -w run speech:fetch
-      - run: node apps/desktop/scripts/fetch-whisper.mjs
-      - name: Build it, with no debugging port and no update key
-        run: |
-          if grep -q remote-debugging apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/long-film-test.conf.json; then exit 1; fi
-          pnpm --filter @storystage/desktop tauri build --no-bundle --config src-tauri/long-film-test.conf.json -- --locked
-      - name: Put it in a folder of its own, and see that it opens
-        run: |
-          cd apps/desktop/src-tauri/target/release
-          mkdir -p "$RUNNER_TEMP/copy/Long film test"
-          cp storystage-desktop.exe "$RUNNER_TEMP/copy/Long film test/Long film test.exe"
-          cp -r backstage speech "$RUNNER_TEMP/copy/Long film test/"
-          echo "A test copy made to try one 15-minute film. It isn't a release of StoryStage: get that from https://storystage.org/download/" > "$RUNNER_TEMP/copy/Long film test/NOT A RELEASE.txt"
-          cd "$RUNNER_TEMP/copy/Long film test"
-          "./Long film test.exe" &
-          for i in $(seq 60); do
-            [ -d "$LOCALAPPDATA/org.storystage.longfilmtest/EBWebView" ] && break; sleep 1
-          done
-          sleep 20
-          ls "$LOCALAPPDATA/org.storystage.longfilmtest"
-          if [ -e "$LOCALAPPDATA/org.storystage.storystage2" ]; then echo "$LOCALAPPDATA/org.storystage.storystage2 is there"; exit 1; fi
-          if [ -e "$LOCALAPPDATA/org.storystage.longfilmtest/updates.json" ]; then echo "$LOCALAPPDATA/org.storystage.longfilmtest/updates.json is there"; exit 1; fi
-          tasklist | grep -i "Long film test"
-          taskkill //F //T //IM "Long film test.exe"
-          du -sh . ; sha256sum "Long film test.exe"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: long-film-test-NOT-A-RELEASE
-          path: ${{ runner.temp }}/copy
-          retention-days: 4
-          if-no-files-found: error
