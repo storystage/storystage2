@@ -63,6 +63,7 @@ export const ICON_NAMES = [
   'headset_mic',
   'history',
   'hourglass_empty',
+  'image', // an Alice world's pictures, where it asks where they came from
   'info',
   'inventory_2',
   'ios_share',

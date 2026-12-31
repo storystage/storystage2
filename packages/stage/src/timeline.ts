@@ -1726,7 +1726,6 @@ export class Timeline {
     return object;
   }
 
-  /** A fresh copy of the starting state, for one evaluation to change. */
   /** Forgets what was worked out from command `index` and those after it, which have changed. */
   private forgetFrom(index: number): void {
     this.forgetPushes(index);
@@ -3135,8 +3134,16 @@ function startingState(
     const vehicle = o?.vehicle ?? null;
     if (vehicle !== null) {
       if (!places.has(vehicle)) throw bad(`${id} rides on ${vehicle}, which isn’t in the scene.`);
-      for (let ride: ObjectId | null = vehicle; ride !== null; ride = vehicles.get(ride) ?? null)
+      // Something may ride on a circle it isn't in, which the ones that are in it are refused for.
+      const met = new Set<ObjectId>();
+      for (
+        let ride: ObjectId | null = vehicle;
+        ride !== null && !met.has(ride);
+        ride = vehicles.get(ride) ?? null
+      ) {
         if (ride === id) throw bad(`${id} ends up riding on itself.`);
+        met.add(ride);
+      }
     }
     out.set(id, {
       ...blank({ ...(vehicle === null ? t : relativeTo(places.get(vehicle)!, t)), scale: t.scale }),
