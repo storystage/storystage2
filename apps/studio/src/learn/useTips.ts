@@ -4,9 +4,10 @@
  * shows while tips are off, Learn or Settings is open, a guided film's card is open (its step says
  * what to do), or during a study task, which logs Learn as help (spec 14 section 6): then a use
  * isn't counted, so its tip waits for the next one. The mark "made with AI" and "change the words to"
- * aren't pressed, so each one's tip shows as one first comes into view.
+ * aren't pressed, so each one's tip shows as one first comes into view: one of them each time
+ * StoryStage is opened, as two in a row is a lot for a young reader (D, 31 Dec).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   readTips,
   sightTip,
@@ -93,8 +94,11 @@ export function useTips(learner: string | null, blocked: boolean): Tips {
     };
   }, [watching, learner, settings]);
 
+  /** Who has had a tip nobody pressed for, since StoryStage was opened. */
+  const hadOne = useRef<{ readonly learner: string | null } | null>(null);
   useEffect(() => {
     if (!watching || open || !waitsForSight(settings.seen)) return;
+    if (hadOne.current?.learner === learner) return;
     // It waits while a pointer is down: it would cover where a dragged block goes.
     let held = false;
     const hold = (e: Event) => {
@@ -105,6 +109,7 @@ export function useTips(learner: string | null, blocked: boolean): Tips {
     const timer = setInterval(() => {
       const found = held ? null : sightTip(settings.seen);
       if (!found) return;
+      hadOne.current = { learner };
       const next = { ...settings, seen: [...settings.seen, found.tip.control] };
       setSettings(next);
       writeTips(learner, next);

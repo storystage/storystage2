@@ -175,6 +175,29 @@ describe('first-time tips', () => {
       expect(sightTip([])?.anchor).toBe(above.firstElementChild);
     });
 
+    it('is the only one nobody pressed for until StoryStage is opened again (D, 31 Dec)', () => {
+      const words = 'Change the words to';
+      const { unmount } = render(<Harness />);
+      const row = badge(200);
+      row.insertAdjacentHTML('beforeend', '<span class="ss-sets-words">change the words to</span>');
+      row.lastElementChild!.getBoundingClientRect = () => new DOMRect(140, 200, 90, 20);
+      under = row;
+      wait();
+      expect(tip('AI')).toBeTruthy();
+      act(() => within(tip('AI')!).getByRole('button', { name: 'Got it' }).click());
+      wait();
+      expect(tip(words)).toBeNull();
+      expect(readTips('sam').seen).toEqual(['AI']);
+      // One the learner brings up by pressing something shows as ever.
+      act(() => screen.getByRole('button', { name: 'Rehearse' }).click());
+      act(() => void vi.advanceTimersByTime(100));
+      expect(tip('Rehearse')).toBeTruthy();
+      unmount();
+      render(<Harness />);
+      wait();
+      expect(tip(words)?.textContent).toMatch(/To show a score/);
+    });
+
     it('waits while tips can’t show, and isn’t counted as seen', () => {
       const { rerender } = render(<Harness blocked />);
       under = badge(200);
