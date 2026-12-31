@@ -22,6 +22,7 @@ import {
   type StageCommand,
   type StageEvent,
   type StageQuery,
+  type StandInShape,
 } from '@storystage/story-api';
 import grassCast from '../../../../tests/scenes/grass-cast.json';
 import fadeOut from '../../../../tests/scenes/fade-out.json';
@@ -655,6 +656,49 @@ async function picturesColour(
     night: await middle(true, false),
     blackAndWhite: await middle(false, true),
   };
+}
+
+/**
+ * A blue shape with a learner's red picture, twice as wide as it's high: how many pixels show the
+ * picture, and how many the shape's own colour.
+ */
+async function picturedShape(renderer: 'webgl2' | 'auto', shape: StandInShape) {
+  const picture = await png(32, 16, () => 'rgb(255, 0, 0)');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: { find: () => null, picture: () => picture },
+    offscreen: true,
+    renderer,
+  });
+  await stage.load({
+    backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+    objects: [
+      {
+        id: objectId('shape'),
+        model: { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } },
+        class: 'Prop',
+        // A little turned, so nothing is square on.
+        transform: { ...IDENTITY, rotation: { x: 0, y: Math.sin(0.2), z: 0, w: Math.cos(0.2) } },
+        paint: '#0000ff',
+        frontPicture: 'p',
+      },
+    ],
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  const seen = { picture: 0, colour: 0 };
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    if (r > 60 && r > 2 * g && r > 2 * b) seen.picture++;
+    if (b > 60 && b > 2 * g && b > 2 * r) seen.colour++;
+  }
+  return seen;
 }
 
 async function firstCutOutFade() {
@@ -2877,6 +2921,7 @@ Object.assign(window, {
     wordsBothWays,
     picturedBoard,
     picturesColour,
+    picturedShape,
     crossfadeSky,
     goLive,
     sceneView,
