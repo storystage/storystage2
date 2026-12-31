@@ -10,7 +10,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { axisTurns, length, rotate, sub, v } from '../math.ts';
+import { add, axisTurns, length, rotate, sub, v } from '../math.ts';
 import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
@@ -76,6 +76,7 @@ async function scene(
   const inside = stage as unknown as Inside;
   return {
     stage,
+    all,
     at(seconds: number) {
       stage.seek(micros(Math.round(seconds * 1e6)));
       const t = stage.time();
@@ -267,6 +268,69 @@ describe('an arm out of its place', () => {
     expect([up(was, 'left'), up(was, 'right')]).toEqual([true, false]);
     const now = (await scene(reaching, { rightUpperArm: v(1.4, 0.2, 0.5) })).at(2);
     expect([up(now, 'left'), up(now, 'right')]).toEqual([false, true]);
+  });
+});
+
+/** As the studio does it: it writes the film, then loads the set-up again on the models there. */
+describe('a place that changes while the scene is open for editing', () => {
+  const [shoulder, foot] = [{ leftUpperArm: v(0.1, 0.05, 0) }, { rightFoot: v(0, 0.2, 0.1) }];
+  const open = async (jointPlaces: Places) => {
+    const opened = await scene({}, jointPlaces);
+    const { stage, all, at } = opened;
+    stage.editing(true);
+    const views = () => (stage as unknown as Inside).views.get(pat);
+    const before = views();
+    return {
+      ...opened,
+      async change(more: Partial<SceneObjectSetup>) {
+        const [first, ...rest] = all.objects;
+        const { jointPlaces: _, ...plain } = first!;
+        void _;
+        await stage.load({ ...all, objects: [{ ...plain, ...more }, ...rest] });
+        // On the models already there: nothing's built again, so nothing flickers.
+        expect(views()).toBe(before);
+        return at(0);
+      },
+    };
+  };
+  const same = (a: ReturnType<At>, b: ReturnType<At>) => {
+    for (const joint of JOINTS) near(drawn(a, joint), drawn(b, joint), joint, 1e-9);
+  };
+
+  it('goes back when it is taken out, and is there again when that is undone', async () => {
+    const plain = (await scene({})).at(0);
+    const { at, change } = await open(shoulder);
+    const out = at(0);
+    expect(length(sub(drawn(out, 'leftHand'), drawn(plain, 'leftHand')))).toBeGreaterThan(0.1);
+    same(await change({}), plain);
+    same(await change({ jointPlaces: shoulder }), out);
+    // With its turn too, which is what "Put back" takes out together.
+    const joints = { [J('leftUpperArm')]: axisTurns(v(0, 0, 1), 0.1) };
+    const both = await change({ jointPlaces: shoulder, joints });
+    same(await change({}), plain);
+    same(await change({ jointPlaces: shoulder, joints }), both);
+  });
+
+  it('goes back by itself, and leaves the others out', async () => {
+    const { change } = await open({ ...shoulder, ...foot });
+    same(await change({ jointPlaces: foot }), (await scene({}, foot)).at(0));
+    same(await change({ jointPlaces: shoulder }), (await scene({}, shoulder)).at(0));
+  });
+
+  it('takes the handles for the hands and feet along, and stays through a drag of one', async () => {
+    const { stage, at, change } = await open({ ...shoulder, ...foot });
+    stage.showPoseHandles(pat);
+    const now = at(0);
+    for (const handle of ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'] as const)
+      near(stage.handlePlace(pat, handle), drawn(now, handle), handle, 1e-9);
+    // Dragging sends the turns alone.
+    const target = add(drawn(now, 'leftUpperArm'), v(0.2, -0.35, 0.2));
+    stage.setObject(pat, { joints: stage.posedReaching(pat, 'leftHand', target) });
+    near(stage.handlePlace(pat, 'leftHand'), target, 'dragged');
+    near(drawn(at(0), 'leftUpperArm'), drawn(now, 'leftUpperArm'), 'shoulder', 1e-9);
+    const plain = (await scene({})).at(0);
+    await change({});
+    near(stage.handlePlace(pat, 'rightFoot'), drawn(plain, 'rightFoot'), 'foot', 1e-9);
   });
 });
 
