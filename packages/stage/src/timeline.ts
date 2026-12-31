@@ -59,6 +59,7 @@ import type { Box } from './hull.ts';
 import { RAILS, railTop } from './rails.ts';
 import { trackCurve, type TrackCurve } from './track.ts';
 import { trackRun, type Run } from './track-run.ts';
+import { CurvedMove, type Turning } from './curved-move.ts';
 import { levelAhead } from './slide.ts';
 import { gone, pushAfter, STEER_TURN, steered, STEPS_EASE, type Push } from './steering.ts';
 import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
@@ -354,7 +355,14 @@ function along(delta: Vec3, bend: Bend | undefined, p: number): Vec3 {
 
 /** A command reduced to scene terms, worked out once at its start time. */
 type Resolved =
-  | { kind: 'translate'; delta: Vec3; bend?: Bend; flies?: boolean }
+  | {
+      kind: 'translate';
+      delta: Vec3;
+      bend?: Bend;
+      flies?: boolean;
+      /** It goes the way the object faces, so a turn of the object's own bends it (`curved-move.ts`). */
+      ahead?: boolean;
+    }
   | { kind: 'rotate'; axis: Vec3; turns: number }
   | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend; flies?: boolean }
   | {
@@ -444,6 +452,14 @@ interface Pushed {
   /** For its steps, once it's worked out. */
   steps: Push | null;
 }
+
+/** What turns an object, or what it's measured by, as a move of its own may be going on. */
+const TURNING_KINDS: readonly StageCommand['kind'][] = [
+  'rotate',
+  'turnToFace',
+  'orient',
+  'vehicle',
+];
 
 /** What a command can do that leaves its object somewhere else, or on something else. */
 const PLACING_KINDS: readonly Resolved['kind'][] = [
@@ -626,6 +642,19 @@ export class Timeline {
   /** Where each object's own commands are, of the first `listed` (`ownCommands`). */
   private readonly own = new Map<ObjectId, number[]>();
   private listed = 0;
+  /**
+   * What turns each object, or what it's measured by, among its own commands: where they are among
+   * them all, and when the last of them so far ends.
+   */
+  private readonly turning = new Map<
+    ObjectId,
+    { readonly at: number[]; readonly ends: number[] }
+  >();
+  /** The moves that something turns as they go, by `seq`. */
+  private readonly curved = new Map<
+    number,
+    { readonly object: ObjectId; readonly move: CurvedMove }
+  >();
   /** The effects, and each one's share; made when first drawn. */
   private shared: Map<number, number> | null = null;
   /** The shared humanoid clips and walkable areas, once the stage has loaded them (WP4c). */
@@ -1753,11 +1782,24 @@ export class Timeline {
     this.shared = null;
     if (index < this.listed) {
       for (const own of this.own.values()) while (own.at(-1)! >= index) own.pop();
+      for (const { at, ends } of this.turning.values())
+        while (at.at(-1)! >= index) {
+          at.pop();
+          ends.pop();
+        }
       this.listed = index;
+    }
+    // What's new or changed may turn a move that's still going.
+    if (index === 0) this.curved.clear();
+    else if (this.curved.size > 0) {
+      const changed = new Set(this.commands.slice(index).map((c) => c.object));
+      for (const [seq, { object }] of this.curved) if (changed.has(object)) this.curved.delete(seq);
     }
     const { ended } = this;
     // From the first on, the set-up may have changed as well.
-    if (!ended || index === 0 || index <= ended.last) this.ended = null;
+    // And one that comes late may turn a move that had ended.
+    const isLate = (this.commands[index]?.start ?? Infinity) < (ended?.at ?? 0);
+    if (!ended || index === 0 || index <= ended.last || isLate) this.ended = null;
     else if (index < ended.next) {
       ended.going = ended.going.filter((i) => i < index);
       ended.next = index;
@@ -1767,12 +1809,86 @@ export class Timeline {
   /** Where the commands on an object itself are among them all, in order. */
   private ownCommands(id: ObjectId): readonly number[] {
     for (; this.listed < this.commands.length; this.listed++) {
-      const { object } = this.commands[this.listed]!;
-      const own = this.own.get(object);
+      const c = this.commands[this.listed]!;
+      const own = this.own.get(c.object);
       if (own) own.push(this.listed);
-      else this.own.set(object, [this.listed]);
+      else this.own.set(c.object, [this.listed]);
+      // The viewer can turn it too, as they drag it.
+      if (!TURNING_KINDS.includes(c.kind) && !this.placings.has(c.seq)) continue;
+      let turning = this.turning.get(c.object);
+      if (!turning) this.turning.set(c.object, (turning = { at: [], ends: [] }));
+      turning.at.push(this.listed);
+      turning.ends.push(Math.max(turning.ends.at(-1) ?? 0, c.start + c.duration));
     }
     return this.own.get(id) ?? [];
+  }
+
+  /** How far move `i` has come by `t` if a turn of its object's own bends it, or null if none does. */
+  private bent(i: number, delta: Vec3, t: Micros): Vec3 | null {
+    const c = this.commands[i]!;
+    if (c.duration === 0) return null;
+    // What a "place" waits for is only which way something faces, and its turns may be others.
+    if (this.placing) return null;
+    const end = c.start + c.duration;
+    let move = this.curved.get(c.seq)?.move;
+    if (!move) {
+      const turnings = this.turningsOf(i, end);
+      if (!turnings) return null;
+      move = new CurvedMove(c, delta, turnings);
+      this.curved.set(c.seq, { object: c.object, move });
+    }
+    return move.at(Math.min(t, end));
+  }
+
+  /** What turns the object of move `i` as it goes, with all since the first; null if nothing does. */
+  private turningsOf(i: number, end: number): Turning[] | null {
+    const { object, start } = this.commands[i]!;
+    this.ownCommands(object);
+    const turning = this.turning.get(object);
+    if (!turning) return null;
+    const { at, ends } = turning;
+    const startOf = (k: number) => this.commands[at[k]!]!.start;
+    // Past the last that starts before the move ends.
+    let [low, past] = [0, at.length];
+    while (low < past) {
+      const middle = (low + past) >> 1;
+      if (startOf(middle) < end) low = middle + 1;
+      else past = middle;
+    }
+    let first = past;
+    let bends = false;
+    for (let k = past - 1; k >= 0 && (ends[k]! > start || at[k]! > i); k--) {
+      const c = this.commands[at[k]!]!;
+      if (c.start + c.duration <= start && at[k]! < i) continue;
+      first = k;
+      if (c.kind !== 'vehicle') bends = true;
+    }
+    if (!bends) return null;
+    return at.slice(first, past).map((k): Turning => {
+      const c = this.commands[k]!;
+      const boards = c.kind === 'vehicle';
+      return {
+        ...{ start: c.start, end: boards ? c.start : c.start + c.duration },
+        ...{ isLater: k > i, boards },
+        by: (t) => {
+          const r = this.resolve(k);
+          if (r.kind === 'vehicle') return r.turn;
+          if (r.kind !== 'rotate' && r.kind !== 'shift') return IDENTITY_Q;
+          const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
+          return axisTurns(r.axis, r.turns * p);
+        },
+      };
+    });
+  }
+
+  /** Does what command `i` has done by `t`. */
+  private applyBy(s: ObjectState, i: number, p: number, t: Micros, state: SceneState): Resolved {
+    const c = this.commands[i]!;
+    const r = this.resolve(i);
+    const by = r.kind === 'translate' && r.ahead ? this.bent(i, r.delta, t) : null;
+    if (by) s.position = add(s.position, by);
+    else apply(s, r, p, t, c, state);
+    return r;
   }
 
   /**
@@ -1811,8 +1927,10 @@ export class Timeline {
       }
       const s = ended.state.get(c.object)!;
       const push = c.kind === 'steer' ? this.pushed[i]! : null;
-      if (!push) apply(s, this.resolve(i), 1, ends, c, ended.state);
-      else if (!push.next?.goesOn) pushed(s, push, this.steer(push), ends);
+      if (!push) {
+        this.applyBy(s, i, 1, ends, ended.state);
+        this.curved.delete(c.seq);
+      } else if (!push.next?.goesOn) pushed(s, push, this.steer(push), ends);
       ended.at = Math.max(ended.at, ends);
       ended.last = Math.max(ended.last, last);
       return false;
@@ -1905,9 +2023,8 @@ export class Timeline {
         steering.set(c.object, { steps: r.steps, push: this.stepsOf(push) });
         return;
       }
-      const r = this.resolve(i);
       const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
-      apply(state.get(c.object)!, r, p, t, c, state);
+      const r = this.applyBy(state.get(c.object)!, i, p, t, state);
       this.flying(state.get(c.object)!, r, t, c);
     };
     const counts = (i: number) => i < limit && this.commands[i]!.start <= t;
@@ -2302,7 +2419,10 @@ export class Timeline {
     const resolved = (): Resolved => {
       switch (c.kind) {
         case 'translate':
-          return moveBy(rotate(axes(c.space), c.by));
+          return {
+            ...moveBy(rotate(axes(c.space), c.by)),
+            ...(c.space === 'self' && { ahead: true }),
+          };
         case 'moveTo': {
           const placed = this.placings.get(c.seq);
           if (placed)

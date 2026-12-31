@@ -109,7 +109,10 @@ interface Timed {
 }
 
 export type StageCommand =
-  /** Move by a distance, in metres, along the given axes. */
+  /**
+   * Move by a distance, in metres, along the given axes. Along its own (`self`), it goes the way it
+   * faces at each moment, so a turn meanwhile bends its path (spec 02, section 2, rule 3).
+   */
   | (Timed & { readonly kind: 'translate'; readonly by: Vec3; readonly space: Space })
   /** Turn about an axis, in turns (Alice's "revolutions": 0.25 is a quarter turn). */
   | (Timed & {
