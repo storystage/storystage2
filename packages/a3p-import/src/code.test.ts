@@ -769,14 +769,14 @@ describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1
       statement(invoke(on(cat), javaMethod('SMovableTurnable', 'moveTo'), [self()])),
     ]);
     expect(body.map((s) => (s.kind === 'comment' ? s.text : s.kind))).toEqual([
-      'In Alice: cat set paint. StoryStage can’t paint something with a picture yet.',
+      'In Alice: cat set paint. No block here can put a picture on something.',
       'In Alice: cat set paint. It had no paint in Alice.',
       'In Alice: cat place. It went by the whole scene, and StoryStage’s block goes by one thing in it.',
       'In Alice: cat move to. It went by the whole scene, and StoryStage’s block goes by one thing in it.',
     ]);
     expect(built.gaps.map((g) => g.kind)).toEqual(['block', 'block', 'block', 'block']);
     expect(built.gaps[0]?.why).toBe(
-      'StoryStage can’t paint something with a picture yet, so a note takes its place.',
+      'No block here can put a picture on something, so a note takes its place.',
     );
   });
 

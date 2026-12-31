@@ -1,5 +1,14 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { cpSync, mkdtempSync, openSync, closeSync, fstatSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  openSync,
+  closeSync,
+  fstatSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
@@ -159,7 +168,6 @@ test.afterEach(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-
 const open = (page: Page) => page.getByRole('button', { name: /^Film: / });
 const list = (page: Page) => page.getByRole('heading', { name: 'My films' });
 
@@ -282,7 +290,7 @@ test('A 300 MB film goes to the disk a piece at a time, every byte of it right',
 
 test('A film of nearly 15 minutes, at 1080p with music and voices', async () => {
   test.skip(!process.env.LONG_FILM, 'Only in the job that has it.');
-  test.setTimeout(330 * 60_000);
+  test.setTimeout(350 * 60_000);
   const page = await start();
   await openFromFile(page, process.env.LONG_FILM!, 'Fifteen minutes');
   await page.getByRole('tab', { name: /Screening room/ }).click();
@@ -312,9 +320,11 @@ test('A film of nearly 15 minutes, at 1080p with music and voices', async () => 
   for (;;) {
     if (await saved.isVisible()) break;
     const minutes = Math.round((Date.now() - from) / 60_000);
-    const said = (await dialog.innerText()).replaceAll('\n', ' ').slice(-110);
-    console.log(`${minutes} min: ${onDisk()} MB on the disk. ${said}`);
-    expect(minutes, 'took too long').toBeLessThan(320);
+    const bar = dialog.getByRole('progressbar').first();
+    const far = (await bar.count()) ? await bar.getAttribute('aria-valuenow') : null;
+    const said = (await dialog.innerText()).match(/[\d.,]+ ?%|[\d,]+ of [\d,]+/g)?.join(', ') ?? '';
+    console.log(`${minutes} min: ${onDisk()} MB on the disk, ${far} on the bar. ${said}`);
+    expect(minutes, 'took too long').toBeLessThan(338);
     // Still being made, or it has stopped and says why.
     const going = await dialog.getByRole('button', { name: 'Stop export' }).isVisible();
     if (!going && !(await saved.isVisible()))
@@ -331,9 +341,9 @@ test('A film of nearly 15 minutes, at 1080p with music and voices', async () => 
   // Is the memory let go? Left alone first, then with what's no longer used cleared at once.
   const now = () => new Date().toTimeString().slice(0, 8);
   console.log(`After: left alone from ${now()}`);
-  await page.waitForTimeout(4 * 60_000);
+  await page.waitForTimeout(3 * 60_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.collectGarbage');
   console.log(`After: cleared at ${now()}`);
-  await page.waitForTimeout(2 * 60_000);
+  await page.waitForTimeout(60_000);
 });

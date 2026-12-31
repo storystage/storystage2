@@ -22,6 +22,7 @@ import {
   type StageCommand,
   type StageEvent,
   type StageQuery,
+  type StandInShape,
 } from '@storystage/story-api';
 import grassCast from '../../../../tests/scenes/grass-cast.json';
 import fadeOut from '../../../../tests/scenes/fade-out.json';
@@ -458,6 +459,55 @@ async function twoSidedPanel(seeThrough: boolean) {
   return { front: await seen((5 * Math.PI) / 4), back: await seen(Math.PI / 4) };
 }
 
+/**
+ * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
+ * many pixels are redder than they'd be without the words.
+ */
+async function wordsInButton(renderer: 'webgl2' | 'auto') {
+  const seen = async (text: string) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({ canvas, models, offscreen: true, renderer });
+    const put = (y: number, z: number) => ({
+      ...IDENTITY,
+      position: { x: 0, y, z },
+      rotation: { x: 0, y: 1, z: 0, w: 0 },
+    });
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: objectId('button'),
+          model: { standIn: 'Button', shape: 'box', size: { x: 3, y: 1.5, z: 1 } },
+          class: 'Prop',
+          transform: put(0, 0),
+          paint: '#0000ff',
+          opacity: 0.4,
+        },
+        {
+          id: objectId('words'),
+          model: { standIn: 'Words', size: { x: 1, y: 0.8, z: 0.1 } },
+          class: 'Text',
+          transform: put(0.4, -0.2),
+          paint: '#ff0000',
+          text,
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.8, z: -5 } } },
+      markers: [],
+    });
+    stage.seek(micros(0));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    return data;
+  };
+  const [without, words] = [await seen(''), await seen('GO')];
+  let redder = 0;
+  for (let i = 0; i < words.length; i += 4) if (words[i]! > without[i]! + 40) redder++;
+  return redder;
+}
+
 /** Where the red of a capital L is, seen from its front and from its back, once it's "set". */
 async function wordsBothWays(renderer: 'webgl2' | 'auto') {
   const seen = async (turned: boolean) => {
@@ -597,6 +647,8 @@ async function picturesColour(
   renderer: 'webgl2' | 'auto',
   side: 'front' | 'back',
   cutOut: boolean,
+  /** On a box instead, and how that's lit. */
+  box?: 'file' | 'scene',
 ) {
   const inside = (at: number) => at >= 8 && at < 24;
   const picture = await png(32, 32, (x, y) =>
@@ -624,8 +676,12 @@ async function picturesColour(
       objects: [
         {
           id: objectId('board'),
-          model: { standIn: 'Board', shape: 'billboard', size: { x: 1, y: 1, z: 0.05 } },
-          class: 'Billboard',
+          model: {
+            ...{ standIn: 'Board', shape: box ? 'box' : 'billboard' },
+            size: { x: 1, y: 1, z: 0.05 },
+          },
+          class: box ? 'Prop' : 'Billboard',
+          ...(box === 'scene' && { pictureLight: 'scene' }),
           // The camera looks along +Z, so it sees the front of a board that's turned round.
           transform: {
             ...IDENTITY,
@@ -655,6 +711,49 @@ async function picturesColour(
     night: await middle(true, false),
     blackAndWhite: await middle(false, true),
   };
+}
+
+/**
+ * A blue shape with a learner's red picture, twice as wide as it's high: how many pixels show the
+ * picture, and how many the shape's own colour.
+ */
+async function picturedShape(renderer: 'webgl2' | 'auto', shape: StandInShape) {
+  const picture = await png(32, 16, () => 'rgb(255, 0, 0)');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: { find: () => null, picture: () => picture },
+    offscreen: true,
+    renderer,
+  });
+  await stage.load({
+    backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+    objects: [
+      {
+        id: objectId('shape'),
+        model: { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } },
+        class: 'Prop',
+        // A little turned, so nothing is square on.
+        transform: { ...IDENTITY, rotation: { x: 0, y: Math.sin(0.2), z: 0, w: Math.cos(0.2) } },
+        paint: '#0000ff',
+        frontPicture: 'p',
+      },
+    ],
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  const seen = { picture: 0, colour: 0 };
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    if (r > 60 && r > 2 * g && r > 2 * b) seen.picture++;
+    if (b > 60 && b > 2 * g && b > 2 * r) seen.colour++;
+  }
+  return seen;
 }
 
 async function firstCutOutFade() {
@@ -1025,9 +1124,11 @@ function isAmber(r: number, g: number, b: number): boolean {
 }
 
 /** Live on the page's canvas: the real input path, and frames drawn against the clock. */
-async function goLive() {
+async function goLive(quality: 'low' | 'standard' = 'standard') {
   const canvas = document.getElementById('stage') as HTMLCanvasElement;
-  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2' });
+  // Its size on the page is the page's, as in the apps, however small it's drawn.
+  Object.assign(canvas.style, { width: `${W}px`, height: `${H}px` });
+  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2', quality });
   const setup = { ...redCat, objects: [{ ...redCat.objects[0]!, transform: IDENTITY }] };
   await stage.load(setup);
   const heard: StageEvent[] = [];
@@ -2874,9 +2975,11 @@ Object.assign(window, {
     fadedHair,
     firstCutOutFade,
     twoSidedPanel,
+    wordsInButton,
     wordsBothWays,
     picturedBoard,
     picturesColour,
+    picturedShape,
     crossfadeSky,
     goLive,
     sceneView,

@@ -2,7 +2,10 @@
  * The pictures a film holds (spec 03 section 1.9), as a scene shows them: read from their bytes as
  * the scene loads, each once however many things show it, and given back when the scene goes.
  */
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
@@ -10,6 +13,7 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import { pictureSize, type PictureSize } from '@storystage/backstage';
 import type { SceneObjectSetup } from '@storystage/story-api';
 import { canvas2d, type Canvas2D } from './canvas.ts';
+import { plainMaterial } from './materials.ts';
 
 /** What a scene's pictures may take on the graphics card, on every device, so a film looks the same. */
 export const PICTURE_MEMORY = 128 * 1024 * 1024;
@@ -263,6 +267,25 @@ export async function scenePictures(
   };
   await Promise.all(Array.from({ length: AT_ONCE }, readSome));
   return pictures;
+}
+
+/** A surface with a picture on it, cut out where that can be seen through. */
+export function pictured(name: string, texture: BaseTexture, scene: Scene): StandardMaterial {
+  const surface = plainMaterial(name, { r: 1, g: 1, b: 1 }, scene);
+  surface.diffuseTexture = texture;
+  if (texture.hasAlpha) {
+    surface.transparencyMode = Material.MATERIAL_ALPHATEST;
+    // Without this, Babylon.js never tells the shader where to cut.
+    surface.useAlphaFromDiffuseTexture = true;
+    surface.alphaCutOff = 0.5;
+  }
+  return surface;
+}
+
+/** As bright as its file, whatever the light, and whatever shadow falls on it. */
+export function shine(surface: StandardMaterial): void {
+  surface.disableLighting = true;
+  surface.emissiveColor = Color3.White();
 }
 
 /** Lets go of pictures that a scene won't show after all. */

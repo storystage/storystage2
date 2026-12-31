@@ -22,6 +22,7 @@ import {
   type BackstageId,
   type LightChange,
   type ObjectId,
+  type PictureLight,
   type SceneObjectSetup,
   type StandIn,
   type StoryClass,
@@ -281,6 +282,8 @@ export interface ObjectChange {
   readonly size?: Vec3;
   /** The colour of a billboard's back, as `paint` is. `null` takes it off. */
   readonly backPaint?: string | null;
+  /** How the picture on a simple shape is lit. `null` is always as bright as its file. */
+  readonly pictureLight?: PictureLight | null;
 }
 
 /**
@@ -328,7 +331,12 @@ export function withObject(
   }
   if (change.backPaint != null && object.class !== 'Billboard')
     return { code: 'refused', reason: 'It isn’t a billboard.' };
-  const { paint, backPaint, size, ...rest } = change;
+  if (
+    change.pictureLight != null &&
+    (object.frontPicture === undefined || object.class === 'Billboard')
+  )
+    return { code: 'refused', reason: 'It isn’t a shape with a picture.' };
+  const { paint, backPaint, pictureLight, size, ...rest } = change;
   let sized: Pick<SceneObjectSetup, 'model' | 'transform'> | null = null;
   if (size !== undefined) {
     if (typeof object.model === 'string')
@@ -346,7 +354,7 @@ export function withObject(
       transform: { ...transform, position: above(transform, taller * transform.scale.y) },
     };
   }
-  let changed: Omit<ObjectChange, 'paint' | 'backPaint' | 'size'> = rest;
+  let changed: Omit<ObjectChange, 'paint' | 'backPaint' | 'pictureLight' | 'size'> = rest;
   let atRest = false;
   // `{}` is every joint at rest, which any object may be, a stand-in included.
   if (change.joints !== undefined && Object.keys(change.joints).length === 0) atRest = true;
@@ -372,9 +380,11 @@ export function withObject(
       ...changed,
       ...(paint != null ? { paint } : {}),
       ...(backPaint != null ? { backPaint } : {}),
+      ...(pictureLight != null ? { pictureLight } : {}),
     };
     if (paint === null) delete next.paint;
     if (backPaint === null) delete next.backPaint;
+    if (pictureLight === null) delete next.pictureLight;
     // An empty pose is every joint at rest: the field goes, so a file never holds `joints: {}`.
     if (atRest) delete next.joints;
     // Nor `light: {}`: a light with its item's own values says nothing.

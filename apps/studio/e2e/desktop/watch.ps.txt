@@ -19,5 +19,5 @@ while (-not (Test-Path "$out.stop")) {
   $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB
   $f = { param($n) [math]::Round($n / 1MB) }
   "{0:HH:mm:ss},{1},{2},{3},{4},{5},{6},{7},{8},{9}" -f (Get-Date), (& $f $app), (& $f $page), (& $f $sum), (& $f $gpu), (& $f $part), [math]::Round($free), (& $f $main), (& $f $gpuproc), (& $f $other) | Out-File $out -Append -Encoding ascii
-  Start-Sleep -Seconds 5
+  Start-Sleep -Seconds 25
 }

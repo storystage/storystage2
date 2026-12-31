@@ -43,7 +43,11 @@ jobs:
           path: apps/studio/e2e/desktop/test-results/
           retention-days: 3
   long-film:
-    name: a film of nearly 15 minutes in the real app
+    name: a film of nearly 15 minutes in the real app, copy ${{ matrix.copy }}
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3] # The same three times: GitHub's computers differ in speed.
     runs-on: windows-latest
     timeout-minutes: 358
     defaults:
@@ -81,16 +85,16 @@ jobs:
           touch "$WATCH_OUT.stop"
           wait || true
           awk -F, 'NR>1 { for (i=2;i<=5;i++) if ($i+0>m[i]) m[i]=$i+0; if (!f || $7+0<f) f=$7+0 } END { print "Most memory in MB: app " m[2] ", page " m[3] ", all together " m[4] ", graphics " m[5] "; least free " f }' "$WATCH_OUT"
-          awk 'NR==1 || NR%120==2' "$WATCH_OUT"
+          awk 'NR==1 || NR%24==2' "$WATCH_OUT"
           echo "The last 8 minutes:"
-          tail -96 "$WATCH_OUT" | awk 'NR%4==1'
+          tail -20 "$WATCH_OUT"
           exit $code
       - name: Is the film whole, and do its words and its sound agree?
         run: node apps/studio/e2e/desktop/check.cjs "$RUNNER_TEMP/film/Fifteen minutes.mp4" "$RUNNER_TEMP/seen"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: long-film-report
+          name: long-film-report-${{ matrix.copy }}
           path: |
             ${{ runner.temp }}/memory.csv
             ${{ runner.temp }}/seen
@@ -99,7 +103,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: long-film-NOT-A-RELEASE
+          name: long-film-NOT-A-RELEASE-${{ matrix.copy }}
           path: ${{ runner.temp }}/film
           retention-days: 4
   copy:

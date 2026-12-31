@@ -144,6 +144,7 @@ describe('<production_data> (section 2.6)', () => {
         model: { standIn: 'Globe', shape: 'ball' },
         frontPicture: 'picture-1',
         pictureLayout: 'net',
+        pictureLight: 'scene',
       },
     ];
     const film = {
@@ -167,6 +168,7 @@ describe('<production_data> (section 2.6)', () => {
     expect(sent[6]).toMatchObject({ picture: true });
     expect(sent[6]).not.toHaveProperty('pictures');
     expect(sent[6]).not.toHaveProperty('pictureLayout');
+    expect(sent[6]).not.toHaveProperty('pictureLight');
     expect(safeJson(data)).not.toContain('picture-1');
     expect(safeJson(data)).not.toContain('</production_data>');
   });

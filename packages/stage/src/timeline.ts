@@ -21,6 +21,7 @@ import {
   STARTING_SIZE,
   WEATHERS,
   ease,
+  takesPicture,
   type ColourLook,
   type DrawnPlace,
   type JointName,
@@ -3176,8 +3177,8 @@ function startingState(
       opacity: o?.opacity ?? 1,
       paint: o?.paint ?? null,
       backPaint: o?.class === 'Billboard' ? (o.backPaint ?? null) : null,
-      picture: o?.class === 'Billboard' ? (o.frontPicture ?? null) : null,
-      backPicture: o?.class === 'Billboard' ? (o.backPicture ?? null) : null,
+      picture: o && takesPicture(o, 'front') ? (o.frontPicture ?? null) : null,
+      backPicture: o && takesPicture(o, 'back') ? (o.backPicture ?? null) : null,
       text: o?.class === 'Text' ? (o.text ?? null) : null,
       vehicle,
       lamp: light
