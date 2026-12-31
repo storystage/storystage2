@@ -359,7 +359,7 @@ export interface SceneSetup {
   readonly backdrop: {
     readonly ground?: BackstageId;
     /**
-     * How solid the ground is as the scene starts, 0 (can't be seen) to 1 (format 1.21.0). Left
+     * How solid the ground is all through the scene, 0 (can't be seen) to 1 (format 1.21.0). Left
      * out, it's the ground's own. Only beside a `ground`.
      */
     readonly groundOpacity?: number;
