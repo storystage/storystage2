@@ -91,6 +91,7 @@ import { screenSignals } from '../learn/signals.ts';
 import { MoveBadges } from '../moving/MoveBadges.tsx';
 import { MoveStrip, NOT_SHOWN } from '../moving/MoveStrip.tsx';
 import { isDrag } from '../moving/stageMoves.ts';
+import { useAskWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
@@ -728,6 +729,8 @@ export function ScreeningTab(props: ScreeningTabProps) {
     (l) => job.subscribe(l),
     () => job.state,
   );
+  /** `playback` says why a film stops once, for a class with the app. */
+  const ask = useAskWho();
   const [ownExportOpen, setOwnExportOpen] = useState(false);
   const exportOpen = props.exportOpen ?? ownExportOpen;
   const setExportOpen = (open: boolean) => {
@@ -780,6 +783,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
     makeStage: make,
     startWorker,
     onPlayed: props.onPlayed,
+    aside: going,
   });
   const checking = check.running && { done: check.running.done, total: check.running.total };
   const checkFailed = check.failed;
@@ -809,6 +813,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
       keepIt,
       flagged.flags.find((f) => f.frame === frame)?.frameNumber ?? '',
     );
+  // The dialog covers the film, and a game may never end: playing on, it would hold up the check
+  // and the credits.
+  useEffect(() => {
+    if (exportOpen) slot.get()?.pause();
+  }, [exportOpen, slot]);
   // Opening Export film checks the frames not checked since they changed first (section 4), and
   // the dialog lists what it found; the learner can export anyway.
   useEffect(() => {
@@ -856,7 +865,11 @@ export function ScreeningTab(props: ScreeningTabProps) {
           credits={mandatory.kind === 'ready' ? mandatory.roll : null}
           fourK={fourK}
           canSound={canSound}
-          job={exportState}
+          job={
+            exportState.kind === 'refused'
+              ? { ...exportState, reasons: exportState.reasons.map(ask) }
+              : exportState
+          }
           onExport={(chosen) => job.start(exportRun(chosen))}
           onStop={() => job.stop()}
           onSaveAgain={() => void job.saveAgain()}
@@ -1023,7 +1036,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
               }
             : {})}
           captions={state.captions}
-          error={state.error}
+          error={state.error && { ...state.error, words: ask(state.error.words) }}
           onOpenProductionStage={(node, place) => props.onOpenProductionStage(node, place)}
           onStep={(step) => void studio.step(step)}
           onPlaceChange={(place: ScreeningPlace) => props.onPlaceChange(place)}

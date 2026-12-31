@@ -57,6 +57,7 @@ import {
   findEvent,
   isEnumName,
   isViewerEvent,
+  shapeOf,
   typeOfClass,
   type ApiClass,
   type LightChange,
@@ -656,7 +657,8 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
       .find((s) => s.id === id)
       ?.setup.objects.find((o) => o.id === object)?.model;
     if (model === undefined) return 'unknown';
-    if (typeof model !== 'string') return 'standIn';
+    // A simple shape or 3D text is what it is: no model is coming for it (spec 03, `shape`).
+    if (typeof model !== 'string') return shapeOf(model) ? 'none' : 'standIn';
     const imported = production.manifest.models.find((m) => m.item.id === model)?.item;
     if (imported) return imported.joints === 'prop-only' ? 'none' : imported.joints;
     const catalogue = this.#setup.catalogue ?? SHIPPED_CATALOGUE;

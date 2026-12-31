@@ -325,7 +325,8 @@ export function openStart(start: EvalProduction, request = ''): OpenedStart {
   const models: PackedModel[] = (named ?? []).map((m) => imported(m.id, m.class, m.displayName));
   const inCast = (o: StartObject) => scenes.some((s) => s.cast?.some((c) => same(c, o.item)));
   for (const object of start.objects) {
-    let model: Item = object.item as BackstageId;
+    let model: Item =
+      object.says === undefined ? (object.item as BackstageId) : { standIn: object.item };
     if (object.displayName) {
       const packed = imported(
         `class/${object.class}/${object.name}`,
@@ -352,6 +353,18 @@ export function openStart(start: EvalProduction, request = ''): OpenedStart {
       if (!added.ok) throw new Error(`Can't add ${object.name}.`);
       p = added.step.production;
     }
+    const { says } = object;
+    if (says !== undefined)
+      p = {
+        ...p,
+        scenes: p.scenes.map((s) => ({
+          ...s,
+          setup: {
+            ...s.setup,
+            objects: s.setup.objects.map((o) => (o.id === object.name ? { ...o, text: says } : o)),
+          },
+        })),
+      };
   }
   p = { ...p, manifest: { ...p.manifest, models } };
 

@@ -45,6 +45,7 @@ import { gaitClipNames, strideSpeed, type Gaits } from '../gaits.ts';
 import { Body } from '../humanoid/body.ts';
 import { armHang } from './arm-room.ts';
 import type { Box } from '../hull.ts';
+import { jointFronts } from '../joint-places.ts';
 import { lightShape, type Shape, type Wings } from '../timeline.ts';
 import { modelLightness } from './main-colour.ts';
 import { plainMaterial } from './materials.ts';
@@ -244,7 +245,7 @@ export class ModelLibrary {
     });
     const root = new TransformNode(object, this.scene);
     try {
-      return this.setUp(object, cls, model, copy, root);
+      return this.setUp(object, id, cls, model, copy, root);
     } catch (e) {
       // Nothing half placed stays in the scene, beside the stand-in it becomes.
       copy.dispose();
@@ -256,6 +257,7 @@ export class ModelLibrary {
   /** Makes a fresh copy the object's: under its root, with its surfaces, joints and gaits. */
   private setUp(
     object: ObjectId,
+    id: BackstageId,
     cls: StoryClass,
     model: LoadedModel,
     copy: InstantiatedEntries,
@@ -318,6 +320,8 @@ export class ModelLibrary {
     const wings = winged ? wingsOf(view, clips, joints, meshes) : undefined;
     // How low its arms can hang beside its body (owner's choice, 24 Nov).
     const hang = human ? armHang(meshes, joints, jointPlaces) : undefined;
+    const turns = view.jointTurns();
+    const parents = parentsOf(joints);
     return {
       view,
       shape: {
@@ -325,8 +329,10 @@ export class ModelLibrary {
         box,
         ...(file.solid ? { solid: file.solid } : {}),
         jointPlaces,
-        jointTurns: view.jointTurns(),
-        jointParents: parentsOf(joints),
+        jointTurns: turns,
+        // Alice's own models have joints made to point: a hand's along its fingers.
+        jointFronts: id.startsWith('alice/') ? turns : jointFronts(jointPlaces, parents),
+        jointParents: parents,
         rods: () => rods.rods(),
         jointBoxes: () => rods.boxes(),
         clips,
