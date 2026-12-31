@@ -40,7 +40,7 @@ import {
   type ReactNode,
 } from 'react';
 import { LostPicture } from '../stage/LostPicture.tsx';
-import { makeStage, type StageMaker } from '../stage/makeStage.ts';
+import { makeStage, type ShownStage, type StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useShownStage } from '../stage/useShownStage.ts';
 import { movedCloser } from '../learn/closer.ts';
@@ -275,10 +275,31 @@ export default function SceneView(props: SceneViewProps) {
   // says so (section 7.4), as a change to the scene's music does; either way the set-up as it is
   // now shows.
   const changed = useRef<{ scene: SceneId; running: boolean; production: Production } | null>(null);
+  // Whether the stage draws: not out of sight, nor while a run holds the picture.
+  const active = props.active ?? true;
+  const seen = useRef(active);
+  const holding = useRef(false);
+  const drawOrNot = (on: ShownStage) => {
+    if (seen.current && !holding.current) on.startLive?.();
+    else on.stopLive?.();
+  };
   useEffect(() => {
     if (!stage) return;
     const production = rehearsed;
+    // A scene changed while its run held the picture. It's let go here, not as that run goes: the
+    // stage may be going with it.
+    if (holding.current) {
+      holding.current = false;
+      drawOrNot(stage);
+    }
+    // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
+    let gone = false;
     const rehearsal = new Rehearsal({
+      hold: (on) => {
+        if (gone) return;
+        holding.current = on;
+        drawOrNot(stage);
+      },
       production,
       scene,
       stage,
@@ -311,8 +332,6 @@ export default function SceneView(props: SceneViewProps) {
     wentDark.current = false;
     slot.set(rehearsal);
     const setup = production.scenes.find((s) => s.id === scene)?.setup;
-    // The learner has gone to another scene, or changed this one: what's still loading isn't shown.
-    let gone = false;
     void models
       .prepare(setup ? setupModels(setup) : [])
       .then(() => (gone ? undefined : rehearsal.showSetup()))
@@ -353,15 +372,11 @@ export default function SceneView(props: SceneViewProps) {
   }, [stage, rehearsed, scene]);
 
   // Out of sight: pause, and stop drawing until the tab shows again.
-  const active = props.active ?? true;
   useEffect(() => {
     if (!stage) return;
-    if (active) {
-      stage.startLive?.();
-      return;
-    }
-    slot.get()?.pause();
-    stage.stopLive?.();
+    seen.current = active;
+    if (!active) slot.get()?.pause();
+    drawOrNot(stage);
   }, [active, stage, slot]);
 
   const state = useSyncExternalStore(slot.subscribe, slot.state);
