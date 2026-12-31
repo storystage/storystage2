@@ -40,9 +40,9 @@ const WHY: Readonly<Record<PictureRefusal | 'missing', string>> = {
   missing: 'It isn’t in the Alice file',
 };
 const PLAIN = ', so you’ll see a plain colour there.';
-/** Said once, after the last billboard a learner could put it right on. */
+/** Said once, after the last picture a learner could put right. */
 const TIP =
-  ' You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in the billboard’s settings.';
+  ' You can add a picture yourself: save it as a smaller PNG or JPEG, then choose “Add a picture” in its settings.';
 
 /** Whose setting stops pictures being added. Only a school's own may name the school. */
 export type PicturesOff = 'school' | 'device';
@@ -97,7 +97,7 @@ export async function addAlicePictures(
       if (!made.ok && made.code === 'filmFull' && held >= FILM_PICTURE_LIMITS.pictures) full = made;
     }
     if (!made?.ok) {
-      if (isBoard(p, object) && made?.code !== 'filmFull') tipAt = gaps.length;
+      if (made?.code !== 'filmFull') tipAt = gaps.length;
       gaps.push({
         kind: 'value',
         what: nameOf(picture),
