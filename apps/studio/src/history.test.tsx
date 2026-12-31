@@ -14,6 +14,9 @@ function setUp(over: 'nothing' | 'dialog' | 'menu') {
     return (
       <ThemeRoot>
         <button type="button">Stage</button>
+        {['text', 'number', 'radio', 'checkbox', 'range'].map((type) => (
+          <input key={type} type={type} aria-label={type} />
+        ))}
         <Dialog isOpen={over === 'dialog'} onOpenChange={() => {}} title="Delete?">
           <p>Words</p>
         </Dialog>
@@ -38,6 +41,21 @@ describe('the Undo keys', () => {
     const undo = setUp('nothing');
     ctrlZ(screen.getByRole('button', { name: 'Stage' }));
     expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it.each(['radio', 'checkbox', 'range'])(
+    'undo a choice just made, with the focus still on its %s',
+    (type) => {
+      const undo = setUp('nothing');
+      ctrlZ(screen.getByLabelText(type));
+      expect(undo).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['text', 'number'])('leave typing in a %s box to the box', (type) => {
+    const undo = setUp('nothing');
+    ctrlZ(screen.getByLabelText(type));
+    expect(undo).not.toHaveBeenCalled();
   });
 
   it('do nothing from a dialog, nor from the page while one is open', () => {
