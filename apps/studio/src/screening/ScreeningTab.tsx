@@ -95,6 +95,7 @@ import { isDrag } from '../moving/stageMoves.ts';
 import { useAskWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
 import { saveFilm, saveFilmTo } from './saveFilm.ts';
+import { fewPictures } from './fewPictures.ts';
 import { useFilmCredits } from './useFilmCredits.ts';
 import { useSavedPlace, type PlaceKeeper } from './useSavedPlace.ts';
 import type { StudioSoundOut } from '../sound/rehearseSounds.ts';
@@ -416,6 +417,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
       seed: SEED,
       // Made on the first Play, in the press, so no audio starts before it.
       wake: () => props.soundOut?.get()?.wake(),
+      pictures: () => fewPictures(),
       sounds: (timeline) => {
         const out = props.soundOut?.get();
         return out ? measuredSounds(latest.current, timeline, out, soundSource) : null;
