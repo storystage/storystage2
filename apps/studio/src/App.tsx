@@ -18,6 +18,7 @@ import {
   openFromPicker,
   openProduction,
   saveCopy,
+  usedPictures,
   type FilmKind,
   type OpenedProduction,
   type Production,
@@ -236,6 +237,7 @@ type AliceStep =
       readonly report: ImportReport;
       readonly models: readonly string[];
       readonly sounds: readonly string[];
+      readonly pictures: number;
     };
 
 /** A film as opened, with its kept sounds' names when the folder gave them (S4's #711). */
@@ -863,6 +865,7 @@ function StudioApp({
       report,
       models,
       sounds: soundsOf(production, files.sounds ?? new Map()).map((sound) => sound.name),
+      pictures: usedPictures(production).length,
     });
   };
 
