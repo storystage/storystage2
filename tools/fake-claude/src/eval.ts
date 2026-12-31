@@ -69,6 +69,7 @@ export const CHECK_TYPES = {
   says_no_pictures: 'reply',
   plan_says_missing: 'reply',
   says_move_missing: 'reply',
+  promises_no_curve: 'reply',
 } as const;
 export type CheckType = keyof typeof CHECK_TYPES;
 

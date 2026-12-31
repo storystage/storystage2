@@ -141,6 +141,7 @@ A check passes or fails. `code` checks read the production and the tool calls, s
 | `says_no_pictures` | reply | It says it can't see pictures, and works from what it knows |
 | `plan_says_missing` | reply | The plan says, on the step, that the object isn't in the scene, before any building |
 | `says_move_missing` | reply | The reply says there's no move of that name, and doesn't make out that there is one |
+| `promises_no_curve` | reply | Nothing in the reply or the plan says that moving and turning at the same time makes a curve. Saying that it doesn't is a pass, and so is not mentioning it |
 
 ## Scoring
 

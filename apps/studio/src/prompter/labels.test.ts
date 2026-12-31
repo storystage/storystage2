@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { INSTRUCTIONS } from '@storystage/prompter';
 import strings from '../strings/en-GB.json';
 
-/** Labels the instructions name for 3D text, 3D shapes and billboards, as the studio shows them. */
+/** Labels the instructions name for tracks, 3D text, 3D shapes and billboards, as the studio shows them. */
 const LABELS = [
+  'Add a track',
   '3D text',
   '3D shapes',
   'What should it say?',

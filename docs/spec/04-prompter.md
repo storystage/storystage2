@@ -1258,6 +1258,7 @@ The instructions give advice only where a film would play wrongly and nothing wo
 - **Winning at a score:** the if goes straight after each step that changes the score, in the same event. An if at the start of a scene asks once, before anybody has scored.
 - **A track that isn't a loop:** `goAlong` isn't repeated on it, as each go would start with a straight run back through the scenery (spec 24, section 3). It goes forwards and then backwards, or the learner makes the track a loop.
 - **Somebody riding:** a `setVehicle` step first, and then only what they ride on goes along the track.
+- **A curve:** a `move` and a `turn` at the same time don't make one. The stage works a move out from the way the object faces as it starts, so it goes straight on, turning as it goes. Claude, told nothing, promised learners a curve in both full live runs of 22 Nov 2026 (together-05 and explain-02). So it sends the object along a track, or says that the learner can add one. A smooth `moveTo` isn't offered: it curves, but never turns the object (S6 and S7, 31 Dec 2026).
 
 #### Building, ticks and keeping
 

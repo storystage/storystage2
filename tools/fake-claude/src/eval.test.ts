@@ -49,7 +49,9 @@ describe('the evaluation set', () => {
       // (decision 0097): those rows start from the same film, made interactive.
       const interactive = ['event-01', 'event-02', 'event-03', 'event-05'].includes(old.id);
       expect(row?.start).toBe(interactive ? `${old.start}-interactive` : old.start);
-      expect(row?.checks.length).toBe(old.checks.length);
+      // explain-02 has one more: a do together was once explained by a curve it doesn't make (31 Dec).
+      const more = old.id === 'explain-02' ? 1 : 0;
+      expect(row?.checks.length).toBe(old.checks.length + more);
     }
   });
 
