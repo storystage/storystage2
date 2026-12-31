@@ -137,7 +137,7 @@ const PART =
   'Some of its joints were turned in Alice’s scene editor, and some of those turns couldn’t come across. You can finish its pose on the Production stage.';
 
 const PARTS =
-  'Some of its parts were moved in Alice’s scene editor. In StoryStage a prop’s parts can’t move, so they’re in their usual places.';
+  'Some of its parts were moved in Alice’s scene editor. StoryStage couldn’t bring that in, so they’re in their usual places.';
 
 /**
  * The world with each pose in its set-up, and out of the report. `backstage` gives the file of one

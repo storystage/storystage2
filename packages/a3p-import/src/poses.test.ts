@@ -215,7 +215,7 @@ describe('withPoses', () => {
       expect(prop.jointPlaces).toBeUndefined();
       expect(prop.gaps[1]).toMatchObject({
         what: 'witch’s joints',
-        why: expect.stringMatching(/a prop’s parts can’t move/) as string,
+        why: expect.stringMatching(/^Some of its parts were moved/) as string,
       });
       expect((await moved(bigger, { cls: 'Prop' })).gaps).toHaveLength(1);
     });
