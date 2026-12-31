@@ -43,6 +43,7 @@ import {
 } from '@storystage/story-api';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
+import { drawnFrom } from './drawn-side.ts';
 import { FilmLooks } from './film-looks.ts';
 import type {
   EditEvent,
@@ -722,13 +723,12 @@ export class BabylonStage implements EditableStage {
 
   /** A click on the picture, in its own pixels from the top left. Before there's a scene, nothing. */
   click(x: number, y: number): void {
-    const { scene } = this;
-    if (!scene) return;
-    this.placeForPicking(scene);
-    const hit = scene.pick(x, y, (m) => m.isEnabled() && this.owners.has(m));
-    const object = hit.pickedMesh ? this.owners.get(hit.pickedMesh)! : null;
+    if (!this.scene) return;
     const across = x / this.engine.getRenderWidth();
     const up = 1 - y / this.engine.getRenderHeight();
+    // The picture may be drawn smaller than it's shown.
+    const { width, height } = this.viewSize();
+    const object = this.objectHit(this.rayAt(across * width, (1 - up) * height))?.object ?? null;
     this.fire({ kind: 'click', object, x: across, y: up, at: this.time() });
   }
 
@@ -2220,13 +2220,22 @@ export class BabylonStage implements EditableStage {
     { origin: o, direction: d }: Ray,
     which: (mesh: AbstractMesh) => boolean = () => true,
   ): { object: ObjectId; distance: number } | null {
+    let isDrawn: ReturnType<typeof drawnFrom>;
     const hit = scene.pickWithRay(
       new PickRay(
         new Vector3(o.x, o.y, o.z),
         new Vector3(d.x, d.y, d.z),
         scene.activeCamera?.maxZ ?? VIEW_FAR,
       ),
-      (m) => m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m),
+      (m) => {
+        const counts =
+          m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m);
+        // Babylon.js asks for a mesh, and then for its triangles before the next.
+        if (counts) isDrawn = drawnFrom(m);
+        return counts;
+      },
+      false,
+      (a, b, c, ray) => isDrawn(a, b, c, ray.direction),
     );
     return hit?.pickedMesh
       ? { object: this.owners.get(hit.pickedMesh)!, distance: hit.distance }

@@ -1075,9 +1075,11 @@ function isAmber(r: number, g: number, b: number): boolean {
 }
 
 /** Live on the page's canvas: the real input path, and frames drawn against the clock. */
-async function goLive() {
+async function goLive(quality: 'low' | 'standard' = 'standard') {
   const canvas = document.getElementById('stage') as HTMLCanvasElement;
-  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2' });
+  // Its size on the page is the page's, as in the apps, however small it's drawn.
+  Object.assign(canvas.style, { width: `${W}px`, height: `${H}px` });
+  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2', quality });
   const setup = { ...redCat, objects: [{ ...redCat.objects[0]!, transform: IDENTITY }] };
   await stage.load(setup);
   const heard: StageEvent[] = [];

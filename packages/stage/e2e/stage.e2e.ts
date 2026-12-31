@@ -609,6 +609,28 @@ test('takes clicks and keys on the live canvas, and lets Tab move on', async ({ 
   expect(problems).toEqual([]);
 });
 
+test('takes a click where it is, when the picture is drawn smaller than it is shown', async ({
+  page,
+}) => {
+  const problems = await open(page);
+  await call(page, 'goLive', 'low');
+  const live = <T>(name: string) =>
+    page.evaluate(
+      (name) =>
+        (window as unknown as { stageLive: Record<string, () => unknown> }).stageLive[name]!(),
+      name,
+    ) as Promise<T>;
+  await expect.poll(() => live<number>('frames')).toBeGreaterThan(3);
+  const canvas = page.locator('#stage');
+  await canvas.click({ position: { x: 320, y: 170 } });
+  await canvas.click({ position: { x: 10, y: 10 } });
+  const heard = await live<{ object: string | null; x: number }[]>('heard');
+  expect(heard.map((e) => e.object)).toEqual(['cat', null]);
+  expect(heard[0]!.x).toBeCloseTo(0.5, 2);
+  await live('stop');
+  expect(problems).toEqual([]);
+});
+
 test('moves something small on the view with the mouse or a finger, and never by its handles (S5)', async ({
   page,
 }) => {
