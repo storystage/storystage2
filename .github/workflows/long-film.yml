@@ -1,0 +1,35 @@
+# TRIAL ONLY, never merged: a test copy of the Windows app that makes 15-minute films (S1, 31 Dec 2026).
+# The copy isn't a release. It has a name, folder and identifier of its own, no updates, no debugging
+# port and no key.
+name: Saved names test
+on:
+  push:
+    branches: [s8/save-names-trial]
+permissions:
+  contents: read
+jobs:
+  names:
+    name: saved names
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - run: node apps/desktop/scripts/fetch-models.mjs
+      - run: pnpm -w run backstage:fetch
+      - run: pnpm -w run speech:fetch
+      - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: Build the test app
+        working-directory: apps/desktop
+        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
+      - name: Save each kind of file
+        run: pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts film-writer -g "keeps its own ending" --retries=0
