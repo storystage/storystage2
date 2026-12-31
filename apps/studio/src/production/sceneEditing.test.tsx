@@ -157,7 +157,6 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(screen.getByText('In this shot: penguin, fox')).toBeTruthy();
   });
 
-  // A press before then threw "nothing called camera", and did nothing (27 Dec 2026).
   it('has the stage say an empty billboard’s best size only where a picture can be added', async () => {
     const said = (fake: FakeStage) =>
       fake.calls.filter((c) => c.method === 'emptyBoards').at(-1)?.args[0];
@@ -171,6 +170,7 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     expect(said(off.fake())).toBeNull();
   });
 
+  // A press before then threw "nothing called camera", and did nothing (27 Dec 2026).
   it('leaves the view’s buttons off until the set-up is on the stage', async () => {
     let arrive = () => {};
     const held = new Promise<void>((resolve) => (arrive = resolve));
