@@ -19,18 +19,7 @@ export function lostPicturesMessage(
   );
   const names = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(boards);
   const many = lost.length > 1;
-  // Nobody can add a picture to a shape, so only a billboard's can be put back.
-  const shapes = lost.filter((l) => l.side === null).length;
-  const gone =
-    shapes === 0
-      ? many
-        ? 'billboard.lost.goneMany'
-        : 'billboard.lost.goneOne'
-      : shapes < lost.length
-        ? 'billboard.lost.goneMixed'
-        : many
-          ? 'billboard.lost.goneShapes'
-          : 'billboard.lost.goneShape';
+  const gone = many ? 'billboard.lost.goneMany' : 'billboard.lost.goneOne';
   return [
     words.t(many ? 'billboard.lost.many' : 'billboard.lost.one', { names }),
     ...(readOnly ? [] : [words.t(gone)]),

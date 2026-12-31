@@ -60,23 +60,15 @@ describe('a film whose pictures can’t be opened', () => {
     );
   });
 
-  it('names a shape without a side, and never says to add its picture again', () => {
+  it('names a shape without a side', () => {
     expect(lostPicturesMessage(p, [lost(1, 'ball', null)], false)).toBe(
       'StoryStage can’t show the picture on ball in scene 2, so you’ll see a plain colour there. ' +
-        'The picture won’t be in the film after you next save it.',
+        'The picture won’t be in the film after you next save it. To put it back, add it again.',
     );
     const two = [lost(1, 'ball', null), lost(0, 'box', null)];
     expect(lostPicturesMessage(p, two, false)).toBe(
       'StoryStage can’t show the pictures on box in scene 1 and ball in scene 2, so you’ll see a plain colour there. ' +
-        'The pictures won’t be in the film after you next save it.',
-    );
-  });
-
-  it('says that only the billboards’ can be added again, when shapes have lost theirs too', () => {
-    const both = [lost(1, 'ball', null), lost(1, 'sign')];
-    expect(lostPicturesMessage(p, both, false)).toBe(
-      'StoryStage can’t show the pictures on ball in scene 2 and the front of sign in scene 2, so you’ll see a plain colour there. ' +
-        'The pictures won’t be in the film after you next save it. You can add the ones on billboards again.',
+        'The pictures won’t be in the film after you next save it. To put them back, add them again.',
     );
   });
 
