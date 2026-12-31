@@ -73,10 +73,14 @@ jobs:
             films/*) film="tools/compare-films/$FILM.storystage" ;;
             *) film="apps/studio/e2e/$FILM" ;;
           esac
-          node tools/compare-films/src/cli.ts --before before --after after --out "$RUNNER_TEMP/compared" "$film"
-          cat "$RUNNER_TEMP"/compared/*.md >> "$GITHUB_STEP_SUMMARY"
           echo "NAME=${FILM//\//-}" >> "$GITHUB_ENV"
+          node tools/compare-films/src/cli.ts --before before --after after --out "$RUNNER_TEMP/compared" "$film"
+      # The step above fails for a film that couldn't be compared, never for a difference.
+      - name: Put the report on the run's page
+        if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP"/compared/*.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && env.NAME }}
         with:
           name: compared ${{ env.NAME }}
           path: ${{ runner.temp }}/compared/*.md

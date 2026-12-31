@@ -16,9 +16,16 @@ It says **what** changed, never whether it should have. Somebody looks at each d
 
 **It doesn't compare** how anything sounds (only which sounds play, when and for how long), how captions look, the title and credits, the video file, or the graphics of a real card: it draws in software, so that one version gives the same pixels every time. A change that lasts under a tenth of a second, in a pose alone, could be missed. A story to play goes on by itself after five seconds, as an export does, so what a click or a key starts isn't compared.
 
+**Not a fault, if a report says it:**
+
+- A film that reaches the longest a film can be lasts 15 minutes. In 0.1.4 it was 10.
+- A film with a sound or a picture that somebody answered "not sure" for may be refused, as an export refuses it. It comes out as "The film couldn't be drawn".
+
+**When films with variables of their own are compared,** give `traceScene` each scene's values, `timeline.scenes[i].variables`: it starts every scene with the film's first values. No film from 0.1.4 has any.
+
 ## On GitHub
 
-Run **Compare films** from the Actions tab, with the two commits. Each film has its own job, and its report is on the run's page. Reports have words and numbers only: pictures aren't kept there.
+Run **Compare films** from the Actions tab, with the two commits. Each film has its own job, and its report is on the run's page. Reports have words and numbers only: pictures aren't kept there. **A job fails only when its film couldn't be compared:** nothing was drawn, or something went wrong as it played, in either version. A green one can still have differences to look at.
 
 ## `films/moves-0.1.4.storystage`
 

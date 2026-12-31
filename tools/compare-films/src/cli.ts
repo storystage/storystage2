@@ -165,16 +165,21 @@ async function play(
   }
 }
 
+/** A film's name as a folder's: it may be somebody else's film, with any name. */
+const folderOf = (name: string) => name.replace(/[^\p{L}\p{N} ()_-]+/gu, '-');
+const escaped = (words: string) => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 /** Moments of the film, side by side. */
 function sideBySide(
   name: string,
   moments: readonly { readonly words: string; readonly at: number }[],
 ): string {
+  const from = encodeURIComponent(folderOf(name));
   const rows = moments.map(
     ({ words, at }) =>
-      `<p>${words}</p><div><img src="${name}/before/${at}.png"><img src="${name}/after/${at}.png"></div>`,
+      `<p>${escaped(words)}</p><div><img src="${from}/before/${at}.png"><img src="${from}/after/${at}.png"></div>`,
   );
-  return `<!doctype html><meta charset="utf-8"><title>${name}</title><style>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}img{width:100%}</style><h1>${name}</h1><p>Earlier version on the left.</p>${rows.join('')}`;
+  return `<!doctype html><meta charset="utf-8"><title>${escaped(name)}</title><style>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}img{width:100%}</style><h1>${escaped(name)}</h1><p>Earlier version on the left.</p>${rows.join('')}`;
 }
 
 const pages = { before: join(out, 'page-before'), after: join(out, 'page-after') };
@@ -194,10 +199,12 @@ const browser = await chromium.launch({
   ...(process.env['COMPARE_CHANNEL'] ? { channel: process.env['COMPARE_CHANNEL'] } : {}),
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+const failed: string[] = [];
 try {
   const only = values.times?.split(',').map((time) => Math.round(Number(time) * A_SECOND));
   for (const path of positionals) {
     const film = await read(resolve(path));
+    const folder = folderOf(film.name);
     const runs = {} as Record<'before' | 'after', FilmRun>;
     for (const which of ['before', 'after'] as const) {
       const started = Date.now();
@@ -205,7 +212,7 @@ try {
         browser,
         urlOf(which),
         film,
-        values.pictures || only ? join(out, film.name, which) : null,
+        values.pictures || only ? join(out, folder, which) : null,
         only,
       );
       console.log(
@@ -214,15 +221,18 @@ try {
     }
     if (only) {
       const moments = only.map((at) => ({ words: `At ${at / A_SECOND} s`, at }));
-      writeFileSync(join(out, `${film.name}.html`), sideBySide(film.name, moments));
+      writeFileSync(join(out, `${folder}.html`), sideBySide(film.name, moments));
+      for (const which of ['before', 'after'] as const)
+        for (const problem of runs[which].problems) console.error(`${which}: ${problem}`);
+      if (runs.before.problems.length + runs.after.problems.length > 0) failed.push(film.name);
       continue;
     }
     const found = compare(runs.before, runs.after);
     const part = `${report(film.name, found)}\n`;
-    writeFileSync(join(out, `${film.name}.md`), part);
+    writeFileSync(join(out, `${folder}.md`), part);
     if (values.pictures)
       writeFileSync(
-        join(out, `${film.name}.html`),
+        join(out, `${folder}.html`),
         sideBySide(
           film.name,
           found.differences.flatMap(({ words, frames }) =>
@@ -231,8 +241,14 @@ try {
         ),
       );
     console.log(part);
+    if (found.failed) failed.push(film.name);
   }
 } finally {
   await browser.close();
   for (const server of Object.values(servers)) server.close();
+}
+// Differences are for somebody to look at. A film that couldn't be compared mustn't look like a pass.
+if (failed.length > 0) {
+  console.error(`Not compared properly: ${failed.join(', ')}. The words above say why.`);
+  process.exitCode = 1;
 }

@@ -37,11 +37,69 @@ export interface Comparison {
   /** Pictures whose every pixel is the same, of all of them. */
   readonly same: number;
   readonly pictures: number;
+  /**
+   * Something went wrong in either version, or it drew nothing, so finding no difference would
+   * prove nothing.
+   */
+  readonly failed: boolean;
 }
 
 const seconds = (us: number) => `${(us / 1e6).toFixed(2)} s`;
 const atFrame = (frame: number) => `${(frame / A_SECOND).toFixed(1)} s`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+interface Ran {
+  /** Which block, and which time it ran: a loop runs one again and again. */
+  readonly key: string;
+  readonly scene: string;
+  /** From its own scene's start: one late scene mustn't make every later block late. */
+  readonly in: number;
+}
+
+function ranIn(run: FilmRun): readonly Ran[] {
+  const times = new Map<string, number>();
+  return run.blocks.map(({ scene, node, at }) => {
+    const nth = (times.get(`${scene} ${node}`) ?? 0) + 1;
+    times.set(`${scene} ${node}`, nth);
+    const from = run.scenes.findLast((s) => s.scene === scene && s.start <= at)?.start ?? 0;
+    return { key: `${scene} ${node} ${nth}`, scene, in: at - from };
+  });
+}
+
+/** Blocks that no longer run, are new, run in another order or start at another time. */
+function blocks(a: FilmRun, b: FilmRun): string[] {
+  const [was, now] = [ranIn(a), ranIn(b)];
+  const [old, later] = [was, now].map((ran) => new Map(ran.map((r) => [r.key, r])));
+  const where = (r: Ran) => {
+    const { scenes } = a.scenes.some((s) => s.scene === r.scene) ? a : b;
+    return `in scene ${scenes.findIndex((s) => s.scene === r.scene) + 1} at ${seconds(r.in)}`;
+  };
+  const found: string[] = [];
+  const gone = was.filter((r) => !later!.has(r.key));
+  const added = now.filter((r) => !old!.has(r.key));
+  if (gone.length > 0)
+    found.push(
+      `${plural(gone.length, 'block no longer runs', 'blocks no longer run')}. The first was ${where(gone[0]!)}.`,
+    );
+  if (added.length > 0)
+    found.push(
+      `${plural(added.length, 'block is new', 'blocks are new')}. The first is ${where(added[0]!)}.`,
+    );
+  const kept = was.filter((r) => later!.has(r.key));
+  const order = now.filter((r) => old!.has(r.key));
+  const swapped = kept.find((r, i) => order[i]!.key !== r.key);
+  if (swapped) found.push(`Blocks run in another order, from the one ${where(swapped)}.`);
+  const moved = kept
+    .map((r) => ({ ...r, by: later!.get(r.key)!.in - r.in }))
+    .filter(({ by }) => by !== 0);
+  if (moved.length > 0) {
+    const most = moved.reduce((x, y) => (Math.abs(y.by) > Math.abs(x.by) ? y : x));
+    found.push(
+      `${plural(moved.length, 'block starts', 'blocks start')} at another time. The most: ${seconds(Math.abs(most.by))} ${most.by > 0 ? 'later' : 'sooner'}, ${where(most)}.`,
+    );
+  }
+  return found;
+}
 
 function timing(a: FilmRun, b: FilmRun): Difference[] {
   const found: Difference[] = [];
@@ -59,29 +117,7 @@ function timing(a: FilmRun, b: FilmRun): Difference[] {
     else if (now.own !== was.own)
       say(`Scene ${i + 1}’s blocks take ${seconds(now.own)}. They took ${seconds(was.own)}.`);
   });
-  // Each block's start, from its own scene's: one late scene mustn't make every later block late.
-  const starts = (run: FilmRun) => {
-    const sceneStart = new Map(run.scenes.map((s) => [s.scene, s.start]));
-    return run.blocks.map((block) => ({
-      ...block,
-      in: block.at - (sceneStart.get(block.scene) ?? 0),
-    }));
-  };
-  const [was, now] = [starts(a), starts(b)];
-  if (was.length !== now.length) say(`${plural(now.length, 'block')} ran. It was ${was.length}.`);
-  const moved = was.flatMap((block, i) => {
-    const other = now[i];
-    return other && other.node === block.node && other.in !== block.in
-      ? [{ scene: block.scene, at: block.in, by: other.in - block.in }]
-      : [];
-  });
-  if (moved.length > 0) {
-    const most = moved.reduce((x, y) => (Math.abs(y.by) > Math.abs(x.by) ? y : x));
-    const scene = a.scenes.findIndex((s) => s.scene === most.scene) + 1;
-    say(
-      `${plural(moved.length, 'block starts', 'blocks start')} at another time. The most: ${seconds(Math.abs(most.by))} ${most.by > 0 ? 'later' : 'sooner'}, in scene ${scene} at ${seconds(most.at)}.`,
-    );
-  }
+  blocks(a, b).forEach(say);
   return found;
 }
 
@@ -105,8 +141,14 @@ function placesOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
     const apart = { metres: 0, degrees: 0, size: 0 };
     const when = { metres: 0, degrees: 0, size: 0 };
     let shows = -1;
+    let lost = -1;
     for (let i = 0; i < steps; i++) {
       const [p, q] = [was.slice(i * EACH, (i + 1) * EACH), now.slice(i * EACH, (i + 1) * EACH)];
+      // Nothing is ever more than NaN, so it would pass for no difference below.
+      if (![...p, ...q].every(Number.isFinite)) {
+        if (lost < 0) lost = a.times[i]!;
+        continue;
+      }
       const by = {
         metres: Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!),
         degrees: turned(p, q),
@@ -125,6 +167,7 @@ function placesOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
         `turned up to ${Math.round(apart.degrees)}° away, at ${seconds(when.degrees)}`,
       apart.size > LIMITS.size &&
         `up to ${Math.round(apart.size * 100)}% another size, at ${seconds(when.size)}`,
+      lost >= 0 && `at a place that isn’t a number, from ${seconds(lost)}`,
       shows >= 0 && `showing in one version and not the other, from ${seconds(shows)}`,
     ].filter((part) => part !== false);
     if (parts.length > 0) say(`${name} is ${parts.join('; ')}.`);
@@ -132,9 +175,11 @@ function placesOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
   const zoom = { by: 0, at: 0 };
   a.lens.forEach((was, i) => {
     const by = Math.abs((b.lens[i] ?? was) - was) / Math.max(1e-6, was);
-    if (by > zoom.by) Object.assign(zoom, { by, at: a.times[i]! });
+    if (by > zoom.by || (Number.isNaN(by) && !Number.isNaN(zoom.by)))
+      Object.assign(zoom, { by, at: a.times[i]! });
   });
-  if (zoom.by > LIMITS.size)
+  if (Number.isNaN(zoom.by)) say(`the camera’s zoom isn’t a number, at ${seconds(zoom.at)}.`);
+  else if (zoom.by > LIMITS.size)
     say(`the camera’s zoom is up to ${Math.round(zoom.by * 100)}% away, at ${seconds(zoom.at)}.`);
   return found;
 }
@@ -173,7 +218,9 @@ function wordsOf(scene: number, a: ScenePlaces, b: ScenePlaces): Difference[] {
     ...lines('line', a.said, b.said),
     ...lines('caption', a.captions, b.captions),
     ...(a.error === b.error
-      ? []
+      ? a.error === null
+        ? []
+        : [`stops with “${a.error}” in both versions`]
       : [
           b.error === null
             ? `no longer stops with “${a.error}”`
@@ -233,8 +280,14 @@ function checks(a: FilmRun, b: FilmRun): Difference[] {
 /** Stretches of the film whose pictures look different, joined when under half a second apart. */
 function pictures(a: FilmRun, b: FilmRun): Difference[] {
   const [ga, gb] = [a, b].map((run) => Buffer.from(run.pictures.grids, 'base64'));
-  const frames = Math.min(a.pictures.hashes.length, b.pictures.hashes.length);
+  const [was, now] = [a.pictures.hashes.length, b.pictures.hashes.length];
+  const frames = Math.min(was, now);
   const found: Difference[] = [];
+  if (was !== now)
+    found.push({
+      kind: 'pictures',
+      words: `${plural(now, 'picture was', 'pictures were')} drawn. It was ${was}.`,
+    });
   const spans: { from: number; to: number; most: number; by: number; blocks: number }[] = [];
   for (let f = 0; f < frames; f++) {
     if (a.pictures.hashes[f] === b.pictures.hashes[f]) continue;
@@ -269,6 +322,9 @@ function pictures(a: FilmRun, b: FilmRun): Difference[] {
   return found;
 }
 
+/** Whether the film didn't open, or something stopped it part-way. */
+const wentWrong = (run: FilmRun) => run.opened === 'broken' || run.problems.length > 0;
+
 export function compare(a: FilmRun, b: FilmRun): Comparison {
   const all = Math.max(a.pictures.hashes.length, b.pictures.hashes.length);
   const same = a.pictures.hashes.filter((hash, i) => hash === b.pictures.hashes[i]).length;
@@ -278,10 +334,18 @@ export function compare(a: FilmRun, b: FilmRun): Comparison {
       kind: 'opens',
       words: `${b.opened === 'open' ? 'Opens' : 'Doesn’t open'}${b.problems.length ? ` (${b.problems.join(' ')})` : ''}. It was: ${a.opened === 'open' ? 'opens' : 'doesn’t open'}${a.problems.length ? ` (${a.problems.join(' ')})` : ''}.`,
     });
+  else if (wentWrong(a))
+    differences.push({
+      kind: 'opens',
+      words: `In both versions: ${a.problems.join(' ') || 'the film doesn’t open.'}`,
+    });
   for (const m of b.missing)
     if (!a.missing.includes(m)) differences.push({ kind: 'missing', words: `Now missing: ${m}` });
   for (const m of a.missing)
     if (!b.missing.includes(m)) differences.push({ kind: 'missing', words: `Found now: ${m}` });
+  const neither = a.missing.filter((m) => b.missing.includes(m));
+  if (neither.length > 0)
+    differences.push({ kind: 'missing', words: `Missing in both versions: ${neither.join('; ')}` });
   differences.push(...timing(a, b));
   a.places.forEach((was, i) => {
     const now = b.places.find((p) => p.scene === was.scene);
@@ -289,19 +353,30 @@ export function compare(a: FilmRun, b: FilmRun): Comparison {
   });
   differences.push(...soundsOf(a, b));
   differences.push(...checks(a, b), ...pictures(a, b));
-  return { differences, same, pictures: all };
+  const failed = [a, b].some(
+    (run) =>
+      wentWrong(run) ||
+      run.pictures.hashes.length === 0 ||
+      run.places.some((p) => p.error !== null),
+  );
+  return { differences, same, pictures: all, failed };
 }
 
 /** One film's part of the report, in Markdown. */
-export function report(film: string, { differences, same, pictures: all }: Comparison): string {
+export function report(
+  film: string,
+  { differences, same, pictures: all, failed }: Comparison,
+): string {
   const of = `${same} of ${all} pictures are the same to the last pixel.`;
   // Nothing drawn is never "the same": a film that couldn't be played proves nothing.
   const verdict =
     all === 0
       ? '**Nothing was drawn, so this film wasn’t compared.**'
-      : differences.length === 0
-        ? 'No difference anybody could see.'
-        : `**${plural(differences.length, 'difference')} to look at:**`;
+      : failed
+        ? '**Something went wrong as it played, so it was only compared in part:**'
+        : differences.length === 0
+          ? 'No difference anybody could see.'
+          : `**${plural(differences.length, 'difference')} to look at:**`;
   return [
     `### ${film}`,
     '',
