@@ -865,12 +865,92 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
   });
 
   it('says nothing more of an object that was left out', () => {
-    const room = field('room', javaType('SRoom'), create(javaType('SRoom')));
+    const joystick = field('joystick', javaType('SJoystick'), create(javaType('SJoystick')));
     const { asCode, gaps } = importSetUp(
-      world([room], [call(on(room), 'SRoom', 'setFloorPaint', constant('Color', 'RED'))]),
+      world(
+        [joystick],
+        [call(on(joystick), 'SJoystick', 'setFloorPaint', constant('Color', 'RED'))],
+      ),
     );
     expect(asCode).toEqual([]);
-    expect(gaps.map((g) => g.what)).toEqual(['room, Alice’s SRoom']);
+    expect(gaps.map((g) => g.what)).toEqual(['joystick, Alice’s SJoystick']);
+  });
+
+  describe('Alice’s room', () => {
+    const room = field('room', javaType('SRoom'), create(javaType('SRoom')));
+    const ground = field('ground', javaType('SGround'), create(javaType('SGround')));
+    const set = (name: string, value: AliceNode) => call(on(room), 'SRoom', name, value);
+    const paint = (floor: string, wall: string, ceiling: string) => [
+      set('setFloorPaint', constant('Color', floor)),
+      set('setWallPaint', constant('Color', wall)),
+      set('setCeilingPaint', constant('Color', ceiling)),
+    ];
+    const usual = [
+      ...paint('REDWOOD', 'YELLOW', 'WHITE'),
+      set('setOpacity', n('IntegerLiteral', { value: 1 })),
+      set('setVehicle', n('ThisExpression')),
+    ];
+    const ROOM = { ground: 'storystage/Ground/room', roomOpen: true };
+    const come = (fields: AliceNode[], statements: AliceNode[]) => {
+      const got = importSetUp(world(fields, statements), {
+        grounds: { GRASS: backstageId('storystage/Ground/grass') },
+      });
+      expect(got.asCode).toEqual([]);
+      return { backdrop: got.setup.backdrop, says: got.gaps.map((g) => g.what) };
+    };
+
+    it('is StoryStage’s Room, that a camera outside can see into', () => {
+      expect(come([room], usual)).toEqual({ backdrop: ROOM, says: [] });
+    });
+
+    it('says what our Room hasn’t got: its colours, how see-through it is, and where', () => {
+      const says = (...statements: AliceNode[]) => {
+        const got = come([room], [...usual, ...statements]);
+        expect(got.backdrop).toEqual(ROOM);
+        return got.says;
+      };
+      const colours = ['the room’s own colours or patterns'];
+      expect(says(...paint('BLACK_TILES', 'BLACK', 'BLACK_TILES'))).toEqual(colours);
+      expect(says(set('setWallPaint', make('Color', 0.1, 0.2, 0.3)))).toEqual(colours);
+      expect(says(set('setOpacity', n('DoubleLiteral', { value: 0.5 })))).toEqual([
+        'how see-through the room is',
+      ]);
+      const at = (x: number) => set('setPositionRelativeToVehicle', make('Position', x, 0, 0));
+      expect(says(at(2))).toEqual(['where the room is']);
+      expect(says(at(0))).toEqual([]);
+      const turn = make('Orientation', 0, 0.707, 0, 0.707);
+      expect(says(set('setOrientationRelativeToVehicle', turn))).toEqual(['where the room is']);
+      expect(says(set('setVehicle', on(cat)))).toEqual(['where the room is']);
+    });
+
+    it('takes the place of the ground outside it, unless nobody could see one of them', () => {
+      const grass = (opacity: number) => [
+        call(on(ground), 'SGround', 'setPaint', constant('SurfaceAppearance', 'GRASS')),
+        call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value: opacity })),
+      ];
+      expect(come([room, ground], [...usual, ...grass(0.5)])).toEqual({
+        backdrop: ROOM,
+        says: ['the ground outside the room'],
+      });
+      expect(come([room, ground], [...usual, ...grass(0)])).toEqual({ backdrop: ROOM, says: [] });
+      const unseen = set('setOpacity', n('DoubleLiteral', { value: 0 }));
+      expect(come([room, ground], [...usual, unseen, ...grass(1)])).toEqual({
+        backdrop: { ground: 'storystage/Ground/grass' },
+        says: [],
+      });
+      expect(come([room], [...paint('MARBLE', 'BLACK', 'WHITE'), unseen])).toEqual({
+        backdrop: {},
+        says: [],
+      });
+    });
+
+    it('is the first one, where a scene has two', () => {
+      const other = field('attic', javaType('SRoom'), create(javaType('SRoom')));
+      expect(come([room, other], usual)).toEqual({
+        backdrop: ROOM,
+        says: ['attic, Alice’s SRoom'],
+      });
+    });
   });
 
   it('gives the backdrop a sky, lighting and fog Backstage has, and keeps others as code', () => {
