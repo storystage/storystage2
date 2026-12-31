@@ -213,6 +213,25 @@ const SIZES: ReadonlySet<string> = new Set(['factor', 'width', 'height', 'depth'
 /** What one of `SIZES` is given where Alice's is 0: a centimetre, or a hundredth of the size. */
 const SMALLEST_SIZE = 0.01;
 
+/**
+ * What asks or sets a simple shape's size in Alice, by the side here that says the same. A radius is
+ * half the width, and setting one changes the depth as well.
+ */
+const SHAPE_SIZE: Readonly<Record<string, 'radius' | 'length'>> = {
+  'SSphere.getRadius': 'radius',
+  'SSphere.setRadius': 'radius',
+  'SDisc.getRadius': 'radius',
+  'SDisc.setRadius': 'radius',
+  'SCylinder.getRadius': 'radius',
+  'SCylinder.setRadius': 'radius',
+  'SCylinder.getLength': 'length',
+  'SCylinder.setLength': 'length',
+  'SCone.getBaseRadius': 'radius',
+  'SCone.setBaseRadius': 'radius',
+  'SCone.getLength': 'length',
+  'SCone.setLength': 'length',
+};
+
 /** The shortest time a timer is given, in seconds, where Alice's has none. */
 const SHORTEST_TIMER = 0.1;
 
@@ -849,6 +868,8 @@ export function buildProgram(
           )
             return jointCall(e, on, upperSnake(name.slice(3)), skeletonFor(target));
         }
+        const size = on && shapeSize(e, on);
+        if (size) return size;
         const call = invocation(e, true);
         return call && !('note' in call) ? { ...call, kind: 'functionCall' } : null;
       }
@@ -1144,7 +1165,7 @@ export function buildProgram(
       if (def?.name !== 'paint') continue;
       const made = given && nodeProp(given, 'constructor')?.java;
       if (made?.kind === 'constructor' && made.declaringClass.endsWith('.ImageSource'))
-        return 'StoryStage can’t paint something with a picture yet';
+        return 'No block here can put a picture on something';
       if (given?.type === 'NullLiteral') return 'It had no paint in Alice';
     }
     return null;
@@ -1397,6 +1418,79 @@ export function buildProgram(
     return { id: mint(), kind: 'doTogether', body: [turn, call] };
   };
 
+  const sizeAsked = (e: AliceNode): 'radius' | 'length' | null => {
+    const java = nodeProp(e, 'method')?.java;
+    if (java?.kind !== 'method') return null;
+    return SHAPE_SIZE[memberOf(java.declaringClass, java.name)] ?? null;
+  };
+
+  /** How big round a simple shape is, or how long, as its width or its height. */
+  const shapeSize = (e: AliceNode, target: Expression): Expression | null => {
+    const asked = sizeAsked(e);
+    if (!asked) return null;
+    const name = asked === 'length' ? 'getHeight' : 'getWidth';
+    const side: Expression = {
+      id: mint(),
+      kind: 'functionCall',
+      target,
+      callee: { kind: 'story', name },
+      args: {},
+      details: {},
+    };
+    if (asked === 'length') return side;
+    const two = { id: mint(), kind: 'number', value: 2 } as const;
+    return { id: mint(), kind: 'arithmetic', op: 'divide', left: side, right: two };
+  };
+
+  /**
+   * A simple shape's radius or length, set. Each changes only what it says in Alice, so a cylinder
+   * made thinner stays as tall. Null where it can't be told, and then it's a note as before.
+   */
+  const setShapeSize = (e: AliceNode): Statement | null => {
+    const asked = sizeAsked(e);
+    if (!asked) return null;
+    const target = expression(nodeProp(e, 'expression'));
+    const given = expression(nodeProp(listProp(e, 'requiredArguments')[0] ?? e, 'expression'));
+    // Setting a radius takes two blocks, and what's worked out twice has to come out the same.
+    if (!target || !given || given.kind === 'none' || [target, given].some(changes)) return null;
+    const java = nodeProp(e, 'method')!.java;
+    const what = `${describe(nodeProp(e, 'expression'))} ${words(java?.kind === 'method' ? java.name : 'size')}`;
+    const details = detailsOf(
+      listProp(e, 'keyedArguments'),
+      ['duration', 'animationStyle'],
+      what,
+      'StoryStage’s block',
+    );
+    const times = asked === 'radius' ? 2 : 1;
+    const across = (): Expression => {
+      if (given.kind === 'number') {
+        const value = Math.max(SMALLEST_SIZE, given.value * times);
+        return { id: mint(), kind: 'number', value };
+      }
+      if (times === 1) return again(given);
+      const two = { id: mint(), kind: 'number', value: 2 } as const;
+      return { id: mint(), kind: 'arithmetic', op: 'multiply', left: again(given), right: two };
+    };
+    const set = (side: 'width' | 'height' | 'depth', policy: string): Call => ({
+      id: mint(),
+      kind: 'call',
+      target: again(target),
+      callee: { kind: 'story', name: `set${side[0]!.toUpperCase()}${side.slice(1)}` },
+      args: { [side]: across() },
+      details: {
+        policy: { id: mint(), kind: 'enum', type: 'SetDimensionPolicy', value: policy },
+        ...Object.fromEntries(Object.entries(details).map(([k, v]) => [k, again(v)])),
+      },
+    });
+    if (asked === 'length') return set('height', 'preserveNothing');
+    // A ball is the same all round, so one block does it.
+    if (java?.kind === 'method' && java.declaringClass.endsWith('.SSphere'))
+      return set('width', 'preserveAspectRatio');
+    // The depth first: a radius is asked as the width, so one set from itself stays as it was for both.
+    const body = [set('depth', 'preserveNothing'), set('width', 'preserveNothing')];
+    return { id: mint(), kind: 'doTogether', body };
+  };
+
   // ---- Statements ----
   const note = (text: string, enabled: boolean): Statement => ({
     id: mint(),
@@ -1445,6 +1539,8 @@ export function buildProgram(
           break;
         }
         if (e?.type === 'MethodInvocation') {
+          const size = setShapeSize(e);
+          if (size) return on(size);
           const call = invocation(e);
           if (call && 'note' in call) return note(call.note, enabled);
           if (call?.callee.kind === 'story' && call.callee.name === 'place') {

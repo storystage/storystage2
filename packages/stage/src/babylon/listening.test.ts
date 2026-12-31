@@ -61,11 +61,22 @@ async function onPage(watches: readonly Watch[], setup: SceneSetup = SETUP) {
     ...{ offsetX: x + dx, offsetY: y, pointerId: 1, pointerType: 'mouse', button: 0 },
     ...more,
   });
-  return { stage, canvas, heard, send, pointer };
+  return { stage, engine, canvas, heard, send, pointer };
 }
 
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
 describe('the page, as a film plays', () => {
-  beforeEach(() => vi.stubGlobal('window', new EventTarget()));
+  beforeEach(() =>
+    vi.stubGlobal(
+      'window',
+      Object.assign(new EventTarget(), {
+        document: Object.assign(new EventTarget(), { hidden: false }),
+        requestAnimationFrame: (then: () => void) => setTimeout(then, 16),
+        cancelAnimationFrame: (id: number) => clearTimeout(id),
+      }),
+    ),
+  );
   afterEach(() => vi.unstubAllGlobals());
 
   it('lets go of its keys when the viewer leaves the window, and not before', async () => {
@@ -92,6 +103,59 @@ describe('the page, as a film plays', () => {
     // The page may say it twice: an on-screen key that a keyboard works does (S1).
     for (const type of ['keydown', 'keyup', 'keyup']) send(type, { key: 'a' });
     expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
+  });
+
+  it('goes on with a key that the computer leaves for another, until it is let go', async () => {
+    const { send, heard, engine } = await onPage([]);
+    const up = { key: 'ArrowUp', code: 'ArrowUp' };
+    const left = { key: 'ArrowLeft', code: 'ArrowLeft' };
+    const count = () => heard.filter((e) => e.kind === 'key' && e.key === 'up').length;
+    send('keydown', up);
+    await wait(60);
+    send('keydown', { ...up, repeat: true });
+    send('keydown', left);
+    send('keyup', left);
+    const from = count();
+    await vi.waitFor(() => expect(count()).toBeGreaterThan(from + 3));
+    // Let go with Cmd down, a Mac says nothing of the arrow, but does of Cmd.
+    send('keyup', { key: 'Meta', code: 'MetaLeft' });
+    expect(heard.at(-1)).toMatchObject({ kind: 'keyRelease', key: 'up' });
+    const over = count();
+    await wait(120);
+    expect(count()).toBe(over);
+    engine.dispose();
+  });
+
+  it('lets go of its keys as the browser’s menu opens, or the page is hidden', async () => {
+    const { send, heard, engine } = await onPage([]);
+    const down = () => {
+      for (const code of ['ArrowUp', 'ArrowLeft']) send('keydown', { key: code, code });
+      send('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', repeat: true });
+      heard.length = 0;
+    };
+    const menu = () => new Event('contextmenu', { cancelable: true });
+    const { document: page } = window;
+    down();
+    // A press that the stage or a button took opens no menu.
+    const taken = menu();
+    taken.preventDefault();
+    window.dispatchEvent(taken);
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(heard).toEqual([]);
+    for (const leave of [
+      () => window.dispatchEvent(menu()),
+      () => {
+        Object.assign(page, { hidden: true });
+        page.dispatchEvent(new Event('visibilitychange'));
+      },
+    ]) {
+      down();
+      leave();
+      expect(heard.map((e) => e.kind)).toEqual(['keyRelease', 'keyRelease']);
+      await wait(600);
+      expect(heard.length).toBe(2);
+    }
+    engine.dispose();
   });
 
   it('stops hearing keys once its stage has gone', async () => {
@@ -154,5 +218,22 @@ describe('the page, as a film plays', () => {
     // Away from the cat, the page has it all.
     expect(send('pointerdown', { ...pointer(), offsetX: 5, offsetY: 5 })).toBe(false);
     expect(send('touchmove')).toBe(false);
+  });
+
+  it('clicks what is under the mouse when the picture is drawn smaller than it is shown', async () => {
+    const { engine, canvas, send, heard, pointer } = await onPage([]);
+    const click = () => {
+      heard.length = 0;
+      send('click', pointer());
+      return heard;
+    };
+    const [whole] = click();
+    expect(whole).toMatchObject({ kind: 'click', object: cat });
+    // As at low quality, with the cat well off the middle.
+    vi.spyOn(engine, 'getHardwareScalingLevel').mockReturnValue(2);
+    vi.spyOn(engine, 'getRenderWidth').mockReturnValue(320);
+    vi.spyOn(engine, 'getRenderHeight').mockReturnValue(180);
+    Object.assign(canvas, { width: 320, height: 180 });
+    expect(click()).toEqual([whole]);
   });
 });

@@ -17,6 +17,7 @@ import {
   openFromFolder,
   openFromPicker,
   openProduction,
+  redrawPicture,
   saveCopy,
   usedPictures,
   type FilmKind,
@@ -311,6 +312,8 @@ function StudioApp({
   // Learn or Settings over the panels: the Screening room pauses under them.
   const [overlayOpen, setOverlayOpen] = useState(false);
   const overlayShown = useRef<Overlay | null>(null);
+  // The bytes of the pictures on the film's billboards, kept with the studio as its sounds are.
+  const filmPictures = useMemo(() => new FilmPictures(), []);
   // One model source for every stage, and the running export, above the tabs (S5's review of
   // #317), so an export goes on when the learner changes tab, and stops when the studio closes.
   // A study task's film is in memory only, with the shipped Backstage's models (spec 14 6.4).
@@ -318,6 +321,7 @@ function StudioApp({
     host,
     studio.production,
     studio.inTask ? NO_FILES : (film?.files ?? NO_FILES),
+    { pictures: filmPictures },
   );
   // Models' own sketches for the Storyboard (WP10.9): the cast's class models are read from the
   // device first, as a stage reads them, and drawn again once they are.
@@ -433,8 +437,6 @@ function StudioApp({
   // The open film's imported sounds' bytes, kept while it's open so Undo and Redo work across a
   // save (07-ux 7.7); each save gives them to the packer, and writes those the film names.
   const filmSounds = useMemo(() => new FilmSounds(), []);
-  // The same for the pictures on its billboards.
-  const filmPictures = useMemo(() => new FilmPictures(), []);
   const pictures = useMemo(
     () => ({ files: filmPictures, canAdd: host.policy.pictures.add }),
     [filmPictures, host],
@@ -626,7 +628,10 @@ function StudioApp({
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
     if (result.picturesLost?.length) {
-      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      const lost = lostPicturesMessage(result.production, result.picturesLost, {
+        readOnly: readOnly !== null,
+        canAdd: host.policy.pictures.add,
+      });
       message = message ? `${message} ${lost}` : lost;
     }
     // An earlier version opened in place of a broken film becomes the film at once: the broken
@@ -799,16 +804,33 @@ function StudioApp({
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
       const added = await addAliceSounds(posed, (b, type) => readSound().measure(b, type));
       if (stopped) return;
+      const { addAlicePictures } = await import('@storystage/a3p-import/pictures');
+      const pictured = await addAlicePictures(
+        { ...added, pictures: result.pictures },
+        redrawPicture,
+        host.policy.pictures.add
+          ? null
+          : settingsFrom(host.policy) === 'school'
+            ? 'school'
+            : 'device',
+        () => stopped,
+      );
+      if (stopped) return;
       // The world's models, drawn on its first frame.
       const { drawFirstFrame } = await import('@storystage/a3p-import/first-frame');
-      const production = await drawFirstFrame(added.production, result.modelFiles, (id) =>
+      const production = await drawFirstFrame(pictured.production, result.modelFiles, (id) =>
         drawingOf(sketchSource, id),
       );
       if (stopped) return;
       const world: AliceWorld = {
         production,
-        files: { audio: new Map(), models: result.modelFiles, sounds: added.files },
-        report: added.report,
+        files: {
+          audio: new Map(),
+          models: result.modelFiles,
+          sounds: added.files,
+          pictures: pictured.files,
+        },
+        report: pictured.report,
         models: result.broughtModels.map((m) => m.name),
       };
       const asks = asksOf(world.production, result.broughtModels, added.files);

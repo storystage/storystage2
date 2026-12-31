@@ -22,9 +22,10 @@ import {
 import { classFor } from '@storystage/story-api/editing';
 import { ThemeRoot } from '@storystage/ui';
 import { useState } from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FilmPictures } from '../picture/filmPictures.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
 import { useStudio, type Studio } from '../studio.ts';
@@ -78,8 +79,10 @@ async function stage(
   source: ModelSourceHandle = models,
   /** Runs before the set-up has been shown. */
   loading?: () => Promise<void>,
+  canAdd = true,
 ) {
   let fake: FakeStage | null = null;
+  const files = new FilmPictures();
   let latest: Studio | null = null;
   const onAnnounce = vi.fn<(text: string) => void>();
   const makeStage: StageMaker = async () => (fake = new FakeStage()) as Stage;
@@ -108,6 +111,7 @@ async function stage(
           makeStage={makeStage}
           startWorker={startWorker}
           studio={studio}
+          pictures={{ files, canAdd }}
           onAnnounce={onAnnounce}
         />
       </ThemeRoot>
@@ -151,6 +155,19 @@ describe('editing the set-up on the scene view (07-ux 7.2)', () => {
     const { fake } = await stage();
     expect(fake().isEditingNow()).toBe(true);
     expect(screen.getByText('In this shot: penguin, fox')).toBeTruthy();
+  });
+
+  it('has the stage say an empty billboard’s best size only where a picture can be added', async () => {
+    const said = (fake: FakeStage) =>
+      fake.calls.filter((c) => c.method === 'emptyBoards').at(-1)?.args[0];
+    const on = await stage();
+    expect(said(on.fake())).toBe('Best size: about 2,000 pixels on the longer side');
+    act(() => on.studio().open(example, 'You can look at this film.'));
+    await waitFor(() => expect(said(on.fake())).toBeNull());
+    cleanup();
+    // A school can switch adding pictures off.
+    const off = await stage(example, models, undefined, false);
+    expect(said(off.fake())).toBeNull();
   });
 
   // A press before then threw "nothing called camera", and did nothing (27 Dec 2026).

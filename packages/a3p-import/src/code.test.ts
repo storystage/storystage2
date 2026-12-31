@@ -1,7 +1,8 @@
 import { validateProgram, type Call, type FieldRef, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
 import { isMarkerField, withMarkerFields, type Scene } from '@storystage/production';
-import { backstageId } from '@storystage/story-api';
+import { Interpreter, Scheduler, type RuntimeFault, type StoryLibrary } from '@storystage/runtime';
+import { backstageId, micros } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -750,6 +751,152 @@ describe('values (spec 19, 5.3)', () => {
   });
 });
 
+describe('how big round a simple shape is (spec 19, 5.1)', () => {
+  const shape = (cls: string) => field('shape', javaType(cls), create(javaType(cls)));
+  const ask = (s: AliceNode, cls: string, name: string) => invoke(on(s), javaMethod(cls, name), []);
+  const lines = (statements: readonly Statement[]): string[] =>
+    statements.flatMap((s) => {
+      if (s.kind === 'doTogether') return ['together', ...lines(s.body)];
+      if (s.kind !== 'call' || s.callee.kind !== 'story') return [s.kind];
+      const [size] = Object.values(s.args);
+      const { policy, duration } = s.details;
+      const said = [size, duration].map((v) => (v?.kind === 'number' ? v.value : v?.kind));
+      return [`${s.callee.name} ${said.join(' ')} ${policy?.kind === 'enum' ? policy.value : ''}`];
+    });
+  const set = (cls: string, name: string, value: AliceNode, seconds = 0) => {
+    const s = shape(cls);
+    const { built, body } = build(
+      [
+        statement(
+          invoke(on(s), javaMethod(cls, name), [value], [['SetRadius', 'duration', num(seconds)]]),
+        ),
+      ],
+      { fields: [s] },
+    );
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+    return lines(body);
+  };
+
+  it('is set as its width and depth, and its height stays as it was', () => {
+    expect(set('SCylinder', 'setRadius', num(0.5), 2)).toEqual([
+      'together',
+      'setDepth 1 2 preserveNothing',
+      'setWidth 1 2 preserveNothing',
+    ]);
+    expect(set('SCone', 'setBaseRadius', num(3))).toContain('setWidth 6 0 preserveNothing');
+    expect(set('SDisc', 'setRadius', num(3))).toHaveLength(3);
+    // A ball is the same all round.
+    expect(set('SSphere', 'setRadius', num(3))).toEqual(['setWidth 6 0 preserveAspectRatio']);
+    expect(set('SCylinder', 'setLength', num(3))).toEqual(['setHeight 3 0 preserveNothing']);
+    // The film would stop at a size of nothing.
+    expect(set('SSphere', 'setRadius', num(0))).toEqual(['setWidth 0.01 0 preserveAspectRatio']);
+  });
+
+  it('is asked as half its width, and can set another’s', () => {
+    const ball = shape('SSphere');
+    const { built, body } = build(
+      [
+        statement(
+          invoke(on(cat), javaMethod('SMovableTurnable', 'move'), [
+            constant('MoveDirection', 'UP'),
+            ask(ball, 'SSphere', 'getRadius'),
+          ]),
+        ),
+        statement(
+          invoke(on(ball), javaMethod('SSphere', 'setRadius'), [ask(ball, 'SSphere', 'getRadius')]),
+        ),
+      ],
+      { fields: [ball] },
+    );
+    expect(built.gaps).toEqual([]);
+    expect(valid(built)).toEqual([]);
+    const half = {
+      kind: 'arithmetic',
+      op: 'divide',
+      left: { kind: 'functionCall', callee: { name: 'getWidth' } },
+      right: { value: 2 },
+    };
+    expect(body).toMatchObject([
+      { args: { amount: half } },
+      { args: { width: { kind: 'arithmetic', op: 'multiply', left: half } } },
+    ]);
+  });
+
+  it.each([0, 1])('stays round when it’s set from itself, over %i seconds', (seconds) => {
+    const can = shape('SCylinder');
+    const smaller = n('ArithmeticInfixExpression', {
+      leftOperand: ask(can, 'SCylinder', 'getRadius'),
+      operator: 'TIMES',
+      rightOperand: num(0.9),
+    });
+    const { built } = build(
+      [
+        n('CountLoop', {
+          count: whole(3),
+          body: n('BlockStatement', {
+            statements: [
+              statement(
+                invoke(
+                  on(can),
+                  javaMethod('SCylinder', 'setRadius'),
+                  [smaller],
+                  [['SetRadius', 'duration', num(seconds)]],
+                ),
+              ),
+            ],
+          }),
+          isEnabled: true,
+        }),
+      ],
+      { fields: [can] },
+    );
+    expect(built.gaps).toEqual([]);
+    // The stage works out what a size becomes as its block starts, and it's that size once it ends.
+    const size = { width: 1, depth: 1 };
+    const sets = (side: 'width' | 'depth') =>
+      function* (call: Parameters<StoryLibrary[string]>[0]): ReturnType<StoryLibrary[string]> {
+        const given = call.args[side] as number;
+        const duration = call.details['duration'] as number;
+        if (duration) yield { kind: 'sleep', duration: micros(duration) };
+        size[side] = given;
+        return null;
+      };
+    const library: StoryLibrary = {
+      setWidth: sets('width'),
+      setDepth: sets('depth'),
+      *getWidth(): ReturnType<StoryLibrary[string]> {
+        yield* [];
+        return size.width;
+      },
+    };
+    let fault: RuntimeFault | null = null;
+    const scheduler = new Scheduler({ onFault: (f) => (fault = f) });
+    const interpreter = new Interpreter(built.program, {
+      scheduler,
+      library,
+      emit: () => {},
+      disabled: [],
+      seed: 1,
+    });
+    scheduler.spawn(interpreter.runMethod(built.sceneMethod));
+    scheduler.runUntil(micros(20));
+    expect(fault).toBeNull();
+    expect(size.width).toBeCloseTo(0.729);
+    expect(size.depth).toBeCloseTo(0.729);
+  });
+
+  it('is a note for a ring, whose two radii don’t say how high it is', () => {
+    const ring = shape('STorus');
+    const { built, body } = build(
+      [statement(invoke(on(ring), javaMethod('STorus', 'setOuterRadius'), [num(1)]))],
+      { fields: [ring] },
+    );
+    expect(body.map((s) => s.kind)).toEqual(['comment']);
+    expect(built.gaps.map((g) => g.kind)).toEqual(['block']);
+  });
+});
+
 describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1)', () => {
   const paint = (name: string, value: AliceNode) =>
     statement(invoke(on(cat), javaMethod('SModel', name), [value]));
@@ -769,14 +916,14 @@ describe('blocks the film would stop at, whatever was chosen there (spec 19, 5.1
       statement(invoke(on(cat), javaMethod('SMovableTurnable', 'moveTo'), [self()])),
     ]);
     expect(body.map((s) => (s.kind === 'comment' ? s.text : s.kind))).toEqual([
-      'In Alice: cat set paint. StoryStage can’t paint something with a picture yet.',
+      'In Alice: cat set paint. No block here can put a picture on something.',
       'In Alice: cat set paint. It had no paint in Alice.',
       'In Alice: cat place. It went by the whole scene, and StoryStage’s block goes by one thing in it.',
       'In Alice: cat move to. It went by the whole scene, and StoryStage’s block goes by one thing in it.',
     ]);
     expect(built.gaps.map((g) => g.kind)).toEqual(['block', 'block', 'block', 'block']);
     expect(built.gaps[0]?.why).toBe(
-      'StoryStage can’t paint something with a picture yet, so a note takes its place.',
+      'No block here can put a picture on something, so a note takes its place.',
     );
   });
 

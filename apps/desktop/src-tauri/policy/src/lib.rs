@@ -24,7 +24,7 @@ pub const MAX_POLICY_BYTES: usize = 64 * 1024;
 /// The highest `prompter.dailyCap` accepted (3.3).
 const MAX_DAILY_CAP: u32 = 100_000;
 
-/// Whether pictures can be put on a billboard with no policy (3.3): this line decides.
+/// Whether pictures can be put on a billboard or a shape with no policy (3.3): this line decides.
 /// `crossChecks.test.ts` in the studio checks that the browser version, the Android template and
 /// spec 05 say the same.
 const PICTURES_TO_BEGIN_WITH: bool = true;
@@ -144,7 +144,7 @@ pub struct BackstagePolicy {
     pub search: bool,
 }
 
-/// Putting pictures on a billboard (spec 05 section 3.3).
+/// Putting pictures on a billboard or a 3D shape (spec 05 section 3.3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PicturesPolicy {

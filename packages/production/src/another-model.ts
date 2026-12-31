@@ -194,9 +194,11 @@ function asModel(object: SceneObjectSetup, item: Item, now: AnotherModel['now'])
   const by = same !== null && keepsHeight ? same : 1;
   const { paint, backPaint, joints, ...others } = object;
   const rest: { -readonly [K in keyof typeof others]: (typeof others)[K] } = { ...others };
-  // A billboard's pictures are drawn on its board, which a model hasn't got.
+  // Pictures are drawn on a board or a simple shape, which a model hasn't got.
   delete rest.frontPicture;
   delete rest.backPicture;
+  delete rest.pictureLayout;
+  delete rest.pictureLight;
   const has = new Set<string>(item.joints === 'prop-only' ? [] : item.joints);
   const turned = Object.entries(joints ?? {});
   const fits = item.class === object.class ? turned.filter(([joint]) => has.has(joint)) : [];

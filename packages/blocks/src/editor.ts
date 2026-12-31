@@ -706,6 +706,9 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
     const method = ownerIn(host.program(), owner);
     loading = true;
     Blockly.Events.disable();
+    // Each word's width is kept until all is drawn, and it's drawn here: Blockly keeps them only for
+    // its own load, so what's added below had every block's words measured again, one at a time.
+    Blockly.utils.dom.startTextWidthCache();
     try {
       ws.clear();
       if (method) {
@@ -719,8 +722,10 @@ export function createBlocksEditor(options: BlocksEditorOptions = {}): BlocksEdi
           chooseOn(block);
           dragsAlone(block);
         }
+        ws.getTopBlocks(false)[0]?.render();
       }
     } finally {
+      Blockly.utils.dom.stopTextWidthCache();
       Blockly.Events.enable();
       loading = false;
     }

@@ -691,6 +691,10 @@ function withGoodPictures(
         const why = named.has(id) ? faults.get(id) : 'isn’t in the manifest';
         if (why === undefined) continue;
         delete next[field];
+        if (side === 'front') {
+          delete next.pictureLayout;
+          delete next.pictureLight;
+        }
         changed = true;
         lost.push({
           scene: scene.id,

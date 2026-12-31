@@ -47,6 +47,22 @@ export function linesOf(text: string, room: number, widthOf: (words: string) => 
   return lines;
 }
 
+let pen: CanvasRenderingContext2D | null = null;
+
+/**
+ * Measures words in a font, as Blockly's `getFastTextWidth` does, on a canvas that's never in the
+ * page. Blockly's is, so each time its font is set the browser first settles every change made to
+ * the page: a note is measured many times over, and that was a third of the time a long method took
+ * to open (S2, 31 Dec 2026).
+ */
+function measuring(font: string): (words: string) => number {
+  pen ??= document.createElement('canvas').getContext('2d');
+  const on = pen;
+  if (!on) return () => 0;
+  on.font = font;
+  return (words) => Math.ceil(on.measureText(words).width);
+}
+
 export class NoteField extends Blockly.FieldTextInput {
   /** What's drawn, and how wide it came out: only drawn again when the words or the room change. */
   private drawn: { key: string; lines: number; width: number } | null = null;
@@ -79,15 +95,10 @@ export class NoteField extends Blockly.FieldTextInput {
       y: constants.FIELD_BORDER_RECT_Y_PADDING,
     };
     if (this.drawn?.key !== key) {
-      const widthOf = (text: string) => {
-        words.textContent = text;
-        return Blockly.utils.dom.getFastTextWidth(
-          words,
-          constants.FIELD_TEXT_FONTSIZE,
-          constants.FIELD_TEXT_FONTWEIGHT,
-          constants.FIELD_TEXT_FONTFAMILY,
-        );
-      };
+      const { FIELD_TEXT_FONTSIZE, FIELD_TEXT_FONTWEIGHT, FIELD_TEXT_FONTFAMILY } = constants;
+      const widthOf = measuring(
+        `${FIELD_TEXT_FONTWEIGHT} ${FIELD_TEXT_FONTSIZE}pt ${FIELD_TEXT_FONTFAMILY}`,
+      );
       const lines = linesOf(this.getText(), room, widthOf);
       const width = Math.max(...lines.map((l) => widthOf(l.trimEnd())));
       words.replaceChildren(

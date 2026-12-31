@@ -23,9 +23,10 @@ import {
   type RedrawnPicture,
 } from './picture.ts';
 import { redrawPicture, type PictureCanvasApi } from './redraw-picture.ts';
-import { addObject, removeObject } from './objects.ts';
+import { addObject, removeObject, withObject } from './objects.ts';
 import { nameKeptFiles } from './saving.ts';
 import { duplicateScene } from './scenes.ts';
+import { ProductionSession } from './session.ts';
 import { checkReferences, type FilmPicture, type Production } from './types.ts';
 
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
@@ -363,6 +364,83 @@ describe('withPicture', () => {
     const off = withPicture(film, scene, 'crate', 'front', null) as Production;
     expect(crate(off)).toEqual(crate(added.step.production));
     expect(usedPictures(off)).toEqual([]);
+  });
+
+  it('keeps how a shape’s picture lies and is lit, as long as each should last', async () => {
+    const p = exampleProduction();
+    const scene = p.scenes[0]!.id;
+    const model = { standIn: 'Crate', shape: 'box' } as const;
+    const added = addObject(p, scene, { ...SIGN, model, class: 'Prop', name: 'crate' }, 'Add');
+    if (!added.ok) throw new Error('No box.');
+    const plain = added.step.production;
+    const { picture } = await picked(p, png(300, 100));
+    const crate = (film: Production) =>
+      film.scenes[0]!.setup.objects.find((o) => o.id === 'crate')!;
+    const alice = withPicture(plain, scene, 'crate', 'front', picture, 'net') as Production;
+    expect(crate(alice)).toMatchObject({ frontPicture: picture.id, pictureLayout: 'net' });
+
+    const files = {
+      audio: new Map(),
+      models: new Map(),
+      pictures: new Map([[`pictures/${picture.file}`, png(300, 100)]]),
+    };
+    const saved = saveProduction(alice, files);
+    const opened = openProduction(saved);
+    if (opened.status !== 'ok') throw new Error(opened.message ?? opened.status);
+    expect(opened.production).toEqual(alice);
+    // One that can't be opened goes with its layout, and so does one that's taken off.
+    const without = openProduction(altered(saved, { [`pictures/${picture.file}`]: null }));
+    if (without.status !== 'ok') throw new Error(without.message ?? without.status);
+    expect(crate(without.production)).toEqual(crate(plain));
+    expect(crate(withPicture(alice, scene, 'crate', 'front', null) as Production)).toEqual(
+      crate(plain),
+    );
+    // A learner's own is whole, and one undo step brings Alice's back.
+    const session = new ProductionSession(alice);
+    const { picture: own } = await picked(alice, png(200, 200));
+    const step = setPicture(alice, scene, 'crate', 'front', own, 'Change the picture on crate');
+    if (!step.ok) throw new Error(step.refusal.code);
+    session.step(step.step, 'stage');
+    expect(crate(session.production())).toMatchObject({ frontPicture: own.id });
+    expect(crate(session.production())).not.toHaveProperty('pictureLayout');
+    session.undo();
+    expect(crate(session.production())).toEqual(crate(alice));
+
+    // How it's lit is a choice about the shape: another picture keeps it, and none has none.
+    const light = (film: Production, pictureLight: 'scene' | null) =>
+      withObject(film, scene, 'crate', { pictureLight });
+    const dim = light(alice, 'scene') as Production;
+    expect(crate(dim)).toEqual({ ...crate(alice), pictureLight: 'scene' });
+    expect(crate(light(dim, null) as Production)).toEqual(crate(alice));
+    expect(light(plain, 'scene')).toMatchObject({ code: 'refused' });
+    const changed = withPicture(dim, scene, 'crate', 'front', own) as Production;
+    expect(crate(changed)).toEqual({
+      ...crate(plain),
+      frontPicture: own.id,
+      pictureLight: 'scene',
+    });
+    const taken = setPicture(dim, scene, 'crate', 'front', null, 'Take the picture off crate');
+    if (!taken.ok) throw new Error(taken.refusal.code);
+    const dimmed = new ProductionSession(dim);
+    dimmed.step(taken.step, 'stage');
+    expect(crate(dimmed.production())).toEqual(crate(plain));
+    dimmed.undo();
+    expect(crate(dimmed.production())).toEqual(crate(dim));
+    const kept = saveProduction(dim, files);
+    const again = openProduction(kept);
+    if (again.status !== 'ok') throw new Error(again.message ?? again.status);
+    expect(again.production).toEqual(dim);
+    const gone = openProduction(altered(kept, { [`pictures/${picture.file}`]: null }));
+    if (gone.status !== 'ok') throw new Error(gone.message ?? gone.status);
+    expect(crate(gone.production)).toEqual(crate(plain));
+
+    // A billboard has neither, whoever asks.
+    const { p: signs } = await signed(png(300, 100));
+    const board = withPicture(signs, scene, 'sign', 'front', picture, 'net') as Production;
+    expect(board.scenes[0]!.setup.objects.at(-1)).not.toHaveProperty('pictureLayout');
+    expect(withObject(board, scene, 'sign', { pictureLight: 'scene' })).toMatchObject({
+      code: 'refused',
+    });
   });
 
   it('is only for a billboard or a shape', async () => {

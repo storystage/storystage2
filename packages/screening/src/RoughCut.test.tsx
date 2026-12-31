@@ -2,7 +2,7 @@ import { nodeId, type ListenerDecl } from '@storystage/ast';
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction, sceneId, withFilmKind, type SceneStep } from '@storystage/production';
 import { micros, type Micros } from '@storystage/story-api';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RoughCut, reorder, type Place, type RoughCutProps } from './RoughCut.tsx';
@@ -289,9 +289,32 @@ describe('RoughCut', () => {
   it('shows the player and says it is getting ready while the film is measured', () => {
     setup({ timeline: null });
     expect(screen.getByRole('region', { name: 'The film' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toBe('Getting the film ready…');
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toEqual([
+      'Getting the film ready…',
+      '',
+    ]);
     expect(screen.queryByRole('slider')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  });
+
+  it('says after 20 seconds that it can take a while, in a line of its own', () => {
+    vi.useFakeTimers();
+    try {
+      setup({ timeline: null });
+      const said = () => screen.getAllByRole('status').map((s) => s.textContent);
+      act(() => void vi.advanceTimersByTime(19_999));
+      expect(said()).toEqual(['Getting the film ready…', '']);
+      const line = screen.getAllByRole('status')[1];
+      act(() => void vi.advanceTimersByTime(1));
+      expect(said()).toEqual([
+        'Getting the film ready…',
+        'Still getting ready. This can take a few minutes if a film is long or has a lot in it.',
+      ]);
+      // The same place as before, so a screen reader hears it filled.
+      expect(screen.getAllByRole('status')[1]).toBe(line);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names the models a scene couldn't find, which show as outlines while the film plays on", () => {

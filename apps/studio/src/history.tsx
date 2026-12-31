@@ -10,10 +10,15 @@ import { useEffect } from 'react';
 import { words } from './strings.ts';
 import type { Studio } from './studio.ts';
 
+/** The inputs nobody types in. One keeps the focus after it's used, so Ctrl+Z is for its choice. */
+const NOT_TYPED = ['button', 'checkbox', 'color', 'file', 'radio', 'range', 'reset', 'submit'];
+
 /** Keys typed into a text field are the field's own: there, Ctrl+Z undoes the typing. */
 export const isTextEntry = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+  target instanceof HTMLInputElement
+    ? !NOT_TYPED.includes(target.type)
+    : target instanceof HTMLElement &&
+      (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /**
  * Whether a key was pressed with something over the tab: in a menu or a popover, or with a dialog

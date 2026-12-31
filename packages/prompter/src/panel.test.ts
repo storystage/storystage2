@@ -372,7 +372,16 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
                   frontPicture: picture.id,
                   backPicture: picture.id,
                 }
-              : o,
+              : i === 1
+                ? {
+                    ...o,
+                    class: 'Prop',
+                    model: { standIn: 'Globe', shape: 'ball' },
+                    frontPicture: picture.id,
+                    pictureLayout: 'net',
+                    pictureLight: 'scene',
+                  }
+                : o,
           ),
         },
       })),
@@ -396,6 +405,10 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     // That it has them is all that went, with the board itself, in the scene and on a frame.
     expect(sent).toContain('pictures\\":[\\"front\\",\\"back\\"]');
     expect(sent.split('Notice board').length).toBeGreaterThan(2);
+    // Of a shape's, only that it has one: not how it lies, nor how it's lit.
+    expect(sent).toContain('picture\\":true');
+    for (const field of ['pictureLayout', 'pictureLight', 'frontPicture'])
+      expect(sent).not.toContain(field);
   });
 
   it("sends Backstage's lines for the request where models are placed, and none to the coach (2.7)", async () => {

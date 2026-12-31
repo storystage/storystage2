@@ -13,7 +13,7 @@
 import type { SceneId } from '@storystage/production';
 import type { EditableStage } from '@storystage/stage';
 import type { LightLook, SceneObjectSetup, TrackSetup, Transform } from '@storystage/story-api';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ListBox, ListBoxItem, type Key } from 'react-aria-components';
 import { FoldButton } from '../folds.tsx';
 import { words } from '../strings.ts';
@@ -47,10 +47,9 @@ import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
 import {
   BillboardLook,
-  BillboardPictures,
+  ObjectPictures,
   isBillboard,
-  isPicturedShape,
-  PictureOnShape,
+  isShape,
   type PictureTools,
 } from './BillboardFields.tsx';
 import { ShapeSides, TextWords, hasSides } from './ShapeFields.tsx';
@@ -171,6 +170,16 @@ export function ObjectsPanel({
   modelName: (object: SceneObjectSetup) => string | null;
 }) {
   const [rolled, roll] = useStageFold('objects');
+  // One chosen on the stage comes into view in a long list. Only the list moves, not the page.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = list.current?.querySelector('[role="option"][aria-selected="true"]');
+    if (!list.current || !row) return;
+    const all = list.current.getBoundingClientRect();
+    const one = row.getBoundingClientRect();
+    if (one.top < all.top) list.current.scrollTop -= all.top - one.top + 3;
+    else if (one.bottom > all.bottom) list.current.scrollTop += one.bottom - all.bottom + 3;
+  }, [chosen, rolled]);
   const p = studio.production;
   const setup = p.scenes.find((s) => s.id === scene)?.setup;
   const entries: Entry[] = [
@@ -360,6 +369,7 @@ export function ObjectsPanel({
           }}
         >
           <ListBox
+            ref={list}
             className="pr-objects-list"
             aria-labelledby="pr-objects-title"
             selectionMode="single"
@@ -424,18 +434,8 @@ export function ObjectsPanel({
           aria-label={words.t('production.objects.fieldsOf', { name: entry.name })}
         >
           {entry.object && isBillboard(entry.object) && pictures && (
-            <BillboardPictures
+            <ObjectPictures
               key={`${entry.key}-pictures`}
-              studio={studio}
-              scene={scene}
-              object={entry.object}
-              tools={pictures}
-              onAnnounce={onAnnounce}
-            />
-          )}
-          {entry.object && isPicturedShape(entry.object) && pictures && (
-            <PictureOnShape
-              key={`${entry.key}-picture`}
               studio={studio}
               scene={scene}
               object={entry.object}
@@ -485,6 +485,16 @@ export function ObjectsPanel({
               object={entry.object}
             />
           )}
+          {entry.object && isShape(entry.object) && pictures && (
+            <ObjectPictures
+              key={`${entry.key}-picture`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+              tools={pictures}
+              onAnnounce={onAnnounce}
+            />
+          )}
           {entry.object && !isBillboard(entry.object) && paintable(entry.object) && (
             <ColourSelect
               key={`${entry.key}-colour`}
@@ -494,7 +504,7 @@ export function ObjectsPanel({
               hint={
                 isPerson(entry.object)
                   ? words.t('production.objects.colourPerson', { name: entry.name })
-                  : isPicturedShape(entry.object)
+                  : entry.object.frontPicture !== undefined
                     ? words.t('billboard.shapeColourHelp')
                     : undefined
               }

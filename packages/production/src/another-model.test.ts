@@ -392,26 +392,36 @@ describe('changeModel', () => {
   it('leaves a shape’s picture behind, and one undo brings it back (format 1.21.0)', () => {
     const { transform } = objectOf(exampleProduction());
     const box = withThing('Prop', { standIn: 'Crate', shape: 'box' }, transform);
-    const shown = withPicture(box, s1, 'thing', 'front', {
-      id: 'p1',
-      file: 'p1.png',
-      label: 'A picture',
-      width: 4,
-      height: 2,
-      bytes: 9,
-      licence: 'not-sure',
-      credit: 'Picture, source not checked',
-    });
+    const shown = withPicture(
+      box,
+      s1,
+      'thing',
+      'front',
+      {
+        id: 'p1',
+        file: 'p1.png',
+        label: 'A picture',
+        width: 4,
+        height: 2,
+        bytes: 9,
+        licence: 'not-sure',
+        credit: 'Picture, source not checked',
+      },
+      'net',
+    );
     if ('code' in shown) throw new Error(shown.code);
-    const session = new ProductionSession(shown);
-    session.step(done(shown, s1, 'thing', aProp).step, 'stage');
+    const lit = withSetup(shown, { pictureLight: 'scene' }, 'thing');
+    const session = new ProductionSession(lit);
+    session.step(done(lit, s1, 'thing', aProp).step, 'stage');
     const chair = session.production();
     expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('frontPicture');
+    expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('pictureLayout');
+    expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('pictureLight');
     // It's in no file, and the film opens.
     expect(usedPictures(chair)).toEqual([]);
     expect(openProduction(saveProduction(chair)).status).toBe('ok');
     session.undo();
-    expect(session.production().scenes).toEqual(shown.scenes);
+    expect(session.production().scenes).toEqual(lit.scenes);
     expect(usedPictures(session.production())).toHaveLength(1);
   });
 

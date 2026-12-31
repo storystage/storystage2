@@ -22,6 +22,7 @@ import {
   type StageCommand,
   type StageEvent,
   type StageQuery,
+  type StandInShape,
 } from '@storystage/story-api';
 import grassCast from '../../../../tests/scenes/grass-cast.json';
 import fadeOut from '../../../../tests/scenes/fade-out.json';
@@ -458,6 +459,55 @@ async function twoSidedPanel(seeThrough: boolean) {
   return { front: await seen((5 * Math.PI) / 4), back: await seen(Math.PI / 4) };
 }
 
+/**
+ * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
+ * many pixels are redder than they'd be without the words.
+ */
+async function wordsInButton(renderer: 'webgl2' | 'auto') {
+  const seen = async (text: string) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({ canvas, models, offscreen: true, renderer });
+    const put = (y: number, z: number) => ({
+      ...IDENTITY,
+      position: { x: 0, y, z },
+      rotation: { x: 0, y: 1, z: 0, w: 0 },
+    });
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: objectId('button'),
+          model: { standIn: 'Button', shape: 'box', size: { x: 3, y: 1.5, z: 1 } },
+          class: 'Prop',
+          transform: put(0, 0),
+          paint: '#0000ff',
+          opacity: 0.4,
+        },
+        {
+          id: objectId('words'),
+          model: { standIn: 'Words', size: { x: 1, y: 0.8, z: 0.1 } },
+          class: 'Text',
+          transform: put(0.4, -0.2),
+          paint: '#ff0000',
+          text,
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.8, z: -5 } } },
+      markers: [],
+    });
+    stage.seek(micros(0));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    return data;
+  };
+  const [without, words] = [await seen(''), await seen('GO')];
+  let redder = 0;
+  for (let i = 0; i < words.length; i += 4) if (words[i]! > without[i]! + 40) redder++;
+  return redder;
+}
+
 /** Where the red of a capital L is, seen from its front and from its back, once it's "set". */
 async function wordsBothWays(renderer: 'webgl2' | 'auto') {
   const seen = async (turned: boolean) => {
@@ -523,6 +573,243 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
     };
   };
   return { front: await seen(true), back: await seen(false) };
+}
+
+/**
+ * A board twice as wide as its picture is, painted green: the picture is red on its left and blue on
+ * its right, or see-through on its right. The colours across the middle of the board, left to right,
+ * from the side that has the picture; and from the other side.
+ */
+async function picturedBoard(renderer: 'webgl2' | 'auto', side: 'front' | 'back', cutOut: boolean) {
+  const picture = await png(32, 32, (x) =>
+    x < 16 ? 'rgb(255, 0, 0)' : cutOut ? 'rgba(0, 0, 0, 0)' : 'rgb(0, 0, 255)',
+  );
+  const seen = async (from: 'front' | 'back') => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => null, picture: (id) => (id === 'p' ? picture : null) },
+      offscreen: true,
+      renderer,
+    });
+    // The camera looks along +Z, so it sees the front of a board that's turned round.
+    const rotation = from === 'front' ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation;
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: objectId('board'),
+          model: { standIn: 'Board', shape: 'billboard', size: { x: 2, y: 1, z: 0.05 } },
+          class: 'Billboard',
+          transform: { ...IDENTITY, rotation },
+          paint: '#00ff00',
+          ...(side === 'front' ? { frontPicture: 'p' } : { backPicture: 'p' }),
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+      markers: [],
+    });
+    stage.seek(micros(0));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    const across = (start: number, end: number) => {
+      const names: string[] = [];
+      let last = '';
+      for (let x = start; x < end; x++) {
+        const at = 4 * ((H / 2 - 20) * W + x);
+        const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
+        const name =
+          r > 200 && g < 60 && b < 60
+            ? 'red'
+            : b > 200 && r < 60 && g < 60
+              ? 'blue'
+              : g > 120 && r < 60 && b < 60
+                ? 'green'
+                : 'scenery';
+        // Where two colours meet, a pixel can be a mix of them.
+        if (name === last && names.at(-1) !== name) names.push(name);
+        last = name;
+      }
+      return names.join(' ');
+    };
+    return [across(0, W / 2 - 2), across(W / 2 + 2, W)];
+  };
+  return { its: await seen(side), other: await seen(side === 'front' ? 'back' : 'front') };
+}
+
+/**
+ * A billboard's picture, all one colour (see-through round its edge if `cutOut`), at noon, at night,
+ * and at noon in black and white: the colour in the middle of the board each time.
+ */
+async function picturesColour(
+  renderer: 'webgl2' | 'auto',
+  side: 'front' | 'back',
+  cutOut: boolean,
+  /** On a box instead, and how that's lit. */
+  box?: 'file' | 'scene',
+) {
+  const inside = (at: number) => at >= 8 && at < 24;
+  const picture = await png(32, 32, (x, y) =>
+    !cutOut || (inside(x) && inside(y)) ? 'rgb(200, 120, 40)' : 'rgba(0, 0, 0, 0)',
+  );
+  const middle = async (sky: string | null, look: boolean) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => null, picture: () => picture },
+      offscreen: true,
+      renderer,
+    });
+    const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+    await stage.load({
+      backdrop: {
+        ...backdrop,
+        ...(sky && {
+          sky: backstageId(`storystage/Sky/${sky}`),
+          lighting: backstageId(`storystage/Lighting/${sky}`),
+        }),
+      },
+      objects: [
+        {
+          id: objectId('board'),
+          model: {
+            ...{ standIn: 'Board', shape: box ? 'box' : 'billboard' },
+            size: { x: 1, y: 1, z: 0.05 },
+          },
+          class: box ? 'Prop' : 'Billboard',
+          ...(box === 'scene' && { pictureLight: 'scene' }),
+          // The camera looks along +Z, so it sees the front of a board that's turned round.
+          transform: {
+            ...IDENTITY,
+            rotation: side === 'front' ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation,
+          },
+          ...(side === 'front' ? { frontPicture: 'p' } : { backPicture: 'p' }),
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+      markers: [],
+    });
+    if (look)
+      stage.schedule([
+        {
+          ...{ seq: 0, start: micros(0), duration: micros(0), style: 'beginAndEndGently' },
+          ...{ object: CAMERA, kind: 'colourLook', look: 'blackAndWhite' },
+        },
+      ]);
+    stage.seek(micros(1));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    const at = 4 * ((H / 2) * W + W / 2);
+    return [...data.slice(at, at + 3)];
+  };
+  return {
+    noon: await middle(null, false),
+    clearDay: await middle('clearDay', false),
+    night: await middle('night', false),
+    blackAndWhite: await middle(null, true),
+  };
+}
+
+/**
+ * A slab with a picture of one colour as bright as its file, from above, with a ball over it or
+ * none: how many pixels show the picture as it is in its file, and how many show it darker.
+ */
+async function shadowOnPicture(renderer: 'webgl2' | 'auto', isNight: boolean, hasBall: boolean) {
+  const picture = await png(32, 32, () => 'rgb(200, 120, 40)');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: { find: () => null, picture: () => picture },
+    offscreen: true,
+    renderer,
+  });
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+  const shape = (id: string, y: number, size: Vec3, more: object) => ({
+    ...{ id: objectId(id), class: 'Prop' as const, ...more },
+    model: { standIn: id, shape: id === 'slab' ? ('box' as const) : ('ball' as const), size },
+    transform: { ...IDENTITY, position: { x: 0, y, z: 0 } },
+  });
+  await stage.load({
+    backdrop: {
+      ...backdrop,
+      ...(isNight && {
+        sky: backstageId('storystage/Sky/night'),
+        lighting: backstageId('storystage/Lighting/night'),
+      }),
+    },
+    objects: [
+      shape('slab', 0, { x: 3, y: 0.2, z: 3 }, { frontPicture: 'p' }),
+      ...(hasBall ? [shape('ball', 1.2, { x: 0.8, y: 0.8, z: 0.8 }, { paint: '#0000ff' })] : []),
+    ],
+    camera: {
+      transform: {
+        ...{ position: { x: 0, y: 4, z: -3 }, scale: IDENTITY.scale },
+        rotation: { x: Math.sin(0.46), y: 0, z: 0, w: Math.cos(0.46) },
+      },
+    },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  let [bright, dark] = [0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    if (Math.max(Math.abs(r - 200), Math.abs(g - 120), Math.abs(b - 40)) <= 2) bright++;
+    // The same colour, but darker by a tenth or more.
+    else if (r > 60 && r < 180 && Math.abs(g / r - 0.6) < 0.05 && Math.abs(b / r - 0.2) < 0.05)
+      dark++;
+  }
+  return { bright, dark };
+}
+
+/**
+ * A blue shape with a learner's red picture, twice as wide as it's high: how many pixels show the
+ * picture, and how many the shape's own colour.
+ */
+async function picturedShape(renderer: 'webgl2' | 'auto', shape: StandInShape) {
+  const picture = await png(32, 16, () => 'rgb(255, 0, 0)');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: { find: () => null, picture: () => picture },
+    offscreen: true,
+    renderer,
+  });
+  await stage.load({
+    backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+    objects: [
+      {
+        id: objectId('shape'),
+        model: { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } },
+        class: 'Prop',
+        // A little turned, so nothing is square on.
+        transform: { ...IDENTITY, rotation: { x: 0, y: Math.sin(0.2), z: 0, w: Math.cos(0.2) } },
+        paint: '#0000ff',
+        frontPicture: 'p',
+      },
+    ],
+    camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  const seen = { picture: 0, colour: 0 };
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    if (r > 60 && r > 2 * g && r > 2 * b) seen.picture++;
+    if (b > 60 && b > 2 * g && b > 2 * r) seen.colour++;
+  }
+  return seen;
 }
 
 async function firstCutOutFade() {
@@ -893,9 +1180,11 @@ function isAmber(r: number, g: number, b: number): boolean {
 }
 
 /** Live on the page's canvas: the real input path, and frames drawn against the clock. */
-async function goLive() {
+async function goLive(quality: 'low' | 'standard' = 'standard') {
   const canvas = document.getElementById('stage') as HTMLCanvasElement;
-  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2' });
+  // Its size on the page is the page's, as in the apps, however small it's drawn.
+  Object.assign(canvas.style, { width: `${W}px`, height: `${H}px` });
+  const stage = await createBabylonStage({ canvas, models, renderer: 'webgl2', quality });
   const setup = { ...redCat, objects: [{ ...redCat.objects[0]!, transform: IDENTITY }] };
   await stage.load(setup);
   const heard: StageEvent[] = [];
@@ -2742,7 +3031,12 @@ Object.assign(window, {
     fadedHair,
     firstCutOutFade,
     twoSidedPanel,
+    wordsInButton,
     wordsBothWays,
+    picturedBoard,
+    picturesColour,
+    shadowOnPicture,
+    picturedShape,
     crossfadeSky,
     goLive,
     sceneView,

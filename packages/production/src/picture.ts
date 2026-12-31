@@ -19,6 +19,7 @@ import {
 import {
   STARTING_SIZE,
   takesPicture,
+  type PictureLayout,
   type SceneObjectSetup,
   type StandIn,
 } from '@storystage/story-api';
@@ -305,8 +306,9 @@ const FIELD = { front: 'frontPicture', back: 'backPicture' } as const;
  * for `null`. A front picture gives the board its proportions, at the height it has, and so does a
  * back one when there's no front one. One that doesn't match its board is drawn whole, in the middle,
  * with the board's colour round it. A simple shape's one picture is its `front`, and never changes
- * its size: only the Alice import puts one there. Pictures nothing shows any more leave the film. The
- * caller keeps the bytes, for Undo.
+ * its size. It's shown whole, unless `layout` says otherwise, as the Alice import does: another picture
+ * put there is whole again, and lit as the last one was. A billboard has no layout. Pictures nothing shows any more leave the film.
+ * The caller keeps the bytes, for Undo.
  */
 export function withPicture(
   p: Production,
@@ -314,6 +316,7 @@ export function withPicture(
   name: string,
   side: BillboardSide,
   picture: FilmPicture | null,
+  layout?: PictureLayout,
 ): Production | SceneRefusal {
   const found = p.scenes.find((s) => s.id === scene);
   if (!found) return { code: 'noSuchScene' };
@@ -323,12 +326,14 @@ export function withPicture(
     return { code: 'refused', reason: 'It can’t have a picture there.' };
   const next: { -readonly [K in keyof SceneObjectSetup]: SceneObjectSetup[K] } = { ...object };
   delete next[FIELD[side]];
+  delete next.pictureLayout;
+  if (!picture) delete next.pictureLight;
   if (picture) {
     next[FIELD[side]] = picture.id;
     if (object.class === 'Billboard') {
       const sets = side === 'front' || next.frontPicture === undefined;
       next.model = boardFor(object.model, object.transform.scale, sets ? picture : null);
-    }
+    } else if (layout) next.pictureLayout = layout;
   }
   const listed = p.manifest.pictures ?? [];
   const pictures = !picture

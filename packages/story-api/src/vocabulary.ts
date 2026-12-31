@@ -181,8 +181,24 @@ export const classOfShape = (shape: StandInShape): 'Text' | 'Billboard' | 'Prop'
   shape === 'text' ? 'Text' : shape === 'billboard' ? 'Billboard' : 'Prop';
 
 /**
+ * How a picture lies on a simple shape, where that isn't the usual way (format 1.21.0): `net`, as in
+ * Alice, which cuts one picture up over the whole shape, like a paper net. The usual way, which
+ * nothing names, shows the picture whole, on each face of a box.
+ */
+export const PICTURE_LAYOUTS = ['net'] as const;
+export type PictureLayout = (typeof PICTURE_LAYOUTS)[number];
+
+/**
+ * How the picture on a simple shape is lit, where that isn't the usual way (format 1.21.0): `scene`,
+ * as bright as its file by day and dim at night. The usual way, which nothing names, is always as
+ * bright as its file, as a billboard's is.
+ */
+export const PICTURE_LIGHTS = ['scene'] as const;
+export type PictureLight = (typeof PICTURE_LIGHTS)[number];
+
+/**
  * Whether an object can show a picture there (format 1.21.0): a billboard has a front and a back, and
- * a simple shape has one picture, its `front`, over the whole of it. 3D text, a labelled outline and
+ * a simple shape has one picture, its `front`. 3D text, a labelled outline and
  * Backstage's models have none.
  */
 export function takesPicture(
@@ -286,10 +302,21 @@ export interface SceneObjectSetup {
   /**
    * The pictures on a billboard's front and back (format 1.21.0): each the id of one the film holds
    * (`manifest.pictures`). A side with none shows its colour. A simple shape's one picture is its
-   * `frontPicture`, as an Alice world brings it (`takesPicture`). Nothing else has either.
+   * `frontPicture` (`takesPicture`). Nothing else has either.
    */
   readonly frontPicture?: string;
   readonly backPicture?: string;
+  /**
+   * How the picture on a simple shape lies (format 1.21.0). Only beside its `frontPicture`. Left out,
+   * it's shown whole. Only the Alice import sets it, and it goes when the picture does.
+   */
+  readonly pictureLayout?: PictureLayout;
+  /**
+   * How the picture on a simple shape is lit (format 1.21.0), a learner's choice about the shape. Only
+   * beside its `frontPicture`. Left out, it's always as bright as its file. Another picture put there
+   * keeps it, and it goes when the picture is taken off.
+   */
+  readonly pictureLight?: PictureLight;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**

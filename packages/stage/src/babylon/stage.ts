@@ -43,6 +43,7 @@ import {
 } from '@storystage/story-api';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
+import { drawnFrom } from './drawn-side.ts';
 import { FilmLooks } from './film-looks.ts';
 import type {
   EditEvent,
@@ -105,7 +106,7 @@ import {
   stepCamera,
   type Orbit,
 } from '../orbit.ts';
-import { hullOf, within, type Box } from '../hull.ts';
+import { farApart, footReach, hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
 import { add, length, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
@@ -150,6 +151,8 @@ import { showsInView, unlikeStanding } from './in-view.ts';
 import { GraphicsLost, goneNow } from './lost.ts';
 import { ModelLibrary, placeLight, type ModelSource, type PlacedModel } from './models.ts';
 import { buildShape, buildStandIn } from './stand-in.ts';
+import { BoardView, buildBoard } from './board.ts';
+import { dropPictures, pictureIds, scenePictures, type ScenePictures } from './pictures.ts';
 import { buildWords, wordsReady } from './words.ts';
 import { oneOfEach, shadersOf } from './unseen-shaders.ts';
 import { setRotation, type ObjectView } from './view.ts';
@@ -276,6 +279,10 @@ export class BabylonStage implements EditableStage {
   private film: FilmLooks | null = null;
   /** How many live frames have been left out while the looks got ready. */
   private waited = 0;
+  /** Somebody watches it: `startLive` has been called, though it may be stopped now. */
+  private watched = false;
+  /** The canvas has changed size since the last picture. */
+  private resized = false;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   /** Moving things while a film plays (spec 23). */
@@ -301,7 +308,15 @@ export class BabylonStage implements EditableStage {
   /** What the last `load` couldn't find (spec 03 section 1.3). */
   private lost: readonly Missing[] = [];
   /** A scene that will probably come next, its models loading (WP8.2). */
-  private preloaded: { scene: Scene; library: ModelLibrary } | null = null;
+  private preloaded: {
+    scene: Scene;
+    library: ModelLibrary;
+    /** Which pictures it has read, in order, as how many there are says how big each one is. */
+    ids: string;
+    pictures: Promise<ScenePictures>;
+  } | null = null;
+  /** The scene's pictures, which the next one takes those it shows too from. */
+  private pictures: ScenePictures = new Map();
   /** The scene before, fading out over this one (WP8.3). */
   private leaving: Leaving | null = null;
   private readonly offscreen: boolean;
@@ -313,6 +328,8 @@ export class BabylonStage implements EditableStage {
   private placedAs = '';
   // The scene view (07-ux section 7.2).
   private isEditing = false;
+  /** What an empty billboard says while editing (`emptyBoards`). */
+  private emptyWords: string | null = null;
   private chosenTarget: EditTarget | null = null;
   /** Look around's camera while it's on: where it is, and its orbit once it has moved. */
   private around: { view: Transform; orbit: Orbit | null } | null = null;
@@ -374,12 +391,19 @@ export class BabylonStage implements EditableStage {
     if (!this.closed) await this.unlessGone(this.building(this.prefetch(setup)));
   }
 
+  private readPictures(setup: SceneSetup, scene: Scene): Promise<ScenePictures> {
+    const find = (id: string) => this.models.picture?.(id) ?? null;
+    return scenePictures(setup.objects, find, scene, this.pictures);
+  }
+
   private async prefetch(setup: SceneSetup): Promise<void> {
     this.dropPreloaded();
     const scene = this.newScene();
     const library = new ModelLibrary(scene, this.models);
-    this.preloaded = { scene, library };
+    const pictures = this.readPictures(setup, scene);
+    this.preloaded = { scene, library, ids: pictureIds(setup.objects).join(), pictures };
     await Promise.all([
+      pictures.then(() => {}),
       ...setup.objects.flatMap((o) =>
         typeof o.model === 'string' ? [library.prefetch(o.model)] : [],
       ),
@@ -438,7 +462,13 @@ export class BabylonStage implements EditableStage {
       const camera = new FreeCamera('camera', Vector3.Zero(), scene);
       camera.minZ = NEAR;
       camera.maxZ = FAR;
-      const placed = await Promise.all(setup.objects.map((o) => place(o, library, scene, missing)));
+      const readAhead = ready && (await ready.pictures);
+      const isRead = ready?.ids === pictureIds(setup.objects).join();
+      if (readAhead && !isRead) dropPictures(readAhead);
+      const pictures = readAhead && isRead ? readAhead : await this.readPictures(setup, scene);
+      const placed = await Promise.all(
+        setup.objects.map((o) => place(o, library, scene, missing, pictures)),
+      );
       const objects = new Map(setup.objects.map((o, i) => [o.id, placed[i]!]));
       if (setup.objects.some((o) => o.class === 'Text')) await settledWithin([wordsReady()], 2000);
       const rails = hasRails(setup.tracks) ? new DrawnRails(scene, setup.tracks!) : null;
@@ -483,6 +513,7 @@ export class BabylonStage implements EditableStage {
       this.lost = inOrder(setup, missing, (id) => objects.get(id)?.shape.joints ?? []);
       this.scene = scene;
       this.library = library;
+      this.pictures = pictures;
       this.camera = camera;
       this.showSky = showSky;
       this.showFade = buildFade(scene, camera);
@@ -496,7 +527,7 @@ export class BabylonStage implements EditableStage {
       const viewOf = new Map(
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
-      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh));
+      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()]);
       // An export always draws every effect in full.
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
@@ -692,13 +723,12 @@ export class BabylonStage implements EditableStage {
 
   /** A click on the picture, in its own pixels from the top left. Before there's a scene, nothing. */
   click(x: number, y: number): void {
-    const { scene } = this;
-    if (!scene) return;
-    this.placeForPicking(scene);
-    const hit = scene.pick(x, y, (m) => m.isEnabled() && this.owners.has(m));
-    const object = hit.pickedMesh ? this.owners.get(hit.pickedMesh)! : null;
+    if (!this.scene) return;
     const across = x / this.engine.getRenderWidth();
     const up = 1 - y / this.engine.getRenderHeight();
+    // The picture may be drawn smaller than it's shown.
+    const { width, height } = this.viewSize();
+    const object = this.objectHit(this.rayAt(across * width, (1 - up) * height))?.object ?? null;
     this.fire({ kind: 'click', object, x: across, y: up, at: this.time() });
   }
 
@@ -739,11 +769,14 @@ export class BabylonStage implements EditableStage {
   startLive(beforeFrame: () => void = () => {}): void {
     this.stopLive();
     if (this.gone) return;
+    this.watched = true;
     this.drawing = () => {
       beforeFrame();
       // The picture stays as it was for the moment a first look takes to get ready: a black and
       // white film would flash its colours before turning grey.
       if (this.film && !this.film.begun() && this.waited++ < MOST_WAITED) return;
+      if (this.resized) this.engine.resize();
+      this.resized = false;
       this.drawLeaving();
       this.readyEffects();
       this.scene?.render();
@@ -774,9 +807,14 @@ export class BabylonStage implements EditableStage {
     for (const listener of [...this.goneListeners]) listener();
   }
 
-  /** Call when the canvas changes size. */
+  /**
+   * Call when the canvas changes size. A new size clears the canvas, so a stage that's watched keeps
+   * its last picture, scaled by the page, and takes the size just before the next: no blank picture
+   * is painted as a window is dragged (S3), nor while the stage is stopped (S5).
+   */
   resize(): void {
-    this.engine.resize();
+    if (this.watched) this.resized = true;
+    else this.engine.resize();
   }
 
   stateHash(): number {
@@ -832,7 +870,7 @@ export class BabylonStage implements EditableStage {
     // A frame is always the scene's camera, and never shows handles or markers.
     const view = scene.activeCamera;
     scene.activeCamera = this.camera;
-    if (this.editView) this.editView.showing = false;
+    this.showSetUpMarks(false);
     this.readyEffects();
     let pixels: ArrayBufferView;
     try {
@@ -840,7 +878,7 @@ export class BabylonStage implements EditableStage {
       pixels = await this.engine.readPixels(0, 0, drawnWidth, drawnHeight);
     } finally {
       scene.activeCamera = view;
-      if (this.editView) this.editView.showing = true;
+      this.showSetUpMarks(true);
     }
     // What's read once they've gone is blank.
     this.stillDraws();
@@ -918,7 +956,7 @@ export class BabylonStage implements EditableStage {
         this.timeline.seek(at);
         this.show();
         // The scene's own picture: no handles, and nothing of a scene fading out over it.
-        if (this.editView) this.editView.showing = false;
+        this.showSetUpMarks(false);
         if (this.leaving) this.leaving.layer.isEnabled = false;
         const { glow, shadows, particles, film, timeline } = this;
         drawInto(target, scene, this.camera!, { glow, shadows, particles, film, timeline });
@@ -926,7 +964,7 @@ export class BabylonStage implements EditableStage {
         // would draw the bones put back below (S1 found it, 22 Dec 2026).
         this.engine.flushFramebuffer();
       } finally {
-        if (this.editView) this.editView.showing = true;
+        this.showSetUpMarks(true);
         if (this.leaving) this.leaving.layer.isEnabled = true;
         this.timeline.seek(now);
         this.show();
@@ -1029,9 +1067,18 @@ export class BabylonStage implements EditableStage {
     const touching = new Map<string, readonly [ObjectId, ObjectId]>();
     // A light is only light: nothing bumps into it, and it can ride inside a lantern.
     const solid = ids.filter((id) => !this.timeline.isLight(id));
-    solid.forEach((a, i) => {
-      for (const b of solid.slice(i + 1))
-        if (together(`${a}\n${b}`, a, b, 0)) touching.set(`${a}\n${b}`, [a, b]);
+    // Pairs far apart are left out first: 737 things make 271,000 (S2, 30 Dec 2026).
+    const feet = solid.map((id) => {
+      const hull = hulls.get(id)!;
+      return { id, hull, reach: footReach(hull) };
+    });
+    feet.forEach((a, i) => {
+      for (let j = i + 1; j < feet.length; j++) {
+        const b = feet[j]!;
+        if (farApart(a.hull, b.hull, a.reach + b.reach + CLEAR_GAP)) continue;
+        const pair = `${a.id}\n${b.id}`;
+        if (together(pair, a.id, b.id, 0)) touching.set(pair, [a.id, b.id]);
+      }
     });
     for (const watch of this.watches) {
       if (watch.kind !== 'proximity') continue;
@@ -1128,6 +1175,7 @@ export class BabylonStage implements EditableStage {
    * component's last state), and Babylon.js of the last scene drawn: about 50 MB for seven people.
    */
   private forget(): void {
+    this.pictures = new Map();
     this.library = null;
     this.camera = null;
     this.timeline = new Timeline();
@@ -1234,6 +1282,21 @@ export class BabylonStage implements EditableStage {
     if (on && this.scene) this.reset();
     this.touchAction();
     this.showView();
+  }
+
+  emptyBoards(words: string | null): void {
+    this.emptyWords = words;
+    this.showSetUpMarks(true);
+  }
+
+  /**
+   * Shows what's only for the person setting up, or hides it while a frame is drawn: the handles and
+   * markers, and an empty billboard's cross.
+   */
+  private showSetUpMarks(on: boolean): void {
+    if (this.editView) this.editView.showing = on;
+    const words = on && this.isEditing ? this.emptyWords : null;
+    for (const view of this.views.values()) if (view instanceof BoardView) view.remind(words);
   }
 
   pick(x: number, y: number): Picked {
@@ -2070,6 +2133,7 @@ export class BabylonStage implements EditableStage {
       this.showSky?.(this.timeline.sky(), reach);
       scene.activeCamera = this.viewCamera;
     } else if (this.camera) scene.activeCamera = this.camera;
+    this.showSetUpMarks(true);
     if (!this.isEditing) {
       this.editView?.draw(null);
       return;
@@ -2156,13 +2220,22 @@ export class BabylonStage implements EditableStage {
     { origin: o, direction: d }: Ray,
     which: (mesh: AbstractMesh) => boolean = () => true,
   ): { object: ObjectId; distance: number } | null {
+    let isDrawn: ReturnType<typeof drawnFrom>;
     const hit = scene.pickWithRay(
       new PickRay(
         new Vector3(o.x, o.y, o.z),
         new Vector3(d.x, d.y, d.z),
         scene.activeCamera?.maxZ ?? VIEW_FAR,
       ),
-      (m) => m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m),
+      (m) => {
+        const counts =
+          m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m);
+        // Babylon.js asks for a mesh, and then for its triangles before the next.
+        if (counts) isDrawn = drawnFrom(m);
+        return counts;
+      },
+      false,
+      (a, b, c, ray) => isDrawn(a, b, c, ray.direction),
     );
     return hit?.pickedMesh
       ? { object: this.owners.get(hit.pickedMesh)!, distance: hit.distance }
@@ -2307,13 +2380,25 @@ function asTransform(pose: { readonly position: Vec3; readonly rotation: Quat })
   return { position: pose.position, rotation: pose.rotation, scale: size ?? v(1, 1, 1) };
 }
 
+/** Whether a learner's picture goes round it more than once if it's wide enough (`timesRound`). */
+const goesRound = ({ model, frontPicture, pictureLayout }: SceneObjectSetup): boolean =>
+  typeof model !== 'string' &&
+  (model.shape === 'cylinder' || model.shape === 'cone') &&
+  !!frontPicture &&
+  !pictureLayout;
+
 /** What a scene is built from: a load that changes nothing here keeps the scene (`loadInPlace`). */
 function placement(setup: SceneSetup): string {
   return JSON.stringify([
     setup.shadows ?? true,
     hasRails(setup.tracks),
     setup.backdrop,
-    setup.objects.map((o) => [o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)]),
+    setup.objects.map((o) => [
+      ...[o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)],
+      ...[o.frontPicture, o.backPicture, o.pictureLayout, o.pictureLight],
+      // How many times its picture goes round something goes by its size.
+      goesRound(o) ? o.transform.scale : null,
+    ]),
   ]);
 }
 
@@ -2350,7 +2435,8 @@ const castersOf = (objects: ReadonlyMap<ObjectId, PlacedModel>): readonly Caster
     if (glows || shape.light) return [];
     const { box } = view;
     const reach = shape.joints.length ? grown(box) : box;
-    return [{ object: id, meshes: view.meshes.filter(lit), box, reach }];
+    const casts = (mesh: AbstractMesh) => lit(mesh) || view.unlitCasters.includes(mesh);
+    return [{ object: id, meshes: view.meshes.filter(casts), box, reach }];
   });
 
 /**
@@ -2369,8 +2455,9 @@ function castShadows(
   if (casters.length === 0 && !rails) return null;
   if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
+  const shaded = new Set([...objects.values()].flatMap((o) => o.view.unlitShaded));
   const surfaces = scene.meshes
-    .filter((mesh) => lit(mesh) && !glowing.has(mesh))
+    .filter((mesh) => (lit(mesh) || shaded.has(mesh)) && !glowing.has(mesh))
     .map((mesh) => mesh.material as StandardMaterial);
   return new MappedShadows(scene, casters, new Set(surfaces), SHADOW, rails);
 }
@@ -2378,8 +2465,10 @@ function castShadows(
 /** Copies a timeline's state onto its scene. */
 function showScene(s: Showing): void {
   const state = s.timeline.current();
+  const { fromAbove } = s.timeline.sky();
   for (const [id, view] of s.views) {
     const shown = s.timeline.shown(id);
+    view.lightFrom(fromAbove);
     view.show(state.get(id)!, s.timeline.drawn(id), {
       ...(shown.human ? { human: shown.human } : {}),
       ...(shown.turns ? { turns: shown.turns } : {}),
@@ -2515,7 +2604,9 @@ function place(
   library: ModelLibrary,
   scene: Scene,
   missing: Missing[],
+  pictures: ScenePictures,
 ): PlacedModel | Promise<PlacedModel> {
+  const on = (side: 'front' | 'back') => pictures.get(object[`${side}Picture`] ?? '');
   const standIn = (label: string, size?: Vec3, shape: StandInShape | null = null): PlacedModel => {
     if (isLight(object)) return placeLight(object.id, PLAIN_LIGHT, scene);
     const skeleton = skeletonOf(object.class);
@@ -2524,9 +2615,15 @@ function place(
     const isText = object.class === 'Text';
     const view = isText
       ? buildWords(object.id, label, scene, box)
-      : shape && shape !== 'text'
-        ? buildShape(object.id, shape, scene, box)
-        : buildStandIn(object.id, label, scene, box);
+      : shape === 'billboard'
+        ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
+        : shape && shape !== 'text'
+          ? buildShape(object.id, shape, scene, box, on('front'), {
+              layout: object.pictureLayout,
+              light: object.pictureLight,
+              scale: object.transform.scale,
+            })
+          : buildStandIn(object.id, label, scene, box);
     return {
       view,
       shape: standInShape(skeleton ? jointsOf(skeleton).map((d) => d.id) : [], size, shape),

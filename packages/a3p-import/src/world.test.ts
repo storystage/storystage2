@@ -182,9 +182,16 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(tall('CAT', 0.73)).toBeCloseTo(1.28);
     expect(tall('ace', 0.53)).toBeCloseTo(1.28);
     expect(tall('Page', 0.94)).toBeCloseTo(1.28);
-    const scaled = made(says('Hi'), call(on(score), 'SModel', 'setScale', make('Scale', 2, 2, 2)));
-    expect(lineOf(scaled)).toBeCloseTo(1.28);
-    near(scaled.transform.scale, { x: 2, y: 2, z: 2 });
+    // Its scale is its letters', which are 12 high before it: Alice's own text starts at a twelfth.
+    const scale = (by: number) => call(on(score), 'SModel', 'setScale', make('Scale', by, by, by));
+    const scaled = (by: number) => made(says('Hi'), scale(by));
+    expect(lineOf(scaled(1 / 12))).toBeCloseTo(1.28);
+    expect(lineOf(scaled(0.027))).toBeCloseTo(0.415);
+    near(scaled(2).transform.scale, { x: 1, y: 1, z: 1 });
+    // The last of the two counts.
+    const sized = call(on(score), 'SModel', 'setSize', make('Size', 2, 7.3, 0.1));
+    expect(lineOf(made(says('CAT'), sized, scale(1 / 12)))).toBeCloseTo(1.28);
+    expect(lineOf(made(says('CAT'), scale(1 / 12), sized))).toBeCloseTo(12.8);
     // One that says nothing yet shows nothing, not a labelled outline.
     expect(made().text).toBe('');
     const long = made(says('🦉'.repeat(1001)));
@@ -208,6 +215,37 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     );
     const w = importSetUp(world([rock], []));
     expect(w.setup.objects[0]).toMatchObject({ class: 'Prop', model: { standIn: 'Zuma rock' } });
+  });
+
+  it('names a model from its maker’s own gallery, which the file only names, once each', () => {
+    const own = (name: string, model: string) => {
+      const made = make('resources.DynamicPropResource');
+      const called = ['A', 'B'].map(() => arg(n('StringLiteral', { value: model })));
+      const superCall = n('SuperConstructorInvocationStatement', {
+        constructor: n('NamedUserConstructor', {}),
+        requiredArguments: [arg({ ...made, props: { ...made.props, requiredArguments: called } })],
+      });
+      const constructor = n('NamedUserConstructor', {
+        body: n('ConstructorBlockStatement', { constructorInvocationStatement: superCall }),
+      });
+      return field(
+        name,
+        userType(model, propType),
+        n('InstanceCreation', { constructor, requiredArguments: [] }),
+      );
+    };
+    const w = importSetUp(
+      world([own('a', 'RoadBend'), own('b', 'RoadBend'), own('c', 'Bridge')], []),
+    );
+    expect(w.setup.objects.map((o) => o.model)).toEqual([
+      { standIn: 'Road bend' },
+      { standIn: 'Road bend' },
+      { standIn: 'Bridge' },
+    ]);
+    expect(w.gaps.map((g) => g.what)).toEqual(['the road bend', 'the bridge']);
+    // What to do about them is said once, after the last.
+    expect(w.gaps[0]!.why).toMatch(/^This model came from the maker’s own .* takes its place\.$/);
+    expect(w.gaps[1]!.why).toMatch(/takes its place\. You can use “Choose another model” .*\.a3w/);
   });
 
   it('says why a model is a stand-in: one that copies a brand isn’t only missing', () => {
@@ -804,13 +842,18 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
           ['TAIL_1', { x: 0.5, y: -0.5, z: 0.5, w: 0.5 }],
         ]),
         gap: read.gaps[0],
+        places: new Map(),
+        moved: expect.objectContaining({ what: 'cat’s joints' }) as unknown,
       },
     ]);
     // Whatever takes the place of the one Alice posed has other bones.
     expect(pose(false, turned).poses).toEqual([]);
-    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual(['cat’s joints']);
-    // Alice writes them all when the cat is made bigger, and nothing is lost.
-    expect(says(...Array.from({ length: 12 }, (_, i) => at('getHead', i)))).toEqual([]);
+    // Alice writes where each joint is when the cat is only made bigger. So it's `withPoses`, which
+    // can see where they usually are, that says whether one was moved.
+    expect(says(at('getHead', 1), at('getNeck', 1))).toEqual([]);
+    expect(pose(true, at('getHead', 1)).poses).toMatchObject([
+      { gap: null, places: new Map([['HEAD', { x: 1, y: 0, z: 0 }]]) },
+    ]);
 
     const picture = make('ImageSource');
     const none = n('NullLiteral');
@@ -871,10 +914,33 @@ describe('importSetUp: the generated set-up (spec 19, 4.4)', () => {
       );
     const moon = constant('SGround$SurfaceAppearance', 'MOON');
     expect(painted(moon).setup.backdrop).toEqual({ ground: 'Ground/Moon' });
-    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [] });
+    expect(painted(moon, 0)).toMatchObject({ setup: { backdrop: {} }, gaps: [], asCode: [] });
+    // One you can see into is reported, unless it's as that ground always is.
+    expect(painted(moon, 0.3)).toMatchObject({
+      asCode: [],
+      gaps: [
+        {
+          what: 'how see-through the ground is',
+          why: 'Its opacity was 30% in Alice. In StoryStage, this ground’s opacity is always 100%.',
+        },
+      ],
+    });
+    const swamp = importSetUp(
+      world(
+        [ground],
+        [
+          call(on(ground), 'SGround', 'setPaint', constant('SGround$SurfaceAppearance', 'SWAMP')),
+          call(on(ground), 'SGround', 'setOpacity', n('DoubleLiteral', { value: 0.7 })),
+        ],
+      ),
+      { grounds: { SWAMP: backstageId('Ground/Swamp') } },
+    );
+    expect(swamp).toMatchObject({ asCode: [], gaps: [] });
     const own = painted(make('Color', 0.1, 0.2, 0.3));
     expect(own.setup.backdrop).toEqual({});
     expect(own.gaps.map((g) => g.what)).toEqual(['the ground’s own colour or picture']);
+    // With no ground there's nothing more to say.
+    expect(painted(make('Color', 0.1, 0.2, 0.3), 0.3).gaps).toHaveLength(1);
   });
 
   it('scales flat terrain by its width, as it has no height, and never to nothing', () => {
