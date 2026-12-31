@@ -13,6 +13,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
+import { CurvedMove } from './curved-move.ts';
 import { IDENTITY_Q, add, axisTurns, mul, rotate, scale, sub, v } from './math.ts';
 import { cmd } from './testing/conformance.ts';
 import { STAND_IN_BOX, Timeline } from './timeline.ts';
@@ -182,6 +183,15 @@ describe('a move that a turn bends', () => {
     ];
     near(place(timeline(...ride), 12), v(0, 0, 0), 7);
   });
+  it('is as far from other things as it looks, part of the way round', () => {
+    const t = timeline(forward(0, 2, 30), turn(0, 2));
+    const radius = 60 / Math.PI;
+    const middle = v(radius * (1 - Math.SQRT1_2), 0, radius * Math.SQRT1_2);
+    t.place(cart, { position: middle, rotation: IDENTITY_Q });
+    t.seek(micros(5));
+    const answer = t.answer({ kind: 'distance', from: car, to: cart, at: micros(1) }, () => false);
+    expect((answer as { value: number }).value).toBeCloseTo(0, 6);
+  });
   it('is where it’s asked about, part of the way round', () => {
     const t = timeline(forward(0, 2, 30), turn(0, 2));
     const then = place(t, 1.3);
@@ -244,6 +254,41 @@ describe('a curved move and something it rides on', () => {
     };
     const b = timeline(rides, forward(0, 3));
     for (const s of [0.5, 1.5, 3]) expect(own(a, s)).toStrictEqual(own(b, s));
+  });
+});
+
+describe('one long move with many turns in it', () => {
+  // Some last past the next ones, so what has turned isn't always what began first.
+  const turns = Array.from({ length: 150 }, (_, i) =>
+    turn(0.5 + i / 15, i % 7 === 0 ? 0.9 : i % 5 === 0 ? 0 : 0.05, i % 3 ? 0.03 : -0.05),
+  );
+  it('is in the same place with each told as it starts, or late, as with all told at once', () => {
+    const long = forward(0, 12, 30);
+    const whole = timeline(long, ...turns);
+    for (const late of [0, 0.11]) {
+      const told = timeline(long);
+      for (const c of turns) {
+        told.seek(micros(c.start / 1_000_000 + late));
+        told.schedule([c]);
+        // Something else it does, which doesn't turn it.
+        if (c.seq % 4 === 0)
+          told.schedule([{ ...c, seq: c.seq + 1e6, kind: 'opacity', to: 0.5 } as StageCommand]);
+      }
+      for (let s = 0; s < 14; s += 0.31) expect(place(told, s)).toStrictEqual(place(whole, s));
+    }
+  });
+  it('takes no longer for a turn that comes late in it than for one that comes early', () => {
+    const move = new CurvedMove(forward(0, 100), AHEAD);
+    let asked = 0;
+    const costs = Array.from({ length: 1000 }, (_, i) => {
+      const [start, before] = [i * 100_000, asked];
+      move.forget(i, start);
+      const by = () => (asked++, axisTurns(UP, 0.01));
+      move.add({ start, end: start + 100_000, isLater: true, boards: false, by });
+      for (const part of [0.3, 0.6, 1]) move.at(start + part * 100_000);
+      return asked - before;
+    });
+    expect(Math.max(...costs.slice(500))).toBeLessThanOrEqual(Math.max(...costs.slice(0, 20)));
   });
 });
 

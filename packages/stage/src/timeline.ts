@@ -654,10 +654,18 @@ export class Timeline {
     ObjectId,
     { readonly at: number[]; readonly ends: number[] }
   >();
-  /** The moves that something turns as they go, by `seq`. */
+  /**
+   * The moves that something turns as they go, by `seq`: where each is among all the commands, and
+   * its first turning among its object's (`turning`).
+   */
   private readonly curved = new Map<
     number,
-    { readonly object: ObjectId; readonly move: CurvedMove }
+    {
+      readonly object: ObjectId;
+      readonly index: number;
+      readonly first: number;
+      readonly move: CurvedMove;
+    }
   >();
   /** The effects, and each one's share; made when first drawn. */
   private shared: Map<number, number> | null = null;
@@ -1793,16 +1801,20 @@ export class Timeline {
         }
       this.listed = index;
     }
-    // What's new or changed may turn a move that's still going.
+    // What's new or changed may turn a move that's still going, from when it starts.
+    const start = this.commands[index]?.start ?? Infinity;
     if (index === 0) this.curved.clear();
     else if (this.curved.size > 0) {
       const changed = new Set(this.commands.slice(index).map((c) => c.object));
-      for (const [seq, { object }] of this.curved) if (changed.has(object)) this.curved.delete(seq);
+      for (const [seq, { object, index: own, first, move }] of this.curved)
+        if (own >= index) this.curved.delete(seq);
+        else if (changed.has(object))
+          move.forget(this.turning.get(object)!.at.length - first, start);
     }
     const { ended } = this;
     // From the first on, the set-up may have changed as well.
     // And one that comes late may turn a move that had ended.
-    const isLate = (this.commands[index]?.start ?? Infinity) < (ended?.at ?? 0);
+    const isLate = start < (ended?.at ?? 0);
     if (!ended || index === 0 || index <= ended.last || isLate) this.ended = null;
     else if (index < ended.next) {
       ended.going = ended.going.filter((i) => i < index);
@@ -1834,32 +1846,38 @@ export class Timeline {
     // What a "place" waits for is only which way something faces, and its turns may be others.
     if (this.placing) return null;
     const end = c.start + c.duration;
-    let move = this.curved.get(c.seq)?.move;
-    if (!move) {
-      const turnings = this.turningsOf(i, end);
-      if (!turnings) return null;
-      move = new CurvedMove(c, delta, turnings);
-      this.curved.set(c.seq, { object: c.object, move });
+    let curve = this.curved.get(c.seq);
+    if (!curve) {
+      const first = this.firstTurning(i, end);
+      if (first === null) return null;
+      curve = { object: c.object, index: i, first, move: new CurvedMove(c, delta) };
+      this.curved.set(c.seq, curve);
+    }
+    const { first, move } = curve;
+    this.ownCommands(c.object);
+    const { at } = this.turning.get(c.object)!;
+    for (let k = first + move.known; k < at.length; k++) {
+      if (this.commands[at[k]!]!.start >= end) break;
+      move.add(this.turningBy(at[k]!, i));
     }
     return move.at(Math.min(t, end));
   }
 
-  /** What turns the object of move `i` as it goes, with all since the first; null if nothing does. */
-  private turningsOf(i: number, end: number): Turning[] | null {
+  /** The first that turns the object of move `i` as it goes, in `turning`; null if nothing does. */
+  private firstTurning(i: number, end: number): number | null {
     const { object, start } = this.commands[i]!;
     this.ownCommands(object);
     const turning = this.turning.get(object);
     if (!turning) return null;
     const { at, ends } = turning;
-    const startOf = (k: number) => this.commands[at[k]!]!.start;
     // Past the last that starts before the move ends.
     let [low, past] = [0, at.length];
     while (low < past) {
       const middle = (low + past) >> 1;
-      if (startOf(middle) < end) low = middle + 1;
+      if (this.commands[at[middle]!]!.start < end) low = middle + 1;
       else past = middle;
     }
-    let first = past;
+    let first: number | null = null;
     let bends = false;
     for (let k = past - 1; k >= 0 && (ends[k]! > start || at[k]! > i); k--) {
       const c = this.commands[at[k]!]!;
@@ -1867,22 +1885,24 @@ export class Timeline {
       first = k;
       if (c.kind !== 'vehicle') bends = true;
     }
-    if (!bends) return null;
-    return at.slice(first, past).map((k): Turning => {
-      const c = this.commands[k]!;
-      const boards = c.kind === 'vehicle';
-      return {
-        ...{ start: c.start, end: boards ? c.start : c.start + c.duration },
-        ...{ isLater: k > i, boards },
-        by: (t) => {
-          const r = this.resolve(k);
-          if (r.kind === 'vehicle') return r.turn;
-          if (r.kind !== 'rotate' && r.kind !== 'shift') return IDENTITY_Q;
-          const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
-          return axisTurns(r.axis, r.turns * p);
-        },
-      };
-    });
+    return bends ? first : null;
+  }
+
+  /** What command `k` does to turn move `i`. */
+  private turningBy(k: number, i: number): Turning {
+    const c = this.commands[k]!;
+    const boards = c.kind === 'vehicle';
+    return {
+      ...{ start: c.start, end: boards ? c.start : c.start + c.duration },
+      ...{ isLater: k > i, boards },
+      by: (t) => {
+        const r = this.resolve(k);
+        if (r.kind === 'vehicle') return r.turn;
+        if (r.kind !== 'rotate' && r.kind !== 'shift') return IDENTITY_Q;
+        const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
+        return axisTurns(r.axis, r.turns * p);
+      },
+    };
   }
 
   /** Does what command `i` has done by `t`. */
