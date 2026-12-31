@@ -2357,6 +2357,9 @@ const goesRound = ({ model, frontPicture, pictureLayout }: SceneObjectSetup): bo
   !!frontPicture &&
   !pictureLayout;
 
+/** How a shape's picture is lit. The format's own field is on its way (S4). */
+const pictureLight = (o: SceneObjectSetup) => (o as { pictureLight?: 'scene' }).pictureLight;
+
 /** What a scene is built from: a load that changes nothing here keeps the scene (`loadInPlace`). */
 function placement(setup: SceneSetup): string {
   return JSON.stringify([
@@ -2365,7 +2368,7 @@ function placement(setup: SceneSetup): string {
     setup.backdrop,
     setup.objects.map((o) => [
       ...[o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)],
-      ...[o.frontPicture, o.backPicture, o.pictureLayout],
+      ...[o.frontPicture, o.backPicture, o.pictureLayout, pictureLight(o)],
       // How many times its picture goes round something goes by its size.
       goesRound(o) ? o.transform.scale : null,
     ]),
@@ -2585,15 +2588,11 @@ function place(
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'
-          ? buildShape(
-              object.id,
-              shape,
-              scene,
-              box,
-              on('front'),
-              object.pictureLayout,
-              object.transform.scale,
-            )
+          ? buildShape(object.id, shape, scene, box, on('front'), {
+              layout: object.pictureLayout,
+              light: pictureLight(object),
+              scale: object.transform.scale,
+            })
           : buildStandIn(object.id, label, scene, box);
     return {
       view,

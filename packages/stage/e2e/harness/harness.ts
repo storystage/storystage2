@@ -598,6 +598,8 @@ async function picturesColour(
   renderer: 'webgl2' | 'auto',
   side: 'front' | 'back',
   cutOut: boolean,
+  /** On a box instead, and how that's lit. */
+  box?: 'file' | 'scene',
 ) {
   const inside = (at: number) => at >= 8 && at < 24;
   const picture = await png(32, 32, (x, y) =>
@@ -625,8 +627,12 @@ async function picturesColour(
       objects: [
         {
           id: objectId('board'),
-          model: { standIn: 'Board', shape: 'billboard', size: { x: 1, y: 1, z: 0.05 } },
-          class: 'Billboard',
+          model: {
+            ...{ standIn: 'Board', shape: box ? 'box' : 'billboard' },
+            size: { x: 1, y: 1, z: 0.05 },
+          },
+          class: box ? 'Prop' : 'Billboard',
+          ...(box === 'scene' && { pictureLight: 'scene' }),
           // The camera looks along +Z, so it sees the front of a board that's turned round.
           transform: {
             ...IDENTITY,

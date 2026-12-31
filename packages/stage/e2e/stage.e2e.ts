@@ -1170,6 +1170,26 @@ test("a billboard's picture keeps its file's colours by day and by night, and a 
   expect(problems).toEqual([]);
 });
 
+test("a shape's picture is as bright as its file, or dim at night if it's asked to be", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const problems = await open(page);
+  type Colours = Record<'noon' | 'night', [number, number, number]>;
+  const file = [200, 120, 40];
+  for (const renderer of ['webgl2', 'auto']) {
+    const off = (colour: readonly number[]) =>
+      Math.max(...colour.map((c, i) => Math.abs(c - file[i]!)));
+    const bright = await call<Colours>(page, 'picturesColour', renderer, 'front', false, 'file');
+    expect.soft(off(bright.noon), `${renderer}, noon: ${bright.noon}`).toBeLessThanOrEqual(2);
+    expect.soft(off(bright.night), `${renderer}, night: ${bright.night}`).toBeLessThanOrEqual(2);
+    const lit = await call<Colours>(page, 'picturesColour', renderer, 'front', false, 'scene');
+    expect.soft(off(lit.noon), `${renderer}, lit, noon: ${lit.noon}`).toBeLessThan(25);
+    expect.soft(lit.night[0], `${renderer}, lit, night: ${lit.night}`).toBeLessThan(100);
+  }
+  expect(problems).toEqual([]);
+});
+
 test("a learner's picture lies on a shape, whose colour shows only where the picture isn't", async ({
   page,
 }) => {

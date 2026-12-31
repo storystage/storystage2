@@ -284,9 +284,14 @@ describe('pictures on a billboard', () => {
     expect(taken).toBeGreaterThan(0.97 * PICTURE_MEMORY);
   });
 
-  it('goes round a simple shape until it’s painted, lit as the shape is', async () => {
+  it('goes round a simple shape until it’s painted, as bright as its file or lit', async () => {
     for (const shape of ['box', 'ball', 'cylinder', 'cone', 'disc', 'ring'] as const)
-      for (const pictureLayout of [undefined, 'net'] as const) {
+      for (const [pictureLayout, pictureLight] of [
+        [undefined, undefined],
+        ['net', undefined],
+        [undefined, 'scene'],
+        ['net', 'scene'],
+      ] as const) {
         const model = { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } };
         const { stage } = await load(
           setup({
@@ -294,6 +299,7 @@ describe('pictures on a billboard', () => {
             model,
             frontPicture: 'square',
             ...(pictureLayout && { pictureLayout }),
+            ...(pictureLight && { pictureLight }),
           }),
           {
             square: png(10, 10),
@@ -309,13 +315,24 @@ describe('pictures on a billboard', () => {
           cmd(at, 1, { object: objectId('sign'), kind: 'paint', paint: colour });
         expect(shown()).toEqual(withPicture);
         const { material } = sceneOf(stage).meshes.find((m) => m.name === 'sign picture')!;
-        expect((material as StandardMaterial).disableLighting).toBe(false);
+        const surface = material as StandardMaterial;
+        const isLit = pictureLight === 'scene';
+        expect(surface.disableLighting).toBe(!isLit);
+        expect(surface.emissiveColor.toHexString()).toBe(isLit ? '#000000' : '#FFFFFF');
+        // A learner's lies on the shape, which casts the same shadow.
+        const casting = sceneOf(stage).customRenderTargets.flatMap((t) => t.renderList ?? []);
+        expect(casting.map((m) => m.name)).toContain(
+          pictureLayout ? 'sign picture' : `sign ${shape}`,
+        );
+        const own = surface.diffuseColor.r;
+        if (isLit) expect(own).toBeGreaterThan(1);
+        else expect(own).toBe(1);
         stage.schedule([paint(1, 'red'), paint(3, null)]);
         stage.seek(micros(1.5));
         expect(shown()).toEqual([`sign ${shape}`]);
         stage.seek(micros(3.5));
         expect(shown()).toEqual(withPicture);
-        expect((material as StandardMaterial).diffuseColor.toHexString()).toBe('#FFFFFF');
+        expect(surface.diffuseColor.asArray()).toEqual([own, own, own]);
       }
   });
 

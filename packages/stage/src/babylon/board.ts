@@ -23,7 +23,7 @@ import { paintColour } from '../paint.ts';
 import type { ObjectState } from '../timeline.ts';
 import { EmptyBoard } from './empty-board.ts';
 import { color3, plainMaterial } from './materials.ts';
-import { pictured, type ScenePicture } from './pictures.ts';
+import { pictured, shine, type ScenePicture } from './pictures.ts';
 import { ObjectView, type Motion } from './view.ts';
 
 /** Alice's boards are white until they're painted. */
@@ -255,11 +255,7 @@ export function buildBoard(
     };
     // One that's cut out is as thin as paper, or it would show as two sheets.
     const picture = own && pictured(`${part} picture`, own.texture, scene);
-    if (picture) {
-      // As bright as its file, whatever the light.
-      picture.disableLighting = true;
-      picture.emissiveColor = Color3.White();
-    }
+    if (picture) shine(picture);
     const outline = other?.outline && pictured(`${part} outline`, other.outline, scene);
     return {
       surface,

@@ -2,6 +2,7 @@
  * The pictures a film holds (spec 03 section 1.9), as a scene shows them: read from their bytes as
  * the scene loads, each once however many things show it, and given back when the scene goes.
  */
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
@@ -279,6 +280,12 @@ export function pictured(name: string, texture: BaseTexture, scene: Scene): Stan
     surface.alphaCutOff = 0.5;
   }
   return surface;
+}
+
+/** As bright as its file, whatever the light, and whatever shadow falls on it. */
+export function shine(surface: StandardMaterial): void {
+  surface.disableLighting = true;
+  surface.emissiveColor = Color3.White();
 }
 
 /** Lets go of pictures that a scene won't show after all. */

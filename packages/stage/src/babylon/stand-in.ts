@@ -22,7 +22,7 @@ import type { PictureLayout, StandInShape, Transform, Vec3 } from '@storystage/s
 import type { Box } from '../hull.ts';
 import { STAND_IN_BOX, type ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
-import { pictured, type ScenePicture } from './pictures.ts';
+import { pictured, shine, type ScenePicture } from './pictures.ts';
 import { ObjectView, type Motion, type ViewParts } from './view.ts';
 import {
   laidWhole,
@@ -155,10 +155,27 @@ function wrappedShape(shape: DrawnShape, size: Vec3): VertexData {
   }
 }
 
+/**
+ * How much brighter than white a picture lit by the scene is, so that by day it has about its file's
+ * colours. The usual daylight shows what faces the camera at about two thirds of its own.
+ */
+const IN_DAYLIGHT = 1.47;
+
+/** How the picture on a shape lies and is lit (`SceneObjectSetup`). */
+export interface OnShape {
+  readonly layout?: PictureLayout;
+  /** `scene` for one that's dim at night. Left out, it's as bright as its file. */
+  readonly light?: 'scene';
+  /** How far its set-up stretches the shape, which says how many times a picture goes round it. */
+  readonly scale?: Vec3;
+}
+
 /** A simple shape with a picture, or its colour once it's painted. */
 class PicturedShape extends ObjectView {
   private readonly picture: Mesh;
   private readonly surface: StandardMaterial;
+  /** Its picture's own colours, whatever the shape is painted. */
+  private readonly own: Color3;
   /** The shape itself, if the picture is in its place rather than on it. */
   private readonly hidden: Mesh | null;
   /** Fits the picture to the shape stretched this far. Null if that makes no difference. */
@@ -179,6 +196,7 @@ class PicturedShape extends ObjectView {
     });
     this.picture = picture;
     this.surface = surface;
+    this.own = surface.diffuseColor;
     this.hidden = hidden;
     this.fit = fit;
     this.turnTo(true);
@@ -186,10 +204,14 @@ class PicturedShape extends ObjectView {
 
   override show(state: ObjectState, where: Transform, motion?: Motion): void {
     super.show(state, where, motion);
-    // A picture has its own colours, whatever the shape was painted before.
-    this.surface.diffuseColor = Color3.White();
+    this.surface.diffuseColor = this.own;
     this.turnTo(state.picture !== null);
     if (this.fit) this.refit(this.fit, where.scale);
+  }
+
+  /** Alice's is the shape itself, so it casts the shadow. A learner's lies on what casts it. */
+  override get unlitCasters(): readonly AbstractMesh[] {
+    return this.hidden ? [this.picture] : [];
   }
 
   private turnTo(picture: boolean): void {
@@ -210,7 +232,8 @@ class PicturedShape extends ObjectView {
 
 /**
  * A simple shape (`STAND_IN_SHAPES`): it has no nose and no label, as it's what it's meant to be. It
- * may have a picture (`wrapped.ts`), laid out as a learner's is or as Alice's.
+ * may have a picture (`wrapped.ts`), laid out as a learner's is or as Alice's, and as bright as its
+ * file or lit by the scene (the owner's choice for each shape, 31 Dec 2026).
  */
 export function buildShape(
   name: string,
@@ -218,9 +241,7 @@ export function buildShape(
   scene: Scene,
   box: Box,
   picture?: ScenePicture,
-  layout?: PictureLayout,
-  /** How far its set-up stretches it, which says how many times a picture goes round it. */
-  setUp: Vec3 = { x: 1, y: 1, z: 1 },
+  { layout, light, scale: setUp = { x: 1, y: 1, z: 1 } }: OnShape = {},
 ): ObjectView {
   const { min, max } = box;
   const root = new TransformNode(name, scene);
@@ -248,6 +269,8 @@ export function buildShape(
   shown.position.y = mesh.position.y;
   const paper = pictured(shown.name, picture.texture, scene);
   shown.material = paper;
+  if (light === 'scene') paper.diffuseColor = Color3.White().scale(IN_DAYLIGHT);
+  else shine(paper);
   // Alice's is the shape itself. Where it's cut out, its far side shows through from inside.
   if (isAlices) paper.backFaceCulling = picture.outline === null;
   else {
