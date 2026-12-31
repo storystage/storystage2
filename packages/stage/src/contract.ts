@@ -406,6 +406,12 @@ export interface ObjectChange {
    * `SceneObjectSetup.joints` has it. Refused for a joint the object doesn't have (`joints`).
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
+  /**
+   * All its joints that are out of their usual place, which replaces the set-up's: how far each is
+   * from where its model has it, as `SceneObjectSetup.jointPlaces` has it. None puts them all back.
+   * Refused for a joint the object doesn't have.
+   */
+  readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
   /** A placed light's own values: those left out stay as the set-up has them. Refused for anything else. */
   readonly light?: LightChange;
 }

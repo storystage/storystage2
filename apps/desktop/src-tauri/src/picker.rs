@@ -85,7 +85,7 @@ mod desktop {
     use storystage_classes::picked::{self, FilmPart, Found};
     use storystage_classes::Code;
     use tauri::AppHandle;
-    use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
+    use tauri_plugin_dialog::DialogExt;
 
     use super::HandBackFile;
 
@@ -95,18 +95,17 @@ mod desktop {
         HandBack(Vec<Found>),
     }
 
-    fn productions(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
-        app.dialog().file().add_filter("StoryStage production", &["storystage"])
-    }
-
     fn folder(app: &AppHandle) -> Option<PathBuf> {
         app.dialog().file().blocking_pick_folder().and_then(|path| path.into_path().ok())
     }
 
     /// `Ok(false)` when the person closed the dialog.
     pub fn save(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<bool, Code> {
-        let Some(path) = productions(app).set_file_name(name).blocking_save_file().and_then(|p| p.into_path().ok())
-        else {
+        let mut window = app.dialog().file().set_file_name(name);
+        if let Some((kind, ending)) = picked::save_kind(name) {
+            window = window.add_filter(kind, &[ending]);
+        }
+        let Some(path) = window.blocking_save_file().and_then(|p| p.into_path().ok()) else {
             return Ok(false);
         };
         picked::save(&path, bytes).map(|()| true)
@@ -126,7 +125,8 @@ mod desktop {
     }
 
     pub fn open(app: &AppHandle) -> Result<Option<(String, Vec<u8>)>, Code> {
-        let Some(path) = productions(app).blocking_pick_file().and_then(|p| p.into_path().ok()) else {
+        let window = app.dialog().file().add_filter("StoryStage production", &["storystage"]);
+        let Some(path) = window.blocking_pick_file().and_then(|p| p.into_path().ok()) else {
             return Ok(None);
         };
         let bytes = picked::read(&path)?;

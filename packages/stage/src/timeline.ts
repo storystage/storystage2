@@ -118,6 +118,7 @@ import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
 import { backNow, jointNow, rodsNow, skinBox, type JointsNow } from './joint-places.ts';
+import { movedRest, parentsOf, upFrom, type Moved } from './moved-joints.ts';
 import { between, isHugged, type Hug } from './hug.ts';
 import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
@@ -286,6 +287,8 @@ export interface ObjectState {
   vehicle: ObjectId | null;
   shot: string | null;
   joints: Map<JointName, Quat>;
+  /** Its joints that are out of their usual place, and how far; null for none, as nearly always. */
+  moved: Moved | null;
   /** The camera's vertical viewing angle in turns, once a program sets it. */
   lens: number | null;
   /** `SCENE`'s sky, once a program changes it. */
@@ -564,6 +567,12 @@ interface Ended {
  */
 const LONG_ENDED = 500_000;
 
+/** Where somebody's joints rest once some have moved, and their body, if they have one. */
+interface MovedParts {
+  readonly rest: ReadonlyMap<JointName, Vec3>;
+  readonly body: Body | null;
+}
+
 /** States to change, leaving the ones they're from as they are. */
 const copied = (from: SceneState): Map<ObjectId, ObjectState> =>
   new Map(
@@ -634,6 +643,7 @@ export class Timeline {
   private makeNavigation: NavigationMaker | null = null;
   private walkable = new Map<string, Navigation | null>();
   private bodies = new Map<ObjectId, Body | null>();
+  private readonly movedParts = new WeakMap<Moved, MovedParts>();
   /** Each thing's seat, and each sitter's thighs, once they've been asked for. */
   private readonly seats = new WeakMap<Shape, Seat | null>();
   private readonly sitters = new WeakMap<Shape, Thighs | null>();
@@ -682,7 +692,8 @@ export class Timeline {
       get library() {
         return timeline.library;
       },
-      body: (object) => this.bodies.get(object) ?? null,
+      body: (object, moved) =>
+        (moved ? this.withMoved(object, moved).body : this.bodies.get(object)) ?? null,
       scale: (state, object) => (state as SceneState).get(object)?.scale ?? v(1, 1, 1),
       ownClip: (object, clip) => this.shapes.get(object)?.clips?.get(clip) ?? null,
       gait: (object, gait) => this.shapes.get(object)?.gaits?.[gait] ?? null,
@@ -860,15 +871,31 @@ export class Timeline {
     return now;
   }
 
+  /** Somebody's joints, and their body, once some of their joints have moved: worked out once. */
+  private withMoved(object: ObjectId, moved: Moved): MovedParts {
+    const known = this.movedParts.get(moved);
+    if (known) return known;
+    const { jointPlaces, jointTurns, jointParents, armHang } = this.shapes.get(object)!;
+    const parents = parentsOf(this.classes.get(object)!, jointParents);
+    const rest = movedRest(jointPlaces, jointTurns ?? new Map(), parents, moved);
+    const hipsApart = ![...upFrom('spine' as JointName, parents)].includes('hips' as JointName);
+    const body = Body.of(jointPlaces, armHang, { rest, hipsApart });
+    const parts = { rest, body };
+    this.movedParts.set(moved, parts);
+    return parts;
+  }
+
   private jointsNow(object: ObjectId, s: ObjectState, shown: Shown): JointsNow {
     const shape = this.shapes.get(object)!;
     return {
       cls: this.classes.get(object)!,
-      rest: shape.jointPlaces,
+      ...(s.moved
+        ? { rest: this.withMoved(object, s.moved).rest, made: shape.jointPlaces }
+        : { rest: shape.jointPlaces }),
       facing: shape.jointTurns ?? new Map(),
       ...(shape.jointParents ? { parents: shape.jointParents } : {}),
       turned: shown.joints ?? s.joints,
-      body: this.bodies.get(object) ?? null,
+      body: this.world.body(object, s.moved),
       shown,
     };
   }
@@ -957,7 +984,7 @@ export class Timeline {
    */
   setObject(object: ObjectId, change: ObjectChange): void {
     const setup = this.loaded();
-    const { transform, opacity, paint, joints, light } = change;
+    const { transform, opacity, paint, joints, jointPlaces, light } = change;
     if (transform) checkTransform(transform);
     if (opacity !== undefined && !(opacity >= 0 && opacity <= 1))
       throw bad('Opacity goes from 0 to 1.');
@@ -967,6 +994,14 @@ export class Timeline {
         if (!has.includes(joint))
           throw new StageError('unknown_joint', `${object} has no joint called ${joint}.`);
         poseTurn(turn);
+      }
+    }
+    if (jointPlaces) {
+      const has = this.shapes.get(object)?.joints ?? [];
+      for (const [joint, by] of Object.entries(jointPlaces) as [JointName, Vec3][]) {
+        if (!has.includes(joint))
+          throw new StageError('unknown_joint', `${object} has no joint called ${joint}.`);
+        jointPlace(by);
       }
     }
     if (light && this.start.has(object) && !this.isLight(object)) throw notLight(object);
@@ -982,11 +1017,12 @@ export class Timeline {
         ...(opacity !== undefined ? { opacity } : {}),
         ...(now != null ? { paint: now } : {}),
         ...(joints ? { joints } : {}),
+        ...(jointPlaces ? { jointPlaces } : {}),
         ...(light ? { light: { ...o.light, ...light } } : {}),
       };
       next = { ...setup, objects: setup.objects.map((x, k) => (k === i ? changed : x)) };
     } else if (object === CAMERA) {
-      if (opacity !== undefined || paint !== undefined || joints)
+      if (opacity !== undefined || paint !== undefined || joints || jointPlaces)
         throw bad('The camera has only a place, a turn and a size.');
       next = transform ? { ...setup, camera: { ...setup.camera, transform } } : setup;
     } else throw unknown(object);
@@ -997,9 +1033,15 @@ export class Timeline {
     this.restate();
   }
 
+  /** Where an object's joints rest, in its own axes at scale 1: a moved one, where it is now. */
+  private restOf(state: SceneState, object: ObjectId): ReadonlyMap<JointName, Vec3> {
+    const moved = state.get(object)?.moved;
+    return moved ? this.withMoved(object, moved).rest : this.shapes.get(object)!.jointPlaces;
+  }
+
   /** Where a joint rests in the scene, carried by its object as it is now; null if it hasn't got it. */
   restPlace(object: ObjectId, joint: JointName): Vec3 | null {
-    const rest = this.shapes.get(object)?.jointPlaces.get(joint);
+    const rest = this.shapes.has(object) ? this.restOf(this.state, object).get(joint) : undefined;
     if (!rest) return null;
     const t = this.transform(object);
     return add(t.position, rotate(t.rotation, times(rest, t.scale)));
@@ -2225,7 +2267,8 @@ export class Timeline {
       return state.has(target) ? scenePose(state, target) : this.markers.get(target)!;
     const self = state.get(target.object)!;
     const pose = scenePose(state, target.object);
-    const rest = this.shapes.get(target.object)?.jointPlaces.get(target.joint) ?? v(0, 0, 0);
+    const known = this.shapes.has(target.object) ? this.restOf(state, target.object) : null;
+    const rest = known?.get(target.joint) ?? v(0, 0, 0);
     return {
       position: add(pose.position, rotate(pose.rotation, times(rest, self.scale))),
       rotation: mul(pose.rotation, self.joints.get(target.joint) ?? IDENTITY_Q),
@@ -3086,6 +3129,27 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
     throw bad('A size must be above 0.');
 }
 
+/** The furthest a joint can be from its usual place along each axis, in metres (spec 25). */
+const MOVED_MOST = 10;
+
+/** How far a joint has moved, or it's refused. */
+function jointPlace(by: Vec3): Vec3 {
+  if (![by.x, by.y, by.z].every((n) => Math.abs(n) <= MOVED_MOST))
+    throw bad('A joint moves by three numbers of metres, at most 10 each way.');
+  return by;
+}
+
+/** The set-up's joints that are out of their usual place, of those the model has; null for none. */
+function movedIn(
+  given: SceneObjectSetup['jointPlaces'],
+  has: readonly JointName[],
+): ObjectState['moved'] {
+  const moved = (Object.entries(given ?? {}) as [JointName, Vec3][])
+    .filter(([joint, { x, y, z }]) => has.includes(joint) && (x !== 0 || y !== 0 || z !== 0))
+    .map(([joint, by]) => [joint, jointPlace(by)] as const);
+  return moved.length ? new Map(moved) : null;
+}
+
 /**
  * A pose's turn as the stage keeps it: a unit quaternion. One a little off (within 1e-3, as the
  * production format allows) is made exact; anything else is refused.
@@ -3142,6 +3206,7 @@ function startingState(
     vehicle: null,
     shot: null,
     joints: new Map(),
+    moved: null,
     lens: null,
     sky: null,
     fade: null,
@@ -3189,6 +3254,7 @@ function startingState(
           .filter(([joint]) => shapeOf(id)?.joints.includes(joint as JointName))
           .map(([joint, turn]) => [joint as JointName, poseTurn(turn)]),
       ),
+      moved: movedIn(o?.jointPlaces, shapeOf(id)?.joints ?? []),
     });
   };
   for (const o of setup.objects) place(o.id, o);
@@ -3496,7 +3562,11 @@ export function hashState(state: SceneState): number {
       const joints = [...s.joints.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([j, q]) => `${j}=${quat(q)}`);
+      const moved = [...(s.moved ?? [])]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([j, by]) => `${j}+${vec(by)}`);
       const later = [
+        moved.length ? `moved:${moved.join(',')}` : null,
         blend(s.paintBlend),
         s.backPaint === null ? null : `back:${s.backPaint}`,
         blend(s.backPaintBlend),
