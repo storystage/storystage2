@@ -94,7 +94,13 @@ describe('the report’s Export as .txt', () => {
     expect(await press(saveCopy)).toBe('The report is saved as a text file.');
     const [name, bytes] = saveCopy.mock.calls[0]!;
     expect(name).toBe('Moon walk - Alice report.txt');
-    expect(new TextDecoder().decode(bytes)).toBe(reportText(full));
+    // For Word and older Notepads: a mark that says it's UTF-8, and Windows's line ends.
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const lines = new TextDecoder().decode(bytes).split('\r\n');
+    expect(lines.join('\n')).toBe(reportText(full));
+    expect(lines.join('')).not.toMatch(/[\r\n]/);
+    // The keyboard stays where it was.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Export as .txt' }));
   });
 
   it('says when it couldn’t, and nothing when the learner changed their mind', async () => {
@@ -105,9 +111,12 @@ describe('the report’s Export as .txt', () => {
     expect(await press(() => Promise.reject(new FileError('cancelled')))).toMatch(
       /^You can’t open this report again/,
     );
-    expect(screen.getByRole('button', { name: 'Export as .txt' })).toHaveProperty(
-      'disabled',
-      false,
-    );
+  });
+
+  it('opens one save box at a time', async () => {
+    const saveCopy = vi.fn(() => new Promise<void>(() => {}));
+    await press(saveCopy);
+    await userEvent.click(screen.getByRole('button', { name: 'Export as .txt' }));
+    expect(saveCopy).toHaveBeenCalledTimes(1);
   });
 });

@@ -7,17 +7,17 @@
  * wait, as it could have stopped the film (9.8). An `.a3w` brings its models and sounds with it
  * (decision 0095), so what came in is listed too, last.
  *
- * It can't be opened again once the film is, so it can be kept as a text file (`reportText`).
+ * It can't be opened again once the film is, so it can be kept as a text file (`reportFile`).
  */
 import type { ImportReport } from '@storystage/a3p-import';
 import type { FilePicker } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { words, type WordKey } from '../strings.ts';
 import {
   KINDS,
+  reportFile,
   reportFileName,
-  reportText,
   swapLines,
   waitLines,
   type AliceReportContent,
@@ -34,21 +34,22 @@ export function AliceReport({
 }) {
   const { title, filmKind, report, models = [], sounds = [], pictures = 0 } = content;
   const kinds = KINDS.filter((k) => report.counts[k] > 0);
-  const [saving, setSaving] = useState(false);
+  // Not a disabled button: that would lose the keyboard's place.
+  const saving = useRef(false);
   const [said, setSaid] = useState('');
   const exportText = async () => {
-    if (!picker) return;
+    if (!picker || saving.current) return;
+    saving.current = true;
     setSaid('');
-    setSaving(true);
     try {
-      await picker.saveCopy(reportFileName(title), new TextEncoder().encode(reportText(content)));
+      await picker.saveCopy(reportFileName(title), reportFile(content));
       setSaid(words.t('alice.export.done'));
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
       if (code === 'cancelled') return;
       setSaid(words.t(code === 'full' ? 'alice.export.full' : 'alice.export.failed'));
     } finally {
-      setSaving(false);
+      saving.current = false;
     }
   };
   return (
@@ -106,11 +107,7 @@ export function AliceReport({
           </p>
         )}
         <div className="al-actions">
-          {picker && (
-            <Button isDisabled={saving} onPress={() => void exportText()}>
-              {words.t('alice.export')}
-            </Button>
-          )}
+          {picker && <Button onPress={() => void exportText()}>{words.t('alice.export')}</Button>}
           <Button variant="primary" onPress={onClose}>
             {words.t('alice.close')}
           </Button>

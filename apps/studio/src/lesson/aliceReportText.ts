@@ -63,6 +63,13 @@ export const reportFileName = (title: string): string =>
     ` - ${words.t('alice.export.file')}.txt`,
   );
 
+/**
+ * The report as a file. It starts with a byte order mark, so Word reads it as UTF-8, and its lines
+ * end as Windows's do, which every other device reads too.
+ */
+export const reportFile = (content: AliceReportContent): Uint8Array =>
+  new TextEncoder().encode(`\uFEFF${reportText(content).replaceAll('\n', '\r\n')}`);
+
 /** The report as plain text. */
 export function reportText({
   title,
