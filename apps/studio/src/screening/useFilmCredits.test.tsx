@@ -1,10 +1,12 @@
 import type { FilmVoices } from '@storystage/export';
 import type { Timeline } from '@storystage/playback';
 import { exampleProduction } from '@storystage/production';
+import type { Stage } from '@storystage/stage';
+import { FakeStage } from '@storystage/stage/testing';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
-import { useFilmCredits } from './useFilmCredits.ts';
+import { AT_REST_MS, SOON_MS, useFilmCredits } from './useFilmCredits.ts';
 
 // When the section knows whether the voices are credited (S1's review of WP11.8).
 
@@ -65,6 +67,7 @@ function setup(first: FilmVoices | undefined, opening = false) {
         },
         seed: 1,
         busy: false,
+        soon: false,
       }),
     { initialProps: { voices: first, opening } },
   );
@@ -109,5 +112,106 @@ describe('useFilmCredits: the voices (S1)', () => {
     expect(t.now()).toEqual([]);
     v.make('Hello.');
     expect(t.now()).toEqual(['Voices']);
+  });
+});
+
+describe('useFilmCredits: a film that waits is measured again when nothing else needs the device', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** The hidden stages asked for, each handed over by `give` and never loaded until let go. */
+  function waiting(first: { busy?: boolean; soon?: boolean } = {}) {
+    const asked: ((stage: Stage) => void)[] = [];
+    const waits: Timeline = {
+      ...timeline,
+      scenes: timeline.scenes.map((s) => ({ ...s, waits: true })),
+    };
+    const { rerender, unmount } = renderHook(
+      ({ busy, soon }: { busy: boolean; soon: boolean }) =>
+        useFilmCredits({
+          production: film,
+          timeline: waits,
+          failed: false,
+          models,
+          voices: undefined,
+          makeStage: () => new Promise<Stage>((resolve) => asked.push(resolve)),
+          startWorker: () => ({ port: { post: () => {}, listen: () => () => {} } }) as never,
+          seed: 1,
+          busy,
+          soon,
+        }),
+      { initialProps: { busy: false, soon: false, ...first } },
+    );
+    /** The nth stage is made, and stays on its first load, as a big scene's does. */
+    const give = async (n: number) => {
+      const stage = new FakeStage();
+      stage.load = () => new Promise(() => {});
+      await act(async () => asked[n]!(stage as Stage));
+      return { gone: () => stage.calls.some((c) => c.method === 'dispose') };
+    };
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const now = (props: { busy?: boolean; soon?: boolean }) =>
+      rerender({ busy: false, soon: false, ...props });
+    return { asked, give, wait, now, unmount };
+  }
+
+  it('waits until the film has been at rest for a moment', async () => {
+    const { asked, wait } = waiting();
+    await wait(AT_REST_MS - 1);
+    expect(asked).toHaveLength(0);
+    await wait(1);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('starts that moment again after a play', async () => {
+    const { asked, wait, now } = waiting();
+    await wait(AT_REST_MS - 1);
+    now({ busy: true });
+    await wait(AT_REST_MS * 3);
+    now({ busy: false });
+    await wait(AT_REST_MS - 1);
+    expect(asked).toHaveLength(0);
+    await wait(1);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('lets its stage go as soon as Play is pressed, though its scene is still loading', async () => {
+    const { asked, give, wait, now } = waiting();
+    await wait(AT_REST_MS);
+    const first = await give(0);
+    expect(first.gone()).toBe(false);
+    now({ busy: true });
+    expect(first.gone()).toBe(true);
+    // And measures it again after, so the credits still come.
+    now({ busy: false });
+    await wait(AT_REST_MS);
+    expect(asked).toHaveLength(2);
+    expect((await give(1)).gone()).toBe(false);
+  });
+
+  it('lets go a stage that comes after Play was pressed', async () => {
+    const { give, wait, now } = waiting();
+    await wait(AT_REST_MS);
+    now({ busy: true });
+    expect((await give(0)).gone()).toBe(true);
+  });
+
+  it('lets its stage go when the tab does', async () => {
+    const { give, wait, unmount } = waiting();
+    await wait(AT_REST_MS);
+    const first = await give(0);
+    unmount();
+    expect(first.gone()).toBe(true);
+  });
+
+  it('hardly waits for Export film, and goes on with one that has begun', async () => {
+    const { asked, give, wait, now } = waiting({ soon: true });
+    await wait(SOON_MS);
+    expect(asked).toHaveLength(1);
+    const first = await give(0);
+    now({ soon: false });
+    await wait(AT_REST_MS);
+    expect(first.gone()).toBe(false);
+    expect(asked).toHaveLength(1);
   });
 });

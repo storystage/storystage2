@@ -809,7 +809,16 @@ export function ScreeningTab(props: ScreeningTabProps) {
     makeStage: make,
     startWorker,
     seed: SEED,
-    busy: !active || going || check.running !== null || exportState.kind === 'running',
+    // Until the first picture is there (one that was lost may never be), and while it's asked
+    // whether to carry on or start again: Play comes next.
+    busy:
+      !active ||
+      going ||
+      (ready === null && !noPicture) ||
+      (asking !== null && !exportOpen) ||
+      check.running !== null ||
+      exportState.kind === 'running',
+    soon: exportOpen,
   });
   // A game measured only part-way is as long as the export will make it, once that's known.
   const exportTimeline =
