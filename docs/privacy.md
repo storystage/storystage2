@@ -35,7 +35,7 @@ StoryStage is a free app for making 3D animated films, for learners aged 6 to 13
 | What | Where | Who controls it |
 |---|---|---|
 | **Productions:** storyboards, scripts, code, films, and any 3D models a teacher imported | At school: each pupil's own folder in the app, on the device, which opens when they choose their name. A teacher can collect the class's work into the school's own storage (a drive, OneDrive or Google Drive) and hand it back. At home: a `.storystage` file wherever you save it | The learner and family at home; the school at school |
-| **Pictures on a billboard, or on a shape from an Alice world,** which can include photos | Inside the film, and nowhere else. They go wherever the film goes, and show in any video made from it. StoryStage leaves out a photo's hidden details, such as where it was taken, and its file's name | As productions, above |
+| **Pictures on a billboard or a 3D shape,** which can include photos | Inside the film, and nowhere else. They go wherever the film goes, and show in any video made from it. StoryStage leaves out a photo's hidden details, such as where it was taken, and its file's name | As productions, above |
 | **The class list:** pupils' first names, or a word and a picture, that open their folders | The device only. Never in a production, an export or a study log | The school |
 | **Settings** and the school's lock | The device | The school or family |
 | **The day's Prompter count**, used for the daily limit | The device | Cleared each day |

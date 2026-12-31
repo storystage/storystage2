@@ -19,7 +19,7 @@ import {
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
-import { VIEWER_WAIT, type Production } from '@storystage/production';
+import { VIEWER_WAIT, usedPictures, type Production } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
@@ -28,6 +28,7 @@ import { stayAwake } from './awake.ts';
 import { captionsFor, srt, webVtt } from './captions.ts';
 import {
   filmCredits,
+  joinNames,
   usedModels,
   usedSounds,
   type CreditOptions,
@@ -148,11 +149,60 @@ export class FilmRefused extends Error {
   }
 }
 
+/** Places named for the pictures with one problem, before "and 2 other places". */
+const PLACES = 2;
+
+/**
+ * Where the film shows these pictures, in the running order's scenes: "the front of sign in scene
+ * 2", or "crate in scene 1" for a shape, which has one picture all over it. Never a picture's label.
+ */
+function placesOf(production: Production, pictures: ReadonlySet<string>): string {
+  const order = production.manifest.runningOrder.map((r) => r.scene);
+  const places = production.scenes
+    .flatMap(({ id, setup }) =>
+      setup.objects.map((object) => ({ n: order.indexOf(id) + 1, object })),
+    )
+    .sort((a, b) => a.n - b.n)
+    .flatMap(({ n, object }) =>
+      (['front', 'back'] as const)
+        .filter((side) => pictures.has(object[`${side}Picture`] ?? ''))
+        .map((side) => {
+          const which = object.class === 'Billboard' ? `the ${side} of ` : '';
+          return `${which}${object.id}${n > 0 ? ` in scene ${n}` : ''}`;
+        }),
+    );
+  const more = places.length - PLACES;
+  const named = places.slice(0, PLACES);
+  if (more > 0) named.push(more === 1 ? '1 other place' : `${more} other places`);
+  return joinNames(named);
+}
+
+/**
+ * Why the film's pictures can't leave school: one reason for all nobody is sure of, and one for all
+ * the non-commercial ones, as an Alice world can bring 50 (D, 30 Dec 2026).
+ */
+function pictureProblems(production: Production): string[] {
+  const used = usedPictures(production);
+  return [...new Set(used.map((p) => p.licence))].flatMap((licence) => {
+    const all = used.filter((p) => p.licence === licence);
+    const where = placesOf(production, new Set(all.map((p) => p.id)));
+    const one = all.length === 1;
+    const pictures = `${one ? 'picture' : 'pictures'} on ${where}`;
+    if (licence === 'not-sure')
+      return [
+        `We don’t know where the ${pictures} came from, so this film can’t be shared outside school. If you find out, choose Where it came from beside ${one ? 'the' : 'each'} picture on the Production stage, then export again.`,
+      ];
+    const verdict = mayDistribute({ licence, displayName: `The ${pictures}` });
+    return verdict.allowed ? [] : [verdict.reason];
+  });
+}
+
 /**
  * Why the film can't be shared beyond the school: the non-commercial and unchecked models it uses,
- * then its sounds (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not
- * sure" is the learner's to set, so its words say where. So is a model's in `settable`: the film's
- * own, which **Where the models came from…** in the Film menu asks about.
+ * then its pictures (`usedPictures`; format 1.21.0), each by where it's shown, then its sounds
+ * (`usedSounds`; decision 0076, format 1.11.0). A sound whose licence is "not sure" is the learner's
+ * to set, so its words say where. So is a model's in `settable`: the film's own, which **Where the
+ * models came from…** in the Film menu asks about.
  */
 export function distributionProblems(
   production: Production,
@@ -172,6 +222,7 @@ export function distributionProblems(
     const verdict = item ? mayDistribute(item) : { allowed: true as const };
     if (!verdict.allowed) reasons.push(verdict.reason);
   }
+  reasons.push(...pictureProblems(production));
   for (const clip of usedSounds(production)) {
     if (clip.licence === 'not-sure') {
       reasons.push(
