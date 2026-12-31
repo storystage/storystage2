@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import {
   mkdtempSync,
   openSync,
@@ -7,16 +7,10 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
-import {
-  chromium,
-  expect,
-  test,
-  type Browser,
-  type Page,
-} from "@playwright/test";
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 
 // A film written to the disk as it's made (11.11; spec 05 section 6.5), in the real Windows app:
 // the commands, Windows' own Save window, and what's left when the app is ended part-way. The
@@ -28,29 +22,24 @@ import {
 const PORT = 9223;
 const APP =
   process.env.STORYSTAGE_APP ??
-  resolve(
-    import.meta.dirname,
-    "../../../desktop/src-tauri/target/debug/storystage-desktop.exe",
-  );
+  resolve(import.meta.dirname, '../../../desktop/src-tauri/target/debug/storystage-desktop.exe');
 
 let app: ChildProcess | undefined;
 let browser: Browser | undefined;
-let folder = "";
+let folder = '';
 
 const closed = () => !app || app.exitCode !== null || app.signalCode !== null;
 
 async function start(): Promise<Page> {
-  app = spawn(APP, [], { stdio: "inherit" });
+  app = spawn(APP, [], { stdio: 'inherit' });
   for (let tries = 0; tries < 240; tries++) {
     try {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
       const page = browser.contexts()[0]?.pages()[0];
       if (page) {
-        await expect
-          .poll(() => page.url(), { timeout: 60_000 })
-          .toMatch(/^https?:\/\//);
+        await expect.poll(() => page.url(), { timeout: 60_000 }).toMatch(/^https?:\/\//);
         // The studio has asked which picker there is, so it won't take a film away now.
-        await expect(page.getByRole("main").first()).toBeVisible({
+        await expect(page.getByRole('main').first()).toBeVisible({
           timeout: 90_000,
         });
         return page;
@@ -68,8 +57,8 @@ async function start(): Promise<Page> {
 async function end() {
   await browser?.close().catch(() => {});
   if (app?.pid && !closed())
-    spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"], {
-      stdio: "ignore",
+    spawnSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], {
+      stdio: 'ignore',
     });
   await expect.poll(closed, { timeout: 30_000 }).toBe(true);
 }
@@ -132,29 +121,24 @@ const SAVE_WINDOW = `
 `;
 
 async function saveWindow(as: string | null, replace = false): Promise<string> {
-  const shell = spawn("powershell", ["-NoProfile", "-Command", SAVE_WINDOW], {
+  const shell = spawn('powershell', ['-NoProfile', '-Command', SAVE_WINDOW], {
     env: {
       ...process.env,
       APP_PID: String(app!.pid),
-      SAVE_AS: as ?? "",
-      REPLACE: replace ? "yes" : "",
+      SAVE_AS: as ?? '',
+      REPLACE: replace ? 'yes' : '',
     },
   });
-  let said = "";
-  shell.stdout.on("data", (d) => (said += d));
-  shell.stderr.on("data", (d) => (said += d));
-  const code = await new Promise((done) => shell.on("exit", done));
+  let said = '';
+  shell.stdout.on('data', (d) => (said += d));
+  shell.stderr.on('data', (d) => (said += d));
+  const code = await new Promise((done) => shell.on('exit', done));
   expect(code, said).toBe(0);
   return said;
 }
 
 /** A command as the studio sends it. Its answer, or `refused: <code>`. */
-const ask = (
-  page: Page,
-  command: string,
-  args: unknown,
-  headers: Record<string, string> = {},
-) =>
+const ask = (page: Page, command: string, args: unknown, headers: Record<string, string> = {}) =>
   page.evaluate(
     async ([command, args, headers]) => {
       const { invoke } = (
@@ -164,30 +148,26 @@ const ask = (
           };
         }
       ).__TAURI_INTERNALS__;
-      const body =
-        typeof args === "string" ? new TextEncoder().encode(args) : args;
-      return invoke(command, body, { headers }).catch(
-        (e: unknown) => `refused: ${String(e)}`,
-      );
+      const body = typeof args === 'string' ? new TextEncoder().encode(args) : args;
+      return invoke(command, body, { headers }).catch((e: unknown) => `refused: ${String(e)}`);
     },
     [command, args, headers] as const,
   );
 
-const film = { "x-storystage-name": encodeURIComponent("Zoë’s film") };
+const film = { 'x-storystage-name': encodeURIComponent('Zoë’s film') };
 const startFilm = (page: Page) =>
-  ask(page, "picker_film_start", " ", film) as Promise<{
+  ask(page, 'picker_film_start', ' ', film) as Promise<{
     session: string;
     free: number;
   }>;
 const captions = (session: string) => ({
-  "x-storystage-session": session,
-  "x-storystage-files": "vtt:6,srt:1",
+  'x-storystage-session': session,
+  'x-storystage-files': 'vtt:6,srt:1',
 });
-const parts = () =>
-  readdirSync(folder).filter((name) => name.endsWith(".storystage-part"));
+const parts = () => readdirSync(folder).filter((name) => name.endsWith('.storystage-part'));
 
 test.beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), "storystage-film-"));
+  folder = mkdtempSync(join(tmpdir(), 'storystage-film-'));
 });
 
 test.afterEach(async () => {
@@ -195,63 +175,55 @@ test.afterEach(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const open = (page: Page) => page.getByRole("button", { name: /^Film: / });
-const list = (page: Page) => page.getByRole("heading", { name: "My films" });
+const open = (page: Page) => page.getByRole('button', { name: /^Film: / });
+const list = (page: Page) => page.getByRole('heading', { name: 'My films' });
 
 /** Open a copy, with this file in place of Windows' own dialog (as saved-place.app.ts does). */
 async function openFromFile(page: Page, path: string, title: string) {
   console.log(`Opens ${basename(path)}`);
   await expect(open(page).or(list(page))).toBeVisible({ timeout: 60_000 });
   if (await list(page).isVisible()) {
-    await page.getByRole("row", { name: "New film" }).click();
-    const blank = page.getByRole("row", { name: /^A blank linear film/ });
+    await page.getByRole('row', { name: 'New film' }).click();
+    const blank = page.getByRole('row', { name: /^A blank linear film/ });
     await expect(open(page).or(blank)).toBeVisible();
     if (await blank.isVisible()) await blank.click();
     await expect(open(page)).toBeVisible({ timeout: 60_000 });
   }
-  const name = new TextEncoder().encode("Short export.storystage");
+  const name = new TextEncoder().encode('Short export.storystage');
   const reply = [0, 0, 0, name.length, ...name, ...readFileSync(path)];
   await page.evaluate((bytes) => {
     const real = window.fetch.bind(window);
     window.fetch = async (...all: Parameters<typeof fetch>) => {
       const asked = all[0] instanceof Request ? all[0].url : String(all[0]);
-      if (!asked.endsWith("/picker_open")) return real(...all);
+      if (!asked.endsWith('/picker_open')) return real(...all);
       window.fetch = real;
       return new Response(new Uint8Array(bytes), {
         headers: {
-          "Tauri-Response": "ok",
-          "Content-Type": "application/octet-stream",
+          'Tauri-Response': 'ok',
+          'Content-Type': 'application/octet-stream',
         },
       });
     };
   }, reply);
   await open(page).click();
-  await page.getByRole("menuitem", { name: "Open a copy…" }).click();
+  await page.getByRole('menuitem', { name: 'Open a copy…' }).click();
   await expect(open(page)).toHaveText(new RegExp(title), { timeout: 60_000 });
 }
 
 /** Asks the page one thing, with nothing left attached: Playwright makes a page think it's in view. */
 async function peek<T>(port: number, code: string): Promise<T> {
-  const tabs = (await (
-    await fetch(`http://127.0.0.1:${port}/json`)
-  ).json()) as {
+  const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
     type: string;
     webSocketDebuggerUrl: string;
   }[];
-  const socket = new WebSocket(
-    tabs.find((t) => t.type === "page")!.webSocketDebuggerUrl,
-  );
+  const socket = new WebSocket(tabs.find((t) => t.type === 'page')!.webSocketDebuggerUrl);
   try {
-    await new Promise(
-      (ok, no) => ((socket.onopen = ok), (socket.onerror = no)),
-    );
-    const answer = new Promise<string>(
-      (ok) => (socket.onmessage = (e) => ok(String(e.data))),
-    );
+    await new Promise((ok, no) => ((socket.onopen = ok), (socket.onerror = no)));
+    const answer = new Promise<string>((ok) => (socket.onmessage = (e) => ok(String(e.data))));
     socket.send(
       JSON.stringify({
         id: 1,
-        method: "Runtime.evaluate",
+        method: 'Runtime.evaluate',
         params: { expression: code, returnByValue: true },
       }),
     );
@@ -265,8 +237,8 @@ async function peek<T>(port: number, code: string): Promise<T> {
 }
 
 function ps(script: string) {
-  const ran = spawnSync("powershell", ["-NoProfile", "-Command", script], {
-    encoding: "utf8",
+  const ran = spawnSync('powershell', ['-NoProfile', '-Command', script], {
+    encoding: 'utf8',
   });
   if (ran.status !== 0) console.log(`PowerShell: ${ran.stdout}${ran.stderr}`);
   return ran.stdout.trim();
@@ -281,9 +253,9 @@ const show = (how: 6 | 9) =>
   );
 /** A plain window over the whole screen, until it's ended. */
 const cover = () =>
-  spawn("powershell", [
-    "-NoProfile",
-    "-Command",
+  spawn('powershell', [
+    '-NoProfile',
+    '-Command',
     "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.FormBorderStyle = 'None'; $f.WindowState = 'Maximized'; $f.TopMost = $true; $f.BackColor = 'Navy'; $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)",
   ]);
 const photograph = (name: string) =>
@@ -299,7 +271,10 @@ const WATCH = `(() => {
   VideoEncoder.prototype.encode = function (...a) { const m = minute(); it.pictures[m] = (it.pictures[m] || 0) + 1; return encode.apply(this, a); };
   const tell = () => it.seen.push([Math.round((performance.now() - from) / 1000), document.visibilityState]);
   tell(); document.addEventListener('visibilitychange', tell);
+  for (const what of ['freeze', 'resume']) document.addEventListener(what, () => it.seen.push([Math.round((performance.now() - from) / 1000), what]));
+  it.beats = [];
   const timer = w.setTimeout.bind(w);
+  const beat = () => { const m = minute(); it.beats[m] = (it.beats[m] || 0) + 1; timer(beat, 1000); }; beat();
   w.setTimeout = (f, ms = 0, ...a) => {
     if (typeof f !== 'function') return timer(f, ms, ...a);
     const asked = performance.now(), who = (new Error().stack || '').split('\\n').slice(2, 5).map((l) => l.trim().slice(0, 110)).join(' < ');
@@ -308,65 +283,63 @@ const WATCH = `(() => {
   return 'ready';
 })()`;
 
-test("An export goes on with the window in view, minimised and covered", async () => {
+test('An export goes on with the window in view, minimised and covered', async () => {
   test.setTimeout(100 * 60_000);
   let page: Page | undefined = await start();
-  await openFromFile(page, process.env.WINDOW_FILM!, "Fifteen minutes");
-  await page.getByRole("tab", { name: /Screening room/ }).click();
-  await page.getByRole("button", { name: "Export film" }).click();
-  const dialog = page.getByRole("dialog", { name: "Export film" });
-  await expect(
-    dialog.getByText("Checking the film against its storyboard…"),
-  ).toHaveCount(0, {
+  await openFromFile(page, process.env.WINDOW_FILM!, 'Fifteen minutes');
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  await page.getByRole('button', { name: 'Export film' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export film' });
+  await expect(dialog.getByText('Checking the film against its storyboard…')).toHaveCount(0, {
     timeout: 15 * 60_000,
   });
-  await dialog.getByText("1080p", { exact: true }).click();
+  await dialog.getByText('1080p', { exact: true }).click();
   console.log(await page.evaluate(WATCH));
-  await dialog.getByRole("button", { name: "Export film" }).click();
-  await saveWindow(join(folder, "Fifteen minutes.mp4"));
+  if (process.env.LOCK)
+    await page.evaluate(
+      () => void navigator.locks.request('storystage-export', () => new Promise(() => undefined)),
+    );
+  await dialog.getByRole('button', { name: 'Export film' }).click();
+  await saveWindow(, 'Fifteen minutes.mp4'));
   await expect.poll(() => parts().length, { timeout: 120_000 }).toBe(1);
   // Let go of the page, so that it's hidden when its window is.
   await browser!.close();
   browser = undefined;
   page = undefined;
-  const began = await peek<number>(PORT, "window.__watch.from");
+  const began = await peek<number>(PORT, 'window.__watch.from');
   const at = () => ((Date.now() - began) / 60_000).toFixed(1);
   const phase = async (name: string, minutes: number) => {
     console.log(`${at()} min: ${name}, for ${minutes}`);
     await new Promise((r) => setTimeout(r, 10_000));
     photograph(name);
+    console.log(`  What keeps the PC awake: ${ps('powercfg /requests').replaceAll(/\s*\r?\n\s*/g, ' | ')}`);
     for (let n = 0; n < minutes; n++) {
       await new Promise((r) => setTimeout(r, 60_000));
       const [part] = parts();
-      if (!part)
-        return void console.log(`  ${at()} min: no part-file, so it's made`);
-      const file = openSync(join(folder, part), "r");
-      console.log(
-        `  ${at()} min: ${(fstatSync(file).size / 1e6).toFixed(0)} MB`,
-      );
+      if (!part) return void console.log(`  ${at()} min: no part-file, so it's made`);
+      const file = openSync(join(folder, part), 'r');
+      console.log(`  ${at()} min: ${(fstatSync(file).size / 1e6).toFixed(0)} MB`);
       closeSync(file);
     }
   };
-  await phase("in view", 4);
+  await phase('in view', 4);
   show(6);
-  await phase("minimised", 9);
+  await phase('minimised', 9);
   show(9);
-  await phase("in view again", 3);
+  await phase('in view again', 3);
   const over = cover();
-  await phase("covered", 9);
-  spawnSync("taskkill", ["/PID", String(over.pid), "/T", "/F"]);
-  await phase("uncovered", 3);
+  await phase('covered', 9);
+  spawnSync('taskkill', ['/PID', String(over.pid), '/T', '/F']);
+  await phase('uncovered', 3);
   const seen = await peek<{
     pictures: (number | null)[];
     seen: [number, string][];
     late: Record<string, [number, number]>;
-  }>(PORT, "window.__watch");
-  console.log(
-    `Pictures each minute: ${seen.pictures.map((n) => n ?? 0).join(" ")}`,
-  );
-  console.log(
-    `The page says, by seconds: ${seen.seen.map((s) => s.join(" ")).join(", ")}`,
-  );
+    beats: (number | null)[];
+  }>(PORT, 'window.__watch');
+  console.log(`Pictures each minute: ${seen.pictures.map((n) => n ?? 0).join(' ')}`);
+  console.log(`The page says, by seconds: ${seen.seen.map((s) => s.join(' ')).join(', ')}`);
+  console.log(`Its own one-second timer, each minute: ${seen.beats.map((n) => n ?? 0).join(' ')}`);
   for (const [who, [times, most]] of Object.entries(seen.late)
     .sort((a, b) => b[1][0] - a[1][0])
     .slice(0, 12))

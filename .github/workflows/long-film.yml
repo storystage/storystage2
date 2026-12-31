@@ -15,9 +15,10 @@ jobs:
       matrix:
         include:
           - name: as the app is
-            more: ""
-          - name: with the engine told not to slow down
-            more: " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
+            more: ''
+          - name: holding a Web Lock
+            more: ''
+            lock: 'yes'
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -47,6 +48,7 @@ jobs:
         run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
       - name: In view, minimised and covered
         env:
+          LOCK: ${{ matrix.lock }}
           WINDOW_FILM: apps/studio/e2e/desktop/Window.storystage
         run: |
           mkdir -p "$RUNNER_TEMP/seen"
