@@ -82,6 +82,8 @@ jobs:
           wait || true
           awk -F, 'NR>1 { for (i=2;i<=5;i++) if ($i+0>m[i]) m[i]=$i+0; if (!f || $7+0<f) f=$7+0 } END { print "Most memory in MB: app " m[2] ", page " m[3] ", all together " m[4] ", graphics " m[5] "; least free " f }' "$WATCH_OUT"
           awk 'NR==1 || NR%120==2' "$WATCH_OUT"
+          echo "The last 8 minutes:"
+          tail -96 "$WATCH_OUT" | awk 'NR%4==1'
           exit $code
       - name: Is the film whole, and do its words and its sound agree?
         run: node apps/studio/e2e/desktop/check.cjs "$RUNNER_TEMP/film/Fifteen minutes.mp4" "$RUNNER_TEMP/seen"

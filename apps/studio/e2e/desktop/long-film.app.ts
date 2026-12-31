@@ -328,4 +328,12 @@ test('A film of nearly 15 minutes, at 1080p with music and voices', async () => 
     'Fifteen minutes.vtt',
   ]);
   cpSync(folder, process.env.LONG_OUT!, { recursive: true });
+  // Is the memory let go? Left alone first, then with what's no longer used cleared at once.
+  const now = () => new Date().toTimeString().slice(0, 8);
+  console.log(`After: left alone from ${now()}`);
+  await page.waitForTimeout(4 * 60_000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.collectGarbage');
+  console.log(`After: cleared at ${now()}`);
+  await page.waitForTimeout(2 * 60_000);
 });
