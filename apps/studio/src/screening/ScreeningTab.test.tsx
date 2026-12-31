@@ -166,6 +166,8 @@ function harness(
     savedPlace?: PlaceKeeper;
     /** The shipped Backstage's sound shelf. */
     shelf?: ScreeningTabProps['models']['shelf'];
+    /** Told as an export lets go of the film's files. */
+    onRelease?: () => void;
     /** Whether the tab starts open; the App is there either way. */
     shown?: boolean;
   } = {},
@@ -209,7 +211,11 @@ function harness(
       ...(over.importWorker ? { startWorker: over.importWorker } : {}),
       ...(over.pictures ? { pictures: over.pictures } : {}),
     });
-    const models = over.shelf ? { ...opened, shelf: over.shelf } : opened;
+    const hold = () => {
+      const held = opened.hold();
+      return { ...held, release: () => (over.onRelease?.(), held.release()) };
+    };
+    const models = { ...opened, hold, ...(over.shelf ? { shelf: over.shelf } : {}) };
     if (!shown) return null;
     return (
       <ScreeningTab
@@ -607,6 +613,22 @@ describe('ScreeningTab', () => {
       expect(within(dialog).queryByRole('alert')).toBeNull();
       await press(dialog);
       expect(startFilm).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets the film’s files go when the studio closes before a place is chosen (S2)', async () => {
+      const { writer, done } = writingFilm('Ours');
+      let choose = () => {};
+      const chosen = new Promise<typeof writer>((resolve) => (choose = () => resolve(writer)));
+      const startFilm = vi.fn(() => chosen);
+      const onRelease = vi.fn();
+      const { slot } = harness({ startFilm, onRelease, exportOptions: WRITING });
+      await press(await openDialog());
+      expect(startFilm).toHaveBeenCalledOnce();
+      slot.get()!.stop();
+      expect(onRelease).not.toHaveBeenCalled();
+      choose();
+      await waitFor(() => expect(done).toEqual(['discard']));
+      expect(onRelease).toHaveBeenCalled();
     });
 
     it('says when the disk filled up, takes the part-film away, and can start again', async () => {

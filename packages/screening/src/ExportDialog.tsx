@@ -167,6 +167,7 @@ export function ExportDialog(props: ExportDialogProps) {
         ? timeline?.scenes.at(-1)
         : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
+  const endless = never ? order.indexOf(timeline.scenes.at(-1)!.scene) : -1;
   const seconds =
     ((unsure ? limit : Math.min(timeline?.length ?? 0, limit)) +
       (props.credits ? creditsLength(props.credits) : 0)) /
@@ -267,9 +268,10 @@ export function ExportDialog(props: ExportDialogProps) {
                 {words.t('export.tooLong', { n: cutAt + 1, minutes: minutes(limit) })}
                 {cutAt < order.length - 1 && <> {words.t('export.tooLongMissing')}</>}
                 {/* One that never ends stops at any limit, so nowhere else would help it (D). It
-                    can't be told from one longer than the longest, as measuring stops there. */}
+                    can't be told from one longer than the longest, as measuring stops there: in
+                    the last scene measured, which can be after the one this film stops in. */}
                 {never ? (
-                  <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>
+                  <> {words.t('export.tooLongLoop', { n: endless + 1 })}</>
                 ) : (
                   <> {words.t(longerWhere(device, limit), { most: minutes(most) })}</>
                 )}
