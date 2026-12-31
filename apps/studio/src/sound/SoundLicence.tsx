@@ -114,12 +114,17 @@ const LICENCE_WORDS = {
     maker: 'billboard.licence.makerHelp',
     inSchool: 'billboard.licence.inSchool',
   },
+  pictures: {
+    source: 'alice.ask.picturesSource',
+    maker: 'alice.ask.picturesMaker',
+    inSchool: 'alice.ask.picturesInSchool',
+  },
 } as const satisfies Record<string, Record<string, WordKey>>;
 
 /**
  * The licence, its version for CC BY, the page and, where asked, who made it. `of` words it for a
- * model, as an Alice file can bring in (`AliceLicences`), or a billboard's picture. `suggestedMaker` is a name the file gives:
- * a button puts it in the box, where it can be edited, and nothing else does: it's often a pupil's
+ * model or all of a world's pictures, as an Alice file can bring in (`AliceLicences`), or for one
+ * picture in the film. `suggestedMaker` is a name the file gives: a button puts it in the box, where it can be edited, and nothing else does: it's often a pupil's
  * full name, which a school's credits shouldn't show (D's rule). `firstNames` says that rule beside
  * the box where the file gives no name.
  */
@@ -130,7 +135,7 @@ export function LicenceStep({
   value,
   onChange,
 }: {
-  readonly of?: 'sound' | 'model' | 'picture';
+  readonly of?: keyof typeof LICENCE_WORDS;
   readonly suggestedMaker?: string;
   readonly firstNames?: boolean;
   readonly value: LicenceFields;
