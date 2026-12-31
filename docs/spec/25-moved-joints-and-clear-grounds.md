@@ -110,7 +110,8 @@ No palette, menu or tip offers a joint's move. In an imported film that has one:
 - **Its first menu** offers joints, never a whole object: this one's joints, and those of the scene's other objects as a joint's turn does today. So a copy can be given to another character.
 - **A joint the model hasn't got** gives the message a turn gives today.
 - **A whole object's `move`** doesn't offer joints.
-- **The Pose panel** goes on turning joints only, and dragging a limb keeps the joint's place. **Straighten,** for the joint that's chosen, puts back its turn and its place in one undo step. A moved joint has the "posed" mark in the list. The button does more than the block of the same name, which leaves places alone as Alice does: it's the only way to put a limb right. D says whether the word still fits.
+- **The Pose panel** goes on turning joints only, and dragging a limb keeps the joint's place. A moved joint has the "posed" mark in the list.
+- **Its button** (D's words): **Straighten** for a joint that has only been turned, as now. While the chosen joint is out of its place, it says **Put back,** read out as "Put the left wrist back", and puts back the turn and the place in one undo step. The block "straighten out" leaves places alone, as in Alice, so the button has a word of its own.
 
 ## 4. What it does with everything else
 
@@ -156,7 +157,7 @@ S1, S7 and D have said yes to this section, as long as `jointPlaces` and `ground
 
 ## 7. Words
 
-These go to D before they're built: what the dialog for another model says, the report's new lines, and whether "Straighten" still fits its button.
+These go to D before they're merged: what the dialog for another model says, and the report's new lines. The Pose panel's button has D's words (section 3).
 
 ## 8. Tests
 
