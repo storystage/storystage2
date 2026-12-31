@@ -73,7 +73,7 @@ function restIn(bytes: Uint8Array): Rest | null {
 
 const long = ({ x, y, z }: Vec3) => Math.hypot(x, y, z);
 /** How far out of its usual place a joint is before it's said to have moved, in metres. */
-const MOVED = 0.03;
+const MOVED = 0.05;
 
 /**
  * Whether any joint was moved, not only turned. Alice writes every joint's place, and making a model
