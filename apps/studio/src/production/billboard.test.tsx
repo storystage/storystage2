@@ -400,6 +400,21 @@ describe('a picture on a shape (the owner, 31 Dec 2026)', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Add a picture to billboard');
   });
 
+  it('goes on whole in place of an Alice world’s, and Undo brings Alice’s way back', async () => {
+    const user = userEvent.setup();
+    const start = withBall();
+    const film = withPicture(start, start.scenes[0]!.id, 'billboard', 'front', PICTURE, 'net');
+    if ('code' in film) throw new Error(film.code);
+    const { board, studio } = show({ film });
+    expect(board().pictureLayout).toBe('net');
+    give('front', png(200, 100, 9));
+    await finish(user);
+    expect(board().frontPicture).not.toBe('picture1');
+    expect(board().pictureLayout).toBeUndefined();
+    act(() => void studio().undo());
+    expect(board()).toMatchObject({ frontPicture: 'picture1', pictureLayout: 'net' });
+  });
+
   it('that’s half-way through isn’t added once adding is switched off', async () => {
     const user = userEvent.setup();
     const { board, pictures, allow } = show({ film: plain() });
