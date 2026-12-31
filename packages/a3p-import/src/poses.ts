@@ -10,7 +10,7 @@
  */
 import { isTurnedRound, jointFromAlice, skeletonOf } from '@storystage/backstage';
 import { ZIP_LAYOUT } from '@storystage/production';
-import type { BackstageId, JointName, Quat, SceneObjectSetup } from '@storystage/story-api';
+import type { BackstageId, JointName, Quat, SceneObjectSetup, Vec3 } from '@storystage/story-api';
 import type { ImportGap } from './gaps.ts';
 import type { ImportResult } from './import.ts';
 
@@ -19,14 +19,24 @@ export interface AlicePose {
   readonly object: SceneObjectSetup['id'];
   /** Which way each joint is turned within the one before it, by Alice's name for the joint. */
   readonly turns: ReadonlyMap<string, Quat>;
-  /** What the report says of it, which goes once it's in. */
-  readonly gap: ImportGap;
+  /** What the report says of its turns, which goes once they're in. Null if nothing was turned. */
+  readonly gap: ImportGap | null;
+  /** Where each joint is within the one before it, by Alice's name for the joint. */
+  readonly places: ReadonlyMap<string, Vec3>;
+  /** What the report says if a joint was moved, not only turned. */
+  readonly moved: ImportGap;
 }
 
 type Imported = Extract<ImportResult, { ok: true }>;
 
-/** Each named bone's turn at rest, or null for a file that can't be read. */
-function restIn(bytes: Uint8Array): { turns: Map<string, Quat>; turnedRound: boolean } | null {
+interface Rest {
+  readonly turns: Map<string, Quat>;
+  readonly places: Map<string, Vec3>;
+  readonly turnedRound: boolean;
+}
+
+/** Each named bone's turn and place at rest, or null for a file that can't be read. */
+function restIn(bytes: Uint8Array): Rest | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 20 || view.getUint32(0, true) !== 0x46546c67) return null;
   const end = 20 + view.getUint32(12, true);
@@ -38,16 +48,52 @@ function restIn(bytes: Uint8Array): { turns: Map<string, Quat>; turnedRound: boo
     return null;
   }
   const turns = new Map<string, Quat>();
+  const places = new Map<string, Vec3>();
   const nodes = Array.isArray(json?.nodes) ? (json.nodes as unknown[]) : [];
   for (const n of nodes) {
-    const node = n as { name?: unknown; rotation?: unknown; matrix?: unknown } | null;
+    const node = n as {
+      name?: unknown;
+      rotation?: unknown;
+      translation?: unknown;
+      matrix?: unknown;
+    } | null;
     if (typeof node?.name !== 'string' || node.matrix !== undefined) continue;
+    const t: unknown = node.translation ?? [0, 0, 0];
+    if (Array.isArray(t) && t.length === 3 && t.every((v) => Number.isFinite(v))) {
+      const [x, y, z] = t as [number, number, number];
+      places.set(node.name, { x, y, z });
+    }
     const r: unknown = node.rotation ?? [0, 0, 0, 1];
     if (!Array.isArray(r) || r.length !== 4 || !r.every((v) => Number.isFinite(v))) continue;
     const [x, y, z, w] = r as [number, number, number, number];
     turns.set(node.name, { x, y, z, w });
   }
-  return { turns, turnedRound: isTurnedRound(json) };
+  return { turns, places, turnedRound: isTurnedRound(json) };
+}
+
+const long = ({ x, y, z }: Vec3) => Math.hypot(x, y, z);
+/** How far out of its usual place a joint is before it's said to have moved, in metres. */
+const MOVED = 0.05;
+
+/**
+ * Whether any joint was moved, not only turned. Alice writes every joint's place, and making a model
+ * bigger or smaller moves them all by the same share, so that share is found first: the middle one.
+ */
+function anyMoved(places: AlicePose['places'], rest: Rest): boolean {
+  const both = [...places].flatMap(([joint, to]) => {
+    const at = rest.places.get(joint);
+    if (!at) return [];
+    return [{ at, to }];
+  });
+  const shares = both
+    .filter(({ at }) => long(at) > 0.005)
+    .map(({ at, to }) => long(to) / long(at))
+    .sort((a, b) => a - b);
+  const share = shares[Math.floor(shares.length / 2)] ?? 1;
+  return both.some(
+    ({ at, to }) =>
+      long({ x: to.x - at.x * share, y: to.y - at.y * share, z: to.z - at.z * share }) > MOVED,
+  );
 }
 
 /** `rest`, undone, then `to`: how far a joint is turned from rest, in its own axes. */
@@ -92,7 +138,8 @@ export async function withPoses(
   };
   const files = new Map<BackstageId, ReturnType<typeof restIn>>();
   const gaps = new Map<ImportGap, ImportGap | null>();
-  for (const { object, turns, gap } of result.poses) {
+  const shifted: ImportGap[] = [];
+  for (const { object, turns, gap, places, moved } of result.poses) {
     const posed = objects.get(object);
     const skeleton = posed && skeletonOf(posed.class);
     if (!posed || typeof posed.model !== 'string' || !skeleton) continue;
@@ -103,6 +150,8 @@ export async function withPoses(
     }
     const rest = files.get(id);
     if (!rest) continue;
+    if (anyMoved(places, rest)) shifted.push(moved);
+    if (!gap) continue;
     const joints: Record<JointName, Quat> = {};
     let missed = 0;
     for (const [alice, to] of turns) {
@@ -123,6 +172,7 @@ export async function withPoses(
     const now = gaps.get(g);
     return now === undefined ? [g] : now ? [now] : [];
   });
+  left.push(...shifted);
   const counts = { ...result.report.counts, setUp: left.filter((g) => g.kind === 'setUp').length };
   return {
     ...result,

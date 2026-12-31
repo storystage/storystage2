@@ -654,7 +654,7 @@ async function picturesColour(
   const picture = await png(32, 32, (x, y) =>
     !cutOut || (inside(x) && inside(y)) ? 'rgb(200, 120, 40)' : 'rgba(0, 0, 0, 0)',
   );
-  const middle = async (night: boolean, look: boolean) => {
+  const middle = async (sky: string | null, look: boolean) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -668,9 +668,9 @@ async function picturesColour(
     await stage.load({
       backdrop: {
         ...backdrop,
-        ...(night && {
-          sky: backstageId('storystage/Sky/night'),
-          lighting: backstageId('storystage/Lighting/night'),
+        ...(sky && {
+          sky: backstageId(`storystage/Sky/${sky}`),
+          lighting: backstageId(`storystage/Lighting/${sky}`),
         }),
       },
       objects: [
@@ -707,10 +707,66 @@ async function picturesColour(
     return [...data.slice(at, at + 3)];
   };
   return {
-    noon: await middle(false, false),
-    night: await middle(true, false),
-    blackAndWhite: await middle(false, true),
+    noon: await middle(null, false),
+    clearDay: await middle('clearDay', false),
+    night: await middle('night', false),
+    blackAndWhite: await middle(null, true),
   };
+}
+
+/**
+ * A slab with a picture of one colour as bright as its file, from above, with a ball over it or
+ * none: how many pixels show the picture as it is in its file, and how many show it darker.
+ */
+async function shadowOnPicture(renderer: 'webgl2' | 'auto', isNight: boolean, hasBall: boolean) {
+  const picture = await png(32, 32, () => 'rgb(200, 120, 40)');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: { find: () => null, picture: () => picture },
+    offscreen: true,
+    renderer,
+  });
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+  const shape = (id: string, y: number, size: Vec3, more: object) => ({
+    ...{ id: objectId(id), class: 'Prop' as const, ...more },
+    model: { standIn: id, shape: id === 'slab' ? ('box' as const) : ('ball' as const), size },
+    transform: { ...IDENTITY, position: { x: 0, y, z: 0 } },
+  });
+  await stage.load({
+    backdrop: {
+      ...backdrop,
+      ...(isNight && {
+        sky: backstageId('storystage/Sky/night'),
+        lighting: backstageId('storystage/Lighting/night'),
+      }),
+    },
+    objects: [
+      shape('slab', 0, { x: 3, y: 0.2, z: 3 }, { frontPicture: 'p' }),
+      ...(hasBall ? [shape('ball', 1.2, { x: 0.8, y: 0.8, z: 0.8 }, { paint: '#0000ff' })] : []),
+    ],
+    camera: {
+      transform: {
+        ...{ position: { x: 0, y: 4, z: -3 }, scale: IDENTITY.scale },
+        rotation: { x: Math.sin(0.46), y: 0, z: 0, w: Math.cos(0.46) },
+      },
+    },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  let [bright, dark] = [0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    if (Math.max(Math.abs(r - 200), Math.abs(g - 120), Math.abs(b - 40)) <= 2) bright++;
+    // The same colour, but darker by a tenth or more.
+    else if (r > 60 && r < 180 && Math.abs(g / r - 0.6) < 0.05 && Math.abs(b / r - 0.2) < 0.05)
+      dark++;
+  }
+  return { bright, dark };
 }
 
 /**
@@ -2979,6 +3035,7 @@ Object.assign(window, {
     wordsBothWays,
     picturedBoard,
     picturesColour,
+    shadowOnPicture,
     picturedShape,
     crossfadeSky,
     goLive,

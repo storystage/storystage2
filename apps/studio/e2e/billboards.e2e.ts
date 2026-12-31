@@ -241,10 +241,18 @@ test('a shape takes a picture and gives it back, by keyboard', async ({ page }) 
   await row.scrollIntoViewIfNeeded();
   expect(await faults(page, '.pr-objects')).toEqual([]);
 
+  // Dimmer at night, by its own two choices.
+  const light = row.getByRole('radiogroup', { name: 'Picture’s brightness' });
+  await light.getByRole('radio', { name: 'The same day and night' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(light.getByRole('radio', { name: 'Dimmer at night' })).toBeChecked();
+  expect(await faults(page, '.pr-objects')).toEqual([]);
+
   // The film holds it on the ball, drawn afresh.
   const kept = await savedFilm(page);
   const ball = kept.scenes[0]!.setup.objects.find((o) => o.id === 'ball')!;
   expect(kept.manifest.pictures!.map((c) => c.id)).toEqual([ball.frontPicture]);
+  expect(ball.pictureLight).toBe('scene');
   expect(Buffer.from(await savedBytes(page)).includes('TAKEN-AT-HOME')).toBe(false);
 
   await row.getByRole('button', { name: 'Remove picture from ball' }).press('Enter');
