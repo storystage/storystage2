@@ -24,7 +24,7 @@ One world has both B and C, so 9 worlds have a moved joint. **A, B and C can eac
 4. **Shadows still fall on it, and are as faint as it is.** At 30% solid, a shadow shows at 30%. They need no rule of their own if the ground's material draws them. `shadows: false` still turns them off.
 5. **At 0** no ground is drawn, and no shadows on it. The import goes on leaving the ground out, as it does now.
 6. **It's only how the ground looks.** Things stand on it, walk on it and fall to it as before.
-7. **It needs a ground.** The file check refuses it without `backdrop.ground`.
+7. **It needs a ground.** The file check refuses it without `backdrop.ground`. So the import writes it only beside a ground: not where the ground is left out at 0, nor where Backstage has no ground like it.
 8. **Choosing another ground takes it off,** in Backstage and in a change from Claude. Until there's a slider, a learner whose new grass came out at 30% would have no way to put it right.
 9. **The slider** is S5's, once the covered-window work is done. It may miss this release.
 
@@ -66,6 +66,7 @@ Both are S3's to decide.
 
 - The file check asks for three finite numbers, none beyond 10 metres either way, on an object that may have `joints`.
 - `keptJoints` leaves out a joint the model hasn't got, as it does for turns.
+- **A film just imported must never fail its own check.** So the import leaves out a joint beyond 10 metres, or one whose place isn't three finite numbers. Those keep their line in the report.
 - **The import** fills it for a joint more than 5 cm from where the model's size puts it. That's today's limit for the report. Smaller differences come from models Alice stretched: 24 of the 90 models posed in the worlds have one.
 - It works on Alice's own models only. A pose on a model that took another's place stays in the report, as it does now.
 - A third world moved two parts of a prop, a wagon. A prop has no joints here, so they stay where the model has them, and the report doesn't say so today. The import will say it.
@@ -130,7 +131,8 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 - **The film's code** goes to Claude as text today, every block of it. A film with such a block would have a line such as `fox.getRightHip().move(…)`. I propose to leave it in: Claude can't change a method safely if part of it is hidden. S7 decides.
 - **`jointPlaces` isn't sent.** Nor are `joints` today.
 - **`groundOpacity` isn't sent.**
-- **If Claude writes one itself,** in a plan or a change, it's refused as a block that doesn't exist. If Claude changes a method that has one, the block stays unless the learner asked for it to go.
+- **If Claude writes one itself,** in a plan or a change, it's refused as a block that doesn't exist.
+- **If Claude gives back a whole method that has one,** each joint's move in it is compared with those in the method as it was. One carried over unchanged passes. A new one, or one that's been altered, is refused, and so is the change it came in. One that's missing stays out only if the learner asked for it to go. S7 decides how, and writes the test.
 - **Learn** says nothing about it.
 
 ## 6. Versions
@@ -139,7 +141,11 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 - **Story API:** 0.20.0, which isn't out yet either. The reference lists the three blocks under "In films from Alice only".
 - **StoryStage 0.1.4** opens any film from the new version to look at, not to change, because its format is newer. From its code, a film with only `groundOpacity` or `jointPlaces` plays with the ground and the joints as 0.1.4 has them, and one with a joint's move stops at that block. **This hasn't been tried.** It will be, in 0.1.4 itself, before the merge.
 
-## 7. Tests
+## 7. Words
+
+These go to D before they're built: what the dialog for another model says, the report's new lines, and what "Put back to rest" says.
+
+## 8. Tests
 
 - Made-up models and worlds only: no Alice model, and nothing from the 79 worlds, goes in the repository.
 - **The ground:** left out, the picture is the same as before; 1 on a swamp is solid; 0.3 on grass shows the sky.
@@ -147,7 +153,7 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 - **Every line of section 4's table** that names a rule of its own.
 - **On this computer:** all 79 worlds again, with the 9 looked at one by one, and one of them beside Alice.
 
-## 8. Who does what
+## 9. Who does what
 
 | | A. Ground | B. Start | C. Moves |
 |---|---|---|---|

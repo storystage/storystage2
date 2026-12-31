@@ -9,7 +9,7 @@
 
 S6 asked: "Are you happy to leave both the see-through ground setting and moving joints until after this release?" The owner answered: "Not really - please fix."
 
-1. **An Alice world's ground comes in as see-through as it was in Alice.**
+1. **An Alice world's ground comes in as see-through as it was in Alice when the scene starts.** A change to it as the film plays still leaves a note.
 2. **In a film from Alice, a joint can start out of its usual place, and can move as the film plays.** Until now, a pose lost its moved joints, and a note took the place of each move.
 3. **Both go in the bigger release (0.2),** which waits for them.
 
