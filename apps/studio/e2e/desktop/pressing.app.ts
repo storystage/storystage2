@@ -306,6 +306,9 @@ test('Pressed as offered, a file keeps its own ending', async () => {
   for (const name of names) await save(name, AS_SUGGESTED);
   // A name typed without an ending gets the one it was offered with.
   await save('Moon walk.fountain', join(folder, 'My script'));
+  await save('Moon walk.fountain', join(folder, 'Another.txt'));
+  await save('Moon walk.fountain', join(folder, 'Another.doc.old'));
+  await save('The end.storystage', join(folder, 'Another film.txt'));
   const found = spawnSync(
     'powershell',
     [
