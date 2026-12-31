@@ -105,7 +105,7 @@ import {
   stepCamera,
   type Orbit,
 } from '../orbit.ts';
-import { hullOf, within, type Box } from '../hull.ts';
+import { farApart, footReach, hullOf, within, type Box } from '../hull.ts';
 import { inOrder } from '../missing.ts';
 import { add, length, mul, rotate, scale, sub, v } from '../math.ts';
 import { checkPictureSize } from '../picture.ts';
@@ -1055,9 +1055,18 @@ export class BabylonStage implements EditableStage {
     const touching = new Map<string, readonly [ObjectId, ObjectId]>();
     // A light is only light: nothing bumps into it, and it can ride inside a lantern.
     const solid = ids.filter((id) => !this.timeline.isLight(id));
-    solid.forEach((a, i) => {
-      for (const b of solid.slice(i + 1))
-        if (together(`${a}\n${b}`, a, b, 0)) touching.set(`${a}\n${b}`, [a, b]);
+    // Pairs far apart are left out first: 737 things make 271,000 (S2, 30 Dec 2026).
+    const feet = solid.map((id) => {
+      const hull = hulls.get(id)!;
+      return { id, hull, reach: footReach(hull) };
+    });
+    feet.forEach((a, i) => {
+      for (let j = i + 1; j < feet.length; j++) {
+        const b = feet[j]!;
+        if (farApart(a.hull, b.hull, a.reach + b.reach + CLEAR_GAP)) continue;
+        const pair = `${a.id}\n${b.id}`;
+        if (together(pair, a.id, b.id, 0)) touching.set(pair, [a.id, b.id]);
+      }
     });
     for (const watch of this.watches) {
       if (watch.kind !== 'proximity') continue;

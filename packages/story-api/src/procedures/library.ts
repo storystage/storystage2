@@ -87,8 +87,7 @@ function portion(v: Value | undefined, what: string): number {
   return n;
 }
 function object(v: Value | undefined, what: string): ObjectId {
-  if (isJoint(v))
-    throw new StoryFault(`${what} is a joint, which can turn, roll and point, but not do this.`);
+  if (isJoint(v)) throw new StoryFault(`${what} is a joint, which can turn, but not do this.`);
   if (v === undefined || !isObject(v)) throw new StoryFault(`${what} must be an object.`);
   return v.id as ObjectId;
 }
@@ -114,6 +113,11 @@ function paint(v: Value | undefined, what: string): string | null {
   if (typeof v === 'string') return v;
   if (v !== undefined && isEnum(v) && v.type === 'ModelPaint') return null;
   return choice('Color', v, what);
+}
+
+/** A `Color`, or one without a name, as a question can give it (`#rrggbb`). */
+function colour(v: Value | undefined, what: string): string {
+  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : choice('Color', v, what);
 }
 
 /** A detail, or its default. */
@@ -307,6 +311,65 @@ function* resting(
   return { position: at.position, rotation: at.rotation, axes: at.rotation };
 }
 
+// ---- A joint that faces or lines up (spec 02, section 2b, rule 13) ----------------------------
+// The stage only turns a joint (decision 0051), so each of these works out one turn for it.
+
+/**
+ * Where a thing is, and which way it faces for these blocks. A limb's joint goes by its own axes, as
+ * in Alice: turned until its fingers face something, a hand bends further than a wrist can (the
+ * owner, 30 Dec, of `pointAt`).
+ */
+function* facing(object: Target, context: StoryContext): Generator<StoryWait, DrawnPlace, unknown> {
+  const it = yield* drawn(object, context);
+  return typeof object === 'object' && 'joint' in object && inLimb(object.joint)
+    ? { ...it, rotation: it.axes }
+    : it;
+}
+
+/** A turn about an axis in the scene. */
+interface SceneTurn {
+  readonly axis: Vec3;
+  readonly turns: number;
+}
+
+/** Turns a joint about an axis in the scene, whatever axes of its own it was made with. */
+function* turnJoint(
+  call: StoryCall,
+  joint: JointValue,
+  context: StoryContext,
+  me: DrawnPlace,
+  { axis, turns }: SceneTurn,
+) {
+  return yield* perform(context, {
+    object: joint.object as ObjectId,
+    kind: 'joint',
+    joint: joint.joint as JointName,
+    axis: rotate(back(me.axes), axis),
+    turns,
+    ...timing(call),
+  });
+}
+
+/** The shortest turn that takes one way of facing to another. */
+function turnBetween(from: Quat, to: Quat): SceneTurn {
+  const b = back(from);
+  const q = {
+    x: to.w * b.x + to.x * b.w + to.y * b.z - to.z * b.y,
+    y: to.w * b.y - to.x * b.z + to.y * b.w + to.z * b.x,
+    z: to.w * b.z + to.x * b.y - to.y * b.x + to.z * b.w,
+    w: to.w * b.w - to.x * b.x - to.y * b.y - to.z * b.z,
+  };
+  const n = Math.hypot(q.x, q.y, q.z);
+  if (n < 1e-9) return { axis: UP, turns: 0 };
+  const sign = q.w < 0 ? -1 : 1;
+  return { axis: scale(q, sign / n), turns: Math.atan2(n, sign * q.w) / Math.PI };
+}
+
+/** Which way something goes, seen from above, in turns from +Z; null for straight up or down. */
+const level = (d: Vec3): number | null =>
+  Math.hypot(d.x, d.z) > 1e-9 ? Math.atan2(d.x, d.z) / (2 * Math.PI) : null;
+const wrapTurns = (t: number) => t - Math.round(t);
+
 interface Bounds {
   readonly min: Vec3;
   readonly max: Vec3;
@@ -436,11 +499,11 @@ const up = (call: StoryCall) => {
 
 const sceneColour = (part: 'atmosphere' | 'above' | 'below') =>
   procedure((call) => {
-    const colour = choice('Color', call.args.color, 'color');
+    const to = colour(call.args.color, 'color');
     const common = { object: SCENE, ...timing(call) };
     return part === 'atmosphere'
-      ? { ...common, kind: 'atmosphere', colour }
-      : { ...common, kind: 'light', from: part, colour };
+      ? { ...common, kind: 'atmosphere', colour: to }
+      : { ...common, kind: 'light', from: part, colour: to };
   });
 
 function* lookOf(call: StoryCall, context: StoryContext): Generator<StoryWait, Look, unknown> {
@@ -467,19 +530,43 @@ export const STORY_LIBRARY: StoryLibrary = {
   roll: procedure((call) =>
     turning(call, ROLL_AXES[choice('RollDirection', call.args.direction, 'direction')]),
   ),
-  turnToFace: procedure((call) => ({
-    object: self(call),
-    kind: 'turnToFace',
-    target: thing(call.args.target, 'target'),
-    ...timing(call),
-  })),
-  orientToUpright: procedure((call) => ({
-    object: self(call),
-    kind: 'orient',
-    to: 'upright',
-    ...up(call),
-    ...timing(call),
-  })),
+  turnToFace: function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'turnToFace',
+        target,
+        ...timing(call),
+      });
+    // Only left or right, so a head that's nodding still nods: `pointAt` looks up or down as well.
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(target, context);
+    const faces = level(rotate(me.rotation, FORWARD));
+    const way = level(sub(them.position, me.position));
+    const turns = faces === null || way === null ? 0 : wrapTurns(way - faces);
+    return yield* turnJoint(call, call.target, context, me, { axis: UP, turns });
+  },
+  orientToUpright: function* (call, context) {
+    const by = up(call);
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'orient',
+        to: 'upright',
+        ...by,
+        ...timing(call),
+      });
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const upright = by.up ? rotate((yield* facing(by.up, context)).rotation, UP) : UP;
+    // The shortest turn that takes its own top to there, or half a turn if it's upside down.
+    const top = rotate(me.rotation, UP);
+    const about = cross(top, upright);
+    const n = Math.hypot(about.x, about.y, about.z);
+    const axis = n > 1e-9 ? scale(about, 1 / n) : rotate(me.rotation, FORWARD);
+    const turns = Math.atan2(n, dot(top, upright)) / (2 * Math.PI);
+    return yield* turnJoint(call, call.target, context, me, { axis, turns });
+  },
   pointAt: function* (call, context) {
     if (!isJoint(call.target))
       return yield* perform(context, {
@@ -516,12 +603,20 @@ export const STORY_LIBRARY: StoryLibrary = {
       ...timing(call),
     });
   },
-  orientTo: procedure((call) => ({
-    object: self(call),
-    kind: 'orient',
-    to: { lineUpWith: thing(call.args.target, 'target') },
-    ...timing(call),
-  })),
+  orientTo: function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'orient',
+        to: { lineUpWith: target },
+        ...timing(call),
+      });
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(target, context);
+    const by = turnBetween(me.rotation, them.rotation);
+    return yield* turnJoint(call, call.target, context, me, by);
+  },
   moveToward: procedure((call) => ({
     object: self(call),
     kind: 'moveToward',
@@ -675,14 +770,17 @@ export const STORY_LIBRARY: StoryLibrary = {
   // Alice's does. One the film hasn't got is missing: silent, instant, and the stage lists it.
   // A block can play less of it, at its own volume and with fades (workplan 11.13), and then takes
   // only as long as that. With nothing left to play, it's silent and instant, but not missing.
-  playAudio: (call, context) => {
+  playAudio: function* (call, context) {
+    // A sound nobody has chosen is silent, as one that's missing is (Alice's makers leave it empty
+    // for a method that sometimes has one to play).
+    if (call.args.audioSource === null) return null;
     const sound = words(call.args.audioSource, 'The sound');
     const seconds = Object.hasOwn(context.sounds ?? {}, sound) ? context.sounds![sound]! : null;
     const found = seconds !== null && Number.isFinite(seconds) && seconds > 0;
     // Read for a missing sound too, so a wrong number is a fault either way.
     const { duration, ...part } = playedPart(call, found ? seconds : 0);
-    return perform(context, {
-      object: self(call),
+    return yield* perform(context, {
+      object: isJoint(call.target) ? (call.target.object as ObjectId) : self(call),
       kind: 'sound',
       sound,
       ...(found ? {} : { missing: true as const }),
@@ -790,7 +888,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   setColor: procedure((call) => ({
     object: self(call),
     kind: 'lamp',
-    colour: choice('Color', call.args.color, 'color'),
+    colour: colour(call.args.color, 'color'),
     ...timing(call),
   })),
   setReach: procedure((call) => ({
@@ -875,7 +973,7 @@ export const STORY_LIBRARY: StoryLibrary = {
   makeEffect: function* (call, context) {
     const effect = choice('ParticleEffect', call.args.effect, 'effect');
     if (!EFFECTS.includes(effect)) throw new StoryFault('effect must be a ParticleEffect.');
-    const colour = call.details.effectColor;
+    const tint = call.details.effectColor;
     const kept = call.details.keepGoingFor;
     const untimed = {
       ...(isJoint(call.target)
@@ -884,7 +982,7 @@ export const STORY_LIBRARY: StoryLibrary = {
       kind: 'effect' as const,
       effect,
       size: positive(detail(call, 'effectSize'), 'effectSize'),
-      ...(colour === undefined ? {} : { colour: choice('Color', colour, 'effectColor') }),
+      ...(tint === undefined ? {} : { colour: colour(tint, 'effectColor') }),
       ...(kept === undefined ? {} : { repeat: true }),
       lingers: EFFECT_LINGERS[effect],
     };
@@ -909,8 +1007,8 @@ export const STORY_LIBRARY: StoryLibrary = {
   *getDistanceTo(call, context) {
     const q = {
       kind: 'distance',
-      from: self(call),
-      to: object(call.args.other, 'other'),
+      from: thing(call.target, 'The object'),
+      to: thing(call.args.other, 'other'),
       at: context.now,
     } as const;
     return (yield* ask(q)).value as number;
@@ -921,11 +1019,8 @@ export const STORY_LIBRARY: StoryLibrary = {
     return objectValue(vehicle ?? SCENE);
   },
   *isFacing(call, context) {
-    const me = (yield* ask({ kind: 'transform', object: self(call), at: context.now }))
-      .value as Transform;
-    const other = object(call.args.other, 'other');
-    const them = (yield* ask({ kind: 'transform', object: other, at: context.now }))
-      .value as Transform;
+    const me = yield* facing(thing(call.target, 'The object'), context);
+    const them = yield* facing(thing(call.args.other, 'other'), context);
     // In my own axes, is it in front of me? Alice's test, with forward +Z (spec 02, Directions).
     return rotate(back(me.rotation), sub(them.position, me.position)).z > 0;
   },

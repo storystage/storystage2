@@ -95,6 +95,23 @@ export function footing(hull: Hull, x: number, z: number): number {
   return far;
 }
 
+/** The furthest a footprint reaches from its centre, whichever way. */
+export const footReach = ({ outline }: Hull): number =>
+  Math.max(0, ...outline.map((p) => Math.hypot(p.x, p.z)));
+
+/** Room for rounding: a pair this close is asked about properly (`within`). */
+const SLACK = 1e-6;
+
+/**
+ * Whether two hulls are too far apart to come within `most` metres: both their `footReach`es, and any
+ * gap. Quick, to leave out most of a scene's pairs before `within`, which it never disagrees with.
+ */
+export function farApart(a: Hull, b: Hull, most: number): boolean {
+  const x = b.base.x - a.base.x;
+  const z = b.base.z - a.base.z;
+  return x * x + z * z >= (most + SLACK) * (most + SLACK);
+}
+
 /** Whether two hulls touch, or come within `gap` metres of each other. */
 export function within(a: Hull, b: Hull, gap = 0): boolean {
   const aTop = a.base.y + a.height;
