@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       before:
-        description: The commit people have now (browser 0.1.3)
-        default: ae34c946b560f3b5e5c2c812156efbd9cdefb955
+        description: The commit people have now (0.1.4)
+        default: aa0ecfff34a095bf10e1d643acedc9ec79ff7ff9
         required: true
       after:
         description: The commit to compare with it
@@ -44,6 +44,7 @@ jobs:
           - class-films/three-little-pigs-to-code
           - made-in-0.1.1/production-threepigs01
           - made-in-0.1.1/production-z2164f7et453
+          - films/moves-0.1.4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -69,6 +70,7 @@ jobs:
           case "$FILM" in
             starters/*) film="before/apps/studio/public/$FILM.storystage" ;;
             class-films/*) film="before/docs/curriculum/teacher-pack/$FILM.storystage" ;;
+            films/*) film="tools/compare-films/$FILM.storystage" ;;
             *) film="apps/studio/e2e/$FILM" ;;
           esac
           node tools/compare-films/src/cli.ts --before before --after after --out "$RUNNER_TEMP/compared" "$film"

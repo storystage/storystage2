@@ -20,6 +20,10 @@ It says **what** changed, never whether it should have. Somebody looks at each d
 
 Run **Compare films** from the Actions tab, with the two commits. Each film has its own job, and its report is on the run's page. Reports have words and numbers only: pictures aren't kept there.
 
+## `films/moves-0.1.4.storystage`
+
+Twenty seconds of the moves that the release after 0.1.4 changed on purpose: two people sit on different seats; a bird is moved up, goes across in the air and is moved down; heads are turned and rolled; a chair points at two heads and somebody looks at two, all on people who bend forward. One of the two is an avatar that StoryStage turns round, and one isn't. Both start in a pose. It was made with 0.1.4's own code, so never save it again with a later version.
+
 ## On your own computer, for pictures
 
 Each version needs a checkout with `pnpm install` and `pnpm backstage:fetch` done.
