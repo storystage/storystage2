@@ -144,6 +144,13 @@ describe('a move that a turn bends', () => {
     const t = timeline(...commands);
     for (const s of [0.7, 1.5, 2.3, 5]) near(place(t, s), addedUp(commands, s), 6);
   });
+  it('is bent the same as seen by itself', () => {
+    const own = forward(0, 2);
+    const [a, b] = [own, { ...own, space: { asSeenBy: car } } as StageCommand].map((c) =>
+      timeline(c, turn(0, 2)),
+    );
+    for (const s of [0.5, 1.2, 3]) expect(place(b!, s)).toStrictEqual(place(a!, s));
+  });
   it('isn’t bent by a roll when it goes forward', () => {
     const t = timeline(forward(0, 2), turn(0, 2, 0.4, car, AHEAD));
     for (const s of [0.5, 1.2, 3]) near(place(t, s), place(timeline(forward(0, 2)), s), 9);

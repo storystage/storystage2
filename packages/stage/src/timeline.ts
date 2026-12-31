@@ -453,6 +453,10 @@ interface Pushed {
   steps: Push | null;
 }
 
+/** Whether axes are the object's own: "as seen by" itself is the same. */
+const isOwn = (space: Space, object: ObjectId): boolean =>
+  space === 'self' || (space !== 'scene' && space.asSeenBy === object);
+
 /** What turns an object, or what it's measured by, as a move of its own may be going on. */
 const TURNING_KINDS: readonly StageCommand['kind'][] = [
   'rotate',
@@ -2421,7 +2425,7 @@ export class Timeline {
         case 'translate':
           return {
             ...moveBy(rotate(axes(c.space), c.by)),
-            ...(c.space === 'self' && { ahead: true }),
+            ...(isOwn(c.space, c.object) && { ahead: true }),
           };
         case 'moveTo': {
           const placed = this.placings.get(c.seq);
