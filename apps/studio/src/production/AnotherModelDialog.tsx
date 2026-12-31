@@ -99,6 +99,7 @@ export function AnotherModelDialog({
         : change.losesPose.length > 0
           ? [words.t('production.another.somePose')]
           : []),
+      ...(change.losesPlaces ? [words.t('production.another.places')] : []),
       ...(change.frames > 0 ? [words.plural('production.another.frames', change.frames)] : []),
       ...(change.keepsDrawings ? [words.t('production.another.keepsDrawings')] : []),
       ...(objects.some((o) => o.vehicle === name) ? [words.t('production.another.riders')] : []),
