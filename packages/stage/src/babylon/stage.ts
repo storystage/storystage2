@@ -43,6 +43,7 @@ import {
 } from '@storystage/story-api';
 import { resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
+import { drawnFrom } from './drawn-side.ts';
 import { FilmLooks } from './film-looks.ts';
 import type {
   EditEvent,
@@ -278,6 +279,10 @@ export class BabylonStage implements EditableStage {
   private film: FilmLooks | null = null;
   /** How many live frames have been left out while the looks got ready. */
   private waited = 0;
+  /** Somebody watches it: `startLive` has been called, though it may be stopped now. */
+  private watched = false;
+  /** The canvas has changed size since the last picture. */
+  private resized = false;
   private watches: readonly Watch[] = [];
   /** What was true at the last check, so that events fire on a change. */
   /** Moving things while a film plays (spec 23). */
@@ -522,7 +527,7 @@ export class BabylonStage implements EditableStage {
       const viewOf = new Map(
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
-      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh));
+      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()]);
       // An export always draws every effect in full.
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
@@ -718,13 +723,12 @@ export class BabylonStage implements EditableStage {
 
   /** A click on the picture, in its own pixels from the top left. Before there's a scene, nothing. */
   click(x: number, y: number): void {
-    const { scene } = this;
-    if (!scene) return;
-    this.placeForPicking(scene);
-    const hit = scene.pick(x, y, (m) => m.isEnabled() && this.owners.has(m));
-    const object = hit.pickedMesh ? this.owners.get(hit.pickedMesh)! : null;
+    if (!this.scene) return;
     const across = x / this.engine.getRenderWidth();
     const up = 1 - y / this.engine.getRenderHeight();
+    // The picture may be drawn smaller than it's shown.
+    const { width, height } = this.viewSize();
+    const object = this.objectHit(this.rayAt(across * width, (1 - up) * height))?.object ?? null;
     this.fire({ kind: 'click', object, x: across, y: up, at: this.time() });
   }
 
@@ -765,11 +769,14 @@ export class BabylonStage implements EditableStage {
   startLive(beforeFrame: () => void = () => {}): void {
     this.stopLive();
     if (this.gone) return;
+    this.watched = true;
     this.drawing = () => {
       beforeFrame();
       // The picture stays as it was for the moment a first look takes to get ready: a black and
       // white film would flash its colours before turning grey.
       if (this.film && !this.film.begun() && this.waited++ < MOST_WAITED) return;
+      if (this.resized) this.engine.resize();
+      this.resized = false;
       this.drawLeaving();
       this.readyEffects();
       this.scene?.render();
@@ -800,9 +807,14 @@ export class BabylonStage implements EditableStage {
     for (const listener of [...this.goneListeners]) listener();
   }
 
-  /** Call when the canvas changes size. */
+  /**
+   * Call when the canvas changes size. A new size clears the canvas, so a stage that's watched keeps
+   * its last picture, scaled by the page, and takes the size just before the next: no blank picture
+   * is painted as a window is dragged (S3), nor while the stage is stopped (S5).
+   */
   resize(): void {
-    this.engine.resize();
+    if (this.watched) this.resized = true;
+    else this.engine.resize();
   }
 
   stateHash(): number {
@@ -2208,13 +2220,22 @@ export class BabylonStage implements EditableStage {
     { origin: o, direction: d }: Ray,
     which: (mesh: AbstractMesh) => boolean = () => true,
   ): { object: ObjectId; distance: number } | null {
+    let isDrawn: ReturnType<typeof drawnFrom>;
     const hit = scene.pickWithRay(
       new PickRay(
         new Vector3(o.x, o.y, o.z),
         new Vector3(d.x, d.y, d.z),
         scene.activeCamera?.maxZ ?? VIEW_FAR,
       ),
-      (m) => m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m),
+      (m) => {
+        const counts =
+          m.isEnabled() && m.isPickable && m.visibility > 0 && this.owners.has(m) && which(m);
+        // Babylon.js asks for a mesh, and then for its triangles before the next.
+        if (counts) isDrawn = drawnFrom(m);
+        return counts;
+      },
+      false,
+      (a, b, c, ray) => isDrawn(a, b, c, ray.direction),
     );
     return hit?.pickedMesh
       ? { object: this.owners.get(hit.pickedMesh)!, distance: hit.distance }
@@ -2359,6 +2380,16 @@ function asTransform(pose: { readonly position: Vec3; readonly rotation: Quat })
   return { position: pose.position, rotation: pose.rotation, scale: size ?? v(1, 1, 1) };
 }
 
+/** Whether a learner's picture goes round it more than once if it's wide enough (`timesRound`). */
+const goesRound = ({ model, frontPicture, pictureLayout }: SceneObjectSetup): boolean =>
+  typeof model !== 'string' &&
+  (model.shape === 'cylinder' || model.shape === 'cone') &&
+  !!frontPicture &&
+  !pictureLayout;
+
+/** How a shape's picture is lit. The format's own field is on its way (S4). */
+const pictureLight = (o: SceneObjectSetup) => (o as { pictureLight?: 'scene' }).pictureLight;
+
 /** What a scene is built from: a load that changes nothing here keeps the scene (`loadInPlace`). */
 function placement(setup: SceneSetup): string {
   return JSON.stringify([
@@ -2367,7 +2398,9 @@ function placement(setup: SceneSetup): string {
     setup.backdrop,
     setup.objects.map((o) => [
       ...[o.id, o.model, o.class, typeof o.model !== 'string' && isLight(o)],
-      ...[o.frontPicture, o.backPicture],
+      ...[o.frontPicture, o.backPicture, o.pictureLayout, pictureLight(o)],
+      // How many times its picture goes round something goes by its size.
+      goesRound(o) ? o.transform.scale : null,
     ]),
   ]);
 }
@@ -2585,7 +2618,11 @@ function place(
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'
-          ? buildShape(object.id, shape, scene, box)
+          ? buildShape(object.id, shape, scene, box, on('front'), {
+              layout: object.pictureLayout,
+              light: pictureLight(object),
+              scale: object.transform.scale,
+            })
           : buildStandIn(object.id, label, scene, box);
     return {
       view,

@@ -142,6 +142,75 @@ describe('ScreeningPlayer', () => {
     expect(player.state.time).toBe(micros(0.4));
   });
 
+  /** A player whose worker's messages wait to be let through, and what it was told to hold. */
+  function slow() {
+    const holds: boolean[] = [];
+    const waiting: (() => void)[] = [];
+    let open = true;
+    const w = workers();
+    const made = setup(exampleProduction(), {
+      hold: (on) => holds.push(on),
+      startWorker: () => {
+        const { port, terminate } = w.start();
+        const late: Port<ToRuntime, FromRuntime> = {
+          post: (m) => port.post(m),
+          listen: (hear) => port.listen((m) => (open ? hear(m) : void waiting.push(() => hear(m)))),
+        };
+        return { port: late, terminate };
+      },
+    });
+    return {
+      ...made,
+      holds,
+      shut: () => (open = false),
+      async let() {
+        open = true;
+        for (const hear of waiting.splice(0)) hear();
+        await settle();
+      },
+    };
+  }
+
+  it('draws nothing more while a frame waits for the film’s code, and draws again once it’s there (S6)', async () => {
+    await settle();
+    const { player, after, holds, shut, let: letThrough } = slow();
+    await player.prepare();
+    await player.play();
+    await after(100);
+    holds.length = 0;
+    shut();
+    const late = after(100);
+    // The page asks again on its next pictures: held once.
+    await player.tick();
+    await player.tick();
+    expect(holds).toEqual([true]);
+    await letThrough();
+    await late;
+    expect(holds).toEqual([true, false]);
+    expect(player.state.time).toBe(micros(0.2));
+    // A frame that's there in time holds nothing.
+    await after(100);
+    expect(holds).toEqual([true, false]);
+  });
+
+  it('draws where a jump leads, though a frame was late as the learner paused and jumped', async () => {
+    await settle();
+    const { player, after, holds, shut, let: letThrough } = slow();
+    await player.prepare();
+    await player.play();
+    await after(100);
+    holds.length = 0;
+    shut();
+    void after(100);
+    await player.tick();
+    player.pause();
+    const jump = player.seek(micros(0.5));
+    await letThrough();
+    await jump;
+    expect(holds.filter((on) => on)).toHaveLength(holds.filter((on) => !on).length);
+    expect(holds.at(-1)).toBe(false);
+  });
+
   it('plays from a moment in a later scene, loading that scene', async () => {
     await settle();
     const { player, shown } = setup();

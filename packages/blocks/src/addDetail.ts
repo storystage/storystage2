@@ -7,6 +7,7 @@
  * field, with other words, is "or ▾" after a listener's last key or object (24 Nov 2026).
  */
 import * as Blockly from 'blockly/core';
+import { outOfPage } from './outOfPage.ts';
 import blockWords from './strings/en-GB.json' with { type: 'json' };
 
 const WORDS = blockWords as Readonly<Record<string, string>>;
@@ -37,9 +38,11 @@ export class AddDetailField extends Blockly.Field<string> {
     // A button that opens a menu (Blockly's guide: a clickable field's role is `button`).
     // Blockly hides the field's text from screen readers, so the button is named here.
     const button = this.getFocusableElement();
-    button.setAttribute('role', 'button');
-    button.setAttribute('aria-haspopup', 'menu');
-    button.setAttribute('aria-label', this.ariaName);
+    outOfPage(button, () => {
+      button.setAttribute('role', 'button');
+      button.setAttribute('aria-haspopup', 'menu');
+      button.setAttribute('aria-label', this.ariaName);
+    });
   }
 
   /** Read as what it does, not as the arrow it shows. */
