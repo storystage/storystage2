@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { Checkbox as AriaCheckbox, Label, Radio, RadioGroup, Switch } from 'react-aria-components';
+import {
+  Checkbox as AriaCheckbox,
+  Label,
+  Radio,
+  RadioGroup,
+  Switch,
+  Text,
+} from 'react-aria-components';
 import { Icon } from './Icon.tsx';
 
 export interface ToggleProps {
@@ -79,6 +86,8 @@ export interface RadioCardsProps<V extends string> {
   options: readonly RadioCardOption<V>[];
   value: V;
   onChange: (value: V) => void;
+  /** A line under the cards that goes for all of them. Read out with the group. */
+  description?: string;
 }
 
 /**
@@ -90,6 +99,7 @@ export function RadioCards<V extends string>({
   options,
   value,
   onChange,
+  description,
 }: RadioCardsProps<V>) {
   return (
     <RadioGroup className="ss-radio-cards" value={value} onChange={(v) => onChange(v as V)}>
@@ -108,6 +118,11 @@ export function RadioCards<V extends string>({
           </span>
         </Radio>
       ))}
+      {description && (
+        <Text slot="description" className="ss-radio-description">
+          {description}
+        </Text>
+      )}
     </RadioGroup>
   );
 }

@@ -108,11 +108,13 @@ function show({
   film = withBoard(),
   canAdd = true,
   from = 'school',
+  readOnly = false,
   redraw = async (bytes) => ({ bytes, width: 200, height: 100 }),
 }: {
   film?: Production;
   canAdd?: boolean;
   from?: SettingsFrom;
+  readOnly?: boolean;
   redraw?: NonNullable<PictureTools['redraw']>;
 } = {}) {
   const p = film;
@@ -125,7 +127,7 @@ function show({
       <ThemeRoot>
         <SettingsFromContext value={from}>
           <ObjectsPanel
-            studio={studio}
+            studio={readOnly ? { ...studio, readOnly: 'newer' } : studio}
             scene={p.scenes[0]!.id}
             chosen="billboard"
             onChoose={() => {}}
@@ -437,6 +439,61 @@ describe('a picture on a shape (the owner, 31 Dec 2026)', () => {
     expect(screen.queryByText(/^(This picture is small|Best size)/)).toBeNull();
     await user.click(row().getByRole('button', { name: 'Remove picture from billboard' }));
     expect(board().frontPicture).toBeUndefined();
+  });
+});
+
+describe('how bright a shape’s picture is (the owner, 31 Dec 2026)', () => {
+  const choices = () => screen.queryByRole('radiogroup', { name: 'Picture’s brightness' });
+  const choice = (name: string) =>
+    within(choices()!).getByRole<HTMLInputElement>('radio', { name });
+
+  it('is the same day and night to begin with, and can be dimmer at night, in one step', async () => {
+    const user = userEvent.setup();
+    const { board, studio } = show({ film: withBall() });
+    expect(choice('The same day and night').checked).toBe(true);
+    const line = document.getElementById(choices()!.getAttribute('aria-describedby')!);
+    expect(line?.textContent).toBe('By day, the picture is as bright as the original.');
+
+    await user.click(choice('Dimmer at night'));
+    expect(board().pictureLight).toBe('scene');
+    expect(choice('Dimmer at night').checked).toBe(true);
+    expect(studio().undoLabel).toBe('Change how bright the picture on billboard is');
+    act(() => void studio().undo());
+    expect(board().pictureLight).toBeUndefined();
+
+    act(() => void studio().redo());
+    await user.click(choice('The same day and night'));
+    expect('pictureLight' in board()).toBe(false);
+  });
+
+  it('is only for a shape that has a picture', async () => {
+    const user = userEvent.setup();
+    const { board } = show({ film: withBall() });
+    await user.click(choice('Dimmer at night'));
+    await user.click(screen.getByRole('button', { name: 'Remove picture from billboard' }));
+    expect(choices()).toBeNull();
+    expect(board().pictureLight).toBeUndefined();
+  });
+
+  it('isn’t for a billboard, which is always as bright as the original', async () => {
+    const user = userEvent.setup();
+    show();
+    give('front');
+    await finish(user);
+    expect(choices()).toBeNull();
+  });
+
+  it('stays with adding pictures switched off, as it adds none', async () => {
+    const user = userEvent.setup();
+    const { board } = show({ film: withBall(), canAdd: false });
+    await user.click(choice('Dimmer at night'));
+    expect(board().pictureLight).toBe('scene');
+  });
+
+  it('can’t be changed in a film that’s only for reading', () => {
+    show({ film: withBall(), readOnly: true });
+    expect(screen.getByRole('group', { name: 'Picture' })).toBeTruthy();
+    expect(choices()).toBeNull();
   });
 });
 

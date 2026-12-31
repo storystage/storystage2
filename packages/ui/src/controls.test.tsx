@@ -95,6 +95,23 @@ describe('RadioCards', () => {
     expect((plan as HTMLInputElement).checked).toBe(true);
   });
 
+  it('reads out a line that goes for all of them with the group', () => {
+    const line = 'You can change this later.';
+    render(
+      <RadioCards
+        label="The Prompter"
+        options={LEVELS}
+        value="plan"
+        onChange={() => {}}
+        description={line}
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'The Prompter' });
+    expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent).toBe(
+      line,
+    );
+  });
+
   it('chooses with the arrow keys', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
