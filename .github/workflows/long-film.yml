@@ -1,7 +1,7 @@
 # TRIAL ONLY, never merged: a test copy of the Windows app that makes 15-minute films (S1, 31 Dec 2026).
 # The copy isn't a release. It has a name, folder and identifier of its own, no updates, no debugging
 # port and no key.
-name: Saved names test
+name: Saved names test, mended
 on:
   push:
     branches: [s8/save-names-trial]
@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   names:
-    name: saved names
+    name: saved names, mended
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
