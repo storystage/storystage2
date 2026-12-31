@@ -385,10 +385,18 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     if (b.fog !== undefined) s.number(b.fog, 'setup.backdrop.fog', 0, 1);
   }
   s.array(setup.objects, 'setup.objects', (o, p) => {
-    // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
-    // opens.
+    // `joints` (format 1.5.0) and `jointPlaces` (1.21.0) are only allowed here: `keptJoints` and
+    // `keptPlaces` keep what fits when the file opens.
     const optional = ['opacity', 'paint', 'backPaint', 'frontPicture', 'backPicture'];
-    optional.push('pictureLayout', 'pictureLight', 'vehicle', 'joints', 'light', 'text');
+    optional.push(
+      'pictureLayout',
+      'pictureLight',
+      'vehicle',
+      'joints',
+      'jointPlaces',
+      'light',
+      'text',
+    );
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
