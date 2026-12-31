@@ -150,14 +150,20 @@ S1, S7 and D have said yes to this section, as long as `jointPlaces` and `ground
 
 - **Film format:** both fields only add something, so they go into the version that isn't out yet, each with a line in the changelog. No migration.
 - **Story API:** 0.20.0, which isn't out yet either. The reference lists the three blocks under "In films from Alice only".
-- **StoryStage 0.1.4** opens any film from the new version to look at, not to change, because its format is newer. S4 tried it in 0.1.4 (31 December):
+- **StoryStage 0.1.4** opens any film from the new version to look at, not to change, because its format is newer. S4 tried it in 0.1.4 in the browser, not in the Windows app (31 December):
   - With `groundOpacity` or `jointPlaces`, the film plays, with the ground and the joints as 0.1.4 has them.
-  - With a joint's move, **the film never starts,** whichever scene the block is in, as its length can't be worked out. The Screening room says "This block got something it can't use. Check what you've put in its spaces."
+  - With a joint's move, it stops at that block, with "This block got something it can't use. Check what you've put in its spaces." With the block at the very start of the film, S4 saw it stop there. With the block at the end of scene 2, S4 saw scene 1 play as usual, and didn't watch as far as the block. The credits say "Your film stops with an error" from the start.
   - In any film from 1.22.0, it bends the joints of models that face away the wrong way (issue 1441), so a posed Alice character looks wrong there anyway.
 
 ## 7. Words
 
-These go to D before they're merged: what the dialog for another model says, and the report's new lines. The Pose panel's button has D's words (section 3).
+D's, agreed on 31 December:
+
+- **The report, a block that changes the ground:** "In StoryStage, a scene’s ground stays the same all through. A note takes this block’s place."
+- **The report, moved joints that couldn't come in:** "Some joints were moved in Alice’s scene editor. StoryStage couldn’t bring that in, so those joints are in their usual places."
+- **The report, a prop's parts:** "Some of its parts were moved in Alice’s scene editor. StoryStage couldn’t bring that in, so they’re in their usual places."
+- **Another model,** only for an object with moved joints: "Some of its joints were moved in Alice. They’ll be back in their usual places."
+- **The Pose panel's button:** section 3.
 
 ## 8. Tests
 
