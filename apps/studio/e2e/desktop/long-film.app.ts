@@ -209,6 +209,8 @@ test('A short film, exported at 1080p with sound to where the Save window says',
   // Backed out of first: nothing starts and nothing is left.
   await dialog.getByRole('button', { name: 'Export film' }).click();
   await saveWindow(null);
+  // The window is told to close, and closes a moment later. Until then a press is ignored, rightly.
+  await page.waitForTimeout(5000);
   await expect(dialog.getByRole('button', { name: 'Export film' })).toBeVisible();
   expect(readdirSync(folder)).toEqual([]);
 
