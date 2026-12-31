@@ -59,6 +59,8 @@ export interface TinyBone {
   readonly at?: readonly [number, number, number];
   /** x, y, z, w. */
   readonly turn?: readonly [number, number, number, number];
+  /** How many times its own size it is, and all that hangs from it. */
+  readonly size?: number;
 }
 
 /**
@@ -160,6 +162,7 @@ export function tinySkeletonUrl(
       ...(children.length ? { children } : {}),
       ...(bone.at ? { translation: [...bone.at] } : {}),
       ...(bone.turn ? { rotation: [...bone.turn] } : {}),
+      ...(bone.size ? { scale: [bone.size, bone.size, bone.size] } : {}),
     };
   });
   const tops = skeleton.flatMap((b, i) => (b.parent === undefined ? [i] : []));

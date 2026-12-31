@@ -12,6 +12,7 @@ import type { JointName, Quat, Transform, Vec3 } from '@storystage/story-api';
 import type { Colour } from '../backdrops.ts';
 import type { Box } from '../hull.ts';
 import type { HumanClip, HumanPose } from '../humanoid/pose.ts';
+import type { Moved } from '../moved-joints.ts';
 import { localAfter, lookTurn, reachTurns } from '../ik.ts';
 import { conjugate, mul, rotate, v } from '../math.ts';
 import { paintColour, shaded } from '../paint.ts';
@@ -245,6 +246,10 @@ export class ObjectView {
   /** How each joint is turned in the model at rest, to turn it in the model's own axes. */
   /** Which way each joint faces at rest, in the model's axes. */
   readonly restTurns: ReadonlyMap<JointName, Quat>;
+  /** Where each joint rests under what it hangs from, and where that is in the model. */
+  private readonly atRest = new Map<JointName, { position: Vector3; above: Matrix }>();
+  /** The nodes of the joints that are out of their usual place, and where each rests. */
+  private readonly outOfPlace = new Map<TransformNode, Vector3>();
   private readonly clipsByName: ReadonlyMap<string, Clip>;
   /** The rest of every node a clip moves, to blend with and to go back to. */
   private readonly rests: ReadonlyMap<TransformNode, NodeRest>;
@@ -316,6 +321,11 @@ export class ObjectView {
     this.restTurns = new Map(
       this.bones.map(({ joint, node }) => {
         refresh(node);
+        const above = node.parent as TransformNode | null;
+        this.atRest.set(joint, {
+          position: node.position.clone(),
+          above: above ? above.getWorldMatrix().clone() : Matrix.Identity(),
+        });
         return [joint, worldTurn(node)] as const;
       }),
     );
@@ -623,7 +633,8 @@ export class ObjectView {
       motion.reach?.length ||
       motion.look?.length
     );
-    if (state.joints.size > 0 || moving || this.posed) this.pose(state, motion, moving);
+    if (state.joints.size > 0 || state.moved || moving || this.posed)
+      this.pose(state, motion, moving);
     if (state.opacity !== this.opacity) this.fade(state.opacity);
     this.showFace(motion.face ?? null, motion.fading ?? null, motion.blink ?? 0);
     const blend = state.paintBlend;
@@ -642,6 +653,8 @@ export class ObjectView {
     // Each frame starts from rest: clips, turns, reaching and looking leave their nodes wherever
     // they last put them, and a clip fading in is blended with its node as it is (`blend`).
     if (this.posed) this.restore();
+    for (const [node, rest] of this.outOfPlace) node.position.copyFrom(rest);
+    this.outOfPlace.clear();
     if (this.humanPosed && !motion.human) this.rig!.rest();
     const animated = new Map<TransformNode, Quat>();
     this.humanPosed = !!(motion.human && this.rig);
@@ -662,9 +675,27 @@ export class ObjectView {
       this.bases.set(joint, base);
       setRotation(node, turn ? mul(base, this.inOwnAxes(turn)) : base);
     }
+    if (state.moved) this.move(state.moved);
     for (const r of motion.reach ?? []) this.reach(r);
     for (const l of motion.look ?? []) this.look(l);
-    this.posed = state.joints.size > 0 || moving;
+    this.posed = state.joints.size > 0 || !!state.moved || moving;
+  }
+
+  /**
+   * Puts the joints that have moved where they are now (spec 25): each on from where the pose has it,
+   * along the axes it has at rest, carried by what it hangs from.
+   */
+  private move(moved: Moved): void {
+    for (const [joint, by] of moved) {
+      const node = this.jointNodes.get(joint);
+      const rest = this.atRest.get(joint);
+      if (!node || !rest) continue;
+      this.outOfPlace.set(node, rest.position);
+      const { x, y, z } = rotate(this.restTurns.get(joint)!, this.inOwnAxesPlace(by));
+      // Some makers' bones have a size of their own, so it's worked out from the model's axes.
+      const under = Matrix.Invert(rest.above);
+      node.position.addInPlace(Vector3.TransformNormal(new Vector3(x, y, z), under));
+    }
   }
 
   /**
@@ -674,6 +705,11 @@ export class ObjectView {
    */
   private inOwnAxes(turn: Quat): Quat {
     return this.turnedRound ? { x: -turn.x, y: turn.y, z: -turn.z, w: turn.w } : turn;
+  }
+
+  /** The same for how far a joint has moved. */
+  private inOwnAxesPlace({ x, y, z }: Vec3): Vec3 {
+    return this.turnedRound ? { x: -x, y, z: -z } : { x, y, z };
   }
 
   /** Each joint's axes at rest, in the model's: those a learner's turns go by. */
