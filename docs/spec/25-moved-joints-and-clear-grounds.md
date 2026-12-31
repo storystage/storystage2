@@ -2,7 +2,7 @@
 
 - **Owner of this spec:** S6 (Alice import)
 - **Decision:** [0109](../decisions/0109-moved-joints-and-clear-grounds.md)
-- **Status:** agreed by S1 (31 December 2026), with the answers of S3, S5, S7 and D worked in. A is being built. B and C wait for S1's word.
+- **Status:** agreed by S1 (31 December 2026), with the answers of S3, S4, S5, S7 and D worked in. A and B are being built. C waits for S1's word.
 
 Two things that Alice worlds have and StoryStage doesn't. The owner asked for both to be fixed in the bigger release (31 December 2026). The counts are from the 79 worlds of the Alice saturation test.
 
@@ -66,7 +66,9 @@ So one number each is enough: `ObjectState.jointPlaces`, how far a joint is from
 `SceneObjectSetup.jointPlaces`, optional: `{ [joint]: Vec3 }`, beside `joints`.
 
 - The file check asks for three finite numbers, none beyond 10 metres either way, on an object that may have `joints`.
-- `keptJoints` leaves out a joint the model hasn't got, as it does for turns.
+- One that isn't right is dropped with a note, as a turn is, and the film still opens. A place of 0, 0, 0 is left out.
+- `keptJoints` checks only that a name is a joint's, and how many there are. The stage passes over a joint the model hasn't got.
+- The 10 metres is at the model's own size. The most in the worlds is 0.19.
 - **A film just imported must never fail its own check.** So the import leaves out a joint beyond 10 metres, or one whose place isn't three finite numbers. Those keep their line in the report.
 - **The import** fills it for a joint more than 5 cm from where the model's size puts it. That's today's limit for the report. Smaller differences come from models Alice stretched: 24 of the 90 models posed in the worlds have one.
 - It fills only joints in the model's own list, so the Pose panel can show each one and put it back.
@@ -139,15 +141,18 @@ S1, S7 and D have said yes to this section, as long as `jointPlaces` and `ground
 - **The film's code** goes to Claude as text today, every block of it. A film with such a block has a line such as `fox.getRightHip().move(…)`. It stays in: Claude can't explain or add to a method well if part of it is hidden.
 - **`jointPlaces` isn't sent.** Nor are `joints` today.
 - **`groundOpacity` isn't sent.**
-- **If Claude's plan has one,** it's refused, in the words used today: "A joint can turn, but it can't move."
-- **One that's in a method already stays.** Claude has no tool that changes or removes a block. It only adds them, so it never gives back a whole method. S7 tests that building in such a method leaves the line alone.
+- **Claude can't write one.** A step in a plan that uses one is refused with the message a learner sees today: "A joint can turn, but it can't move." A block that uses one is refused as it's built, and Change step doesn't offer it.
+- **One already in the film stays as it is.** Claude's tools only add blocks, and none changes or removes one. If Claude is ever given a tool that does, this needs deciding again.
 - **Learn** says nothing about it.
 
 ## 6. Versions
 
 - **Film format:** both fields only add something, so they go into the version that isn't out yet, each with a line in the changelog. No migration.
 - **Story API:** 0.20.0, which isn't out yet either. The reference lists the three blocks under "In films from Alice only".
-- **StoryStage 0.1.4** opens any film from the new version to look at, not to change, because its format is newer. From its code, a film with only `groundOpacity` or `jointPlaces` plays with the ground and the joints as 0.1.4 has them, and one with a joint's move stops at that block. **This hasn't been tried.** It will be, in 0.1.4 itself, before the merge.
+- **StoryStage 0.1.4** opens any film from the new version to look at, not to change, because its format is newer. S4 tried it in 0.1.4 (31 December):
+  - With `groundOpacity` or `jointPlaces`, the film plays, with the ground and the joints as 0.1.4 has them.
+  - With a joint's move, **the film never starts,** whichever scene the block is in, as its length can't be worked out. The Screening room says "This block got something it can't use. Check what you've put in its spaces."
+  - In any film from 1.22.0, it bends the joints of models that face away the wrong way (issue 1441), so a posed Alice character looks wrong there anyway.
 
 ## 7. Words
 
@@ -165,11 +170,11 @@ These go to D before they're built: what the dialog for another model says, the 
 
 | | A. Ground | B. Start | C. Moves |
 |---|---|---|---|
-| S4: format, file check, another model | yes | yes | |
+| S4: format, file check, another model | built (#1773) | under an hour | a test |
 | S3: stage | yes | about 2 hours | about 2 hours, after B |
 | S6: import, Story API, editors' menus | yes | yes | yes |
 | S5: Pose panel, slider, the check in Blocks | slider, later | about 15 minutes | about 20 minutes |
 | S7: Prompter | | | its lookup and tests |
 | S2: runtime | | | a look at the new command |
 
-A is wanted on main by the evening of Saturday 2 January. S1 sets the dates for B and C when S3 and S4 have given their sizes.
+A and B are wanted on main by the evening of Saturday 2 January. S1 decides on C on Friday 1 January, after the side by side with Alice. C is one branch of S6's, which S5 and S7 build on.
