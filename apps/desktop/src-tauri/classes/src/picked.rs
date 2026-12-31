@@ -38,6 +38,25 @@ pub fn is_production_name(name: &str) -> bool {
     is_plain_name(name) && name.len() > EXTENSION.len() && name.to_lowercase().ends_with(EXTENSION)
 }
 
+/// What the Save window calls a file of this name's kind, and its ending without the dot. Windows
+/// puts that ending on a name that has none it knows, so a script offered as a production would be
+/// saved as "Moon walk.fountain.storystage". `None` for an ending that isn't one of ours: with no
+/// kind given, the name is left as it is.
+pub fn save_kind(name: &str) -> Option<(&'static str, &'static str)> {
+    let (stem, ending) = name.rsplit_once('.')?;
+    if stem.is_empty() {
+        return None;
+    }
+    match ending.to_ascii_lowercase().as_str() {
+        "storystage" => Some(("StoryStage production", "storystage")),
+        "storystage-models" => Some(("StoryStage models", "storystage-models")),
+        "fountain" => Some(("Fountain script", "fountain")),
+        "txt" => Some(("Text file", "txt")),
+        "json" => Some(("JSON file", "json")),
+        _ => None,
+    }
+}
+
 /// Writes a whole file at a path the person picked, or nothing: a temporary file beside it,
 /// flushed, then renamed over. A folder or a link there is refused.
 pub fn save(path: &Path, bytes: &[u8]) -> Result<(), Code> {
