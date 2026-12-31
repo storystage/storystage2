@@ -41,6 +41,64 @@ jobs:
           name: short-film-report
           path: apps/studio/e2e/desktop/test-results/
           retention-days: 3
+  long-film:
+    name: a film of nearly 15 minutes in the real app
+    runs-on: windows-latest
+    timeout-minutes: 358
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - uses: ./.github/actions/setup
+      - run: node apps/desktop/scripts/fetch-models.mjs
+      - run: pnpm -w run backstage:fetch
+      - run: pnpm -w run speech:fetch
+      - run: node apps/desktop/scripts/fetch-whisper.mjs
+      - name: Build the test app
+        working-directory: apps/desktop
+        run: pnpm tauri build --debug --no-bundle --features test-endpoint --config ../studio/e2e/desktop/tauri.conf.json -- --locked
+      - name: Something to read the finished film with
+        run: choco install ffmpeg --no-progress -y | tail -3
+      - name: Make the film, writing down the memory every few seconds
+        env:
+          LONG_FILM: apps/studio/e2e/desktop/Fifteen minutes.storystage
+          LONG_OUT: ${{ runner.temp }}/film
+          WATCH_ID: org.storystage.storystage2
+          WATCH_EXE: storystage-desktop.exe
+          WATCH_OUT: ${{ runner.temp }}/memory.csv
+        run: |
+          powershell -NoProfile -Command "$(cat apps/studio/e2e/desktop/watch.ps.txt)" &
+          code=0
+          pnpm exec playwright test -c apps/studio/e2e/desktop/playwright.config.ts long-film -g "nearly 15" --retries=0 || code=$?
+          touch "$WATCH_OUT.stop"
+          wait || true
+          awk -F, 'NR>1 { for (i=2;i<=5;i++) if ($i+0>m[i]) m[i]=$i+0; if (!f || $7+0<f) f=$7+0 } END { print "Most memory in MB: app " m[2] ", page " m[3] ", all together " m[4] ", graphics " m[5] "; least free " f }' "$WATCH_OUT"
+          awk 'NR==1 || NR%120==2' "$WATCH_OUT"
+          exit $code
+      - name: Is the film whole, and do its words and its sound agree?
+        run: node apps/studio/e2e/desktop/check.cjs "$RUNNER_TEMP/film/Fifteen minutes.mp4" "$RUNNER_TEMP/seen"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: long-film-report
+          path: |
+            ${{ runner.temp }}/memory.csv
+            ${{ runner.temp }}/seen
+            apps/studio/e2e/desktop/test-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: long-film-NOT-A-RELEASE
+          path: ${{ runner.temp }}/film
+          retention-days: 4
   copy:
     name: the test copy
     if: false # Made by the run before, at bac43e4157279df5e8ed05a30e7f300e97ba7d39.

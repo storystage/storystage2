@@ -1,0 +1,19 @@
+$id = $env:WATCH_ID; $out = $env:WATCH_OUT
+"time,app_mb,page_mb,all_mb,gpu_mb,part_mb,free_ram_mb" | Out-File $out -Encoding ascii
+while (-not (Test-Path "$out.stop")) {
+  $all = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' OR Name='$($env:WATCH_EXE)'" |
+    Where-Object { $_.Name -eq $env:WATCH_EXE -or ($_.CommandLine -like "*$id*") }
+  $app = ($all | Where-Object Name -eq $env:WATCH_EXE | Measure-Object PrivatePageCount -Sum).Sum
+  $page = ($all | Where-Object { $_.CommandLine -like '*--type=renderer*' } | Measure-Object PrivatePageCount -Maximum).Maximum
+  $sum = ($all | Measure-Object PrivatePageCount -Sum).Sum
+  $ids = @($all | ForEach-Object ProcessId)
+  $gpu = 0
+  Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction SilentlyContinue |
+    ForEach-Object { if ($_.Name -match '^pid_(\d+)_' -and $ids -contains [int]$Matches[1]) { $gpu += $_.DedicatedUsage } }
+  $part = 0
+  if ($env:WATCH_FOLDER) { $part = (Get-ChildItem $env:WATCH_FOLDER -File -ErrorAction SilentlyContinue | ForEach-Object { try { $s=[IO.File]::Open($_.FullName,'Open','Read','ReadWrite,Delete'); $s.Length; $s.Close() } catch { $_.Length } } | Measure-Object -Sum).Sum }
+  $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB
+  $f = { param($n) [math]::Round($n / 1MB) }
+  "{0:HH:mm:ss},{1},{2},{3},{4},{5},{6}" -f (Get-Date), (& $f $app), (& $f $page), (& $f $sum), (& $f $gpu), (& $f $part), [math]::Round($free) | Out-File $out -Append -Encoding ascii
+  Start-Sleep -Seconds 5
+}

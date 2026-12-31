@@ -1,7 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, openSync, closeSync, fstatSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 
@@ -165,6 +165,7 @@ const list = (page: Page) => page.getByRole('heading', { name: 'My films' });
 
 /** Open a copy, with this file in place of Windows' own dialog (as saved-place.app.ts does). */
 async function openFromFile(page: Page, path: string, title: string) {
+  console.log(`Opens ${basename(path)}`);
   await expect(open(page).or(list(page))).toBeVisible({ timeout: 60_000 });
   if (await list(page).isVisible()) {
     await page.getByRole('row', { name: 'New film' }).click();
@@ -236,7 +237,10 @@ test('A short film, exported at 1080p with sound to where the Save window says',
     `${pictures} pictures, ${seconds.toFixed(1)} s, in ${Math.round((Date.now() - from) / 1000)} s`,
   );
   expect([video.codec, video.codedWidth, audio?.codec]).toEqual(['avc', 1920, 'aac']);
-  expect(pictures).toBe(Math.round(seconds * 30));
+  const ends = [await video.computeDuration(), await audio!.computeDuration()] as const;
+  console.log(`the pictures end at ${ends[0].toFixed(4)} s, the sound at ${ends[1].toFixed(4)} s`);
+  expect(pictures).toBe(Math.round(ends[0] * 30));
+  expect(Math.abs(ends[1] - ends[0])).toBeLessThan(0.05);
   const vtt = readFileSync(join(folder, 'Short export.vtt'), 'utf8');
   console.log(vtt);
   expect(vtt).toContain('This is the end of the test.');
@@ -272,4 +276,54 @@ test('A 300 MB film goes to the disk a piece at a time, every byte of it right',
   for (let n = 0; n < 75; n++)
     expect(saved.subarray(n * size, (n + 1) * size).equals(Buffer.alloc(size, n + 1))).toBe(true);
   expect(parts()).toEqual([]);
+});
+
+test('A film of nearly 15 minutes, at 1080p with music and voices', async () => {
+  test.skip(!process.env.LONG_FILM, 'Only in the job that has it.');
+  test.setTimeout(330 * 60_000);
+  const page = await start();
+  await openFromFile(page, process.env.LONG_FILM!, 'Fifteen minutes');
+  await page.getByRole('tab', { name: /Screening room/ }).click();
+  await page.getByRole('button', { name: 'Export film' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export film' });
+  await expect(dialog.getByText('Checking the film against its storyboard…')).toHaveCount(0, {
+    timeout: 30 * 60_000,
+  });
+  await dialog.getByText('1080p', { exact: true }).click();
+  await expect(dialog.getByRole('radio', { name: '1080p', exact: true })).toBeChecked();
+  console.log('Before: ' + (await dialog.innerText()).replaceAll('\n', ' '));
+  await dialog.getByRole('button', { name: 'Export film' }).click();
+  await saveWindow(join(folder, 'Fifteen minutes.mp4'));
+  await expect.poll(() => parts().length, { timeout: 120_000 }).toBe(1);
+  const from = Date.now();
+  const saved = dialog.getByText(/is saved, with its captions beside it\./);
+  const onDisk = () => {
+    const [part] = parts();
+    if (!part) return null;
+    const file = openSync(join(folder, part), 'r');
+    try {
+      return Math.round(fstatSync(file).size / 1e6);
+    } finally {
+      closeSync(file);
+    }
+  };
+  for (;;) {
+    if (await saved.isVisible()) break;
+    const minutes = Math.round((Date.now() - from) / 60_000);
+    const said = (await dialog.innerText()).replaceAll('\n', ' ').slice(0, 160);
+    console.log(`${minutes} min: ${onDisk()} MB on the disk. ${said}`);
+    expect(minutes, 'took too long').toBeLessThan(320);
+    // Still being made, or it has stopped and says why.
+    const going = await dialog.getByRole('button', { name: 'Stop export' }).isVisible();
+    if (!going && !(await saved.isVisible()))
+      throw new Error(`It stopped: ${await dialog.innerText()}`);
+    await new Promise((r) => setTimeout(r, 120_000));
+  }
+  console.log(`Made in ${Math.round((Date.now() - from) / 60_000)} minutes.`);
+  expect(readdirSync(folder).sort()).toEqual([
+    'Fifteen minutes.mp4',
+    'Fifteen minutes.srt',
+    'Fifteen minutes.vtt',
+  ]);
+  cpSync(folder, process.env.LONG_OUT!, { recursive: true });
 });
