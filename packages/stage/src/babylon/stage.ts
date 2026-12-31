@@ -41,7 +41,7 @@ import {
   type Vec3,
   shapeOf,
 } from '@storystage/story-api';
-import { resolveBackdropKnown } from '../backdrops.ts';
+import { type Ground, resolveBackdropKnown } from '../backdrops.ts';
 import { drawObjectsWhole } from './draw-order.ts';
 import { drawnFrom } from './drawn-side.ts';
 import { FilmLooks } from './film-looks.ts';
@@ -527,7 +527,9 @@ export class BabylonStage implements EditableStage {
       const viewOf = new Map(
         [...objects.values()].flatMap(({ view }) => view.meshes.map((m) => [m, view] as const)),
       );
-      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()]);
+      const clear = (backdrop.ground?.opacity ?? 1) < 1;
+      const ground = clear ? scene.getMeshByName('ground') : null;
+      drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()], ground);
       // An export always draws every effect in full.
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
@@ -537,9 +539,7 @@ export class BabylonStage implements EditableStage {
       const lamps = timeline.lamps();
       this.lamps = lamps.length ? new SceneLamps(scene, lamps) : null;
       this.shadows =
-        setup.shadows === false
-          ? null
-          : castShadows(scene, objects, drawn, backdrop.ground !== null, rails);
+        setup.shadows === false ? null : castShadows(scene, objects, drawn, backdrop.ground, rails);
       this.rails = rails;
       const acting = new Set(
         setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id),
@@ -2448,12 +2448,13 @@ function castShadows(
   scene: Scene,
   objects: ReadonlyMap<ObjectId, PlacedModel>,
   quality: Quality,
-  ground: boolean,
+  ground: Ground | null,
   rails: Still | null,
 ): Shadows | null {
   const casters = castersOf(objects);
   if (casters.length === 0 && !rails) return null;
-  if (quality === 'low') return ground ? new SoftPatches(scene, casters, SHADOW) : null;
+  if (quality === 'low')
+    return ground ? new SoftPatches(scene, casters, SHADOW, ground.left ?? 1) : null;
   const glowing = new Set([...objects.values()].flatMap((o) => (o.glows ? o.view.meshes : [])));
   const shaded = new Set([...objects.values()].flatMap((o) => o.view.unlitShaded));
   const surfaces = scene.meshes

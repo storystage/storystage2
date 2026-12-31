@@ -362,6 +362,8 @@ export interface SceneSetup {
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */
     readonly fog?: number;
+    /** How solid the ground is, 0 to 1; as that ground usually is, if not given. */
+    readonly groundOpacity?: number;
   };
   readonly objects: readonly SceneObjectSetup[];
   readonly camera: { readonly transform: Transform; readonly fieldOfViewDegrees?: number };

@@ -1105,6 +1105,43 @@ test('a part-faded model fades as one shape: its farther parts stay hidden', asy
   expect(problems).toEqual([]);
 });
 
+test('a ground is as solid as the film has it, and never drawn over what stands on it', async ({
+  page,
+}) => {
+  test.slow();
+  const problems = await open(page);
+  type Seen = Record<'ground' | 'under' | 'faded', [number, number, number]>;
+  for (const renderer of ['webgl2', 'auto']) {
+    const seen = (id: string, opacity?: number) =>
+      call<Seen>(page, 'clearGround', renderer, id, opacity);
+    const near = (a: readonly number[], b: readonly number[]) =>
+      expect(Math.max(...a.map((v, i) => Math.abs(v - b[i]!))), `${renderer}: ${a}`).toBeLessThan(
+        6,
+      );
+    // The middle of three is as far between the others as the ground is solid.
+    const between = (a: readonly number[], b: readonly number[], share: number) =>
+      a.map((v, i) => v * share + b[i]! * (1 - share));
+
+    const [grass, thin, none] = [
+      await seen('grass'),
+      await seen('grass', 0.3),
+      await seen('grass', 0),
+    ];
+    near(grass.under, grass.ground);
+    near(none.under, [255, 255, 0]);
+    near(thin.ground, between(grass.ground, none.ground, 0.3));
+    near(thin.under, between(grass.ground, none.under, 0.3));
+    // Through half a red box, half of what the bare ground shows: not the sky behind it.
+    near(thin.faded, between(grass.faded, none.faded, 0.3));
+
+    const [sea, solid] = [await seen('seaSurface'), await seen('seaSurface', 1)];
+    expect(sea.under[0] - sea.ground[0], renderer).toBeGreaterThan(15);
+    near(solid.under, solid.ground);
+    near(sea.faded, between(solid.faded, none.faded, 0.7));
+  }
+  expect(problems).toEqual([]);
+});
+
 test('words inside a see-through button show through it', async ({ page }) => {
   const problems = await open(page);
   for (const renderer of ['webgl2', 'auto'])
