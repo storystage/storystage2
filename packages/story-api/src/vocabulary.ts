@@ -324,7 +324,11 @@ export interface SceneObjectSetup {
    * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
-  /** How far each joint is from where its model has it (spec 25). */
+  /**
+   * How far a joint is from where its model has it, before any turn (format 1.21.0; spec 25), with
+   * all that hangs from it. In metres at the model's own size, along the axes the joint has at
+   * rest. A joint left out is where the model has it. Only an Alice world sets it, for now.
+   */
   readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
   /**
    * A light's own values where the set-up changes them, over its Backstage item's (spec 21,
