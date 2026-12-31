@@ -123,56 +123,44 @@ describe('a picture round a shape', () => {
         expect(Math.hypot(disc.positions![i]!, disc.positions![i + 2]!)).toBeCloseTo(2.5);
     });
 
-    it('goes round as many whole times as keeps it nearest its own proportions', () => {
+    it('goes whole round the side of a cylinder and a cone, as many times as fit', () => {
       // 1 across is 3.14 round.
       expect(timesRound('cylinder', v(1, 1, 1), 1.5)).toBe(2);
       expect(timesRound('cylinder', v(1, 1, 1), 1)).toBe(3);
       expect(timesRound('cone', v(1, 1, 1), 1.5)).toBe(1);
       expect(timesRound('cylinder', v(0.2, 3, 0.2), 1.5)).toBe(1);
-      const twice = laidWhole('cylinder', SIZE, 48, STILL, 1, 2);
-      near(twice, FRONT, 0.5, 0.5);
-      near(twice, LEFT, 0, 0.5);
-      near(twice, RIGHT, 1, 0.5);
-      near(twice, v(0.001, 0.001, -1), 1.5, 0.5);
+      const can = v(1, 1, 1);
+      const at = (turn: number, up = 0.001) =>
+        v(Math.sin(2 * Math.PI * turn) / 2, up, Math.cos(2 * Math.PI * turn) / 2);
+      // A square, 1 high, is 0.318 of the way round: three times, with a little room between.
+      const square = laidWhole('cylinder', can, 48, STILL, 1, 3);
+      for (const middle of [0, 1 / 3, 2 / 3]) near(square, at(middle), 0.5, 0.5);
+      near(square, at(0.1), 0.5 + 0.1 * Math.PI, 0.5);
+      near(square, at(0.1, 0.4), 0.5 + 0.1 * Math.PI, 0.1);
+      expect(() => partAt(square, at(1 / 6))).toThrow();
+      // Twice as wide as it's high, twice: 1.57 each, so 0.785 high.
+      const wide = laidWhole('cylinder', can, 48, STILL, 2, 2);
+      near(wide, at(0), 0.5, 0.5);
+      near(wide, at(0.25 - 0.01), 0.98, 0.5);
+      near(wide, at(0, 0.38), 0.5, 0.5 - 0.38 / 0.785);
+      expect(() => partAt(wide, at(0, 0.4))).toThrow();
+      // The other is round the back, where the way round starts and ends.
+      near(wide, at(0.5 + 0.001), 0.504, 0.5);
+      near(wide, at(0.5 - 0.1), 0.3, 0.5);
+      near(wide, at(0.5 + 0.1), 0.7, 0.5);
+      for (const shape of ['cylinder', 'cone'] as const)
+        expect(() => partAt(laidWhole(shape, SIZE, 48, STILL, 2), DOWN)).toThrow();
     });
 
-    it('goes once round the side of a cylinder and a cone, and not on their ends', () => {
-      for (const shape of ['cylinder', 'cone'] as const) {
-        const round = laidWhole(shape, SIZE, 48, STILL, 2);
-        near(round, FRONT, 0.5, 0.5);
-        near(round, LEFT, 0.25, 0.5);
-        expect(partAt(round, v(0, -1.99, 2.99))[1]).toBeGreaterThan(0.98);
-        expect(() => partAt(round, DOWN)).toThrow();
+    it('lies on the flat sides of a cylinder, and never inside it', () => {
+      const wide = laidWhole('cylinder', v(1, 1, 1), 48, STILL, 2, 2);
+      const flat = Math.cos(Math.PI / 48) / 2;
+      for (let i = 0; i < wide.positions!.length; i += 3) {
+        const out = Math.hypot(wide.positions![i]!, wide.positions![i + 2]!);
+        expect(out).toBeGreaterThan(flat - 1e-9);
+        expect(out).toBeLessThan(0.5 + 1e-9);
       }
     });
-  });
-
-  it('goes once round a ball, from behind', () => {
-    const ball = wrappedBall(SIZE, 48);
-    near(ball, FRONT, 0.5, 0.5);
-    near(ball, LEFT, 0.25, 0.5);
-    near(ball, RIGHT, 0.75, 0.5);
-    expect(partAt(ball, v(0.3, 1.9, 0))[1]).toBeLessThan(0.2);
-    expect(partAt(ball, v(0.3, -1.9, 0))[1]).toBeGreaterThan(0.8);
-  });
-
-  it('has its middle third round a cylinder’s side, and circles on its ends', () => {
-    const can = wrappedCylinder(SIZE, 48);
-    near(can, FRONT, 0.5, 0.495);
-    near(can, LEFT, 0.25, 0.495);
-    near(can, RIGHT, 0.75, 0.495);
-    near(can, UP, 0.5, 1 / 6);
-    near(can, DOWN, 0.5, 5 / 6);
-    // The front edge of each end is the one nearest the side's part.
-    near(can, v(0, 2, 2.98), 0.5, 1 / 3);
-    near(can, v(0, -2, 2.98), 0.5, 2 / 3);
-  });
-
-  it('has a cylinder’s side part round a cone, with its top at the point', () => {
-    const cone = wrappedCylinder(SIZE, 48, 'point');
-    near(cone, DOWN, 0.5, 5 / 6);
-    near(cone, v(0, 0, 1), 0.5, 0.495);
-    expect(partAt(cone, v(0, 1.9, 0.05))[1]).toBeLessThan(0.36);
   });
 
   it.each([

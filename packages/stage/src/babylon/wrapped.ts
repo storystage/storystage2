@@ -2,11 +2,11 @@
  * How a picture goes round a simple shape (spec 03 section 1.9). Its left is on the left of the shape
  * as it's faced, and its top is up.
  *
- * **As a learner puts it there** (`laidWhole`), it's never cut up:
+ * **As a learner puts it there** (`laidWhole`), it's never cut up or stretched:
  * - A **box** has it whole on each face, and a **disc** on its top and its bottom, in its own
  *   proportions. The shape's colour is round it.
- * - A **cylinder** or a **cone** has it round the side, as many whole times as keeps it nearest its own
- *   proportions (`timesRound`). The ends are the shape's colour.
+ * - A **cylinder** or a **cone** has it whole round the side, in its own proportions too, as many times
+ *   as fit (`timesRound`). What's between them, and the ends, are the shape's colour.
  *
  * **As Alice puts it there** (`wrappedShape`; `pictureLayout: 'net'`), so that a world's shapes look as
  * they did:
@@ -20,7 +20,7 @@
  * goes over the top, down the outside and back underneath.
  */
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import type { StandInShape, Vec3 } from '@storystage/story-api';
+import type { Vec3 } from '@storystage/story-api';
 import { add, cross, dot, scale as by, sub, v } from '../math.ts';
 
 /** Alice's own numbers for where a box's net and a cylinder's side start and stop. */
@@ -141,27 +141,53 @@ export function wrappedBall({ x, y, z }: Vec3, sides: number): VertexData {
   return surface.data();
 }
 
-/** The side of a cylinder, or of a cone with its point up, with part of the picture's height on it. */
+/** A part of a shape's side, or of a picture: how far across and how far down it starts and ends. */
+interface Part {
+  readonly across: readonly [number, number];
+  readonly down: readonly [number, number];
+}
+
+const WHOLE: Part = { across: [0, 1], down: [0, 1] };
+
+/** Where the side has corners in a part of it, and the part's own two ends. */
+const between = ([from, to]: readonly [number, number], corners: readonly number[]) => [
+  from,
+  ...corners.filter((c) => c > from + 1e-9 && c < to - 1e-9),
+  to,
+];
+
+/** The side of a cylinder, or of a cone with its point up: this part of it, with that of the picture. */
 function side(
   surface: Surface,
   { x, y, z }: Vec3,
   sides: number,
   isCone: boolean,
-  [top, bottom]: readonly [number, number],
-  times = 1,
+  part: Part,
+  shown: Part,
 ): void {
+  // Between two corners the side is flat, and so is a picture that starts or ends there.
+  const way = (across: number) => {
+    const [before, after] = [Math.floor(across * sides), Math.ceil(across * sides)];
+    const [a, b] = [round(before / sides), round(after / sides)];
+    const share = across * sides - before;
+    return { x: a.x + (b.x - a.x) * share, z: a.z + (b.z - a.z) * share };
+  };
+  const mixed = ([from, to]: readonly [number, number], share: number) =>
+    from + (to - from) * share;
+  const shareOf = ([from, to]: readonly [number, number], at: number) => (at - from) / (to - from);
   // A cone's side narrows, so a picture on it needs rows to stay straight.
+  const rows = between(part.down, steps(isCone ? sides / 4 : 1));
+  const columns = between(part.across, steps(sides));
   surface.sheet(
-    steps(isCone ? sides / 4 : 1).map((down) =>
-      steps(sides).map((across) => {
-        const way = round(across);
+    rows.map((down) =>
+      columns.map((across) => {
+        const { x: right, z: front } = way(across);
         const wide = isCone ? down : 1;
         return {
-          at: v((way.x * wide * x) / 2, (0.5 - down) * y, (way.z * wide * z) / 2),
-          facing: v(way.x / x, isCone ? 0.5 / y : 0, way.z / z),
-          // The middle of one is at the front, and two always meet at the back.
-          across: 0.5 + (across - 0.5) * times,
-          down: top + (bottom - top) * down,
+          at: v((right * wide * x) / 2, (0.5 - down) * y, (front * wide * z) / 2),
+          facing: v(right / x, isCone ? 0.5 / y : 0, front / z),
+          across: mixed(shown.across, shareOf(part.across, across)),
+          down: mixed(shown.down, shareOf(part.down, down)),
         };
       }),
     ),
@@ -176,7 +202,7 @@ export function wrappedCylinder(
 ): VertexData {
   const surface = new Surface();
   const isCone = top === 'point';
-  side(surface, { x, y, z }, sides, isCone, [ABOVE, BELOW]);
+  side(surface, { x, y, z }, sides, isCone, WHOLE, { across: [0, 1], down: [ABOVE, BELOW] });
   for (const up of isCone ? [-1] : [1, -1]) {
     const middle = up > 0 ? 1 / 6 : 5 / 6;
     // The edge nearest the side's part of the picture is at the front.
@@ -237,21 +263,20 @@ export function wrappedRing({ x, y, z }: Vec3, tube: number, sides: number): Ver
   return surface.data();
 }
 
-/** Whether a learner's picture on this shape depends on how its sides compare, as on a billboard. */
-export const isFitted = (shape: StandInShape): boolean => shape === 'box' || shape === 'disc';
+/** The way round a cylinder, or a cone half-way up its side. */
+const wayRound = (shape: 'cylinder' | 'cone', { x, z }: Vec3) =>
+  (Math.PI * (x + z)) / (shape === 'cone' ? 4 : 2);
 
 /**
  * How many times a learner's picture goes round the side of a cylinder or a cone of this size, where
- * it's `across` wide for each 1 of its height. A cone's side is taken half-way up.
+ * it's `across` wide for each 1 of its height: as often as it fits, about as high as the side.
  */
-export function timesRound(shape: 'cylinder' | 'cone', { x, y, z }: Vec3, across: number): number {
-  const round = (Math.PI * (x + z)) / (shape === 'cone' ? 4 : 2);
-  return Math.max(1, Math.round(round / (y * across)));
-}
+export const timesRound = (shape: 'cylinder' | 'cone', size: Vec3, across: number): number =>
+  Math.max(1, Math.round(wayRound(shape, size) / (size.y * across)));
 
 /**
  * A learner's picture, for the shape's own surface to show round. `scale` is how far the shape is
- * stretched: a picture on a flat face keeps its proportions, `across` for each 1 of its height.
+ * stretched: the picture keeps its proportions, `across` for each 1 of its height.
  */
 export function laidWhole(
   shape: 'box' | 'disc' | 'cylinder' | 'cone',
@@ -262,15 +287,42 @@ export function laidWhole(
   times = 1,
 ): VertexData {
   const surface = new Surface();
-  if (shape === 'cylinder' || shape === 'cone') {
-    side(surface, size, sides, shape === 'cone', [0, 1], times);
-    return surface.data();
-  }
   const real = v(
     size.x * Math.abs(scale.x),
     size.y * Math.abs(scale.y),
     size.z * Math.abs(scale.z),
   );
+  if (shape === 'cylinder' || shape === 'cone') {
+    // Each has the same share of the way round, and is whole in the middle of it.
+    const wide = wayRound(shape, real) / times;
+    const h = Math.min(real.y, wide / across);
+    const [half, high] = [(h * across) / wide / times / 2, h / real.y / 2];
+    for (let i = 0; i < times; i++) {
+      // The first is in the middle of the front.
+      const middle = (0.5 + i / times) % 1;
+      const down = [0.5 - high, 0.5 + high] as const;
+      const put = (from: number, to: number, shown: readonly [number, number]) =>
+        side(
+          surface,
+          size,
+          sides,
+          shape === 'cone',
+          { across: [from, to], down },
+          {
+            across: shown,
+            down: [0, 1],
+          },
+        );
+      const [from, to] = [middle - half, middle + half];
+      // One right at the back is where the way round starts and ends.
+      if (from < -1e-9) {
+        const cut = -from / (2 * half);
+        put(1 + from, 1, [0, cut]);
+        put(0, to, [cut, 1]);
+      } else put(Math.max(0, from), Math.min(1, to), [0, 1]);
+    }
+    return surface.data();
+  }
   for (const { out, right, up } of FACES) {
     if (shape === 'disc' && out.y === 0) continue;
     const [wide, high] = [Math.abs(dot(right, real)), Math.abs(dot(up, real))];

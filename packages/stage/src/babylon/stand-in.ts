@@ -22,10 +22,9 @@ import type { PictureLayout, StandInShape, Transform, Vec3 } from '@storystage/s
 import type { Box } from '../hull.ts';
 import { STAND_IN_BOX, type ObjectState } from '../timeline.ts';
 import { plainMaterial } from './materials.ts';
-import { pictured, repeating, type ScenePicture } from './pictures.ts';
+import { pictured, type ScenePicture } from './pictures.ts';
 import { ObjectView, type Motion, type ViewParts } from './view.ts';
 import {
-  isFitted,
   laidWhole,
   timesRound,
   wrappedBall,
@@ -238,19 +237,16 @@ export function buildShape(
   const isRound = !isAlices && (shape === 'cylinder' || shape === 'cone');
   const [x, y, z] = [size.x * setUp.x, size.y * setUp.y, size.z * setUp.z].map(Math.abs);
   const times = isRound ? timesRound(shape, { x: x!, y: y!, z: z! }, picture.across) : 1;
+  const isFitted = !isAlices && shape !== 'ball' && shape !== 'ring';
   const lay = (scale: Vec3) =>
-    isAlices || shape === 'ball' || shape === 'ring'
+    !isFitted
       ? wrappedShape(shape, size)
       : laidWhole(shape, size, SIDES, scale, picture.across, times);
   const shown = new Mesh(`${name} picture`, scene);
   lay({ x: 1, y: 1, z: 1 }).applyToMesh(shown, true);
   shown.parent = root;
   shown.position.y = mesh.position.y;
-  const paper = pictured(
-    shown.name,
-    times > 1 ? repeating(picture.texture, scene) : picture.texture,
-    scene,
-  );
+  const paper = pictured(shown.name, picture.texture, scene);
   shown.material = paper;
   // Alice's is the shape itself. Where it's cut out, its far side shows through from inside.
   if (isAlices) paper.backFaceCulling = picture.outline === null;
@@ -260,13 +256,7 @@ export function buildShape(
     wrappedShape(shape, size).applyToMesh(mesh);
     paper.zOffset = -1;
   }
-  return new PicturedShape(
-    parts,
-    shown,
-    paper,
-    isAlices ? mesh : null,
-    !isAlices && isFitted(shape) ? lay : null,
-  );
+  return new PicturedShape(parts, shown, paper, isAlices ? mesh : null, isFitted ? lay : null);
 }
 
 /** The block drawn is the box the timeline measures (`standInBox`), standing on its origin. */
