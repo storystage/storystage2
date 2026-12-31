@@ -379,16 +379,30 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
   // Everything casts a shadow unless this is false (format 1.12.0).
   if (setup.shadows !== undefined) s.boolean(setup.shadows, 'setup.shadows');
   const b = setup.backdrop;
-  if (s.object(b, 'setup.backdrop', [], ['ground', 'sky', 'lighting', 'fog'])) {
+  if (s.object(b, 'setup.backdrop', [], ['ground', 'groundOpacity', 'sky', 'lighting', 'fog'])) {
     for (const k of ['ground', 'sky', 'lighting'] as const)
       if (b[k] !== undefined) s.string(b[k], `setup.backdrop.${k}`);
     if (b.fog !== undefined) s.number(b.fog, 'setup.backdrop.fog', 0, 1);
+    // How solid the ground is (format 1.21.0): nothing to say it of without a ground.
+    if (b.groundOpacity !== undefined) {
+      if (b.ground === undefined)
+        s.fail('setup.backdrop.groundOpacity', 'should be only beside a ground');
+      else s.number(b.groundOpacity, 'setup.backdrop.groundOpacity', 0, 1);
+    }
   }
   s.array(setup.objects, 'setup.objects', (o, p) => {
-    // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
-    // opens.
+    // `joints` (format 1.5.0) and `jointPlaces` (1.21.0) are only allowed here: `keptJoints` and
+    // `keptPlaces` keep what fits when the file opens.
     const optional = ['opacity', 'paint', 'backPaint', 'frontPicture', 'backPicture'];
-    optional.push('pictureLayout', 'pictureLight', 'vehicle', 'joints', 'light', 'text');
+    optional.push(
+      'pictureLayout',
+      'pictureLight',
+      'vehicle',
+      'joints',
+      'jointPlaces',
+      'light',
+      'text',
+    );
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));

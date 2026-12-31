@@ -229,6 +229,8 @@ In Alice, "B = A" makes B the same list as A, and so does handing A to a procedu
 
 The report is a list the studio shows after an import, grouped by kind (models, blocks, set-up), with the count of each. A model swapped for one of The Sims 2's, or for one that copies a brand, isn't a gap: `swaps` lists those (section 11). Nor is a short wait added to a loop: `waits` says which script each of those loops is in (section 5.5).
 
+**It can be kept as a text file** (the owner, 31 Dec 2026), as it can't be opened again once the film is: "Export as .txt" saves what the dialog says, in the same words and order, where the learner picks (`FilePicker.saveCopy`). StoryStage keeps no copy, in the film or anywhere else (`apps/studio/src/lesson/aliceReportText.ts`).
+
 ## 8. Marking (9.3)
 
 `manifest.origin` is `alice` (`03-production-format.md`), so a teacher can relax the storyboard rule for the production (WP10.8): since 28 December 2026, that changes something only for a world imported before then (see below). The production's title is the file's name without `.a3p` (or `.a3p.zip`, as some computers save it: it opens like any other); it has one scene, named after the world's scene type.

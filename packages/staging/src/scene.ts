@@ -59,7 +59,8 @@ const SHIPPED_SKY = 'storystage/Sky/';
  * The production with one scene's ground, sky or lighting set to a Backstage item. It changes the
  * set-up directly, outside the production's steps: use it inside a step, as
  * `placeFromStoryboard` does, with an id checked against Backstage first, never with a model's
- * raw input (S4's review).
+ * raw input (S4's review). A new ground is as solid as it's made: the last one's `groundOpacity`
+ * goes, or the ground just chosen might not be seen.
  */
 export function withBackdrop(
   p: Production,
@@ -67,14 +68,11 @@ export function withBackdrop(
   part: BackdropPart,
   id: string,
 ): Production {
-  return {
-    ...p,
-    scenes: p.scenes.map((s) =>
-      s.id !== scene
-        ? s
-        : { ...s, setup: { ...s.setup, backdrop: { ...s.setup.backdrop, [part]: id } } },
-    ),
-  };
+  return withSetup(p, scene, (setup) => {
+    const { groundOpacity, ...others } = setup.backdrop;
+    const kept = part === 'ground' || groundOpacity === undefined ? {} : { groundOpacity };
+    return { ...setup, backdrop: { ...others, ...kept, [part]: id } };
+  });
 }
 
 /** One scene's set-up changed by `change`, directly: inside a step only, as `withCamera` says. */

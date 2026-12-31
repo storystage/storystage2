@@ -439,6 +439,32 @@ describe('changeModel', () => {
     expect(done(exampleProduction()).losesPose).toEqual([]);
   });
 
+  it('puts joints back where the new model has them, and says so (spec 25)', () => {
+    const up = { x: 0, y: 0.25, z: 0 };
+    const turn = { x: 0, y: 1, z: 0, w: 0 };
+    const p = withSetup(exampleProduction(), {
+      joints: { [jointName('head')]: turn },
+      jointPlaces: { [jointName('head')]: up },
+    });
+    const same = done(p);
+    expect(same.losesPlaces).toBe(true);
+    expect(same.losesPose).toEqual([]);
+    expect(objectOf(same.step.production).joints).toEqual({ head: turn });
+    expect(objectOf(same.step.production)).not.toHaveProperty('jointPlaces');
+    expect(done(exampleProduction()).losesPlaces).toBe(false);
+  });
+
+  it('names a block that moves a joint the new model hasn’t got, as one that turns it', () => {
+    const p = exampleProduction();
+    const move = (name: string) =>
+      call(joint(it1(p), name), 'move', {
+        direction: { id: id(), kind: 'enum', type: 'MoveDirection', value: 'left' },
+        amount: amount(0.1),
+      });
+    const change = done(withBlocks(p, [move('head'), move('beak')]));
+    expect(change.joints.map((j) => j.joint)).toEqual(['beak']);
+  });
+
   it('changes the class in the code and the set-up together, in one step that undoes', () => {
     const p = withoutBlocks(exampleProduction());
     const change = done(p, s1, 'penguin', to(item('Biped')));
