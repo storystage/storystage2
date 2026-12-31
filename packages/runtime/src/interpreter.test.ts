@@ -14,6 +14,7 @@ import {
 import { micros, objectId, type StageCommand } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import { Interpreter, LIMITS } from './interpreter.ts';
+import type { NoItem } from './messages.ts';
 import { Scheduler, type RuntimeFault } from './scheduler.ts';
 import type { StoryLibrary } from './story.ts';
 import { objectName } from './values.ts';
@@ -196,6 +197,8 @@ interface Result {
   readonly said: readonly string[];
   readonly commands: readonly StageCommand[];
   readonly fault: RuntimeFault | null;
+  /** The list items blocks wanted that aren't there. */
+  readonly noItems: readonly NoItem[];
 }
 
 function run(
@@ -205,6 +208,7 @@ function run(
   expect(validateProgram(p)).toEqual([]);
   const commands: StageCommand[] = [];
   let fault: RuntimeFault | null = null;
+  const noItems: NoItem[] = [];
   const scheduler = new Scheduler({ onFault: (f) => (fault = f) });
   const interpreter = new Interpreter(p, {
     scheduler,
@@ -212,6 +216,7 @@ function run(
     emit: (c) => commands.push(c),
     disabled: options.disabled ?? [],
     seed: options.seed ?? 1,
+    onNoItem: (note) => noItems.push(note),
   });
   scheduler.spawn(interpreter.runMethod(MAIN));
   for (let i = 0; i < 100; i++) {
@@ -222,7 +227,7 @@ function run(
   const said = commands.flatMap((c) =>
     c.kind === 'say' ? [`${c.start / 1_000_000}:${c.object} ${c.text}`] : [],
   );
-  return { said, commands, fault };
+  return { said, commands, fault, noItems };
 }
 
 const lines = (body: readonly Statement[], methods: readonly MethodDecl[] = []) =>
@@ -406,6 +411,17 @@ describe('values', () => {
     expect(faultOf([say(CAT, less(text('a'), num(2)))])).toBe('bad_value');
   });
 
+  it('compares words ignoring capitals, and only words (spec 22, 7.2)', () => {
+    const same = (left: Expression, right: Expression): Expression => ({
+      ...{ id: id(), kind: 'compare', op: 'sameWord', left, right },
+    });
+    expect(show(same(text(' YES'), text('yes')))).toBe('true');
+    expect(show(same(text('yes'), text('no')))).toBe('false');
+    expect(show(equal(text('YES'), text('yes')))).toBe('false');
+    expect(faultOf([say(CAT, same(text('1'), num(1)))])).toBe('bad_value');
+    expect(faultOf([say(CAT, same(none(), text('yes')))])).toBe('bad_value');
+  });
+
   it('joins text and shows values as words', () => {
     const join = (l: Expression, r: Expression): Expression => ({
       id: id(),
@@ -428,26 +444,271 @@ describe('values', () => {
     expect(faultOf([t, grow])).toBe('bad_value');
   });
 
-  it('reads and writes list items, and refuses going off the end', () => {
-    const l = local('l', list(num(1), num(2)));
-    const item = (i: number): Expression => ({
-      id: id(),
-      kind: 'arrayItem',
-      array: ref(l),
-      index: whole(i),
-    });
-    const length: Expression = { id: id(), kind: 'arrayLength', array: ref(l) };
-    expect(lines([l, assign(item(1), num(9)), say(CAT, item(1)), say(CAT, length)])).toEqual([
-      '0:cat 9',
-      '1:cat 2',
-    ]);
-    expect(faultOf([l, say(CAT, item(2))])).toBe('bad_value');
-    expect(faultOf([l, assign(item(5), num(1))])).toBe('bad_value');
-  });
-
   it('calculates a not', () => {
     expect(show({ id: id(), kind: 'not', value: bool(false) })).toBe('true');
     expect(faultOf([say(CAT, { id: id(), kind: 'not', value: num(1) })])).toBe('bad_value');
+  });
+});
+
+/** Spec 22, section 2.2. */
+describe('lists', () => {
+  const LIST: TypeRef = { kind: 'array', of: NUMBER };
+  const item = (array: Expression, index: Expression | number) => ({
+    id: id(),
+    kind: 'arrayItem' as const,
+    array,
+    index: typeof index === 'number' ? num(index) : index,
+  });
+  const length = (array: Expression): Expression => ({ id: id(), kind: 'arrayLength', array });
+  const listOf = (name: string, ...values: number[]) => local(name, list(...values.map(num)), LIST);
+  const after = (body: readonly Statement[], methods: readonly MethodDecl[] = []) => {
+    const { said, fault, noItems } = run(program(body, methods));
+    return { said: said.map((l) => l.slice(l.indexOf(' ') + 1)), fault: fault?.code, noItems };
+  };
+
+  it('reads and sets an item, counting from 0, and counts them', () => {
+    const l = listOf('l', 1, 2);
+    expect(
+      after([l, assign(item(ref(l), 1), num(9)), say(CAT, ref(l)), say(CAT, length(ref(l)))]),
+    ).toEqual({ said: ['1,9', '2'], fault: undefined, noItems: [] });
+  });
+
+  it('gives each variable a list of its own', () => {
+    const a = listOf('a', 1, 2);
+    const b = local('b', ref(a), LIST);
+    expect(
+      after([
+        a,
+        b,
+        assign(item(ref(b), 0), num(7)),
+        say(CAT, ref(a)),
+        say(CAT, ref(b)),
+        assign(ref(a), ref(b)),
+        assign(item(ref(b), 1), num(8)),
+        say(CAT, ref(a)),
+      ]).said,
+    ).toEqual(['1,2', '7,2', '7,2']);
+  });
+
+  it('gives a method a list of its own, and what it gives back another', () => {
+    const p: ParameterDecl = { ...param('squares'), type: LIST };
+    const change = method('change', [p], [assign(item(ref(p), 0), num(5)), say(CAT, ref(p))]);
+    const q: ParameterDecl = { ...param('squares'), type: LIST };
+    const give = method(
+      'give',
+      [q],
+      [assign(item(ref(q), 0), num(5)), { id: id(), kind: 'return', value: ref(q) }],
+      LIST,
+    );
+    const l = listOf('l', 1, 2);
+    const n = local('n', callValue(give, { [q.id]: ref(l) }), LIST);
+    expect(
+      after(
+        [l, callUser(change, { [p.id]: ref(l) }), n, say(CAT, ref(l)), say(CAT, ref(n))],
+        [change, give],
+      ).said,
+    ).toEqual(['5,2', '1,2', '5,2']);
+  });
+
+  it('goes through a list as it was when the loop began', () => {
+    const l = listOf('l', 1, 2, 3);
+    const each = loopItem('n');
+    const loop = (kind: 'forEach' | 'eachTogether'): Statement => ({
+      id: id(),
+      kind,
+      item: each,
+      items: ref(l),
+      body: [assign(item(ref(l), 2), num(9)), say(CAT, ref(each))],
+    });
+    expect(after([l, loop('forEach')]).said).toEqual(['1', '2', '3']);
+    expect(after([l, loop('eachTogether')]).said).toEqual(['1', '2', '3']);
+  });
+
+  it('keeps both of two items set at once', () => {
+    const l = listOf('l', 0, 0);
+    // Each place is worked out by a function that takes time, so the two overlap.
+    const slow = (name: string, place: number, seconds: number) =>
+      method(
+        name,
+        [],
+        [say(DOG, text('hm'), seconds), { id: id(), kind: 'return', value: num(place) }],
+        NUMBER,
+      );
+    const [first, second] = [slow('first', 0, 2), slow('second', 1, 1)];
+    expect(
+      after(
+        [
+          l,
+          together(
+            assign(item(ref(l), callValue(first)), num(1)),
+            assign(item(ref(l), callValue(second)), num(2)),
+          ),
+          say(CAT, ref(l)),
+        ],
+        [first, second],
+      ).said.at(-1),
+    ).toBe('1,2');
+  });
+
+  it('changes a list inside a list', () => {
+    const GRID: TypeRef = { kind: 'array', of: LIST };
+    const row = (...values: number[]) => list(...values.map(num));
+    const grid = local(
+      'g',
+      { id: id(), kind: 'arrayOf', of: LIST, items: [row(1, 2), row(3, 4)] },
+      GRID,
+    );
+    const was = local('w', ref(grid), GRID);
+    expect(
+      after([
+        grid,
+        was,
+        assign(item(item(ref(grid), 1), 0), num(9)),
+        say(CAT, ref(grid)),
+        say(CAT, ref(was)),
+      ]).said,
+    ).toEqual(['1,2,9,4', '1,2,3,4']);
+  });
+
+  it('finds two lists equal by their items, in order', () => {
+    const l = listOf('l', 1, 2);
+    const same = (...values: number[]) => say(CAT, equal(ref(l), list(...values.map(num))));
+    expect(after([l, same(1, 2), same(2, 1), same(1), same(1, 2, 3)]).said).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+  });
+
+  describe("an item that isn't there", () => {
+    it.each([9, -1, 0.5])('reads 0 for item %s of nine, and goes on', (place) => {
+      const l = listOf('l', 1, 2, 3, 4, 5, 6, 7, 8, 9);
+      const read = item(ref(l), place);
+      expect(after([l, say(CAT, read), say(CAT, text('on'))])).toEqual({
+        said: ['0', 'on'],
+        fault: undefined,
+        noItems: [{ node: read.id, place, length: 9, did: 'gave0', at: 0 }],
+      });
+    });
+
+    it('reads no words from text, and false from true or false', () => {
+      const read = (of: string, ...items: Expression[]) =>
+        item({ id: id(), kind: 'arrayOf', of: { kind: 'story', name: of }, items }, 5);
+      const { said, noItems } = after([
+        say(CAT, { id: id(), kind: 'join', left: text('>'), right: read('Text', text('a')) }),
+        say(CAT, read('Boolean', bool(true))),
+      ]);
+      expect(said).toEqual(['>', 'false']);
+      expect(noItems.map((n) => n.did)).toEqual(['gaveNoWords', 'gaveFalse']);
+    });
+
+    it('sets nothing, whatever the list holds', () => {
+      const l = listOf('l', 1, 2);
+      const set = assign(item(ref(l), 2), num(9));
+      const none = listOf('e');
+      const setNone = assign(item(ref(none), 0), num(9));
+      const CATS: TypeRef = { kind: 'array', of: CAT.type };
+      const cats = local(
+        'c',
+        { id: id(), kind: 'arrayOf', of: CAT.type, items: [field(CAT)] },
+        CATS,
+      );
+      const setCat = assign(item(ref(cats), 1), field(CAT));
+      expect(after([l, none, cats, set, setNone, setCat, say(CAT, ref(l))])).toEqual({
+        said: ['1,2'],
+        fault: undefined,
+        noItems: [
+          { node: set.id, place: 2, length: 2, did: 'nothing', at: 0 },
+          { node: setNone.id, place: 0, length: 0, did: 'nothing', at: 0 },
+          { node: setCat.id, place: 1, length: 1, did: 'nothing', at: 0 },
+        ],
+      });
+    });
+
+    it('is said once for each block', () => {
+      const l = listOf('l', 1);
+      const read = item(ref(l), 1);
+      const again: Statement = { id: id(), kind: 'count', times: whole(3), body: [say(CAT, read)] };
+      expect(after([l, again]).noItems).toHaveLength(1);
+    });
+
+    it('is said before a search that runs off the end is stopped', () => {
+      const l = listOf('l', 0, 0);
+      const n = local('n', num(0));
+      const read = item(ref(l), ref(n));
+      const search: Statement = {
+        id: id(),
+        kind: 'while',
+        condition: equal(read, num(0)),
+        body: [assign(ref(n), arith('add', ref(n), num(1)))],
+      };
+      expect(after([l, n, search])).toMatchObject({
+        fault: 'infinite_loop',
+        noItems: [{ node: read.id, place: 2 }],
+      });
+    });
+
+    it('stops the film where there is nothing to give: an empty list, or one of objects', () => {
+      const empty = item(list(), 9);
+      expect(after([say(CAT, empty)])).toEqual({
+        said: [],
+        fault: 'bad_value',
+        noItems: [{ node: empty.id, place: 9, length: 0, did: 'stopped', at: 0 }],
+      });
+      const cats = item({ id: id(), kind: 'arrayOf', of: CAT.type, items: [field(CAT)] }, 1);
+      expect(after([say(CAT, cats)])).toMatchObject({
+        fault: 'bad_value',
+        noItems: [{ node: cats.id, did: 'stopped' }],
+      });
+    });
+
+    it('says why the film stopped, even at a block that went on without an item before', () => {
+      const p: ParameterDecl = { ...param('squares'), type: LIST };
+      const read = item(ref(p), 1);
+      const show = method('show', [p], [say(CAT, read)]);
+      const { fault, noItems } = after(
+        [callUser(show, { [p.id]: list(num(1)) }), callUser(show, { [p.id]: list() })],
+        [show],
+      );
+      expect(fault).toBe('bad_value');
+      expect(noItems.map((n) => n.did)).toEqual(['gave0', 'stopped']);
+    });
+
+    it("isn't said once a question has had its empty answer, as nobody can answer", () => {
+      const l = listOf('l', 1);
+      const ask: Expression = {
+        id: id(),
+        kind: 'functionCall',
+        target: field(CAT),
+        callee: { kind: 'story', name: 'getIntegerFromUser' },
+        args: { message: text('Which?') },
+        details: {},
+      };
+      const before = item(ref(l), 4);
+      const place = arith('subtract', ask, num(1));
+      expect(after([l, say(CAT, before), say(CAT, item(ref(l), place))])).toMatchObject({
+        said: ['0', '0'],
+        noItems: [{ node: before.id }],
+      });
+    });
+  });
+
+  it("stops at a place that isn't a number, and at what isn't a list", () => {
+    const l = listOf('l', 1);
+    expect(after([l, say(CAT, item(ref(l), text('one')))]).fault).toBe('bad_value');
+    expect(after([l, assign(item(ref(l), text('one')), num(1))]).fault).toBe('bad_value');
+    expect(after([say(CAT, item(num(1), 0))]).fault).toBe('bad_value');
+  });
+
+  it('changes a list held in a field', () => {
+    expect(
+      after([
+        assign(field(SCORE), list(num(1), num(2))),
+        assign(item(field(SCORE), 0), num(6)),
+        say(CAT, field(SCORE)),
+      ]).said,
+    ).toEqual(['6,2']);
   });
 });
 

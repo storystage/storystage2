@@ -7,7 +7,7 @@
  * the same steps run in CI on the fake stage and in the app on the real one.
  */
 import { nodeId, type EditOperation } from '@storystage/ast';
-import { measure, type Timeline } from '@storystage/playback';
+import { errorWords, measure, type Timeline } from '@storystage/playback';
 import {
   ProductionSession,
   checkReferences,
@@ -107,19 +107,30 @@ async function play(stage: Stage, setup: SceneSetup, seconds: number): Promise<n
   return hashes;
 }
 
+/**
+ * The run, unless StoryStage itself broke in it: then what it threw, so that the report has its kind
+ * and place, as for any other step.
+ */
+function unbroken(run: Timeline): Timeline {
+  if (run.end.kind === 'error' && run.end.cause !== undefined) throw run.end.cause;
+  return run;
+}
+
 /** Runs the film's own code through, drawing nothing, as the Screening room measures it. */
 async function runFilm(c: SelfTestContext, production: Production): Promise<Timeline> {
   const stage = await c.makeStage();
   const runtime = c.startRuntime();
   try {
-    return await measure({
-      production,
-      stage,
-      port: runtime.port,
-      ...(runtime.terminate ? { terminate: runtime.terminate } : {}),
-      seed: 1,
-      viewerWait: micros(1),
-    });
+    return unbroken(
+      await measure({
+        production,
+        stage,
+        port: runtime.port,
+        ...(runtime.terminate ? { terminate: runtime.terminate } : {}),
+        seed: 1,
+        viewerWait: micros(1),
+      }),
+    );
   } finally {
     stage.dispose();
   }
@@ -143,26 +154,37 @@ function recording(stage: Stage, states: number[]): Stage {
   });
 }
 
-/** Runs a film's own code on one renderer, as the export does, and returns each frame's state. */
+/** Each frame's state on one renderer, and what stopped the film there, if anything did. */
+interface States {
+  readonly states: readonly number[];
+  readonly stopped: string | null;
+}
+
+/** Runs a film's own code on one renderer, as the export does. */
 async function statesOf(
   c: SelfTestContext,
   renderer: SelfTestRenderer,
   production: Production,
-): Promise<number[]> {
+): Promise<States> {
   const states: number[] = [];
   const stage = recording(await renderer.makeStage(), states);
   const runtime = c.startRuntime();
   try {
-    await measure({
-      production,
-      stage,
-      port: runtime.port,
-      ...(runtime.terminate ? { terminate: runtime.terminate } : {}),
-      seed: 1,
-      viewerWait: micros(1),
-      limit: STATE_LIMIT,
-    });
-    return states;
+    const { end } = unbroken(
+      await measure({
+        production,
+        stage,
+        port: runtime.port,
+        ...(runtime.terminate ? { terminate: runtime.terminate } : {}),
+        seed: 1,
+        viewerWait: micros(1),
+        limit: STATE_LIMIT,
+      }),
+    );
+    // The film's own names stay out of the report, so these are the words for any film.
+    const stopped =
+      end.kind === 'error' ? errorWords(end.error) : end.kind === 'fault' ? end.message : null;
+    return { states, stopped };
   } finally {
     stage.dispose();
   }
@@ -309,22 +331,37 @@ export const STEPS: readonly SelfTestStep<SelfTestContext>[] = [
         // Never by its title: people copy the report into a message.
         const which = t(film === demo ? 'film.sample' : 'film.open');
         // One at a time, so a 4 GB Chromebook holds one stage, not two.
-        const all: number[][] = [];
+        const all: States[] = [];
         for (const r of runs) all.push(await statesOf(c, r, film));
         const [first, ...others] = all;
-        check(first!.length > 0, t('problem.noFrames', { film: which }));
-        others.forEach((states, i) => {
-          const frame = firstDifference(first!, states);
+        others.forEach((other, i) => {
+          const names = [runs[0]!.name, runs[i + 1]!.name] as const;
+          // Before the frames: a film that stopped early differs from there on, but that's not why.
+          if (first!.stopped === null || other.stopped === null) {
+            const words = other.stopped ?? first!.stopped;
+            const [on, not] = other.stopped === null ? names : [names[1], names[0]];
+            check(
+              words === null,
+              t('problem.stoppedOnOne', {
+                film: which,
+                renderer: on,
+                other: not,
+                words: words ?? '',
+              }),
+            );
+          }
+          const frame = firstDifference(first!.states, other.states);
           check(
             frame === -1,
             t('problem.stateDiffered', {
               film: which,
-              renderer: runs[i + 1]!.name,
-              first: runs[0]!.name,
+              renderer: names[1],
+              first: names[0],
               frame,
             }),
           );
         });
+        check(first!.states.length > 0, t('problem.noFrames', { film: which }));
       }
       return renderers.length > 1
         ? undefined

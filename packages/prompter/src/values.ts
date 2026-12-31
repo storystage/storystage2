@@ -3,7 +3,7 @@
  * every value is text, read by its type in the Story API catalog). Strict mode allows no union
  * types, so this is where "2.5", "left" and "cat" become a number, a direction and the cat.
  */
-import type { Expression, FieldDecl, NodeId, TypeDecl } from '@storystage/ast';
+import type { Expression, FieldDecl, NodeId } from '@storystage/ast';
 import {
   TEXT_REFERENCES,
   classOfType,
@@ -14,13 +14,21 @@ import {
   type TypeName,
 } from '@storystage/story-api';
 
+import {
+  bracedName,
+  canStandFor,
+  readableIn,
+  wordsWith,
+  type NameScope,
+  type NameTypes,
+} from './names.ts';
+
 export type Converted =
   | { readonly ok: true; readonly expression: Expression }
   | { readonly ok: false; readonly message: string };
 
-/** The scene's objects, for values that name one. */
-export interface SceneObjects {
-  readonly type: TypeDecl;
+/** The scene's objects, for values that name one, with every name it can look up (section 6.13). */
+export interface SceneObjects extends NameScope {
   /** An object's class, from its field's type. */
   readonly classOf: (field: FieldDecl) => ApiClass | null;
 }
@@ -42,6 +50,12 @@ export function objectRef(
   mint: () => NodeId,
 ): { readonly expression: Expression; readonly class: ApiClass } | null {
   if (name === 'this') return { expression: { id: mint(), kind: 'this' }, class: 'Scene' };
+  const given = bracedName(name);
+  if (given !== null) {
+    const named = readableIn(scene).get(given);
+    const itsClass = named ? classOfType(named.type) : null;
+    return named && itsClass ? { expression: named.read(mint), class: itsClass } : null;
+  }
   const field = scene.type.fields.find((f) => f.name === name);
   const cls = field ? scene.classOf(field) : null;
   if (!field || !cls) return null;
@@ -132,8 +146,13 @@ export function plainText(e: Expression, fields: ReadonlyMap<NodeId, string>): s
       return e.value;
     case 'this':
       return 'this';
+    case 'variableRef':
+      // What an event gives, by its name in braces; any other variable of the learner's is none.
+      return fields.get(e.variable) ?? null;
     case 'fieldRef':
       return e.target.kind === 'this' ? (fields.get(e.field) ?? null) : null;
+    case 'filmRef':
+      return fields.get(e.field) ?? null;
     case 'functionCall': {
       // One of an object's joints, as `penguin.head` (section 6.11).
       const joint = e.args.joint;
@@ -141,6 +160,12 @@ export function plainText(e: Expression, fields: ReadonlyMap<NodeId, string>): s
         return null;
       const object = plainText(e.target, fields);
       return object === null || object === 'this' ? null : `${object}.${joint.value}`;
+    }
+    case 'join': {
+      // Words with a variable looked up in them, as `You have {score}.` (section 6.13).
+      const left = plainText(e.left, fields);
+      const right = plainText(e.right, fields);
+      return left === null || right === null ? null : left + right;
     }
     case 'arrayOf': {
       const items = e.items.map((item) => plainText(item, fields));
@@ -181,12 +206,19 @@ const NOWHERE: SceneObjects = {
 /**
  * Whether a plan's value can be built as the given type (section 6.3), by `toValue`'s own rule.
  * `classOf` gives an object's class: null when it isn't known yet, undefined when it isn't there.
+ * `names` gives the type of what a name in braces stands for (section 6.13).
  */
 export function valueFits(
   value: string,
   type: TypeName,
   classOf: (name: string) => ApiClass | null | undefined,
+  names: NameTypes = () => undefined,
 ): boolean {
+  const name = bracedName(value);
+  if (name !== null && type !== 'Text') {
+    const held = names(name);
+    return held !== undefined && canStandFor(held, type.replace(/\[\]$/, '') as TypeName);
+  }
   const list = type.endsWith('[]');
   const itemType = (list ? type.slice(0, -2) : type) as TypeName;
   const items = list ? listItems(value) : [value];
@@ -232,6 +264,15 @@ export function toValue(
       items: expressions,
     });
   }
+  // A variable's value, or what the event gives, looked up as the scene runs (section 6.13).
+  const name = bracedName(value);
+  if (name !== null && type !== 'Text') {
+    const named = readableIn(scene).get(name);
+    if (!named) return no(`There's nothing called ${name} to look up here.`);
+    return canStandFor(named.type, type)
+      ? ok(named.read(mint))
+      : no(`${name} is a ${named.type}, and this needs a ${type}.`);
+  }
   switch (type) {
     case 'Number':
       return NUMBER.test(value)
@@ -242,7 +283,7 @@ export function toValue(
         ? ok({ id: mint(), kind: 'wholeNumber', value: Number(value) })
         : no(`"${value}" should be a whole number, such as 3.`);
     case 'Text':
-      return ok({ id: mint(), kind: 'text', value });
+      return ok(wordsWith(value, readableIn(scene), mint));
     case 'Boolean':
       return value === 'true' || value === 'false'
         ? ok({ id: mint(), kind: 'boolean', value: value === 'true' })

@@ -12,13 +12,16 @@ import {
 } from '@storystage/ast';
 import {
   isInteractive,
+  ownStory,
+  plannedSketches,
+  straightLength,
   type Frame,
   type PlacedSketch,
   type Production,
   type SceneId,
   type ScriptLine,
 } from '@storystage/production';
-import type { SceneObjectSetup, SceneSetup, Transform } from '@storystage/story-api';
+import type { SceneObjectSetup, SceneSetup, TrackSetup, Transform } from '@storystage/story-api';
 import type { Json, JsonObject } from './transport.ts';
 import { darkLights } from './lights.ts';
 import { pictureSide } from './picture.ts';
@@ -118,6 +121,58 @@ function placement(t: Transform): JsonObject {
   };
 }
 
+/**
+ * The parts of `from` named in `parts`, and nothing else it holds. The rule (spec 04, section 2.6):
+ * nothing new in a film goes to Claude until it's named in this file.
+ */
+function only<T extends object>(from: T, parts: readonly (keyof T & string)[]): JsonObject {
+  return Object.fromEntries(
+    parts.flatMap((part) => (from[part] === undefined ? [] : [[part, from[part] as Json]])),
+  );
+}
+
+/**
+ * A model as it's sent: its Backstage id, or what a stand-in is called, its shape and its size. So
+ * nothing the film's file keeps of a billboard's pictures can go along: not a picture, nor its file's
+ * name, nor the name a learner gave it (the owner, 30 Dec 2026). Any of them can be a child's name.
+ */
+function modelSent(model: SceneObjectSetup['model']): Json {
+  if (typeof model === 'string') return model;
+  const { standIn, shape, size } = model;
+  return {
+    standIn,
+    ...(shape !== undefined ? { shape } : {}),
+    ...(size !== undefined
+      ? { size: { x: round(size.x), y: round(size.y), z: round(size.z) } }
+      : {}),
+  };
+}
+
+/** The most characters of a 3D text's words that are sent: a scene can have many, of 1,000 each. */
+const WORDS_SENT = 200;
+
+/** Words as they're sent, whole or cut with "…". Counted by character, so an emoji isn't halved. */
+function cutWords(words: string): string {
+  const all = [...words];
+  return all.length <= WORDS_SENT ? words : `${all.slice(0, WORDS_SENT).join('')}…`;
+}
+
+/**
+ * Which sides of a billboard have a picture, or that a shape from an Alice world has one, and nothing
+ * else about it: not even its id, which is made from its bytes (the owner, 30 Dec 2026). Anything
+ * more needs asking D first.
+ */
+function picturesOn({ class: cls, frontPicture, backPicture }: SceneObjectSetup): JsonObject {
+  // A ball has no front.
+  if (cls !== 'Billboard')
+    return frontPicture === undefined && backPicture === undefined ? {} : { picture: true };
+  const sides = [
+    ...(frontPicture === undefined ? [] : ['front']),
+    ...(backPicture === undefined ? [] : ['back']),
+  ];
+  return sides.length > 0 ? { pictures: sides } : {};
+}
+
 function object(
   o: SceneObjectSetup,
   camera: SceneSetup['camera'],
@@ -125,16 +180,39 @@ function object(
 ): JsonObject {
   return {
     id: o.id,
-    model: o.model as Json,
+    model: modelSent(o.model),
     class: o.class,
+    // What a 3D text says as the scene starts. Empty, it shows nothing.
+    ...(o.text !== undefined ? { text: cutWords(o.text) } : {}),
     ...placement(o.transform),
     side: pictureSide(camera, o.transform.position),
     ...(o.opacity !== undefined && o.opacity !== 1 ? { opacity: round(o.opacity) } : {}),
-    ...(o.paint !== undefined ? { paint: o.paint } : {}),
+    ...only(o, ['paint', 'backPaint']),
+    ...picturesOn(o),
     ...(o.vehicle ? { vehicle: o.vehicle } : {}),
     // A light's own values, where its set-up changes its item's; and whether it gives any light.
-    ...(o.light && Object.keys(o.light).length > 0 ? { light: o.light as JsonObject } : {}),
+    ...(o.light && Object.keys(o.light).length > 0
+      ? { light: only(o.light, ['colour', 'brightness', 'reach', 'coneDegrees']) }
+      : {}),
     ...(dark.has(String(o.id)) ? { shines: false } : {}),
+  };
+}
+
+/**
+ * A track (spec 24): its name, its two ends and how long it is, to choose a speed and laps by.
+ * Not its points, as a scene can have hundreds of them.
+ */
+function track(t: TrackSetup): JsonObject {
+  const at = (i: number) => {
+    const p = t.points.at(i)?.position;
+    return p ? [round(p.x), round(p.y), round(p.z)] : null;
+  };
+  return {
+    id: t.id,
+    start: at(0),
+    ...(t.looped ? { looped: true } : { end: at(-1) }),
+    metres: round(straightLength(t)),
+    ...(t.rails ? { rails: true } : {}),
   };
 }
 
@@ -142,7 +220,7 @@ function setupData(setup: SceneSetup): JsonObject {
   const { camera } = setup;
   const dark = darkLights(setup.objects);
   return {
-    backdrop: setup.backdrop as JsonObject,
+    backdrop: only(setup.backdrop, ['ground', 'sky', 'lighting', 'fog']),
     objects: setup.objects.map((o) => object(o, camera, dark)),
     camera: {
       ...placement(camera.transform),
@@ -151,6 +229,7 @@ function setupData(setup: SceneSetup): JsonObject {
         : {}),
     },
     markers: setup.markers.map((m) => ({ id: m.id, ...placement(m.transform) })),
+    ...(setup.tracks?.length ? { tracks: setup.tracks.map(track) } : {}),
   };
 }
 
@@ -159,6 +238,18 @@ export interface ContextPlace {
   readonly scene: SceneId;
   /** The method open in the editor, if any. */
   readonly open?: NodeId | null;
+}
+
+/**
+ * The words beside each of the film's and this scene's variables that the viewer sees (spec 22,
+ * section 2.1). Never a value anybody's play gave one: those aren't in the production.
+ */
+function shownToViewer(p: Production, scene: Production['scenes'][number] | undefined): JsonObject {
+  const type = p.program.types.find((t) => t.methods.some((m) => m.id === scene?.method));
+  const shown = [...(p.program.variables ?? []), ...(type?.fields ?? [])].flatMap((f) =>
+    f.shown === undefined ? [] : [[f.name, f.shown] as const],
+  );
+  return shown.length > 0 ? { shownToViewer: Object.fromEntries(shown) } : {};
 }
 
 /** `<production_data>` (section 2.6). */
@@ -191,6 +282,8 @@ export function productionData(p: Production, { scene, open = null }: ContextPla
       ...(Array.isArray(item.joints) ? { joints: item.joints } : {}),
     })),
     program,
+    // What the viewer sees beside each variable shown to them: the program's text leaves it out.
+    ...shownToViewer(p, current),
     ...(open ? { open } : {}),
   };
 }
@@ -211,7 +304,7 @@ function line(l: ScriptLine): JsonObject {
 function sketch(s: PlacedSketch): JsonObject {
   return {
     id: s.id,
-    item: s.item as Json,
+    item: modelSent(s.item),
     facing: s.facing,
     x: round(s.x),
     y: round(s.y),
@@ -222,7 +315,18 @@ function sketch(s: PlacedSketch): JsonObject {
   };
 }
 
-function frame(f: Frame, number: string | null, withSketches: boolean): JsonObject {
+/**
+ * A frame's sketches. An Alice import's own rows of models are left out until the learner changes
+ * one, as they aren't a plan (#1635). They're counted, as the learner can see them: without that,
+ * Claude would call a full frame blank.
+ */
+function sketches(p: Production, f: Frame): JsonObject {
+  const planned = plannedSketches(p, f);
+  const left = f.sketches.length - planned.length;
+  return { sketches: planned.map(sketch), ...(left > 0 ? { drawnByImport: left } : {}) };
+}
+
+function frame(p: Production, f: Frame, number: string | null, withSketches: boolean): JsonObject {
   return {
     id: f.id,
     ...(number !== null ? { number } : {}),
@@ -232,7 +336,7 @@ function frame(f: Frame, number: string | null, withSketches: boolean): JsonObje
     shot: f.shot,
     seconds: round(f.lengthSeconds),
     links: [...f.links],
-    ...(withSketches ? { sketches: f.sketches.map(sketch) } : {}),
+    ...(withSketches ? sketches(p, f) : {}),
   };
 }
 
@@ -253,14 +357,22 @@ function storyboard(p: Production, keep: (scene: SceneId) => boolean): JsonObjec
     if (scene !== undefined) numbers.set(f, `${scene + 1}.${n}`);
   }
   const numberOf = (f: Frame) => numbers.get(f) ?? null;
-  const { logline, synopsis, arc, cards } = p.storyboard;
+  const { arc, cards } = p.storyboard;
   return {
-    logline,
-    synopsis,
-    arc: arc as unknown as Json,
-    cards: cards as unknown as Json,
+    // Empty while they're still what an Alice import put there: nobody's story yet (#1609).
+    ...ownStory(p.storyboard),
+    arc: {
+      template:
+        typeof arc.template === 'string' ? arc.template : only(arc.template, ['curriculum']),
+      parts: [...arc.parts],
+    },
+    cards: cards.map((c) => ({
+      // Not its retake notes: learners write those to each other, about a performance (S1, 30 Dec).
+      ...only(c, ['id', 'heading', 'arcPart']),
+      cast: c.cast.map(modelSent),
+    })),
     script: p.script.filter((l) => keep(l.scene)).map(line),
-    frames: frames.map((f) => frame(f, numberOf(f), keep(f.scene))),
+    frames: frames.map((f) => frame(p, f, numberOf(f), keep(f.scene))),
   };
 }
 

@@ -7,7 +7,7 @@ import {
   type Statement,
 } from '@storystage/ast';
 import { demoProduction } from '@storystage/production';
-import { EVENTS } from '@storystage/story-api';
+import { DETAILS, EVENTS } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import { fitProgram } from './fit.ts';
@@ -205,7 +205,7 @@ describe('values that aren’t in a statement', () => {
         event.args.map((a, i) => [a.name, misfit(`arg${i}xxxx`, a.type)]),
       );
       const details = Object.fromEntries(
-        event.details.map((d, i) => [d, misfit(`det${i}xxxx`, 'other')]),
+        event.details.map((d, i) => [d, misfit(`det${i}xxxx`, DETAILS[d]!.type)]),
       );
       const program = withListener({ event: name, args, details });
       const wrong = event.args.length + event.details.length;
@@ -298,5 +298,50 @@ describe('values that aren’t in a statement', () => {
     expect(now.fields.at(-1)!.initial).toMatchObject({ kind: 'none' });
     expect(now.methods.at(-1)!.params[0]!.default).toBeNull();
     expect(gaps).toMatchObject([{ kind: 'value', what: 'the variable score', where: 'Scene1' }]);
+  });
+
+  it('renames a procedure that has an object’s name, which Alice allows, and says so', () => {
+    const theEnd = { ...type.methods[0]!, id: id('theend01'), name: 'penguin', body: [] };
+    const returns = { kind: 'story', name: 'Number' } as const;
+    const answer = { ...theEnd, id: id('answer01'), returns };
+    const call: Statement = {
+      id: id('callend1'),
+      kind: 'call',
+      target: { id: id('callself'), kind: 'this' },
+      callee: { kind: 'user', method: theEnd.id },
+      args: {},
+      details: {},
+    };
+    const { program } = demoProduction();
+    const [first, ...others] = type.methods;
+    const methods = [{ ...first!, body: [call] }, ...others, theEnd, answer];
+    const { made, gaps, edit } = fitted({
+      ...program,
+      types: program.types.map((t) => (t.id === type.id ? { ...t, methods } : t)),
+    });
+    expect(validateProgram(made)).toEqual([]);
+    expect(edit).toEqual({ ok: true });
+    const now = made.types.find((t) => t.id === type.id)!;
+    expect(now.fields).toEqual(type.fields);
+    expect(now.methods.slice(-2).map((m) => [m.id, m.name])).toEqual([
+      ['theend01', 'penguin2'],
+      ['answer01', 'penguin3'],
+    ]);
+    // What calls it goes by its id, so it still does.
+    expect(now.methods[0]!.body).toEqual([call]);
+    expect(gaps).toEqual([
+      {
+        kind: 'block',
+        what: 'the procedure penguin',
+        where: 'Scene1',
+        why: 'Something else here has the same name, so this one is called penguin2.',
+      },
+      {
+        kind: 'block',
+        what: 'the function penguin',
+        where: 'Scene1',
+        why: 'Something else here has the same name, so this one is called penguin3.',
+      },
+    ]);
   });
 });

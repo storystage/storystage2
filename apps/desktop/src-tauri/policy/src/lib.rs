@@ -24,8 +24,13 @@ pub const MAX_POLICY_BYTES: usize = 64 * 1024;
 /// The highest `prompter.dailyCap` accepted (3.3).
 const MAX_DAILY_CAP: u32 = 100_000;
 
+/// Whether pictures can be put on a billboard with no policy (3.3): this line decides.
+/// `crossChecks.test.ts` in the studio checks that the browser version, the Android template and
+/// spec 05 say the same.
+const PICTURES_TO_BEGIN_WITH: bool = true;
+
 /// Every key the policy knows (3.3). Names are case-sensitive.
-pub const KEYS: [&str; 16] = [
+pub const KEYS: [&str; 18] = [
     "prompter.enabled",
     "prompter.explainOnly",
     "prompter.planOnly",
@@ -39,6 +44,8 @@ pub const KEYS: [&str; 16] = [
     "speech.dictation",
     "backstage.import",
     "backstage.search",
+    "pictures.add",
+    "progress.save",
     "update.channel",
     "update.pin",
     "update.automatic",
@@ -137,6 +144,22 @@ pub struct BackstagePolicy {
     pub search: bool,
 }
 
+/// Putting pictures on a billboard (spec 05 section 3.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PicturesPolicy {
+    pub add: bool,
+}
+
+/// The place somebody has got to in a film they play (decision 0099, spec 05 section 6.8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressPolicy {
+    pub save: bool,
+    /// Whether what's already saved is deleted: only for an "off" from the school, plainly read.
+    pub clear: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePolicy {
@@ -165,6 +188,8 @@ pub struct PolicyInForce {
     pub study: StudyPolicy,
     pub speech: SpeechPolicy,
     pub backstage: BackstagePolicy,
+    pub pictures: PicturesPolicy,
+    pub progress: ProgressPolicy,
     pub update: UpdatePolicy,
 }
 
@@ -183,6 +208,8 @@ impl PolicyInForce {
             cap_action: CapAction::Off,
             import: BackstageImport::Off,
             search: false,
+            add_pictures: false,
+            save_progress: false,
             channel: UpdateChannel::Off,
             ..Settings::default()
         };
@@ -253,15 +280,36 @@ fn resolve(source: Source, trusted: bool, entries: &[Entry]) -> Result<PolicyInF
     let mut set = Vec::new();
     let mut notes = Vec::new();
     let mut narrowed = false;
+    let mut misspelt_pictures = false;
+    let mut misspelt_progress = false;
 
     for entry in entries {
         let (key, value) = (entry.key.as_str(), entry.value.as_str());
         if !KEYS.contains(&key) {
-            if key.to_ascii_lowercase().starts_with("prompter.") {
+            let lower = key.to_ascii_lowercase();
+            if lower.starts_with("prompter.") {
                 return Err(format!(
                     "{}: this Prompter setting isn't one StoryStage knows.",
                     place(entry.line)
                 ));
+            }
+            if lower.starts_with("pictures.") {
+                // Off, in case that's what was meant: a school may be keeping photos out (3.5).
+                misspelt_pictures = true;
+                notes.push(format!(
+                    "{}: this pictures setting isn't one StoryStage knows, so adding is off.",
+                    place(entry.line)
+                ));
+                continue;
+            }
+            if lower.starts_with("progress.") {
+                // Off, in case that's what was meant, but nothing is deleted on a guess (3.5).
+                misspelt_progress = true;
+                notes.push(format!(
+                    "{}: this saved progress setting isn't one StoryStage knows, so saving is off.",
+                    place(entry.line)
+                ));
+                continue;
             }
             notes.push(format!("{}: unknown setting, ignored.", place(entry.line)));
             continue;
@@ -288,10 +336,19 @@ fn resolve(source: Source, trusted: bool, entries: &[Entry]) -> Result<PolicyInF
     if !trusted {
         settings = settings.narrowed();
     }
+    settings.clear_progress = trusted && !settings.save_progress && !misspelt_progress;
+    if misspelt_pictures {
+        settings.add_pictures = false;
+    }
+    if misspelt_progress {
+        settings.save_progress = false;
+    }
     if narrowed {
         notes.push(
-            "An administrator didn't create this file, so settings that allow more are ignored. \
-             Run takeown /a on the file and its folder."
+            "An administrator didn't make this file, so settings that allow more are ignored. \
+             Keep a copy of it, and delete the StoryStage folder in C:\\ProgramData. Then make the \
+             folder and the file again as an administrator, and read the copy through before you \
+             use it."
                 .to_string(),
         );
     }
@@ -305,7 +362,9 @@ fn widens(key: &str, value: &str) -> bool {
         "storyboard.allowImportedWithoutStoryboard"
         | "study.enabled"
         | "speech.dictation"
-        | "backstage.search" => {
+        | "backstage.search"
+        | "pictures.add"
+        | "progress.save" => {
             value == "true"
         }
         "backstage.import" => value == "learners",
@@ -356,6 +415,9 @@ struct Settings {
     dictation: bool,
     import: BackstageImport,
     search: bool,
+    add_pictures: bool,
+    save_progress: bool,
+    clear_progress: bool,
     channel: UpdateChannel,
     pin: Option<String>,
     automatic: Option<bool>,
@@ -378,6 +440,9 @@ impl Default for Settings {
             import: BackstageImport::Teacher,
             // On for teachers with no policy (decision 0058); learners never see it.
             search: true,
+            add_pictures: PICTURES_TO_BEGIN_WITH,
+            save_progress: true,
+            clear_progress: false,
             channel: UpdateChannel::Stable,
             pin: None,
             automatic: None,
@@ -423,6 +488,8 @@ impl Settings {
                 }
             }
             "backstage.search" => self.search = parse_bool(value)?,
+            "pictures.add" => self.add_pictures = parse_bool(value)?,
+            "progress.save" => self.save_progress = parse_bool(value)?,
             "update.channel" => {
                 self.channel = match value {
                     "stable" => UpdateChannel::Stable,
@@ -450,6 +517,7 @@ impl Settings {
                 BackstageImport::Learners => defaults.import,
                 import => import,
             },
+            add_pictures: self.add_pictures && defaults.add_pictures,
             channel: defaults.channel,
             pin: defaults.pin,
             automatic: defaults.automatic,
@@ -498,6 +566,8 @@ impl Settings {
             study: StudyPolicy { enabled: self.study },
             speech: SpeechPolicy { dictation: self.dictation },
             backstage: BackstagePolicy { import: self.import, search: self.search },
+            pictures: PicturesPolicy { add: self.add_pictures },
+            progress: ProgressPolicy { save: self.save_progress, clear: self.clear_progress },
             update: UpdatePolicy { channel: self.channel, pin: self.pin, automatic },
         }
     }
@@ -532,6 +602,8 @@ mod tests {
         assert!(!policy.study.enabled);
         assert_eq!(policy.backstage.import, BackstageImport::Teacher);
         assert!(policy.backstage.search);
+        assert_eq!(policy.pictures.add, PICTURES_TO_BEGIN_WITH);
+        assert_eq!(policy.progress, ProgressPolicy { save: true, clear: false });
         assert_eq!(policy.update.channel, UpdateChannel::Stable);
         assert_eq!(policy.update.pin, None);
         assert_eq!(policy.update.automatic, None);
@@ -558,6 +630,8 @@ mod tests {
              speech.dictation=false\n\
              backstage.import=learners\n\
              backstage.search=false\n\
+             pictures.add=false\n\
+             progress.save=false\n\
              update.channel=pilot\n\
              update.pin=1.4.2\n\
              update.automatic=false\n",
@@ -574,10 +648,12 @@ mod tests {
         assert!(!policy.speech.dictation);
         assert_eq!(policy.backstage.import, BackstageImport::Learners);
         assert!(!policy.backstage.search);
+        assert!(!policy.pictures.add);
+        assert_eq!(policy.progress, ProgressPolicy { save: false, clear: true });
         assert_eq!(policy.update.channel, UpdateChannel::Pilot);
         assert_eq!(policy.update.pin.as_deref(), Some("1.4.2"));
         assert_eq!(policy.update.automatic, Some(false));
-        assert_eq!(policy.set.len(), 13);
+        assert_eq!(policy.set.len(), 15);
     }
 
     #[test]
@@ -648,8 +724,10 @@ mod tests {
         assert!(!closed.prompter.voice_input);
         assert_eq!(closed.backstage.import, BackstageImport::Off);
         assert!(!closed.backstage.search);
+        assert!(!closed.pictures.add);
         assert!(!closed.study.enabled);
         assert!(!closed.speech.dictation);
+        assert_eq!(closed.progress, ProgressPolicy { save: false, clear: false });
         assert_eq!(closed.update.channel, UpdateChannel::Off);
         assert_eq!(closed.update.pin, None);
 
@@ -702,6 +780,59 @@ mod tests {
         assert_eq!(policy.diagnostic.as_deref(), Some("Line 2: unknown setting, ignored."));
     }
 
+    /// A photo of a child mustn't get into a film because of a typing slip.
+    #[test]
+    fn a_misspelt_pictures_setting_turns_adding_them_off() {
+        assert!(!text("pictures.add=false\n").pictures.add);
+        assert!(text("pictures.add=true\n").pictures.add);
+        assert!(!PolicyInForce::from_text("pictures.add=false\n", false).pictures.add);
+        for misspelt in ["pictures.allow=false", "Pictures.Add=false", "pictures.add.all=true"] {
+            for policy in [
+                text(misspelt),
+                text(&format!("pictures.add=true\n{misspelt}\n")),
+                text(&format!("{misspelt}\npictures.add=true\n")),
+            ] {
+                assert_eq!(policy.source, Source::File, "{misspelt}");
+                assert!(!policy.pictures.add, "{misspelt}");
+                assert_eq!(policy.prompter.level, PrompterLevel::Full, "{misspelt}");
+                assert!(policy.diagnostic.unwrap_or_default().contains("adding is off"));
+            }
+        }
+        for broken in ["pictures.add=off", "pictures.add=false\npictures.add=true"] {
+            assert_eq!(text(broken).source, Source::Unreadable, "{broken}");
+            assert!(!text(broken).pictures.add, "{broken}");
+        }
+        let managed = [("pictures.add".to_string(), "false".to_string())];
+        assert!(!PolicyInForce::from_managed(managed).pictures.add);
+    }
+
+    /// Decision 0099, and the owner on 28 Dec 2026: only the school's plain "off" deletes.
+    #[test]
+    fn saved_progress_is_deleted_only_when_the_school_says_off() {
+        let off = ProgressPolicy { save: false, clear: false };
+        assert_eq!(text("progress.save=false\n").progress, ProgressPolicy { save: false, clear: true });
+        assert_eq!(text("progress.save=true\n").progress, ProgressPolicy { save: true, clear: false });
+        for misspelt in ["progress.saves=false", "Progress.Save=false", "progress.save.all=true"] {
+            for policy in [
+                text(misspelt),
+                text(&format!("progress.save=false\n{misspelt}\n")),
+                text(&format!("{misspelt}\nprogress.save=true\n")),
+            ] {
+                assert_eq!(policy.source, Source::File, "{misspelt}");
+                assert_eq!(policy.progress, off, "{misspelt}");
+                assert_eq!(policy.prompter.level, PrompterLevel::Full, "{misspelt}");
+                assert!(policy.diagnostic.unwrap_or_default().contains("saving is off"));
+            }
+        }
+        for broken in ["progress.save=off", "progress.save=false\nprogress.save=true"] {
+            assert_eq!(text(broken).source, Source::Unreadable, "{broken}");
+            assert_eq!(text(broken).progress, off, "{broken}");
+        }
+        assert_eq!(PolicyInForce::from_text("progress.save=false\n", false).progress, off);
+        let managed = [("progress.save".to_string(), "false".to_string())];
+        assert!(PolicyInForce::from_managed(managed).progress.clear);
+    }
+
     #[test]
     fn a_diagnostic_never_quotes_the_file() {
         for case in ["secret-words", "prompter.enabled=secret-words", "secret-words=1"] {
@@ -720,6 +851,8 @@ mod tests {
              speech.dictation=true\n\
              backstage.import=learners\n\
              backstage.search=true\n\
+             pictures.add=true\n\
+             progress.save=true\n\
              update.channel=pilot\n\
              update.pin=1.4.2\n\
              update.automatic=true\n",
@@ -734,8 +867,10 @@ mod tests {
         assert_eq!(policy.study, defaults.study);
         assert_eq!(policy.speech, defaults.speech);
         assert_eq!(policy.backstage, defaults.backstage);
+        assert_eq!(policy.pictures, defaults.pictures);
+        assert_eq!(policy.progress, defaults.progress);
         assert_eq!(policy.update, defaults.update);
-        assert!(policy.diagnostic.unwrap_or_default().contains("takeown"));
+        assert!(policy.diagnostic.unwrap_or_default().contains("as an administrator"));
     }
 
     #[test]
@@ -749,7 +884,9 @@ mod tests {
              backstage.import=off\n\
              backstage.search=false\n\
              study.enabled=false\n\
-             speech.dictation=false\n",
+             speech.dictation=false\n\
+             pictures.add=false\n\
+             progress.save=false\n",
             false,
         );
         assert_eq!(policy.prompter.level, PrompterLevel::ExplainOnly);
@@ -760,7 +897,10 @@ mod tests {
         assert_eq!(policy.backstage.import, BackstageImport::Off);
         assert!(!policy.backstage.search);
         assert!(!policy.speech.dictation);
-        assert_eq!(policy.set.len(), 9);
+        assert!(!policy.pictures.add);
+        // It stops saving on that device, and never deletes what somebody else has saved there.
+        assert_eq!(policy.progress, ProgressPolicy { save: false, clear: false });
+        assert_eq!(policy.set.len(), 11);
         assert_eq!(policy.diagnostic, None);
     }
 

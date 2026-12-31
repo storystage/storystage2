@@ -1,5 +1,7 @@
-import type { Expression, Statement } from '@storystage/ast';
+import { nodeId, type Expression, type Program, type Statement } from '@storystage/ast';
 import { describe, expect, it } from 'vitest';
+import { inRange } from '../catalog/catalog.ts';
+import { DETAILS } from '../catalog/details.ts';
 import { newCall, newControl } from './build.ts';
 import {
   answer,
@@ -12,6 +14,7 @@ import {
   type Choice,
 } from './cascade.ts';
 import { canDrop, type ValuePlace } from './drop.ts';
+import { itemChange } from './lists.ts';
 import { call, catJoints, field, ID, mint, none, num, scene, self } from './testing.ts';
 
 const words = (choices: readonly Choice[]) => choices.map((c) => c.words);
@@ -52,13 +55,55 @@ describe('what a slot wants', () => {
 });
 
 describe('cascadeFor', () => {
+  const numbersAt = (program: Program, place: ValuePlace) =>
+    cascadeFor(program, place, mint).flatMap(({ value }) =>
+      value?.kind === 'number' ? [value.value] : [],
+    );
+
+  it('offers only numbers that work, where only 0 to 1 does', () => {
+    const portions = [0, 0.25, 0.5, 0.75, 1];
+    const { program: p, place } = withBlock(
+      call(field(ID.cat), 'setOpacity', { opacity: none() }),
+      'args',
+      'opacity',
+    );
+    expect(numbersAt(p, place)).toEqual(portions);
+    // A sum may have any number in it.
+    const sum: Expression = {
+      id: nodeId('sumsum'),
+      kind: 'arithmetic',
+      op: 'divide',
+      left: num(1),
+      right: num(2),
+    };
+    const { program: maths } = withBlock(call(field(ID.cat), 'setOpacity', { opacity: sum }));
+    const inSum = { kind: 'value', node: sum.id, slot: 'left' } as const;
+    expect(numbersAt(maths, inSum)).toContain(10);
+  });
+
+  it('offers no number outside its limit, for every detail that has one', () => {
+    for (const [param, { range }] of Object.entries(DETAILS)) {
+      const at = { kind: 'value', node: ID.move, slot: 'details', param } as const;
+      if (range)
+        for (const n of numbersAt(scene(), at)) expect(inRange(n, range), param).toBe(true);
+    }
+  });
+
   it('offers a value type’s values in its words, with a suggestion', () => {
     const choices = cascadeFor(
       scene(),
       { kind: 'value', node: ID.move, slot: 'args', param: 'direction' },
       mint,
     );
-    expect(words(choices)).toEqual(['left', 'right', 'up', 'down', 'forward', 'backward']);
+    expect(words(choices)).toEqual([
+      'left',
+      'right',
+      'up',
+      'down',
+      'forward',
+      'backward',
+      'random item from ???',
+    ]);
     expect(suggested(choices)).toBe('forward');
   });
 
@@ -99,8 +144,8 @@ describe('cascadeFor', () => {
       return cascadeFor(program, place, mint);
     };
     const paints = offered(call(field(ID.cat), 'setPaint', { paint: none() }), 'paint');
-    expect(words(paints).slice(-2)).toEqual(['brown', 'original colours']);
-    expect(paints.at(-1)).toMatchObject({
+    expect(words(paints).slice(-3)).toEqual(['brown', 'original colours', 'random item from ???']);
+    expect(paints.at(-2)).toMatchObject({
       value: { kind: 'enum', type: 'ModelPaint', value: 'original' },
     });
     const sky = offered(call(self(), 'setAtmosphereColor', { color: none() }), 'color');
@@ -118,7 +163,14 @@ describe('cascadeFor', () => {
     ) as Statement;
     const { program, place } = withBlock(moveTo, 'args', 'target');
     const choices = cascadeFor(program, place, mint, { jointsOf: catJoints });
-    expect(words(choices)).toEqual(['camera', 'cat', 'chair', 'rex', 'the scene']);
+    expect(words(choices)).toEqual([
+      'camera',
+      'cat',
+      'chair',
+      'rex',
+      'the scene',
+      'random item from ???',
+    ]);
     expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toEqual([
       'head',
       'left elbow',
@@ -146,6 +198,7 @@ describe('cascadeFor', () => {
       'Other whole number…',
       'score',
       'maths',
+      'random',
     ]);
   });
 
@@ -157,8 +210,10 @@ describe('cascadeFor', () => {
     expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
       'cat is touching ???',
     );
-    // Nothing runs a question to the audience yet, so none is offered.
-    expect(JSON.stringify(choices)).not.toMatch(/FromUser/);
+    // "If ready? is yes" is asked where it's needed: anything can ask it (spec 22, section 7).
+    expect(words(choices.find((c) => c.words === 'cat')?.choices ?? [])).toContain(
+      'cat ask yes or no: ???',
+    );
   });
 
   it('offers variables in scope, and not those declared later', () => {
@@ -340,6 +395,156 @@ describe('the turning arrows in the cascade', () => {
   });
 });
 
+describe('a question with choices (spec 22, section 7.1)', () => {
+  const TEXT = { kind: 'story', name: 'Text' } as const;
+  const words_ = (value: string): Expression => ({ id: mint(), kind: 'text', value });
+  const ask = (...choices: string[]): Expression => ({
+    ...{ id: mint(), kind: 'functionCall', target: field(ID.cat), details: {} },
+    callee: { kind: 'story', name: 'getChoiceFromUser' },
+    args: {
+      message: words_('Which door?'),
+      choices: { ...{ id: mint(), kind: 'arrayOf', of: TEXT }, items: choices.map(words_) },
+    },
+  });
+
+  it('starts with two choices to write', () => {
+    const asked: Expression = {
+      ...(ask() as Extract<Expression, { kind: 'functionCall' }>),
+      args: { message: none(), choices: none() },
+    };
+    expect(emptySlots(asked).map((s) => s.param)).toEqual(['message', 'choices']);
+    const { program, place } = withBlock(call(field(ID.cat), 'say', { text: asked }));
+    const slot = { ...place, node: asked.id, slot: 'args', param: 'choices' };
+    expect(wantedAt(program, slot)).toEqual({ kind: 'array', of: TEXT });
+    const made = cascadeFor(program, slot, mint).at(-1)!;
+    expect(made.words).toBe('A new list');
+    expect(emptySlots(made.value!)).toHaveLength(2);
+  });
+
+  it('offers its choices where its answer is compared with words', () => {
+    const compared = (left: Expression, ...before: Statement[]) => {
+      const test: Expression = {
+        ...{ id: mint(), kind: 'compare', op: 'equal' },
+        ...{ left, right: none() },
+      };
+      const branch = { ...(newControl('if', mint) as Statement & { kind: 'if' }), condition: test };
+      return words(
+        cascadeFor(
+          scene([...before, branch]),
+          { kind: 'value', node: test.id, slot: 'right' },
+          mint,
+        ),
+      );
+    };
+    // The question itself, then a variable that starts as its answer, or is set to another's.
+    expect(compared(ask('Left', 'Right')).slice(0, 3)).toEqual(['Left', 'Right', 'Other words…']);
+    // One nobody has written yet isn't offered.
+    expect(compared(ask('Left', '')).slice(0, 2)).toEqual(['Left', 'Other words…']);
+    const local: Statement = {
+      ...{ id: mint(), kind: 'local', name: 'door', type: TEXT },
+      value: ask('Left', 'Right'),
+    };
+    const read = (): Expression => ({ id: mint(), kind: 'variableRef', variable: local.id });
+    expect(compared(read(), local).slice(0, 2)).toEqual(['Left', 'Right']);
+    const again: Statement = {
+      ...{ id: mint(), kind: 'assign' },
+      ...{ target: read(), value: ask('Right', 'Neither') },
+    };
+    expect(compared(read(), local, again).slice(0, 4)).toEqual([
+      'Left',
+      'Right',
+      'Neither',
+      'Other words…',
+    ]);
+    // Any other words have none.
+    expect(compared(words_('Left'))[0]).toBe('Other words…');
+  });
+});
+
+describe('chance, on no object (spec 22, section 7.3)', () => {
+  const group = (choices: readonly Choice[]) =>
+    choices.find((c) => c.words === 'random')?.choices ?? [];
+  const amount = { kind: 'value', node: ID.move, slot: 'args', param: 'amount' } as const;
+  const put = (program: Program, place: ValuePlace, value: Expression): Program => {
+    const result = canDrop(program, place, value);
+    if (!result.ok) throw new Error(result.reason);
+    return result.program;
+  };
+  const NUMBER = { kind: 'story', name: 'Number' } as const;
+  const WHOLE = { kind: 'story', name: 'WholeNumber' } as const;
+
+  it('offers both kinds of number where any goes, and only whole ones where one must be', () => {
+    expect(words(group(cascadeFor(scene(), amount, mint)))).toEqual([
+      'random whole number from ??? to ???',
+      'random number with decimals from ??? to ???',
+      'random item from ???',
+    ]);
+    const { program, place } = withBlock(newControl('count', mint), 'times');
+    expect(words(group(cascadeFor(program, place, mint)))).toEqual([
+      'random whole number from ??? to ???',
+      'random item from ???',
+    ]);
+  });
+
+  it('asks for the two ends, whole or not as it is', () => {
+    const [whole, decimals] = group(cascadeFor(scene(), amount, mint)).map((c) => c.value!);
+    for (const [value, type] of [
+      [whole!, WHOLE],
+      [decimals!, NUMBER],
+    ] as const) {
+      const ends = emptySlots(value);
+      expect(ends.map((e) => e.slot)).toEqual(['from', 'to']);
+      const program = put(scene(), amount, value);
+      for (const end of ends) expect(wantedAt(program, end)).toEqual(type);
+    }
+  });
+
+  it('asks for a list of what goes there, then for two things to choose from', () => {
+    const say = withBlock(call(field(ID.cat), 'say', { text: none() }), 'args', 'text');
+    const item = cascadeFor(say.program, say.place, mint).find(
+      (c) => c.words === 'random item from ???',
+    )!.value!;
+    const [list] = emptySlots(item);
+    expect(list).toEqual({ kind: 'value', node: item.id, slot: 'list' });
+    const asked = put(say.program, say.place, item);
+    expect(wantedAt(asked, list!)).toEqual({ kind: 'array', of: { kind: 'story', name: 'Text' } });
+    const made = cascadeFor(asked, list!, mint).at(-1)!;
+    expect(made.words).toBe('A new list');
+    const items = emptySlots(made.value!);
+    expect(items.map((i) => [i.slot, i.param])).toEqual([
+      ['items', '0'],
+      ['items', '1'],
+    ]);
+    const filled = put(asked, list!, made.value!);
+    expect(wantedAt(filled, items[0]!)).toEqual({ kind: 'story', name: 'Text' });
+    expect(words(cascadeFor(filled, items[0]!, mint))).toContain('Other words…');
+  });
+
+  it('won’t leave it with nothing to choose from', () => {
+    const say = withBlock(call(field(ID.cat), 'say', { text: none() }), 'args', 'text');
+    const list: Expression = {
+      ...{ id: mint(), kind: 'arrayOf' },
+      of: { kind: 'story', name: 'Text' },
+      items: [{ id: mint(), kind: 'text', value: 'Hello' }],
+    };
+    const program = put(say.program, say.place, { id: mint(), kind: 'randomItem', list });
+    expect(itemChange(program, list.id, 0, null)).toEqual({
+      ok: false,
+      reason: 'This list is empty, so there’s nothing to choose from. Add something to it.',
+    });
+  });
+
+  it('isn’t offered for a sound or a scene, which are read from the blocks themselves', () => {
+    const play = withBlock(
+      call(field(ID.cat), 'playAudio', { audioSource: none() }),
+      ...(['args', 'audioSource'] as const),
+    );
+    const go = withBlock(call(self(), 'goToScene', { scene: none() }), 'args', 'scene');
+    for (const { program, place } of [play, go])
+      expect(words(cascadeFor(program, place, mint))).not.toContain('random item from ???');
+  });
+});
+
 describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2026; 7.18)', () => {
   const group = (choices: readonly Choice[], name: string) =>
     choices.find((c) => c.words === name)?.choices ?? [];
@@ -389,6 +594,7 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     const choices = cascadeFor(program, place, mint);
     expect(words(group(choices, 'compare'))).toEqual([
       '??? = ???',
+      '??? = ???, ignoring capitals',
       '??? ≠ ???',
       '??? < ???',
       '??? ≤ ???',
@@ -420,6 +626,24 @@ describe('maths and tests, as Alice offers them (the owner’s choice of 2 Dec 2
     expect(words(cascadeFor(seven.program, right, mint))).not.toContain('Other words…');
   });
 
+  it('offers only words for either side of "=, ignoring capitals"', () => {
+    const { program, place } = withBlock(newControl('if', mint), 'condition');
+    const same = group(cascadeFor(program, place, mint), 'compare')[1]!.value!;
+    expect(same).toMatchObject({ kind: 'compare', op: 'sameWord' });
+    const result = canDrop(program, place, same);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const slot of ['left', 'right'] as const) {
+      const side = { kind: 'value', node: same.id, slot } as const;
+      const offered = words(cascadeFor(result.program, side, mint));
+      expect(offered).toContain('Other words…');
+      expect(offered).not.toContain('true');
+      expect(offered).not.toContain('1');
+    }
+    const seven = canDrop(program, place, { ...same, left: num(7) } as typeof same);
+    expect(seven.ok).toBe(false);
+  });
+
   it('offers "joined to" for words, which takes any value: a number in a variable too', () => {
     const say = newCall(scene(), field(ID.cat), { kind: 'story', name: 'say' }, false, mint);
     const { program, place } = withBlock(say as Statement, 'args', 'text');
@@ -446,6 +670,7 @@ describe('a character’s moves (17 Dec 2026)', () => {
       'work and tools',
       'fishing',
       'other moves',
+      'random item from ???',
     ]);
     expect(words(choices[0]!.choices!)).toEqual(['jump', 'do a long jump']);
     expect(words(choices[4]!.choices!)).toContain('reel in');

@@ -13,7 +13,7 @@ import {
   type PlaybackEvent,
 } from '@storystage/playback';
 import { waitsForViewer, type Frame, type Production, type SceneId } from '@storystage/production';
-import type { Micros } from '@storystage/story-api';
+import { soundPart, type Micros } from '@storystage/story-api';
 import { frameAfter, type Segment } from './rough-cut.ts';
 
 /** The scene and frame on the stage, which the label, the bar and the studio's place follow. */
@@ -37,6 +37,9 @@ interface LiveScene {
   readonly waits: boolean;
 }
 
+/** Where a run starts. `segment` is `null` for a scene that the measured film never played. */
+export type Start = Pick<LiveScene, 'scene' | 'start' | 'segment'>;
+
 export class LiveFilm {
   private readonly production: Production;
   private readonly all: readonly Segment[];
@@ -48,19 +51,26 @@ export class LiveFilm {
   private ran: { readonly node: NodeId; readonly at: Micros }[] = [];
   private ownEnd: Micros | null = null;
   private sounded = 0;
-  /** The viewer has clicked or pressed a key in this scene, so it may not be as it was measured. */
-  touched = false;
+  /** Its chances aren't the measured film's, or its variables. */
+  private readonly chances: boolean;
+  /**
+   * This scene may not be as it was measured: the viewer has clicked, pressed a key or answered, or
+   * the film's chances are new.
+   */
+  touched: boolean;
   /** Every line and sound since the run began, on the live clock, cut where its scene ended. */
   lines: readonly MeasuredLine[] = [];
   sounds: readonly LiveSound[] = [];
 
-  /** A run from `segment`'s start, on a clock that says the bar's time there. */
-  constructor(production: Production, all: readonly Segment[], segment: Segment) {
+  /** A run from the start of a scene, on a clock that says the bar's time there. */
+  constructor(production: Production, all: readonly Segment[], from: Start, chances = false) {
+    this.chances = chances;
+    this.touched = chances;
     this.production = production;
     this.all = all;
-    this.offset = segment.start;
-    this.held = segment.start;
-    this.now = { scene: segment.scene, start: segment.start, segment, waits: segment.waits };
+    this.offset = from.start;
+    this.held = from.start;
+    this.now = { ...from, waits: this.waitsIn(from.scene, from.segment) };
   }
 
   /** The scene on the stage. */
@@ -78,13 +88,14 @@ export class LiveFilm {
       case 'commands': {
         const lines = e.commands.flatMap((c) => lineSaid(scene, start, c) ?? []);
         const sounds = e.commands.flatMap((c) =>
-          c.kind === 'sound' && !c.missing
+          c.kind === 'sound' && !c.missing && c.duration > 0
             ? [
                 {
                   scene,
                   sound: c.sound,
                   start: start + c.start,
                   duration: c.duration,
+                  ...soundPart(c),
                   seq: this.sounded++,
                 },
               ]
@@ -142,15 +153,18 @@ export class LiveFilm {
     this.sounds = cut(this.sounds);
     this.ran = [];
     this.ownEnd = null;
-    this.touched = false;
+    this.touched = this.chances;
     // The next time the film plays it, or its first: a click can go back.
     const from = before.segment ? this.all.indexOf(before.segment) : -1;
     const segment =
       this.all.find((s, i) => i > from && s.scene === scene) ??
       this.all.find((s) => s.scene === scene) ??
       null;
+    this.now = { scene, start: at, segment, waits: this.waitsIn(scene, segment) };
+  }
+
+  private waitsIn(scene: SceneId, segment: Segment | null): boolean {
     const { production } = this;
-    const waits = segment?.waits ?? waitsForViewer(production.program, production, scene);
-    this.now = { scene, start: at, segment, waits };
+    return segment?.waits ?? waitsForViewer(production.program, production, scene);
   }
 }

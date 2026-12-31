@@ -2,6 +2,18 @@
 
 The versions of the `.storystage` file (`formatVersion` in `manifest.json`), newest first. The promise behind them is in `docs/spec/03-production-format.md`, section 1.2. The program inside has its own versions: `packages/ast/CHANGELOG.md`.
 
+## 1.22.0
+
+28 December 2026 (issues 1441 and 1488; S6 and S3, with S4). An older file opens, is migrated, and keeps its original.
+
+- **Joints turn the right way on models that face away:** 95 of Backstage's avatars, Alice's 189 characters, and imported models of the same kinds. "Turn forward" and "turn backward", and "roll left" and "roll right", went the wrong way on their joints.
+- **Migrating keeps an older film looking as it did.** On those models' joints, the two words change places in `turn` and `roll`, switched-off blocks included, and saved poses are turned to match. Where the way of a `roll` is worked out as the film plays, its amount changes sign.
+- **What can't be changed is left, and said:** a joint whose model's file can't be read, one block that turns joints of both kinds of model, and a `turn` whose way is worked out.
+- **Blocks aimed at a joint, and `place`, changed in every film** (issue 1488), so nothing is done to them, but an older film says which of its scenes may look different.
+- **`mayLookDifferent`** on the opened film holds all of that, each thing once for each reason. It's left out when nothing may look different.
+- **A frame's saved check** goes stale in a scene whose film was changed this way, so it's checked again.
+- **A build before 1.22.0** opens the film to look at, not to edit. If it can play the film, it bends those joints the wrong way. If the film has anything from 1.21.0 in its code, a build before that can't play it (see below).
+
 ## 1.21.0
 
 Not released yet. One version for everything the next release adds to a film. An older file opens, is migrated, and keeps its original.
@@ -9,15 +21,29 @@ Not released yet. One version for everything the next release adds to a film. An
 - **Until the release is out,** a change that only adds something goes in here, with a line below, and doesn't raise the version. Once it's out, 1.21.0 is closed.
 - **A change to what older films already hold** gets a version of its own, with its migration. A film saved as 1.21.0 before that change was merged would otherwise never be changed.
 - **Migrating** changes nothing but the version.
-- **A build before 1.21.0** opens the film to look at, not to edit. If the film uses something the build doesn't know in its code, it may not open, and the message says to update.
-- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at.
+- **A build before 1.21.0** opens the film to look at, not to edit. **It can't play one with anything new in its code,** and the mark "made with AI" is enough: Play stops with "Something went wrong inside StoryStage" (tried in 0.1.4 on 30 December, with three starters). Its player checks the code strictly, though opening doesn't, and builds already out can't be changed. If the build can't read something new in the code, the film may not open, and the message says to update.
+- **Raising the version** also means running `pnpm starters:build`, so the starters and class films are saved in it. Films from here go to schools only with the release: an older StoryStage opens them only to look at, and can't play any with something new in its code.
 
 What it adds:
 
+- **Two events for moving things** (workplan 7.19, spec 23; Story API 0.20.0): `letViewerMove`, "let the viewer move …", and `droppedOn`, "when … is dropped on …". Both wait for the viewer, so only an interactive film runs them.
+- **"=, ignoring capitals" and chance in a film's code** (spec 22, sections 7.2 and 7.3): `sameWord`, `randomNumber` and `randomItem`, as `packages/ast/CHANGELOG.md` has them.
+- **A list that a scene remembers** (workplan 27.9, spec 22 section 2.2; S6): a scene variable that holds one. Nothing new is saved, as the format allowed it already. But **an older film with a list in it can play differently:** each variable now has a list of its own, equal lists are equal, and an item that isn't there no longer stops the film. `packages/ast/CHANGELOG.md` has it in full. No migration can keep the old way, and no editor offered to change an item before (S4 agrees).
+- **A score on the screen** (spec 22, section 2.1): a scene or film variable may have `shown`, the words the viewer sees beside its value.
+- **A question with choices** (spec 22, section 7.1; Story API 0.20.0): `getChoiceFromUser`. A linear film, and an export, answer it with no words.
 - **"Made with AI"** (S2; `01-ast.md` section 4.7): a block, a procedure, an event or a scene variable can say that AI made it, and that it's been changed since. The program inside goes to 1.1.0. Nothing sets the mark yet.
 - **Decisions and variables in a frame's agreed plan** (workplan 13.10, spec 04 section 6.13; S7): `PLAN_STEP_KINDS` gains `if`, `otherwise`, `variable` and `set`. `if` and `otherwise` hold the `holds` steps right after them, at least 1, as `repeat` does (`HOLDING_STEP_KINDS`). No field is new, so no kept plan changes.
+- **Film variables** (S2; `01-ast.md` section 1.1): variables that belong to the film, which every scene reads and sets, and which last from scene to scene. No block uses them yet.
+- **A scene's tracks** (workplan 27.3, spec 24 section 4; S4): `SceneSetup.tracks`, left out when there are none. Each is `{ id, points, looped, rails }`, with `rails`, `{ gauge }` in metres, left out for a hidden line. Each is also a field of the scene's type, of type `Track`. A track with no field, or a field with no track, is refused, and so is a track that can't be drawn (`TRACK_LIMITS`).
 - **Background sounds** (workplan 11.13; the owner's choice of 28 Dec 2026; S2 and S5): `Scene.background`, optional, a list like `Scene.music`, up to 20 a scene, for a line of its own in the Sound view.
 - **"Stop here"** for music and for background sounds: `Scene.musicStop` and `Scene.backgroundStop`, each optional: `{ at, fadeOut }` in seconds. It silences what an earlier scene carries on into this one, until another cue starts on that line.
+- **The words a 3D text starts with** (the owner's choice of 30 Dec 2026; S4, for S3 and S6): `SceneObjectSetup.text`, optional, only on an object of class `Text`, at most 1,000 characters (`TEXT_MODEL_LENGTH`), line breaks allowed. Without it, 3D text is a labelled outline until a block sets its words, as before.
+- **Simple shapes and billboards** (the same choice): `StandIn.shape`, optional, one of `box`, `ball`, `cylinder`, `cone`, `disc`, `ring`, `billboard` and `text` (`STAND_IN_SHAPES`). `billboard` goes only with the class `Billboard`, `text` only with `Text`, and the others only with `Prop` (`classOfShape`). So a scene's cast and its frames can hold them, and Set up from storyboard makes each what it is. A stand-in without it is drawn as before, and so is one whose shape a build doesn't know.
+- **A billboard's back colour** (the same choice): `SceneObjectSetup.backPaint`, optional, only on an object of class `Billboard`, a colour as `paint` is. Without it, the back is as the front.
+- **Pictures on billboards** (the owner's choice of 30 Dec 2026; spec 03 section 1.9; S4, for S5, S3, S6 and S2): `manifest.pictures`, optional, a list of `{ id, file, label, width, height, bytes, licence, credit, source }`, `source` optional, with the files in `pictures/`; and `SceneObjectSetup.frontPicture` and `backPicture`, each optional, a picture's id, only on an object of class `Billboard`. `frontPicture` can be on a simple shape too, as its one picture (30 Dec 2026), and `pictureLayout`, optional and only `'net'`, says there that it lies as in Alice (31 Dec 2026). A picture that's missing or damaged is taken off its billboards as the film opens, and never loses the film.
+- **How thick a billboard is:** its stand-in's `size.z`, which meant nothing before.
+- **`withObject` and `setObject` take `text`, `size` and `backPaint`** (S4, for S5's Backstage), and `addObject` takes `text`. `STARTING_SIZE` is the size a new shape starts at. No film kind refuses any of these.
+- **How a "play" sound block plays** (workplan 11.13; Story API 0.20.0; S2 and S6): `playAudio` takes the details `volume`, `fadeIn`, `fadeOut`, `playFrom` and `playTo`, each optional. A block without them plays as before.
 
 ## 1.20.0
 

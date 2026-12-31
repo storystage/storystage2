@@ -30,6 +30,13 @@ import {
 import { filmKindFor } from './film-kind.ts';
 import { readFountain, writeFountain, type FountainProblem } from './fountain.ts';
 import { withMarkerFields } from './markers.ts';
+import { jointBlocksTheOtherWay } from './older-joints.ts';
+import {
+  posesTheOtherWay,
+  turnedRoundIn,
+  type LeftAsItWas,
+  type TurnedRound,
+} from './turned-round.ts';
 import {
   FORMAT_VERSION,
   SAFE_ID,
@@ -41,6 +48,7 @@ import {
   type Production,
   type ProductionManifest,
   type Scene,
+  type SceneId,
   type Storyboard,
 } from './types.ts';
 import {
@@ -53,6 +61,12 @@ import {
 } from './validate.ts';
 import { keptJoints } from './pose.ts';
 import { keptVoices, voiceNames } from './voices.ts';
+import {
+  PICTURE_TYPES,
+  pictureFault,
+  withoutUnusedPictures,
+  type BillboardSide,
+} from './picture.ts';
 import { SOUND_TYPES, soundTypeOf } from './sound.ts';
 
 /** Files a production carries besides its JSON and script, by their path inside the file. */
@@ -69,6 +83,8 @@ export interface ProductionFiles {
    * sound yet passes none; a film whose manifest names a sound must have it.
    */
   readonly sounds?: ReadonlyMap<string, Uint8Array>;
+  /** Billboards' pictures (format 1.21.0), by `pictures/<file>`. Optional, as sounds are. */
+  readonly pictures?: ReadonlyMap<string, Uint8Array>;
 }
 
 const NO_FILES: ProductionFiles = { audio: new Map(), models: new Map() };
@@ -115,24 +131,29 @@ function packedPaths(manifest: ProductionManifest): string[] {
 /**
  * The production as a `.storystage` file. Refuses (`SaveRefused`) a production whose references
  * are broken, or whose audio or packed model files aren't all in `files`, so a saved file always
- * opens.
+ * opens. A picture no billboard uses isn't written: one a learner took off has left the film.
  */
 export function saveProduction(p: Production, files: ProductionFiles = NO_FILES): Uint8Array {
   return writeArchive(productionEntries(p, files));
 }
 
 /** The entries `saveProduction` writes, in its order. Refuses as it does. */
-function productionEntries(p: Production, files: ProductionFiles): ArchiveEntry[] {
+function productionEntries(whole: Production, files: ProductionFiles): ArchiveEntry[] {
+  const p = withoutUnusedPictures(whole);
   const problems = checkReferences(p);
   const audio = p.manifest.audio.map((a) => `${ZIP_LAYOUT.audio}${a.file}`);
   const sounds = (p.manifest.sounds ?? []).map((c) => `${ZIP_LAYOUT.sounds}${c.file}`);
+  const pictures = (p.manifest.pictures ?? []).map((c) => `${ZIP_LAYOUT.pictures}${c.file}`);
+  const none = new Map<string, Uint8Array>();
   const given = (path: string) =>
     path.startsWith(ZIP_LAYOUT.audio)
       ? files.audio
       : path.startsWith(ZIP_LAYOUT.sounds)
-        ? (files.sounds ?? new Map<string, Uint8Array>())
-        : files.models;
-  for (const path of [...audio, ...sounds, ...packedPaths(p.manifest)])
+        ? (files.sounds ?? none)
+        : path.startsWith(ZIP_LAYOUT.pictures)
+          ? (files.pictures ?? none)
+          : files.models;
+  for (const path of [...audio, ...sounds, ...pictures, ...packedPaths(p.manifest)])
     if (!given(path).has(path)) problems.push(`${path} is named in the manifest, but not given.`);
   if (problems.length > 0) throw new SaveRefused(problems);
 
@@ -149,6 +170,7 @@ function productionEntries(p: Production, files: ProductionFiles): ArchiveEntry[
     ...p.frames.map((f) => json(ZIP_LAYOUT.frame(f.id), f)).sort(byName),
     ...audio.map((name) => ({ name, bytes: files.audio.get(name)! })).sort(byName),
     ...sounds.map((name) => ({ name, bytes: files.sounds!.get(name)! })).sort(byName),
+    ...pictures.map((name) => ({ name, bytes: files.pictures!.get(name)! })).sort(byName),
     ...[...new Set(packedPaths(p.manifest))]
       .map((name) => ({ name, bytes: files.models.get(name)! }))
       .sort(byName),
@@ -170,17 +192,31 @@ export const KEPT_SOUND_NAME = new RegExp(
   `^sound-[0-9a-f]{32}\\.(${Object.keys(SOUND_TYPES).join('|')})$`,
 );
 
-/** An imported clip's file name: its id, then its type. */
-const CLIP_FILE = new RegExp(`^([^/.]+)\\.(${Object.keys(SOUND_TYPES).join('|')})$`);
+/** The same for its pictures (format 1.21.0): `{ "version": 1, "pictures": { … } }`. */
+export const KEPT_PICTURES = 'kept-pictures.json';
 
-/** A production packed for a pupil's folder: the film without its sounds, and the sounds. */
+/** A kept picture's name (`@storystage/host`'s `KEPT_PICTURE`). */
+export const KEPT_PICTURE_NAME = new RegExp(
+  `^picture-[0-9a-f]{32}\\.(${Object.keys(PICTURE_TYPES).join('|')})$`,
+);
+
+/** What's kept once beside a film's versions, and what stands in a version for each kind. */
+const KEPT_KINDS = [
+  { list: 'sounds', entry: KEPT_SOUNDS, folder: ZIP_LAYOUT.sounds, name: KEPT_SOUND_NAME },
+  { list: 'pictures', entry: KEPT_PICTURES, folder: ZIP_LAYOUT.pictures, name: KEPT_PICTURE_NAME },
+] as const;
+
+/** A sound's or a picture's file name in the film: its id, then its type. */
+const CLIP_FILE = /^([^/.]+)\.([a-z0-9]+)$/;
+
+/** A production packed for a pupil's folder: the film without its sounds and pictures, and those. */
 export interface PackedVersion {
-  /** The version: `saveProduction`'s file with `kept-sounds.json` in place of `sounds/`. */
+  /** The version: `saveProduction`'s file with `kept-sounds.json` in place of `sounds/`, and so on. */
   readonly bytes: Uint8Array;
-  /** Every kept sound the version uses, each once, sorted. */
+  /** Every kept file the version uses, each once, sorted. */
   readonly uses: readonly string[];
-  /** Each kept sound's bytes, by its name. */
-  readonly sounds: ReadonlyMap<string, Uint8Array>;
+  /** Each kept file's bytes, by its name. */
+  readonly kept: ReadonlyMap<string, Uint8Array>;
   /** At least the size of the whole film `saveProduction` would give, for its limit. */
   readonly wholeBytes: number;
 }
@@ -190,7 +226,7 @@ const entryOverhead = (name: string) => 30 + 46 + 2 * new TextEncoder().encode(n
 
 /**
  * Packs a production for a pupil's folder (spec 03, section 1.4.1, point 2). `names` gives each
- * clip file's kept name (`keptSoundName`). A film with no sounds packs as `saveProduction` does,
+ * file's kept name (`nameKeptFiles`). A film with neither sounds nor pictures packs as `saveProduction` does,
  * so its version is the whole film. Refuses as `saveProduction` does.
  */
 export function packVersion(
@@ -198,92 +234,96 @@ export function packVersion(
   files: ProductionFiles,
   names: ReadonlyMap<string, string>,
 ): PackedVersion {
-  const entries = productionEntries(p, files);
-  const clips = p.manifest.sounds ?? [];
-  if (clips.length === 0) {
-    const bytes = writeArchive(entries);
-    return { bytes, uses: [], sounds: new Map(), wholeBytes: bytes.length };
-  }
-  const kept: Record<string, string> = {};
-  const sounds = new Map<string, Uint8Array>();
-  let soundBytes = 0;
-  for (const c of clips) {
-    const path = `${ZIP_LAYOUT.sounds}${c.file}`;
-    const name = names.get(c.file);
-    if (name === undefined || !KEPT_SOUND_NAME.test(name))
-      throw new Error(`No kept name for ${path}.`);
-    const bytes = files.sounds!.get(path)!;
-    kept[c.file] = name;
-    sounds.set(name, bytes);
-    soundBytes += entryOverhead(path) + bytes.length;
-  }
-  // Where the sounds would be, so putting them back gives `saveProduction`'s bytes (point 5).
-  const at = entries.findIndex((e) => e.name.startsWith(ZIP_LAYOUT.sounds));
-  const rest = entries.filter((e) => !e.name.startsWith(ZIP_LAYOUT.sounds));
-  rest.splice(at, 0, { name: KEPT_SOUNDS, bytes: text(stableJson({ version: 1, sounds: kept })) });
-  const bytes = writeArchive(rest);
-  return { bytes, uses: [...sounds.keys()].sort(), sounds, wholeBytes: bytes.length + soundBytes };
+  const kept = new Map<string, Uint8Array>();
+  let keptBytes = 0;
+  // What stands for each kind goes where its files would be, so putting them back gives
+  // `saveProduction`'s bytes (point 5).
+  const lists = new Map<string, Record<string, string>>();
+  const entries = productionEntries(p, files).flatMap((e): ArchiveEntry[] => {
+    const kind = KEPT_KINDS.find((k) => e.name.startsWith(k.folder));
+    if (!kind) return [e];
+    const file = e.name.slice(kind.folder.length);
+    const name = names.get(file);
+    if (name === undefined || !kind.name.test(name)) throw new Error(`No kept name for ${e.name}.`);
+    kept.set(name, e.bytes);
+    keptBytes += entryOverhead(e.name) + e.bytes.length;
+    const list = lists.get(kind.entry);
+    if (list) {
+      list[file] = name;
+      return [];
+    }
+    lists.set(kind.entry, { [file]: name });
+    return [{ name: kind.entry, bytes: new Uint8Array() }];
+  });
+  const listed = entries.map((e) => {
+    const kind = KEPT_KINDS.find((k) => k.entry === e.name);
+    if (!kind) return e;
+    const list = lists.get(kind.entry)!;
+    return { name: e.name, bytes: text(stableJson({ version: 1, [kind.list]: list })) };
+  });
+  const bytes = writeArchive(listed);
+  return { bytes, uses: [...kept.keys()].sort(), kept, wholeBytes: bytes.length + keptBytes };
 }
 
-/** A version's kept sounds: each clip file's kept name, or `null` for a whole film. */
-export type VersionSounds =
-  | { readonly ok: true; readonly kept: ReadonlyMap<string, string> | null }
+/** A version's kept files: each one's kept name, by its path in the film. */
+export type VersionKept =
+  | { readonly ok: true; readonly kept: ReadonlyMap<string, string> }
   | { readonly ok: false; readonly opened: OpenedProduction };
 
 /**
- * Reads a version's `kept-sounds.json` (spec 03, section 1.4.1, point 4). A version without one is
- * a whole film: a folder's from before kept sounds, or one with no sounds. One that isn't what
- * StoryStage writes makes the version damaged.
+ * Reads a version's `kept-sounds.json` and `kept-pictures.json` (spec 03, section 1.4.1, point 4). A
+ * version with neither is a whole film: a folder's from before kept sounds, or one with nothing to
+ * keep. One that isn't what StoryStage writes makes the version damaged.
  */
-export function versionSounds(bytes: Uint8Array): VersionSounds {
-  const read = readArchive(bytes, { wanted: (name) => name === KEPT_SOUNDS });
+export function versionKept(bytes: Uint8Array): VersionKept {
+  const read = readArchive(bytes, { wanted: (name) => KEPT_KINDS.some((k) => k.entry === name) });
   if (!read.ok) return { ok: false, opened: broken(read.problem.message, [read.problem.code]) };
-  const entry = read.entries.get(KEPT_SOUNDS);
-  if (!entry) return { ok: true, kept: null };
   const damaged = (problem: string) => ({ ok: false as const, opened: broken(DAMAGED, [problem]) });
-  const parsed = readJson(entry);
-  if (!parsed.ok) return damaged(`${KEPT_SOUNDS}: ${parsed.problem.code}`);
-  const value = parsed.value as { version?: unknown; sounds?: unknown } | null;
-  if (!isRecord(value) || value.version !== 1 || !isRecord(value.sounds))
-    return damaged(`${KEPT_SOUNDS} isn't a list of kept sounds.`);
   const kept = new Map<string, string>();
-  for (const [file, name] of Object.entries(value.sounds)) {
-    const clip = CLIP_FILE.exec(file);
-    const sound = typeof name === 'string' ? KEPT_SOUND_NAME.exec(name) : null;
-    if (!clip || !SAFE_ID.test(clip[1]!) || !sound || sound[1] !== clip[2])
-      return damaged(`${KEPT_SOUNDS} names a sound it can't have.`);
-    kept.set(file, name as string);
+  for (const { list, entry: at, folder, name: pattern } of KEPT_KINDS) {
+    const entry = read.entries.get(at);
+    if (!entry) continue;
+    const parsed = readJson(entry);
+    if (!parsed.ok) return damaged(`${at}: ${parsed.problem.code}`);
+    const value = parsed.value;
+    const files = isRecord(value) && value.version === 1 ? value[list] : null;
+    if (!isRecord(files)) return damaged(`${at} isn't a list of kept ${list}.`);
+    for (const [file, name] of Object.entries(files)) {
+      const own = CLIP_FILE.exec(file);
+      const found = typeof name === 'string' ? pattern.exec(name) : null;
+      if (!own || !SAFE_ID.test(own[1]!) || !found || found[1] !== own[2])
+        return damaged(`${at} names one it can't have.`);
+      kept.set(`${folder}${file}`, name as string);
+    }
   }
   return { ok: true, kept };
 }
 
-/** A version's entries in its order, with its sounds (by `sounds/<clip file>`) put back. */
+/** A version's entries in its order, with its kept files (by their paths in the film) put back. */
 function wholeEntries(
   names: readonly string[],
   entries: ReadonlyMap<string, Uint8Array>,
-  sounds: ReadonlyMap<string, Uint8Array>,
+  kept: ReadonlyMap<string, Uint8Array>,
 ): ArchiveEntry[] {
-  const back = [...sounds].map(([name, bytes]) => ({ name, bytes })).sort(byName);
+  const back = [...kept].map(([name, bytes]) => ({ name, bytes })).sort(byName);
   return names.flatMap((name) => {
-    if (name === KEPT_SOUNDS) return back;
+    const kind = KEPT_KINDS.find((k) => k.entry === name);
+    if (kind) return back.filter((e) => e.name.startsWith(kind.folder));
     const bytes = entries.get(name);
     return bytes ? [{ name, bytes }] : [];
   });
 }
 
 /**
- * The whole film from a version and its sounds (spec 03, section 1.4.1, point 5), by
- * `sounds/<clip file>`: the version's entries, every one, with `kept-sounds.json` replaced by the
- * sounds. For a version `packVersion` wrote, the same bytes as `saveProduction`. A whole film is
+ * The whole film from a version and its kept files (spec 03, section 1.4.1, point 5), by their paths
+ * in the film: the version's entries, every one, with `kept-sounds.json` replaced by the sounds and
+ * `kept-pictures.json` by the pictures. For a version `packVersion` wrote, the same bytes as `saveProduction`. A whole film is
  * given back as it is.
  */
-export function wholeFilm(
-  version: Uint8Array,
-  sounds: ReadonlyMap<string, Uint8Array>,
-): Uint8Array {
+export function wholeFilm(version: Uint8Array, kept: ReadonlyMap<string, Uint8Array>): Uint8Array {
   const read = readArchive(version, { wanted: () => true });
-  if (!read.ok || !read.names.includes(KEPT_SOUNDS)) return version;
-  return writeArchive(wholeEntries(read.names, read.entries, sounds));
+  if (!read.ok || !KEPT_KINDS.some((k) => read.names.includes(k.entry))) return version;
+  return writeArchive(wholeEntries(read.names, read.entries, kept));
 }
 
 // ---- Opening ---------------------------------------------------------------------------------
@@ -303,13 +343,19 @@ export interface ProgramAndScenes {
   readonly scenes: readonly Scene[];
 }
 
+/** What a step up gives: the two, and what may look different in the film (`mayLookDifferent`). */
+export interface SteppedUp extends ProgramAndScenes {
+  readonly left?: readonly LeftAsItWas[];
+}
+
 /**
  * One step up the format's versions: from the version it's keyed by, `to` the next. `manifest`
  * changes the manifest as read, before its shape is checked; `formatVersion` is set to `to` after.
  * `frame`, where a step has one, changes each frame file as read, before its shape is checked.
  * `program`, where a step has one, changes the opened program, with the scenes beside it, once
  * every part's shape has been checked and before the references between them are. `parts` is the
- * same for a step that changes the scenes too. `film`, where a step has one, changes the manifest
+ * same for a step that changes the scenes too, or that goes by which models were turned round
+ * (`turned-round.ts`). `film`, where a step has one, changes the manifest
  * again once the program is known.
  * Each version that adds only optional fields has a step that changes nothing else.
  */
@@ -318,7 +364,11 @@ export interface FormatMigration {
   readonly manifest: (m: Partial<ProductionManifest>) => Partial<ProductionManifest>;
   readonly frame?: (f: Readonly<Record<string, unknown>>) => Record<string, unknown>;
   readonly program?: (program: Program, scenes: readonly Scene[]) => Program;
-  readonly parts?: (program: Program, scenes: readonly Scene[]) => ProgramAndScenes;
+  readonly parts?: (
+    program: Program,
+    scenes: readonly Scene[],
+    turnedRound: TurnedRound,
+  ) => SteppedUp;
   readonly film?: (m: ProductionManifest, program: Program) => ProductionManifest;
 }
 
@@ -441,7 +491,26 @@ export const FORMAT_MIGRATIONS: FormatMigrations = {
   // release is out, whatever only adds goes into it with no raise of its own. A change to what
   // older films already hold never goes here: a film saved as 1.21.0 before it would miss it.
   '1.20.0': { to: '1.21.0', manifest: (m) => m },
+  // 1.22.0 has the joints of models that face away turning the right way (issue 1441): an older
+  // film's blocks and poses go the other way, so that it looks as it did. Blocks aimed at a joint
+  // changed with it, in every film (issue 1488), and a film that has one says so.
+  '1.21.0': { to: '1.22.0', manifest: (m) => m, parts: jointsTheOtherWay },
 };
+
+/** 1.21.0 to 1.22.0: the joints' blocks, then their saved poses, look as they did. */
+function jointsTheOtherWay(
+  program: Program,
+  scenes: readonly Scene[],
+  turnedRound: TurnedRound,
+): SteppedUp {
+  const blocks = jointBlocksTheOtherWay(program, scenes, turnedRound);
+  const poses = posesTheOtherWay(scenes, turnedRound);
+  return {
+    program: blocks.program,
+    scenes: poses.scenes,
+    left: [...blocks.left, ...poses.left],
+  };
+}
 
 /** 1.15.0 to 1.16.0: `credits.names` becomes the first heading of `ownCredits`. */
 function namesUnderAHeading<M extends object>(m: M): M {
@@ -546,6 +615,16 @@ export type OpenedProduction =
        * nothing was. `openProduction` always gives it; a production made some other way may not.
        */
       readonly dropped?: readonly string[];
+      /**
+       * For `migrated`: what may look different from before, each thing once for each reason, for
+       * the one message as the film opens (issues 1441 and 1488). Left out when nothing may.
+       */
+      readonly mayLookDifferent?: readonly LeftAsItWas[];
+      /**
+       * Billboards' pictures the film couldn't open with, for one message naming the boards
+       * (format 1.21.0). Left out when there are none.
+       */
+      readonly picturesLost?: readonly LostPicture[];
     }
   | {
       readonly status: 'broken';
@@ -563,10 +642,78 @@ const broken = (message: string, problems: readonly string[]): OpenedProduction 
 
 /** The entries the format names (spec 03, section 1). Anything else is ignored, never unpacked. */
 const FORMAT_ENTRY =
-  /^(manifest\.json|program\.json|storyboard\.json|script\.fountain|scenes\/[^/]+\.json|frames\/[^/]+\.json|audio\/[^/]+|sounds\/[^/]+|models\/[^/]+\/.+)$/;
+  /^(manifest\.json|program\.json|storyboard\.json|script\.fountain|scenes\/[^/]+\.json|frames\/[^/]+\.json|audio\/[^/]+|sounds\/[^/]+|pictures\/[^/]+|models\/[^/]+\/.+)$/;
 
 const SCENE_FILE = /^scenes\/([^/]+)\.json$/;
 const FRAME_FILE = /^frames\/([^/]+)\.json$/;
+
+/** A billboard's or a shape's picture that a film couldn't open with, so its colour shows there. */
+export interface LostPicture {
+  readonly scene: SceneId;
+  /** The billboard's or shape's name in the code. */
+  readonly object: string;
+  /** Which side of a billboard, or `null` for a shape, which has just one picture. */
+  readonly side: BillboardSide | null;
+  /** The picture's name, or `null` when the film doesn't say. */
+  readonly label: string | null;
+  /** For developers. */
+  readonly why: string;
+}
+
+/**
+ * The film with only the pictures that are what the manifest says (format 1.21.0). One that's
+ * missing, damaged or too big never loses the film: it's taken off what shows it, and `lost` says
+ * which. So a copy that 0.1.4 made, which names pictures it left out, opens as well.
+ */
+function withGoodPictures(
+  manifest: ProductionManifest,
+  scenes: readonly Scene[],
+  bytesOf: (path: string) => Uint8Array | undefined,
+): { manifest: ProductionManifest; scenes: readonly Scene[]; lost: readonly LostPicture[] } {
+  const listed = manifest.pictures ?? [];
+  const faults = new Map<string, string>();
+  for (const c of listed) {
+    const fault = pictureFault(c, bytesOf(`${ZIP_LAYOUT.pictures}${c.file}`));
+    if (fault) faults.set(c.id, fault);
+  }
+  const named = new Map(listed.map((c) => [c.id, c]));
+  const lost: LostPicture[] = [];
+  const kept = scenes.map((scene) => {
+    let changed = false;
+    const objects = scene.setup.objects.map((o) => {
+      const next: { -readonly [K in keyof typeof o]: (typeof o)[K] } = { ...o };
+      for (const [side, field] of [
+        ['front', 'frontPicture'],
+        ['back', 'backPicture'],
+      ] as const) {
+        const id = o[field];
+        if (id === undefined) continue;
+        const why = named.has(id) ? faults.get(id) : 'isn’t in the manifest';
+        if (why === undefined) continue;
+        delete next[field];
+        if (side === 'front') delete next.pictureLayout;
+        changed = true;
+        lost.push({
+          scene: scene.id,
+          object: o.id,
+          side: o.class === 'Billboard' ? side : null,
+          label: named.get(id)?.label ?? null,
+          why,
+        });
+      }
+      return next;
+    });
+    return changed ? { ...scene, setup: { ...scene.setup, objects } } : scene;
+  });
+  if (faults.size === 0) return { manifest, scenes: kept, lost };
+  const good = listed.filter((c) => !faults.has(c.id));
+  const next: { -readonly [K in keyof ProductionManifest]: ProductionManifest[K] } = {
+    ...manifest,
+    pictures: good,
+  };
+  if (good.length === 0) delete next.pictures;
+  return { manifest: next, scenes: kept, lost };
+}
 
 /** Ids for script lines and scenes that arrive without one (a script from another tool). */
 function freshIds(): { scene(): ReturnType<typeof sceneId>; line(): ReturnType<typeof lineId> } {
@@ -598,25 +745,25 @@ export function openProduction(
     /** The format's migrations. Tests pass their own. */
     readonly migrations?: FormatMigrations;
     /**
-     * For a version from a pupil's folder (spec 03, section 1.4.1, point 4): its kept sounds, by
-     * `sounds/<clip file>`, already checked against their names. They're read as if they were in
+     * For a version from a pupil's folder (spec 03, section 1.4.1, point 4): its kept sounds and
+     * pictures, by their paths in the film, already checked against their names. They're read as if they were in
      * the file, so every check is the one a whole film has.
      */
-    readonly sounds?: ReadonlyMap<string, Uint8Array>;
+    readonly kept?: ReadonlyMap<string, Uint8Array>;
   } = {},
 ): OpenedProduction {
   const current = options.formatVersion ?? FORMAT_VERSION;
   const read = readArchive(bytes, { wanted: (name) => FORMAT_ENTRY.test(name) });
   if (!read.ok) return broken(read.problem.message, [read.problem.code]);
   let entries = read.entries;
-  /** The file as it was, whole: for a version, with its sounds put back. */
+  /** The file as it was, whole: for a version, with its kept files put back. */
   let whole = () => bytes;
-  if (options.sounds !== undefined && options.sounds.size > 0) {
-    const sounds = options.sounds;
+  if (options.kept !== undefined && options.kept.size > 0) {
+    const { kept } = options;
     let size = bytes.length;
-    for (const [path, got] of sounds) {
-      // A version keeps its sounds beside it, never in it; and the whole film has the limits.
-      if (!path.startsWith(ZIP_LAYOUT.sounds) || entries.has(path))
+    for (const [path, got] of kept) {
+      // A version keeps these beside it, never in it; and the whole film has the limits.
+      if (!KEPT_KINDS.some((k) => path.startsWith(k.folder)) || entries.has(path))
         return broken(DAMAGED, [`${path} is in the version and beside it.`]);
       if (got.length > ARCHIVE_LIMITS.entryBytes)
         return broken(DAMAGED, [`${path} is larger than an entry may be.`]);
@@ -624,8 +771,8 @@ export function openProduction(
     }
     if (size > ARCHIVE_LIMITS.fileBytes)
       return broken(TOO_BIG, ['The whole film is larger than a file may be.']);
-    entries = new Map([...entries, ...sounds]);
-    whole = () => writeArchive(wholeEntries(read.names, entries, sounds));
+    entries = new Map([...entries, ...kept]);
+    whole = () => writeArchive(wholeEntries(read.names, entries, kept));
   }
   const json = (name: string): { ok: true; value: unknown } | { ok: false; problem: string } => {
     const entry = entries.get(name);
@@ -749,13 +896,25 @@ export function openProduction(
   if (problems.length > 0 || program === null) return broken(unread, problems);
   // The program of an older file is brought up to date as its frames were, with its scenes
   // beside it, before the references between them are checked.
-  const upToDate = programSteps.reduce<ProgramAndScenes>((at, up) => up(at.program, at.scenes), {
-    program,
-    scenes: readScenes,
-  });
+  const turnedRound = turnedRoundIn(manifest.models, (path) => entries.get(path));
+  const mayLook = new Map<string, LeftAsItWas>();
+  const upToDate = programSteps.reduce<ProgramAndScenes>(
+    (at, up) => {
+      const next = up(at.program, at.scenes, turnedRound);
+      for (const l of next.left ?? []) mayLook.set(JSON.stringify([l.scene, l.object, l.why]), l);
+      return next;
+    },
+    { program, scenes: readScenes },
+  );
   program = upToDate.program;
-  const { scenes } = upToDate;
   for (const up of filmSteps) manifest = up(manifest, program);
+  const pictured = withGoodPictures(manifest, upToDate.scenes, (path) => entries.get(path));
+  manifest = pictured.manifest;
+  const { scenes, lost: picturesLost } = pictured;
+  for (const l of picturesLost)
+    dropped.push(
+      `scenes/${l.scene}.json: ${l.object}'s ${l.side ?? 'only'} picture: dropped: it ${l.why}`,
+    );
 
   // Voices are a cache of the learner's choices: one that doesn't fit, or whose character no
   // scene has, is dropped rather than refusing the file (spec 03 section 1.6).
@@ -809,6 +968,12 @@ export function openProduction(
       return broken(DAMAGED, [`${path} isn't the sound the manifest says.`]);
     sounds.set(path, got);
   }
+  const pictures = new Map(
+    (manifest.pictures ?? []).map((c) => {
+      const path = `${ZIP_LAYOUT.pictures}${c.file}`;
+      return [path, entries.get(path)!] as const;
+    }),
+  );
   const models = new Map<string, Uint8Array>();
   for (const path of packedPaths(manifest)) {
     const got = entries.get(path);
@@ -825,9 +990,13 @@ export function openProduction(
   return {
     status,
     production,
-    files: { audio, models, sounds },
+    files: { audio, models, sounds, pictures },
     message: status === 'readOnly' ? NEWER : null,
     original: status === 'migrated' ? whole() : null,
     dropped,
+    ...(picturesLost.length > 0 ? { picturesLost } : {}),
+    ...(status === 'migrated' && mayLook.size > 0
+      ? { mayLookDifferent: [...mayLook.values()] }
+      : {}),
   };
 }

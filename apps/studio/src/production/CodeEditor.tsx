@@ -9,17 +9,23 @@ import {
 } from '@storystage/ast';
 import type { EditorHost, EditorId } from '@storystage/editor-contract';
 import {
+  asksIn,
   isInteractive,
   isMarkerField,
+  isTrackField,
+  rideOf,
+  controlKeys,
+  sceneKeys,
   type Production,
   type SceneId,
 } from '@storystage/production';
-import { STORY_WORDS, isViewerEvent, type BackstageId } from '@storystage/story-api';
+import { STORY_WORDS, findEvent, isViewerEvent, type BackstageId } from '@storystage/story-api';
 import {
   PALETTE_TABS,
   describer,
   isSceneScript,
   methodTitle,
+  neverRuns,
   takesParameters,
   type PaletteTab,
 } from '@storystage/story-api/editing';
@@ -69,7 +75,7 @@ import { paletteLines } from './scriptLines.ts';
 import { InputsMenu } from './InputsMenu.tsx';
 import { MOVE_PICTURES } from './movePictures.ts';
 import { NewMethod } from './NewMethod.tsx';
-import { NEW_VARIABLE, SceneVariables, type VariableDialog } from './SceneVariables.tsx';
+import { SceneVariables, newVariable, type VariableDialog } from './SceneVariables.tsx';
 import { useTextViewSetting } from './textViewSetting.ts';
 import { EditorSwitch, editorName } from './EditorSwitch.tsx';
 import { editorShown, useEditorSetting } from './editorSetting.ts';
@@ -200,7 +206,7 @@ const isCamera = (f: { readonly type: TypeRef }) =>
  * keeps every set-up object's start in the scene's set-up, not the code (spec 03). A scene
  * variable always has one (7.18), and has no blocks of its own to offer in "Blocks for".
  */
-const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f);
+const isObjectField = (f: FieldDecl) => f.initial === null && !isMarkerField(f) && !isTrackField(f);
 
 /**
  * An object's figure in "Blocks for" (spec 14 3a.1): its model's Backstage picture, as the
@@ -307,6 +313,7 @@ export function CodeEditor({
     (t) => t.methods.some((m) => m.id === open) || t.listeners.some((l) => l.id === open),
   );
   const own = sceneType(p, scene);
+  const sceneTypes = p.manifest.runningOrder.flatMap((r) => sceneType(p, r.scene)?.id ?? []);
   // In a character's move, its blocks are for "this penguin" only (decision 0074).
   const inClass = type !== undefined && type.id !== own?.id ? type : null;
   const pictureOf = (model: BackstageId | null) => (model ? modelPicture(model) : null);
@@ -321,7 +328,8 @@ export function CodeEditor({
       ]
     : [
         { id: SCENE, name: words.t('production.theScene'), picture: null, icon: 'movie' },
-        // The scene's objects and its camera, not its variables, nor its markers, which do nothing.
+        // The scene's objects and its camera, not its variables, nor its markers and
+        // tracks, which do nothing.
         ...(type?.fields ?? []).filter(isObjectField).map((f) => ({
           id: f.id as string,
           name: f.name,
@@ -349,13 +357,50 @@ export function CodeEditor({
   // The method and editor last said not to show, so trying again after a change to another part of
   // the film doesn't say it again.
   const cantShow = useRef<string | null>(null);
+  /** The block asked for has been brought into view: once, not as the editor is drawn again. */
+  const brought = useRef(false);
   // See it in Tiles was pressed, which takes its button away.
   const [seeing, setSeeing] = useState<NodeId | null>(null);
   if (open === null) return null;
   const m = methods.find((x) => x.id === open)!;
   const linear = !isInteractive(p);
+  const asks = asksIn(m);
+  // Beside an event for keys: whether a viewer without a keyboard has a button for each (spec 22).
+  const used = m.kind === 'listener' && findEvent(m.event)?.from === 'key' && sceneKeys(p, scene);
+  const buttons = used ? used.arrows.length + used.others.length : 0;
+  const needsKeyboard = !used
+    ? null
+    : buttons < used.named
+      ? words.t('keys.tooMany', { n: used.named })
+      : buttons === 0 && used.anyKey
+        ? words.t('keys.none')
+        : null;
+  // A keyboard has the joystick's arrow buttons then, by Tab: every scene can be played with one.
+  const noKeysToSteer =
+    m.kind === 'listener' &&
+    m.event === 'steerWithJoystick' &&
+    controlKeys(p, scene).steer.size === 0;
+  // A rider that's moved leaves its vehicle behind, which can be meant (D).
+  const moves =
+    m.kind !== 'listener'
+      ? null
+      : m.event === 'moveWithArrowKeys'
+        ? 'riding.arrowKeys'
+        : m.event === 'steerWithJoystick'
+          ? 'riding.joystick'
+          : null;
+  const ride = moves && m.kind === 'listener' ? rideOf(p, scene, m.args.object) : null;
   const drawn = () => {
     cantShow.current = null;
+    if (!reveal || brought.current) return;
+    brought.current = true;
+    // The code often starts below the page's foot, and Blockly shows a block without moving the
+    // page. A frame later, once the editor has its height.
+    requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      panel?.scrollIntoView?.({ block: 'nearest' });
+      panel?.querySelector('.blocklySelected')?.scrollIntoView?.({ block: 'nearest' });
+    });
   };
   const cant = (what: CantShowProps['what'], takeFocus: boolean) => (
     <CantShow
@@ -489,6 +534,7 @@ export function CodeEditor({
                 program={p.program}
                 type={own.id}
                 n={n}
+                scenes={sceneTypes}
                 dialog={variableDialog}
                 onDialog={setVariableDialog}
                 nameOf={(m) => tabName(p, scene, m)}
@@ -504,7 +550,7 @@ export function CodeEditor({
                 onAdded={setChosen}
                 character={character}
                 source={shown}
-                onNewSceneVariable={() => setVariableDialog(NEW_VARIABLE)}
+                onNewVariable={(of) => setVariableDialog(newVariable(of))}
                 onInteractive={linear ? onInteractive : undefined}
               />
             )}
@@ -516,6 +562,7 @@ export function CodeEditor({
             program={p.program}
             type={own.id}
             n={n}
+            scenes={sceneTypes}
             dialog={variableDialog}
             onDialog={setVariableDialog}
             nameOf={(m) => tabName(p, scene, m)}
@@ -532,6 +579,12 @@ export function CodeEditor({
                 {words.t('filmKind.makeInteractive')}
               </Button>
             )}
+          </div>
+        )}
+        {/* Tiles says this itself, under the event's name (S6). */}
+        {shown === 'blocks' && m.kind === 'listener' && neverRuns(p.program, m) && (
+          <div className="fk-note">
+            <NeutralNote>{neverRuns(p.program, m)}</NeutralNote>
           </div>
         )}
         {/* Beside Tabs, not in it: React Aria draws what's in Tabs twice, once hidden. A new
@@ -598,6 +651,43 @@ export function CodeEditor({
             </div>
           )}
         </div>
+        {needsKeyboard && (
+          <div className="fk-note">
+            <NeutralNote>{needsKeyboard}</NeutralNote>
+          </div>
+        )}
+        {noKeysToSteer && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.noneToSteer')}</NeutralNote>
+          </div>
+        )}
+        {ride && moves && (
+          <div className="fk-note">
+            <NeutralNote>{words.t(moves, ride)}</NeutralNote>
+          </div>
+        )}
+        {/* How to name the joystick's button, for both editors: neither has room for a hint. */}
+        {m.kind === 'listener' && m.event === 'buttonPress' && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('keys.buttonWords')}</NeutralNote>
+          </div>
+        )}
+        {/* Under the code, so a question put in doesn't move the blocks as it lands. */}
+        {asks && (
+          <div className="fk-note">
+            <NeutralNote>{words.t('production.question.about')}</NeutralNote>
+            {linear && (
+              <>
+                <NeutralNote>{words.t('filmKind.questionOff')}</NeutralNote>
+                {onInteractive && (
+                  <Button variant="secondary" onPress={onInteractive}>
+                    {words.t('filmKind.makeInteractive')}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
       {picking && shelf && (
         <Suspense fallback={null}>

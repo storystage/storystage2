@@ -11,11 +11,13 @@ import {
   copyProblem,
   itemChange,
   labelFor,
+  listenerListOf,
   type StatementPlace,
   type ValuePlace,
   type WordsOptions,
   word,
 } from '@storystage/story-api/editing';
+import { addKey } from './parts.ts';
 import { indexOf, place, whereIs } from './places.ts';
 import { t } from './words.ts';
 
@@ -26,6 +28,8 @@ export type Change =
       readonly label: string;
       /** Where keyboard focus goes once the change has been made. */
       readonly focus?: NodeId;
+      /** Where focus goes when it isn't to a node: a list's "add ▾". */
+      readonly focusAt?: string;
     }
   | { readonly ok: false; readonly reason: string };
 
@@ -160,7 +164,15 @@ export function setValue(
  */
 function setItem(program: Program, at: ValuePlace, value: Expression, words: WordsOptions): Change {
   const change = itemChange(program, at.node, Number(at.param), value, words);
-  return change.ok ? { ...change, focus: at.node } : change;
+  if (!change.ok) return change;
+  // After "add ▾", focus stays on it, to add another. An event's "or ▾" is its list's own pill.
+  const list = indexOf(program).get(at.node)?.node;
+  const added = list?.kind === 'arrayOf' && Number(at.param) === list.items.length;
+  return {
+    ...change,
+    focus: at.node,
+    ...(added && !listenerListOf(program, at.node) ? { focusAt: addKey(at.node) } : {}),
+  };
 }
 
 /**

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readingVoice, ReadingVoiceContext } from '../speech/readingVoice.ts';
 import { LearnPanel } from './LearnPanel.tsx';
 import { TipBubble } from './TipBubble.tsx';
-import { readTips } from './tips.ts';
+import { aiTip, readTips } from './tips.ts';
 import { useTips } from './useTips.ts';
 
 // The first-time tips (decision 0077; Direction A 13a and 13c): each shows once, the first time
@@ -95,6 +95,95 @@ describe('first-time tips', () => {
     await user.click(rehearse);
     expect(tip('Rehearse')).toBeNull();
     expect(readTips('sam').seen).toEqual(['Rehearse']);
+  });
+
+  describe('for the AI mark, which nobody presses', () => {
+    /** A block's row with the mark that's saved with a film, in view or scrolled off. */
+    const badge = (top: number) => {
+      const row = document.createElement('div');
+      row.innerHTML = '<span class="ss-ai-saved">AI</span>';
+      document.body.append(row);
+      const mark = row.firstElementChild!;
+      mark.getBoundingClientRect = () => new DOMRect(100, top, 30, 20);
+      return row;
+    };
+    let under: Element | null = null;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      under = null;
+      document.elementFromPoint = () => under;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      document.querySelectorAll('.ss-ai-saved').forEach((mark) => mark.parentElement!.remove());
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    });
+    /** Time for a look, then for the tip to be placed, as it's hidden until then. */
+    const wait = () => {
+      act(() => void vi.advanceTimersByTime(3000));
+      act(() => void vi.advanceTimersByTime(100));
+    };
+
+    it('shows as one first comes into view, and once only', () => {
+      render(<Harness />);
+      wait();
+      expect(tip('AI')).toBeNull();
+      const row = badge(200);
+      under = row;
+      wait();
+      expect(tip('AI')?.textContent).toMatch(/A pencil means it’s been changed since/);
+      expect(readTips('sam').seen).toEqual(['AI']);
+      act(() => within(tip('AI')!).getByRole('button', { name: 'Got it' }).click());
+      wait();
+      expect(tip('AI')).toBeNull();
+    });
+
+    it('waits while the mark is out of view, or something lies over it', () => {
+      render(<Harness />);
+      const row = badge(5000);
+      under = row;
+      wait();
+      expect(tip('AI')).toBeNull();
+      row.firstElementChild!.getBoundingClientRect = () => new DOMRect(100, 200, 30, 20);
+      under = document.body;
+      wait();
+      expect(tip('AI')).toBeNull();
+      under = row;
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
+
+    it('waits while something is being dragged, so it never covers where it goes', () => {
+      render(<Harness />);
+      const press = (type: string) =>
+        act(() => void document.body.dispatchEvent(new PointerEvent(type, { bubbles: true })));
+      press('pointerdown');
+      under = badge(200);
+      wait();
+      expect(tip('AI')).toBeNull();
+      expect(readTips('sam').seen).toEqual([]);
+      press('pointerup');
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
+
+    it('goes beside the top one, whatever their order in the page', () => {
+      badge(400);
+      const above = badge(200);
+      document.elementFromPoint = (_, y) =>
+        document.querySelectorAll('.ss-ai-saved')[y > 300 ? 0 : 1]!;
+      expect(aiTip()?.anchor).toBe(above.firstElementChild);
+    });
+
+    it('waits while tips can’t show, and isn’t counted as seen', () => {
+      const { rerender } = render(<Harness blocked />);
+      under = badge(200);
+      wait();
+      expect(readTips('sam').seen).toEqual([]);
+      rerender(<Harness />);
+      wait();
+      expect(tip('AI')).toBeTruthy();
+    });
   });
 
   it('finds Shot from one of its choices, and goes with a press anywhere else or Escape', async () => {

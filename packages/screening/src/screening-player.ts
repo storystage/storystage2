@@ -14,24 +14,31 @@
  * In a film with a scene that waits for the viewer, measuring can't know how long that takes or
  * where a click leads, so there the live run leads instead (`LiveFilm`; the owner's choice of
  * 25 Dec 2026): the captions, voices, music, sounds, label and bar follow the picture, as in
- * Rehearse, and the film waits until the viewer clicks or presses a key.
+ * Rehearse, and the film waits until the viewer clicks or presses a key. A film that asks questions
+ * (spec 22, section 7) is followed so too: at each one everything holds until `answer`. And so is one
+ * with chances, which are new each time it's played from the beginning (section 7.3).
  */
+import type { FilmValues } from '@storystage/ast';
 import { captionsAt, captionsFor, type Caption, type CaptionText } from '@storystage/export';
 import {
   LiveClock,
   Playback,
   fastForward,
   measure,
+  type AskedQuestion,
+  type ShownVariable,
   type PlaybackEvent,
   type PlaybackOptions,
   type RuntimeWorker,
   type Timeline,
+  type ViewerControl,
 } from '@storystage/playback';
-import type { Production, SceneId } from '@storystage/production';
+import { asksViewer, hasChances, type Production, type SceneId } from '@storystage/production';
+import type { Answer } from '@storystage/runtime';
 import type { LiveSounds } from '@storystage/sound';
 import type { FrameImage, Stage } from '@storystage/stage';
-import type { Micros } from '@storystage/story-api';
-import { LiveFilm, type LiveSound, type Showing } from './live-film.ts';
+import { micros, soundPart, type Micros } from '@storystage/story-api';
+import { LiveFilm, type LiveSound, type Showing, type Start } from './live-film.ts';
 import type { RoughCutError } from './RoughCut.tsx';
 import { sceneAt, segments, type Segment } from './rough-cut.ts';
 import type { HeardLine, LinesMade, ScreeningSpeech } from './screening-speech.ts';
@@ -48,6 +55,13 @@ export type ScreeningVoices = Pick<
   'prepare' | 'heard' | 'from' | 'follow' | 'stop'
 >;
 
+/** Where a film goes on from: a scene, and what the film's variables hold as it begins. */
+export interface PlaceToPlay {
+  readonly scene: SceneId;
+  /** One that isn't here has its first value. */
+  readonly variables: FilmValues;
+}
+
 export interface ScreeningPlayerOptions {
   readonly production: Production;
   /** The stage the learner sees. The host makes it and disposes of it. */
@@ -57,6 +71,11 @@ export interface ScreeningPlayerOptions {
   /** Starts a runtime worker (`startRuntimeWorker`). The player ends every one it starts. */
   readonly startWorker: () => RuntimeWorker;
   readonly seed: number;
+  /**
+   * A new seed, for an interactive film's chances each time it's played from the beginning. It's never
+   * saved: measuring, exports and a jump into the film keep `seed`.
+   */
+  readonly newSeed?: () => number;
   /**
    * Keeps the picture as it is while the film runs ahead to a moment (`true`), then lets it draw
    * again (`false`): drawn at that speed, a light or sky change could flash.
@@ -78,9 +97,22 @@ export interface ScreeningPlayerOptions {
    * made on the first Play, as the music is; `null` where there's no audio or no voices.
    */
   readonly speech?: (timeline: Timeline) => ScreeningVoices | null;
+  /**
+   * What the viewer's own play has done, for the place it saves (spec 22, section 3). That's one from
+   * the film's beginning, or from `playFrom`. After a jump the film's variables are the measured
+   * film's, not the viewer's, so it says no more until they play from one of those again.
+   */
+  readonly own?: {
+    /** Another scene began. Not the one it was played from, which is where they were already. */
+    scene(scene: SceneId, variables: FilmValues): void;
+    /** The film got to its end: it wasn't stopped, and nothing went wrong. */
+    ended(): void;
+  };
 }
 
 const MICROS = 1_000_000;
+
+const anySeed = () => Math.floor(Math.random() * 2 ** 31);
 
 /**
  * Tells `sounds` the measured film from film time `t`: each scene from the one playing at `t`,
@@ -110,7 +142,16 @@ export function soundFrom(
       m.start >= s.start &&
       m.start < s.start + s.length &&
       m.start + m.duration > t
-        ? [{ kind: 'sound', seq, sound: m.sound, start: m.start - s.start, duration: m.duration }]
+        ? [
+            {
+              kind: 'sound',
+              seq,
+              sound: m.sound,
+              start: m.start - s.start,
+              duration: m.duration,
+              ...soundPart(m),
+            },
+          ]
         : [],
     );
     if (commands.length > 0) sounds.commands(s.scene, commands, s.start / MICROS);
@@ -135,6 +176,7 @@ function tellSounds(made: ScreeningSounds, start: Micros, sounds: readonly LiveS
       sound: s.sound,
       start: s.start - start,
       duration: s.duration,
+      ...soundPart(s),
     })),
     start / MICROS,
   );
@@ -161,14 +203,27 @@ export interface ScreeningState {
    * can lead where the measured film never went. `null` in any other film, whose time says it.
    */
   readonly showing: Showing | null;
-  /** The scene on the stage has done its own blocks, and waits for a click or a key. */
+  /** The scene on the stage has done its own blocks, and waits for the viewer. */
   readonly waiting: boolean;
   /** The viewer's click or key has made the scene on the stage its own, not as it was measured. */
   readonly changed: boolean;
+  /**
+   * What the film asks the viewer now. It's held there, still `playing`, until `answer`. A film
+   * paused or moved while it asks keeps or drops the question with its picture.
+   */
+  readonly question: AskedQuestion | null;
+  /** The variables on the screen now, at most as many as the maker chose to show (spec 22, 2.1). */
+  readonly shown: readonly ShownVariable[];
   readonly error: RoughCutError | null;
   /** The captions showing now, earliest first; a thought with where its own words start. */
   readonly captions: readonly CaptionText[];
 }
+
+/**
+ * How long a scene that waits for the viewer is measured past its planned length (S1, 30 Dec 2026):
+ * a game may never end by itself, and ten minutes of one can take as long to measure as to play.
+ */
+const WAITS_PAST = micros(60);
 
 export class ScreeningPlayer {
   private readonly options: ScreeningPlayerOptions;
@@ -179,6 +234,8 @@ export class ScreeningPlayer {
   private live: LiveFilm | null = null;
   /** The sounds have been told where the live run is, so they follow it as it goes. */
   private following = false;
+  /** Where the joystick is, for a run that a jump makes: the page says only when it changes. */
+  private push: (ViewerControl & { readonly kind: 'steer' }) | null = null;
   private playback: Playback | null = null;
   /** The film time the current driver's time 0 stands for. */
   private offset: Micros = 0;
@@ -195,6 +252,21 @@ export class ScreeningPlayer {
    */
   private drawing: Playback | null = null;
   private disposed = false;
+  /** The film is where a play of the viewer's own starts, and hasn't been played from there. */
+  private atStart = false;
+  /** The move under way, if any: the last one asked for, and when it's made. */
+  private moving: { readonly fresh: boolean; readonly made: Promise<void> } | null = null;
+  /** Counts the moves asked for, so that an earlier one gives way. */
+  private turn = 0;
+  /** This play is the viewer's own (`ScreeningPlayerOptions.own`). */
+  private isOwn = false;
+  /** Something went wrong in this play, so its end isn't the film's. */
+  private failed = false;
+  /**
+   * The saved place this play began at, until its next scene. If the film stops with an error there,
+   * Play tries that place again, with the variables that were saved.
+   */
+  private carried: PlaceToPlay | null = null;
   /**
    * The film's music and sounds, and its speak lines, once made (`null` without audio), with
    * their files read and lines made.
@@ -212,6 +284,8 @@ export class ScreeningPlayer {
     showing: null,
     waiting: false,
     changed: false,
+    question: null,
+    shown: [],
     error: null,
     captions: [],
   };
@@ -238,18 +312,12 @@ export class ScreeningPlayer {
         port: worker.port,
         terminate: worker.terminate,
         seed: this.options.seed,
+        waitsPast: WAITS_PAST,
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
         ...(signal ? { signal } : {}),
       });
       if (this.disposed) return null;
-      this.captionList = captionsFor(timeline.lines, this.options.production.script);
-      // A film that stops with an error says so at once, not only when play gets there.
-      const error =
-        timeline.end.kind === 'error'
-          ? { words: timeline.end.words, node: timeline.end.error.node }
-          : null;
-      this.set({ timeline, time: 0, error });
-      return timeline;
+      return this.measured(timeline);
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return null;
       throw e;
@@ -259,11 +327,71 @@ export class ScreeningPlayer {
   }
 
   /**
+   * The film as it was measured before, for one that hasn't changed: a new stage for it needn't
+   * measure it again (`prepare`).
+   */
+  measured(timeline: Timeline): Timeline {
+    this.captionList = captionsFor(timeline.lines, this.options.production.script);
+    // A film that stops with an error says so at once, not only when play gets there.
+    const error =
+      timeline.end.kind === 'error'
+        ? { words: timeline.end.words, node: timeline.end.error.node }
+        : null;
+    this.set({ timeline, time: 0, error });
+    return timeline;
+  }
+
+  /**
    * Plays from `from`, or else from where the film is; from the start again if it had ended.
    * `state.starting` says so at once, until it plays. Pressed again meanwhile, it does nothing
    * more; `pause` stops it from starting.
    */
   async play(from?: Micros): Promise<void> {
+    const again = this.again(from);
+    if (again) return this.playFrom(again);
+    const to = this.jumpFor(from);
+    await this.begin(to ?? this.state.time, () => (to === null ? undefined : this.seek(to)));
+  }
+
+  /** Plays from a place that was saved: its scene again, from where that begins. */
+  async playFrom(place: PlaceToPlay): Promise<void> {
+    await this.begin(place, () => this.move(place, true));
+  }
+
+  /** Whether this play is the viewer's own, from the beginning or a saved place, and not ended. */
+  get playIsOwn(): boolean {
+    // So is one that's still getting going, or couldn't from its saved place.
+    return this.isOwn || this.carried !== null || this.moving?.fresh === true;
+  }
+
+  /** Whether `play(from)` would play the film from its beginning, or from `playFrom`'s place again. */
+  playsFromStart(from?: Micros): boolean {
+    // Play waits for a move under way, so it's from where that goes: the first scene may still be
+    // starting when Play is pressed.
+    if (from === undefined && this.moving) return this.moving.fresh && !this.state.playing;
+    if (this.again(from)) return false;
+    const to = this.jumpFor(from);
+    return to === null ? this.atStart : to <= 0;
+  }
+
+  /** The saved place that Play tries again. */
+  private again(from?: Micros): PlaceToPlay | null {
+    return from === undefined && this.state.error ? this.carried : null;
+  }
+
+  /** Where Play has to move the film to first; `null` if it goes on from where it is. */
+  private jumpFor(from?: Micros): Micros | null {
+    if (from !== undefined) return from;
+    const atEnd = this.state.time >= (this.state.timeline?.length ?? 0);
+    if (this.playback && !this.playback.ended() && !atEnd) return null;
+    return atEnd ? 0 : this.state.time;
+  }
+
+  /** Starts the film once `moved` has put it at `to`. */
+  private async begin(
+    to: Micros | PlaceToPlay,
+    moved: () => Promise<void> | undefined,
+  ): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed || this.press) return;
     const press = {};
@@ -273,21 +401,61 @@ export class ScreeningPlayer {
     try {
       const sounds = this.soundsFor(timeline);
       this.set({ starting: { voices: this.voicesMade } });
-      const atEnd = this.state.time >= timeline.length;
-      if (from !== undefined || !this.playback || this.playback.ended() || atEnd)
-        await this.seek(from ?? (atEnd ? 0 : this.state.time));
-      await sounds.ready;
+      // What's heard there is read while the picture gets there.
+      const read = this.readSounds(to);
+      let at = typeof to === 'number' ? to : this.placeOf(this.segments(timeline), to.scene).start;
+      await moved();
+      // It couldn't start, or was paused: nothing waits for the voices.
+      if (this.press !== press) return;
+      await Promise.all([sounds.ready, read]);
       // A jump made while the lines were: the film plays from there.
-      while (this.busy) await this.busy;
+      await this.settled();
+      for (let now = this.state.time; this.press === press && now !== at; now = this.state.time) {
+        await this.readSounds((at = now));
+        await this.settled();
+      }
       if (this.disposed || this.press !== press || this.state.timeline !== timeline) return;
       this.press = null;
-      this.clock.play();
+      if (this.atStart) this.isOwn = true;
+      this.atStart = false;
       if (this.playback) this.playback.paused = false;
       this.set({ playing: true, starting: null });
-      this.sound();
+      this.run();
     } finally {
       if (this.press === press) this.notStarting();
     }
+  }
+
+  /**
+   * Once no move is under way. Not `busy`: a move waiting for another isn't yet, and one that a
+   * later move cut short may clear it while that one goes on. Asked again and again then, the page
+   * would never go on.
+   */
+  private async settled(): Promise<void> {
+    while (this.moving) await this.moving.made;
+  }
+
+  private readonly segments = (timeline: Timeline) => segments(this.options.production, timeline);
+
+  /** The clock and what's heard go on from the picture, unless a question holds them. */
+  private run(): void {
+    if (this.state.question) return;
+    this.clock.play();
+    this.sound();
+  }
+
+  /**
+   * The viewer's answer to the question with this `id`, and the film goes on, or will on Play.
+   * `false`, and it goes on asking, if the answer doesn't fit or that isn't what's asked now.
+   */
+  answer(id: number, value: Answer): boolean {
+    return this.playback?.answer(id, value) ?? false;
+  }
+
+  /** What the viewer does with the joystick and its two buttons (spec 22, section 5.2). */
+  control(act: ViewerControl): void {
+    if (act.kind === 'steer') this.push = act.across !== 0 || act.forwards !== 0 ? act : null;
+    this.playback?.control(act);
   }
 
   /** The film isn't starting any more: it was stopped first, or couldn't. */
@@ -313,21 +481,55 @@ export class ScreeningPlayer {
    * (spec 08, section 1). Playing or paused stays as it was.
    */
   async seek(t: Micros): Promise<void> {
+    await this.move(t, t <= 0);
+  }
+
+  /** `fresh`: a play of the viewer's own starts there, so its chances are new. */
+  private async move(to: Micros | PlaceToPlay, fresh: boolean): Promise<void> {
+    const moving = { fresh, made: this.moveTo(to, fresh) };
+    this.moving = moving;
+    try {
+      await moving.made;
+    } finally {
+      if (this.moving === moving) this.moving = null;
+    }
+  }
+
+  private async moveTo(to: Micros | PlaceToPlay, fresh: boolean): Promise<void> {
     const timeline = this.state.timeline;
     if (!timeline || this.disposed) return;
+    this.atStart = false;
+    this.isOwn = false;
+    this.carried = null;
     // The picture jumps at once, so the sounds go quiet now, and come back from there after.
     if (this.state.playing) {
       this.sounds?.made?.end();
       this.sounds?.speech?.stop();
+      // While the picture catches up. One that's late starts part-way in.
+      void this.readSounds(to);
     }
-    await this.busy;
+    // One at a time, and only the last one asked for: any other waits for that and does nothing.
+    const turn = ++this.turn;
+    while (this.busy) await this.busy;
+    if (turn !== this.turn) return this.moving?.made;
+    if (this.disposed) return;
     const all = segments(this.options.production, timeline);
-    const segment = sceneAt(all, t);
-    if (!segment) return;
-    const waits = all.some((s) => s.waits);
+    const place = typeof to === 'number' ? null : to;
+    const from = place ? this.placeOf(all, place.scene) : sceneAt(all, to as Micros);
+    if (!from) return;
+    const { segment, start } = 'length' in from ? { segment: from, start: from.start } : from;
+    const t = place ? start : (to as Micros);
+    const { production } = this.options;
+    const waits = this.isLive(timeline);
+    const seed =
+      fresh && hasChances(production) ? (this.options.newSeed ?? anySeed)() : this.options.seed;
+    // As the measured film left them, so a jump shows what playing up to there would.
+    const n = all.findIndex((s) => s === segment);
+    const variables = place ? place.variables : timeline.scenes[n]?.variables;
     this.options.hold?.(true);
     this.busy = (async () => {
       this.playback?.dispose();
+      if (this.state.question) this.set({ question: null });
       const worker = this.options.startWorker();
       const playback = new Playback({
         production: this.options.production,
@@ -336,8 +538,10 @@ export class ScreeningPlayer {
         terminate: worker.terminate,
         mode: 'production',
         viewer: true,
-        seed: this.options.seed,
-        from: segment.scene,
+        seed,
+        from: from.scene,
+        before: timeline.scenes.slice(0, Math.max(0, n)).map((s) => s.scene),
+        ...(variables ? { variables } : {}),
         // Every block's start, for the frame a click leads to.
         ...(waits ? { trace: true } : {}),
         ...(this.options.shelf ? { shelf: this.options.shelf } : {}),
@@ -345,18 +549,53 @@ export class ScreeningPlayer {
       playback.paused = !this.state.playing;
       playback.on((e) => this.heard(e));
       this.playback = playback;
-      this.offset = segment.start;
+      this.offset = start;
       this.following = false;
-      this.live = waits ? new LiveFilm(this.options.production, all, segment) : null;
+      this.failed = false;
+      // Nor is a saved place as it was measured: its variables are the viewer's.
+      const other = seed !== this.options.seed || place !== null;
+      this.live =
+        waits || segment === null
+          ? new LiveFilm(production, all, { scene: from.scene, start, segment }, other)
+          : null;
       if (this.live) this.captionList = [];
+      // Before it starts, so what stops this jump is said.
+      if (this.state.error) this.set({ error: null });
       await playback.start();
-      if (t > segment.start) await fastForward(playback, 0, t - segment.start);
-      this.clock.setTime(t);
-      this.set({ time: t, error: null, ...this.liveState(t), captions: this.captionsAt(t) });
-      if (this.state.playing) this.sound();
+      this.carried = place;
+      if (t > start) await fastForward(playback, 0, t - start);
+      // From here on, as the way here was the film's own. Paused, it isn't heard.
+      if (this.push) playback.control(this.push);
+      // A question there may hold the picture a moment before.
+      const at = this.held() ?? t;
+      this.clock.setTime(at);
+      this.set({
+        time: at,
+        shown: playback.shown(),
+        ...this.liveState(at),
+        captions: this.captionsAt(at),
+      });
+      // Moved there while it plays, it's a jump, as nobody has asked for it from the start.
+      this.atStart = fresh && !this.state.playing;
+      if (this.state.playing) this.run();
     })().finally(() => this.options.hold?.(false));
-    await this.busy;
-    this.busy = null;
+    try {
+      await this.busy;
+    } finally {
+      // A jump that failed doesn't stop the next.
+      this.busy = null;
+    }
+  }
+
+  /**
+   * A scene that was saved, on the bar. One the measured film never played has no part of it: the
+   * bar stays at the start of the last scene there before it, in the running order.
+   */
+  private placeOf(all: readonly Segment[], scene: SceneId): Start {
+    const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
+    const segment = all.find((s) => s.scene === scene) ?? null;
+    const before = all.filter((s) => order.indexOf(s.scene) < order.indexOf(scene));
+    return { scene, segment, start: (segment ?? before.at(-1))?.start ?? 0 };
   }
 
   /**
@@ -378,7 +617,8 @@ export class ScreeningPlayer {
       at > this.state.time ||
       this.live?.touched === true ||
       this.live?.scene.segment === null;
-    if (!this.playback || other) await this.seek(at);
+    // As it was measured, so its chances are too.
+    if (!this.playback || other) await this.move(at, false);
     else await this.busy;
     return this.options.stage.picture(at - target.start, width, height);
   }
@@ -418,17 +658,18 @@ export class ScreeningPlayer {
   async tick(): Promise<void> {
     const timeline = this.state.timeline;
     const playback = this.playback;
-    if (!timeline || !playback || !this.state.playing || this.busy) return;
+    if (!timeline || !playback || !this.state.playing || this.busy || this.state.question) return;
     if (this.drawing === playback) return;
     this.drawing = playback;
     const live = this.live;
-    const t = live ? this.clock.time() : Math.min(this.clock.time(), timeline.length);
+    const now = live ? this.clock.time() : Math.min(this.clock.time(), timeline.length);
     try {
-      await playback.frame(t - this.offset);
+      await playback.frame(now - this.offset);
     } finally {
       if (this.drawing === playback) this.drawing = null;
     }
     if (this.disposed || this.playback !== playback) return;
+    const t = this.held() ?? now;
     const over = playback.ended() || (!live && t >= timeline.length);
     if (over) {
       this.clock.pause();
@@ -444,6 +685,14 @@ export class ScreeningPlayer {
       ...(over ? { waiting: false } : {}),
       captions: this.captionsAt(t),
     });
+    // A film that stops with an error, or can't go on, has ended too (S8). One that waits for
+    // nobody is over at its measured length, before the driver says so, and measuring may have
+    // stopped short of its end.
+    const there = playback.ended() || timeline.end.kind === 'ended';
+    if (over && there && this.isOwn && !this.failed) {
+      this.isOwn = false;
+      this.options.own?.ended();
+    }
   }
 
   /** Ends the workers and stops listening. The shown stage is the host's. */
@@ -456,6 +705,12 @@ export class ScreeningPlayer {
     this.playback?.dispose();
     this.playback = null;
     this.listeners.clear();
+  }
+
+  /** Where on the clock a question holds the picture, or `null`. */
+  private held(): Micros | null {
+    const at = this.playback?.heldAt() ?? null;
+    return at === null ? null : this.offset + at;
   }
 
   /** What only a film that waits for the viewer says: where the picture is. */
@@ -510,6 +765,24 @@ export class ScreeningPlayer {
 
   private heard(e: PlaybackEvent): void {
     if (this.live) this.follow(this.live, e);
+    if (e.kind === 'shown') {
+      this.set({ shown: e.shown });
+      return;
+    }
+    if (e.kind === 'question') {
+      this.set({ question: e.question });
+      if (e.question) {
+        this.clock.pause();
+        this.clock.setTime(this.offset + e.at);
+        this.sounds?.made?.pause();
+        this.sounds?.speech?.stop();
+      } else if (this.state.playing && !this.busy) this.run();
+    }
+    if (e.kind === 'error' || e.kind === 'fault') this.failed = true;
+    if (e.kind === 'scene') {
+      this.carried = null;
+      if (this.isOwn) this.options.own?.scene(e.scene, e.variables);
+    }
     if (e.kind === 'error') {
       this.clock.pause();
       this.sounds?.made?.pause();
@@ -519,20 +792,43 @@ export class ScreeningPlayer {
     }
   }
 
+  /** Whether the viewer or chance decides what happens, so measuring the film can't tell it all. */
+  isLive(timeline: Timeline): boolean {
+    const { production } = this.options;
+    return timeline.scenes.some((s) => s.waits) || asksViewer(production) || hasChances(production);
+  }
+
+  /** Reads the music and sounds heard soon after `to`, and more if there's room. */
+  private async readSounds(to: Micros | PlaceToPlay): Promise<void> {
+    const { timeline } = this.state;
+    if (!timeline) return;
+    // One the measured film never played comes after the one before it, as in the running order.
+    const all = this.segments(timeline);
+    const saved = typeof to === 'number' ? null : this.placeOf(all, to.scene);
+    const before = saved && !saved.segment && all.find((s) => s.start === saved.start);
+    const t = (saved ? saved.start : (to as Micros)) + (before ? before.length : 0);
+    // The scenes as they played, which "go to scene" can take out of their order. In a live film,
+    // any may come next.
+    const order =
+      this.isLive(timeline) || saved?.segment === null
+        ? this.options.production.manifest.runningOrder.map((r) => r.scene)
+        : timeline.scenes.map((s) => s.scene);
+    // A file that won't read is silent, and the film plays on.
+    await this.sounds?.made?.prepare(order, t / MICROS).catch(() => undefined);
+  }
+
   /**
-   * The film's music and sounds, and its speak lines, made the first time: reading every file
-   * they need, and making every line not made yet, as the export does before it starts.
+   * The film's music and sounds, and its speak lines, made the first time: every line not made yet
+   * is, as the export does before it starts.
    */
   private soundsFor(timeline: Timeline): { ready: Promise<void> } {
     if (!this.sounds) {
       const made = this.options.sounds?.(timeline) ?? null;
       const speech = this.options.speech?.(timeline) ?? null;
-      const order = this.options.production.manifest.runningOrder.map((r) => r.scene);
-      // A file that won't read, or a line that can't be made, is silent, and the film plays on.
-      const ready = Promise.all([
-        made?.prepare(order).catch(() => undefined),
+      // A line that can't be made is silent, and the film plays on.
+      const ready = Promise.resolve(
         speech?.prepare((made) => this.linesMade(made)).catch(() => undefined),
-      ]).then(() => void (this.voicesMade = null));
+      ).then(() => void (this.voicesMade = null));
       this.sounds = { made, speech, ready };
     }
     return this.sounds;

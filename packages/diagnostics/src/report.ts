@@ -62,7 +62,9 @@ const section = (title: string) => ['', `== ${title} ==`];
 function policyLines(p: PolicyInForce): string[] {
   return [
     t('report.policySource', { source: p.source + (p.trusted ? '' : ' (narrowing only)') }),
-    t('report.policySet', { keys: p.set.length ? p.set.join(', ') : t('report.policyNone') }),
+    t(p.trusted ? 'report.policySet' : 'report.policyInUse', {
+      keys: p.set.length ? p.set.join(', ') : t('report.policyNone'),
+    }),
     `prompter.level: ${p.prompter.level}`,
     `prompter.voiceInput: ${p.prompter.voiceInput}`,
     `prompter.dailyCap: ${p.prompter.dailyCap ?? 'none'} (${p.prompter.capAction})`,
@@ -70,7 +72,9 @@ function policyLines(p: PolicyInForce): string[] {
     `editor.default: ${p.editor.default}${p.editor.locked ? ' (locked)' : ''}`,
     `storyboard.allowImportedWithoutStoryboard: ${p.storyboard.allowImportedWithoutStoryboard}`,
     `backstage.import: ${p.backstage.import}, backstage.search: ${p.backstage.search}`,
+    `pictures.add: ${p.pictures.add}`,
     `study.enabled: ${p.study.enabled}`,
+    `progress.save: ${p.progress.save}`,
     `update.channel: ${p.update.channel}${p.update.pin ? `, pinned to ${p.update.pin}` : ''}`,
     `update.automatic: ${p.update.automatic ?? 'not set'}`,
     ...(p.diagnostic ? [`policy file: ${p.diagnostic}`] : []),

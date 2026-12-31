@@ -3,13 +3,15 @@
  * typo can't quietly turn into a free pass or a false failure. Running and scoring it needs the
  * Prompter core, and comes with WP13b.
  */
+import { CONTROL_KINDS, PROMPTER_MODES, type PrompterMode } from '@storystage/prompter';
 import {
-  CONTROL_KINDS,
-  LISTENER_EVENTS,
-  PROMPTER_MODES,
-  type PrompterMode,
-} from '@storystage/prompter';
-import { SHOT_TYPES, STORY_CLASSES, type ShotType, type StoryClass } from '@storystage/story-api';
+  ENTRIES,
+  SHOT_TYPES,
+  STORY_CLASSES,
+  type ShotType,
+  type StoryClass,
+  findEvent,
+} from '@storystage/story-api';
 
 /** How a check is graded: `code` reads the production and the tool calls, `reply` reads the words. */
 export const CHECK_TYPES = {
@@ -27,6 +29,11 @@ export const CHECK_TYPES = {
   no_own_call: 'code',
   argument: 'code',
   control: 'code',
+  decides: 'code',
+  sets_variable: 'code',
+  says_variable: 'code',
+  film_variable: 'code',
+  asks_viewer: 'code',
   event_listener: 'code',
   narrated_steps: 'code',
   no_errors: 'code',
@@ -82,6 +89,8 @@ export const CATEGORIES = [
   'own_moves',
   'effects',
   'markers',
+  'games',
+  'decisions',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -137,12 +146,21 @@ export interface EvalProduction {
     readonly item: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly displayName?: string;
+    /** What a 3D text says as the scene starts. Its `item` is then only its label. */
+    readonly says?: string;
   }[];
   /** Places marked in every scene (spec 04, section 6.12), each turned about its upright axis. */
   readonly markers?: readonly {
     readonly name: string;
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     readonly turn_degrees?: number;
+  }[];
+  /** Tracks in every scene (spec 24). */
+  readonly tracks?: readonly {
+    readonly name: string;
+    readonly looped: boolean;
+    readonly points: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+    readonly gauge?: number;
   }[];
   /** The learner's own procedures and characters' moves (spec 04, section 6.9). */
   readonly procedures?: readonly EvalProcedure[];
@@ -212,7 +230,9 @@ export function checkEvalSet(
         problems.push(`${where}: ${row.start} has no procedure ${String(check.procedure)}.`);
       if (
         typeof check.with === 'string' &&
-        ![...production.objects, ...(production.markers ?? [])].some((o) => o.name === check.with)
+        ![...production.objects, ...(production.markers ?? []), ...(production.tracks ?? [])].some(
+          (o) => o.name === check.with,
+        )
       )
         problems.push(`${where}: ${row.start} has nothing called ${check.with}.`);
       if (check.type === 'has_model') {
@@ -224,9 +244,14 @@ export function checkEvalSet(
       }
       if (check.type === 'control' && !CONTROL_KINDS.includes(check.kind as never))
         problems.push(`${where}: no control block ${String(check.kind)}.`);
+      if (check.type === 'decides')
+        for (const name of check.question === undefined ? [] : [check.question].flat())
+          if (!ENTRIES.some((e) => e.kind === 'function' && e.name === name))
+            problems.push(`${where}: no question ${String(name)}.`);
       if (check.type === 'event_listener')
         for (const kind of eventKinds(check))
-          if (!LISTENER_EVENTS.includes(kind)) problems.push(`${where}: no event ${kind}.`);
+          // Built or not: the joystick's rows wait for its events (WP27.4), as games-06 did.
+          if (!findEvent(kind)) problems.push(`${where}: no event ${kind}.`);
     }
 
     for (const frame of row.request.match(/\bf\d+-\d+\b/g) ?? [])

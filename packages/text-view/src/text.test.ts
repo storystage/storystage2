@@ -1,5 +1,5 @@
 import { nodeId, programText, type Program, type Statement } from '@storystage/ast';
-import { ids, sampleProgram } from '@storystage/ast/testing';
+import { ids, filmProgram, sampleProgram } from '@storystage/ast/testing';
 import { describe, expect, it } from 'vitest';
 import { constantName, javaText } from './java.ts';
 import { linesOf, textOf } from './text.ts';
@@ -23,6 +23,18 @@ const count = (times: number, body: Statement[]): Statement => ({
 });
 
 describe('javaText (Alice’s Java formatter, WP7.6)', () => {
+  it('writes the film’s own variables as a class of their own', () => {
+    const { text } = javaText(filmProgram());
+    expect(text).toContain(`class Film {
+    static WholeNumber coins = 0;
+    static Text word = "hello";
+    static Boolean found = false;
+}
+
+class Scene1 extends Scene {`);
+    expect(text).toContain('Film.coins = Film.coins + 1;');
+  });
+
   it('writes the sample as Java-like text', () => {
     expect(javaText(sampleProgram()).text).toBe(`class Scene1 extends Scene {
     Camera camera;  // set in the scene
@@ -66,6 +78,21 @@ describe('javaText (Alice’s Java formatter, WP7.6)', () => {
     });
 }
 `);
+  });
+
+  it('writes “=, ignoring capitals” as a function of its own', () => {
+    const words = JSON.stringify(sampleProgram()).replace('"op":"less"', '"op":"sameWord"');
+    expect(javaText(JSON.parse(words)).text).toContain('if (sameWord(x, 2.0) && (!false))');
+  });
+
+  it('writes chance as functions of its own', () => {
+    const p = sampleProgram();
+    const chance = JSON.stringify(p).replace(
+      '"kind":"compare","op":"less","left"',
+      '"kind":"randomNumber","gives":"WholeNumber","from"',
+    );
+    const text = javaText(JSON.parse(chance.replace(/("from":\{[^{}]*\},)"right"/, '$1"to"'))).text;
+    expect(text).toContain('randomWholeNumber(x, 2.0)');
   });
 
   it('has a span for every node the Python-like text has', () => {

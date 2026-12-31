@@ -17,6 +17,8 @@ import {
 
 /** What the box shows: thousandths. */
 const FORMAT = { maximumFractionDigits: 3 };
+/** For a percentage, from 0 to 100: "50%". */
+const PERCENT = { ...FORMAT, style: 'unit', unit: 'percent' } as const;
 const asShown = (value: number) => Math.round(value * 1000) / 1000 + 0;
 
 /** The first multiple of `step` past `value`, up (1) or down (-1). */
@@ -33,7 +35,13 @@ interface Range {
 }
 
 /** The keys that step a number box, before React Aria's own, which go by whole numbers. */
-function StepKeys({ min, max, step, children }: Range & { children: ReactNode }) {
+function StepKeys({
+  min,
+  max,
+  step,
+  format,
+  children,
+}: Range & { format: Intl.NumberFormatOptions; children: ReactNode }) {
   const state = useContext(NumberFieldStateContext);
   const { locale } = useLocale();
   const onKeyDownCapture = (k: KeyboardEvent) => {
@@ -61,7 +69,7 @@ function StepKeys({ min, max, step, children }: Range & { children: ReactNode })
     const value = Math.min(max, Math.max(min, to));
     state.setNumberValue(value);
     // Said too for when that's the number it already has: what was typed over it goes.
-    state.setInputValue(new Intl.NumberFormat(locale, FORMAT).format(value));
+    state.setInputValue(new Intl.NumberFormat(locale, format).format(value));
   };
   return (
     <div className="pr-number-keys" onKeyDownCapture={onKeyDownCapture}>
@@ -74,6 +82,7 @@ export function NumberBox({
   label,
   value,
   limits,
+  percent = false,
   isDisabled,
   onChange,
   onDone,
@@ -82,6 +91,8 @@ export function NumberBox({
   value: number;
   /** How far it goes, widened to take in the value it has, and its step. */
   limits: Range;
+  /** Shown with a percent sign. */
+  percent?: boolean;
   isDisabled: boolean;
   onChange: (value: number) => void;
   /** Focus has left the box. */
@@ -89,6 +100,7 @@ export function NumberBox({
 }) {
   // As shown, so leaving the box untouched changes nothing that's finer than it shows.
   const now = asShown(value);
+  const format = percent ? PERCENT : FORMAT;
   const min = Math.min(limits.min, now);
   const max = Math.max(limits.max, now);
   return (
@@ -100,14 +112,14 @@ export function NumberBox({
       isDisabled={isDisabled}
       // A scroll of the panel past the box would change it, and by whole numbers.
       isWheelDisabled
-      formatOptions={FORMAT}
+      formatOptions={format}
       onChange={(next) => {
         if (Number.isFinite(next) && next !== now) onChange(next);
       }}
       onBlur={onDone}
     >
       <Label className="pr-number-label">{label}</Label>
-      <StepKeys min={min} max={max} step={limits.step}>
+      <StepKeys min={min} max={max} step={limits.step} format={format}>
         <Input className="ss-input pr-number-input" />
       </StepKeys>
     </NumberField>

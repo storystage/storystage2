@@ -4,117 +4,47 @@
  * gives who can do a step there and every block each of them can use, the learner's own first
  * (`stepActors`, `stepBlocks`), so a step can call "waddle" as the Prompter can. A change step
  * sets its value and a when step its objects and number, so every problem the check marks can be
- * put right here. Nothing is built and nothing is asked of the Prompter; the panel checks the step
- * again and writes its words from its fields.
+ * put right here. A decision and a variable's step have forms of their own (`ValueSteps.tsx`; spec
+ * 04 section 6.13). Nothing is built and nothing is asked of the Prompter; the panel checks the
+ * step again and writes its words from its fields.
  */
 import {
   SETTABLE_PROPERTIES,
+  choiceArg,
+  holdable,
+  isDecision,
+  objectArgs,
   settingWords,
-  splitJoint,
   type PlanStep,
   type StepBlock,
-  type StepInput,
 } from '@storystage/prompter';
-import { jointWord, skeletonOf } from '@storystage/backstage';
-import {
-  DETAILS,
-  enumValues,
-  findEvent,
-  isEnumName,
-  type JointName,
-  type StoryClass,
-  type TypeName,
-} from '@storystage/story-api';
-import { arrowOf, splitWords, word } from '@storystage/story-api/editing';
+import { DETAILS, findEvent } from '@storystage/story-api';
 import { Button, Checkbox, Dialog, heldWords } from '@storystage/ui';
 import { useId, useState } from 'react';
-import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
+import {
+  Setting,
+  clamp,
+  filledNumber,
+  objectWords,
+  offered,
+  settingsFor,
+  targetFor,
+  withCurrent,
+  withDetail,
+  type Shown,
+  type StepChoices,
+  type StepWorld,
+} from './stepSettings.tsx';
+import {
+  QuestionFields,
+  SetFields,
+  VariableFields,
+  questionTypes,
+  setTypes,
+} from './ValueSteps.tsx';
 
-/** What a step is edited against beyond what the panel gives: the scene's script lines. */
-export interface StepWorld {
-  /** The scene's script lines, in order, with their words. */
-  readonly lines: readonly { readonly id: string; readonly words: string }[];
-  /**
-   * An object's class, for a joint's words ("penguin’s mouth" for `penguin.jaw`, from its joint
-   * map, as the editors word it). Without it, or for one it doesn't know, the id is split.
-   */
-  readonly classOf?: (name: string) => StoryClass | null;
-}
-
-/** What the panel gives for one place in the plan (spec 04 section 6.9, "The studio's half"). */
-export interface StepChoices {
-  /** Who can do a step there: `this`, the scene's objects and those earlier steps add. */
-  readonly actors: readonly string[];
-  /** Every block a `do` step of that actor's can use there, the learner's own first. */
-  readonly blocks: (actor: string) => readonly StepBlock[];
-}
-
-type Detail = PlanStep['details'][number];
-
-/** One setting the editor shows: a block's input or an optional detail the step has. */
-interface Shown {
-  readonly name: string;
-  readonly words: string;
-  readonly type: TypeName | null;
-  readonly objects: readonly string[] | null;
-  /** Whether it edits the step's target, not one of its details. */
-  readonly isTarget?: boolean;
-}
-
-/** A first value for a setting a block needs, as `propose_plan` would write it. */
-function startValue(input: Pick<StepInput, 'type' | 'objects' | 'start'>): string {
-  if (input.start !== undefined) return input.start;
-  if (input.objects) return input.objects.find((n) => n !== 'this') ?? input.objects[0] ?? '';
-  const { type } = input;
-  if (!type) return '';
-  if (isEnumName(type)) return enumValues(type)[0] ?? '';
-  if (type === 'Number' || type === 'WholeNumber') return '1';
-  if (type === 'Boolean') return 'true';
-  return '';
-}
-
-/** Whether a step's field fills this input, as the plan check reads it (spec 04 section 6.3). */
-const filledByStep = (
-  input: StepInput,
-  before: readonly Detail[],
-  step: Pick<PlanStep, 'line' | 'target'>,
-) =>
-  !before.some((d) => d.name === input.name) &&
-  ((input.filledBy === 'line' && step.line !== '') ||
-    (input.filledBy === 'target' && step.target !== ''));
-
-/**
- * The block's inputs as details, keeping any value the step already had, then the optional
- * details it had that this block takes too. An input the step's line or target fills is left to
- * them; a block of the learner's takes no optional details.
- */
-function settingsFor(
-  block: StepBlock | undefined,
-  before: readonly Detail[],
-  step: Pick<PlanStep, 'line' | 'target'>,
-): Detail[] {
-  if (!block) return [...before];
-  const inputs = block.inputs
-    .filter((i) => !filledByStep(i, before, step))
-    .map((i) => ({
-      name: i.name,
-      value: before.find((d) => d.name === i.name)?.value ?? startValue(i),
-    }));
-  const extra = before.filter(
-    (d) => !block.inputs.some((i) => i.name === d.name) && block.details.includes(d.name),
-  );
-  return [...inputs, ...extra];
-}
-
-/**
- * The target a step keeps with this block: its own when an input of the block is filled by it,
- * else none, so a step moved to a block that acts on nothing doesn't keep "on the fox".
- */
-const targetFor = (block: StepBlock | undefined, details: readonly Detail[], target: string) =>
-  block?.inputs.some((i) => i.filledBy === 'target' && !details.some((d) => d.name === i.name))
-    ? target
-    : '';
+export type { StepChoices, StepWorld } from './stepSettings.tsx';
 
 /** A step for the end of the plan, to change from there: the first object's first block. */
 export function newStep(choices: StepChoices): PlanStep {
@@ -136,104 +66,6 @@ export function newStep(choices: StepChoices): PlanStep {
   };
 }
 
-/**
- * Who or what, in the editors' words: the scene, an object's name, or an object's joint
- * (`penguin.head`, spec 04 section 6.11) as "penguin’s head", by its class's joint map.
- */
-const objectWords = (name: string, world?: StepWorld) => {
-  if (name === 'this' || name === 'scene') return word('words.scene');
-  const joint = splitJoint(name);
-  if (!joint) return name;
-  const cls = world?.classOf?.(joint.object);
-  const skeleton = cls ? skeletonOf(cls) : null;
-  return words.t('prompter.step.joint', {
-    object: joint.object,
-    joint: skeleton ? jointWord(skeleton, joint.joint as JointName) : splitWords(joint.joint),
-  });
-};
-
-/** An actor the step's place offers, or a joint of one (the panel lists objects only). */
-const offered = (actors: readonly string[], name: string) =>
-  actors.includes(name) || actors.includes(splitJoint(name)?.object ?? '');
-
-/** The names to choose from, with the one the step has kept even when it no longer fits. */
-const withCurrent = (names: readonly string[], current: string) =>
-  current === '' || names.includes(current) ? names : [current, ...names];
-
-/** One setting's control: the block's own choices for its type. */
-function Setting({
-  shown,
-  value,
-  onChange,
-}: {
-  shown: Shown;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
-  const { type, objects } = shown;
-  let control;
-  const select = (options: readonly (readonly [string, string])[]) => (
-    <select id={id} className="pm-select" value={value} onChange={(e) => onChange(e.target.value)}>
-      {options.map(([v, text]) => (
-        <option key={v} value={v}>
-          {text}
-        </option>
-      ))}
-    </select>
-  );
-  if (objects) {
-    control = select(withCurrent(objects, value).map((n) => [n, objectWords(n)] as const));
-  } else if (type && isEnumName(type)) {
-    control = select(
-      enumValues(type).map(
-        (v) =>
-          [v, [arrowOf(type, v), word(`value.${type}.${v}`)].filter(Boolean).join(' ')] as const,
-      ),
-    );
-  } else if (type === 'Boolean') {
-    control = select([
-      ['true', word('words.true')],
-      ['false', word('words.false')],
-    ]);
-  } else if (!type || type === 'Text') {
-    // Words, with Talk to type's mic where it's offered (spec 06 section 1: plan steps are among
-    // the fields a learner can dictate into). Only words: a colour code, a clip's or a sound's
-    // name is a reference, typed as before (S7's review). One step editor is open at a time, so
-    // the setting's name is enough to name the take's field.
-    return (
-      <div className="pm-field" data-text>
-        <SpokenField
-          field={`prompter.step.${shown.name}`}
-          label={shown.words}
-          value={value}
-          maxLength={300}
-          onChange={onChange}
-        />
-      </div>
-    );
-  } else {
-    const number = type === 'Number' || type === 'WholeNumber';
-    control = (
-      <input
-        id={id}
-        className="pm-input"
-        type={number ? 'number' : 'text'}
-        {...(number ? { step: type === 'WholeNumber' ? 1 : 'any' } : {})}
-        value={value}
-        maxLength={300}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  }
-  return (
-    <div className="pm-field">
-      <label htmlFor={id}>{shown.words}</label>
-      {control}
-    </div>
-  );
-}
-
 /** What a block's settings are, to show: each input, the target's in its place, then extras. */
 function shownFor(block: StepBlock | undefined, draft: PlanStep): Shown[] {
   if (!block)
@@ -244,10 +76,17 @@ function shownFor(block: StepBlock | undefined, draft: PlanStep): Shown[] {
       objects: null,
     }));
   const inputs = block.inputs.flatMap((i): Shown[] => {
-    if (draft.details.some((d) => d.name === i.name))
-      return [{ name: i.name, words: i.words, type: i.type, objects: i.objects }];
-    if (i.filledBy === 'target' && draft.target !== '')
-      return [{ name: i.name, words: i.words, type: i.type, objects: i.objects, isTarget: true }];
+    const shown = {
+      name: i.name,
+      words: i.words,
+      type: i.type,
+      objects: i.objects,
+      // The learner's own blocks can't be given who an event gives yet, and a spoken line's voice
+      // is made before the scene runs, so it can't hold a value (spec 04 section 6.13).
+      fixed: (block.own && i.objects !== null) || block.name === 'speakLine',
+    };
+    if (draft.details.some((d) => d.name === i.name)) return [shown];
+    if (i.filledBy === 'target' && draft.target !== '') return [{ ...shown, isTarget: true }];
     // The line, chosen at Which line, or nothing yet.
     return [];
   });
@@ -262,46 +101,39 @@ function shownFor(block: StepBlock | undefined, draft: PlanStep): Shown[] {
   return [...inputs, ...extra];
 }
 
-/**
- * A number left empty keeps the value it had, or the block's first, so the step's words and its
- * build never read "move forward ." (S7, #519).
- */
-function filledNumber(d: Detail, type: TypeName | null, before: readonly Detail[]): Detail {
-  if ((type !== 'Number' && type !== 'WholeNumber') || d.value.trim() !== '') return d;
-  const was = before.find((b) => b.name === d.name)?.value ?? '';
-  return { ...d, value: was.trim() !== '' ? was : '1' };
-}
-
-/** A detail's value set, added at the end when the step hasn't got it. */
-const withDetail = (details: readonly Detail[], name: string, value: string): Detail[] =>
-  details.some((d) => d.name === name)
-    ? details.map((d) => (d.name === name ? { ...d, value } : d))
-    : [...details, { name, value }];
+/** An event's settings that Change step shows, left out of the step when they're empty. */
+const OPTIONAL = ['buttonWords', 'speed'] as const;
+const OPTIONAL_HINTS = {
+  buttonWords: 'prompter.step.buttonHint',
+  speed: 'prompter.step.speedHint',
+} as const;
 
 /** The detail a change step's value is in: by the property's name, or as `value` (S7's check). */
 const changeDetail = (step: PlanStep) =>
   step.details.find((d) => d.name === 'value') ? 'value' : step.action;
 
-/** A when step's event: how many objects it's about, and the number it takes, if any. */
+/**
+ * A when step's event: how many objects it's about, the number it takes, if any, and what else it
+ * has the learner choose: which of the joystick's buttons, and the settings either can go without.
+ */
 function eventOf(step: PlanStep) {
   const event = findEvent(step.action);
   if (!event) return null;
-  const objects = event.args.filter((a) => a.type !== 'Number');
+  const objects = objectArgs(event);
   return {
     who: event.details.includes('setOfVisuals') || objects.length > 0,
     meets: objects.length === 2,
     number: event.args.find((a) => a.type === 'Number')?.name ?? null,
+    choice: choiceArg(event) ?? null,
+    optional: OPTIONAL.filter((name) => event.details.includes(name)),
   };
 }
-
-/** A number as typed, as a whole number from `min` to `max`; `min` when it isn't one. */
-const clamp = (typed: string, min: number, max: number) =>
-  Math.min(max, Math.max(min, Math.round(Number(typed)) || min));
 
 /**
  * Change step N: who, which block, its settings, which line, together and how many times. A
  * repeat step (spec 04 section 6.8) has How many times and Steps inside, with the steps it holds
- * listed under it; a step inside a repeat repeats with it, so has no How many times of its own.
+ * listed under it; a step inside a repeat repeats with it, so has no How many times of its own. An
+ * “If” or an “Otherwise” has its question and Steps inside (section 6.13).
  */
 export function StepEditor({
   step,
@@ -310,6 +142,7 @@ export function StepEditor({
   choices,
   insideMax = null,
   held = null,
+  inChain = false,
   following = number + 1,
   onSave,
   onClose,
@@ -319,11 +152,16 @@ export function StepEditor({
   world: StepWorld;
   /** Who and which blocks, from the panel at this step's place in the plan. */
   choices: StepChoices;
-  /** For a repeat step, the most its Steps inside can be: the run of block steps after it. */
+  /** For a step that holds others, the most its Steps inside can be: the blocks right after it. */
   insideMax?: number | null;
-  /** Inside a repeat: its first step (nothing in the loop is before it), or a later one. */
+  /** Inside a repeat or a decision: its first step (nothing in it is before that), or a later one. */
   held?: 'first' | 'later' | null;
-  /** For a repeat step, the number of the step right after it, its first held step. */
+  /**
+   * For an “If” or an “Otherwise”, whether an “Otherwise” comes after the steps inside it. Nothing
+   * can stand between a chain's parts, so its Steps inside stay as they are.
+   */
+  inChain?: boolean;
+  /** For a step that holds others, the number of the step right after it, its first held step. */
   following?: number;
   /** The step's changed fields, without words: the panel writes them again from these. */
   onSave: (change: Partial<PlanStep>) => void;
@@ -344,8 +182,16 @@ export function StepEditor({
     list: useId(),
   };
   const isRepeat = draft.kind === 'repeat';
+  const decides = isDecision(draft);
+  // Only a block step can repeat, or go with the step before. A step of another kind that says it
+  // does, such as a `when` in an older plan, still shows that setting, so it can be put right.
+  const runs = holdable(draft);
+  const oneCall = !runs && !isRepeat && !decides && draft.kind !== 'variable';
+  const { names } = choices;
   const most = Math.max(1, insideMax ?? 1);
   const holds = clamp(inside, 1, most);
+  /** The numbers of the first `n` steps inside. */
+  const numbersInside = (n: number) => Array.from({ length: n }, (_, k) => following + k);
   const set = (change: Partial<PlanStep>) => setDraft((d) => ({ ...d, ...change }));
   const isDo = draft.kind === 'do';
   const blocks = isDo ? choices.blocks(draft.actor) : [];
@@ -354,7 +200,11 @@ export function StepEditor({
   const event = draft.kind === 'when' ? eventOf(draft) : null;
   // Who can do it: a change step sets an object's own setting, so not the scene's.
   const actors = withCurrent(
-    choices.actors.filter((n) => draft.kind !== 'change' || n !== 'this'),
+    [
+      ...choices.actors.filter((n) => draft.kind !== 'change' || n !== 'this'),
+      // Whoever the event gives can do a block: "the one clicked" (spec 04 section 6.13).
+      ...(isDo ? names.filter((n) => n.acts).map((n) => n.value) : []),
+    ],
     draft.actor,
   );
   const own = blocks.filter((b) => b.own);
@@ -381,9 +231,31 @@ export function StepEditor({
 
   const save = () => {
     if (isRepeat) return onSave({ repeat: clamp(times, 2, 1000), holds });
-    const typeOf = (name: string) =>
-      block?.inputs.find((i) => i.name === name)?.type ?? DETAILS[name]?.type ?? null;
-    const details = draft.details.map((d) => filledNumber(d, typeOf(d.name), step.details));
+    const typeOf = decides
+      ? questionTypes(draft, choices)
+      : draft.kind === 'set'
+        ? setTypes(draft, choices)
+        : (name: string) =>
+            block?.inputs.find((i) => i.name === name)?.type ?? DETAILS[name]?.type ?? null;
+    const details = draft.details
+      .filter((d) => d.value.trim() !== '' || !event?.optional.some((name) => name === d.name))
+      .map((d) => filledNumber(d, typeOf(d.name), step.details));
+    const { actor, action, target } = draft;
+    if (decides)
+      return onSave({ actor, action, target, details, holds: inChain ? step.holds : holds });
+    if (draft.kind === 'variable') {
+      const type = draft.details.find((d) => d.name === 'type')?.value;
+      const isNumber = type === 'Number' || type === 'WholeNumber';
+      return onSave({
+        action: action.trim(),
+        // It can have neither, so a plan that gave it one is put right.
+        together: false,
+        repeat: 1,
+        details: details.map((d) =>
+          d.name === 'value' && isNumber ? filledNumber(d, type, step.details) : d,
+        ),
+      });
+    }
     onSave({
       actor: draft.actor,
       action: draft.action,
@@ -423,9 +295,9 @@ export function StepEditor({
             >
               {actors.map((n) => (
                 <option key={n} value={n}>
-                  {offered(choices.actors, n)
-                    ? objectWords(n, world)
-                    : words.t('prompter.step.notHere', { name: n })}
+                  {offered(choices.actors, n) || names.some((x) => x.value === n && x.acts)
+                    ? objectWords(n, world, names)
+                    : words.t('prompter.step.notHere', { name: objectWords(n, world, names) })}
                 </option>
               ))}
             </select>
@@ -471,6 +343,7 @@ export function StepEditor({
               <Setting
                 key={s.name}
                 shown={s}
+                names={names}
                 value={
                   s.isTarget
                     ? draft.target
@@ -485,6 +358,18 @@ export function StepEditor({
             ))}
           </>
         )}
+        {decides && (
+          <QuestionFields
+            draft={draft}
+            set={set}
+            choices={choices}
+            world={world}
+            // One that asks nothing has to come last.
+            canBePlain={draft.kind === 'otherwise' && !inChain}
+          />
+        )}
+        {draft.kind === 'variable' && <VariableFields draft={draft} set={set} choices={choices} />}
+        {draft.kind === 'set' && <SetFields draft={draft} set={set} choices={choices} />}
         {draft.kind === 'change' &&
           (SETTABLE_PROPERTIES as readonly string[]).includes(draft.action) && (
             <Setting
@@ -539,6 +424,35 @@ export function StepEditor({
             onChange={(value) => set({ details: withDetail(draft.details, event.number!, value) })}
           />
         )}
+        {event?.choice && (
+          <Setting
+            shown={{
+              name: event.choice.name,
+              words: settingWords(event.choice.name),
+              type: event.choice.type,
+              objects: null,
+              choose: true,
+            }}
+            value={draft.details.find((d) => d.name === event.choice!.name)?.value ?? ''}
+            onChange={(value) =>
+              set({ details: withDetail(draft.details, event.choice!.name, value) })
+            }
+          />
+        )}
+        {event?.optional.map((name) => (
+          <Setting
+            key={name}
+            shown={{
+              name,
+              words: settingWords(name),
+              type: DETAILS[name]!.type,
+              objects: null,
+              help: words.t(OPTIONAL_HINTS[name]),
+            }}
+            value={draft.details.find((d) => d.name === name)?.value ?? ''}
+            onChange={(value) => set({ details: withDetail(draft.details, name, value) })}
+          />
+        ))}
         {draft.line !== '' && world.lines.length > 0 && (
           <div className="pm-field" data-text>
             <label htmlFor={ids.line}>{words.t('prompter.step.line')}</label>
@@ -556,7 +470,7 @@ export function StepEditor({
             </select>
           </div>
         )}
-        {!isRepeat && (
+        {(runs || (oneCall && step.together)) && (
           <Checkbox
             isSelected={draft.together}
             onChange={(together) => set({ together })}
@@ -568,7 +482,7 @@ export function StepEditor({
             {words.t('prompter.step.together')}
           </Checkbox>
         )}
-        {held === null && (
+        {held === null && (isRepeat || runs || (oneCall && step.repeat > 1)) && (
           <div className="pm-field">
             <label htmlFor={ids.repeat}>{words.t('prompter.step.repeat')}</label>
             <input
@@ -584,7 +498,12 @@ export function StepEditor({
             />
           </div>
         )}
-        {isRepeat && (
+        {decides && inChain && (
+          <p className="pm-field-note" data-wide>
+            {words.t('prompter.step.insideFixed', { steps: heldWords(numbersInside(step.holds)) })}
+          </p>
+        )}
+        {(isRepeat || (decides && !inChain)) && (
           <div className="pm-field">
             <label htmlFor={ids.inside}>{words.t('prompter.step.inside')}</label>
             <input
@@ -600,8 +519,8 @@ export function StepEditor({
             />
             {/* Which steps, so a child sees them: "Repeats steps 2 and 3." */}
             <p className="pm-field-note" id={ids.list} aria-live="polite">
-              {words.t('prompter.step.insideList', {
-                steps: heldWords(Array.from({ length: holds }, (_, k) => following + k)),
+              {words.t(isRepeat ? 'prompter.step.insideList' : 'prompter.step.insideHolds', {
+                steps: heldWords(numbersInside(holds)),
               })}
             </p>
           </div>

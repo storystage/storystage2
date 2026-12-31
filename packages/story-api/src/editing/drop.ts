@@ -15,11 +15,14 @@ import type {
   Program,
   Statement,
   StatementSlot,
+  TypeRef,
 } from '@storystage/ast';
 import { checkProgram, type ProgramCheckOptions } from '../catalog/program-check.ts';
+import { storyType } from '../catalog/program-types.ts';
 import { indexOf } from './cache.ts';
 import { labelFor } from './labels.ts';
-import { word, type WordsOptions } from './words.ts';
+import { inEventAlone } from './never-runs.ts';
+import { describer, word, type WordsOptions } from './words.ts';
 
 /**
  * A place in a list of statements: before the statement at `index`, or at the end. The list is
@@ -139,6 +142,14 @@ export interface DropOptions extends WordsOptions, ProgramCheckOptions {}
 
 const refuse = (reason: string): DropResult => ({ ok: false, reason });
 
+/** Whether two types are the same one. */
+const sameType = (a: TypeRef, b: TypeRef): boolean =>
+  a.kind === 'array'
+    ? b.kind === 'array' && sameType(a.of, b.of)
+    : a.kind === 'user'
+      ? b.kind === 'user' && a.type === b.type
+      : b.kind === 'story' && a.name === b.name;
+
 function editFor(program: Program, place: Place, candidate: Candidate, options: DropOptions) {
   if ('existing' in candidate) {
     if (place.kind !== 'statement') return word('drop.valuesOnly');
@@ -208,6 +219,36 @@ function touched(
   return undefined;
 }
 
+/**
+ * A loop given a list of another kind than its item (27.9; spec 22, section 2.2): the item becomes
+ * what the list holds, in the same step, so "for each item in squares" gives whole numbers and the
+ * item's own type is never asked for. `null` when nothing needs to change. Whether the blocks inside
+ * can still use the item is the check's to say.
+ */
+function loopGiven(program: Program, edit: EditOperation): readonly EditOperation[] | null {
+  const kindOf = (loop: Statement, at: NodeId, list: Expression) => {
+    if (loop.kind !== 'forEach' && loop.kind !== 'eachTogether') return null;
+    const describe = describer(program);
+    const owner = describe.ownerOf(at);
+    const self: TypeRef = owner ? { kind: 'user', type: owner } : storyType('Scene');
+    const type = describe.types.typeOf(list, self);
+    if (type?.kind !== 'array' || sameType(type.of, loop.item.type)) return null;
+    return { item: loop.item, type: type.of };
+  };
+  if (edit.kind === 'insert') {
+    const loop = edit.node;
+    if (loop.kind !== 'forEach' && loop.kind !== 'eachTogether') return null;
+    const given = kindOf(loop, edit.parent, loop.items);
+    return given && [{ ...edit, node: { ...loop, item: { ...loop.item, type: given.type } } }];
+  }
+  if (edit.kind !== 'setArgument' || edit.slot !== 'items' || edit.param !== undefined) return null;
+  const loop = indexOf(program).get(edit.node)?.node;
+  if (!loop || !isStatement(loop) || !edit.value) return null;
+  const given = kindOf(loop, loop.id, edit.value);
+  if (!given) return null;
+  return [{ kind: 'retype', node: given.item.id, type: given.type, label: edit.label }, edit];
+}
+
 /** Whether `candidate` may go at `place`, and if so, the edits and their label. */
 export function canDrop(
   program: Program,
@@ -217,10 +258,15 @@ export function canDrop(
 ): DropResult {
   const edit = editFor(program, place, candidate, options);
   if (typeof edit === 'string') return refuse(edit);
+  // It would never run there (spec 23, section 3). Taking one out, or moving it away, is allowed.
+  if (place.kind === 'statement' && inEventAlone(program, place.parent))
+    return refuse(word('drop.eventAlone'));
 
+  const loop = loopGiven(program, edit);
+  const edits: readonly EditOperation[] = loop ?? [edit];
   let after: Program;
   try {
-    after = applyAll(program, [edit]).program;
+    after = applyAll(program, edits).program;
   } catch (e) {
     if (e instanceof EditRefused) return refuse(e.reason);
     throw e;
@@ -228,10 +274,11 @@ export function canDrop(
   // Only where the edit can make a problem: a full check of a method of 500 statements on every
   // edit, and on every place a move passes, was much of an edit's time with the CPU slowed (3h).
   // The problems it had already are looked for in the same nodes, and only if there's one after.
-  const only = touched(program, place, candidate);
+  // A loop's item of another kind can break any block inside it, so then it's all of them.
+  const only = edits.length > 1 ? undefined : touched(program, place, candidate);
   const found = checkProgram(after, options, only);
   const [made] =
     found.length === 0 ? [] : addedProblems(checkProgram(program, options, only), found);
   if (made) return refuse(made.reason ?? word('drop.blocksOnly'));
-  return { ok: true, edits: [edit], label: edit.label, program: after };
+  return { ok: true, edits, label: edit.label, program: after };
 }

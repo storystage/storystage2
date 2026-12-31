@@ -16,6 +16,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App.tsx';
 import { ClassSetup } from './ClassSetup.tsx';
+import { PrompterUseCard } from './PrompterUse.tsx';
 
 const NO_FILES: ProductionFiles = { audio: new Map(), models: new Map() };
 
@@ -299,15 +300,49 @@ describe('films StoryStage can’t open', () => {
     ]);
     await userEvent.click(within(box).getByRole('button', { name: 'Remove' }));
 
-    // The bin says it's there, under the pupil and by itself, with no Restore of its own.
+    // The bin says it's there, under the pupil and by itself, whose own Restore waits for theirs.
     expect(await within(bin()).findByText('1 film · Removed this minute')).toBeTruthy();
     const listed = within(bin()).getByText('A film StoryStage can’t open').closest('li')!;
     expect(listed.textContent).toContain('Sam’s (removed)');
-    expect(within(listed).queryByRole('button')).toBeNull();
+    expect(
+      within(listed)
+        .getByRole('button', { name: /^Restore/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
     expect(within(bin()).queryByText('No films yet.')).toBeNull();
     await userEvent.click(within(bin()).getByRole('button', { name: 'Restore Sam' }));
     expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
     expect(await (await classes.folder(ids[0]!)).unread()).toHaveLength(1);
+  });
+
+  it('restores one from the bin, as it is (step 2)', async () => {
+    const { classes, ids, film } = await classWith('Sam');
+    await film('bin', ids[0]!, 'damaged');
+    await show(classes);
+    await userEvent.click(
+      await within(bin()).findByRole('button', { name: 'Restore A film StoryStage can’t open' }),
+    );
+    expect(await within(bin()).findByText('The bin is empty.')).toBeTruthy();
+    expect(await (await classes.folder(ids[0]!)).unread()).toMatchObject([{ state: 'damaged' }]);
+  });
+
+  it('lists one kept from before the class list, and moves it with the rest (step 2)', async () => {
+    const store = memoryStore();
+    const classes = memoryClassFolders(undefined, undefined, store);
+    const device = await classes.openDevice();
+    const { key } = await device.write(null, 'Lost', new TextEncoder().encode('x'));
+    await store.write(['pupils', 'device', key, 'meta.json'], new TextEncoder().encode('{'));
+    await classes.close();
+    const sam = await classes.addPupil('Sam');
+    await show(classes);
+    const card = await screen.findByRole('region', {
+      name: 'Films kept from before the class list',
+    });
+    expect(within(card).getByText('A film StoryStage can’t open')).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: 'Move these films to…' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sam' }));
+    expect(await screen.findByText('Moved 1 film to Sam’s folder.')).toBeTruthy();
+    expect(await (await classes.folder(sam.id)).unread()).toHaveLength(1);
   });
 
   it('counts them beside the ones it can open, and one that’s only held as usual', async () => {
@@ -534,6 +569,17 @@ describe('films StoryStage can’t open', () => {
   });
 });
 
+/** A device with these films from before the class list, and one pupil since. */
+async function memoryDevice(names: readonly string[]) {
+  const classes = memoryClassFolders();
+  const device = await classes.openDevice();
+  for (const name of names)
+    await new ProductionSaver(device, { key: null }).save(titled(name), NO_FILES, 'asked');
+  await classes.close();
+  await classes.addPupil('Sam');
+  return classes;
+}
+
 describe('films kept from before the class list (07-ux 9.4)', () => {
   it('lists the device’s films once the class has names, and moves them to a pupil', async () => {
     const classes = memoryClassFolders();
@@ -555,6 +601,33 @@ describe('films kept from before the class list (07-ux 9.4)', () => {
       screen.queryByRole('region', { name: 'Films kept from before the class list' }),
     ).toBeNull();
     expect((await (await classes.folder(sam.id)).list()).map((i) => i.name)).toEqual(['Owl Night']);
+  });
+
+  it('says first that a saved place goes too, only when there is one or it can’t tell', async () => {
+    const CLEARS = /^This also clears the saved place/;
+    const classes = await memoryDevice(['Owl Night']);
+    const shown = async (folders: ClassFolders) => {
+      const view = render(<ClassSetup host={hostWith(folders)} />);
+      const move = await screen.findByRole('button', { name: 'Move these films to…' });
+      // Not before it's known.
+      await waitFor(() => expect(move).toHaveProperty('disabled', false));
+      const said = screen.queryByText(CLEARS)?.textContent ?? null;
+      view.unmount();
+      return said;
+    };
+    expect(await shown(classes)).toBeNull();
+    const one = 'This also clears the saved place in this film, whoever it belongs to.';
+    const has = (deviceFilmsHaveProgress: () => Promise<boolean>) => ({
+      ...classes,
+      deviceFilmsHaveProgress,
+    });
+    expect(await shown(has(() => Promise.resolve(true)))).toBe(one);
+    expect(await shown(has(() => Promise.reject(new Error('locked'))))).toBe(one);
+
+    const again = await memoryDevice(['Owl Night', 'Kite']);
+    expect(await shown({ ...again, deviceFilmsHaveProgress: () => Promise.resolve(true) })).toBe(
+      'This also clears the saved places in these films, whoever they belong to.',
+    );
   });
 
   it('leaves them while the device’s folder is open in the studio', async () => {
@@ -622,7 +695,7 @@ describe('the Prompter’s use today (07-ux 9.4)', () => {
         ],
       }),
     };
-    render(<ClassSetup host={hostWith(classes, memoryFilePicker(), usage)} />);
+    render(<PrompterUseCard host={hostWith(classes, memoryFilePicker(), usage)} />);
     const table = await screen.findByRole('table');
     expect(
       within(table)

@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { DEV_STUDIO } from './devStudio.ts';
+import { openSettings } from './openSettings.ts';
 
 /** The version that's built, as the page says it. */
 const { version: VERSION } = JSON.parse(
@@ -45,7 +47,7 @@ async function startWithClass(page: Page, names: string[]) {
 
 test('the teacher sets up the class from the name page', async ({ page }) => {
   await startWithClass(page, ['Sam']);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   await expect(page.getByRole('heading', { name: 'Class set-up' })).toBeVisible();
   expect(await seriousIssues(page)).toEqual([]);
 
@@ -95,7 +97,7 @@ test('a film goes to the bin and back, from Settings in the studio', async ({ pa
     .getByRole('row', { name: 'A blank linear film' })
     .click();
   await expect(page.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeVisible();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   await page.getByRole('row', { name: 'Open Sam’s folder' }).click();
   await page.getByRole('button', { name: 'Move to the bin: Kite' }).click();
   const bin = page.getByRole('region', { name: 'The bin' });
@@ -113,7 +115,7 @@ test('the teacher imports a model through the real worker, and it joins the clas
   const { box, glbFromMesh } = await import('@storystage/sketches/testing');
   const glb = await glbFromMesh(box([0, 0, 0], [1, 1, 1]));
   await startWithClass(page, ['Sam']);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   const models = page.getByRole('region', { name: 'Class models' });
   await models.getByRole('button', { name: 'Import a model…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Import a model' });
@@ -157,7 +159,7 @@ test('the teacher imports a model through the real worker, and it joins the clas
   await expect(crate).toBeVisible();
 
   // Moved to the bin, it leaves Props, and the film open now keeps its own.
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   const toBin = page.getByRole('button', { name: 'Move to the bin: Wooden crate' });
   await toBin.click();
   await expect(toBin).toBeHidden();
@@ -211,7 +213,7 @@ test('About StoryStage gives the version and every shipped credit, with its link
   );
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'About');
   const about = page.getByRole('region', { name: 'About StoryStage' });
   await expect(about.getByText(`The browser version, ${VERSION}`, { exact: true })).toBeVisible();
   // The stores ask for the privacy notice inside the app (#993): a link out, never a page in it.
@@ -262,7 +264,7 @@ test('Help and guides links to the teacher guide and the teacher pack, in a new 
   );
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/?example');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Help & guides');
   const help = page.getByRole('region', { name: 'Help and guides' });
   await expect(help.getByText(/open in your web browser/)).toBeVisible();
   const guide = help.getByRole('link', { name: 'Open the teacher guide' });
@@ -295,7 +297,7 @@ test('films StoryStage can’t open are counted before a pupil or the bin goes',
     await put(['classes', 'bin', 'ana', 'ahead', 'meta.json'], '{"layout":99}');
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Class set-up');
   const bin = page.getByRole('region', { name: 'The bin' });
   await expect(bin.getByText('A film made with a newer StoryStage')).toBeVisible();
 
@@ -318,4 +320,39 @@ test('films StoryStage can’t open are counted before a pupil or the bin goes',
   expect(await seriousIssues(page)).toEqual([]);
   await empty.getByRole('button', { name: 'Empty the bin' }).click();
   await expect(bin.getByText('The bin is empty.')).toBeVisible();
+});
+
+// Spec 05 section 3.9: a settings file that no administrator made, as a learner's would be. The
+// browser version has no settings of its own, so a test gives them on the development server.
+test('Settings says why something is off when a school didn’t choose it', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.addInitScript(() => {
+    const storage = window.localStorage;
+    storage.setItem('storystage.appearance', JSON.stringify({ theme: 'light', textSize: 1.5 }));
+    window.__storystagePrompter = { level: 'off', replies: [] };
+    window.__storystagePolicy = {
+      source: 'file',
+      trusted: false,
+      diagnostic: 'Line 2: unknown setting, ignored.',
+      set: ['editor.locked'],
+      editor: { default: 'blocks', locked: true },
+    };
+  });
+  await page.goto(`${DEV_STUDIO}/?example`);
+  await page.getByRole('tab', { name: /Production stage/ }).click();
+  await expect(
+    page.getByText('Set to Blocks on this device. Settings says why, under Class set-up.'),
+  ).toBeVisible();
+  await expect(page.getByText('The Prompter is off on this device.')).toBeVisible();
+
+  await openSettings(page, 'Class set-up');
+  const card = page.getByRole('region', {
+    name: 'An administrator didn’t make the settings file on this device',
+  });
+  // The first thing in its tab, as that's what sent people here.
+  await expect(card.getByRole('heading').first()).toBeInViewport();
+  await expect(card.getByText('Line 2: unknown setting, ignored.')).toBeVisible();
+  await expect(card.getByRole('listitem')).toHaveText(['editor.locked']);
+  await expect(page.getByText(/your school/i)).toHaveCount(0);
+  expect(await seriousIssues(page)).toEqual([]);
 });

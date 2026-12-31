@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { nodeId, type Expression } from '@storystage/ast';
 import { demoProduction, saveProduction, type Production } from '@storystage/production';
 import { openFilm, savedProgram, switchTo } from './parity/film.ts';
-import { answerByPointer, blocksChip, inView, tilesPill } from './parity/ways.ts';
+import { answerByPointer, blocksChip, blocksValue, inView, tilesPill } from './parity/ways.ts';
 
 // The Blocks editor's value chips in a browser (docs/spec/14-editors.md sections 2.3 and 3i):
 // Blockly's own drop-down on a chip opens and changes the value as one step, and a turn's left
@@ -43,6 +43,35 @@ function filmWithAPerson(): Uint8Array {
     does('chbbbb', 'doMove', { move: value(MOVE, 'BodyMove', 'chop') }),
     does('chcccc', 'walkTo', { target: thing('fox', 'z') }, { way: value(WAY, 'Way', 'usual') }),
     does('chdddd', 'setPaint', { paint: value(PAINT, 'Color', 'red') }),
+  );
+  return saveProduction(film);
+}
+
+const TRUTH = nodeId('chtrue');
+
+/** The demo film, whose first scene has a true or false on its own: "if true", and in an "and". */
+function filmWithATruth(): Uint8Array {
+  const film = JSON.parse(JSON.stringify(demoProduction())) as Production;
+  const truth = (id: string, value: boolean) => ({ id, kind: 'boolean', value });
+  const body = film.program.types
+    .flatMap((t) => t.methods)
+    .find((m) => m.id === film.scenes[0]!.method)!.body as unknown[];
+  const when = (id: string, condition: object) => ({
+    id: nodeId(id),
+    kind: 'if',
+    condition,
+    then: [],
+    else: [],
+  });
+  body.unshift(
+    when('chifaa', truth(TRUTH, true)),
+    when('chifbb', {
+      id: nodeId('chands'),
+      kind: 'logic',
+      op: 'and',
+      left: truth('chleft', true),
+      right: truth('chrigh', false),
+    }),
   );
   return saveProduction(film);
 }
@@ -232,4 +261,150 @@ test('a paint’s drop-down takes the paint off with the original colours, in Bl
   await expect(undoButton(page)).toHaveText(
     'Undo: Change red to original colours in penguin paint',
   );
+});
+
+test('any list can be added to with “add ▾” and taken from, as in Tiles (spec 22, 7.3)', async ({
+  page,
+}) => {
+  // A penguin that says one of two things, at random.
+  const film = demoProduction();
+  const [LIST, BOO, HI] = [nodeId('chlist'), nodeId('chsboo'), nodeId('chsahi')];
+  const scene = film.program.types.find((t) =>
+    t.methods.some((m) => m.id === film.scenes[0]!.method),
+  )!;
+  const text = (id: string, value: string) => ({ id, kind: 'text', value });
+  const list = {
+    ...{ id: LIST, kind: 'arrayOf', of: { kind: 'story', name: 'Text' } },
+    items: [text(BOO, 'Boo!'), text(HI, 'Hi')],
+  };
+  const body = scene.methods.find((m) => m.id === film.scenes[0]!.method)!.body as unknown[];
+  body.unshift({
+    id: 'chsays',
+    kind: 'call',
+    target: {
+      id: 'chrefs',
+      kind: 'fieldRef',
+      target: { id: 'chthis', kind: 'this' },
+      field: scene.fields.find((f) => f.name === 'penguin')!.id,
+    },
+    callee: { kind: 'story', name: 'say' },
+    args: { text: { id: 'chrand', kind: 'randomItem', list } },
+    details: {},
+  });
+  await openFilm(page, saveProduction(film), 'Blocks');
+  await inView(page);
+  const add = page
+    .locator('.pr-workspace .blocklyBlockCanvas')
+    .getByRole('button', { name: 'add another to list' });
+  await expect(add).toHaveText(/add\s▾/);
+
+  // Two more, one after the other, by keyboard: focus waits at "add ▾" each time.
+  await add.click();
+  for (const words of ['Yo', 'Hey']) {
+    await page.getByRole('menuitem', { name: 'Other words…' }).press('Enter');
+    const field = page.getByRole('dialog').getByRole('textbox');
+    await expect(field).toBeFocused();
+    await page.keyboard.type(words);
+    await page.keyboard.press('Enter');
+    await expect(undoButton(page)).toHaveText(new RegExp(`^Undo: Add ${words} to `));
+    await expect(add).toBeFocused();
+    if (words === 'Yo') await page.keyboard.press('Enter');
+  }
+  const items = async () => {
+    const program = await savedProgram(page);
+    const says = JSON.stringify(program).match(/"kind":"randomItem".*?"items":(\[.*?\])/);
+    return (JSON.parse(says![1]!) as { value: string }[]).map((i) => i.value);
+  };
+  await expect.poll(items).toEqual(['Boo!', 'Hi', 'Yo', 'Hey']);
+
+  // An item's own menu takes it out.
+  const chip = blocksValue(page, HI);
+  const at = (await chip.boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Take Hi out' }).click();
+  await expect.poll(items).toEqual(['Boo!', 'Yo', 'Hey']);
+});
+
+test('a number typed past its limit goes back to the one before, and says why', async ({
+  page,
+}) => {
+  const FADE = nodeId('chfade');
+  const film = JSON.parse(JSON.stringify(demoProduction())) as Production;
+  const scene = film.program.types.find((t) =>
+    t.methods.some((m) => m.id === film.scenes[0]!.method),
+  )!;
+  const body = scene.methods.find((m) => m.id === film.scenes[0]!.method)!.body as unknown[];
+  body.unshift({
+    id: nodeId('cheeee'),
+    kind: 'call',
+    target: {
+      id: nodeId('chrefq'),
+      kind: 'fieldRef',
+      target: { id: nodeId('chthiq'), kind: 'this' },
+      field: scene.fields.find((f) => f.name === 'penguin')!.id,
+    },
+    callee: { kind: 'story', name: 'setOpacity' },
+    args: { opacity: { id: FADE, kind: 'number', value: 0.5 } },
+    details: {},
+  });
+  await openFilm(page, saveProduction(film), 'Blocks');
+  await inView(page);
+  const chip = page.locator(`.pr-workspace [data-id="${FADE}"] .blocklyField`).first();
+  const box = page.locator('.blocklyHtmlInput');
+  const note = page.locator('.ss-drop-note');
+
+  await chip.click();
+  await box.fill('5');
+  await box.press('Enter');
+  await expect(note).toHaveText('That change wasn’t made. That needs a number from 0 to 1.');
+  await expect(chip).toHaveText('0.5');
+  await expect(undoButton(page)).toBeDisabled();
+
+  // Escape from a wrong number is only a change of mind.
+  await expect(note).toHaveCount(0, { timeout: 15_000 });
+  await chip.click();
+  await box.fill('5');
+  await box.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  await expect(chip).toHaveText('0.5');
+
+  // One that will do is one step, as before.
+  await chip.click();
+  await box.fill('0.25');
+  await box.press('Enter');
+  await expect(undoButton(page)).toBeEnabled();
+  await expect(note).toHaveCount(0);
+  expect(JSON.stringify(await savedProgram(page))).toContain('"value":0.25');
+});
+
+test('true and false can be read on their white chips, and changed there', async ({ page }) => {
+  // They were white on white, as a drop-down's words are for a block in a colour of its own.
+  await openFilm(page, filmWithATruth(), 'Blocks');
+  await inView(page);
+  const choices = page.locator(
+    '.pr-workspace .ss-family-value > .blocklyDropdownField > .blocklyDropdownText',
+  );
+  await expect(blocksChip(page, TRUTH)).toHaveText('true');
+  const falses = choices.filter({ hasText: /^false$/ });
+  const before = await falses.count();
+  const seen = await choices.evaluateAll((all) =>
+    all.map((text) => {
+      const block = text.parentElement!.parentElement!;
+      return {
+        says: text.textContent,
+        words: getComputedStyle(text).fill,
+        chip: getComputedStyle(block.querySelector(':scope > .blocklyPath')!).fill,
+      };
+    }),
+  );
+  expect(seen.length).toBeGreaterThanOrEqual(4);
+  for (const { says, words, chip } of seen) expect(words, says ?? '').not.toBe(chip);
+
+  const truth = blocksChip(page, TRUTH);
+  await truth.click();
+  await page.locator('.blocklyDropDownDiv .blocklyMenuItem', { hasText: 'false' }).click();
+  // Counted, as Blockly moves the block that's chosen to the end of the page's order.
+  await expect(falses).toHaveCount(before + 1);
+  await expect(undoButton(page)).toContainText('Change true to false');
 });

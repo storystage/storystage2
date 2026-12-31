@@ -7,6 +7,8 @@ import {
   type Statement,
 } from '@storystage/ast';
 import {
+  TRACK_TYPE,
+  checkReferences,
   exampleProduction,
   filmKindFor,
   sceneId,
@@ -14,9 +16,11 @@ import {
   type Production,
 } from '@storystage/production';
 import {
+  RUNTIME_ERROR_CODES,
   inMemoryPorts,
   serve,
   type FromRuntime,
+  type NoItem,
   type Port,
   type Timers,
   type ToRuntime,
@@ -31,14 +35,16 @@ import {
   micros,
   objectId,
   type StageCommand,
+  type Transform,
   type StageQuery,
+  type Vec3,
 } from '@storystage/story-api';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveClock } from './clock.ts';
 import { fastForward } from './fast-forward.ts';
 import { FILM_CAP, measure } from './measure.ts';
 import { Playback, type PlaybackEvent, type PlaybackOptions } from './playback.ts';
-import { errorWords } from './words.ts';
+import { ERROR_WORDS, NEWER_WORDS, errorWords, noItemWords } from './words.ts';
 
 // ---- A production to play --------------------------------------------------------------------
 
@@ -56,6 +62,37 @@ const say = (words: string | Expression): Statement => ({
   target: the(PENGUIN),
   callee: { kind: 'story', name: 'say' },
   args: { text: typeof words === 'string' ? text(words) : words },
+  details: {},
+});
+
+const whole = (value: number): Expression => ({ id: id(), kind: 'wholeNumber', value });
+/** A list of whole numbers called squares, and an item of it. */
+const WHOLE = { kind: 'story', name: 'WholeNumber' } as const;
+const squaresOf = (length: number) =>
+  ({
+    id: id(),
+    kind: 'local',
+    name: 'squares',
+    type: { kind: 'array', of: WHOLE },
+    value: {
+      id: id(),
+      kind: 'arrayOf',
+      of: WHOLE,
+      items: Array.from({ length }, () => whole(0)),
+    },
+  }) as const;
+const item = (list: { readonly id: NodeId }, place: number): Expression => ({
+  id: id(),
+  kind: 'arrayItem',
+  array: { id: id(), kind: 'variableRef', variable: list.id },
+  index: whole(place),
+});
+const goTo = (scene: string): Statement => ({
+  id: id(),
+  kind: 'call',
+  target: self(),
+  callee: { kind: 'story', name: 'goToScene' },
+  args: { scene: text(scene) },
   details: {},
 });
 
@@ -243,15 +280,9 @@ describe('Rehearse', () => {
   });
 
   it('says what comes next, instead of going on, at a block that goes to another scene', async () => {
-    const goTo: Statement = {
-      id: id(),
-      kind: 'call',
-      target: self(),
-      callee: { kind: 'story', name: 'goToScene' },
-      args: { scene: text('s3') },
-      details: {},
-    };
-    const { events } = await play(withSceneOne([say('off we go'), goTo]), { mode: 'rehearse' });
+    const { events } = await play(withSceneOne([say('off we go'), goTo('s3')]), {
+      mode: 'rehearse',
+    });
     expect(scenes(events)).toEqual(['s1 start']);
     expect(events.filter((e) => e.kind === 'next')).toEqual([
       { kind: 'next', scene: 's3', heading: 'Ice shelf, evening' },
@@ -354,6 +385,7 @@ describe('the runtime’s messages', () => {
       { readonly change: Change; readonly query: Query }
     > = {
       transform: { change: toFox, query: { kind: 'transform', object: penguin } },
+      drawn: { change: toFox, query: { kind: 'drawn', object: penguin } },
       distance: { change: toFox, query: { kind: 'distance', from: penguin, to: fox } },
       isColliding: { change: toFox, query: { kind: 'isColliding', a: penguin, b: fox } },
       isVisible: {
@@ -510,6 +542,193 @@ describe('the runtime’s messages', () => {
     expect(sent).toEqual(['keyRelease', 'click', 'key', 'keyRelease']);
   });
 
+  describe('the joystick (spec 22, section 5.2)', () => {
+    /** What the runtime hears, as `act` moves it at half a second and the story then goes on. */
+    const heard = async (act: (playback: Playback) => void) => {
+      const sent: string[] = [];
+      let scenes = 0;
+      const port = runtime((m) => {
+        if (m.type === 'load') scenes++;
+        if (m.type === 'event' && m.event.kind === 'steer')
+          sent.push(`${scenes}: ${m.event.across} ${m.event.forwards}`);
+      });
+      await play(withSceneOne([say('waiting')], []), {
+        viewer: true,
+        seconds: 4,
+        port,
+        at: (t, playback) => {
+          if (t === micros(0.5)) act(playback);
+        },
+      });
+      return sent;
+    };
+
+    it('starts the next scene with the joystick as it is', async () => {
+      expect(await heard((p) => p.control({ kind: 'steer', across: 0.5, forwards: 1 }))).toEqual([
+        '1: 0.5 1',
+        '2: 0.5 1',
+        '3: 0.5 1',
+      ]);
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0.5, forwards: 1 });
+          p.control({ kind: 'steer', across: 0, forwards: 0 });
+        }),
+      ).toEqual(['1: 0.5 1', '1: 0 0']);
+    });
+
+    it('starts the next scene with nothing, let go as that scene loads', async () => {
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0.5, forwards: 1 });
+          // Said once the next scene is asked for, and before the runtime has it.
+          p.on((e) => {
+            if (e.kind === 'scene') p.control({ kind: 'steer', across: 0, forwards: 0 });
+          });
+        }),
+      ).toEqual(['1: 0.5 1']);
+    });
+
+    it('steers in the next scene with a push made in this one', async () => {
+      // A scene with a joystick goes on only when its code says so.
+      const base = withSceneOne([say('waiting'), goTo('s3')]);
+      const types = base.program.types.map((t) => ({
+        ...t,
+        listeners: [listener('steerWithJoystick', [], { object: the(t.fields[0]!.id) })],
+      }));
+      const program = { ...base.program, types };
+      const everyScene = withFilmKind({ ...base, program }, filmKindFor(program));
+      const { events } = await play(everyScene, {
+        viewer: true,
+        seconds: 6,
+        at: (t, playback) => {
+          if (t === micros(0.5)) playback.control({ kind: 'steer', across: 0, forwards: 1 });
+        },
+      });
+      const steers = events.flatMap((e) =>
+        e.kind === 'commands'
+          ? e.commands.flatMap((c) => (c.kind === 'steer' ? [`${e.scene} ${c.forwards}`] : []))
+          : [],
+      );
+      expect(steers).toEqual(['s1 1', 's3 1']);
+    });
+
+    it('takes what it steers along for as long as it’s pushed', async () => {
+      const base = withSceneOne([say('waiting')]);
+      const who = base.program.types[0]!.fields.find((f) => f.name === 'penguin')!;
+      const [first, ...rest] = base.program.types;
+      const types = [
+        { ...first!, listeners: [listener('steerWithJoystick', [], { object: the(who.id) })] },
+        ...rest,
+      ];
+      const program = { ...base.program, types };
+      const at = new Map<number, Vec3>();
+      await play(withFilmKind({ ...base, program }, filmKindFor(program)), {
+        viewer: true,
+        seconds: 3,
+        at: (t, playback, stage) => {
+          at.set(t, stage.transform(objectId(who.name)).position);
+          if (t === micros(0.5)) playback.control({ kind: 'steer', across: 0, forwards: 1 });
+          if (t === micros(1.5)) playback.control({ kind: 'steer', across: 0, forwards: 0 });
+        },
+      });
+      const far = (from: number, to: number) => {
+        const [a, b] = [at.get(micros(from))!, at.get(micros(to))!];
+        return Math.hypot(b.x - a.x, b.z - a.z);
+      };
+      expect(far(0.1, 0.5)).toBe(0);
+      expect(far(0.5, 1)).toBeGreaterThan(0.2);
+      expect(far(1, 1.5)).toBeGreaterThan(0.2);
+      expect(far(2, 2.5)).toBe(0);
+    });
+
+    it('paused, passes on no push, but a joystick let go', async () => {
+      expect(
+        await heard((p) => {
+          p.control({ kind: 'steer', across: 0, forwards: 1 });
+          p.paused = true;
+          p.control({ kind: 'steer', across: 0, forwards: 0.5 });
+          p.control({ kind: 'steer', across: 0, forwards: 0 });
+          p.control({ kind: 'steer', across: 1, forwards: 0 });
+          p.paused = false;
+        }),
+      ).toEqual(['1: 0 1', '1: 0 0']);
+    });
+  });
+
+  // S1's find: a slow press could skip a scene.
+  describe.each([
+    ['a key', 'keyPress', { kind: 'key', key: 'a' }, { kind: 'keyRelease', key: 'a' }],
+    [
+      'a button',
+      'buttonPress',
+      { kind: 'button', button: 1 },
+      { kind: 'buttonRelease', button: 1 },
+    ],
+  ] as const)('%s held from one scene to the next', (_, event, press, release) => {
+    const choice = (type: string, value: string): Expression => ({
+      id: id(),
+      kind: 'enum',
+      type,
+      value,
+    });
+    /** Scenes 1 and 2 each go on to the next at a press. Pressed from 0.5 s, 30 times a second. */
+    const held = async (policy: string, act?: (scene: string) => 'up' | null) => {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i > 1
+          ? t
+          : {
+              ...t,
+              listeners: [
+                {
+                  ...listener(
+                    event,
+                    [goTo(`s${i + 2}`)],
+                    event === 'buttonPress' ? { button: choice('JoystickButton', 'button1') } : {},
+                  ),
+                  details: { heldKeyPolicy: choice('HeldKeyPolicy', policy) },
+                },
+              ],
+            },
+      );
+      const program = { ...base.program, types };
+      let now = 's1';
+      const { events } = await play(withFilmKind({ ...base, program }, 'interactive'), {
+        viewer: true,
+        seconds: 4,
+        at: (t, playback) => {
+          if (t === micros(1 / 30))
+            playback.on((e) => {
+              if (e.kind !== 'scene') return;
+              now = e.scene;
+              if (act?.(`${now} loads`) === 'up') playback.event({ ...release, at: 0 });
+            });
+          if (t < micros(0.5)) return;
+          if (act?.(now) === 'up') playback.event({ ...release, at: 0 });
+          playback.event({ ...press, at: 0 });
+        },
+      });
+      return scenes(events).map((s) => s.split(' ')[0]);
+    };
+
+    it('is one press, not a new one in each scene', async () => {
+      expect(await held('fireOnceOnPress')).toEqual(['s1', 's2']);
+    });
+
+    it('still counts as held, for an event that goes on while it is', async () => {
+      expect(await held('fireMultiple')).toEqual(['s1', 's2', 's3']);
+    });
+
+    it('is a new press once it has been let go, in the scene or as it loads', async () => {
+      let times = 0;
+      const inScene = (scene: string) => (scene === 's2' && times++ === 10 ? 'up' : null);
+      expect(await held('fireOnceOnPress', inScene)).toEqual(['s1', 's2', 's3']);
+      const loading = (scene: string) => (scene === 's2 loads' ? 'up' : null);
+      expect(await held('fireOnceOnPress', loading)).toEqual(['s1', 's2', 's3']);
+    });
+  });
+
   describe('things the viewer moves (spec 23)', () => {
     const penguin = objectId('penguin');
     const fox = objectId('fox');
@@ -546,6 +765,46 @@ describe('the runtime’s messages', () => {
       expect(at).toBeGreaterThan(micros(0.9));
       expect(at).toBeLessThanOrEqual(micros(1));
       expect(events.filter((e) => e.kind === 'error')).toEqual([]);
+    });
+
+    it('by the program’s own blocks: only what’s listed moves, and a drop runs its block', async () => {
+      const objects = (...fields: NodeId[]): Expression => ({
+        id: id(),
+        kind: 'arrayOf',
+        of: { kind: 'story', name: 'Model' },
+        items: fields.map(the),
+      });
+      const film = withSceneOne(
+        [],
+        [
+          listener('letViewerMove', [], { objects: objects(PENGUIN) }),
+          listener('droppedOn', [say('Got you!')], {
+            objects: objects(PENGUIN),
+            onto: objects(FOX),
+          }),
+        ],
+      );
+      const run = (viewer: boolean) =>
+        play(film, {
+          mode: 'rehearse',
+          seconds: 4,
+          viewer,
+          at: (t, _, stage) => {
+            if (t !== micros(1)) return;
+            expect(stage.viewer.pickUp(fox)).toBe(false);
+            expect(stage.viewer.pickUp(penguin)).toBe(viewer);
+            if (!viewer) return;
+            expect(stage.viewer.putTouching(fox)).toBe(true);
+            // Held on it isn't dropped on it.
+            expect(said(stage)).toEqual([]);
+            stage.viewer.putDown();
+          },
+        });
+      const watched = await run(true);
+      expect(said(watched.stage)).toEqual(['Got you!']);
+      expect(watched.events.filter((e) => e.kind === 'error')).toEqual([]);
+      expect(watched.playback.ended()).toBe(false);
+      expect(said((await run(false)).stage)).toEqual([]);
     });
 
     it('lets go on a pause, and nothing can be moved until Play', async () => {
@@ -651,6 +910,49 @@ describe('the runtime’s messages', () => {
       words: 'This block got something it can’t use. Check what you’ve put in its spaces.',
     });
     expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it("says in words which list item isn't there, and goes on", async () => {
+    const squares = squaresOf(9);
+    const nine = item(squares, 9);
+    const set: Statement = { id: id(), kind: 'assign', target: item(squares, -1), value: whole(1) };
+    const body = [squares, say({ id: id(), kind: 'join', left: text('>'), right: nine }), set];
+    const { events, stage } = await play(withSceneOne([...body, say('on')]), { mode: 'rehearse' });
+    expect(said(stage)).toEqual(['>0', 'on']);
+    const { id: node } = nine;
+    expect(events.filter((e) => e.kind === 'noItem')).toEqual([
+      {
+        kind: 'noItem',
+        scene: 's1',
+        noItem: { node, place: 9, length: 9, did: 'gave0', at: 0 },
+        words: 'There’s no item 9 in squares, so this block gave 0. Its items go from 0 to 8.',
+      },
+      {
+        kind: 'noItem',
+        scene: 's1',
+        noItem: { node: set.id, place: -1, length: 9, did: 'nothing', at: 1_000_000 },
+        words: 'There’s no item -1 in squares, so nothing changed. Its items go from 0 to 8.',
+      },
+    ]);
+  });
+
+  it('stopped by a list with nothing to give, says why in the error', async () => {
+    const squares = squaresOf(0);
+    const read = item(squares, 9);
+    const film = withSceneOne([
+      squares,
+      say({ id: id(), kind: 'join', left: text('>'), right: read }),
+    ]);
+    const { events } = await play(film, { mode: 'rehearse' });
+    expect(events.filter((e) => e.kind === 'noItem')).toEqual([]);
+    expect(events.find((e) => e.kind === 'error')).toMatchObject({
+      error: { code: 'bad_value', node: read.id },
+      words: 'squares is empty, so it has no item 9. The film stopped.',
+    });
+    // Nobody can fill the list in a film from a newer StoryStage, which is only to watch.
+    const newer = { ...film, program: { ...film.program, schemaVersion: '99.0.0' } };
+    const { events: watched } = await play(newer, { mode: 'rehearse' });
+    expect(watched.find((e) => e.kind === 'error')).toMatchObject({ words: NEWER_WORDS });
   });
 
   it("reports a scene the stage can't load as an error in plain words, and ends", async () => {
@@ -795,6 +1097,348 @@ describe('fastForward', () => {
   });
 });
 
+// ---- Questions (spec 22, section 7) -------------------------------------------------------------
+
+const ask = (message: string, name = 'getStringFromUser'): Expression => ({
+  id: id(),
+  kind: 'functionCall',
+  target: the(PENGUIN),
+  callee: { kind: 'story', name },
+  args: { message: text(message) },
+  details: {},
+});
+const questions = (events: readonly PlaybackEvent[]) =>
+  events.flatMap((e) =>
+    e.kind === 'question' ? [`${e.at / 1e6} ${e.question?.message ?? 'none'}`] : [],
+  );
+
+describe('an arrow held down (the owner, 30 Dec)', () => {
+  const press = { kind: 'key', key: 'up', at: 0 } as const;
+  const release = { kind: 'keyRelease', key: 'up', at: 0 } as const;
+  /** Where the penguin is on the way it faces, each thirtieth of a second, as `act` has its way. */
+  const placed = async (
+    production: Production,
+    seconds: number,
+    act: (frame: number, playback: Playback) => void,
+  ) => {
+    const where: number[] = [];
+    const { events } = await play(withFilmKind(production, 'interactive'), {
+      viewer: true,
+      seconds,
+      at: (t, playback, stage) => {
+        const { value } = stage.answer({
+          kind: 'transform',
+          object: objectId('penguin'),
+          at: stage.time(),
+        });
+        where.push((value as Transform).position.z);
+        act(Math.round((t * 30) / 1e6), playback);
+      },
+    });
+    return { where, events };
+  };
+  const moves = listener('moveWithArrowKeys', [], { object: the(PENGUIN) });
+  const still = (where: readonly number[], from: number) =>
+    new Set(where.slice(from).map((z) => z.toFixed(6))).size === 1;
+  const gone = (where: readonly number[], a: number, b: number) => Math.abs(where[b]! - where[a]!);
+
+  it('moves the penguin 2.5 metres in a second, and stops as it’s let go', async () => {
+    const { where } = await placed(withSceneOne([], [moves]), 4, (frame, playback) => {
+      if (frame === 5) playback.event(press);
+      if (frame === 60) playback.event(release);
+    });
+    expect(gone(where, 20, 50)).toBeCloseTo(2.5, 2);
+    expect(still(where, 63)).toBe(true);
+  });
+
+  it.each([
+    ['a let-go that’s heard', true],
+    ['one that isn’t', false],
+  ])('stays still after a pause, with %s', async (_, heard) => {
+    const { where } = await placed(withSceneOne([], [moves]), 4, (frame, playback) => {
+      if (frame === 5) playback.event(press);
+      if (frame === 40) playback.paused = true;
+      if (frame === 45 && heard) playback.event(release);
+      if (frame === 50) playback.paused = false;
+    });
+    expect(gone(where, 10, 38)).toBeGreaterThan(1);
+    expect(still(where, 55)).toBe(true);
+  });
+
+  it('stays still after a question, if the key was let go in its box', async () => {
+    const asks = [say('one'), say(ask('Your name?')), say('three')];
+    const { where, events } = await placed(withSceneOne(asks, [moves]), 4, (frame, playback) => {
+      if (frame === 5) playback.event(press);
+      if (frame === 50) playback.answer(playback.question()!.id, 'Ada');
+    });
+    expect(questions(events)).toContain('1 Your name?');
+    expect(gone(where, 10, 28)).toBeGreaterThan(1);
+    expect(still(where, 55)).toBe(true);
+  });
+
+  it('doesn’t go on by itself in the next scene, but does when the key is heard there', async () => {
+    const base = exampleProduction();
+    const types = base.program.types.map((t, i) =>
+      i > 1 ? t : { ...t, listeners: i === 0 ? [] : [moves] },
+    );
+    const film = { ...base, program: { ...base.program, types } };
+    let since: number | null = null;
+    const run = async (again: boolean) => {
+      since = null;
+      const { where } = await placed(film, 12, (frame, playback) => {
+        if (since === null && playback.current() === 's2') since = frame;
+        if (since === null) playback.event(press);
+        if (again && since !== null && frame === since + 20) playback.event(press);
+      });
+      return where;
+    };
+    const silent = await run(false);
+    expect(still(silent.slice(since! + 1, since! + 60), 0)).toBe(true);
+    const heard = await run(true);
+    expect(gone(heard, since! + 25, since! + 55)).toBeCloseTo(2.5, 2);
+  });
+});
+
+describe('a question to the viewer', () => {
+  const film = () => withSceneOne([say('one'), say(ask('Your name?')), say('three')]);
+
+  it('holds the picture at its moment until it’s answered, however late the clock', async () => {
+    const seen: (number | null)[] = [];
+    const { events, stage, playback } = await play(film(), {
+      viewer: true,
+      seconds: 3,
+      at: (t, p, s) => {
+        if (t === micros(2.5)) seen.push(s.time(), p.heldAt(), p.ended() ? 1 : 0);
+      },
+    });
+    expect(questions(events)).toEqual(['1 Your name?']);
+    expect(seen).toEqual([micros(1), micros(1), 0]);
+    expect(stage.time()).toBe(micros(1));
+    expect(said(stage)).toEqual(['one']);
+    expect(playback.question()).toMatchObject({ kind: 'words', message: 'Your name?' });
+  });
+
+  it('goes on from there with the answer', async () => {
+    const { stage, playback, events } = await play(film(), { viewer: true, seconds: 2 });
+    const { id: asked } = playback.question()!;
+    expect(playback.answer(asked + 1, 'Ada')).toBe(false);
+    expect(playback.answer(asked, 3)).toBe(false);
+    expect(playback.question()).not.toBeNull();
+    expect(playback.answer(asked, 'Ada')).toBe(true);
+    expect(playback.answer(asked, 'Bob')).toBe(false);
+    expect(playback.heldAt()).toBeNull();
+    for (let t = 1; t <= 2.5; t += 0.1) await playback.frame(micros(t));
+    expect(said(stage).slice(0, 3)).toEqual(['one', 'Ada', 'three']);
+    expect(questions(events)).toEqual(['1 Your name?', '1 none']);
+    // The film isn't as it was measured from here.
+    expect(events.filter((e) => e.kind === 'viewer')).toMatchObject([{ at: micros(1) }]);
+  });
+
+  it('lets go of what’s being moved, with no drop, until it’s answered', async () => {
+    const penguin = objectId('penguin');
+    const sent: string[] = [];
+    let held: unknown = null;
+    const { playback, stage } = await play(film(), {
+      viewer: true,
+      seconds: 3,
+      port: runtime((m) => void (m.type === 'event' && sent.push(m.event.kind))),
+      at: (t, _, s) => {
+        if (t !== micros(0.5)) return;
+        s.watch([{ kind: 'viewerMove', objects: [penguin] }]);
+        expect(s.viewer.pickUp(penguin)).toBe(true);
+        expect(s.viewer.putTouching(objectId('fox'))).toBe(true);
+        held = s.viewer.held();
+      },
+    });
+    expect(held).toBe(penguin);
+    expect(playback.question()).not.toBeNull();
+    expect(stage.viewer.held()).toBeNull();
+    expect(stage.viewer.pickUp(penguin)).toBe(false);
+    expect(sent.filter((kind) => kind === 'dropped')).toEqual([]);
+    expect(playback.answer(playback.question()!.id, 'Ada')).toBe(true);
+    expect(stage.viewer.pickUp(penguin)).toBe(true);
+  });
+
+  it('lets nothing else be clicked, pressed or moved meanwhile', async () => {
+    const sent: ToRuntime[] = [];
+    const { playback, stage } = await play(film(), {
+      viewer: true,
+      seconds: 2,
+      port: runtime((m) => sent.push(m)),
+    });
+    const allow = vi.spyOn(stage.viewer, 'allow');
+    playback.paused = false;
+    expect(allow).toHaveBeenLastCalledWith(false);
+    playback.event({ kind: 'click', object: null, x: 0, y: 0, at: 0 });
+    playback.event({ kind: 'key', key: 'a', at: 0 });
+    expect(sent.filter((m) => m.type === 'event')).toEqual([]);
+    playback.answer(playback.question()!.id, 'Ada');
+    expect(allow).toHaveBeenLastCalledWith(true);
+    playback.event({ kind: 'key', key: 'a', at: 0 });
+    expect(sent.filter((m) => m.type === 'event')).toHaveLength(1);
+  });
+
+  describe('at the first moment of a scene that fades in', () => {
+    /** Scene 1 goes on to scene 2 by `kind`, over a second, and scene 2 asks at once. */
+    async function quiz(kind: 'fadeToBlack' | 'crossfade') {
+      const base = exampleProduction();
+      const types = base.program.types.map((t, i) =>
+        i === 1
+          ? {
+              ...t,
+              methods: [{ ...t.methods[0]!, body: [say(ask('Which?')), say('after')] }],
+            }
+          : t,
+      );
+      const runningOrder = base.manifest.runningOrder.map((e, i) =>
+        i === 0 ? { ...e, transition: { kind, duration: micros(1) } } : e,
+      );
+      const production = withFilmKind(
+        {
+          ...base,
+          program: { ...base.program, types },
+          manifest: { ...base.manifest, runningOrder },
+        },
+        'interactive',
+      );
+      return play(production, { viewer: true, seconds: 6 });
+    }
+
+    it('shows the scene, after a fade to black', async () => {
+      const { playback, stage } = await quiz('fadeToBlack');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.fade()).toBe(0);
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      for (const later of [0, 0.1, 0.4]) {
+        await playback.frame(micros(at / 1e6 + later));
+        expect(stage.fade()).toBe(0);
+      }
+    });
+
+    it('still fades out at its own end', async () => {
+      const { playback, stage, events } = await quiz('fadeToBlack');
+      const at = playback.heldAt()!;
+      playback.answer(playback.question()!.id, 'this one');
+      let blackest = 0;
+      for (let later = 0; later < 10 && scenes(events).length < 3; later += 1 / 30) {
+        await playback.frame(micros(at / 1e6 + later));
+        if (scenes(events).length < 3) blackest = Math.max(blackest, stage.fade());
+      }
+      expect(scenes(events).at(-1)).toBe('s3 fadeToBlack');
+      expect(blackest).toBeGreaterThan(0.9);
+    });
+
+    it('shows the scene, not the one before, in a crossfade', async () => {
+      const { playback, stage } = await quiz('crossfade');
+      expect(playback.question()?.message).toBe('Which?');
+      expect(stage.calls.filter((c) => c.method === 'endCrossfade')).toHaveLength(1);
+    });
+  });
+
+  it('is gone when the film is stopped', async () => {
+    const { playback, events } = await play(film(), { viewer: true, seconds: 2 });
+    await playback.stop();
+    expect(playback.question()).toBeNull();
+    expect(questions(events)).toEqual(['1 Your name?', '1 none']);
+  });
+
+  it('gets its empty answer with nobody watching, or in a linear film', async () => {
+    for (const [production, viewer] of [
+      [film(), false],
+      [withFilmKind(film(), 'linear'), true],
+    ] as const) {
+      const { events, stage } = await play(production, { viewer });
+      expect(questions(events)).toEqual([]);
+      expect(said(stage).slice(0, 3)).toEqual(['one', '', 'three']);
+      expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    }
+  });
+
+  it('is asked again by a loop at the same moment, as a new question', async () => {
+    const quiz: Statement = {
+      id: id(),
+      kind: 'while',
+      condition: {
+        id: id(),
+        kind: 'compare',
+        op: 'notEqual',
+        left: ask('Capital of France?'),
+        right: text('Paris'),
+      },
+      body: [],
+    };
+    const ids: number[] = [];
+    const { stage } = await play(withSceneOne([quiz, say('Yes!')]), {
+      viewer: true,
+      seconds: 1,
+      at: (_, p) => {
+        const q = p.question();
+        if (!q) return;
+        ids.push(q.id);
+        p.answer(q.id, ids.length === 3 ? 'Paris' : 'Rome');
+      },
+    });
+    expect(new Set(ids).size).toBe(3);
+    expect(said(stage)).toContain('Yes!');
+  });
+
+  describe('run ahead of', () => {
+    async function watched(production: Production, port = runtime()) {
+      await settle();
+      const stage = new FakeStage();
+      const options = { production, stage, port, seed: 1, trace: true, viewer: true } as const;
+      const playback = new Playback({ ...options, mode: 'rehearse' });
+      await playback.start();
+      return { playback, stage };
+    }
+
+    it('to a time after it, gets its empty answer; one at that time is asked', async () => {
+      const production = withSceneOne([say(ask('First?')), say(ask('Second?'))]);
+      const { playback, stage } = await watched(production);
+      expect(await fastForward(playback, 0, micros(1))).toMatchObject({ at: micros(1) });
+      expect(playback.question()?.message).toBe('Second?');
+      expect(stage.time()).toBe(micros(1));
+    });
+
+    it('takes no click, key or push on the way, and starts from there with the joystick as it is', async () => {
+      const sent: string[] = [];
+      const port = runtime((m) => {
+        if (m.type === 'event') sent.push(m.event.kind);
+      });
+      const production = withSceneOne([say('one'), say('two')], [listener('clickOnScreen', [])]);
+      const { playback, stage } = await watched(production, port);
+      const allow = vi.spyOn(stage.viewer, 'allow');
+      let changed = 0;
+      let acted = 0;
+      playback.on((e) => {
+        if (e.kind === 'viewer') changed++;
+        if (e.kind !== 'commands' || acted++ > 0) return;
+        stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 });
+        playback.event({ kind: 'key', key: 'a', at: 0 });
+        playback.control({ kind: 'button', button: 1 });
+        playback.control({ kind: 'steer', across: 0, forwards: 1 });
+      });
+      await fastForward(playback, 0, micros(0.9));
+      expect(acted).toBeGreaterThan(0);
+      expect(sent).toEqual(['steer']);
+      expect(changed).toBe(1);
+      expect(allow).toHaveBeenLastCalledWith(true);
+      stage.emit({ kind: 'click', object: null, x: 0.5, y: 0.5, at: 0 });
+      expect(sent).toEqual(['steer', 'click']);
+    });
+
+    it('to a block, is answered on the way, and asked at the block itself', async () => {
+      const here = say(ask('Second?'));
+      const production = withSceneOne([say(ask('First?')), here, say('three')]);
+      const { playback } = await watched(production);
+      const result = await fastForward(playback, 0, { node: here.id });
+      expect(result).toEqual({ at: micros(1), reached: true });
+      expect(playback.question()?.message).toBe('Second?');
+    });
+  });
+});
+
 describe('LiveClock', () => {
   it('counts from play, holds on pause, and keeps its place through a change of speed', () => {
     let wall = 1000;
@@ -848,6 +1492,91 @@ describe('dispose', () => {
   });
 });
 
+describe('a film from a newer StoryStage', () => {
+  const later = (p: Production, what: 'format' | 'program'): Production =>
+    what === 'format'
+      ? { ...p, manifest: { ...p.manifest, formatVersion: '99.0.0' } }
+      : { ...p, program: { ...p.program, schemaVersion: '99.0.0' } };
+  const juggle = (): Statement => ({
+    id: id(),
+    kind: 'call',
+    target: the(PENGUIN),
+    callee: { kind: 'story', name: 'juggle' },
+    args: {},
+    details: {},
+  });
+  const words = (events: readonly PlaybackEvent[]) =>
+    events.flatMap((e) => (e.kind === 'error' ? [e.words] : []));
+
+  it('plays to its end with a field this version does not know', async () => {
+    const p = later(exampleProduction(), 'program');
+    const types = p.program.types.map((t) => ({ ...t, fromLater: true }));
+    const { events } = await play({ ...p, program: { ...p.program, types } });
+    expect(words(events)).toEqual([]);
+    expect(scenes(events)).toHaveLength(3);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+  });
+
+  it.each(['format', 'program'] as const)(
+    'says to update StoryStage at a block it can’t play, as nobody can take it out: a newer %s',
+    async (what) => {
+      const { events, stage } = await play(later(withSceneOne([say('One'), juggle()]), what));
+      expect(said(stage)).toEqual(['One']);
+      expect(words(events)).toEqual([NEWER_WORDS]);
+    },
+  );
+
+  it.each(RUNTIME_ERROR_CODES)('gives nobody a change to make in a film to watch: %s', (code) => {
+    const error = {
+      code,
+      node: null,
+      at: 0,
+      ...(code === 'stage' ? { stageCode: 'unknown_model' as const } : {}),
+    };
+    // These two are StoryStage's own, and Play may put them right.
+    const own = code === 'protocol' || code === 'internal';
+    expect(errorWords(error, true)).toBe(own ? errorWords(error) : NEWER_WORDS);
+  });
+
+  it('says to take it out in a film of this version', async () => {
+    const { events } = await play(withSceneOne([juggle()]));
+    expect(words(events)).toEqual([ERROR_WORDS.not_built]);
+  });
+});
+
+describe('noItemWords', () => {
+  const words = (did: NoItem['did'], length: number, name: string | null = 'squares') =>
+    noItemWords({ node: nodeId('n00000'), place: 9, length, did, at: 0 }, name);
+
+  it('says what the block did, and which items there are (spec 22, section 2.2)', () => {
+    expect(words('gave0', 9)).toBe(
+      'There’s no item 9 in squares, so this block gave 0. Its items go from 0 to 8.',
+    );
+    expect(words('gaveNoWords', 9)).toBe(
+      'There’s no item 9 in squares, so this block gave no words. Its items go from 0 to 8.',
+    );
+    expect(words('gaveFalse', 9)).toBe(
+      'There’s no item 9 in squares, so this block gave false. Its items go from 0 to 8.',
+    );
+    expect(words('nothing', 1)).toBe(
+      'There’s no item 9 in squares, so nothing changed. Its only item is item 0.',
+    );
+    expect(words('stopped', 3)).toBe(
+      'There’s no item 9 in squares, so the film stopped. Its items go from 0 to 2.',
+    );
+    expect(words('nothing', 0)).toBe('squares is empty, so it has no item 9. Nothing changed.');
+  });
+
+  it('says "this list" for one with no name', () => {
+    expect(words('gave0', 2, null)).toBe(
+      'There’s no item 9 in this list, so this block gave 0. Its items go from 0 to 1.',
+    );
+    expect(words('stopped', 0, null)).toBe(
+      'This list is empty, so it has no item 9. The film stopped.',
+    );
+  });
+});
+
 describe('errorWords', () => {
   it('has plain words for every code, with no technical words', () => {
     const codes = [
@@ -868,6 +1597,7 @@ describe('errorWords', () => {
       ...codes.map((code) => errorWords({ code, node: null, at: 0 })),
       ...stageCodes.map((stageCode) => errorWords({ code: 'stage', node: null, at: 0, stageCode })),
       errorWords({ code: 'stage', node: null, at: 0 }),
+      NEWER_WORDS,
     ];
     for (const words of all) {
       expect(words).toMatch(/\.$/);
@@ -876,18 +1606,84 @@ describe('errorWords', () => {
   });
 });
 
+describe('a track (spec 24)', () => {
+  /** Scene 1 with a straight railway of 10 m, and its penguin sent along it. */
+  const withRailway = (details: Record<string, number> = {}): Production => {
+    const railway = nodeId('railwayf');
+    const p = withSceneOne([
+      {
+        id: id(),
+        kind: 'call',
+        target: the(PENGUIN),
+        callee: { kind: 'story', name: 'goAlong' },
+        args: { track: the(railway) },
+        details: Object.fromEntries(
+          Object.entries(details).map(([name, value]) => [
+            name,
+            { id: id(), kind: 'number', value },
+          ]),
+        ),
+      },
+      say('Here!'),
+    ]);
+    const [first, ...types] = p.program.types;
+    const field = { ...first!.fields[0]!, id: railway, name: 'railway', initial: null };
+    const fields = [...first!.fields, { ...field, type: TRACK_TYPE }];
+    const track = {
+      id: objectId('railway'),
+      looped: false,
+      points: [{ position: { x: 0, y: 0, z: 0 } }, { position: { x: 0, y: 0, z: 10 } }],
+    };
+    return {
+      ...p,
+      program: { ...p.program, types: [{ ...first!, fields }, ...types] },
+      scenes: p.scenes.map((s, i) =>
+        i === 0 ? { ...s, setup: { ...s.setup, tracks: [track] } } : s,
+      ),
+    };
+  };
+  const play = async (details?: Record<string, number>) => {
+    const production = withRailway(details);
+    expect(checkReferences(production)).toEqual([]);
+    const stage = new FakeStage();
+    const sent: StageCommand[] = [];
+    const schedule = stage.schedule.bind(stage);
+    stage.schedule = (commands) => {
+      sent.push(...commands);
+      schedule(commands);
+    };
+    await measure({ production, stage, port: runtime(), seed: 1 });
+    const [go, line] = ['goAlong', 'say'].map((kind) => sent.find((c) => c.kind === kind)!);
+    expect(line!.start).toBe(go!.duration);
+    return go!;
+  };
+
+  it('is gone along by the block, which waits for the way there and all of the track', async () => {
+    const usual = await play();
+    expect(usual).toMatchObject({ object: 'penguin', track: 'railway', start: 0 });
+    // Ten metres and the way to its start, so five times as fast takes a fifth of the time.
+    const slow = await play({ speed: 1 });
+    const fast = await play({ speed: 5 });
+    expect(slow.duration).toBeGreaterThan(micros(10));
+    expect(fast.duration).toBeCloseTo(slow.duration / 5, -1);
+    expect((await play({ duration: 3 })).duration).toBe(micros(3));
+  });
+});
+
 describe('sounds (decision 0076, workplan 11.7)', () => {
-  const playAudio = (sound: string): Statement => ({
+  const playAudio = (sound: string, details: Record<string, number> = {}): Statement => ({
     id: id(),
     kind: 'call',
     target: the(PENGUIN),
     callee: { kind: 'story', name: 'playAudio' },
     args: { audioSource: text(sound) },
-    details: {},
+    details: Object.fromEntries(
+      Object.entries(details).map(([name, value]) => [name, { id: id(), kind: 'number', value }]),
+    ),
   });
   /** Scene 1 plays `sound` and then says "after"; the film has one clip, sn1, trimmed to 1.5 s. */
-  const withSound = (sound: string): Production => {
-    const p = withSceneOne([playAudio(sound), say('after')]);
+  const withSound = (sound: string, details?: Record<string, number>): Production => {
+    const p = withSceneOne([playAudio(sound, details), say('after')]);
     const clip = {
       id: 'sn1',
       file: 'sn1.mp3',
@@ -982,6 +1778,37 @@ describe('sounds (decision 0076, workplan 11.7)', () => {
     expect(silent.sounds).toEqual([]);
   });
 
+  it('measures the part a block plays, its loudness and the shorter scene (workplan 11.13)', async () => {
+    const film = (details?: Record<string, number>) =>
+      measure({
+        production: withSound('sn1', details),
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+      });
+    const whole = await film();
+    const part = await film({ playFrom: 0.5, playTo: 1.25, volume: 0.5, fadeOut: 0.25 });
+    expect(part.sounds).toEqual([
+      {
+        scene: 's1',
+        sound: 'sn1',
+        start: 0,
+        duration: micros(0.75),
+        playFrom: micros(0.5),
+        level: [
+          [0, 0.5],
+          [micros(0.5), 0.5],
+          [micros(0.75), 0],
+        ],
+      },
+    ]);
+    // What comes after it starts sooner, so the scene is shorter by as much, to within a frame.
+    const shorter = whole.scenes[0]!.length - part.scenes[0]!.length;
+    expect(Math.abs(shorter - micros(0.75))).toBeLessThan(micros(1 / 30));
+    // With nothing left to play, there's nothing for the mix or the credits.
+    expect((await film({ playFrom: 5 })).sounds).toEqual([]);
+  });
+
   it('measures a missing sound into its scene’s list, after what the load couldn’t find', async () => {
     await settle();
     const timeline = await measure({
@@ -1006,6 +1833,28 @@ describe('measure', () => {
       ...(limit === undefined ? {} : { limit: micros(limit) }),
     });
   };
+
+  it('gives questions the empty answers, and ends a scene whose loop would ask for ever', async () => {
+    const quiz: Statement = {
+      id: id(),
+      kind: 'while',
+      condition: {
+        id: id(),
+        kind: 'compare',
+        op: 'notEqual',
+        left: ask('Capital of France?'),
+        right: text('Paris'),
+      },
+      body: [say('Try again.')],
+    };
+    const timeline = await measured(withSceneOne([quiz, say('Yes!')]));
+    expect(timeline.end.kind).not.toBe('error');
+    expect(timeline.lines.filter((l) => l.scene === 's1').map((l) => l.text)).toEqual([
+      'Try again.',
+    ]);
+    expect(timeline.scenes).toHaveLength(3);
+    expect(timeline.scenes[0]!.length).toBeLessThan(micros(3));
+  });
 
   it('gives each scene its start and length, end to end, and the whole length', async () => {
     const timeline = await measured(exampleProduction());
@@ -1218,6 +2067,60 @@ describe('measure', () => {
     });
   });
 
+  describe('a scene that waits for the viewer and never ends (S1, 30 Dec)', () => {
+    const forever = (listeners: readonly ListenerDecl[]) =>
+      withSceneOne(
+        [
+          {
+            id: id(),
+            kind: 'while',
+            condition: { id: id(), kind: 'boolean', value: true },
+            body: [say('Again.')],
+          } as Statement,
+        ],
+        listeners,
+      );
+    const click = () => listener('clickOnScreen', [say('Hello.')]);
+    const until = async (production: Production, waitsPast?: number) => {
+      await settle();
+      return measure({
+        production,
+        stage: new FakeStage(),
+        port: runtime(),
+        seed: 1,
+        limit: micros(20),
+        ...(waitsPast === undefined ? {} : { waitsPast: micros(waitsPast) }),
+      });
+    };
+    /** Its frames' planned lengths. */
+    const PLANNED = 3;
+
+    it('is measured only so long past its planned length', async () => {
+      const timeline = await until(forever([click()]), 4);
+      expect(timeline.end).toEqual({ kind: 'goesOn' });
+      expect(timeline.scenes.map((s) => s.scene)).toEqual(['s1']);
+      expect(timeline.scenes[0]!.waits).toBe(true);
+      expect(timeline.length).toBe(micros(PLANNED + 4));
+    });
+
+    it('is measured to the limit unless it’s asked for, as an export and the check do', async () => {
+      const timeline = await until(forever([click()]));
+      expect(timeline.end).toEqual({ kind: 'cap' });
+      expect(timeline.length).toBe(micros(20));
+    });
+
+    it('leaves one that nobody can take part in as it was', async () => {
+      expect((await until(forever([]), 4)).end).toEqual({ kind: 'cap' });
+    });
+
+    it('leaves a film whose scenes end in time as it was', async () => {
+      const film = withSceneOne([say('Hello.')], [click()]);
+      const whole = await until(film);
+      expect(whole.end).toEqual({ kind: 'ended' });
+      expect(await until(film, 4)).toEqual(whole);
+    });
+  });
+
   it('stops at the length cap', async () => {
     const timeline = await measured(exampleProduction(), 1.5);
     expect(timeline.end).toEqual({ kind: 'cap' });
@@ -1289,5 +2192,160 @@ describe('a block the stage refuses (S1, 3 Dec)', () => {
     expect(events.find((e) => e.kind === 'error')).toMatchObject({
       error: { code: 'stage', node: block.id },
     });
+  });
+});
+
+describe('a fault in the stage that it has no words for (S4, 30 Dec)', () => {
+  const broken = () => new TypeError('Cannot read the shot.');
+  /** A stage that breaks at a scene's own block, where a refusal would be a `StageError`. */
+  const stage = () => {
+    const s = new FakeStage();
+    const schedule = s.schedule.bind(s);
+    s.schedule = (commands) => {
+      if (commands.some((c) => c.kind === 'say' && c.text === 'hello')) throw broken();
+      schedule(commands);
+    };
+    return s;
+  };
+  /** What was given to the page's problem log. */
+  const told = vi.fn();
+  beforeEach(() => {
+    told.mockClear();
+    vi.stubGlobal('reportError', told);
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+  const film = withSceneOne([say('hello')]);
+
+  it('stops play in plain words, and ends, instead of waiting for ever', async () => {
+    await settle();
+    const playback = new Playback({
+      production: film,
+      stage: stage(),
+      port: runtime(),
+      mode: 'rehearse',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    await playback.start();
+    for (let frame = 1; frame <= 30 && !playback.ended(); frame++)
+      await playback.frame(micros(frame / 30));
+    expect(events.filter((e) => e.kind === 'error')).toMatchObject([
+      {
+        scene: 's1',
+        error: { code: 'internal' },
+        words: expect.stringContaining('went wrong inside StoryStage'),
+      },
+    ]);
+    expect(ended(events)).toEqual([{ kind: 'ended', stopped: false }]);
+    // Once, so the problem log has what really happened.
+    expect(told.mock.calls).toEqual([[broken()]]);
+  });
+
+  it('lets measuring finish, so the Screening room and Export film say why', async () => {
+    await settle();
+    const timeline = await measure({ production: film, stage: stage(), port: runtime(), seed: 1 });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { code: 'internal' } });
+    // What was thrown goes with it, as nobody else will hear of it.
+    expect(timeline.end).toHaveProperty('cause', broken());
+  });
+
+  it('says when in the scene it was, for the step a check puts it on', async () => {
+    await settle();
+    const later = withSceneOne([say('first'), say('hello')]);
+    const timeline = await measure({ production: later, stage: stage(), port: runtime(), seed: 1 });
+    expect(timeline.end).toMatchObject({ kind: 'error', error: { at: micros(1) } });
+  });
+
+  /** Plays the example until `stage` breaks: what was thrown, and what play said. */
+  const until = async (stage: FakeStage) => {
+    await settle();
+    const playback = new Playback({
+      production: exampleProduction(),
+      stage,
+      port: runtime(),
+      mode: 'production',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    let thrown: unknown = null;
+    try {
+      await playback.start();
+      for (let frame = 1; frame <= 20 * 30 && !playback.ended(); frame++)
+        await playback.frame(micros(frame / 30));
+    } catch (e) {
+      thrown = e;
+    }
+    return { events, thrown, playback };
+  };
+  const errors = (events: readonly PlaybackEvent[]) =>
+    events.flatMap((e) => (e.kind === 'error' ? [`${e.scene} ${e.error.code}`] : []));
+  /** A stage whose load of scene `n` fails with `e`. */
+  const unloadable = (n: number, e: Error) => {
+    const s = new FakeStage();
+    const load = s.load.bind(s);
+    let loads = 0;
+    s.load = async (...args) => {
+      if (++loads === n) throw e;
+      await load(...args);
+    };
+    return s;
+  };
+
+  it.each([
+    [1, 's1'],
+    [2, 's2'],
+  ])('ends play, and whoever waits goes on, when load %i fails (S1)', async (n, scene) => {
+    const { events, thrown, playback } = await until(unloadable(n, broken()));
+    expect(thrown).toBeNull();
+    expect(told.mock.calls).toEqual([[broken()]]);
+    expect(errors(events)).toEqual([`${scene} internal`]);
+    expect(playback.ended()).toBe(true);
+    expect(ended(events)).toHaveLength(1);
+  });
+
+  it('ends play, and whoever waits goes on, when the picture can’t be moved on (S4)', async () => {
+    const s = new FakeStage();
+    const seek = s.seek.bind(s);
+    s.seek = (t) => {
+      if (t > micros(0.5)) throw broken();
+      seek(t);
+    };
+    const { events, thrown } = await until(s);
+    expect(thrown).toBeNull();
+    expect(told.mock.calls).toEqual([[broken()]]);
+    expect(errors(events)).toEqual(['s1 internal']);
+    expect(ended(events)).toHaveLength(1);
+  });
+
+  it('leaves lost graphics to the page, which has its own words for them (#1669)', async () => {
+    const lost = Object.assign(new Error('gone'), { name: 'GraphicsLost' });
+    const { events, thrown } = await until(unloadable(2, lost));
+    expect(thrown).toBe(lost);
+    expect(errors(events)).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of a load refused because the learner has left (S1)', async () => {
+    await settle();
+    const s = new FakeStage();
+    let refuse: (e: Error) => void = () => undefined;
+    s.load = () => new Promise((_, no) => void (refuse = no));
+    const playback = new Playback({
+      production: exampleProduction(),
+      stage: s,
+      port: runtime(),
+      mode: 'production',
+      seed: 1,
+    });
+    const events: PlaybackEvent[] = [];
+    playback.on((e) => events.push(e));
+    const starting = playback.start();
+    playback.dispose();
+    refuse(broken());
+    await starting;
+    expect(events).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
   });
 });

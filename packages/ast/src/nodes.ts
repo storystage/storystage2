@@ -10,6 +10,11 @@ export interface Program {
   /** Semantic version of the program format (spec section 7). */
   readonly schemaVersion: string;
   readonly types: readonly TypeDecl[];
+  /**
+   * The film's own variables, which every scene reads and sets (spec section 1.1). Left out when
+   * there are none, never empty.
+   */
+  readonly variables?: readonly FieldDecl[];
 }
 
 interface NodeBase {
@@ -62,6 +67,11 @@ export interface FieldDecl extends NodeBase, CanBeMarked {
   readonly type: TypeRef;
   /** `null` for a scene object: how it starts is in the scene's set-up. */
   readonly initial: Expression | null;
+  /**
+   * The words the viewer sees beside a variable's value while an interactive film plays (spec 22,
+   * section 2.1). Left out when it isn't shown. Never on a scene object.
+   */
+  readonly shown?: string;
 }
 
 export interface MethodDecl extends NodeBase, CanBeMarked {
@@ -191,8 +201,10 @@ export type Statement =
 // ---- Expressions -----------------------------------------------------------------------------
 
 export const ARITHMETIC_OPS = ['add', 'subtract', 'multiply', 'divide', 'remainder'] as const;
+/** `sameWord` is "=, ignoring capitals": it compares words (spec 22, section 7.2). */
 export const COMPARE_OPS = [
   'equal',
+  'sameWord',
   'notEqual',
   'less',
   'lessOrEqual',
@@ -231,6 +243,11 @@ export interface This extends NodeBase {
 export interface FieldRef extends NodeBase {
   readonly kind: 'fieldRef';
   readonly target: Expression;
+  readonly field: NodeId;
+}
+/** One of the film's own variables. It needs no target, so it's never taken for a scene's object. */
+export interface FilmRef extends NodeBase {
+  readonly kind: 'filmRef';
   readonly field: NodeId;
 }
 export interface VariableRef extends NodeBase {
@@ -282,6 +299,22 @@ export interface ArrayItem extends NodeBase {
   readonly array: Expression;
   readonly index: Expression;
 }
+/** What a random number can be: a whole one, or one with decimals. The types they give. */
+export const RANDOM_NUMBERS = ['WholeNumber', 'Number'] as const;
+
+/** Chance is on no object (spec 22, section 7.3): "random whole number from 1 to 6". */
+export interface RandomNumber extends NodeBase {
+  readonly kind: 'randomNumber';
+  readonly gives: (typeof RANDOM_NUMBERS)[number];
+  /** The two ends, either way round. A whole number can be either of them. */
+  readonly from: Expression;
+  readonly to: Expression;
+}
+/** "random item from {list}": one thing from it, of the list's own type. */
+export interface RandomItem extends NodeBase {
+  readonly kind: 'randomItem';
+  readonly list: Expression;
+}
 export interface ArrayLength extends NodeBase {
   readonly kind: 'arrayLength';
   readonly array: Expression;
@@ -296,6 +329,7 @@ export type Expression =
   | NoneLiteral
   | This
   | FieldRef
+  | FilmRef
   | VariableRef
   | FunctionCall
   | Arithmetic
@@ -305,7 +339,9 @@ export type Expression =
   | Join
   | ArrayOf
   | ArrayItem
-  | ArrayLength;
+  | ArrayLength
+  | RandomNumber
+  | RandomItem;
 
 export type AstNode = Declaration | LoopItem | Statement | Expression;
 export type NodeKind = AstNode['kind'];
@@ -334,6 +370,7 @@ export const EXPRESSION_KINDS = [
   'none',
   'this',
   'fieldRef',
+  'filmRef',
   'variableRef',
   'functionCall',
   'arithmetic',
@@ -344,6 +381,8 @@ export const EXPRESSION_KINDS = [
   'arrayOf',
   'arrayItem',
   'arrayLength',
+  'randomNumber',
+  'randomItem',
 ] as const satisfies readonly Expression['kind'][];
 
 const STATEMENTS: ReadonlySet<string> = new Set(STATEMENT_KINDS);

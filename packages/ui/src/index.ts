@@ -40,6 +40,7 @@ export {
   type ModeBadge,
   type ModeTabsProps,
 } from './ModeTabs.tsx';
+export { SCORE_LIMIT, Score, scoreLine, type ScoreValue } from './Score.tsx';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented.tsx';
 export {
   Checkbox,
@@ -51,6 +52,14 @@ export {
   type RadioCardsProps,
   type ToggleProps,
 } from './Choice.tsx';
+export {
+  KeyButtons,
+  STEER_KEYS,
+  type KeyButton,
+  type KeyButtonsChoice,
+  type KeyButtonsProps,
+} from './KeyButtons.tsx';
+export { QuestionBox, type QuestionAnswer, type QuestionBoxProps } from './QuestionBox.tsx';
 export { TextField, insertWords, type FieldSpeech, type TextFieldProps } from './TextField.tsx';
 export { Dialog, type DialogProps } from './Dialog.tsx';
 export { linkTabPanel, useTabPanel } from './tabPanel.ts';
@@ -68,3 +77,25 @@ export {
   type FrameStripProps,
   type SceneFrames,
 } from './FrameStrip.tsx';
+export {
+  MoveButtons,
+  MoveThings,
+  movableWords,
+  placeWords,
+  type MoveButtonsProps,
+  type MovePlace,
+  type MoveResult,
+  type MoveStep,
+  type MoveThing,
+  type MoveThingsProps,
+} from './MoveThings.tsx';
+export {
+  CarryOnQuestion,
+  PlaceLine,
+  StartAgainQuestion,
+  type CarryOnQuestionProps,
+  type PlaceKeptIn,
+  type PlaceLineProps,
+  type PlaceNews,
+  type StartAgainQuestionProps,
+} from './SavedPlace.tsx';

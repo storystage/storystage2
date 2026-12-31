@@ -66,7 +66,7 @@ describe('withTiming and timingOf', () => {
 describe('TimingRecorder', () => {
   it('times each speak line and sound by its block, and the scene to its last command', () => {
     const r = recorder();
-    r.hear({ kind: 'scene', scene: s1, transition: null, at: micros(0) });
+    r.hear({ kind: 'scene', scene: s1, transition: null, at: micros(0), variables: {} });
     r.hear(ran([walk, 0], [speak, 0.5]));
     r.hear(
       commands(
@@ -95,7 +95,7 @@ describe('TimingRecorder', () => {
 
   it('says how long the scene’s own blocks took, and when each first started (0097, 10.11)', () => {
     const r = new TimingRecorder(s1, [], true);
-    r.hear({ kind: 'scene', scene: s1, transition: null, at: micros(10) });
+    r.hear({ kind: 'scene', scene: s1, transition: null, at: micros(10), variables: {} });
     r.hear(ran([walk, 10], [knock, 12], [walk, 13]));
     r.hear(commands(cmd(0, 7, { object: 'cat', kind: 'move', to: { x: 1, y: 0, z: 0 } })));
     expect(r.timing.played).toBeUndefined();

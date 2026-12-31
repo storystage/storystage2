@@ -4,11 +4,11 @@
  */
 import { copyNode, nodeId } from '@storystage/ast';
 import type { Callee, Expression, FieldDecl, NodeId, Program, Statement } from '@storystage/ast';
-import { entriesOf, findEntry, isBuilt } from '../catalog/catalog.ts';
+import { entriesOf, findEntry, isOffered } from '../catalog/catalog.ts';
 import { canAct } from '../catalog/markers.ts';
 import { newCall } from './build.ts';
 import { indexOf, typesOf } from './cache.ts';
-import { joinChoice, mathsGroup, operatorKey, testGroups } from './operators.ts';
+import { joinChoice, mathsGroup, operatorKey, randomGroup, testGroups } from './operators.ts';
 import { isSceneScriptIn } from './scene-script.ts';
 import { describer, fill, word, type WordsOptions } from './words.ts';
 
@@ -31,7 +31,7 @@ export const CATEGORIES: readonly Category[] = [
   {
     tab: 'actions',
     key: 'position',
-    blocks: ['move', 'moveToward', 'moveAwayFrom', 'moveTo', 'place'],
+    blocks: ['move', 'moveToward', 'moveAwayFrom', 'moveTo', 'place', 'goAlong'],
   },
   {
     tab: 'actions',
@@ -123,7 +123,14 @@ export const CATEGORIES: readonly Category[] = [
   {
     tab: 'questions',
     key: 'askTheAudience',
-    blocks: ['getBooleanFromUser', 'getStringFromUser', 'getDoubleFromUser', 'getIntegerFromUser'],
+    // The one to choose from comes first: it needs no typing (spec 22, section 7.1).
+    blocks: [
+      'getChoiceFromUser',
+      'getBooleanFromUser',
+      'getStringFromUser',
+      'getDoubleFromUser',
+      'getIntegerFromUser',
+    ],
   },
   { tab: 'questions', key: 'chance', blocks: ['getRandomWholeNumber'] },
   {
@@ -323,7 +330,7 @@ export function palette(
   if (cls && canAct(cls)) {
     const offered = new Set(
       entriesOf(cls)
-        .filter(isBuilt)
+        .filter((e) => isOffered(e))
         .map((e) => e.name),
     );
     for (const category of CATEGORIES.filter((c) => c.tab === tab)) {
@@ -346,10 +353,11 @@ export function palette(
     }
   }
   if (tab === 'questions') {
-    // Maths and tests, for any object: they ask nothing of it (7.18; spec 14, 2.1).
+    // Maths, chance and tests, for any object: they ask nothing of it (7.18; spec 14, 2.1).
     const values = (choices: readonly { words: string; value: Expression }[]): ValueItem[] =>
       choices.map((c) => ({ kind: 'value', tab: 'questions', words: c.words, value: c.value }));
-    for (const g of [mathsGroup(mint), ...testGroups(mint)])
+    const chance = randomGroup(mint, ['WholeNumber', 'Number']);
+    for (const g of [mathsGroup(mint), chance, ...testGroups(mint)])
       groups.push({ key: g.key, words: g.words, items: values(g.choices) });
     groups.push({
       key: 'joining',

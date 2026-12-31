@@ -1,5 +1,5 @@
 import { basisFor } from '@storystage/check';
-import { browserHost, type HostInterface } from '@storystage/host';
+import { browserHost, type HostInterface, type Progress } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
   exampleProduction,
@@ -18,7 +18,7 @@ import type {
   FramePart,
   VoicedLine,
 } from '@storystage/export';
-import { nodeId, type Statement } from '@storystage/ast';
+import { nodeId, type Expression, type Statement } from '@storystage/ast';
 import {
   inMemoryPorts,
   serve,
@@ -29,20 +29,23 @@ import {
 } from '@storystage/runtime';
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
-import { STORY_LIBRARY } from '@storystage/story-api';
+import { filmPlaces } from '@storystage/progress';
+import { STORY_LIBRARY, micros, objectId } from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
+import { LosingStage } from '../stage/losing-stage.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
-import type { ExportJob } from '@storystage/screening';
+import { ScreeningPlayer, type ExportJob } from '@storystage/screening';
 import { useModelSource } from '../stage/useModelSource.ts';
 import { useStudio } from '../studio.ts';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
+import { placeKeeper, type PlaceKeeper } from './useSavedPlace.ts';
 
 /** No shipped Backstage folder and no class: stand-ins only, as in a test. */
 const host: HostInterface = {
@@ -133,11 +136,13 @@ function harness(
     importWorker?: () => ImportWorker;
     saveFilm?: (film: FilmExport) => Promise<void>;
     voices?: FilmVoices;
+    saveNow?: () => Promise<boolean>;
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
     exportOptions?: ScreeningTabProps['exportOptions'];
     canMake4K?: ScreeningTabProps['canMake4K'];
+    savedPlace?: PlaceKeeper;
     /** The shipped Backstage's sound shelf. */
     shelf?: ScreeningTabProps['models']['shelf'];
     /** Whether the tab starts open; the App is there either way. */
@@ -198,9 +203,11 @@ function harness(
         startWorker={startWorker}
         {...(over.saveFilm ? { saveFilm: over.saveFilm } : {})}
         {...(over.voices ? { voices: over.voices } : {})}
+        {...(over.saveNow ? { saveNow: over.saveNow } : {})}
         {...(over.sounds ? { sounds: over.sounds } : {})}
         {...(over.soundOut ? { soundOut: over.soundOut } : {})}
         {...(over.canMake4K ? { canMake4K: over.canMake4K } : {})}
+        {...(over.savedPlace ? { savedPlace: over.savedPlace } : {})}
         {...(over.decodeSound ? { decodeSound: over.decodeSound } : {})}
         exportOptions={over.exportOptions ?? FAKE_ENCODING}
       />
@@ -247,6 +254,38 @@ describe('ScreeningTab', () => {
     expect(await screen.findByRole('button', { name: 'Play' })).toBeTruthy();
     expect(screen.getByRole('slider', { name: 'Where the film is' })).toBeTruthy();
     expect(screen.getAllByText('1. Ice shelf, morning').length).toBeGreaterThan(0);
+  });
+
+  it('keeps a saved place as it was when the stage fails as the film carries on (S1)', async () => {
+    const user = userEvent.setup();
+    const production = withFilmKind(exampleProduction(), 'interactive');
+    const place = (await filmPlaces(production)).place(production.scenes[1]!.id, {})!;
+    const saveProgress = vi.fn(() => Promise.resolve(true));
+    const clearProgress = vi.fn(() => Promise.resolve());
+    const savedPlace = placeKeeper(
+      { progress: () => Promise.resolve(place), saveProgress, clearProgress },
+      () => 'film',
+      { keptIn: 'browser', off: null, keepFilm: null },
+    );
+    const { made } = harness({ production, savedPlace });
+    await user.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('group', { name: /^Somebody has played this/ });
+    const { stage } = made.find((m) => !m.hidden)!;
+    vi.stubGlobal('reportError', vi.fn());
+    const broken = vi.spyOn(stage, 'load').mockRejectedValue(new TypeError('no'));
+    try {
+      await user.click(screen.getByRole('button', { name: 'Carry on' }));
+      expect(await screen.findByText(/went wrong inside StoryStage/)).toBeTruthy();
+    } finally {
+      broken.mockRestore();
+      vi.unstubAllGlobals();
+    }
+    // Play tries that place again, with no question in between.
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    expect(screen.queryByText(/went wrong inside StoryStage/)).toBeNull();
+    expect(saveProgress).not.toHaveBeenCalled();
+    expect(clearProgress).not.toHaveBeenCalled();
   });
 
   it('makes its own shown stage, and a hidden one only to measure, which it lets go', async () => {
@@ -322,6 +361,44 @@ describe('ScreeningTab', () => {
     expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
     const shown = made.find((m) => !m.hidden)!.stage;
     await waitFor(() => expect(shown.calls.some((c) => c.method === 'load')).toBe(true));
+  });
+
+  it('asks the viewer under the picture, inside the player, and goes on when answered (spec 22 7)', async () => {
+    const base = withFilmKind(exampleProduction(), 'interactive');
+    const [first, ...types] = base.program.types;
+    const [method, ...methods] = first!.methods;
+    const speak = withSpeakLine().program.types[0]!.methods[0]!.body.at(-1)!;
+    if (speak.kind !== 'call') throw new Error('not a call');
+    const ask = {
+      ...speak,
+      callee: { kind: 'story' as const, name: 'say' },
+      args: {
+        text: {
+          id: nodeId('askingq'),
+          kind: 'functionCall' as const,
+          target: { id: nodeId('askingr'), kind: 'this' as const },
+          callee: { kind: 'story' as const, name: 'getStringFromUser' },
+          args: {
+            message: { id: nodeId('askingm'), kind: 'text' as const, value: 'Who goes there?' },
+          },
+          details: {},
+        },
+      },
+    };
+    const program = {
+      ...base.program,
+      types: [{ ...first!, methods: [{ ...method!, body: [ask] }, ...methods] }, ...types],
+    };
+    harness({ production: { ...base, program } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    const box = await screen.findByRole('group', { name: 'Question' }, { timeout: 5_000 });
+    expect(within(box).getByText('Who goes there?')).toBeTruthy();
+    // In the player, so it's there in full screen, and not over the picture.
+    expect(box.closest('.sr-player')).not.toBeNull();
+    expect(box.closest('.sr-picture')).toBeNull();
+    await userEvent.type(within(box).getByRole('textbox'), 'Only me{Enter}');
+    expect(screen.queryByRole('group', { name: 'Question' })).toBeNull();
+    expect(await screen.findByText(/Only me/, { selector: '.sr-caption' })).toBeTruthy();
   });
 
   it('tells the App the place it is at', async () => {
@@ -861,6 +938,53 @@ describe('ScreeningTab', () => {
     expect(forCheck[0]!.stage.calls.some((c) => c.method === 'dispose')).toBe(true);
   }, 20_000);
 
+  it('gives way to the film while it plays, and finishes once it’s paused (S1, 30 Dec)', async () => {
+    // A game, so it plays on until it's paused.
+    const film = withFilmKind(exampleProduction(), 'interactive');
+    const click = {
+      id: nodeId('playson'),
+      kind: 'listener' as const,
+      event: 'clickOnScreen',
+      args: {},
+      details: {},
+      params: [],
+      body: [],
+    };
+    const types = film.program.types.map((t, i) => (i > 0 ? t : { ...t, listeners: [click] }));
+    const production = { ...film, program: { ...film.program, types } };
+    const { studio } = harness({ production });
+    await screen.findByRole('button', { name: STILL_BUTTON });
+    const checked = () => studio().production.frames.filter((f) => f.check !== undefined).length;
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    await userEvent.click(screen.getByRole('button', { name: 'Check the whole film' }));
+    await screen.findByText(/^Checking frame/);
+    // Far longer than this film's check takes by itself.
+    const until = Date.now() + 2_500;
+    await waitFor(() => expect(Date.now()).toBeGreaterThan(until), { timeout: 5_000 });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(checked()).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(checked()).toBe(studio().production.frames.length), {
+      timeout: 10_000,
+    });
+  }, 20_000);
+
+  it('pauses the film as Export film opens, so the check there can finish', async () => {
+    const { studio } = harness();
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Pause' });
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    await screen.findByRole('dialog', { name: 'Export film' });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Pause', hidden: true })).toBeNull(),
+    );
+    await waitFor(
+      () => expect(studio().production.frames.every((f) => f.check !== undefined)).toBe(true),
+      { timeout: 10_000 },
+    );
+  }, 20_000);
+
   it('keeps a flag as the learner’s own undo step', async () => {
     const p = exampleProduction();
     const flagged: Production = {
@@ -1364,7 +1488,8 @@ describe('ScreeningTab', () => {
       expect(listed[0]![1]).toContain('Gran by Lee Moss (CC BY 4.0) · Imported');
       expect(listed[2]![1]).toEqual(['Door creak by Kenney (CC0)']);
     },
-    40_000,
+    // It took over 40 seconds twice on a busy computer (S1).
+    90_000,
   );
 
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {
@@ -1473,6 +1598,575 @@ describe('ScreeningTab', () => {
     expect(names).toHaveProperty('value', 'a'.repeat(40));
     await userEvent.keyboard('{Backspace}');
     expect(screen.queryByText(cut)).toBeNull();
+  });
+
+  describe('moving things (spec 23)', () => {
+    /** The example with a first scene where the viewer can move the penguin and the fox. */
+    function withMoving(): Production {
+      const p = withFilmKind(exampleProduction(), 'interactive');
+      const [first, ...rest] = p.program.types;
+      const items = ['penguin', 'fox'].map((name, i): Expression => {
+        const target = { id: nodeId(`movth${i}`), kind: 'this' as const };
+        const field = first!.fields.find((f) => f.name === name)!.id;
+        return { id: nodeId(`movfi${i}`), kind: 'fieldRef', target, field };
+      });
+      const of = { kind: 'story' as const, name: 'Model' as const };
+      const listener = {
+        id: nodeId('movlis'),
+        kind: 'listener' as const,
+        event: 'letViewerMove',
+        args: { objects: { id: nodeId('movarr'), kind: 'arrayOf' as const, of, items } },
+        details: {},
+        params: [],
+        body: [],
+      };
+      const types = [{ ...first!, listeners: [listener] }, ...rest];
+      return { ...p, program: { ...p.program, types } };
+    }
+    const button = () => screen.queryByRole('button', { name: 'Move things' });
+    const badges = () => document.querySelectorAll('.mv-badge').length;
+    /** The film playing, with the two to move on its stage. */
+    async function playing(before?: (user: UserEvent) => Promise<unknown>) {
+      const user = userEvent.setup();
+      const shown = harness({ production: withMoving() });
+      const play = await screen.findByRole('button', { name: 'Play' });
+      await before?.(user);
+      expect(button()).toBeNull();
+      // Its space is there before a run.
+      expect(document.querySelector('.sr-player .sr-below')).toBeTruthy();
+      await user.click(play);
+      await screen.findByRole('button', { name: 'Pause' });
+      const stage = shown.made.find((m) => !m.hidden)!.stage;
+      const watch = () =>
+        act(() => {
+          stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+          stage.seek(micros(1));
+        });
+      watch();
+      return { ...shown, user, stage, watch };
+    }
+
+    it('has the strip in the player under the picture, and the badges behind the captions', async () => {
+      const { user, stage } = await playing();
+      expect(badges()).toBeGreaterThan(0);
+      expect(document.querySelector('.sr-picture > .sr-canvas ~ .mv-badges')).toBeTruthy();
+      expect(button()!.closest('.sr-player')).toBeTruthy();
+      expect(button()!.closest('.sr-picture, .sr-controls')).toBeNull();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: /^Move penguin/ }));
+      await user.click(screen.getByRole('button', { name: 'Slide right' }));
+      expect(stage.viewer.held()).toBe('penguin');
+    });
+
+    it('stays open on a pause, switched off, with no badges, and for the rest of the run', async () => {
+      const { user } = await playing();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      expect(badges()).toBe(0);
+      const penguin = screen.getByRole('button', { name: /^Move penguin/ });
+      expect(penguin.getAttribute('aria-disabled')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    // S1's find, 29 Dec 2026: only a run from the start counted as one.
+    it.each([
+      [
+        'a click along the bar',
+        async () => {
+          const bar = screen.getByRole('slider', { name: /film/i });
+          bar.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+          fireEvent.click(bar, { clientX: 20 });
+          await waitFor(() => expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0));
+        },
+      ],
+      [
+        'choosing a later frame',
+        async (user: UserEvent) =>
+          user.click(await screen.findByRole('button', { name: 'Next frame' })),
+      ],
+    ])('is there when the first Play is from part-way in, after %s', async (_, before) => {
+      await playing(before);
+      const bar = screen.getByRole('slider', { name: /film/i });
+      expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+      expect(button()).toBeTruthy();
+      expect(badges()).toBeGreaterThan(0);
+    });
+
+    it('is closed again when the film is played from its start', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      const bar = screen.getByRole('slider', { name: /film/i });
+      bar.focus();
+      await user.keyboard('{Home}');
+      await waitFor(() => expect(bar.getAttribute('aria-valuenow')).toBe('0'));
+      await user.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is closed again by Start again, which plays the film anew without Play (27.2)', async () => {
+      const { user, watch } = await playing();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(screen.getByRole('button', { name: 'Start again' }));
+      const question = await screen.findByRole('group', {
+        name: /^Start again from the beginning/,
+      });
+      await user.click(within(question).getByRole('button', { name: 'Start again' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('is closed again by Carry on, which is a new run too (27.2)', async () => {
+      const user = userEvent.setup();
+      const production = withMoving();
+      const place = (await filmPlaces(production)).place(production.scenes[0]!.id, {})!;
+      const savedPlace = placeKeeper(
+        {
+          progress: () => Promise.resolve(place),
+          saveProgress: () => Promise.resolve(true),
+          clearProgress: () => Promise.resolve(),
+        },
+        () => 'film',
+        { keptIn: 'browser', off: null, keepFilm: null },
+      );
+      const { made } = harness({ production, savedPlace });
+      await user.click(await screen.findByRole('button', { name: 'Play' }));
+      const question = await screen.findByRole('group', { name: /^Somebody has played this/ });
+      const { stage } = made.find((m) => !m.hidden)!;
+      const watch = () =>
+        act(() => {
+          stage.watch([{ kind: 'viewerMove', objects: [objectId('penguin'), objectId('fox')] }]);
+          stage.seek(micros(1));
+        });
+      watch();
+      await user.click(button()!);
+      expect(button()!.getAttribute('aria-expanded')).toBe('true');
+      await user.click(within(question).getByRole('button', { name: 'Carry on' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      watch();
+      expect(button()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('isn’t there, nor its space, in a film with nothing to move', async () => {
+      harness();
+      await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+      expect(button()).toBeNull();
+      expect(document.querySelector('.sr-below')).toBeNull();
+    });
+  });
+
+  describe('when the device’s graphics go', () => {
+    const LOST =
+      'The picture stopped working, but your film is still open. This can happen on a busy or older device, and it’s nothing you did.';
+    const again = () => screen.getByRole('button', { name: 'Show the film again' });
+    const bar = () => screen.getByRole('slider', { name: 'Where the film is' });
+    const at = () => Number(bar().getAttribute('aria-valuenow'));
+
+    /** The tab on stages that can be lost, with its first picture on. */
+    async function opened(
+      over: Parameters<typeof harness>[0] = {},
+      can: (nth: number) => boolean = () => true,
+    ) {
+      const shown: LosingStage[] = [];
+      let hidden = 0;
+      let asked = 0;
+      const h = harness({
+        ...over,
+        stage: async (_canvas, options) => {
+          if (!options.hidden && !can(++asked)) throw new Error('no graphics');
+          const stage = new LosingStage();
+          if (options.hidden) hidden++;
+          else shown.push(stage);
+          return stage.shown;
+        },
+      });
+      await screen.findByRole('button', { name: 'Play' });
+      await waitFor(() => expect(shown[0]!.calls.some((c) => c.method === 'load')).toBe(true));
+      return { ...h, shown, hidden: () => hidden };
+    }
+
+    it('goes back to where the film was, paused, without measuring it again', async () => {
+      const { shown, hidden, onPlayed } = await opened();
+      bar().focus();
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+      await waitFor(() => expect(at()).toBeGreaterThan(0));
+      const was = at();
+      const measured = hidden();
+      const told = onPlayed.mock.calls.length;
+      act(() => shown[0]!.lose());
+      expect(screen.getByText(LOST).getAttribute('role')).toBe('status');
+      // The bar and the running order stay as they were.
+      expect(at()).toBe(was);
+      expect(screen.queryByText('Getting the film ready…')).toBeNull();
+      await userEvent.click(again());
+      await screen.findByText('The picture is back.');
+      expect(shown).toHaveLength(2);
+      expect(at()).toBe(was);
+      expect(screen.getByRole('button', { name: 'Play' })).toBe(document.activeElement);
+      expect(hidden()).toBe(measured);
+      expect(onPlayed.mock.calls.length).toBe(told);
+    });
+
+    it('stops what plays, and says so; Play asks for the picture back, then plays', async () => {
+      const { shown } = await opened();
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      act(() => shown[0]!.lose());
+      expect(screen.getByText(`${LOST} What was playing has stopped.`)).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByText('The picture is back. Press Play to watch.');
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+    });
+
+    it('comes back where the learner chooses on the bar', async () => {
+      const { shown } = await opened();
+      act(() => shown[0]!.lose());
+      bar().focus();
+      await userEvent.keyboard('{ArrowRight}');
+      await screen.findByText('The picture is back.');
+      expect(at()).toBeGreaterThan(0);
+    });
+
+    describe('in a film the viewer changes', () => {
+      const RESTARTS =
+        'The picture is back. This film starts again from the beginning. Press Play to start.';
+      const live = () => vi.spyOn(ScreeningPlayer.prototype, 'isLive').mockReturnValue(true);
+      const seen = (e: HTMLElement) => !e.classList.contains('ss-visually-hidden');
+      afterEach(() => void vi.restoreAllMocks());
+
+      it('says that it starts again, where it’s seen, until Play', async () => {
+        live();
+        const { shown } = await opened();
+        bar().focus();
+        await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+        await waitFor(() => expect(at()).toBeGreaterThan(0));
+        act(() => shown[0]!.lose());
+        const said = screen.getByText(LOST);
+        await userEvent.click(again());
+        const note = await screen.findByText(RESTARTS);
+        // The same live region, so it's read once.
+        expect(note).toBe(said);
+        expect(seen(note)).toBe(true);
+        expect(at()).toBe(0);
+        const play = screen.getByRole('button', { name: 'Play' });
+        expect(document.activeElement).toBe(play);
+        await userEvent.click(play);
+        await screen.findByRole('button', { name: 'Pause' });
+        expect(note.textContent).toBe('');
+        expect(seen(note)).toBe(false);
+      });
+
+      it.each([
+        ['it was at its beginning', false],
+        ['the learner chose a place meanwhile', true],
+      ])('doesn’t say so when %s', async (_, jump) => {
+        live();
+        const { shown } = await opened();
+        if (jump) {
+          bar().focus();
+          await userEvent.keyboard('{ArrowRight}');
+          await waitFor(() => expect(at()).toBeGreaterThan(0));
+        }
+        act(() => shown[0]!.lose());
+        if (jump) {
+          bar().focus();
+          await userEvent.keyboard('{ArrowRight}');
+        } else await userEvent.click(again());
+        const note = await screen.findByText('The picture is back.');
+        expect(seen(note)).toBe(false);
+      });
+    });
+
+    it('lets go of the joystick, so nothing moves by itself once the picture is back', async () => {
+      const control = vi.spyOn(ScreeningPlayer.prototype, 'control');
+      const p = withFilmKind(exampleProduction(), 'interactive');
+      const steer = {
+        id: nodeId('joystk1'),
+        kind: 'listener',
+        event: 'steerWithJoystick',
+      } as const;
+      const who = (t: (typeof p.program.types)[number]): Expression => ({
+        id: nodeId('joystk2'),
+        kind: 'fieldRef',
+        target: { id: nodeId('joystk3'), kind: 'this' },
+        field: t.fields[0]!.id,
+      });
+      const first = p.scenes.find((s) => s.id === p.manifest.runningOrder[0]!.scene)!;
+      const types = p.program.types.map((t) =>
+        t.methods.some((m) => m.id === first.method)
+          ? {
+              ...t,
+              listeners: [
+                { ...steer, args: { object: who(t) }, details: {}, params: [], body: [] },
+              ],
+            }
+          : t,
+      );
+      const production = { ...p, program: { ...p.program, types } };
+      const { shown } = await opened({ production });
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      const player = () => control.mock.contexts.at(-1);
+      fireEvent.keyDown(document.querySelector('canvas')!, { key: 'w' });
+      expect(control).toHaveBeenLastCalledWith({ kind: 'steer', across: 0, forwards: 1 });
+      const was = player();
+      act(() => shown[0]!.lose());
+      expect(control.mock.calls.filter(([c]) => c.kind === 'steer')).toHaveLength(2);
+      expect(control).toHaveBeenLastCalledWith({ kind: 'steer', across: 0, forwards: 0 });
+      await userEvent.click(again());
+      await screen.findByText(/^The picture is back\./);
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      // Nobody has pushed since, though the key is still down.
+      expect(player()).toBe(was);
+      control.mockRestore();
+    });
+
+    // With saved places (27.2): the loss is nobody's choice, so it neither saves nor clears one.
+    it.each([
+      ['one its viewer changes', true],
+      ['one that goes the same way each time', false],
+    ])(
+      'keeps the place saved, and offers Carry on once the picture is back: %s',
+      async (_, live) => {
+        const production = withFilmKind(exampleProduction(), 'interactive');
+        const { place } = await filmPlaces(production);
+        const second = production.manifest.runningOrder[1]!.scene;
+        const third = production.manifest.runningOrder[2]!.scene;
+        let kept: Progress | null = place(second, {})!;
+        const clearProgress = vi.fn(async () => void (kept = null));
+        const savedPlace = placeKeeper(
+          {
+            progress: async () => kept,
+            saveProgress: async (_film, now) => {
+              kept = now;
+              return true;
+            },
+            clearProgress,
+          },
+          () => 'film',
+          { keptIn: 'browser', off: null, keepFilm: null },
+        );
+        vi.spyOn(ScreeningPlayer.prototype, 'isLive').mockReturnValue(live);
+        const { shown } = await opened({ production, savedPlace });
+        const carryOn = async () => {
+          await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+          return screen.findByRole('group', { name: /^Somebody has played this/ });
+        };
+        const press = (within_: HTMLElement) =>
+          userEvent.click(within(within_).getByRole('button', { name: 'Carry on' }));
+        await press(await carryOn());
+        await screen.findByRole('button', { name: 'Pause' });
+        // The next scene begins, and is the place saved.
+        await waitFor(
+          () => {
+            act(() => shown[0]!.seek(micros(1)));
+            expect(kept).toEqual(place(third, {}));
+          },
+          { timeout: 4000 },
+        );
+        const was = kept;
+        act(() => shown[0]!.lose());
+        // Start again asks for the picture back first, as Play does.
+        await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
+        // It doesn't say that the film starts from the beginning: Play asks.
+        await screen.findByText('The picture is back. Press Play to watch.');
+        expect(shown).toHaveLength(2);
+        expect(kept).toEqual(was);
+        expect(clearProgress).not.toHaveBeenCalled();
+        await press(await carryOn());
+        expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+        expect(clearProgress).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+      },
+    );
+
+    it.each(['won’t load', 'stops as it plays'])(
+      'offers Carry on again when the saved scene %s, and then the graphics go (S3)',
+      async (how) => {
+        const production = withFilmKind(exampleProduction(), 'interactive');
+        const { place } = await filmPlaces(production);
+        const kept = place(production.manifest.runningOrder[1]!.scene, {})!;
+        const saveProgress = vi.fn(async () => true);
+        const clearProgress = vi.fn(async () => undefined);
+        const savedPlace = placeKeeper(
+          { progress: async () => kept, saveProgress, clearProgress },
+          () => 'film',
+          { keptIn: 'browser', off: null, keepFilm: null },
+        );
+        const { shown } = await opened({ production, savedPlace });
+        const carryOn = async () => {
+          await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+          const asked = await screen.findByRole('group', { name: /^Somebody has played this/ });
+          await userEvent.click(within(asked).getByRole('button', { name: 'Carry on' }));
+        };
+        vi.stubGlobal('reportError', vi.fn());
+        vi.spyOn(shown[0]!, how === 'won’t load' ? 'load' : 'seek').mockImplementation(() => {
+          throw new TypeError('Cannot read the set.');
+        });
+        await carryOn();
+        await screen.findByText(/went wrong inside StoryStage/, {}, { timeout: 4000 });
+        act(() => shown[0]!.lose());
+        await userEvent.click(again());
+        await screen.findByText(/^The picture is back\./);
+        expect(shown).toHaveLength(2);
+        await carryOn();
+        expect(await screen.findByRole('button', { name: 'Pause' })).toBeTruthy();
+        expect(saveProgress).not.toHaveBeenCalled();
+        expect(clearProgress).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      },
+    );
+
+    it('begins again when the graphics go as Start again gets the first scene ready (S3)', async () => {
+      const production = withFilmKind(exampleProduction(), 'interactive');
+      let kept: Progress | null = null;
+      const savedPlace = placeKeeper(
+        {
+          progress: async () => kept,
+          saveProgress: async (_film, now) => {
+            kept = now;
+            return true;
+          },
+          clearProgress: async () => void (kept = null),
+        },
+        () => 'film',
+        { keptIn: 'browser', off: null, keepFilm: null },
+      );
+      const { shown } = await opened({ production, savedPlace });
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await screen.findByRole('button', { name: 'Pause' });
+      const bar = () =>
+        Number(screen.getByRole('slider', { name: /film/i }).getAttribute('aria-valuenow'));
+      await waitFor(() => expect(kept).not.toBeNull(), { timeout: 4000 });
+      expect(bar()).toBeGreaterThan(0);
+      const load = vi.spyOn(shown[0]!, 'load').mockReturnValue(new Promise(() => {}));
+      await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
+      const asked = await screen.findByRole('group', { name: /^Start again from the beginning/ });
+      await userEvent.click(within(asked).getByRole('button', { name: 'Start again' }));
+      await waitFor(() => expect(load).toHaveBeenCalled());
+      act(() => shown[0]!.lose());
+      await userEvent.click(again());
+      await screen.findByText(/^The picture is back\./);
+      expect(bar()).toBe(0);
+      vi.restoreAllMocks();
+    });
+
+    it('measures a film that changed while the picture was away', async () => {
+      const { shown, hidden, studio } = await opened();
+      const measured = hidden();
+      act(() => shown[0]!.lose());
+      const p = studio().production;
+      act(() =>
+        studio().commit(
+          'Take a scene out',
+          {
+            ...p,
+            manifest: { ...p.manifest, runningOrder: p.manifest.runningOrder.slice(0, 2) },
+          },
+          'cut',
+        ),
+      );
+      await userEvent.click(again());
+      await screen.findByText('The picture is back.');
+      expect(hidden()).toBeGreaterThan(measured);
+    });
+
+    it('says what to do when it can’t come back, and that the film is saved', async () => {
+      const { shown } = await opened({ saveNow: async () => true }, (nth) => nth === 1);
+      act(() => shown[0]!.lose());
+      await userEvent.click(again());
+      const note = await screen.findByText(/^The picture still can’t be shown\./);
+      expect(note.textContent).toContain('Your film is saved. Close this tab');
+      expect(again()).toBeTruthy();
+    });
+
+    it('keeps a jump made while the picture is on its way', async () => {
+      const { shown } = await opened();
+      act(() => shown[0]!.lose());
+      let go = () => {};
+      const real = LosingStage.prototype.load;
+      const load = vi.spyOn(LosingStage.prototype, 'load').mockImplementation(async function (
+        this: LosingStage,
+        ...a
+      ) {
+        await new Promise<void>((r) => (go = r));
+        return real.apply(this, a);
+      });
+      try {
+        await userEvent.click(again());
+        await waitFor(() => expect(load).toHaveBeenCalled());
+        bar().focus();
+        await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+        const chosen = at();
+        expect(chosen).toBeGreaterThan(0);
+        load.mockRestore();
+        await act(async () => go());
+        await screen.findByText('The picture is back.');
+        await waitFor(() => expect(at()).toBe(chosen));
+      } finally {
+        load.mockRestore();
+      }
+    });
+
+    it.each([false, true])(
+      'goes back to the place with a frame chosen before; jumped while lost: %s',
+      async (jump) => {
+        const { shown } = await opened();
+        await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+        await waitFor(() => expect(at()).toBeGreaterThan(0));
+        const frame = at();
+        bar().focus();
+        if (!jump) {
+          await userEvent.keyboard('{End}');
+          await waitFor(() => expect(at()).toBeGreaterThan(frame));
+        }
+        const was = at();
+        act(() => shown[0]!.lose());
+        if (jump) await userEvent.keyboard('{End}');
+        else await userEvent.click(again());
+        const want = jump ? Number(bar().getAttribute('aria-valuemax')) : was;
+        await screen.findByText('The picture is back.');
+        await new Promise((r) => setTimeout(r, 400));
+        expect(at()).toBe(want);
+      },
+    );
+
+    it('tries again after the film could not be shown on the new stage', async () => {
+      const { shown } = await opened({ saveNow: async () => true });
+      act(() => shown[0]!.lose());
+      const load = vi.spyOn(LosingStage.prototype, 'load').mockRejectedValue(new Error('no'));
+      await userEvent.click(again());
+      await screen.findByText(/^The picture still can’t be shown\./);
+      load.mockRestore();
+      await userEvent.click(again());
+      await screen.findByText('The picture is back.');
+      expect(shown).toHaveLength(3);
+    });
+
+    it('says the same when it’s lost again before it shows, and doesn’t try by itself', async () => {
+      const { shown } = await opened();
+      act(() => shown[0]!.lose());
+      const load = vi.spyOn(LosingStage.prototype, 'load').mockReturnValue(new Promise(() => {}));
+      try {
+        await userEvent.click(again());
+        await waitFor(() => expect(load).toHaveBeenCalled());
+        act(() => shown[1]!.lose());
+        const note = await screen.findByText(/^The picture still can’t be shown\./);
+        expect(note.textContent).toContain('Your film isn’t saved yet');
+        expect(shown).toHaveLength(2);
+      } finally {
+        load.mockRestore();
+      }
+    });
   });
 
   it("says so in plain words when this device can't make a stage", async () => {

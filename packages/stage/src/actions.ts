@@ -35,6 +35,7 @@ import {
   add,
   axisTurns,
   conjugate,
+  dot,
   heading,
   IDENTITY_Q,
   length,
@@ -48,6 +49,7 @@ import {
 import { WALKER, type Navigation } from './navigation.ts';
 import { armRound, type Hug } from './hug.ts';
 import { stopAt, type HandSize, type Rod } from './rods.ts';
+import type { Gone } from './steering.ts';
 import { forwardOnSeat, guessedSeat, NO_THIGHS, type Seat, type Thighs } from './sitting.ts';
 import { GO_ROUND, animalWay, extraRoom, personWay, type Ground } from './walk-way.ts';
 
@@ -165,6 +167,12 @@ interface Pose {
   readonly rotation: Quat;
 }
 
+/**
+ * What's left out of somebody's pose when somebody else goes by one of their joints, or two people
+ * who look at or reach for each other would each wait on the other.
+ */
+export type LeftOut = 'look' | 'lookAndReach';
+
 /** What the actions need of the timeline and the scene. */
 export interface World {
   readonly library: HumanLibrary | null;
@@ -182,9 +190,10 @@ export interface World {
   /** Whether it hops when it walks (its Backstage entry's `gait: 'hop'`). */
   hops(object: ObjectId): boolean;
   pose(state: unknown, object: ObjectId): Pose;
-  targetPose(state: unknown, target: Target): Pose;
+  /** Where a target is, and which way it faces. A joint is where it really is at `t` (#1488). */
+  targetNow(state: unknown, target: Target, t: Micros, but?: LeftOut): Pose;
   /** The box round a target in the scene's axes. */
-  box(state: unknown, target: Target): Box;
+  box(state: unknown, target: Target, t: Micros): Box;
   /** Its seat, in its own axes at scale 1, or null if its top isn't where to sit. */
   seat(object: ObjectId): Seat | null;
   /** Where somebody's thighs are as they sit, at scale 1, or null if they've no skin to go by. */
@@ -200,8 +209,11 @@ export interface World {
   navigation(state: unknown, extra: number): Navigation | null;
   ground(): number;
   isObject(target: Target): boolean;
-  /** The body of the character a target is, or is a joint of, in the scene. None for a thing. */
-  rods(state: unknown, target: Target, t: Micros): readonly Rod[];
+  /**
+   * The body of the character a target is, or is a joint of, in the scene, with its arms and
+   * legs or without. None for a thing.
+   */
+  rods(state: unknown, target: Target, t: Micros, limbs?: boolean): readonly Rod[];
   /**
    * Who `object` is hugging, if it reaches for somebody close who reaches for it too (`hug.ts`).
    * Null if it isn't.
@@ -309,6 +321,12 @@ export type Action =
     }
   | { kind: 'lookAt'; target: Target | null; previous: Target | null; length: number };
 
+/** What a walk is, once it's worked out. */
+export type Walking = Extract<Action, { kind: 'walk' }>;
+
+/** Those who go somewhere with steps, wingbeats or strokes of their own. */
+const WALKERS: readonly StoryClass[] = ['Biped', 'Quadruped', 'Flyer', 'Swimmer', 'Slitherer'];
+
 type ActionCommand = Extract<
   StageCommand,
   {
@@ -410,19 +428,52 @@ function destination(
   const to = c.to;
   if (typeof to === 'object' && 'edge' in to)
     return { to: edgePoint(world, state, c.object, to.edge, from), face: null };
-  const pose = world.targetPose(state, to);
+  const pose = world.targetNow(state, to, c.start);
   if (typeof to === 'string' && !world.isObject(to))
     return { to: flat(pose.position, from.y), face: null };
   // A thing: the nearest point to the walker of its footprint, a step out from it. A long animal
   // stops further out, its nose just short of the thing.
-  const box = world.box(state, to);
+  const box = world.box(state, to, c.start);
   const { ahead } = reaches(world, state, c.object);
   const step = Math.max(STEP, ahead + Math.min(0.15, ahead / 4));
   const clamp = (x: number, low: number, high: number) =>
     Math.min(Math.max(x, low - step), high + step);
   const at = v(clamp(from.x, box.min.x, box.max.x), from.y, clamp(from.z, box.min.z, box.max.z));
-  const middle = centre(box);
-  return { to: at, face: flat(middle, from.y) };
+  const middle = flat(centre(box), from.y);
+  return {
+    to: typeof to === 'string' ? at : beside(world, state, to, c.start, at, middle),
+    face: middle,
+  };
+}
+
+/**
+ * Where to stop by a joint without standing in whoever it belongs to: `at`, or else the nearest
+ * clear place as far round the joint. So a walk to the head of somebody lying down stops beside
+ * them, whichever way it came. If nowhere is clear, `at`.
+ */
+function beside(
+  world: World,
+  state: unknown,
+  target: Target,
+  t: Micros,
+  at: Vec3,
+  middle: Vec3,
+): Vec3 {
+  const rods = world.rods(state, target, t, true);
+  const level = (p: Vec3) => flat(p, 0);
+  const clear = (p: Vec3) =>
+    rods.every((r) => {
+      const [a, b] = [level(r.from), level(r.to)];
+      const along = sub(b, a);
+      const k = dot(sub(level(p), a), along) / Math.max(1e-9, dot(along, along));
+      const near = add(a, scale(along, Math.max(0, Math.min(1, k))));
+      return length(sub(level(p), near)) >= r.skin + 0.8 * WALKER.radius;
+    });
+  const out = sub(at, middle);
+  const round = (n: number) => add(middle, rotate(axisTurns(v(0, 1, 0), n / 24), out));
+  for (let n = 0; n <= 12; n++)
+    for (const p of [round(n), round(-n)]) if (clear(p)) return n === 0 ? at : p;
+  return at;
 }
 
 /**
@@ -546,7 +597,7 @@ function walkAction(
   gait: 'walk' | 'run',
   enter: boolean,
   way: Way = 'usual',
-): Action {
+): Walking {
   const body = world.body(object);
   // Only a person has the shared library's ways of going; anything else goes as it usually does.
   const own = body && way === 'usual' ? world.ownWalk(object) : null;
@@ -613,6 +664,54 @@ function walkAction(
   };
 }
 
+/**
+ * How somebody walks `total` metres along a track: at their own pace, and running if they're taken
+ * faster than that. Null for what doesn't walk: a thing, a light or the camera.
+ */
+export function trackWalk(
+  world: World,
+  state: ReadonlyMap<ObjectId, { scale: Vec3 }>,
+  object: ObjectId,
+  here: Pose,
+  total: number,
+): Walking | null {
+  const cls = world.classOf(object);
+  if (cls === null || !(WALKERS as readonly string[]).includes(cls)) return null;
+  const end = add(here.position, v(0, 0, total));
+  return walkAction(world, state, object, here, [here.position, end], null, 'run', false);
+}
+
+/** Somebody's steps while they're steered: a walk's, and for a person a walk backwards. */
+export interface SteeredWalk {
+  readonly walk: Walking;
+  readonly back: { readonly clip: string; readonly speed: number; readonly length: number } | null;
+}
+
+/** How somebody steps when they're steered (spec 22, section 5.2). Null for what doesn't walk. */
+export function steeredWalk(
+  world: World,
+  state: ReadonlyMap<ObjectId, { scale: Vec3 }>,
+  object: ObjectId,
+  here: Pose,
+): SteeredWalk | null {
+  const walk = trackWalk(world, state, object, here, 1);
+  if (!walk) return null;
+  const body = world.body(object);
+  if (!body) {
+    // A fish, or a bird higher up than its legs are long, swims or flies with its own clip of it.
+    const move = world.gait(object, 'move');
+    const box = world.ownBox(object);
+    const legs = world.flight(object)?.legLength ?? (box ? (box.max.y - box.min.y) * LEG_SHARE : 0);
+    const high = here.position.y - world.ground() > legs * walk.height;
+    if (!move || !(world.classOf(object) === 'Swimmer' || high)) return { walk, back: null };
+    const lengths = { ...walk.lengths, walk: world.ownClip(object, move.clip) ?? 0 };
+    return { walk: { ...walk, own: { walk: move, run: null }, hop: null, lengths }, back: null };
+  }
+  const clip = WAYS.backwards.walk;
+  const speed = speeds(world, object, body, walk.height, WAYS.backwards).walkSpeed;
+  return { walk, back: { clip, speed, length: humanClip(world, object, clip)?.duration ?? 0 } };
+}
+
 /** Works an action out from the scene as it starts. `here` is the object's pose in the scene. */
 export function resolveAction(
   world: World,
@@ -658,7 +757,9 @@ export function resolveAction(
       return postureAction(world, c, state, here, was, body, size, ground);
     case 'reach': {
       const near = body
-        ? body.nearerHand(toModel(here, size, pointOf(world, state, c.target, here.position)))
+        ? body.nearerHand(
+            toModel(here, size, pointOf(world, state, c.target, here.position, c.start)),
+          )
         : null;
       // With its free hand, or what it holds would be left in the air.
       const full = (h: Hand) => was.holding.some((held) => (held.hand ?? 'right') === h);
@@ -744,10 +845,10 @@ export function resolveAction(
 }
 
 /** Where a target is to reach for: the nearest point of a thing, or a marker's or joint's place. */
-function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3): Vec3 {
+function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3, t: Micros): Vec3 {
   if (typeof target === 'object' && 'x' in target) return target;
   if (typeof target === 'string' && world.isObject(target)) {
-    const box = world.box(state, target);
+    const box = world.box(state, target, t);
     const clamp = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high);
     return v(
       clamp(near.x, box.min.x, box.max.x),
@@ -755,7 +856,7 @@ function pointOf(world: World, state: unknown, target: Target | Vec3, near: Vec3
       clamp(near.z, box.min.z, box.max.z),
     );
   }
-  return world.targetPose(state, target).position;
+  return world.targetNow(state, target, t, 'lookAndReach').position;
 }
 
 const toModel = (pose: Pose, size: Vec3, p: Vec3): Vec3 => {
@@ -788,8 +889,8 @@ function carryPose(
 }
 
 /** The middle of a thing's seat, in the scene, and how far in front of that it ends, if it does. */
-function seatFor(world: World, state: Parameters<World['scale']>[0], on: Target) {
-  const box = world.box(state, on);
+function seatFor(world: World, state: Parameters<World['scale']>[0], on: Target, t: Micros) {
+  const box = world.box(state, on, t);
   const middle = centre(box);
   const thing = world.isObject(on) ? (on as ObjectId) : null;
   const own = thing && world.ownBox(thing);
@@ -833,9 +934,9 @@ function postureAction(
   switch (c.posture) {
     case 'sit': {
       if (!c.on) return clipped('sitDownOnFloor', 'sitFloor');
-      const seat = seatFor(world, state, c.on);
+      const seat = seatFor(world, state, c.on, c.start);
       const facing = world.isObject(c.on)
-        ? heading(world.targetPose(state, c.on).rotation)
+        ? heading(world.targetNow(state, c.on, c.start).rotation)
         : heading(here.rotation);
       const turn = yawTurn(facing);
       const end = world.library?.get('sitDown');
@@ -937,13 +1038,14 @@ function hopSize(
  * each hop, its nose tipping up as it leaves and down as it lands, then down for the rest.
  * `moving` eases the hops in and out with the walk. Walking and running hops each count from the
  * distance gone, and blend, as the walk in code's steps do, so easing into a run doesn't jump
- * (S4's review of #572). A whole number of each fits the walk's `total`, so it lands as it ends.
+ * (S4's review of #572). A whole number of each fits the walk's `total`, so it lands as it ends;
+ * steered, nobody knows how far it will go (`total` is null), and `moving` brings it down.
  */
 function hopAt(
   s: Mutable,
   hopper: Hopper,
   d: number,
-  total: number,
+  total: number | null,
   run: number,
   moving: number,
 ): void {
@@ -955,7 +1057,8 @@ function hopAt(
     [HOP.run, run],
   ] as const) {
     if (weight <= 0) continue;
-    const length = total / Math.max(1, Math.round(total / (hop.length * size)));
+    const own = hop.length * size;
+    const length = total === null ? own : total / Math.max(1, Math.round(total / own));
     const c = d / length;
     const u = (c - Math.floor(c)) / HOP_AIR;
     if (u >= 1) continue;
@@ -1001,6 +1104,132 @@ interface Mutable {
 }
 
 /**
+ * Somebody's steps at a moment of going somewhere, the command `p` of the way done (eased): a walk's,
+ * or along a track. They keep pace with the ground covered.
+ */
+export function steps(s: Mutable, a: Walking, p: number, t: Micros, c: StageCommand): void {
+  const duration = c.duration / SECOND;
+  if (!(a.body || a.own || a.coded || a.hop) || duration <= 0) return;
+  const elapsed = (t - c.start) / SECOND;
+  const x = Math.min(1, (t - c.start) / c.duration);
+  const d = a.total * p;
+  const body = (s.body ??= freshBody());
+  // How fast it's going now, from how the command eases.
+  const e = 1e-3;
+  const slope =
+    (ease(c.style, Math.min(1, x + e)) - ease(c.style, Math.max(0, x - e))) /
+    (Math.min(1, x + e) - Math.max(0, x - e));
+  const speed = (a.total * slope) / duration;
+  const run =
+    a.gait === 'run'
+      ? Math.min(1, Math.max(0, (speed - a.walkSpeed) / (a.runSpeed - a.walkSpeed)))
+      : 0;
+  const moving = Math.min(1, speed / (0.3 * a.walkSpeed));
+  if (a.flies) return;
+  if (a.hop) {
+    hopAt(s, a.hop, d, a.total, run, moving);
+    return;
+  }
+  if (a.own) {
+    ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a);
+    return;
+  }
+  if (a.coded) {
+    codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a);
+    return;
+  }
+  body.layers.push({
+    clip: a.clips.walk,
+    time: a.ownStep * a.lengths.walk + d / a.walkSpeed,
+    weight: moving * (1 - run),
+    whole: true,
+    own: false,
+  });
+  if (run > 0)
+    body.layers.push({
+      clip: a.clips.run,
+      time: a.ownStep * a.lengths.run + d / a.runSpeed,
+      weight: moving * run,
+      whole: true,
+      own: false,
+    });
+}
+
+/**
+ * Somebody's steps while they're steered, or as they come to a stop. They go under anything else
+ * their body is doing, so a jump still shows. Sitting or lying down, they have none.
+ */
+export function steeredSteps(s: Mutable, { walk: a, back }: SteeredWalk, went: Gone): void {
+  if (!(a.body || a.own || a.coded || a.hop) || a.flies) return;
+  // They may go on for long at a speed between the two, where a walk mixed with a run would be out
+  // of step. So it's a walk up to halfway, and a run past it.
+  const halfway = (a.walkSpeed + a.runSpeed) / 2;
+  const steps = (speed: number) => Math.min(1, Math.abs(speed) / (0.3 * a.walkSpeed));
+  const moving = Math.min(1, went.lately(steps));
+  if (moving < 1e-9) return;
+  const body = (s.body ??= freshBody());
+  if (body.rest !== 'stand') return;
+  // An animal goes backwards with its steps the other way round.
+  const d = went.ahead - went.back;
+  const run = went.lately((v) => (Math.abs(v) > halfway ? steps(v) : 0)) / moving;
+  if (a.hop) {
+    hopAt(s, a.hop, d, null, run, moving);
+    return;
+  }
+  if (!a.body) {
+    const busy = body.layers.reduce((sum, l) => sum + (l.whole ? l.weight : 0), 0);
+    const at = { d, elapsed: went.moving, run, moving: moving * Math.max(0, 1 - busy) };
+    if (a.own) ownGaitLayers(body.layers, a.own, at, a);
+    else if (a.coded) codedLayers(body.layers, a.coded, at, a);
+    return;
+  }
+  const running = went.lately((v) => (v > halfway ? steps(v) : 0));
+  const backing = went.lately((v) => (v < 0 ? steps(v) : 0));
+  const time = (length: number, metres: number, speed: number) =>
+    a.ownStep * length + metres / speed;
+  const shares = [
+    {
+      clip: a.clips.walk,
+      time: time(a.lengths.walk, went.ahead, a.walkSpeed),
+      share: moving - running - backing,
+    },
+    {
+      clip: a.clips.run,
+      time: time(a.lengths.run, went.ahead, a.runSpeed),
+      share: running,
+    },
+    {
+      clip: back?.clip ?? a.clips.walk,
+      time: back ? time(back.length, went.back, back.speed) : 0,
+      share: backing,
+    },
+  ];
+  // Each goes over the ones before, so a later one's share comes off what they had.
+  let left = 1;
+  const layers: Layer[] = [];
+  for (const { clip, time, share } of shares.reverse()) {
+    if (share > 1e-9)
+      layers.unshift({ clip, time, weight: Math.min(1, share / left), whole: true, own: false });
+    left -= share;
+  }
+  body.layers.unshift(...layers);
+}
+
+/**
+ * Whether `vehicle` rides on `object`, itself or on something else, so `object` can't ride on it.
+ * What a ride or a hold means is worked out as it starts, and by its end another may have changed that.
+ */
+export function carries(
+  state: ReadonlyMap<ObjectId, { readonly vehicle: ObjectId | null }>,
+  object: ObjectId,
+  vehicle: ObjectId | null,
+): boolean {
+  for (let ride = vehicle; ride !== null; ride = state.get(ride)!.vehicle)
+    if (ride === object) return true;
+  return false;
+}
+
+/**
  * Applies an action `t` into the scene, the command `p` of the way done (eased). Picking up and
  * putting down also move the thing held, which rides its holder as on a vehicle.
  */
@@ -1024,47 +1253,7 @@ export function applyAction(
       const from = a.enter ? a.points[a.points.length - 1]! : a.points[0]!;
       s.position = add(s.position, sub(at, from));
       s.rotation = mul(yawTurn(shortest(yaw - a.startYaw)), s.rotation);
-      if ((a.body || a.own || a.coded || a.hop) && going && duration > 0) {
-        // How fast it's going now, from how the command eases.
-        const e = 1e-3;
-        const slope =
-          (ease(c.style, Math.min(1, x + e)) - ease(c.style, Math.max(0, x - e))) /
-          (Math.min(1, x + e) - Math.max(0, x - e));
-        const speed = (a.total * slope) / duration;
-        const run =
-          a.gait === 'run'
-            ? Math.min(1, Math.max(0, (speed - a.walkSpeed) / (a.runSpeed - a.walkSpeed)))
-            : 0;
-        const moving = Math.min(1, speed / (0.3 * a.walkSpeed));
-        if (a.flies) return;
-        if (a.hop) {
-          hopAt(s, a.hop, d, a.total, run, moving);
-          return;
-        }
-        if (a.own) {
-          ownGaitLayers(body.layers, a.own, { d, elapsed, run, moving }, a);
-          return;
-        }
-        if (a.coded) {
-          codedLayers(body.layers, a.coded, { d, elapsed, run, moving }, a);
-          return;
-        }
-        body.layers.push({
-          clip: a.clips.walk,
-          time: a.ownStep * a.lengths.walk + d / a.walkSpeed,
-          weight: moving * (1 - run),
-          whole: true,
-          own: false,
-        });
-        if (run > 0)
-          body.layers.push({
-            clip: a.clips.run,
-            time: a.ownStep * a.lengths.run + d / a.runSpeed,
-            weight: moving * run,
-            whole: true,
-            own: false,
-          });
-      }
+      if (going) steps(s, a, p, t, c);
       return;
     }
     case 'posture': {
@@ -1119,6 +1308,8 @@ export function applyAction(
         return;
       }
       if (body.reach?.target === a.target) body.reach = null;
+      // Nobody can hold what they're riding on.
+      if (carries(others, a.target, c.object)) return;
       if (!body.holding.some((h) => h.object === a.target))
         body.holding.push({ object: a.target, hand: a.hand });
       if (thing) {
@@ -1484,7 +1675,7 @@ export function bodyPose(
   const reaching = new Set<Hand>();
   if (b.reach && b.reach.weight > 0) {
     const hand0 = b.reach.hand ?? 'right';
-    const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)));
+    const point = pointOf(world, state, b.reach.target, scene(shape.hand(pose, hand0)), t);
     const hand = b.reach.hand ?? shape.nearerHand(model(point));
     const to = handTo(world, {
       ...{ state, object, scale: s.scale, shape, pose, hand, point, scene, t },
@@ -1502,19 +1693,19 @@ export function bodyPose(
   for (const held of b.holding) {
     const hand = held.hand ?? 'right';
     if (reaching.has(hand)) continue;
-    const box = world.box(state, held.object);
+    const box = world.box(state, held.object, t);
     pose = shape.reach(pose, hand, model(centre(box)), 1);
     reaching.add(hand);
   }
   if (b.look && b.look.weight > 0) {
-    const box = world.isObject(b.look.target) ? world.box(state, b.look.target) : null;
+    const box = world.isObject(b.look.target) ? world.box(state, b.look.target, t) : null;
     const point = box
       ? v(
           (box.min.x + box.max.x) / 2,
           box.min.y + 0.85 * (box.max.y - box.min.y),
           (box.min.z + box.max.z) / 2,
         )
-      : world.targetPose(state, b.look.target).position;
+      : world.targetNow(state, b.look.target, t, 'look').position;
     pose = shape.look(pose, model(point), b.look.weight, LOOK_LIMIT);
   }
   // Surprised, the head tips back a little, as the face comes and goes, so a surprise reads on

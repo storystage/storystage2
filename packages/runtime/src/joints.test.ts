@@ -190,10 +190,11 @@ describe('getJointChain', () => {
   });
 
   it('refuses a chain that is not neck or tail', async () => {
-    const wrong = fn(of(CAT), 'getJointChain', { chain: choice('JointChain', 'wing') });
+    const wing = choice('JointChain', 'wing');
+    const wrong = fn(of(CAT), 'getJointChain', { chain: wing });
     const { errors, asked } = await run(program([loop(wrong)]));
     expect(asked).toEqual([]);
-    expect(errors).toMatchObject([{ code: 'bad_value', node: wrong.id }]);
+    expect(errors).toMatchObject([{ code: 'bad_value', node: wing.id }]);
   });
 
   it('stops with a protocol error if the stage answers another question', async () => {

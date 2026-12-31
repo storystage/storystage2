@@ -3,7 +3,8 @@
  * only values that fit. After a drop, `emptySlots` says what to ask, in order; Escape at any
  * point cancels the whole drop, which is the editor's business.
  */
-import type { AstNode, Expression, NodeId, Program, TypeRef } from '@storystage/ast';
+import { walk, walkProgram } from '@storystage/ast';
+import type { AstNode, Expression, NodeId, Program, Statement, TypeRef } from '@storystage/ast';
 import {
   entriesOf,
   isBuilt,
@@ -13,17 +14,26 @@ import {
   isEnumName,
   isKindOf,
 } from '../catalog/catalog.ts';
-import { DETAILS } from '../catalog/details.ts';
+import { buttonWordsFit } from '../button-words.ts';
+import { clashOf, DETAILS } from '../catalog/details.ts';
 import { canAct, takesMarker } from '../catalog/markers.ts';
 import { BODY_MOVE_GROUPS, BODY_MOVES } from '../catalog/moves.ts';
 import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-types.ts';
 import { indexOf, typesOf } from './cache.ts';
-import { isSceneVariable } from './scene-variables.ts';
+import { isSceneList, isSceneVariable } from './scene-variables.ts';
 import { ENUMS } from '../catalog/types.ts';
 import type { EnumName, NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
-import { joinChoice, mathsGroup, testGroups, type OperatorGroup } from './operators.ts';
-import { arrowOf, describer, word, type ReferenceType, type WordsOptions } from './words.ts';
+import {
+  blank,
+  joinChoice,
+  mathsGroup,
+  randomChoice,
+  randomGroup,
+  testGroups,
+  type OperatorGroup,
+} from './operators.ts';
+import { arrowOf, describer, fill, word, type ReferenceType, type WordsOptions } from './words.ts';
 
 export type Ask = 'number' | 'wholeNumber' | 'text';
 
@@ -86,7 +96,11 @@ const withPicture = (picture: ChoicePicture | null | undefined) => (picture ? { 
 
 /** Alice's common numbers, and the one each starts on. */
 const NUMBERS = [0.25, 0.5, 1, 2, 5, 10];
+/** Where only 0 to 1 works, such as opacity: a number past it stops the film. */
+const PORTIONS = [0, 0.25, 0.5, 0.75, 1];
 const WHOLE_NUMBERS = [1, 2, 3, 5, 10];
+/** Which item of a list: they count from 0 (27.9). */
+const ITEM_NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SUGGESTED_VALUES: Readonly<Record<string, string>> = {
   MoveDirection: 'forward',
   TurnDirection: 'left',
@@ -130,6 +144,13 @@ function contextOf(
     wanted,
     ...(param ? { param } : {}),
   });
+  /** What the place `node` is in wants. */
+  const outside = () => {
+    const up = index.get(node.id);
+    if (!up?.parent) return null;
+    const param = up.key === null ? {} : { param: String(up.key) };
+    return wantedAt(program, { kind: 'value', node: up.parent, slot: up.slot, ...param });
+  };
   switch (node.kind) {
     case 'call':
     case 'functionCall': {
@@ -175,19 +196,19 @@ function contextOf(
       return at(place.slot === 'value' ? types.typeOf(node.target, self) : null);
     case 'arithmetic': {
       // Inside a whole number its sides are whole numbers, so it stays one (`÷` isn't offered).
-      const up = index.get(node.id);
-      const outer = up?.parent
-        ? wantedAt(program, {
-            kind: 'value',
-            node: up.parent,
-            slot: up.slot,
-            ...(up.key === null ? {} : { param: String(up.key) }),
-          })
-        : null;
+      const outer = outside();
       const whole = outer?.kind === 'story' && outer.name === 'WholeNumber';
       return at(whole ? WHOLE : NUMBER);
     }
+    case 'randomNumber':
+      return at(node.gives === 'WholeNumber' ? WHOLE : NUMBER);
+    case 'randomItem': {
+      // A list of what's wanted where the item goes.
+      const of = outside();
+      return at(of && { kind: 'array', of });
+    }
     case 'compare': {
+      if (node.op === 'sameWord') return at(TEXT);
       if (node.op !== 'equal' && node.op !== 'notEqual') return at(NUMBER);
       // = and ≠ compare two of a kind: the other side's, once it's chosen.
       const other = types.typeOf(place.slot === 'left' ? node.right : node.left, self);
@@ -198,8 +219,13 @@ function contextOf(
     case 'logic':
     case 'not':
       return at(BOOLEAN);
-    case 'arrayItem':
-      return at(place.slot === 'index' ? WHOLE : null);
+    case 'arrayItem': {
+      if (place.slot === 'index') return at(WHOLE);
+      // Another list of the same kind: what's wanted where the item goes, or, when the item is
+      // being set, what the list holds now, so the new value still fits.
+      const of = outside() ?? types.typeOf(node, self);
+      return at(of && { kind: 'array', of });
+    }
     case 'arrayOf':
       // One of a list's items: the list's own item type.
       return at(place.slot === 'items' ? node.of : null);
@@ -213,18 +239,22 @@ function contextOf(
   }
 }
 
-/** One variable a value can see. `field`: a scene variable, read as `this`'s field (7.18). */
+/**
+ * One variable a value can see. `field`: a scene variable or a scene's list, read as `this`'s field (7.18). `film`: one
+ * of the film's own, which any code reads (27.1).
+ */
 export interface InScope {
   readonly id: NodeId;
   readonly name: string;
   readonly type: TypeRef;
   readonly assignable: boolean;
   readonly field?: true;
+  readonly film?: true;
 }
 
 /**
  * The variables a value at `node` can see: earlier locals, loop items and parameters, innermost
- * first, then the scene variables of the type its method is in.
+ * first, then the scene variables of the type its method is in, then the film's.
  */
 export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
   const index = indexOf(program);
@@ -252,15 +282,26 @@ export function scopeAt(program: Program, node: NodeId): readonly InScope[] {
       for (const p of up.node.params)
         found.push({ id: p.id, name: p.name, type: p.type, assignable: true });
     if (up.node.kind === 'type')
-      for (const f of up.node.fields.filter(isSceneVariable))
+      for (const f of up.node.fields.filter((f) => isSceneVariable(f) || isSceneList(f)))
         found.push({ id: f.id, name: f.name, type: f.type, assignable: true, field: true });
     at = up;
   }
+  if (index.has(node))
+    for (const f of program.variables ?? [])
+      if (f.id !== node)
+        found.push({ id: f.id, name: f.name, type: f.type, assignable: true, film: true });
   return found;
 }
 
-/** A variable's value where it's read: a local's or an input's, or a scene variable, `this`'s. */
-export function variableValue(v: InScope, mint: () => NodeId): Expression {
+/**
+ * A variable's value where it's read, or set: a local's or an input's, a scene variable, which is
+ * `this`'s, or one of the film's.
+ */
+export function variableValue(
+  v: Pick<InScope, 'id' | 'field' | 'film'>,
+  mint: () => NodeId,
+): Expression {
+  if (v.film) return { id: mint(), kind: 'filmRef', field: v.id };
   return v.field
     ? { id: mint(), kind: 'fieldRef', target: { id: mint(), kind: 'this' }, field: v.id }
     : { id: mint(), kind: 'variableRef', variable: v.id };
@@ -285,8 +326,7 @@ function takenIn(program: Program, node: AstNode, place: ValuePlace): readonly E
   if (node.kind !== 'arrayOf' || place.slot !== 'items') return [];
   const index = indexOf(program);
   const at = index.get(node.id);
-  if (at?.slot !== 'details' || index.get(at.parent ?? ('' as NodeId))?.node.kind !== 'listener')
-    return [];
+  if (index.get(at?.parent ?? ('' as NodeId))?.node.kind !== 'listener') return [];
   return node.items.filter((_, i) => String(i) !== place.param);
 }
 
@@ -294,6 +334,7 @@ function takenIn(program: Program, node: AstNode, place: ValuePlace): readonly E
 function sameValue(a: Expression, b: Expression): boolean {
   if (a.kind === 'enum' && b.kind === 'enum') return a.type === b.type && a.value === b.value;
   if (a.kind === 'fieldRef' && b.kind === 'fieldRef') return a.field === b.field;
+  if (a.kind === 'filmRef' && b.kind === 'filmRef') return a.field === b.field;
   return a.kind === 'this' && b.kind === 'this';
 }
 
@@ -320,6 +361,79 @@ export function jointedSubject(
 /** Whether a value is an object's joint ("penguin’s head"). */
 export const isJoint = (e: Expression): e is Extract<Expression, { kind: 'functionCall' }> =>
   e.kind === 'functionCall' && e.callee.kind === 'story' && e.callee.name === 'getJoint';
+
+/** The choices written in a question that has them, in order, or none. A blank one isn't offered. */
+const choicesIn = (e: Expression | null): readonly string[] =>
+  e?.kind === 'functionCall' &&
+  e.callee.kind === 'story' &&
+  e.callee.name === 'getChoiceFromUser' &&
+  e.args['choices']?.kind === 'arrayOf'
+    ? e.args['choices'].items.flatMap((c) =>
+        c.kind === 'text' && c.value.trim() !== '' ? [c.value] : [],
+      )
+    : [];
+
+/**
+ * For one side of a comparison of words, what the other side can be when it's the answer to a
+ * question with choices: the question itself, or a variable that starts as one's answer or is set
+ * to it anywhere.
+ */
+function comparedChoices(program: Program, node: AstNode, place: ValuePlace): readonly string[] {
+  if (node.kind !== 'compare') return [];
+  const other = place.slot === 'left' ? node.right : node.left;
+  const variable =
+    other.kind === 'variableRef'
+      ? other.variable
+      : other.kind === 'fieldRef' && other.target.kind === 'this'
+        ? other.field
+        : other.kind === 'filmRef'
+          ? other.field
+          : null;
+  if (variable === null) return choicesIn(other);
+  const found = new Set<string>();
+  const take = (e: Expression | null) => choicesIn(e).forEach((c) => found.add(c));
+  walkProgram(program, (n) => {
+    if (n.kind === 'local' && n.id === variable) take(n.value);
+    if (n.kind !== 'assign') return;
+    const to = n.target;
+    if (
+      (to.kind === 'variableRef' && to.variable === variable) ||
+      ((to.kind === 'fieldRef' || to.kind === 'filmRef') && to.field === variable)
+    )
+      take(n.value);
+  });
+  return [...found];
+}
+
+/**
+ * How many items the list in `list` starts with, if it's a scene's own with its start written out.
+ * Setting the whole list can change it, so this only says which numbers to offer first.
+ */
+function startingLength(program: Program, list: Expression): number | null {
+  if (list.kind !== 'fieldRef') return null;
+  const field = indexOf(program).get(list.field)?.node;
+  const start = field?.kind === 'field' ? field.initial : null;
+  return start?.kind === 'arrayOf' && start.items.length > 0 ? start.items.length : null;
+}
+
+/** Whether a loop's blocks use its item, so a list of another kind could break them. */
+function itemUsed(loop: Statement & { kind: 'forEach' | 'eachTogether' }): boolean {
+  let used = false;
+  for (const s of loop.body)
+    walk(s, (n) => {
+      if (n.kind === 'variableRef' && n.variable === loop.item.id) used = true;
+    });
+  return used;
+}
+
+/**
+ * What a menu always says above its choices, or `null`: which item of a list needs telling that they
+ * count from 0 (D's words; the owner's choice of 30 Dec 2026).
+ */
+export function noteAt(program: Program, place: ValuePlace): string | null {
+  const node = indexOf(program).get(place.node)?.node;
+  return node?.kind === 'arrayItem' && place.slot === 'index' ? word('cascade.fromZero') : null;
+}
 
 /** The menu for one value slot. Every value in it fits the slot. */
 export function cascadeFor(
@@ -370,6 +484,10 @@ export function cascadeFor(
       },
     ];
   }
+  // How many in a list: any list there is.
+  const lists = () => scopeAt(program, place.node).filter((v) => v.type.kind === 'array');
+  const listChoice = (v: InScope): Choice => ({ words: v.name, value: variableValue(v, mint) });
+  if (node.kind === 'arrayLength') return lists().map(listChoice);
   if (!wanted) return [];
 
   // Maths and tests, as Alice's menus offer them (the owner's choice of 2 Dec 2026; 7.18): each
@@ -377,6 +495,15 @@ export function cascadeFor(
   const group = (g: OperatorGroup): Choice => ({ words: g.words, choices: g.choices });
   const maths = (whole: boolean): Choice => group(mathsGroup(mint, whole));
   const tests = (): Choice[] => testGroups(mint).map(group);
+  // Chance goes where a value of its kind can, but not in what an event is for, which is set once.
+  // Nor is a random sound or scene offered: what a film's sounds and scenes are is read from the
+  // blocks themselves (`playAudio`'s sound, `goToScene`'s scene).
+  const held = node.kind === 'arrayOf' ? indexOf(program).get(node.id)?.parent : null;
+  const ofEvent =
+    node.kind === 'listener' ||
+    (held ? indexOf(program).get(held)?.node.kind === 'listener' : false);
+  const chance = (...numbers: Parameters<typeof randomGroup>[1]): Choice[] =>
+    ofEvent ? [] : numbers.length > 0 ? [group(randomGroup(mint, numbers))] : [randomChoice(mint)];
   const joined = (): Choice => joinChoice(mint);
 
   // A marker is offered only where a block can go to it or face it (spec 02, section 2a).
@@ -393,6 +520,29 @@ export function cascadeFor(
       .filter((v) => goesHere(v.type, type))
       .map((v): Choice => ({ words: v.name, value: variableValue(v, mint) }));
 
+  /** "an item of squares" for each list that holds `type` (`null`: any); which is asked for next. */
+  const itemsFor = (type: TypeRef | null): Choice[] =>
+    ofEvent
+      ? []
+      : lists()
+          .filter((v) => v.type.kind === 'array' && (!type || goesHere(v.type.of, type)))
+          .map((v) => ({
+            words: fill(word('cascade.itemOf'), { list: v.name }),
+            value: {
+              id: mint(),
+              kind: 'arrayItem',
+              array: variableValue(v, mint),
+              index: blank(mint),
+            },
+          }));
+  const lengths = (): Choice[] =>
+    ofEvent
+      ? []
+      : lists().map((v) => ({
+          words: fill(word('words.length'), { list: v.name }),
+          value: { id: mint(), kind: 'arrayLength', array: variableValue(v, mint) },
+        }));
+
   const suggestedNumber = () => {
     const turning =
       node.kind === 'call' &&
@@ -403,7 +553,7 @@ export function cascadeFor(
 
   /** The values of `wanted` (not a list), with `keys` in place of every Key when given. */
   const valuesFor = (wanted: TypeRef, keys: readonly string[] | undefined): Choice[] => {
-    const variables = variablesFor(wanted);
+    const variables = [...variablesFor(wanted), ...itemsFor(wanted)];
     const name = wanted.kind === 'story' ? wanted.name : null;
     if (name === 'JointId') {
       const target = (node.kind === 'call' || node.kind === 'functionCall') && node.target;
@@ -434,14 +584,18 @@ export function cascadeFor(
               .map(choiceOf),
           })),
           ...variables,
+          ...chance(),
         ];
-      return [...values.map(choiceOf), ...variables];
+      return [...values.map(choiceOf), ...variables, ...chance()];
     }
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';
-      const start = whole ? 1 : suggestedNumber();
+      const which = node.kind === 'arrayItem';
+      const start = which ? 0 : whole ? 1 : suggestedNumber();
+      const numbers = rangeAt(program, place) === 'portion' ? PORTIONS : NUMBERS;
+      const items = which ? ITEM_NUMBERS.slice(0, startingLength(program, node.array) ?? 6) : [];
       return [
-        ...(whole ? WHOLE_NUMBERS : NUMBERS).map((n): Choice => ({
+        ...(which ? items : whole ? WHOLE_NUMBERS : numbers).map((n): Choice => ({
           words: String(n),
           value: { id: mint(), kind: whole ? 'wholeNumber' : 'number', value: n },
           ...(n === start ? { suggested: true as const } : {}),
@@ -451,11 +605,24 @@ export function cascadeFor(
           ask: whole ? 'wholeNumber' : 'number',
         },
         ...variables,
+        ...lengths(),
         maths(whole),
+        ...(whole ? chance('WholeNumber') : chance('WholeNumber', 'Number')),
       ];
     }
     if (name === 'Text')
-      return [{ words: word('cascade.otherWords'), ask: 'text' }, ...variables, joined()];
+      return [
+        // Compared with the answer to a question that has choices: the choices, so nobody mistypes
+        // one and makes an "if" that's never true (spec 22, section 7.1).
+        ...comparedChoices(program, node, place).map((c): Choice => ({
+          words: c,
+          value: { id: mint(), kind: 'text', value: c },
+        })),
+        { words: word('cascade.otherWords'), ask: 'text' },
+        ...variables,
+        joined(),
+        ...chance(),
+      ];
     if (name === 'Boolean') {
       const objects: Choice[] = [];
       for (const field of scene?.fields ?? []) {
@@ -488,6 +655,7 @@ export function cascadeFor(
         ...objects,
         ...variables,
         ...tests(),
+        ...chance(),
       ];
     }
     if (name === 'Paint' || name === 'Audio' || name === 'SceneId' || name === 'AnimationClip') {
@@ -509,7 +677,13 @@ export function cascadeFor(
         name === 'Audio' && options.pickReference
           ? [{ words: word('cascade.fromShelf'), pick: name }]
           : [];
-      return [...colours, ...references, ...picker, ...variables];
+      return [
+        ...colours,
+        ...references,
+        ...picker,
+        ...variables,
+        ...(name === 'Paint' ? chance() : []),
+      ];
     }
 
     const wantedClass = types.classOf(wanted);
@@ -533,13 +707,14 @@ export function cascadeFor(
       scene && types.typeFits(self, wanted)
         ? [{ words: describe.inside(thisValue(), scene.id), value: thisValue() }]
         : [];
-    return [...objects, ...self_, ...variables];
+    return [...objects, ...self_, ...variables, ...chance()];
   };
 
   if (wanted.kind === 'array') {
     // A listener's keys or objects: each is offered, making a list of one, and "or ▾" adds more
-    // (`addItemPlace`; the owner, 24 Nov 2026). An empty list would never run.
-    if (node.kind === 'listener' && place.slot === 'details' && place.param) {
+    // (`addItemPlace`; the owner, 24 Nov 2026). An empty list would never run. It's the same for
+    // what an event needs as for its details: what the viewer moves (spec 23), what touches what.
+    if (node.kind === 'listener' && place.param) {
       const keys = place.param === 'keys' ? findEvent(node.event)?.keys : undefined;
       const asList = (c: Choice): Choice => ({
         ...c,
@@ -555,14 +730,31 @@ export function cascadeFor(
         ...variablesFor(wanted),
       ];
     }
+    // One to choose from at random starts with two things in it: an empty one would stop the film.
+    // So does a question's choices: one with fewer than two is no question.
+    const ofTwo =
+      node.kind === 'randomItem' ||
+      node.kind === 'assign' ||
+      (node.kind === 'functionCall' && place.param === 'choices');
+    const items = ofTwo ? [1, 2].map(() => blank(mint)) : [];
+    // A loop with nothing in it that uses its item can go through any list: the item becomes what
+    // the list holds (`canDrop`).
+    const anyList = (node.kind === 'forEach' || node.kind === 'eachTogether') && !itemUsed(node);
     return [
-      ...variablesFor(wanted),
+      ...(anyList ? lists().map(listChoice) : variablesFor(wanted)),
       {
-        words: word('cascade.newList'),
-        value: { id: mint(), kind: 'arrayOf', of: wanted.of, items: [] },
+        words: word(ofTwo ? 'cascade.newListOfTwo' : 'cascade.newList'),
+        value: { id: mint(), kind: 'arrayOf', of: wanted.of, items },
       },
     ];
   }
+
+  // Which of the joystick's buttons, and the words on it, are known before the scene runs (spec 22,
+  // section 5.2), so nothing worked out as it plays is offered.
+  const button = node.kind === 'listener' && node.event === 'buttonPress' ? place.param : null;
+  if (button === 'buttonWords') return valuesFor(wanted, undefined).filter((c) => c.ask === 'text');
+  if (button === 'button')
+    return valuesFor(wanted, undefined).filter((c) => c.value?.kind === 'enum');
 
   // In a listener's keys or objects, those it has already aren't offered again ("W or W").
   const taken = takenIn(program, node, place);
@@ -580,17 +772,38 @@ export function cascadeFor(
       words: v.name,
       value: variableValue(v, mint),
     })),
+    ...itemsFor(null),
   ];
   return [...fitting, ...more.filter((c) => !offered.has(c.words))];
 }
 
 /** The value slots of a new block still waiting for a value, in the order to ask them. */
 export function emptySlots(node: AstNode): readonly ValuePlace[] {
+  if (node.kind === 'arrayOf')
+    return node.items.flatMap((x, i): ValuePlace[] =>
+      x.kind === 'none' ? [{ kind: 'value', node: node.id, slot: 'items', param: String(i) }] : [],
+    );
   if (node.kind !== 'call' && node.kind !== 'functionCall') {
     const holder = node as unknown as Record<string, Expression | undefined>;
-    return ['times', 'condition', 'items', 'value', 'left', 'right']
+    // "set item ??? of squares to ???": which item comes before what to.
+    const first =
+      node.kind === 'assign' && node.target.kind === 'arrayItem' ? emptySlots(node.target) : [];
+    const own = [
+      'array',
+      'index',
+      'times',
+      'condition',
+      'items',
+      'value',
+      'left',
+      'right',
+      'from',
+      'to',
+      'list',
+    ]
       .filter((slot) => holder[slot]?.kind === 'none')
-      .map((slot) => ({ kind: 'value', node: node.id, slot }));
+      .map((slot): ValuePlace => ({ kind: 'value', node: node.id, slot }));
+    return [...first, ...own];
   }
   return Object.entries(node.args)
     .filter(([, v]) => v.kind === 'none')
@@ -616,7 +829,7 @@ export function detailsToAdd(
   }
   const given = 'details' in found ? Object.keys(found.details) : [];
   return offered
-    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript)
+    .filter((d) => !given.includes(d) && !DETAILS[d]?.fromScript && !clashOf(d, given))
     .map((name) => ({ name, words: word(`detail.${name}`) }));
 }
 
@@ -639,8 +852,23 @@ export function answer(ask: Ask, text: string, mint: () => NodeId, range?: Numbe
   };
 }
 
+/** `answer`, checked against whatever limit the place itself has. */
+export function answerAt(
+  program: Program,
+  place: ValuePlace,
+  ask: Ask,
+  text: string,
+  mint: () => NodeId,
+): Answer {
+  if (place.slot === 'details' && place.param === 'buttonWords' && !buttonWordsFit(text))
+    return { ok: false, reason: word('check.longButton') };
+  return answer(ask, text, mint, rangeAt(program, place));
+}
+
 /** The limit on the value at `place`, if its parameter or detail has one. */
 export function rangeAt(program: Program, place: ValuePlace): NumberRange | undefined {
   if (place.slot === 'details' && place.param) return DETAILS[place.param]?.range;
+  if (place.slot === 'index' && indexOf(program).get(place.node)?.node.kind === 'arrayItem')
+    return 'positiveOrZero';
   return contextOf(program, place)?.param?.range;
 }

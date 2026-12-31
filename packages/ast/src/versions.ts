@@ -63,6 +63,20 @@ export function compareVersions(a: string, b: string): number {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
+/**
+ * Whether a program says it's in a newer format than `current`: opened, and played, only to watch. The
+ * one test of it, so what opens such a film and what plays it can't come to differ.
+ */
+export function isNewerProgram(value: unknown, current: string = SCHEMA_VERSION): boolean {
+  const version =
+    typeof value === 'object' && value !== null
+      ? (value as { schemaVersion?: unknown }).schemaVersion
+      : undefined;
+  return (
+    typeof version === 'string' && VERSION.test(version) && compareVersions(version, current) > 0
+  );
+}
+
 const broken = (message: string, problems: readonly Problem[]): Opened => ({
   status: 'broken',
   message,
@@ -104,13 +118,12 @@ export function openProgram(value: unknown, options: OpenOptions = {}): Opened {
   if (typeof version !== 'string' || !VERSION.test(version))
     return broken(DAMAGED, [problem('The program has no version.')]);
 
-  const order = compareVersions(version, current);
-  if (order > 0) {
+  if (isNewerProgram(value, current)) {
     const problems = validateProgram(value, { lenient: true });
     if (problems.length > 0) return broken(DAMAGED, problems);
     return { status: 'readOnly', program: value as Program, message: NEWER };
   }
-  if (order === 0) {
+  if (compareVersions(version, current) === 0) {
     const problems = validate(value);
     if (problems.length > 0) return broken(DAMAGED, problems);
     return { status: 'ok', program: value as Program };

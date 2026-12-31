@@ -6,6 +6,7 @@
  *     window.__storystagePrompter = { level: 'full', replies: [testReply([...]), …] };
  *     window.__storystagePrompter = { replies: [], key: 'absent' }; // the set-up wizard
  *     window.__storystageStudy = true;
+ *     window.__storystagePolicy = { source: 'unreadable', … }; // this device's settings (spec 05)
  *     window.__storystageUpdates = { phase: 'available', … }; // the apps' updates (15.10), then
  *     window.__storystagePretendUpdates.set({ … }); // each state after it
  *     window.__storystageClosing = true; // the desktop apps' window: then
@@ -20,6 +21,7 @@
 import {
   browserHost,
   type HostInterface,
+  type PolicyInForce,
   type PrompterLevel,
   type UpdateState,
 } from '@storystage/host';
@@ -49,6 +51,8 @@ declare global {
   interface Window {
     __storystagePrompter?: DevPrompter;
     __storystageStudy?: boolean;
+    /** What this device's settings say, over the browser version's (spec 05 section 3.8). */
+    __storystagePolicy?: Partial<PolicyInForce>;
     /** The state the apps' updates start in. */
     __storystageUpdates?: Partial<UpdateState>;
     /** Those updates, for a test to step on. */
@@ -68,6 +72,7 @@ declare global {
 export const devAsked = (): boolean =>
   globalThis.window?.__storystagePrompter !== undefined ||
   globalThis.window?.__storystageStudy === true ||
+  globalThis.window?.__storystagePolicy !== undefined ||
   globalThis.window?.__storystageUpdates !== undefined ||
   globalThis.window?.__storystageClosing === true;
 
@@ -133,7 +138,11 @@ function withClosing(host: HostInterface): HostInterface {
 /** The browser version's host with what the test put on the window. */
 export function devHost(): HostInterface {
   const script = globalThis.window?.__storystagePrompter;
-  const host = withClosing(withUpdates(script ? devPrompterHost(script) : browserHost));
+  const given = globalThis.window?.__storystagePolicy;
+  const start = given
+    ? { ...browserHost, policy: { ...browserHost.policy, ...given } }
+    : browserHost;
+  const host = withClosing(withUpdates(script ? devPrompterHost(script, start) : start));
   if (globalThis.window?.__storystageStudy !== true) return host;
   return { ...host, policy: { ...host.policy, trusted: true, study: { enabled: true } } };
 }

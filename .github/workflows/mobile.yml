@@ -158,6 +158,12 @@ jobs:
           echo "PASS  no emoji font asked for at start-up"
           printf '%s\n' "$manifest" | grep -q 'ProcessLifecycleInitializer' || { echo "FAIL  the lifecycle library no longer starts"; exit 1; }
           echo "PASS  the lifecycle library still starts"
+          # Films and the class list stay on the device (spec 05, 6.1).
+          printf '%s\n' "$manifest" | grep -qE ':allowBackup\(0x[0-9a-f]+\)=false' || { echo "FAIL  Android may back the app up"; exit 1; }
+          printf '%s\n' "$manifest" | grep -qE ':dataExtractionRules\(0x[0-9a-f]+\)=@' || { echo "FAIL  no rules for a move to a new device"; exit 1; }
+          left_out=$("$aapt2" dump xmltree --file res/xml/no_backup.xml "$apk" | grep -c 'E: exclude')
+          [ "$left_out" = 18 ] || { echo "FAIL  the rules leave out $left_out places, not 18"; exit 1; }
+          echo "PASS  Android copies nothing of the app's off the device"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: storystage2-android
@@ -200,7 +206,7 @@ jobs:
           [ -n "$booted" ] || { echo "Android didn't finish booting."; tail -50 "$RUNNER_TEMP/android/emulator.log"; exit 1; }
           echo "Android $(adb shell getprop ro.build.version.release) booted"
       - name: Bundled files are read in place, from the pack, not copied to the cache (spec 05, 5.2 and 7; 15.8)
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           # The screen and the whole logcat, however the step ends.
           trap 'adb exec-out screencap -p > "$RUNNER_TEMP/android/screen.png"; adb logcat -d > "$RUNNER_TEMP/android/logcat.txt"' EXIT
@@ -213,22 +219,9 @@ jobs:
           adb shell run-as "$app" mkdir -p cache/_assets/backstage cache/_assets/speech
           adb shell run-as "$app" touch cache/_assets/backstage/backstage.json cache/_assets/speech/old
           adb logcat -c
-          adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
-          socket=""
-          for i in $(seq 1 60); do
-            pid=$(adb shell pidof "$app" | tr -d '\r')
-            [ -n "$pid" ] && socket=$(adb shell cat /proc/net/unix | grep -o "webview_devtools_remote_$pid" | head -1)
-            [ -n "$socket" ] && break
-            sleep 5
-          done
-          if [ -z "$socket" ]; then
-            echo "The app's webview never opened its DevTools socket. What Android's log says of the app ending:"
-            adb logcat -d | grep -E "Killing [0-9]+:$app|Process $app .*has died|FATAL EXCEPTION|Fatal signal" || echo "(nothing)"
-            exit 1
-          fi
-          adb forward tcp:9222 "localabstract:$socket"
           status=0
-          node apps/desktop/scripts/android-assets-check.mjs 9222 . || status=1
+          # Files are read in place, and a font size change keeps the studio open and resizes its text.
+          node apps/desktop/scripts/android-running-checks.mjs . || status=1
           # The stand-ins are gone and nothing was copied: cache/_assets is empty, or not there.
           left=$(adb shell run-as "$app" ls -A cache/_assets 2>/dev/null | tr -d '\r')
           if [ -n "$left" ]; then
@@ -236,8 +229,12 @@ jobs:
           else
             echo "PASS  cache/_assets is empty"
           fi
-          # A font size change keeps the studio open and resizes its text.
-          node apps/desktop/scripts/android-font-scale-check.mjs || status=1
+          # A film, and a file too big for one message, are saved and read back.
+          # Usually about a minute. It starts again if it can't join the app, so it has time for three.
+          timeout 600 node apps/desktop/scripts/android-saves-check.mjs "$RUNNER_TEMP/android" || {
+            [ $? -ne 124 ] || echo "FAIL  the saves check was stopped after ten minutes"
+            status=1
+          }
           exit $status
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

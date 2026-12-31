@@ -13,6 +13,7 @@ import {
   type Renderer,
   type RendererChoice,
 } from './quality.ts';
+import { COMES_BACK_WITHIN, whenLost } from './lost.ts';
 import { BabylonStage, SUPERSAMPLE } from './stage.ts';
 
 export { BabylonStage };
@@ -57,6 +58,7 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     const down = canvas.height / (canvas.clientHeight || canvas.height);
     stage.click(e.offsetX * across, e.offsetY * down);
   });
+  const keys = new Set<string>();
   canvas.addEventListener('keydown', (e) => {
     // Look around's keys, while it's on; a scene's own keys otherwise.
     if (stage.viewKey(e.key, { shift: e.shiftKey })) {
@@ -64,7 +66,10 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
       return;
     }
     const name = keyName(e.key);
-    if (name) stage.key(name);
+    if (name) {
+      keys.add(name);
+      stage.key(name);
+    }
     if (SCROLLING_KEYS.includes(e.key)) e.preventDefault();
   });
   // The scene view (07-ux section 7.2): handles, taps and Look around, in CSS pixels.
@@ -116,10 +121,26 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     },
     { passive: false },
   );
-  // Leaving the window lets go.
-  const letGo = () => stage.viewer.windowLeft();
+  // Leaving the window lets go of what's held, keys too, as nothing says so later. Not when only the
+  // picture loses the focus: pressing an on-screen key takes it (S3).
+  const letGo = () => {
+    stage.viewer.windowLeft();
+    for (const name of keys) stage.keyRelease(name);
+    keys.clear();
+  };
+  // On the window: the focus may have gone to a button or a question's box while the key was down,
+  // and then the picture isn't told (S2).
+  const keyUp = (e: KeyboardEvent) => {
+    const name = keyName(e.key);
+    // The page may say so twice, and only a key that went down here counts.
+    if (name && keys.delete(name)) stage.keyRelease(name);
+  };
   window.addEventListener('blur', letGo);
-  engine.onDisposeObservable.addOnce(() => window.removeEventListener('blur', letGo));
+  window.addEventListener('keyup', keyUp, true);
+  engine.onDisposeObservable.addOnce(() => {
+    window.removeEventListener('blur', letGo);
+    window.removeEventListener('keyup', keyUp, true);
+  });
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -127,10 +148,6 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     },
     { passive: false },
   );
-  canvas.addEventListener('keyup', (e) => {
-    const name = keyName(e.key);
-    if (name) stage.keyRelease(name);
-  });
 }
 
 /** WebGPU, if it starts; null if the device hasn't got it or it fails to start. */
@@ -141,7 +158,12 @@ async function webgpuEngine(
   // Loaded only when it's tried, so a WebGL2 device never downloads it.
   const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine.js');
   if (!(await WebGPUEngine.IsSupportedAsync)) return null;
-  const engine = new WebGPUEngine(canvas, { antialias, stencil: false });
+  // A lost device isn't brought back here: a new stage is made (`whenLost`).
+  const engine = new WebGPUEngine(canvas, {
+    antialias,
+    stencil: false,
+    doNotHandleContextLost: true,
+  });
   try {
     await engine.initAsync();
     return engine;
@@ -181,6 +203,7 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
   });
   engine.setHardwareScalingLevel(offscreen ? 1 / SUPERSAMPLE : settings.scale);
   const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen, roofs });
+  whenLost(engine, () => stage.graphicsGone(), offscreen ? 0 : COMES_BACK_WITHIN);
   if (!offscreen && 'addEventListener' in canvas && 'clientWidth' in canvas)
     listenTo(canvas, stage, engine);
   return stage;
