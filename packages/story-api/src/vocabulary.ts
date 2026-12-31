@@ -324,6 +324,8 @@ export interface SceneObjectSetup {
    * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
+  /** How far each joint is from where its model has it (spec 25). */
+  readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
   /**
    * A light's own values where the set-up changes them, over its Backstage item's (spec 21,
    * section 5). A stand-in with this is a light too. It means nothing on anything else.

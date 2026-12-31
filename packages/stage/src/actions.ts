@@ -31,6 +31,7 @@ import type { Body, Hand } from './humanoid/body.ts';
 import type { HumanLibrary } from './humanoid/library.ts';
 import { overlay, sample, slerp, type HumanClip, type HumanPose } from './humanoid/pose.ts';
 import { standing } from './humanoid/stand.ts';
+import type { Moved } from './moved-joints.ts';
 import {
   add,
   axisTurns,
@@ -176,7 +177,8 @@ export type LeftOut = 'look' | 'lookAndReach';
 /** What the actions need of the timeline and the scene. */
 export interface World {
   readonly library: HumanLibrary | null;
-  body(object: ObjectId): Body | null;
+  /** A person's body; with any joints that have `moved` where they are. */
+  body(object: ObjectId, moved?: Moved | null): Body | null;
   scale(state: ReadonlyMap<ObjectId, { scale: Vec3 }>, object: ObjectId): Vec3;
   ownClip(object: ObjectId, clip: string): number | null;
   /** A model's own clip for walking, running or standing, if it isn't a humanoid. */
@@ -1604,14 +1606,19 @@ export function bodyPose(
   world: World,
   state: unknown,
   object: ObjectId,
-  s: { body: BodyState | null; scale: Vec3; joints: ReadonlyMap<JointName, Quat> },
+  s: {
+    body: BodyState | null;
+    scale: Vec3;
+    joints: ReadonlyMap<JointName, Quat>;
+    moved: Moved | null;
+  },
   t: Micros,
 ): Shown {
   const b = s.body ?? freshBody();
   const own = b.layers
     .filter((l) => l.own)
     .map((l) => ({ name: l.clip, time: l.time, weight: l.weight }));
-  const shape = world.body(object);
+  const shape = world.body(object, s.moved);
   const library = world.library;
   if (!shape) {
     // An animal stands with its own idle, under whatever else it's playing.

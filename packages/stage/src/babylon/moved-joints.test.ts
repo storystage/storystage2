@@ -1,0 +1,270 @@
+import {
+  IDENTITY,
+  backstageId,
+  jointName,
+  micros,
+  objectId,
+  type JointName,
+  type SceneObjectSetup,
+  type SceneSetup,
+  type Vec3,
+} from '@storystage/story-api';
+import { describe, expect, it } from 'vitest';
+import { add, axisTurns, length, rotate, sub, v } from '../math.ts';
+import { SETUP, cmd } from '../testing/conformance.ts';
+import { headlessEngine } from './headless.ts';
+import { BabylonStage } from './stage.ts';
+import { tinyHumanUrl } from './tiny-model.ts';
+
+/** Joints out of their usual place (spec 25, section 2): somebody is as if they were made so. */
+const J = jointName;
+const [pat, ball, box] = ['pat', 'ball', 'box'].map(objectId) as [
+  ReturnType<typeof objectId>,
+  ReturnType<typeof objectId>,
+  ReturnType<typeof objectId>,
+];
+const person = backstageId('test/Biped/person');
+const JOINTS = [
+  ...['hips', 'spine', 'chest', 'neck', 'head'],
+  ...['left', 'right'].flatMap((s) =>
+    ['UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot'].map((part) => s + part),
+  ),
+].map(jointName);
+
+type Model = Parameters<typeof tinyHumanUrl>[0];
+type Places = Record<string, Vec3>;
+interface Scene {
+  readonly model?: Model;
+  readonly setup?: Partial<SceneObjectSetup>;
+  readonly commands?: readonly object[];
+}
+
+async function scene({ model = {}, setup = {}, commands = [] }: Scene, jointPlaces?: Places) {
+  const url = tinyHumanUrl(model);
+  const stage = new BabylonStage(headlessEngine(), {
+    models: { find: (id) => (id === person ? { url, joints: JOINTS } : null) },
+  });
+  const all: SceneSetup = {
+    ...SETUP,
+    objects: [
+      {
+        ...{ id: pat, model: person, class: 'Biped', transform: IDENTITY },
+        ...setup,
+        ...(jointPlaces ? { jointPlaces } : {}),
+      },
+      ...[
+        { id: ball, at: v(0.6, 1.9, 1), size: 0.2 },
+        { id: box, at: v(3, 0, 0), size: 0.6 },
+      ].map(({ id, at, size }) => ({
+        ...{ id, model: { standIn: id }, class: 'Prop' as const },
+        transform: { ...IDENTITY, position: at, scale: v(size, size, size) },
+      })),
+    ],
+  };
+  await stage.load(all);
+  stage.schedule(commands.map((c, i) => ({ ...cmd(0, 1, c as never), ...c, seq: i + 1 }) as never));
+  const inside = stage as unknown as {
+    timeline: { state: unknown; targetNow(s: unknown, t: object, at: number): { position: Vec3 } };
+    views: Map<string, { jointPlace(joint: string): Vec3 | null }>;
+  };
+  return {
+    stage,
+    at(seconds: number) {
+      stage.seek(micros(Math.round(seconds * 1e6)));
+      const t = stage.time();
+      return new Map(
+        JOINTS.map((joint) => [
+          joint,
+          {
+            drawn: inside.views.get(pat)!.jointPlace(joint)!,
+            known: inside.timeline.targetNow(inside.timeline.state, { object: pat, joint }, t)
+              .position,
+          },
+        ]),
+      );
+    },
+  };
+}
+type At = Awaited<ReturnType<typeof scene>>['at'];
+const drawn = (at: ReturnType<At>, joint: string) => at.get(J(joint))!.drawn;
+const near = (a: Vec3, b: Vec3, what: string, within = 1e-3) =>
+  expect(length(sub(a, b)), what).toBeLessThan(within);
+
+const MOVES: Record<string, Places> = {
+  'a shoulder': { leftUpperArm: v(0.1, 0.05, -0.04) },
+  'an elbow and the hand on it': { rightLowerArm: v(-0.06, 0.02, 0.1), rightHand: v(0, 0.08, 0) },
+  'the neck and the head': { neck: v(0.03, 0.1, 0.02), head: v(0, 0.07, 0.05) },
+  'the hips': { hips: v(0.05, 0.1, -0.08) },
+  'the chest': { chest: v(0.02, 0.09, 0.06) },
+  'a leg and both feet': {
+    ...{ leftUpperLeg: v(0.08, 0.03, 0.02), leftFoot: v(0.02, -0.2, 0.05) },
+    rightFoot: v(0, 0.15, 0),
+  },
+};
+const MODELS: Record<string, Model> = {
+  'facing the front': {},
+  'turned round, its bones each their own way': { facing: 'back', twisted: true },
+  'with its arms down, twisted': { arms: 'A', twisted: true },
+  "as Alice's, with its hips beside its spine": { rooted: 'joint', twisted: true },
+  "as Alice's, turned round": { rooted: 'plain', facing: 'back' },
+};
+const posture = (name: string, start: number, on?: object) => ({
+  ...{ object: pat, kind: 'posture', posture: name, start: start * 1e6, end: start * 1e6 + 1e6 },
+  ...(on ? { on } : {}),
+});
+const turned: Partial<SceneObjectSetup> = {
+  transform: { position: v(1, 0, 0.5), rotation: axisTurns(v(0, 1, 0), 0.15), scale: v(2, 2, 2) },
+  joints: {
+    [J('chest')]: axisTurns(v(0.6, 0, 0.8), 0.05),
+    [J('hips')]: axisTurns(v(0, 0.6, 0.8), 0.06),
+    [J('leftUpperArm')]: axisTurns(v(0, 0, 1), 0.1),
+    [J('rightLowerArm')]: axisTurns(v(0.48, 0.6, 0.64), 0.12),
+    [J('leftUpperLeg')]: axisTurns(v(1, 0, 0), -0.08),
+  },
+};
+const DOING: Record<string, Scene> = {
+  'at rest': {},
+  'posed, turned and twice the size': { setup: turned },
+  walking: { commands: [{ object: pat, kind: 'walk', to: box, gait: 'walk' }] },
+  'sitting on something': { commands: [posture('sit', 0, box as never)] },
+  'reaching and looking': {
+    commands: [
+      { object: pat, kind: 'reach', target: ball, then: 'stay' },
+      { object: pat, kind: 'lookAt', target: ball },
+    ],
+  },
+};
+
+describe('a joint out of its usual place', () => {
+  for (const [name, model] of Object.entries(MODELS))
+    for (const [what, doing] of Object.entries(DOING))
+      it(`is drawn where the stage says it is: ${name}, ${what}`, async () => {
+        const setup = { ...doing.setup, joints: { ...doing.setup?.joints } };
+        // Whose hips are beside their spine, it's drawn as if a turn of them turned nothing above.
+        if (model!.rooted) delete setup.joints[J('hips')];
+        const plain = await scene({ ...doing, model, setup });
+        for (const [which, places] of Object.entries(MOVES)) {
+          const { at, stage } = await scene({ ...doing, model, setup }, places);
+          for (const t of [0, 0.6, 1.4]) {
+            const [was, now] = [plain.at(t), at(t)];
+            for (const [joint, { drawn, known }] of now) {
+              // This model's arms have no shoulders to hang from, so they're a little off already.
+              const arm = /Arm|Hand/.test(joint);
+              const off = sub(was.get(joint)!.drawn, was.get(joint)!.known);
+              near(sub(drawn, known), off, `${which}: ${joint} at ${t}`, arm ? 0.006 : 1e-4);
+            }
+          }
+          stage.dispose();
+        }
+        plain.stage.dispose();
+      });
+
+  it('takes what hangs from it, and leaves the rest as it was', async () => {
+    const by = v(0.1, 0.05, -0.04);
+    for (const model of Object.values(MODELS)) {
+      const [was, now] = [
+        (await scene({ model })).at(0),
+        (await scene({ model }, { leftUpperArm: by })).at(0),
+      ];
+      const moved = sub(drawn(now, 'leftUpperArm'), drawn(was, 'leftUpperArm'));
+      expect(length(moved)).toBeCloseTo(length(by), 5);
+      for (const joint of JOINTS) {
+        const goes = /^left(UpperArm|LowerArm|Hand)$/.test(joint);
+        near(sub(drawn(now, joint), drawn(was, joint)), goes ? moved : v(0, 0, 0), joint, 1e-5);
+      }
+    }
+  });
+
+  it('is the same way on a model turned round, and grows with its object', async () => {
+    const by = v(0.1, 0.05, -0.04);
+    for (const facing of ['front', 'back'] as const) {
+      const [was, now] = [
+        (await scene({ model: { facing }, setup: turned })).at(0),
+        (await scene({ model: { facing }, setup: turned }, { hips: by })).at(0),
+      ];
+      const { rotation, scale } = turned.transform!;
+      const moved = rotate(rotation, v(by.x * scale.x, by.y * scale.y, by.z * scale.z));
+      near(sub(drawn(now, 'hips'), drawn(was, 'hips')), moved, facing, 1e-5);
+    }
+  });
+
+  it('goes back when it is put back, and when it has never been anywhere', async () => {
+    const { stage, at } = await scene({});
+    const was = at(0);
+    stage.setObject(pat, { jointPlaces: { [J('leftHand')]: v(0, 0.2, 0) } });
+    expect(length(sub(drawn(at(0), 'leftHand'), drawn(was, 'leftHand')))).toBeCloseTo(0.2, 4);
+    stage.setObject(pat, { jointPlaces: {} });
+    expect(at(0)).toEqual(was);
+  });
+
+  it('is refused for a joint the model has not got, or 10 m or more off, and changes nothing', async () => {
+    const { stage, at } = await scene({}, { leftHand: v(0, 0.1, 0) });
+    const was = at(0);
+    for (const places of [{ wing: v(0, 1, 0) }, { leftHand: v(0, 11, 0) }, { head: v(NaN, 0, 0) }])
+      expect(() => stage.setObject(pat, { jointPlaces: places as never })).toThrow();
+    expect(at(0)).toEqual(was);
+  });
+});
+
+/** Up or down, one foot or both, or a whole leg. */
+const FEET: Record<string, Places> = {
+  'a foot lower': { leftFoot: v(0, -0.3, 0) },
+  'both feet lower': { leftFoot: v(0, -0.3, 0), rightFoot: v(0, -0.3, 0) },
+  'both feet higher': { leftFoot: v(0, 0.3, 0), rightFoot: v(0, 0.3, 0) },
+  'a leg longer': { leftLowerLeg: v(0, -0.2, 0.1), leftFoot: v(0, -0.2, 0) },
+  'both legs out': { leftUpperLeg: v(0.2, 0.1, 0), rightUpperLeg: v(-0.2, 0.1, 0) },
+};
+const STANDS: Record<string, Scene> = {
+  'on the ground': {},
+  'on a see-through ground': {},
+  'on top of something': {
+    setup: { transform: { ...IDENTITY, position: v(3, 0.6, 0) } },
+  },
+  'walking there': { commands: [{ object: pat, kind: 'walk', to: box, gait: 'walk' }] },
+  'sitting, then standing up': {
+    commands: [posture('sit', 0, box as never), posture('stand', 1.5)],
+  },
+  'sitting on the ground, then standing up': {
+    commands: [posture('sit', 0), posture('stand', 1.5)],
+  },
+  'lying down, then standing up': { commands: [posture('lie', 0), posture('stand', 1.5)] },
+};
+
+describe('a foot out of its usual place', () => {
+  for (const [what, doing] of Object.entries(STANDS))
+    it(`neither lifts nor sinks anybody: ${what}`, async () => {
+      for (const model of [{}, { rooted: 'joint' as const, twisted: true }]) {
+        const plain = await scene({ ...doing, model });
+        for (const [which, places] of Object.entries(FEET)) {
+          const moved = await scene({ ...doing, model }, places);
+          for (const t of [0, 0.5, 1, 1.4, 1.8, 2.2, 3]) {
+            const [was, now] = [plain.at(t), moved.at(t)];
+            for (const joint of ['hips', 'chest', 'head', 'leftHand', 'rightHand'])
+              near(drawn(now, joint), drawn(was, joint), `${which}: ${joint} at ${t}`, 1e-6);
+          }
+          moved.stage.dispose();
+        }
+        plain.stage.dispose();
+      }
+    });
+});
+
+describe('a film with a joint out of its place', () => {
+  it('is the same played and jumped to', async () => {
+    const doing: Scene = {
+      setup: { joints: { [J('chest')]: axisTurns(v(0, 1, 0), 0.05) } },
+      commands: [
+        { object: pat, kind: 'walk', to: box, gait: 'walk' },
+        { ...posture('sit', 1, box as never) },
+      ],
+    };
+    const places = Object.assign({}, ...Object.values(MOVES)) as Places;
+    const [jumped, played] = [await scene(doing, places), await scene(doing, places)];
+    const end = jumped.at(2.5);
+    for (let i = 0; i < 150; i++) played.at(i / 60);
+    const stepped = played.at(2.5);
+    for (const [joint, { drawn: d }] of end)
+      near(stepped.get(joint as JointName)!.drawn, d, joint, 1e-9);
+    expect(played.stage.stateHash()).toBe(jumped.stage.stateHash());
+  });
+});
