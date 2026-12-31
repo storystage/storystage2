@@ -115,6 +115,11 @@ export interface RehearsalOptions {
   readonly scene: SceneId;
   readonly stage: Stage;
   readonly startWorker: () => RuntimeWorker;
+  /**
+   * Keeps the picture as it is (`true`), then lets it draw again (`false`): while Rehearse to here
+   * runs ahead, and while a frame waits for the scene's code (`tick`). Each `true` has its `false`.
+   */
+  readonly hold?: (held: boolean) => void;
   /** Milliseconds, for the clock: `performance.now()` unless a test gives another. */
   readonly wall?: () => number;
   /**
@@ -168,6 +173,7 @@ export class Rehearsal {
   private playback: Playback | null = null;
   private clock: LiveClock;
   private busy = false;
+  private holding = false;
   /** Set while Rehearse to here runs ahead: no line sounds. */
   private quiet = false;
   private current: RehearsalState = IDLE;
@@ -264,6 +270,7 @@ export class Rehearsal {
     // Running ahead without drawing speaks nothing either: the run pauses at the block.
     this.quiet = true;
     playback.paused = true;
+    this.holdPicture(true);
     try {
       const { at, reached } = await fastForward(playback, 0, { node });
       if (run !== this.run) return;
@@ -276,7 +283,10 @@ export class Rehearsal {
       );
     } finally {
       this.quiet = false;
-      if (run === this.run) this.busy = false;
+      if (run === this.run) {
+        this.busy = false;
+        this.holdPicture(false);
+      }
     }
   }
 
@@ -307,7 +317,10 @@ export class Rehearsal {
 
   /** Moves the picture on: call it every frame. Does nothing unless a run is playing. */
   async tick(): Promise<void> {
-    if (this.current.status !== 'playing' || this.busy || !this.playback) return;
+    if (this.current.status !== 'playing' || !this.playback) return;
+    // A late frame: the picture isn't drawn again until it's there, as in the Screening room. Each
+    // answer the scene's code asks of the stage would wait for a picture that shows nothing new.
+    if (this.busy) return this.holdPicture(true);
     if (this.current.question) return;
     this.busy = true;
     const run = this.run;
@@ -317,7 +330,10 @@ export class Rehearsal {
       this.hear();
       this.pastOwn();
     } finally {
-      if (run === this.run) this.busy = false;
+      if (run === this.run) {
+        this.busy = false;
+        this.holdPicture(false);
+      }
     }
   }
 
@@ -492,8 +508,15 @@ export class Rehearsal {
     this.sounds?.end();
     this.run++;
     this.busy = false;
+    this.holdPicture(false);
     this.clock.pause();
     if (this.current.question) this.set({ question: null });
+  }
+
+  private holdPicture(on: boolean): void {
+    if (this.holding === on) return;
+    this.holding = on;
+    this.options.hold?.(on);
   }
 
   private event(event: PlaybackEvent): void {

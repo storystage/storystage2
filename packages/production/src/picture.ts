@@ -307,7 +307,7 @@ const FIELD = { front: 'frontPicture', back: 'backPicture' } as const;
  * back one when there's no front one. One that doesn't match its board is drawn whole, in the middle,
  * with the board's colour round it. A simple shape's one picture is its `front`, and never changes
  * its size. It's shown whole, unless `layout` says otherwise, as the Alice import does: another picture
- * put there is whole again. A billboard has no layout. Pictures nothing shows any more leave the film.
+ * put there is whole again, and lit as the last one was. A billboard has no layout. Pictures nothing shows any more leave the film.
  * The caller keeps the bytes, for Undo.
  */
 export function withPicture(
@@ -327,6 +327,7 @@ export function withPicture(
   const next: { -readonly [K in keyof SceneObjectSetup]: SceneObjectSetup[K] } = { ...object };
   delete next[FIELD[side]];
   delete next.pictureLayout;
+  if (!picture) delete next.pictureLight;
   if (picture) {
     next[FIELD[side]] = picture.id;
     if (object.class === 'Billboard') {

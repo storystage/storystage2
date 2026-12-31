@@ -16,10 +16,11 @@ import {
   FILM_CAP,
   Playback,
   measure,
+  type Missing,
   type RuntimeWorker,
   type Timeline,
 } from '@storystage/playback';
-import { VIEWER_WAIT, usedPictures, type Production } from '@storystage/production';
+import { VIEWER_WAIT, usedPictures, type Production, type SceneId } from '@storystage/production';
 import type { FrameImage, Stage } from '@storystage/stage';
 import { micros, type BackstageId, type Micros } from '@storystage/story-api';
 import type { AudioCodecChoice, EncoderBackend, Frame } from '../encoder/backend.ts';
@@ -313,6 +314,23 @@ export async function exportFilm(options: ExportFilmOptions): Promise<FilmExport
 const stopsWith = ({ words, cause }: { readonly words: string; readonly cause?: unknown }) =>
   new FilmRefused([`The film stops with an error, so it can’t be exported yet. ${words}`], cause);
 
+/** The first thing a scene can't find that it could when the film was measured, in words. */
+function lostSince(
+  production: Production,
+  known: Timeline['missing'],
+  now: { readonly scene: SceneId; readonly missing: readonly Missing[] },
+): string | null {
+  const before = new Set(
+    known.find((m) => m.scene === now.scene)?.missing.map((m) => JSON.stringify(m)),
+  );
+  // Sounds are added to the list as they'd start, and the film's are read before it's drawn.
+  const lost = now.missing.find((m) => !before.has(JSON.stringify(m)) && m.kind !== 'sound');
+  if (!lost || lost.kind === 'sound') return null;
+  const n = production.manifest.runningOrder.findIndex((r) => r.scene === now.scene) + 1;
+  const what = lost.kind === 'backdrop' ? 'the backdrop' : `the model for ${lost.object}`;
+  return `StoryStage can’t find ${what} in scene ${n} any more, so the export stopped. No video was saved. Open your film, then export it again.`;
+}
+
 async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   const { production, stage, signal } = options;
   const problems = distributionProblems(production, options.find, options.settableModels);
@@ -420,10 +438,16 @@ async function makeFilm(options: ExportFilmOptions): Promise<FilmExport> {
   let stopped: FilmRefused | null = null;
   playback.on((e) => {
     if (e.kind === 'error') stopped = stopsWith(e);
+    // Said as each scene loads, before its first picture: never a stand-in for what was there.
+    if (e.kind === 'missing') {
+      const lost = lostSince(production, timeline.missing, e);
+      if (lost) stopped ??= new FilmRefused([lost]);
+    }
   });
   const seconds = plan.total / 1_000_000;
   try {
     await playback.start();
+    if (stopped) throw stopped;
     const result = await exportMp4({
       ...size,
       fps: FPS,

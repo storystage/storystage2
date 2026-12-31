@@ -831,6 +831,31 @@ export class ObjectView {
     return this.root.getAbsolutePosition();
   }
 
+  /** The middle of the room it takes up, by its box at rest. */
+  get middle(): Vector3 {
+    const { min, max } = this.box;
+    const middle = new Vector3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
+    return Vector3.TransformCoordinates(middle, this.root.getWorldMatrix());
+  }
+
+  /** How much room that is, in cubic metres. */
+  get bulk(): number {
+    const { min, max } = this.box;
+    const own = (max.x - min.x) * (max.y - min.y) * (max.z - min.z);
+    return own * Math.abs(this.root.getWorldMatrix().determinant());
+  }
+
+  get isPartFaded(): boolean {
+    return this.opacity > 0 && this.opacity < 1 && this.shows();
+  }
+
+  /** Whether a place in the scene is inside its box, however it's turned and stretched. */
+  holds(place: Vector3): boolean {
+    const own = Vector3.TransformCoordinates(place, this.root.getWorldMatrix().clone().invert());
+    const { min, max } = this.box;
+    return (['x', 'y', 'z'] as const).every((k) => own[k] > min[k] && own[k] < max[k]);
+  }
+
   /** Whether it has faces to show. */
   get hasFaces(): boolean {
     return this.faces.size > 0 || this.faceTextures.size > 0;

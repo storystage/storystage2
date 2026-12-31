@@ -528,6 +528,50 @@ function fakeVoices(silent: readonly string[] = []) {
   return { voices, prepared };
 }
 
+describe('exportFilm: what goes missing part-way', () => {
+  const film = exampleProduction();
+  const model = 'film/penguin' as BackstageId;
+  /** A stage that can't find the second scene's penguin from that scene's `from`th load on. */
+  const losing = (from: number): Stage => {
+    const stage = new FakeStage();
+    const load = stage.load.bind(stage);
+    let loads = 0;
+    let gone = false;
+    stage.load = async (setup, options) => {
+      const second = setup === film.scenes[1]!.setup;
+      if (second) loads++;
+      gone = second && loads >= from;
+      await load(setup, options);
+    };
+    stage.missing = () => (gone ? [{ kind: 'model', object: objectId('penguin'), model }] : []);
+    return stage;
+  };
+
+  it('stops the export when a model was there as the film was measured, and isn’t now', async () => {
+    const { options, parts, encoder } = setup({
+      production: film,
+      stage: losing(2),
+      titleCard: false,
+    });
+    const refused = await exportFilm(options).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(FilmRefused);
+    expect((refused as FilmRefused).reasons).toEqual([
+      'StoryStage can’t find the model for penguin in scene 2 any more, so the export stopped. No video was saved. Open your film, then export it again.',
+    ]);
+    expect(encoder.log.cancelled).toBe(true);
+    // Before the second scene's first picture.
+    const { scenes } = await measureForExport({ ...options, stage: new FakeStage() });
+    const drawn = parts.flatMap((p) => (p.kind === 'film' ? [p.at] : []));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(Math.max(...drawn)).toBeLessThan(scenes[1]!.start);
+  });
+
+  it('still exports a film whose model was missing all along', async () => {
+    const { options } = setup({ production: film, stage: losing(1) });
+    expect((await exportFilm(options)).mp4.byteLength).toBeGreaterThan(0);
+  });
+});
+
 describe('exportFilm: the speak lines’ sound (spec 08 section 4)', () => {
   it('prepares the voices first, as its own step, then encodes one track at 48 kHz', async () => {
     await settle();

@@ -284,6 +284,58 @@ describe('pictures on a billboard', () => {
     expect(taken).toBeGreaterThan(0.97 * PICTURE_MEMORY);
   });
 
+  it('goes round a simple shape until it’s painted, as bright as its file or lit', async () => {
+    for (const shape of ['box', 'ball', 'cylinder', 'cone', 'disc', 'ring'] as const)
+      for (const [pictureLayout, pictureLight] of [
+        [undefined, undefined],
+        ['net', undefined],
+        [undefined, 'scene'],
+        ['net', 'scene'],
+      ] as const) {
+        const model = { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } };
+        const { stage } = await load(
+          setup({
+            class: 'Prop',
+            model,
+            frontPicture: 'square',
+            ...(pictureLayout && { pictureLayout }),
+            ...(pictureLight && { pictureLight }),
+          }),
+          {
+            square: png(10, 10),
+          },
+        );
+        const shown = () =>
+          sceneOf(stage)
+            .meshes.filter((m) => m.name.startsWith('sign') && m.isEnabled())
+            .map((m) => m.name);
+        // A learner's lies on the shape. Alice's is the shape itself.
+        const withPicture = [...(pictureLayout ? [] : [`sign ${shape}`]), 'sign picture'];
+        const paint = (at: number, colour: string | null) =>
+          cmd(at, 1, { object: objectId('sign'), kind: 'paint', paint: colour });
+        expect(shown()).toEqual(withPicture);
+        const { material } = sceneOf(stage).meshes.find((m) => m.name === 'sign picture')!;
+        const surface = material as StandardMaterial;
+        const isLit = pictureLight === 'scene';
+        expect(surface.disableLighting).toBe(!isLit);
+        expect(surface.emissiveColor.toHexString()).toBe(isLit ? '#000000' : '#FFFFFF');
+        // A learner's lies on the shape, which casts the same shadow.
+        const casting = sceneOf(stage).customRenderTargets.flatMap((t) => t.renderList ?? []);
+        expect(casting.map((m) => m.name)).toContain(
+          pictureLayout ? 'sign picture' : `sign ${shape}`,
+        );
+        const own = surface.diffuseColor.r;
+        if (isLit) expect(own).toBeGreaterThan(1);
+        else expect(own).toBe(1);
+        stage.schedule([paint(1, 'red'), paint(3, null)]);
+        stage.seek(micros(1.5));
+        expect(shown()).toEqual([`sign ${shape}`]);
+        stage.seek(micros(3.5));
+        expect(shown()).toEqual(withPicture);
+        expect(surface.diffuseColor.asArray()).toEqual([own, own, own]);
+      }
+  });
+
   it('is read once for scenes that follow each other, and let go when none shows it', async () => {
     const files = { square: png(10, 10), wide: png(20, 10) };
     const { stage } = await load(setup({ frontPicture: 'square' }), files);

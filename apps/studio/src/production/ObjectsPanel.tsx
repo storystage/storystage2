@@ -47,10 +47,9 @@ import { PosePanel } from './PosePanel.tsx';
 import type { PoseJoint } from './pose.ts';
 import {
   BillboardLook,
-  BillboardPictures,
+  ObjectPictures,
   isBillboard,
-  isPicturedShape,
-  PictureOnShape,
+  isShape,
   type PictureTools,
 } from './BillboardFields.tsx';
 import { ShapeSides, TextWords, hasSides } from './ShapeFields.tsx';
@@ -435,18 +434,8 @@ export function ObjectsPanel({
           aria-label={words.t('production.objects.fieldsOf', { name: entry.name })}
         >
           {entry.object && isBillboard(entry.object) && pictures && (
-            <BillboardPictures
+            <ObjectPictures
               key={`${entry.key}-pictures`}
-              studio={studio}
-              scene={scene}
-              object={entry.object}
-              tools={pictures}
-              onAnnounce={onAnnounce}
-            />
-          )}
-          {entry.object && isPicturedShape(entry.object) && pictures && (
-            <PictureOnShape
-              key={`${entry.key}-picture`}
               studio={studio}
               scene={scene}
               object={entry.object}
@@ -496,6 +485,16 @@ export function ObjectsPanel({
               object={entry.object}
             />
           )}
+          {entry.object && isShape(entry.object) && pictures && (
+            <ObjectPictures
+              key={`${entry.key}-picture`}
+              studio={studio}
+              scene={scene}
+              object={entry.object}
+              tools={pictures}
+              onAnnounce={onAnnounce}
+            />
+          )}
           {entry.object && !isBillboard(entry.object) && paintable(entry.object) && (
             <ColourSelect
               key={`${entry.key}-colour`}
@@ -505,7 +504,7 @@ export function ObjectsPanel({
               hint={
                 isPerson(entry.object)
                   ? words.t('production.objects.colourPerson', { name: entry.name })
-                  : isPicturedShape(entry.object)
+                  : entry.object.frontPicture !== undefined
                     ? words.t('billboard.shapeColourHelp')
                     : undefined
               }

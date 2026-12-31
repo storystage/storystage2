@@ -628,7 +628,10 @@ function StudioApp({
         ? updatedMessage(result.production, result.mayLookDifferent)
         : readOnly;
     if (result.picturesLost?.length) {
-      const lost = lostPicturesMessage(result.production, result.picturesLost, readOnly !== null);
+      const lost = lostPicturesMessage(result.production, result.picturesLost, {
+        readOnly: readOnly !== null,
+        canAdd: host.policy.pictures.add,
+      });
       message = message ? `${message} ${lost}` : lost;
     }
     // An earlier version opened in place of a broken film becomes the film at once: the broken

@@ -342,46 +342,101 @@ describe('how big a picture is best (the owner, 30 Dec 2026)', () => {
   });
 });
 
-describe('a picture on a shape, which only an Alice world brings', () => {
-  it('can be described, said where it’s from and taken off, but not added or changed', async () => {
-    const user = userEvent.setup();
-    const { board, pictures, said, studio } = show({ film: withBall() });
-    const row = () => screen.queryByRole('group', { name: 'Picture' });
-    const inRow = within(row()!);
-    expect(inRow.queryByRole('button', { name: /^(Add|Change)/ })).toBeNull();
-    expect(document.querySelector('input[type="file"]')).toBeNull();
-    // Nobody can choose a bigger one here.
-    expect(screen.queryByText(/^(This picture is small|Best size)/)).toBeNull();
-    // Why its colour seems to do nothing.
-    expect(screen.getByText('The colour shows where there’s no picture.')).toBeTruthy();
+describe('a picture on a shape (the owner, 31 Dec 2026)', () => {
+  const plain = () => {
+    const film = withPicture(withBall(), withBall().scenes[0]!.id, 'billboard', 'front', null);
+    if ('code' in film) throw new Error(film.code);
+    return film;
+  };
+  const row = () => within(screen.getByRole('group', { name: 'Picture' }));
 
-    await user.type(inRow.getByRole('textbox', { name: 'What’s in the picture?' }), '!');
+  it('is added as a billboard’s is: where it’s from first, then one undo step', async () => {
+    const user = userEvent.setup();
+    const { board, pictures, said, studio } = show({ film: plain() });
+    const size = (board().model as { size: object }).size;
+    expect(row().getByRole('button', { name: 'Add a picture to billboard' })).toBeTruthy();
+    expect(screen.getByText(/^Best size: about 2,000 pixels/)).toBeTruthy();
+    expect(screen.getByText(/^Ask a teacher, parent or carer before you add a photo/)).toBeTruthy();
+    // Nothing to say of where the colour shows, with no picture over it.
+    expect(screen.queryByText('The colour shows where there’s no picture.')).toBeNull();
+
+    give('front');
+    await screen.findByRole('dialog', { name: 'Where the picture came from' });
+    expect(pictures()).toEqual([]);
+    await finish(user);
+    expect(board().frontPicture).toBe(pictures()[0]!.id);
+    // A billboard takes its picture's shape. A ball stays as it is.
+    expect(board().model).toMatchObject({ shape: 'ball', size });
+    expect(said.at(-1)).toBe('The picture is on billboard.');
+    expect(screen.getByText('The colour shows where there’s no picture.')).toBeTruthy();
+    act(() => void studio().undo());
+    expect(board().frontPicture).toBeUndefined();
+    expect(pictures()).toEqual([]);
+  });
+
+  it('that came with an Alice world can be described, sourced, changed and taken off', async () => {
+    const user = userEvent.setup();
+    const { board, pictures, said } = show({ film: withBall() });
+    expect(screen.getByText(/^This picture is small/)).toBeTruthy();
+    await user.type(row().getByRole('textbox', { name: 'What’s in the picture?' }), '!');
     expect(pictures()[0]!.label).toBe('A picture!');
     await user.click(
-      inRow.getByRole('button', { name: 'Where it came from… (the picture on billboard)' }),
+      row().getByRole('button', { name: 'Where it came from… (the picture on billboard)' }),
     );
     const dialog = screen.getByRole('dialog', { name: 'Where the picture came from' });
     await user.click(within(dialog).getByText('Made it myself', { exact: true }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(pictures()[0]!.licence).toBe('own-work');
 
-    await user.click(inRow.getByRole('button', { name: 'Remove picture from billboard' }));
+    expect(row().getByRole('button', { name: 'Change the picture on billboard' })).toBeTruthy();
+    give('front', png(200, 100, 9));
+    await finish(user);
+    expect(pictures().map((c) => c.id)).toEqual([board().frontPicture]);
+    expect(board().frontPicture).not.toBe('picture1');
+
+    await user.click(row().getByRole('button', { name: 'Remove picture from billboard' }));
     expect(board().frontPicture).toBeUndefined();
     expect(said.at(-1)).toBe('billboard has no picture now.');
-    // The whole row has gone, so the object's own settings have the keyboard.
-    expect(row()).toBeNull();
-    expect(screen.queryByText('The colour shows where there’s no picture.')).toBeNull();
-    expect(document.activeElement?.className).toBe('pr-object-fields');
-    act(() => void studio().undo());
-    expect(row()).not.toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Add a picture to billboard');
   });
 
-  it('has no row on a shape without one', () => {
-    const film = withPicture(withBall(), withBall().scenes[0]!.id, 'billboard', 'front', null);
+  it('goes on whole in place of an Alice world’s, and Undo brings Alice’s way back', async () => {
+    const user = userEvent.setup();
+    const start = withBall();
+    const film = withPicture(start, start.scenes[0]!.id, 'billboard', 'front', PICTURE, 'net');
     if ('code' in film) throw new Error(film.code);
-    show({ film });
-    expect(screen.queryByRole('group', { name: 'Picture' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Where billboard is' })).toBeTruthy();
+    const { board, studio } = show({ film });
+    expect(board().pictureLayout).toBe('net');
+    give('front', png(200, 100, 9));
+    await finish(user);
+    expect(board().frontPicture).not.toBe('picture1');
+    expect(board().pictureLayout).toBeUndefined();
+    act(() => void studio().undo());
+    expect(board()).toMatchObject({ frontPicture: 'picture1', pictureLayout: 'net' });
+  });
+
+  it('that’s half-way through isn’t added once adding is switched off', async () => {
+    const user = userEvent.setup();
+    const { board, pictures, allow } = show({ film: plain() });
+    give('front');
+    await screen.findByRole('dialog', { name: 'Where the picture came from' });
+    allow(false);
+    await finish(user);
+    expect(board().frontPicture).toBeUndefined();
+    expect(pictures()).toEqual([]);
+    expect(row().queryByRole('button', { name: /Add a picture/ })).toBeNull();
+  });
+
+  it('can’t be added or changed with adding switched off, but can still come off', async () => {
+    const user = userEvent.setup();
+    const { board } = show({ film: withBall(), canAdd: false });
+    expect(row().queryByRole('button', { name: /^(Add|Change)/ })).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.getByText(/^Your school has switched off adding pictures/)).toBeTruthy();
+    // Nobody can choose a bigger one here.
+    expect(screen.queryByText(/^(This picture is small|Best size)/)).toBeNull();
+    await user.click(row().getByRole('button', { name: 'Remove picture from billboard' }));
+    expect(board().frontPicture).toBeUndefined();
   });
 });
 

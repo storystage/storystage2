@@ -16,6 +16,7 @@ import {
   TEXT_MODEL_LENGTH,
   shapeOf,
   PICTURE_LAYOUTS,
+  PICTURE_LIGHTS,
   takesPicture,
   classOfShape,
   type StandIn,
@@ -387,7 +388,7 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
     // `joints` (format 1.5.0) is only allowed here: `keptJoints` keeps what fits when the file
     // opens.
     const optional = ['opacity', 'paint', 'backPaint', 'frontPicture', 'backPicture'];
-    optional.push('pictureLayout', 'vehicle', 'joints', 'light', 'text');
+    optional.push('pictureLayout', 'pictureLight', 'vehicle', 'joints', 'light', 'text');
     if (!s.object(o, p, ['id', 'model', 'class', 'transform'], optional)) return;
     s.string(o.id, join(p, 'id'));
     modelRef(s, o.model, join(p, 'model'));
@@ -411,11 +412,15 @@ export function checkSceneShape(v: unknown, where: string, options: ShapeOptions
       if (!s.newer && !(model && takesPicture({ class: String(o.class), model }, side)))
         s.fail(join(p, k), `should be only on a billboard${side === 'front' ? ' or a shape' : ''}`);
     }
-    if (o.pictureLayout !== undefined && s.string(o.pictureLayout, join(p, 'pictureLayout'))) {
-      // A newer film's own layout is let in, and drawn the usual way.
-      if (!s.newer) s.oneOf(o.pictureLayout, join(p, 'pictureLayout'), PICTURE_LAYOUTS);
+    for (const [k, values] of [
+      ['pictureLayout', PICTURE_LAYOUTS],
+      ['pictureLight', PICTURE_LIGHTS],
+    ] as const) {
+      if (o[k] === undefined || !s.string(o[k], join(p, k))) continue;
+      // A newer film's own value is let in, and drawn the usual way.
+      if (!s.newer) s.oneOf(o[k], join(p, k), values);
       if (o.frontPicture === undefined || o.class === 'Billboard')
-        s.fail(join(p, 'pictureLayout'), 'should be only on a shape with a picture');
+        s.fail(join(p, k), 'should be only on a shape with a picture');
     }
     if (o.vehicle !== undefined) s.stringOrNull(o.vehicle, join(p, 'vehicle'));
     if (o.light !== undefined) {

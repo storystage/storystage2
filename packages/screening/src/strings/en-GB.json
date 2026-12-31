@@ -41,6 +41,7 @@
   "roughCut.card.lengthWaits": "{time}+",
   "roughCut.fix": "Fix on the Production stage",
   "roughCut.measuring": "Getting the film ready…",
+  "roughCut.stillMeasuring": "Still getting ready. This can take a few minutes if a film is long or has a lot in it.",
   "roughCut.goesOn": "Scene {n} may go on for as long as somebody plays, so the bar stops part-way through it. The film plays on.",
   "roughCut.goesOnMissing": "Scene {n} may go on for as long as somebody plays, so the bar stops part-way through it. The film plays on, but you can’t use the bar to jump to later scenes.",
   "roughCut.cap": "This film is longer than 10 minutes, so the rough cut stops there.",
