@@ -112,6 +112,36 @@ describe('BabylonStage', () => {
     });
   });
 
+  it.each(['box', 'ball', 'cylinder', 'cone'] as const)(
+    'clicks what is outside a %s the camera is inside, and the shape itself from outside it',
+    async (shape) => {
+      const clicked = async (z: number) => {
+        const stage = new BabylonStage(headlessEngine());
+        const heard: unknown[] = [];
+        stage.onEvent((e) => e.kind === 'click' && heard.push(e.object));
+        const [first, second] = SETUP.objects;
+        const at = (y: number, z: number) => ({ ...IDENTITY, position: { x: 0, y, z } });
+        await stage.load({
+          ...SETUP,
+          objects: [
+            {
+              ...first!,
+              model: { standIn: 'cat', shape, size: { x: 4, y: 4, z: 4 } },
+              transform: at(0, z),
+            },
+            { ...second!, transform: at(1, 6) },
+          ],
+          camera: { transform: at(1.5, 0) },
+        });
+        stage.click(320, 180);
+        stage.dispose();
+        return heard;
+      };
+      expect(await clicked(0)).toEqual([dog]);
+      expect(await clicked(3)).toEqual([cat]);
+    },
+  );
+
   it('takes no notice of the viewer before a scene is loaded, or after it closes', async () => {
     const stage = new BabylonStage(headlessEngine());
     const heard: string[] = [];

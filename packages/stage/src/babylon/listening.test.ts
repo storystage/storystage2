@@ -61,7 +61,7 @@ async function onPage(watches: readonly Watch[], setup: SceneSetup = SETUP) {
     ...{ offsetX: x + dx, offsetY: y, pointerId: 1, pointerType: 'mouse', button: 0 },
     ...more,
   });
-  return { stage, canvas, heard, send, pointer };
+  return { stage, engine, canvas, heard, send, pointer };
 }
 
 describe('the page, as a film plays', () => {
@@ -92,6 +92,23 @@ describe('the page, as a film plays', () => {
     // The page may say it twice: an on-screen key that a keyboard works does (S1).
     for (const type of ['keydown', 'keyup', 'keyup']) send(type, { key: 'a' });
     expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
+  });
+
+  it('clicks what is under the mouse when the picture is drawn smaller than it is shown', async () => {
+    const { engine, canvas, send, heard, pointer } = await onPage([]);
+    const click = () => {
+      heard.length = 0;
+      send('click', pointer());
+      return heard;
+    };
+    const [whole] = click();
+    expect(whole).toMatchObject({ kind: 'click', object: cat });
+    // As at low quality, with the cat well off the middle.
+    vi.spyOn(engine, 'getHardwareScalingLevel').mockReturnValue(2);
+    vi.spyOn(engine, 'getRenderWidth').mockReturnValue(320);
+    vi.spyOn(engine, 'getRenderHeight').mockReturnValue(180);
+    Object.assign(canvas, { width: 320, height: 180 });
+    expect(click()).toEqual([whole]);
   });
 
   it('stops hearing keys once its stage has gone', async () => {
