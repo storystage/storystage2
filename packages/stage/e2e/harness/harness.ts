@@ -525,6 +525,138 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
   return { front: await seen(true), back: await seen(false) };
 }
 
+/**
+ * A board twice as wide as its picture is, painted green: the picture is red on its left and blue on
+ * its right, or see-through on its right. The colours across the middle of the board, left to right,
+ * from the side that has the picture; and from the other side.
+ */
+async function picturedBoard(renderer: 'webgl2' | 'auto', side: 'front' | 'back', cutOut: boolean) {
+  const picture = await png(32, 32, (x) =>
+    x < 16 ? 'rgb(255, 0, 0)' : cutOut ? 'rgba(0, 0, 0, 0)' : 'rgb(0, 0, 255)',
+  );
+  const seen = async (from: 'front' | 'back') => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => null, picture: (id) => (id === 'p' ? picture : null) },
+      offscreen: true,
+      renderer,
+    });
+    // The camera looks along +Z, so it sees the front of a board that's turned round.
+    const rotation = from === 'front' ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation;
+    await stage.load({
+      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      objects: [
+        {
+          id: objectId('board'),
+          model: { standIn: 'Board', shape: 'billboard', size: { x: 2, y: 1, z: 0.05 } },
+          class: 'Billboard',
+          transform: { ...IDENTITY, rotation },
+          paint: '#00ff00',
+          ...(side === 'front' ? { frontPicture: 'p' } : { backPicture: 'p' }),
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+      markers: [],
+    });
+    stage.seek(micros(0));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    const across = (start: number, end: number) => {
+      const names: string[] = [];
+      let last = '';
+      for (let x = start; x < end; x++) {
+        const at = 4 * ((H / 2 - 20) * W + x);
+        const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
+        const name =
+          r > 200 && g < 60 && b < 60
+            ? 'red'
+            : b > 200 && r < 60 && g < 60
+              ? 'blue'
+              : g > 120 && r < 60 && b < 60
+                ? 'green'
+                : 'scenery';
+        // Where two colours meet, a pixel can be a mix of them.
+        if (name === last && names.at(-1) !== name) names.push(name);
+        last = name;
+      }
+      return names.join(' ');
+    };
+    return [across(0, W / 2 - 2), across(W / 2 + 2, W)];
+  };
+  return { its: await seen(side), other: await seen(side === 'front' ? 'back' : 'front') };
+}
+
+/**
+ * A billboard's picture, all one colour (see-through round its edge if `cutOut`), at noon, at night,
+ * and at noon in black and white: the colour in the middle of the board each time.
+ */
+async function picturesColour(
+  renderer: 'webgl2' | 'auto',
+  side: 'front' | 'back',
+  cutOut: boolean,
+) {
+  const inside = (at: number) => at >= 8 && at < 24;
+  const picture = await png(32, 32, (x, y) =>
+    !cutOut || (inside(x) && inside(y)) ? 'rgb(200, 120, 40)' : 'rgba(0, 0, 0, 0)',
+  );
+  const middle = async (night: boolean, look: boolean) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const stage = await createBabylonStage({
+      canvas,
+      models: { find: () => null, picture: () => picture },
+      offscreen: true,
+      renderer,
+    });
+    const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+    await stage.load({
+      backdrop: {
+        ...backdrop,
+        ...(night && {
+          sky: backstageId('storystage/Sky/night'),
+          lighting: backstageId('storystage/Lighting/night'),
+        }),
+      },
+      objects: [
+        {
+          id: objectId('board'),
+          model: { standIn: 'Board', shape: 'billboard', size: { x: 1, y: 1, z: 0.05 } },
+          class: 'Billboard',
+          // The camera looks along +Z, so it sees the front of a board that's turned round.
+          transform: {
+            ...IDENTITY,
+            rotation: side === 'front' ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation,
+          },
+          ...(side === 'front' ? { frontPicture: 'p' } : { backPicture: 'p' }),
+        },
+      ],
+      camera: { transform: { ...IDENTITY, position: { x: 0, y: 0.5, z: -3 } } },
+      markers: [],
+    });
+    if (look)
+      stage.schedule([
+        {
+          ...{ seq: 0, start: micros(0), duration: micros(0), style: 'beginAndEndGently' },
+          ...{ object: CAMERA, kind: 'colourLook', look: 'blackAndWhite' },
+        },
+      ]);
+    stage.seek(micros(1));
+    const { data } = await stage.renderFrame();
+    stage.dispose();
+    const at = 4 * ((H / 2) * W + W / 2);
+    return [...data.slice(at, at + 3)];
+  };
+  return {
+    noon: await middle(false, false),
+    night: await middle(true, false),
+    blackAndWhite: await middle(false, true),
+  };
+}
+
 async function firstCutOutFade() {
   // Stripes, every other one cut away.
   const picture = await png(8, 8, (x) => (x % 2 ? 'rgba(0, 0, 0, 0)' : 'rgb(200, 80, 40)'));
@@ -2743,6 +2875,8 @@ Object.assign(window, {
     firstCutOutFade,
     twoSidedPanel,
     wordsBothWays,
+    picturedBoard,
+    picturesColour,
     crossfadeSky,
     goLive,
     sceneView,

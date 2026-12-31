@@ -2,8 +2,10 @@ import { basisFor } from '@storystage/check';
 import { browserHost, type HostInterface, type Progress } from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
+  addObject,
   exampleProduction,
   withFilmKind,
+  withPicture,
   withSceneMusic,
   withSound,
   type Production,
@@ -30,12 +32,20 @@ import {
 import type { Stage } from '@storystage/stage';
 import { FakeStage } from '@storystage/stage/testing';
 import { filmPlaces } from '@storystage/progress';
-import { STORY_LIBRARY, micros, objectId, type BackstageId } from '@storystage/story-api';
+import {
+  IDENTITY,
+  STARTING_SIZE,
+  STORY_LIBRARY,
+  micros,
+  objectId,
+  type BackstageId,
+} from '@storystage/story-api';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_LENGTHS, lengthsOf, withLength } from '../lengths/sceneLengths.ts';
+import { FilmPictures } from '../picture/filmPictures.ts';
 import { LosingStage } from '../stage/losing-stage.ts';
 import type { StageMaker } from '../stage/makeStage.ts';
 import { ScreeningPlayer, type ExportJob } from '@storystage/screening';
@@ -137,6 +147,8 @@ function harness(
     saveFilm?: (film: FilmExport) => Promise<void>;
     voices?: FilmVoices;
     saveNow?: () => Promise<boolean>;
+    /** The bytes of the pictures on the film's billboards. */
+    pictures?: FilmPictures;
     sounds?: ScreeningTabProps['sounds'];
     soundOut?: StudioSoundOut;
     decodeSound?: ScreeningTabProps['decodeSound'];
@@ -181,12 +193,10 @@ function harness(
       (listener) => slot.subscribe(listener),
       () => slot.get()?.state ?? null,
     );
-    const opened = useModelSource(
-      host,
-      studio.production,
-      over.files ?? NO_FILES,
-      over.importWorker ? { startWorker: over.importWorker } : {},
-    );
+    const opened = useModelSource(host, studio.production, over.files ?? NO_FILES, {
+      ...(over.importWorker ? { startWorker: over.importWorker } : {}),
+      ...(over.pictures ? { pictures: over.pictures } : {}),
+    });
     const models = over.shelf ? { ...opened, shelf: over.shelf } : opened;
     if (!shown) return null;
     return (
@@ -1492,7 +1502,7 @@ describe('ScreeningTab', () => {
     90_000,
   );
 
-  it('keeps an exported film’s own models and sounds when another film is opened meanwhile', async () => {
+  it('keeps an exported film’s own models, sounds and pictures when another film is opened meanwhile', async () => {
     const film = everything();
     const crate = 'class/Prop/crate' as BackstageId;
     const item = {
@@ -1511,10 +1521,30 @@ describe('ScreeningTab', () => {
       origin: 'imported',
       sketches: [],
     };
+    const boarded = addObject(
+      film,
+      film.scenes[0]!.id,
+      {
+        model: { standIn: 'Billboard', shape: 'billboard', size: STARTING_SIZE.billboard },
+        class: 'Billboard',
+        name: 'sign',
+        transform: IDENTITY,
+      },
+      'Add sign',
+    );
+    if (!boarded.ok) throw new Error(boarded.refusal.code);
+    const sea = 'picture1';
+    const pictured = withPicture(boarded.step.production, film.scenes[0]!.id, 'sign', 'front', {
+      ...{ id: sea, file: `${sea}.png`, label: 'The sea', bytes: 1, width: 2, height: 1 },
+      ...{ licence: 'own-work', credit: 'Our class' },
+    });
+    if ('code' in pictured) throw new Error(pictured.code);
+    const pictures = new FilmPictures();
+    pictures.reset(new Map([[`pictures/${sea}.png`, new Uint8Array([9])]]));
     const production = {
-      ...film,
+      ...pictured,
       manifest: {
-        ...film.manifest,
+        ...pictured.manifest,
         models: [...film.manifest.models, { folder: 'crate', item }],
       },
     } as unknown as Production;
@@ -1523,6 +1553,8 @@ describe('ScreeningTab', () => {
     const voicing = vi.fn(() => opened);
     /** Whether the export's own stage could find the crate, asked as each scene loads. Others stop. */
     const found: boolean[] = [];
+    /** What it got for the billboard's picture, each time it loaded the billboard. */
+    const seen: unknown[] = [];
     let asking = false;
     let shared: object | undefined;
     let bytes: Uint8Array | null = new Uint8Array([7]);
@@ -1541,12 +1573,17 @@ describe('ScreeningTab', () => {
         if (models === shared) return stage as Stage;
         const load = stage.load.bind(stage);
         stage.load = async (setup, options) => {
-          if (asking) found.push(models!.find(crate) !== null);
+          if (asking) {
+            found.push(models!.find(crate) !== null);
+            for (const o of setup.objects)
+              if (o.frontPicture) seen.push(await models!.picture?.(o.frontPicture));
+          }
           await load(setup, options);
         };
         return stage as Stage;
       },
       voices: { ...SPOKEN, prepare: () => (asking ? voicing() : Promise.resolve()) },
+      pictures,
       sounds: { bytes: () => bytes },
       decodeSound: async (b) => {
         if (asking) decoded.push(b);
@@ -1561,12 +1598,15 @@ describe('ScreeningTab', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
     await waitFor(() => expect(voicing).toHaveBeenCalled(), { timeout: 20_000 });
 
-    // As the App does: the tab closes, and the last film's sounds go.
+    // As the App does: the tab closes, and the last film's sounds and pictures go.
     const measured = found.length;
+    const looked = seen.length;
     expect(found).toContain(true);
+    expect(seen).toContainEqual(new Uint8Array([9]));
     setShown(false);
     act(() => studio().open(exampleProduction()));
     bytes = null;
+    pictures.reset(undefined);
     goOn();
     await waitFor(() => expect(slot.get()?.state.kind).not.toBe('running'), { timeout: 30_000 });
     expect(slot.get()?.state.kind).toBe('done');
@@ -1574,6 +1614,8 @@ describe('ScreeningTab', () => {
     expect(found.length).toBeGreaterThan(measured);
     expect(found.every(Boolean)).toBe(true);
     expect(decoded.map((b) => b[0])).toEqual([7]);
+    expect(seen.length).toBeGreaterThan(looked);
+    expect(seen.every((b) => b instanceof Uint8Array && b[0] === 9)).toBe(true);
   }, 90_000);
 
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {

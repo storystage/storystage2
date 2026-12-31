@@ -34,6 +34,20 @@ export class FilmPictures {
     return this.#bytes.get(`${ZIP_LAYOUT.pictures}${picture.file}`) ?? null;
   }
 
+  /** A picture's file by its id, which is its file's name: also for one that's off the film now. */
+  byId(id: string): Uint8Array | null {
+    const start = `${ZIP_LAYOUT.pictures}${id}.`;
+    for (const [path, bytes] of this.#bytes) if (path.startsWith(start)) return bytes;
+    return null;
+  }
+
+  /** The files as they are now, for an export: another film can open while it goes on. */
+  copy(): FilmPictures {
+    const copy = new FilmPictures();
+    copy.reset(this.#bytes);
+    return copy;
+  }
+
   /** Every file kept, by its path in the film. */
   all(): ReadonlyMap<string, Uint8Array> {
     return this.#bytes;

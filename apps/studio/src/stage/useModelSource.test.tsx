@@ -1,12 +1,18 @@
 import type { ImportWorker } from '@storystage/backstage-import/worker-client';
 import { browserHost, type HostInterface } from '@storystage/host';
-import { exampleProduction, type Production, type ProductionFiles } from '@storystage/production';
+import {
+  exampleProduction,
+  type FilmPicture,
+  type Production,
+  type ProductionFiles,
+} from '@storystage/production';
 import type { BackstageId } from '@storystage/story-api';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { servingShelf, shelfSound, SHELF_DOOR, SHELF_WAVES } from '../sound/testing.ts';
 
 const SHELF_RAIN = shelfSound('kenney/Effect/rain', 'Rain', 4);
+import { FilmPictures } from '../picture/filmPictures.ts';
 import { useModelSource } from './useModelSource.ts';
 
 const host: HostInterface = {
@@ -147,6 +153,55 @@ describe('useModelSource', () => {
     expect(second.source.find(id)).not.toBeNull();
     second.release();
     expect(second.source.find(id)).toBeNull();
+  });
+
+  it('holds a film’s pictures for an export while another film is opened', () => {
+    const [sea, sky] = [new Uint8Array([1]), new Uint8Array([2])];
+    const pictures = new FilmPictures();
+    pictures.reset(new Map([['pictures/sea.png', sea]]));
+    const { result } = renderHook(() =>
+      useModelSource(host, exampleProduction(), NO_FILES, { pictures }),
+    );
+    const held = result.current.hold();
+    expect(held.source.picture('sea')).toBe(sea);
+    pictures.reset(new Map([['pictures/sky.png', sky]]));
+    expect(held.source.picture('sea')).toBe(sea);
+    // Nor has it the other film's.
+    expect(held.source.picture('sky')).toBeNull();
+    expect(result.current.source.picture!('sea')).toBeNull();
+    held.release();
+    expect(held.source.picture('sea')).toBeNull();
+  });
+
+  it('gives a stage the film’s pictures, one just added too, and one taken off, by their ids', () => {
+    const picture = (id: string): FilmPicture => ({
+      ...{ id, label: 'A picture', file: `${id}.png`, bytes: 1, width: 1, height: 1 },
+      ...{ licence: 'own-work', credit: 'Our class' },
+    });
+    const filmWith = (...ids: string[]): Production => {
+      const p = exampleProduction();
+      return { ...p, manifest: { ...p.manifest, pictures: ids.map(picture) } };
+    };
+    const pictures = new FilmPictures();
+    pictures.reset(new Map([['pictures/sea.png', new Uint8Array([1])]]));
+    const { result, rerender } = renderHook(
+      ({ p }) => useModelSource(host, p, NO_FILES, { pictures }),
+      { initialProps: { p: filmWith('sea') } },
+    );
+    const { source } = result.current;
+    expect(source.picture!('sea')).toEqual(new Uint8Array([1]));
+    expect(source.picture!('sky')).toBeNull();
+    pictures.add(picture('sky'), new Uint8Array([2]));
+    rerender({ p: filmWith('sea', 'sky', 'lost') });
+    expect(source.picture!('sky')).toEqual(new Uint8Array([2]));
+    expect(source.picture!('lost')).toBeNull();
+    // Only a whole id is a picture's.
+    expect(source.picture!('se')).toBeNull();
+    // An export that began before it was taken off still shows it.
+    rerender({ p: filmWith('sky') });
+    expect(source.picture!('sea')).toEqual(new Uint8Array([1]));
+    // The same source, so no stage starts again.
+    expect(result.current.source).toBe(source);
   });
 
   it('lists the shipped sound shelf, and reads a shelf sound’s file once (spec 17 section 2b)', async () => {

@@ -42,6 +42,7 @@ import type { Production, ProductionFiles } from '@storystage/production';
 import type { ModelSource } from '@storystage/stage/babylon';
 import type { BackstageId } from '@storystage/story-api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FilmPictures } from '../picture/filmPictures.ts';
 import { startImportWorker } from '../settings/importWorker.ts';
 
 export type RefusedModel = FilmCheckResult['refused'][number];
@@ -91,8 +92,13 @@ export interface ModelSourceHandle {
   readonly opening?: boolean;
 }
 
-/** The models of the film that was open, for as long as they're held (`AppModelSource.hold`). */
-export interface HeldModels extends Pick<ModelSourceHandle, 'source' | 'item' | 'prepare'> {
+/**
+ * The models and pictures of the film that was open, for as long as they're held
+ * (`AppModelSource.hold`).
+ */
+export interface HeldModels extends Pick<ModelSourceHandle, 'item' | 'prepare'> {
+  /** `picture` can be left out of a stage's source, and then every picture is, with no word said. */
+  readonly source: ModelSource & Required<Pick<ModelSource, 'picture'>>;
   /** Lets them go: with another film open by now, its own models leave memory. */
   release(): void;
 }
@@ -100,7 +106,7 @@ export interface HeldModels extends Pick<ModelSourceHandle, 'source' | 'item' | 
 /** The App's own handle, which can also be told that the class's models have changed. */
 export interface AppModelSource extends ModelSourceHandle {
   /**
-   * Holds the open film's models until `release`, whatever is opened meanwhile. An export loads each
+   * Holds the open film's models and pictures until `release`, whatever is opened meanwhile. An export loads each
    * scene as it comes to it, minutes after it began, and goes on when another film is opened.
    */
   hold(): HeldModels;
@@ -127,6 +133,11 @@ const NO_CREDITS: ShippedCredits = { models: [], sounds: [] };
 export const SHELF_KEPT_BYTES = 32 * 1024 * 1024;
 
 export interface ModelSourceOptions {
+  /**
+   * The open film's pictures, for its billboards: those it came with, and those added since. The same
+   * object for as long as the App is open.
+   */
+  readonly pictures?: FilmPictures;
   /** For tests: how the shipped Backstage's `backstage.json` is fetched. */
   readonly fetch?: typeof globalThis.fetch;
   /** For tests: how many bytes of shelf files are kept (`SHELF_KEPT_BYTES`). */
@@ -171,7 +182,12 @@ export function useModelSource(
   files: ProductionFiles,
   options: ModelSourceOptions = {},
 ): AppModelSource {
-  const { fetch, startWorker = startImportWorker, shelfKept = SHELF_KEPT_BYTES } = options;
+  const {
+    fetch,
+    startWorker = startImportWorker,
+    shelfKept = SHELF_KEPT_BYTES,
+    pictures,
+  } = options;
   const shipped = useRef<Backstage | null>(null);
   const film = useRef<Backstage | null>(null);
   const classView = useRef<ClassBackstageView | null>(null);
@@ -338,6 +354,9 @@ export function useModelSource(
           film.current?.find(id) ??
           classView.current?.backstage.find(id) ??
           null,
+        // Among all that are kept, not only those on the film now: an export goes on with the film
+        // as it was, while somebody takes one off (S5).
+        picture: (id: string) => pictures?.byId(id) ?? null,
       },
       item: (id: BackstageId) =>
         shipped.current?.item(id) ??
@@ -358,6 +377,8 @@ export function useModelSource(
       hold: (): HeldModels => {
         const held = checkFilm();
         held.holds++;
+        // Their bytes: `pictures` is the App's one object, and is the next film's once that opens.
+        let kept = pictures?.copy() ?? null;
         let over = false;
         return {
           source: {
@@ -366,6 +387,7 @@ export function useModelSource(
               held.made?.backstage.find(id) ??
               classView.current?.backstage.find(id) ??
               null,
+            picture: (id: string) => kept?.byId(id) ?? null,
           },
           item: (id: BackstageId) =>
             shipped.current?.item(id) ??
@@ -378,6 +400,7 @@ export function useModelSource(
           release: () => {
             if (over) return;
             over = true;
+            kept = null;
             held.holds--;
             letGo(held);
           },
@@ -428,7 +451,7 @@ export function useModelSource(
         return entry.read;
       },
     }),
-    [checkFilm, fetch, listCatalogue, shelfKept],
+    [checkFilm, fetch, listCatalogue, pictures, shelfKept],
   );
   return useMemo(
     () => ({ ...handle, refused, catalogue, shelf, credits, opening }),

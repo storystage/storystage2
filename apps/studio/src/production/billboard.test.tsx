@@ -67,14 +67,16 @@ function withBoard(): Production {
 }
 
 /** A picture an Alice world brought in, as S6's import leaves it. */
-const PICTURE = {
+const PICTURE: FilmPicture = {
   id: 'picture1',
-  file: `${'a'.repeat(16)}.webp`,
+  file: 'picture1.png',
   label: 'A picture',
+  width: 200,
+  height: 100,
+  bytes: 9,
   licence: 'not-sure',
-  credit: 'A picture, source not checked',
-  size: { width: 200, height: 100 },
-} as unknown as FilmPicture;
+  credit: 'Picture, source not checked',
+};
 
 /** A ball called billboard, which the import gave a picture. */
 function withBall(): Production {
@@ -292,6 +294,54 @@ describe('a billboard’s pictures', () => {
   });
 });
 
+describe('how big a picture is best (the owner, 30 Dec 2026)', () => {
+  const small = (w: number, h: number) =>
+    `This picture is small (${w} × ${h} pixels), so it may look blurry in your film. You can still use it.`;
+  const sized = (width: number, height: number) =>
+    show({ redraw: async (bytes) => ({ bytes, width, height }) });
+
+  it('is said beside Add a picture, and read out with it', () => {
+    show();
+    expect(
+      screen.getByRole('button', {
+        name: 'Add a picture to the front of billboard',
+        description:
+          'Best size: about 2,000 pixels on the longer side. Most photos taken on a phone or tablet are big enough.',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('a small one says so before it’s added and after, and still goes on', async () => {
+    const user = userEvent.setup();
+    const { side, pictures, allow } = sized(999, 400);
+    give('front', png(999, 400));
+    // Read out as the window opens, and with Change… as it closes.
+    await screen.findByRole('dialog', {
+      name: 'Where the picture came from',
+      description: small(999, 400),
+    });
+    await finish(user);
+    expect(pictures()).toHaveLength(1);
+    expect(
+      side('Front picture')
+        .getByRole('button', { name: /^Change/ })
+        .getAttribute('aria-describedby'),
+    ).toContain(side('Front picture').getByText(small(999, 400)).closest('[id]')!.id);
+    // Nobody could choose a bigger one.
+    allow(false);
+    expect(side('Front picture').queryByText(small(999, 400))).toBeNull();
+  });
+
+  it('goes by the longer side, so a tall one isn’t called small', async () => {
+    const user = userEvent.setup();
+    const { side } = sized(400, 1000);
+    give('front', png(400, 1000));
+    await finish(user);
+    expect(side('Front picture').getByRole('img')).toBeTruthy();
+    expect(screen.queryByText(/^This picture is small/)).toBeNull();
+  });
+});
+
 describe('a picture on a shape, which only an Alice world brings', () => {
   it('can be described, said where it’s from and taken off, but not added or changed', async () => {
     const user = userEvent.setup();
@@ -300,6 +350,8 @@ describe('a picture on a shape, which only an Alice world brings', () => {
     const inRow = within(row()!);
     expect(inRow.queryByRole('button', { name: /^(Add|Change)/ })).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
+    // Nobody can choose a bigger one here.
+    expect(screen.queryByText(/^(This picture is small|Best size)/)).toBeNull();
     // Why its colour seems to do nothing.
     expect(screen.getByText('The colour shows where there’s no picture.')).toBeTruthy();
 

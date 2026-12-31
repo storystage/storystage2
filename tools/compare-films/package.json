@@ -1,0 +1,25 @@
+{
+  "name": "@storystage/compare-films",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plays the same saved films in two versions of StoryStage, and says what's different: how long each scene lasts, where things stand, the check's notes, and every picture.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "compare": "node src/cli.ts"
+  },
+  "dependencies": {
+    "@storystage/backstage": "workspace:*",
+    "@storystage/backstage-import": "workspace:*",
+    "@storystage/check": "workspace:*",
+    "@storystage/export": "workspace:*",
+    "@storystage/playback": "workspace:*",
+    "@storystage/production": "workspace:*",
+    "@storystage/stage": "workspace:*",
+    "@storystage/story-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "vite": "^8.3.7"
+  }
+}
