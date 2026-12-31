@@ -61,11 +61,21 @@ async function onPage(watches: readonly Watch[], setup: SceneSetup = SETUP) {
     ...{ offsetX: x + dx, offsetY: y, pointerId: 1, pointerType: 'mouse', button: 0 },
     ...more,
   });
-  return { stage, canvas, heard, send, pointer };
+  return { stage, engine, canvas, heard, send, pointer };
 }
 
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
 describe('the page, as a film plays', () => {
-  beforeEach(() => vi.stubGlobal('window', new EventTarget()));
+  beforeEach(() =>
+    vi.stubGlobal(
+      'window',
+      Object.assign(new EventTarget(), {
+        requestAnimationFrame: (then: () => void) => setTimeout(then, 16),
+        cancelAnimationFrame: (id: number) => clearTimeout(id),
+      }),
+    ),
+  );
   afterEach(() => vi.unstubAllGlobals());
 
   it('lets go of its keys when the viewer leaves the window, and not before', async () => {
@@ -92,6 +102,27 @@ describe('the page, as a film plays', () => {
     // The page may say it twice: an on-screen key that a keyboard works does (S1).
     for (const type of ['keydown', 'keyup', 'keyup']) send(type, { key: 'a' });
     expect(heard.map((e) => e.kind)).toEqual(['key', 'keyRelease']);
+  });
+
+  it('goes on with a key that the computer leaves for another, until it is let go', async () => {
+    const { send, heard, engine } = await onPage([]);
+    const up = { key: 'ArrowUp', code: 'ArrowUp' };
+    const left = { key: 'ArrowLeft', code: 'ArrowLeft' };
+    const count = () => heard.filter((e) => e.kind === 'key' && e.key === 'up').length;
+    send('keydown', up);
+    await wait(60);
+    send('keydown', { ...up, repeat: true });
+    send('keydown', left);
+    send('keyup', left);
+    const from = count();
+    await vi.waitFor(() => expect(count()).toBeGreaterThan(from + 3));
+    // Let go with Cmd down, a Mac says nothing of the arrow, but does of Cmd.
+    send('keyup', { key: 'Meta', code: 'MetaLeft' });
+    expect(heard.at(-1)).toMatchObject({ kind: 'keyRelease', key: 'up' });
+    const over = count();
+    await wait(120);
+    expect(count()).toBe(over);
+    engine.dispose();
   });
 
   it('stops hearing keys once its stage has gone', async () => {

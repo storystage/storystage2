@@ -4,6 +4,7 @@
  */
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine.js';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
+import { HeldKeys } from '../held-keys.ts';
 import { keyName } from '../keys.ts';
 import type { ModelSource } from './models.ts';
 import {
@@ -58,18 +59,30 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
     const down = canvas.height / (canvas.clientHeight || canvas.height);
     stage.click(e.offsetX * across, e.offsetY * down);
   });
-  const keys = new Set<string>();
+  const keys = new HeldKeys(
+    (name) => stage.key(name),
+    (name) => stage.keyRelease(name),
+  );
+  // Asked for only while two keys are held, or one of the two still is.
+  let next: number | null = null;
+  const again = () => {
+    next = null;
+    keys.frame(performance.now());
+    goOn();
+  };
+  const goOn = () => {
+    if (next === null && keys.repeating) next = window.requestAnimationFrame(again);
+  };
   canvas.addEventListener('keydown', (e) => {
     // Look around's keys, while it's on; a scene's own keys otherwise.
     if (stage.viewKey(e.key, { shift: e.shiftKey })) {
       e.preventDefault();
       return;
     }
-    const name = keyName(e.key);
-    if (name) {
-      keys.add(name);
-      stage.key(name);
-    }
+    const { code = '', repeat } = e;
+    const shortcut = e.ctrlKey || e.altKey || e.metaKey;
+    keys.down({ code, name: keyName(e.key), repeat, shortcut }, performance.now());
+    goOn();
     if (SCROLLING_KEYS.includes(e.key)) e.preventDefault();
   });
   // The scene view (07-ux section 7.2): handles, taps and Look around, in CSS pixels.
@@ -125,19 +138,19 @@ export function listenTo(canvas: HTMLCanvasElement, stage: BabylonStage, engine:
   // picture loses the focus: pressing an on-screen key takes it (S3).
   const letGo = () => {
     stage.viewer.windowLeft();
-    for (const name of keys) stage.keyRelease(name);
     keys.clear();
   };
   // On the window: the focus may have gone to a button or a question's box while the key was down,
   // and then the picture isn't told (S2).
   const keyUp = (e: KeyboardEvent) => {
-    const name = keyName(e.key);
-    // The page may say so twice, and only a key that went down here counts.
-    if (name && keys.delete(name)) stage.keyRelease(name);
+    // A Mac says nothing of a key let go while Cmd is down.
+    if (e.key === 'Meta') keys.clear();
+    else keys.up(e.code ?? '', keyName(e.key));
   };
   window.addEventListener('blur', letGo);
   window.addEventListener('keyup', keyUp, true);
   engine.onDisposeObservable.addOnce(() => {
+    if (next !== null) window.cancelAnimationFrame(next);
     window.removeEventListener('blur', letGo);
     window.removeEventListener('keyup', keyUp, true);
   });
