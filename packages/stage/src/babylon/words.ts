@@ -224,7 +224,9 @@ class WordsView extends ObjectView {
     this.blockLabel = parts.label?.mesh;
     this.block = parts.meshes.filter((m) => m !== this.blockLabel);
     const scene = words.getScene();
-    scene.onBeforeCameraRenderObservable.add((camera) => this.faceTo(camera.globalPosition));
+    const looking = scene.onBeforeCameraRenderObservable;
+    const facing = looking.add((camera) => this.faceTo(camera.globalPosition));
+    sides.onDisposeObservable.addOnce(() => looking.remove(facing));
   }
 
   /** The sides are those of the face that's seen, as the other's letters are the other way round. */
