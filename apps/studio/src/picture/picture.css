@@ -36,6 +36,10 @@
   flex-direction: column;
   align-items: flex-start;
 }
+/* As big as the labels round it, not a window's question. */
+.bp-side .ss-group-label {
+  font: inherit;
+}
 .bp-note {
   margin: 0;
   color: var(--ss-text-2);
