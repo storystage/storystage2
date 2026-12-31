@@ -422,12 +422,23 @@ function inkHeight(text: string): number {
   return top + (/[gjpqyQ,;()[\]{}|@$_]/.test(text) ? 0.21 : 0);
 }
 
-/** The box 3D text comes in with. Alice's size is its first words' own; without one, it's 1 metre. */
-function textSize(text: string, size: Vec3 | null): Vec3 {
-  const letters = size && size.y > 0 ? size.y / inkHeight(text) : 1;
+/** Alice's letters are 12 high before they're scaled, and start scaled to 1 metre. */
+const ALICE_LETTERS = 12;
+
+/**
+ * The box 3D text comes in with. Alice's size is its first words' own, and its scale is its
+ * letters', whichever it was given last; without either, they're 1 metre.
+ */
+function textSize(text: string, size: Vec3 | null, scale: Vec3 | null): Vec3 {
+  const letters =
+    scale && scale.y > 0
+      ? scale.y * ALICE_LETTERS
+      : size && size.y > 0
+        ? size.y / inkHeight(text)
+        : 1;
   // Only the height counts. The width is about what its words come to.
   return {
-    x: size && size.x > 0 ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
+    x: size && size.x > 0 && !scale ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
     // Alice gives the letters' size, and `StandIn.size` the whole line's.
     y: letters / TEXT_LETTERS,
     z: 0.02 * letters,
@@ -999,8 +1010,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       joints.set(name, skeleton ? jointsOf(skeleton).map((j) => j.id) : []);
     }
     if (isText && typeof model !== 'string') {
-      model = { ...model, size: clampSize(textSize(text, s?.size ?? null)) };
-      if (s?.scale) scale = s.scale;
+      model = { ...model, size: clampSize(textSize(text, s?.size ?? null, s?.scale ?? null)) };
     } else if (s?.scale) {
       // A shape has its size before Alice scales it. Anything else goes by its own model's
       // size: Alice's, for Alice's models; ours, for one that takes a Sims 2 model's place; or the

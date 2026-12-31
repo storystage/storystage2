@@ -182,9 +182,16 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
     expect(tall('CAT', 0.73)).toBeCloseTo(1.28);
     expect(tall('ace', 0.53)).toBeCloseTo(1.28);
     expect(tall('Page', 0.94)).toBeCloseTo(1.28);
-    const scaled = made(says('Hi'), call(on(score), 'SModel', 'setScale', make('Scale', 2, 2, 2)));
-    expect(lineOf(scaled)).toBeCloseTo(1.28);
-    near(scaled.transform.scale, { x: 2, y: 2, z: 2 });
+    // Its scale is its letters', which are 12 high before it: Alice's own text starts at a twelfth.
+    const scale = (by: number) => call(on(score), 'SModel', 'setScale', make('Scale', by, by, by));
+    const scaled = (by: number) => made(says('Hi'), scale(by));
+    expect(lineOf(scaled(1 / 12))).toBeCloseTo(1.28);
+    expect(lineOf(scaled(0.027))).toBeCloseTo(0.415);
+    near(scaled(2).transform.scale, { x: 1, y: 1, z: 1 });
+    // The last of the two counts.
+    const sized = call(on(score), 'SModel', 'setSize', make('Size', 2, 7.3, 0.1));
+    expect(lineOf(made(says('CAT'), sized, scale(1 / 12)))).toBeCloseTo(1.28);
+    expect(lineOf(made(says('CAT'), scale(1 / 12), sized))).toBeCloseTo(12.8);
     // One that says nothing yet shows nothing, not a labelled outline.
     expect(made().text).toBe('');
     const long = made(says('🦉'.repeat(1001)));
