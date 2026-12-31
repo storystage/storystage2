@@ -1,7 +1,8 @@
 import { validateProgram, type Call, type FieldRef, type Statement } from '@storystage/ast';
 import { jointFromAlice } from '@storystage/backstage';
 import { isMarkerField, withMarkerFields, type Scene } from '@storystage/production';
-import { backstageId } from '@storystage/story-api';
+import { Interpreter, Scheduler, type RuntimeFault, type StoryLibrary } from '@storystage/runtime';
+import { backstageId, micros } from '@storystage/story-api';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -780,8 +781,8 @@ describe('how big round a simple shape is (spec 19, 5.1)', () => {
   it('is set as its width and depth, and its height stays as it was', () => {
     expect(set('SCylinder', 'setRadius', num(0.5), 2)).toEqual([
       'together',
-      'setWidth 1 2 preserveNothing',
       'setDepth 1 2 preserveNothing',
+      'setWidth 1 2 preserveNothing',
     ]);
     expect(set('SCone', 'setBaseRadius', num(3))).toContain('setWidth 6 0 preserveNothing');
     expect(set('SDisc', 'setRadius', num(3))).toHaveLength(3);
@@ -820,6 +821,69 @@ describe('how big round a simple shape is (spec 19, 5.1)', () => {
       { args: { amount: half } },
       { args: { width: { kind: 'arithmetic', op: 'multiply', left: half } } },
     ]);
+  });
+
+  it.each([0, 1])('stays round when it’s set from itself, over %i seconds', (seconds) => {
+    const can = shape('SCylinder');
+    const smaller = n('ArithmeticInfixExpression', {
+      leftOperand: ask(can, 'SCylinder', 'getRadius'),
+      operator: 'TIMES',
+      rightOperand: num(0.9),
+    });
+    const { built } = build(
+      [
+        n('CountLoop', {
+          count: whole(3),
+          body: n('BlockStatement', {
+            statements: [
+              statement(
+                invoke(
+                  on(can),
+                  javaMethod('SCylinder', 'setRadius'),
+                  [smaller],
+                  [['SetRadius', 'duration', num(seconds)]],
+                ),
+              ),
+            ],
+          }),
+          isEnabled: true,
+        }),
+      ],
+      { fields: [can] },
+    );
+    expect(built.gaps).toEqual([]);
+    // The stage works out what a size becomes as its block starts, and it's that size once it ends.
+    const size = { width: 1, depth: 1 };
+    const sets = (side: 'width' | 'depth') =>
+      function* (call: Parameters<StoryLibrary[string]>[0]): ReturnType<StoryLibrary[string]> {
+        const given = call.args[side] as number;
+        const duration = call.details['duration'] as number;
+        if (duration) yield { kind: 'sleep', duration: micros(duration) };
+        size[side] = given;
+        return null;
+      };
+    const library: StoryLibrary = {
+      setWidth: sets('width'),
+      setDepth: sets('depth'),
+      *getWidth(): ReturnType<StoryLibrary[string]> {
+        yield* [];
+        return size.width;
+      },
+    };
+    let fault: RuntimeFault | null = null;
+    const scheduler = new Scheduler({ onFault: (f) => (fault = f) });
+    const interpreter = new Interpreter(built.program, {
+      scheduler,
+      library,
+      emit: () => {},
+      disabled: [],
+      seed: 1,
+    });
+    scheduler.spawn(interpreter.runMethod(built.sceneMethod));
+    scheduler.runUntil(micros(20));
+    expect(fault).toBeNull();
+    expect(size.width).toBeCloseTo(0.729);
+    expect(size.depth).toBeCloseTo(0.729);
   });
 
   it('is a note for a ring, whose two radii don’t say how high it is', () => {

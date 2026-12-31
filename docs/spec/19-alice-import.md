@@ -119,7 +119,7 @@ An Alice world is a `Program` type holding a `Scene` type, and a type for each g
 
 ### 5.2 Joints
 
-**How big round a simple shape is** (31 December 2026): `getRadius` is half its width and `getLength` is its height. `setLength` sets the height and nothing else. `setRadius` sets the width and depth together and leaves the height, or for a ball, one block sets all three. A ring's two radii are left out, with a note.
+**How big round a simple shape is** (31 December 2026): `getRadius` is half its width and `getLength` is its height. `setLength` sets the height and nothing else. `setRadius` sets the depth and width together and leaves the height, or for a ball, one block sets all three. The depth comes first: a radius is read from the width, so one set from itself, such as 0.9 of what it was, comes out the same both ways. A ring's two radii are left out, with a note.
 
 `getJoint` with Alice's `JointId` (`LEFT_SHOULDER`) becomes `getJoint` with the joint map's id, through `jointFromAlice` (`@storystage/backstage`). `getJointArray` becomes `getJointChain` where Alice's array is a chain the Story API has (`neck`, `tail`), else a note. **A block a joint hasn't got** leaves a note too: Alice's joints move as well as turn, and StoryStage's only turn (0051). Alice's generated joint getters (`getLeftGate`) become `getJoint` with the model's own joint, named from its Alice name (`17-backstage.md` rule 6). **A part Backstage's model hasn't got** leaves a note and a report too: the stage stops the film at such a block (`unknown_joint`). Alice's car has doors, and the Backstage car that takes its place has none. `aliceModelsFrom` gives each model's joints. In a class of the learner's own, the block goes only if none of its objects has the part.
 

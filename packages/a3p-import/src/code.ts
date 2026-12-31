@@ -1486,7 +1486,8 @@ export function buildProgram(
     // A ball is the same all round, so one block does it.
     if (java?.kind === 'method' && java.declaringClass.endsWith('.SSphere'))
       return set('width', 'preserveAspectRatio');
-    const body = [set('width', 'preserveNothing'), set('depth', 'preserveNothing')];
+    // The depth first: a radius is asked as the width, so one set from itself stays as it was for both.
+    const body = [set('depth', 'preserveNothing'), set('width', 'preserveNothing')];
     return { id: mint(), kind: 'doTogether', body };
   };
 
