@@ -24,6 +24,7 @@ import type { Voices } from '../speech/voices.ts';
 import { VoicesDownload } from '../speech/VoicesDownload.tsx';
 import type { StageMaker } from '../stage/makeStage.ts';
 import type { ModelSourceHandle } from '../stage/useModelSource.ts';
+import { useAskWho } from '../lesson/askWho.ts';
 import { words } from '../strings.ts';
 import { sceneNumber } from '../storyboard/edits.ts';
 import { sceneFrames } from '../storyboard/frames.ts';
@@ -231,6 +232,7 @@ function FrameCheckArea({
   host,
   onAsk,
   onPlayed,
+  rehearsing,
 }: {
   studio: Studio;
   models: ModelSourceHandle;
@@ -244,6 +246,8 @@ function FrameCheckArea({
   /** Asks the Prompter about a flag, with the frame's number; left out when it can't be asked. */
   onAsk?: ((item: CheckItem, frame: FrameId, number: string) => void) | undefined;
   onPlayed?: OnPlayed | undefined;
+  /** While Rehearse plays: the check waits. */
+  rehearsing: boolean;
 }) {
   const check = useCheckRun({
     studio,
@@ -251,6 +255,7 @@ function FrameCheckArea({
     ...(makeStage ? { makeStage } : {}),
     ...(startWorker ? { startWorker } : {}),
     onPlayed,
+    aside: rehearsing,
   });
   const p = studio.production;
   const frame = p.frames.find((f) => f.id === frameId);
@@ -359,12 +364,12 @@ function useChosenBlock(editorRef: { current: { selection(): readonly NodeId[] }
 }
 
 /** Rehearse's state as the Code editor's marks: the blocks running, and the error with its words. */
-function marksOf(state: RehearsalState | null): Highlights {
+function marksOf(state: RehearsalState | null, ask: (words: string) => string): Highlights {
   if (!state) return NO_MARKS;
   const node = state.error?.node;
   return {
     rehearse: state.running.map((n) => ({ node: n })),
-    error: node && state.error ? [{ node, message: state.error.words }] : [],
+    error: node && state.error ? [{ node, message: ask(state.error.words) }] : [],
   };
 }
 
@@ -547,6 +552,7 @@ export function ProductionStage({
         }
       : undefined;
   const [rehearsal, setRehearsal] = useState<RehearsalState | null>(null);
+  const ask = useAskWho();
   // Where Rehearse is, read each frame by the Sound view's playhead (07-ux section 7.7).
   const clockRef = useRef<(() => number) | null>(null);
   const onClock = useCallback((read: (() => number) | null) => {
@@ -648,7 +654,7 @@ export function ProductionStage({
   // Only a change in what's marked gives the editor new marks.
   const running = rehearsal?.running;
   const error = rehearsal?.error;
-  const marks = useMemo(() => marksOf(rehearsal), [running, error]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => marksOf(rehearsal, ask), [running, error, ask]); // eslint-disable-line react-hooks/exhaustive-deps
   const editorRef = useRef<{ selection(): readonly NodeId[] } | null>(null);
   const chosenBlock = useChosenBlock(editorRef);
   // The current frame, when it's this scene's, and its links marked on the blocks (WP10.8).
@@ -1135,6 +1141,7 @@ export function ProductionStage({
                     host={host}
                     onAsk={askAbout}
                     onPlayed={onPlayed}
+                    rehearsing={status === 'starting' || status === 'playing'}
                     onShowFrame={() => {
                       const chosen = p.frames.find((f) => f.id === frame);
                       if (chosen) onPlaceChange?.({ scene: chosen.scene, frame: chosen.id });

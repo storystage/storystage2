@@ -119,6 +119,13 @@ export interface WornPicture {
   readonly key: string;
 }
 
+/** Why a model from its maker's own gallery is a stand-in, and what to do about it (D's words). */
+const WHY_MAKERS =
+  'This model came from the maker’s own Alice gallery, so it isn’t in the file. A labelled stand-in takes its place.';
+/** Said once, after the last of them. */
+const MAKERS_ADVICE =
+  'You can use “Choose another model” to swap it. Or export the world for the Alice Player on the computer it was made on, then open that file (.a3w) here.';
+
 /** Why a call of the set-up's that no block could hold either is a note (`asCodeGaps`). */
 export const WHY_NOTE =
   'The scene’s set-up can’t hold it, and it couldn’t be a block either, so a note takes its place.';
@@ -605,7 +612,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
             : sims
               ? 'StoryStage can’t use The Sims 2’s models, and has nothing close to this one yet, so a labelled stand-in takes its place.'
               : theirs
-                ? 'It’s from its maker’s own gallery, and the Alice file hasn’t got it, so a labelled stand-in takes its place.'
+                ? WHY_MAKERS
                 : 'Backstage doesn’t have this model, so a labelled stand-in takes its place.',
       });
     }
@@ -620,6 +627,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
       own: known !== null,
     });
   }
+  const last = gaps.findLastIndex((g) => g.why === WHY_MAKERS);
+  if (last >= 0) gaps[last] = { ...gaps[last]!, why: `${WHY_MAKERS} ${MAKERS_ADVICE}` };
 
   // ---- performGeneratedSetUp ----
   const classes = new Map(fields.map((f) => [f.name, f.storyClass]));

@@ -1,5 +1,6 @@
 import {
   ProductionSession,
+  addObject,
   exampleProduction,
   frameId,
   sceneId,
@@ -716,5 +717,47 @@ describe('Change step with what an event gives', () => {
               refused.add(`${block.name} ${input.name}: ${p.message}`);
         }
     expect([...refused]).toEqual([]);
+  });
+});
+
+describe('a plan in a scene with 3D text and a 3D shape (S5, 30 Dec 2026)', () => {
+  /** Both as Backstage adds them. */
+  const film = () =>
+    (
+      [
+        { name: 'sign', class: 'Text', model: { standIn: 'Keep out', shape: 'text' } },
+        { name: 'ball', class: 'Prop', model: { standIn: 'Ball', shape: 'ball' } },
+      ] as const
+    ).reduce(
+      (p, o) => {
+        const s2 = sceneId('s2');
+        const { transform } = p.scenes.find((s) => s.id === s2)!.setup.objects[0]!;
+        const added = addObject(p, s2, { ...o, transform }, `Add ${o.name}`);
+        if (!added.ok) throw new Error(added.refusal.code);
+        return added.step.production;
+      },
+      withFilmKind(exampleProduction(), 'interactive'),
+    );
+
+  it('opens, says each step, and offers both in Change step', async () => {
+    const { panel, rows, change, save, user } = await planned(
+      [
+        step({ kind: 'when', actor: 'ball', action: 'clickOnObject' }),
+        step({ actor: 'sign', action: 'setValue' }, { text: 'Well done' }),
+        step({ actor: 'ball' }),
+        step({ action: 'turnToFace', target: 'ball' }),
+      ],
+      film(),
+    );
+    expect(panel.state.plan!.problems).toEqual([]);
+    const names = rows().map((r) => r.getAttribute('aria-label') ?? '');
+    expect(names[0]).toContain('ball');
+    expect(names[1]).toContain('Well done');
+    const dialog = await change(3);
+    expect(offered(list(dialog, 'Who'))).toEqual(expect.arrayContaining(['sign', 'ball']));
+    await user.selectOptions(list(dialog, 'Who'), 'sign');
+    await save();
+    expect(panel.state.plan!.steps[2]!.actor).toBe('sign');
+    expect(panel.state.plan!.problems).toEqual([]);
   });
 });

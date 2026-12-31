@@ -236,7 +236,9 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
       { standIn: 'Bridge' },
     ]);
     expect(w.gaps.map((g) => g.what)).toEqual(['the road bend', 'the bridge']);
-    expect(w.gaps[0]!.why).toMatch(/^It’s from its maker’s own gallery/);
+    // What to do about them is said once, after the last.
+    expect(w.gaps[0]!.why).toMatch(/^This model came from the maker’s own .* takes its place\.$/);
+    expect(w.gaps[1]!.why).toMatch(/takes its place\. You can use “Choose another model” .*\.a3w/);
   });
 
   it('says why a model is a stand-in: one that copies a brand isn’t only missing', () => {

@@ -55,6 +55,7 @@ export function UnopenedFilm({
   folder,
   film,
   atHome,
+  inBrowser,
   onKept,
   onBack,
 }: {
@@ -62,6 +63,8 @@ export function UnopenedFilm({
   film: UnreadProduction;
   /** There's no class list, so there may be no teacher to ask. */
   atHome: boolean;
+  /** The browser version, where reloading the page is how to update. */
+  inBrowser: boolean;
   /** The version is a new film: open it. `message` is for its first note. */
   onKept: (version: OpenedVersion, keeping: KeepVersion, message: string) => void;
   /** Back to My films, which looks in the folder again. */
@@ -131,7 +134,7 @@ export function UnopenedFilm({
     setProblem(
       outcome.kind === 'notBinned'
         ? words.t('lesson.unopened.notBinned')
-        : askWho(outcome.message ?? words.t('lesson.unopened.full'), atHome),
+        : askWho(outcome.message ?? words.t('lesson.unopened.full'), atHome, inBrowser),
     );
   };
 
@@ -193,9 +196,11 @@ export function UnopenedFilm({
           {words.t(
             version
               ? 'lesson.unopened.willKeep'
-              : atHome
-                ? 'lesson.unopened.cantKeep'
-                : 'lesson.unopened.cantKeepInClass',
+              : inBrowser
+                ? 'lesson.unopened.cantKeepInBrowser'
+                : atHome
+                  ? 'lesson.unopened.cantKeep'
+                  : 'lesson.unopened.cantKeepInClass',
           )}
         </p>
         {says(problem)}
@@ -240,9 +245,11 @@ export function UnopenedFilm({
           {words.t(
             heldNow
               ? 'lesson.unopened.held'
-              : atHome
-                ? 'lesson.unopened.newer'
-                : 'lesson.unopened.newerInClass',
+              : inBrowser
+                ? 'lesson.unopened.newerInBrowser'
+                : atHome
+                  ? 'lesson.unopened.newer'
+                  : 'lesson.unopened.newerInClass',
           )}
         </p>
       ) : (
