@@ -150,6 +150,26 @@ describe('the joystick and its buttons, joined to a film (spec 22, 5.2)', () => 
     expect(sent).toHaveLength(4);
   });
 
+  it('lets go of a keyboard’s keys as the browser’s menu opens, and of nothing else (S1)', async () => {
+    // While that menu is open, the page isn't told that a key was let go.
+    render(<Player p={film(...all)} />);
+    pads = [pad([0, 0], 1)];
+    tell('gamepadconnected', pads[0]!);
+    fireEvent.keyDown(picture(), { key: 'w' });
+    fireEvent.keyDown(picture(), { key: ' ' });
+    expect(sent).toEqual(['button 2', 'steer 0 1', 'button 1']);
+    // The joystick and the on-screen buttons take the press themselves, so no menu opens.
+    const taken = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    taken.preventDefault();
+    act(() => void window.dispatchEvent(taken));
+    expect(sent).toHaveLength(3);
+    fireEvent.contextMenu(picture());
+    expect(sent.slice(3)).toEqual(['steer 0 0', 'buttonRelease 1']);
+    // Still held once the menu has gone, it repeats, and steers again.
+    fireEvent.keyDown(picture(), { key: 'w', repeat: true });
+    await vi.waitFor(() => expect(sent.slice(5)).toEqual(['steer 0 1']));
+  });
+
   it('carries a push on into the next scene that has a joystick, and only there', async () => {
     // A push is sent at most 10 times a second.
     const apart = async () => {
