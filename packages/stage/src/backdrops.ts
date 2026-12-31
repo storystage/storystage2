@@ -27,7 +27,12 @@ export interface Ground {
   /** Below 1 you can see into it: water, ice and swamp. */
   readonly opacity: number;
   /** Set for a room: its walls and ceiling. The ground is then its floor. */
-  readonly room?: { readonly walls: Colour; readonly ceiling: Colour };
+  readonly room?: {
+    readonly walls: Colour;
+    readonly ceiling: Colour;
+    /** Seen into from outside, as Alice's is: each wall shows only its inside. */
+    readonly open?: true;
+  };
 }
 
 export interface Sky {
@@ -292,6 +297,10 @@ export function resolveBackdropKnown(backdrop: SceneSetup['backdrop']): {
   return { backdrop: resolveBackdrop(kept), missing };
 }
 
+/** A room as its film has it: seen into from outside, or not. Any other ground is as it was. */
+const withRoomOpen = (ground: Ground, open: boolean | undefined): Ground =>
+  ground.room && open ? { ...ground, room: { ...ground.room, open } } : ground;
+
 /** Whether a backdrop's ground is a room, which keeps rain and snow out (spec 21, section 4.2). */
 export function isRoom(backdrop: SceneSetup['backdrop']): boolean {
   return backdrop.ground !== undefined && GROUNDS.get(backdrop.ground)?.room !== undefined;
@@ -330,7 +339,9 @@ export function resolveBackdrop(backdrop: SceneSetup['backdrop']): Backdrop {
     return found;
   };
   return {
-    ground: backdrop.ground ? find(GROUNDS, backdrop.ground) : null,
+    ground: backdrop.ground
+      ? withRoomOpen(find(GROUNDS, backdrop.ground), backdrop.roomOpen)
+      : null,
     ids: { ground: backdrop.ground ?? null, sky: backdrop.sky ?? null },
     sky: backdrop.sky ? find(SKIES, backdrop.sky) : { atmosphere: DEFAULT_SKY },
     lighting: backdrop.lighting ? find(LIGHTING, backdrop.lighting) : DEFAULT_LIGHTING,
