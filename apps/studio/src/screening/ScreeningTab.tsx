@@ -1010,7 +1010,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                       (stage && run > 0 && playingScene ? (
                         <MoveStrip
                           hidden={!!state.question}
-                          key={run}
+                          key={`moves-${run}`}
                           viewer={stage.viewer}
                           scene={playingScene}
                           playing={state.playing}
@@ -1024,7 +1024,7 @@ export function ScreeningTab(props: ScreeningTabProps) {
                       ))}
                     {state.question && (
                       <QuestionBox
-                        key={state.question.id}
+                        key={`question-${state.question.id}`}
                         {...state.question}
                         onAnswer={(answer) => slot.get()?.answer(state.question!.id, answer)}
                       />
