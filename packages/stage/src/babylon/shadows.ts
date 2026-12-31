@@ -125,6 +125,11 @@ class ShadowOnSurface extends MaterialPluginBase {
     defines['STAGESHADOW'] = true;
   }
 
+  /** Which way it faces counts even where no light falls on it. */
+  override prepareDefinesBeforeAttributes(defines: MaterialDefines): void {
+    defines._needNormals = true;
+  }
+
   override getSamplers(samplers: string[]): void {
     samplers.push('stageShadowSampler');
   }
