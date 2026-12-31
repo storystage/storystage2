@@ -56,7 +56,15 @@ export function useViewerKeys({ host, production, scene, playing }: ViewerKeys):
       const key = e.key.toLowerCase();
       const heard = e.target === canvas;
       const send = () =>
-        canvas.dispatchEvent(new KeyboardEvent(e.type, { key: e.key, shiftKey: e.shiftKey }));
+        canvas.dispatchEvent(
+          // Which key it is, and that the computer repeats it, for two held at once (`HeldKeys`).
+          new KeyboardEvent(e.type, {
+            key: e.key,
+            code: e.code,
+            repeat: e.repeat,
+            shiftKey: e.shiftKey,
+          }),
+        );
       if (e.type === 'keyup') {
         // Let go wherever the focus is by now, playing or paused, so none is stuck down. One the
         // picture never heard pressed isn't the viewer's doing (S5).
