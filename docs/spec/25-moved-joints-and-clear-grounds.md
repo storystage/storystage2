@@ -2,7 +2,7 @@
 
 - **Owner of this spec:** S6 (Alice import)
 - **Decision:** [0109](../decisions/0109-moved-joints-and-clear-grounds.md)
-- **Status:** a design, for S3, S4, S5, S7 and S1 to answer. Nothing here is built.
+- **Status:** agreed by S1 (31 December 2026), with the answers of S3, S5, S7 and D worked in. A is being built. B and C wait for S1's word.
 
 Two things that Alice worlds have and StoryStage doesn't. The owner asked for both to be fixed in the bigger release (31 December 2026). The counts are from the 79 worlds of the Alice saturation test.
 
@@ -25,7 +25,7 @@ One world has both B and C, so 9 worlds have a moved joint. **A, B and C can eac
 5. **At 0** no ground is drawn, and no shadows on it. The import goes on leaving the ground out, as it does now.
 6. **It's only how the ground looks.** Things stand on it, walk on it and fall to it as before.
 7. **It needs a ground.** The file check refuses it without `backdrop.ground`. So the import writes it only beside a ground: not where the ground is left out at 0, nor where Backstage has no ground like it.
-8. **Choosing another ground takes it off,** in Backstage and in a change from Claude. Until there's a slider, a learner whose new grass came out at 30% would have no way to put it right.
+8. **Choosing another ground takes it off,** in `withBackdrop`, which Backstage, "Set the stage from the storyboard" and Claude all go through. Until there's a slider, a learner whose new grass came out at 30% would have no way to put it right.
 9. **The slider** is S5's, once the covered-window work is done. It may miss this release.
 
 **The import** sets the field when Alice's number differs from the ground's own by more than half a per cent. The report's line, "how see-through the ground is", goes. A block that changes the ground as the film plays is still a note, and says that a scene's ground stays the same all through. No world changes how see-through it is in play; 2 change its paint.
@@ -49,16 +49,17 @@ So one number each is enough: `ObjectState.jointPlaces`, how far a joint is from
 - It's in metres, for the model at its own size. An object at twice the size moves its joint twice as far, and `resize` carries it.
 - It's in the axes the joint has at rest, the ones `joints` goes by. On a model that was turned round to face the front (issue 1441), its x and z change sign, as they do for a turn.
 - A block's metres are metres in the scene, so the stage divides them by the object's size when the block starts.
-- A block moves along the joint's axes as they're turned at each moment, as the curve for objects does (#1767): the turn so far, then the way.
+- A `move` goes along the joint's axes as they're turned at each moment, as the curve for objects does (#1767): the turn so far, then the way. Only the film's own turns of that joint count, not our standing pose or a walk: Alice has neither.
+- `moveToward` and `moveAwayFrom` go straight, as an object's do.
 
-**The view** puts the bone's node at `rest + (its turn at rest) × place`. With no places, no node's position is touched.
+**How the stage does it** (S3, 31 December):
 
-**The timeline** has to agree with the view, or what's held floats off a hand. I suggest `jointsNow` gives `rest` with the places added. Two cautions:
-
-- What straightens a model to a T-pose (`restCorrections`) must go on using the model's own rest. Otherwise it would turn a moved arm back.
-- `Body` is made once for each model. A film where nothing moves a joint must do no more work than it does today.
-
-Both are S3's to decide.
+- **The view** works out the bone's place from the model's axes, as a bone above it may have a scale of its own. It does so after the clips, which can place a bone too, and before reaching and looking. With no places, no node's position is touched.
+- **Two bodies for a person with a moved joint.** Standing, sitting and steps go by the model's own rest: otherwise a foot moved 10 cm down would lift the whole person. Only where things are goes by the places.
+- **What's touched** goes by rods fixed to the joints, measured from the model's own rest, or they'd move twice.
+- **The hips:** in Alice's skeletons the chest is beside the pelvis, not on it, so moving the pelvis moves only the legs. A moved joint goes by the model's own parents.
+- **What straightens a model to a T-pose** (`restCorrections`) goes on using the model's own rest.
+- **A film where nothing moves a joint** does no more work than it does today.
 
 ### 2.3 In the set-up (B)
 
@@ -68,6 +69,7 @@ Both are S3's to decide.
 - `keptJoints` leaves out a joint the model hasn't got, as it does for turns.
 - **A film just imported must never fail its own check.** So the import leaves out a joint beyond 10 metres, or one whose place isn't three finite numbers. Those keep their line in the report.
 - **The import** fills it for a joint more than 5 cm from where the model's size puts it. That's today's limit for the report. Smaller differences come from models Alice stretched: 24 of the 90 models posed in the worlds have one.
+- It fills only joints in the model's own list, so the Pose panel can show each one and put it back.
 - It works on Alice's own models only. A pose on a model that took another's place stays in the report, as it does now.
 - A third world moved two parts of a prop, a wagon. A prop has no joints here, so they stay where the model has them, and the report doesn't say so today. The import will say it.
 - The report's line, "Some joints were moved in Alice's scene editor", goes for those that came in.
@@ -78,18 +80,24 @@ Three entries on `Joint`: **`move`, `moveToward` and `moveAwayFrom`**, with the 
 
 - Their details are `duration` and `animationStyle`. A move with `asSeenBy` still leaves a note: no world has one.
 - They're marked `importedOnly`, a new mark on an entry. `isOffered` says no to them.
-- The stage gets one command, `jointMove`: `{ joint, by: Vec3 }`, along the joint's own axes. `moveToward` and `moveAwayFrom` work out their way at the start, as an object's do.
+- The stage gets one command, `jointMove`: `{ joint, by: Vec3, along: 'joint' | 'straight' }`. `moveToward` and `moveAwayFrom` work out their way at the start, and go straight.
+- They have the same inputs and words as an object's three, and come after them in `ENTRIES`, as Blocks takes a block's shape from the first entry of each name.
 
 **Why the same name, and not a new word:** the words, the Java view and the block's look come from the entry, so "fox's right hip move left 0.1" reads as any move does. If joints are ever to move in StoryStage's own films, taking off the mark is all it needs.
 
-**Its one danger:** every place that asks "can a joint do this?" with `findEntry('Joint', …)` will now hear yes. Each must ask `isOffered` too:
+**Its one danger:** every place that asks "can a joint do this?" with `findEntry('Joint', …)` will now hear yes. Each must leave these out:
 
 | Place | What would go wrong |
 |---|---|
 | `editing/cascade.ts`, `jointedSubject` | "fox move" would offer the fox's joints in its first menu |
 | `editing/palette.ts` | None: it asks `isOffered` already |
-| Prompter `plans.ts`, `runner.ts`, `step-menus.ts`, `own-moves.ts` | Claude's plan or change could use one |
+| `checks.ts` in `packages/blocks`, `targetCheck` (S5) | A learner could drop "penguin's right wrist" into any `move`. It goes by what the block is on already: on a joint, joints only; otherwise, as now |
+| Prompter `plans.ts`, `runner.ts` and `step-blocks.ts` (S7) | Claude's plan could use one, and Change step would offer one. They use a lookup of the Prompter's own that leaves out `importedOnly`. Not `isOffered`, which also says no to a replaced block that an older plan may still ask for |
 | `catalogText` | None: it asks `isOffered` already, so the words sent to Claude don't change |
+
+"Add detail" goes by the joint's own entry, so it doesn't offer `asSeenBy` there.
+
+The mark, the entries, S5's check and S7's lookup reach main together, never the entries first.
 
 ## 3. In the editors
 
@@ -100,7 +108,7 @@ No palette, menu or tip offers a joint's move. In an imported film that has one:
 - **Its first menu** offers joints, never a whole object: this one's joints, and those of the scene's other objects as a joint's turn does today. So a copy can be given to another character.
 - **A joint the model hasn't got** gives the message a turn gives today.
 - **A whole object's `move`** doesn't offer joints.
-- **The pose panel** goes on showing turns only. Dragging a limb keeps the joint's place. "Put back to rest" clears the turns and the places. Without that, a learner would have a limb they couldn't put right.
+- **The Pose panel** goes on turning joints only, and dragging a limb keeps the joint's place. **Straighten,** for the joint that's chosen, puts back its turn and its place in one undo step. A moved joint has the "posed" mark in the list. The button does more than the block of the same name, which leaves places alone as Alice does: it's the only way to put a limb right. D says whether the word still fits.
 
 ## 4. What it does with everything else
 
@@ -108,12 +116,12 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 
 | | What happens |
 |---|---|
-| Walks and runs | The moved joint stays out of place, and swings as it did. The pace and the length of a step are the model's own |
+| Walks and runs | The moved joint stays out of place, and swings as it did. The pace, the length of a step and how high the body stands are the model's own |
 | Poses and gestures | They only turn joints, so the place stays |
 | "Straighten out" | Turns go back, places don't, as in Alice |
 | Folding and spreading wings | As a gesture |
 | Sitting and lying | How low the body goes is worked out from the model's own legs. The moved joint stays out of place |
-| Hugs, reaching, touching, picking up | The arm starts from where its shoulder is now, and is as long as it was |
+| Hugs, reaching, touching, picking up | The arm starts from where its shoulder is now. A moved shoulder leaves it as long as it was; a moved elbow or hand makes it longer or shorter |
 | Something held in a hand, or riding on the object | What's held goes with the hand. What rides on the object doesn't move |
 | `isCollidingWith` | Goes by where the joints are now |
 | Distance to a joint, "point at" and "move to" a joint, an effect that starts at one | Where it's drawn |
@@ -125,14 +133,14 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 
 ## 5. Claude
 
-**Nothing new is sent until S7 and S1 have both said yes.**
+S1, S7 and D have said yes to this section, as long as `jointPlaces` and `groundOpacity` aren't sent.
 
 - **The catalogue Claude reads doesn't change,** as the blocks aren't on offer.
-- **The film's code** goes to Claude as text today, every block of it. A film with such a block would have a line such as `fox.getRightHip().move(…)`. I propose to leave it in: Claude can't change a method safely if part of it is hidden. S7 decides.
+- **The film's code** goes to Claude as text today, every block of it. A film with such a block has a line such as `fox.getRightHip().move(…)`. It stays in: Claude can't explain or add to a method well if part of it is hidden.
 - **`jointPlaces` isn't sent.** Nor are `joints` today.
 - **`groundOpacity` isn't sent.**
-- **If Claude writes one itself,** in a plan or a change, it's refused as a block that doesn't exist.
-- **If Claude gives back a whole method that has one,** each joint's move in it is compared with those in the method as it was. One carried over unchanged passes. A new one, or one that's been altered, is refused, and so is the change it came in. One that's missing stays out only if the learner asked for it to go. S7 decides how, and writes the test.
+- **If Claude's plan has one,** it's refused, in the words used today: "A joint can turn, but it can't move."
+- **One that's in a method already stays.** Claude has no tool that changes or removes a block. It only adds them, so it never gives back a whole method. S7 tests that building in such a method leaves the line alone.
 - **Learn** says nothing about it.
 
 ## 6. Versions
@@ -143,7 +151,7 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 
 ## 7. Words
 
-These go to D before they're built: what the dialog for another model says, the report's new lines, and what "Put back to rest" says.
+These go to D before they're built: what the dialog for another model says, the report's new lines, and whether "Straighten" still fits its button.
 
 ## 8. Tests
 
@@ -158,10 +166,10 @@ These go to D before they're built: what the dialog for another model says, the 
 | | A. Ground | B. Start | C. Moves |
 |---|---|---|---|
 | S4: format, file check, another model | yes | yes | |
-| S3: stage | yes | yes, most of the work | a little, after B |
+| S3: stage | yes | about 2 hours | about 2 hours, after B |
 | S6: import, Story API, editors' menus | yes | yes | yes |
-| S5: pose panel, slider | slider, later | "Put back to rest" | |
-| S7: Prompter | | | refusing it, and the yes in section 5 |
+| S5: Pose panel, slider, the check in Blocks | slider, later | about 15 minutes | about 20 minutes |
+| S7: Prompter | | | its lookup and tests |
 | S2: runtime | | | a look at the new command |
 
 A is wanted on main by the evening of Saturday 2 January. S1 sets the dates for B and C when S3 and S4 have given their sizes.
