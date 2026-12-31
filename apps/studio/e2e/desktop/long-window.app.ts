@@ -300,7 +300,7 @@ test('An export goes on with the window in view, minimised and covered', async (
       () => void navigator.locks.request('storystage-export', () => new Promise(() => undefined)),
     );
   await dialog.getByRole('button', { name: 'Export film' }).click();
-  await saveWindow(, 'Fifteen minutes.mp4'));
+  await saveWindow(join(folder, 'Fifteen minutes.mp4'));
   await expect.poll(() => parts().length, { timeout: 120_000 }).toBe(1);
   // Let go of the page, so that it's hidden when its window is.
   await browser!.close();
@@ -312,7 +312,9 @@ test('An export goes on with the window in view, minimised and covered', async (
     console.log(`${at()} min: ${name}, for ${minutes}`);
     await new Promise((r) => setTimeout(r, 10_000));
     photograph(name);
-    console.log(`  What keeps the PC awake: ${ps('powercfg /requests').replaceAll(/\s*\r?\n\s*/g, ' | ')}`);
+    console.log(
+      `  What keeps the PC awake: ${ps('powercfg /requests').replaceAll(/\s*\r?\n\s*/g, ' | ')}`,
+    );
     for (let n = 0; n < minutes; n++) {
       await new Promise((r) => setTimeout(r, 60_000));
       const [part] = parts();
