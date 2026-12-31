@@ -126,7 +126,7 @@ The rule in 2.2 answers most of these: whatever goes by where a joint is goes by
 | Sitting and lying | How low the body goes is worked out from the model's own legs. The moved joint stays out of place |
 | Hugs, reaching, touching, picking up | The arm starts from where its shoulder is now. A moved shoulder leaves it as long as it was; a moved elbow or hand makes it longer or shorter |
 | Something held in a hand, or riding on the object | What's held goes with the hand. What rides on the object doesn't move |
-| `isCollidingWith` | Goes by where the joints are now |
+| `isCollidingWith` | By the object's box, as now, which a moved joint doesn't change |
 | Distance to a joint, "point at" and "move to" a joint, an effect that starts at one | Where it's drawn |
 | Speech bubbles | As now: the head's place |
 | Another model chosen for the object | `jointPlaces` goes, and the dialog says so, as the numbers fit one model only. The blocks stay |
