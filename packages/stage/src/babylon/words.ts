@@ -133,28 +133,33 @@ function sidesOf({ pixels, width, height }: Drawn, room: Room): VertexData {
   let e = 0;
   for (const line of all) {
     const count = line.length / 2;
-    const x = (i: number) => line[2 * (i % count)]!;
-    const y = (i: number) => line[2 * (i % count) + 1]!;
     // Which way each edge faces, out from the ink; a picture's y goes down.
-    const out = Array.from({ length: count }, (_, i) => {
-      const [dx, dy] = [x(i + 1) - x(i), y(i + 1) - y(i)];
+    const out = new Float32Array(line.length);
+    for (let i = 0; i < count; i++) {
+      const to = (i + 1) % count;
+      const dx = line[2 * to]! - line[2 * i]!;
+      const dy = line[2 * to + 1]! - line[2 * i + 1]!;
       const long = Math.hypot(dx, dy) || 1;
-      return [-dy / long, -dx / long] as const;
-    });
-    const up = (i: number, by: number) => {
-      const [[ax, ay], [bx, by_]] = [out[i % count]!, out[(i + by + count) % count]!];
-      return ax * bx + ay * by_ > CURVE ? (ay + by_) / Math.hypot(ax + bx, ay + by_) : ay;
+      out[2 * i] = -dy / long;
+      out[2 * i + 1] = -dx / long;
+    }
+    /** How far up edge `i` faces, where it meets edge `other`: between the two on a curve. */
+    const light = (i: number, other: number) => {
+      const [ax, ay, bx, by] = [out[2 * i]!, out[2 * i + 1]!, out[2 * other]!, out[2 * other + 1]!];
+      return lightOf(ax * bx + ay * by > CURVE ? (ay + by) / Math.hypot(ax + bx, ay + by) : ay);
     };
     for (let i = 0; i < count; i++, e++) {
-      for (const [k, at, light] of [
-        [0, i, lightOf(up(i, -1))],
-        [1, i + 1, lightOf(up(i, 1))],
-      ] as const) {
-        const [px, py] = [x(at) * wide - room.width / 2, room.top - y(at) * tall];
-        positions.set([px, py, z], e * 12 + k * 3);
-        positions.set([px, py, -z], e * 12 + 6 + k * 3);
-        colors.fill(light, e * 16 + k * 4, e * 16 + k * 4 + 3);
-        colors.fill(light, e * 16 + 8 + k * 4, e * 16 + 8 + k * 4 + 3);
+      const to = (i + 1) % count;
+      for (let k = 0; k < 2; k++) {
+        const at = 2 * (k ? to : i);
+        const lit = light(i, k ? to : (i || count) - 1);
+        for (let back = 0; back < 2; back++) {
+          const corner = e * 4 + back * 2 + k;
+          positions[corner * 3] = line[at]! * wide - room.width / 2;
+          positions[corner * 3 + 1] = room.top - line[at + 1]! * tall;
+          positions[corner * 3 + 2] = back ? -z : z;
+          colors.fill(lit, corner * 4, corner * 4 + 3);
+        }
       }
       const v = e * 4;
       indices.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], e * 6);
@@ -173,8 +178,8 @@ function sideColour({ r, g, b }: Color3): Color3 {
   return new Color3(0.6 * r + lift, 0.6 * g + lift, 0.6 * b + lift);
 }
 
-/** The least ink there is in a face where it's drawn part faded: any less is only a soft edge. */
-const FAINT = 0.1;
+/** The least ink there is in a face where it's part faded. Less hid the sides behind a soft edge. */
+const FAINT = 0.5;
 /** The sides are turned by this to go with the back face, which reads from its own left. */
 const HALF_TURN = Math.PI;
 

@@ -9,8 +9,8 @@ export type Outline = Float32Array;
 
 /** A pixel at least this solid is ink: half, where the eye sees a smoothed edge. */
 const INK = 128;
-/** The most places looked at. A longer text is looked at less closely, so it takes no longer. */
-const MOST_CELLS = 500_000;
+/** Every other pixel is looked at, or fewer of a longer text: about this many places at most. */
+const MOST_PLACES = 300_000;
 /** How far from the ink's edge an outline may be, in pixels, for each pixel looked past. */
 const NEAR = 0.3;
 
@@ -46,7 +46,7 @@ const LINES: readonly (readonly (readonly [number, number])[])[] = [
 
 /** The outlines in a picture's fourth channel. `pixels` has four numbers for each, as a canvas's. */
 export function outlines(pixels: ArrayLike<number>, width: number, height: number): Outline[] {
-  const step = Math.max(1, Math.ceil(Math.sqrt((width * height) / MOST_CELLS)));
+  const step = Math.max(2, Math.ceil(Math.sqrt((width * height) / MOST_PLACES)));
   // One more place all round, with no ink, so that every line closes.
   const across = Math.ceil(width / step) + 2;
   const down = Math.ceil(height / step) + 2;
@@ -59,7 +59,8 @@ export function outlines(pixels: ArrayLike<number>, width: number, height: numbe
 
   // A line crosses from one side of a square to another. Each side is named by its corner nearest
   // the top left: twice that for one that goes across, and one more for one that goes down.
-  const next = new Int32Array(across * down * 2).fill(-1);
+  // `next` has one more than the side a line goes on to, so nothing is none.
+  const next = new Int32Array(across * down * 2);
   const starts: number[] = [];
   for (let y = 0; y < down - 1; y++)
     for (let i = y * across, end = i + across - 1; i < end; i++) {
@@ -68,7 +69,7 @@ export function outlines(pixels: ArrayLike<number>, width: number, height: numbe
       if (shape === 0 || shape === 15) continue;
       const sides = [2 * i, 2 * i + 3, 2 * below, 2 * i + 1];
       for (const [from, to] of LINES[shape]!) {
-        next[sides[from]!] = sides[to]!;
+        next[sides[from]!] = sides[to]! + 1;
         starts.push(sides[from]!);
       }
     }
@@ -94,14 +95,14 @@ export function outlines(pixels: ArrayLike<number>, width: number, height: numbe
 
   const all: Outline[] = [];
   for (const start of starts) {
-    if (next[start]! < 0) continue;
     const points: number[] = [];
-    for (let side = start; next[side]! >= 0;) {
+    for (let side = start; next[side];) {
       crossing(side, points);
-      const to = next[side]!;
-      next[side] = -1;
+      const to = next[side]! - 1;
+      next[side] = 0;
       side = to;
     }
+    if (points.length === 0) continue;
     const outline = simpler(points, NEAR * step);
     if (outline.length >= 6) all.push(outline);
   }
