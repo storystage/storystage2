@@ -1,14 +1,19 @@
 /**
- * 3D text (Alice's `STextModel`): flat words that turn with their object, the same from both sides.
- * They're as tall as its stand-in's box and as wide as they come, in the middle of it, in its paint.
+ * 3D text (Alice's `STextModel`): solid words that turn with their object, and read the right way
+ * round from both sides. They're as tall and as thick as its stand-in's box and as wide as they come,
+ * in the middle of it, in its paint. Their faces are a picture of them, and their sides go round the
+ * edges of its ink (`outline.ts`).
  * What it's measured by stays the box, whatever it says. Until it has been given something to say,
  * it's the stand-in.
  *
- * The words shine by themselves, as a caption does, so a score can be read at night and from behind.
+ * The words shine by themselves, as a caption does, so a score can be read at night and from behind. Their
+ * sides are a darker shade, or a lighter one of a dark paint, and lightest on top, so they show.
  */
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -16,6 +21,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { TEXT_LETTERS, TEXT_MODEL_LENGTH, type Transform } from '@storystage/story-api';
 import type { Box } from '../hull.ts';
+import { outlines } from '../outline.ts';
 import type { ObjectState } from '../timeline.ts';
 import { canvas2d } from './canvas.ts';
 import { plainMaterial } from './materials.ts';
@@ -88,12 +94,20 @@ export async function wordsReady(): Promise<void> {
   await fonts?.load(FONT).catch(() => undefined);
 }
 
-/** Two sides, each read from its own left. */
-function sheet(width: number, bottom: number, top: number): VertexData {
-  const x = width / 2;
-  const side = [-x, bottom, 0, x, bottom, 0, x, top, 0, -x, top, 0];
+/** Where the words' picture is: as wide as this, round the middle, and as thick as this. */
+interface Room {
+  readonly width: number;
+  readonly bottom: number;
+  readonly top: number;
+  readonly thick: number;
+}
+
+/** Two faces, each read from its own left. */
+function faces({ width, bottom, top, thick }: Room): VertexData {
+  const [x, z] = [width / 2, thick / 2];
+  const face = (z: number) => [-x, bottom, z, x, bottom, z, x, top, z, -x, top, z];
   const data = new VertexData();
-  data.positions = [...side, ...side];
+  data.positions = [...face(z), ...face(-z)];
   data.normals = [
     ...[0, 0, 0, 0].flatMap(() => [0, 0, 1]),
     ...[0, 0, 0, 0].flatMap(() => [0, 0, -1]),
@@ -102,6 +116,67 @@ function sheet(width: number, bottom: number, top: number): VertexData {
   data.indices = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7];
   return data;
 }
+
+/** Two edges that turn less than this into each other are one curve: the cosine, about 37 degrees. */
+const CURVE = 0.8;
+/** How light a side is that faces up, to each side and down, as a share of the first. */
+const lightOf = (up: number) => 0.8 + 0.2 * up;
+
+/** The sides, as they are behind the front face: from its ink's edges to the back. */
+function sidesOf({ pixels, width, height }: Drawn, room: Room): VertexData {
+  const all = outlines(pixels, width, height);
+  const edges = all.reduce((n, line) => n + line.length / 2, 0);
+  const positions = new Float32Array(edges * 12);
+  const colors = new Float32Array(edges * 16).fill(1);
+  const indices = new Uint32Array(edges * 6);
+  const [z, wide, tall] = [room.thick / 2, room.width / width, (room.top - room.bottom) / height];
+  let e = 0;
+  for (const line of all) {
+    const count = line.length / 2;
+    const x = (i: number) => line[2 * (i % count)]!;
+    const y = (i: number) => line[2 * (i % count) + 1]!;
+    // Which way each edge faces, out from the ink; a picture's y goes down.
+    const out = Array.from({ length: count }, (_, i) => {
+      const [dx, dy] = [x(i + 1) - x(i), y(i + 1) - y(i)];
+      const long = Math.hypot(dx, dy) || 1;
+      return [-dy / long, -dx / long] as const;
+    });
+    const up = (i: number, by: number) => {
+      const [[ax, ay], [bx, by_]] = [out[i % count]!, out[(i + by + count) % count]!];
+      return ax * bx + ay * by_ > CURVE ? (ay + by_) / Math.hypot(ax + bx, ay + by_) : ay;
+    };
+    for (let i = 0; i < count; i++, e++) {
+      for (const [k, at, light] of [
+        [0, i, lightOf(up(i, -1))],
+        [1, i + 1, lightOf(up(i, 1))],
+      ] as const) {
+        const [px, py] = [x(at) * wide - room.width / 2, room.top - y(at) * tall];
+        positions.set([px, py, z], e * 12 + k * 3);
+        positions.set([px, py, -z], e * 12 + 6 + k * 3);
+        colors.fill(light, e * 16 + k * 4, e * 16 + k * 4 + 3);
+        colors.fill(light, e * 16 + 8 + k * 4, e * 16 + 8 + k * 4 + 3);
+      }
+      const v = e * 4;
+      indices.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], e * 6);
+    }
+  }
+  const data = new VertexData();
+  data.positions = positions;
+  data.colors = colors;
+  data.indices = indices;
+  return data;
+}
+
+/** The sides' colour: darker than the faces, but never as dark as black faces. */
+function sideColour({ r, g, b }: Color3): Color3 {
+  const lift = 0.22 * (1 - Math.max(r, g, b));
+  return new Color3(0.6 * r + lift, 0.6 * g + lift, 0.6 * b + lift);
+}
+
+/** The least ink there is in a face where it's drawn part faded: any less is only a soft edge. */
+const FAINT = 0.1;
+/** The sides are turned by this to go with the back face, which reads from its own left. */
+const HALF_TURN = Math.PI;
 
 /** A picture of words, or of none, so that the first ones have their shaders ready. */
 function pictureOf(name: string, drawn: Drawn | null, scene: Scene): RawTexture {
@@ -118,23 +193,40 @@ function pictureOf(name: string, drawn: Drawn | null, scene: Scene): RawTexture 
 class WordsView extends ObjectView {
   private readonly words: Mesh;
   private readonly surface: StandardMaterial;
+  private readonly sides: Mesh;
+  private readonly sideSurface: StandardMaterial;
   /** What the picture says. */
   private said: string | null = null;
   private readonly block: readonly AbstractMesh[];
   private readonly blockLabel: AbstractMesh | undefined;
   private readonly all: readonly AbstractMesh[];
 
-  constructor(parts: ViewParts, words: Mesh, surface: StandardMaterial) {
+  constructor(
+    parts: ViewParts,
+    [words, surface]: readonly [Mesh, StandardMaterial],
+    [sides, sideSurface]: readonly [Mesh, StandardMaterial],
+  ) {
     super({
       ...parts,
-      meshes: [...parts.meshes, words],
-      paintable: [...parts.paintable, surface],
+      meshes: [...parts.meshes, words, sides],
+      paintable: [...parts.paintable, surface, sideSurface],
     });
     this.words = words;
     this.surface = surface;
+    this.sides = sides;
+    this.sideSurface = sideSurface;
     this.all = parts.meshes;
     this.blockLabel = parts.label?.mesh;
     this.block = parts.meshes.filter((m) => m !== this.blockLabel);
+    const scene = words.getScene();
+    scene.onBeforeCameraRenderObservable.add((camera) => this.faceTo(camera.globalPosition));
+  }
+
+  /** The sides are those of the face that's seen, as the other's letters are the other way round. */
+  private faceTo(eye: Vector3): void {
+    if (!this.sides.isEnabled()) return;
+    const at = Vector3.TransformCoordinates(eye, this.words.getWorldMatrix().clone().invert());
+    this.sides.rotation.y = at.z < 0 ? HALF_TURN : 0;
   }
 
   /** It's in view where its box is, however wide its words came out on this device. */
@@ -147,8 +239,21 @@ class WordsView extends ObjectView {
     super.show(state, where, motion);
     // It shines in its paint, part-way through a blend too.
     this.surface.emissiveColor = this.surface.diffuseColor;
+    this.sideSurface.emissiveColor = sideColour(this.sideSurface.diffuseColor);
+    if (state.opacity < 1) this.fadeWhole();
     if (state.text !== this.said) this.say(state.text);
     if (this.said !== null) this.blockLabel?.setEnabled(false);
+  }
+
+  override warm(warm: boolean | null): void {
+    super.warm(warm);
+    if (warm !== null) this.fadeWhole();
+  }
+
+  /** Part faded, its faces hide the sides behind them, so that it fades as one solid shape. */
+  private fadeWhole(): void {
+    this.surface.transparencyMode = Material.MATERIAL_ALPHATESTANDBLEND;
+    this.surface.needDepthPrePass = true;
   }
 
   private say(given: string | null): void {
@@ -157,6 +262,7 @@ class WordsView extends ObjectView {
     for (const mesh of this.all) mesh.setEnabled(text === null);
     const drawn = text === null ? null : drawWords(text);
     this.words.setEnabled(drawn !== null);
+    this.sides.setEnabled(drawn !== null);
     if (!drawn) return;
     this.surface.diffuseTexture?.dispose();
     this.surface.diffuseTexture = pictureOf(this.words.name, drawn, this.words.getScene());
@@ -165,7 +271,11 @@ class WordsView extends ObjectView {
     const line = max.y - min.y;
     const bottom = min.y - (1 - TEXT_LETTERS) * line;
     const top = bottom + linesOf(text!).length * line;
-    sheet(drawn.across * line, bottom, top).applyToMesh(this.words);
+    const room = { width: drawn.across * line, bottom, top, thick: max.z - min.z };
+    faces(room).applyToMesh(this.words);
+    sidesOf(drawn, room).applyToMesh(this.sides);
+    // As far away as the faces, which come first in the scene, so they're drawn first (`draw-order.ts`).
+    this.sides.setBoundingInfo(this.words.getBoundingInfo());
   }
 }
 
@@ -174,13 +284,21 @@ export function buildWords(name: string, label: string, scene: Scene, box: Box):
   const parts = standInParts(name, label, scene, box);
   const words = new Mesh(`${name} words`, scene);
   words.parent = parts.root;
-  sheet(1, box.min.y, box.max.y).applyToMesh(words);
+  const none = { width: 1, bottom: box.min.y, top: box.max.y, thick: 0 };
+  faces(none).applyToMesh(words);
   const surface = plainMaterial(words.name, PLAIN, scene);
   surface.diffuseTexture = pictureOf(words.name, null, scene);
   surface.useAlphaFromDiffuseTexture = true;
   surface.transparencyMode = Material.MATERIAL_ALPHABLEND;
+  surface.alphaCutOff = FAINT;
   surface.disableLighting = true;
   words.material = surface;
   words.setEnabled(false);
-  return new WordsView(parts, words, surface);
+  const sides = new Mesh(`${name} sides`, scene);
+  sides.parent = parts.root;
+  const sideSurface = plainMaterial(sides.name, PLAIN, scene);
+  sideSurface.disableLighting = true;
+  sides.material = sideSurface;
+  sides.setEnabled(false);
+  return new WordsView(parts, [words, surface], [sides, sideSurface]);
 }
