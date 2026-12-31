@@ -504,9 +504,12 @@ async function clearGround(renderer: 'webgl2' | 'auto', id: string, groundOpacit
 
 /**
  * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
- * many pixels are redder than they'd be without the words.
+ * many pixels are redder than they'd be without the words. `beyond` puts them past the scene's middle,
+ * on a ground that's see-through too.
  */
-async function wordsInButton(renderer: 'webgl2' | 'auto') {
+async function wordsInButton(renderer: 'webgl2' | 'auto', beyond = false) {
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+  const past = beyond ? 2 : 0;
   const seen = async (text: string) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -514,11 +517,11 @@ async function wordsInButton(renderer: 'webgl2' | 'auto') {
     const stage = await createBabylonStage({ canvas, models, offscreen: true, renderer });
     const put = (y: number, z: number) => ({
       ...IDENTITY,
-      position: { x: 0, y, z },
+      position: { x: 0, y, z: z + past },
       rotation: { x: 0, y: 1, z: 0, w: 0 },
     });
     await stage.load({
-      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      backdrop: { ...backdrop, ...(beyond ? { groundOpacity: 0.3 } : {}) },
       objects: [
         {
           id: objectId('button'),

@@ -1144,8 +1144,12 @@ test('a ground is as solid as the film has it, and never drawn over what stands 
 
 test('words inside a see-through button show through it', async ({ page }) => {
   const problems = await open(page);
-  for (const renderer of ['webgl2', 'auto'])
+  for (const renderer of ['webgl2', 'auto']) {
     expect(await call<number>(page, 'wordsInButton', renderer), renderer).toBeGreaterThan(1000);
+    // Past the scene's middle, on a see-through ground, and so smaller in the picture.
+    const beyond = await call<number>(page, 'wordsInButton', renderer, true);
+    expect(beyond, renderer).toBeGreaterThan(1000);
+  }
   expect(problems).toEqual([]);
 });
 
