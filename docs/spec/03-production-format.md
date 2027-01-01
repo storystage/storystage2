@@ -354,6 +354,14 @@ A pose with nothing left is dropped too, so a file never holds `joints: {}`. **N
 - **Another model takes it off** (`changeModel`), as the distances were measured on the old one. The turns that fit stay.
 - **It never goes to Claude,** as poses don't.
 
+**Whose axes its joints' blocks go by** (format 1.21.0; S1's decision of 1 Jan 2027, for imported Alice worlds). `SceneObjectSetup.jointAxes` is `'alice'`, or left out for the model's own. The Alice import gives The Sims 2's people our own people's models, whose limbs point another way from Alice's: along an Alice limb is "forward", and along ours is "up". So "turn left" twisted an elbow that Alice bends. With the mark, the stage takes the joint blocks on that object by Alice's axes. The blocks don't change.
+
+- **Blocks only.** Its pose (`joints`) and where its joints start (`jointPlaces`) are in the model's own axes, with the mark or without.
+- **Only the Alice import sets it,** and no control shows it.
+- **Nothing takes it off:** it stays when its scene is copied, when the object is changed, and when it's given another model (`changeModel`), as its blocks still came from Alice. On a model that has Alice's axes already it means nothing, which is the stage's to know.
+- **Any other value is refused,** but in a newer film, where it means nothing.
+- **It never goes to Claude,** as poses don't.
+
 **Naming a joint the model lacks** (proposed by S4, 16 Nov 2026, for S3 and S2 to agree): only the stage knows the joints of the model it loaded, and the automatic check sees the film only through the stage. So the stage reports it with the rest of what it couldn't find: `missing()` gains `{ kind: 'joint', object, joint }`, one for each joint that's turned or moved in its set-up and that the loaded model lacks, after that object's model entry and never for an object shown as a stand-in (it has no joints to turn). The automatic check (`checkFilm`, S2's) adds a note for each, as it does for a missing model, for example "Owl has no joint called tailFan, so that part of its pose isn't shown." Nothing else changes: the scene still loads and plays, and the file keeps the pose, so it comes back on a copy whose model has the joint.
 
 **`setObject`** (section 2.1) carries a pose as `joints`, the whole pose, which replaces the set-up's, in one undo step ("Pose owl"), as it carries a transform. `{}` puts every joint back at rest, and the field goes. A pose that opening the file would drop any of is refused in plain words and changes nothing, so a saved pose always comes back.

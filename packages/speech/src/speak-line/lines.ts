@@ -40,6 +40,20 @@ export function lineKey(l: Line): string {
   return JSON.stringify([l.text, v.accent, v.base, v.pitch, v.formant, v.speed, l.seconds]);
 }
 
+/**
+ * A line said ahead of time, at `sampleRate`: in its voice, already changed for its preset, and not
+ * yet fitted to its time. `null` for a line with no recording. It may reject.
+ */
+export type Recorded = (line: Line, sampleRate: number) => Promise<Float32Array | null>;
+
+/** `LineFailure.message` for a line that only the engine could make, when it isn't to be asked. */
+export const NOT_RECORDED = 'This line is not recorded.';
+
+export interface PrepareOptions {
+  /** Only what's recorded: the engine is never asked (its voices aren't on this device). */
+  readonly recordedOnly?: boolean;
+}
+
 /** Makes one line's sound: the engine's voice, changed for its preset, fitted to its time. */
 export async function makeLine(engine: SpeechEngine, line: Line): Promise<Float32Array> {
   const plain = await engine.speak(line.text, line.voice);
@@ -55,13 +69,16 @@ export async function makeLine(engine: SpeechEngine, line: Line): Promise<Float3
  */
 export class LineCache {
   readonly #engine: SpeechEngine;
+  readonly #recorded: Recorded | null;
   readonly #sounds = new Map<string, Float32Array>();
   /** The lines the latest `prepare` asked for. */
   #wanted: ReadonlySet<string> = new Set();
   #generation = 0;
 
-  constructor(engine: SpeechEngine) {
+  /** `recorded` is asked for each line before the engine is. */
+  constructor(engine: SpeechEngine, recorded: Recorded | null = null) {
     this.#engine = engine;
+    this.#recorded = recorded;
   }
 
   get sampleRate(): number {
@@ -73,16 +90,42 @@ export class LineCache {
    * lines that couldn't be made: they stay silent, with their captions (rule 7), and are tried
    * again by the next `prepare`. One line failing doesn't stop the others. `made` is called as each
    * new sound is ready.
+   *
+   * Recorded lines come first, all at once, as they only need fetching: a film of them alone never
+   * loads the engine. One whose recording fails is made by the engine, as a line without one is.
    */
-  async prepare(lines: readonly Line[], made?: () => void): Promise<LineFailure[]> {
+  async prepare(
+    lines: readonly Line[],
+    made?: () => void,
+    { recordedOnly = false }: PrepareOptions = {},
+  ): Promise<LineFailure[]> {
     const failures: LineFailure[] = [];
     const generation = ++this.#generation;
     const wanted = new Map(lines.map((l) => [lineKey(l), l]));
     this.#wanted = new Set(wanted.keys());
     for (const key of this.#sounds.keys()) if (!wanted.has(key)) this.#sounds.delete(key);
+    // Kept only if the code still has the line once it's made.
+    const keep = (key: string, sound: Float32Array) => {
+      if (!this.#wanted.has(key) || this.#sounds.has(key)) return;
+      this.#sounds.set(key, sound);
+      made?.();
+    };
+    const recorded = this.#recorded;
+    if (recorded)
+      await Promise.all(
+        [...wanted].map(async ([key, line]) => {
+          if (this.#sounds.has(key)) return;
+          const said = await recorded(line, this.sampleRate).catch(() => null);
+          if (said) keep(key, fitToTime(said, this.sampleRate, line.seconds));
+        }),
+      );
     for (const [key, line] of wanted) {
       if (generation !== this.#generation) return failures; // newer code: that call takes over
       if (this.#sounds.has(key)) continue;
+      if (recordedOnly) {
+        failures.push({ line, message: NOT_RECORDED });
+        continue;
+      }
       let sound: Float32Array;
       try {
         sound = await makeLine(this.#engine, line);
@@ -90,11 +133,7 @@ export class LineCache {
         failures.push({ line, message: e instanceof Error ? e.message : String(e) });
         continue;
       }
-      // Kept only if the code still has the line once it's made.
-      if (this.#wanted.has(key)) {
-        this.#sounds.set(key, sound);
-        made?.();
-      }
+      keep(key, sound);
     }
     return failures;
   }

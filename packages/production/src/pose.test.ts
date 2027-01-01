@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readArchive, writeArchive } from './archive.ts';
 import { exampleProduction } from './example.ts';
 import { openProduction, saveProduction } from './file.ts';
+import { withObject } from './objects.ts';
+import { duplicateScene } from './scenes.ts';
 import { SKELETONS, jointFromAlice, jointsOf } from '@storystage/backstage';
 import {
   JOINT_ID,
@@ -331,5 +333,46 @@ describe('where joints start (format 1.21.0, spec 25 section 2.3)', () => {
     expect(isJointPlace({ x: JOINT_PLACE_MAX, y: -JOINT_PLACE_MAX, z: 0 })).toBe(true);
     for (const n of [NaN, Infinity, -Infinity, 10.5])
       expect(isJointPlace({ ...UP, x: n })).toBe(false);
+  });
+});
+
+describe('whose axes an object’s joint blocks go by (format 1.21.0)', () => {
+  const marked: Production = {
+    ...p,
+    scenes: p.scenes.map((s) => ({
+      ...s,
+      setup: {
+        ...s.setup,
+        objects: s.setup.objects.map((o) =>
+          o.id === 'penguin' ? { ...o, jointAxes: 'alice' } : o,
+        ),
+      },
+    })),
+  };
+
+  it('is saved, opened, copied with its scene, and kept through other changes', () => {
+    const file = saveProduction(marked);
+    const opened = open(file);
+    expect(opened.dropped).toEqual([]);
+    expect(opened.production).toEqual(marked);
+    expect(saveProduction(opened.production, opened.files)).toEqual(file);
+
+    const twice = duplicateScene(marked, p.scenes[0]!.id, { heading: 'Copy', label: 'Copy scene' });
+    if (!twice.ok) throw new Error(twice.refusal.code);
+    const copy = twice.step.production.scenes.find((s) => !p.scenes.some((o) => o.id === s.id))!;
+    const axes = copy.setup.objects.map((o) => [o.id, o.jointAxes]);
+    expect(axes).toContainEqual(['penguin', 'alice']);
+
+    const nod = { joints: { head: NOD } as never };
+    for (const change of [{ opacity: 0.5 }, nod, { joints: {}, jointPlaces: {} }]) {
+      const changed = withObject(marked, p.scenes[0]!.id, 'penguin', change);
+      if ('code' in changed) throw new Error(changed.code);
+      expect(objectIn(changed, 'penguin').jointAxes).toBe('alice');
+    }
+  });
+
+  it('leaves a film without it as it was, byte for byte', () => {
+    expect(JSON.stringify(open(saveProduction(p)).production)).not.toContain('jointAxes');
+    expect(saveProduction(open(saveProduction(p)).production)).toEqual(saveProduction(p));
   });
 });

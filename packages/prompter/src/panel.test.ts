@@ -381,7 +381,11 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
                     pictureLayout: 'net',
                     pictureLight: 'scene',
                   }
-                : { ...o, jointPlaces: { head: { x: 0, y: 0.25, z: 0 } } },
+                : {
+                    ...o,
+                    jointPlaces: { head: { x: 0, y: 0.25, z: 0 } },
+                    jointAxes: 'alice',
+                  },
           ),
         },
       })),
@@ -407,8 +411,8 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(sent.split('Notice board').length).toBeGreaterThan(2);
     // Of a shape's, only that it has one: not how it lies, nor how it's lit.
     expect(sent).toContain('picture\\":true');
-    for (const field of ['pictureLayout', 'pictureLight', 'frontPicture', 'jointPlaces'])
-      expect(sent).not.toContain(field);
+    const kept = ['pictureLayout', 'pictureLight', 'frontPicture', 'jointPlaces', 'jointAxes'];
+    for (const field of kept) expect(sent).not.toContain(field);
   });
 
   it("sends Backstage's lines for the request where models are placed, and none to the coach (2.7)", async () => {

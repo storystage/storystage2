@@ -1344,6 +1344,8 @@
   "voices.device.sample": "Hello. This is how Spoken steps and Read it to me sound.",
   "voices.noCast": "Each character’s voice shows here once the open film has a speak line.",
   "voices.ask": "Speak lines need their voices on this device: a {size} MB download, once. The voices stay on this device and nothing is sent anywhere.",
+  "voices.askSome.one": "One line in this film has no sound yet. New and changed lines need StoryStage’s voices on this device: a {size} MB download, once. The voices stay on this device and nothing is sent anywhere.",
+  "voices.askSome.other": "{count} lines in this film have no sound yet. New and changed lines need StoryStage’s voices on this device: a {size} MB download, once. The voices stay on this device and nothing is sent anywhere.",
   "voices.download": "Download the voices",
   "voices.tryAgain": "Try again",
   "voices.downloading": "Downloading the voices… {percent}%",

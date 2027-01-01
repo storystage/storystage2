@@ -333,6 +333,13 @@ export interface SceneObjectSetup {
    */
   readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
   /**
+   * Whose axes its joints' blocks go by (format 1.21.0). `'alice'` is for one of our models in the
+   * place of one of Alice's, whose limbs point another way: "turn left" bends an elbow as it did in
+   * Alice. It changes no pose (`joints`). Left out, they go by the model's own. Only the Alice import
+   * sets it, and it means nothing on a model that has Alice's axes already.
+   */
+  readonly jointAxes?: 'alice';
+  /**
    * A light's own values where the set-up changes them, over its Backstage item's (spec 21,
    * section 5). A stand-in with this is a light too. It means nothing on anything else.
    */
