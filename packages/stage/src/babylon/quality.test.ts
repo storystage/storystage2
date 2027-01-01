@@ -2,7 +2,7 @@ import { SCENE_BUDGET } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
 import { SETUP } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
-import { QUALITY, onIPadOrIPhone, pickRenderer } from './quality.ts';
+import { QUALITY, inSafarisEngine, onIPadOrIPhone, pickRenderer } from './quality.ts';
 import { BabylonStage } from './stage.ts';
 
 describe('the renderer', () => {
@@ -13,10 +13,29 @@ describe('the renderer', () => {
     expect(pickRenderer('webgpu', false)).toBe('webgl2');
   });
 
-  it('is WebGL2 on an iPad or iPhone, unless WebGPU is asked for by name', () => {
+  it("is WebGL2 in Safari's engine, unless WebGPU is asked for by name", () => {
     expect(pickRenderer('auto', true, true)).toBe('webgl2');
     expect(pickRenderer('webgpu', true, true)).toBe('webgpu');
     expect(pickRenderer('webgl2', true, true)).toBe('webgl2');
+  });
+
+  const webkit = 'AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+  const mac = 'Macintosh; Intel Mac OS X 10_15_7';
+  const apple = 'Apple Computer, Inc.';
+  const google = 'Google Inc.';
+  it.each([
+    ['Safari on a Mac', apple, `(${mac}) ${webkit} Version/27.3.1 Safari/605.1.15`, true],
+    ["the Mac app's page", apple, `(${mac}) ${webkit}`, true],
+    ['an iPad', apple, `(${mac}) ${webkit} Version/27.3.1 Safari/605.1.15`, true],
+    ['an iPhone', apple, `(iPhone; CPU iPhone OS 18_7 like Mac OS X) ${webkit}`, true],
+    ['Chrome on a Mac', google, `(${mac}) ${chrome}`, false],
+    ['Edge on Windows', google, `(Windows NT 10.0; Win64; x64) ${chrome} Edg/159.0.0.0`, false],
+    ['a Chromebook', google, `(X11; CrOS x86_64 14541.0.0) ${chrome}`, false],
+  ])("tells Safari's engine by its maker, not its name: %s", (_, vendor, name, safari) => {
+    const browser = { vendor, userAgent: `Mozilla/5.0 ${name}` };
+    expect(inSafarisEngine(browser)).toBe(safari);
+    expect(pickRenderer('auto', true, inSafarisEngine(browser))).toBe(safari ? 'webgl2' : 'webgpu');
   });
 
   it('knows an iPad or iPhone from a Mac, and from other touch screens', () => {

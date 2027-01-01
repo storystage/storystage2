@@ -90,7 +90,7 @@ export async function runStudioSelfTest(o: StudioSelfTestOptions): Promise<Studi
 /**
  * The renderers this device has, for the scene state step (WP18.2): WebGL2 always, and WebGPU
  * where the studio draws with it and a WebGPU stage really starts (the stage falls back to WebGL2
- * without saying, and always uses that on an iPad or iPhone).
+ * without saying, and always uses that in Safari's engine).
  */
 async function renderers(o: StudioSelfTestOptions): Promise<SelfTestRenderer[]> {
   const [{ createBabylonStage }, { hiddenCanvas }] = await Promise.all([

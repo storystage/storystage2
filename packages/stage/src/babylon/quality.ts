@@ -26,8 +26,8 @@ export const QUALITY: Readonly<Record<Quality, QualitySettings>> = {
 };
 
 /**
- * Whether this is an iPad or an iPhone. Safari on an iPad calls itself a Mac, but no Mac has a
- * touch screen. Every browser on either is taken as Safari underneath, and so is an app's page.
+ * Whether this is an iPad or an iPhone, for what those can't do and a Mac can. Safari on an iPad calls
+ * itself a Mac, but no Mac has a touch screen. Which renderer to use is asked of `inSafarisEngine`.
  */
 export function onIPadOrIPhone(device: { userAgent: string; maxTouchPoints: number }): boolean {
   return (
@@ -37,16 +37,22 @@ export function onIPadOrIPhone(device: { userAgent: string; maxTouchPoints: numb
 }
 
 /**
- * The renderer to try first. A stage that asks for WebGPU on a device without it gets WebGL2, and so
- * does one on an iPad or iPhone unless it asks for WebGPU by name. Measured on the reference iPad
- * (Safari 27.3.1, 1 Jan 2027), with one person in each stage: WebGPU lost its graphics at the
- * tenth new stage in one page, and WebGL2 made all 30. The studio makes one each time a view opens.
+ * Whether Safari's engine draws the page: in Safari on a Mac, an iPad or an iPhone, and in our Mac
+ * app. Told by the browser's maker, not its name: an app's page needn't say "Safari", and an iPad
+ * calls itself a Mac. Chrome and Edge on a Mac have another engine, and say "Google Inc.".
  */
-export function pickRenderer(
-  choice: RendererChoice,
-  webgpu: boolean,
-  appleTouch = false,
-): Renderer {
-  if (choice === 'auto' && appleTouch) return 'webgl2';
+export function inSafarisEngine(browser: { vendor: string }): boolean {
+  return browser.vendor === 'Apple Computer, Inc.';
+}
+
+/**
+ * The renderer to try first. A stage that asks for WebGPU on a device without it gets WebGL2, and so
+ * does one in Safari's engine unless it asks for WebGPU by name. WebGPU was measured on an iPad only
+ * (the reference one, Safari 27.3.1, 1 Jan 2027), with one person in each stage: it lost its graphics
+ * at the tenth new stage in one page. The studio makes one each time a view opens. Macs and iPhones
+ * are a precaution, as they have the same engine. WebGL2 made all 30 on the iPad and on three Macs.
+ */
+export function pickRenderer(choice: RendererChoice, webgpu: boolean, safari = false): Renderer {
+  if (choice === 'auto' && safari) return 'webgl2';
   return choice !== 'webgl2' && webgpu ? 'webgpu' : 'webgl2';
 }
