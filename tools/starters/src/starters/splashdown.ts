@@ -66,7 +66,7 @@ export const splashdown: StarterSpec = {
         { name: 'rock3', model: rock(5), class: 'Prop', at: [1.9, 0, 2.4], scale: 2 },
         { name: 'earth', model: planet('earth'), class: 'Prop', at: [12, 16, 80] },
       ],
-      markers: [{ name: 'byTheLander', at: [-0.84, 0, 5.2] }],
+      markers: [{ name: 'byTheLander', at: [-0.74, 0, 5.09] }],
       start: [
         call('camera', 'frameShot', ['medium', 'astronaut'], {}, 'f1-1'),
         call('astronaut', 'say', ['Three moon rocks, packed and safe.'], {}, 'f1-1'),
