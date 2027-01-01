@@ -17,6 +17,7 @@ import {
   type Value,
   type Vec3,
 } from '@storystage/story-api';
+import { jointsOf, skeletonOf } from '@storystage/backstage';
 import { describe, expect, it } from 'vitest';
 import { aliceJoints } from './alice-joints.ts';
 import { axisTurns, conjugate, mul, rotate, sub, unit, v } from './math.ts';
@@ -148,6 +149,36 @@ describe('Alice’s axes at each joint', () => {
     // A block that stands in for somebody has every joint in one place.
     const block = new Map([...rest.keys()].map((joint) => [joint, v(0, 1, 0)]));
     expect(aliceJoints(block, new Map(), PARENTS)).toBeNull();
+  });
+});
+
+describe('a mark that stayed when another model was chosen', () => {
+  const placed = (ids: readonly string[]) =>
+    new Map(ids.map((id, i) => [J(id), v(Math.sin(i), 0.1 * i, Math.cos(i))]));
+
+  it.each(['Quadruped', 'Flyer', 'Swimmer', 'Slitherer'] as const)(
+    'means nothing on a %s',
+    (cls) => {
+      const rest = placed(jointsOf(skeletonOf(cls)!).map(({ id }) => id));
+      expect(aliceJoints(rest, odd(rest), parentsOf(cls, undefined))).toBeNull();
+    },
+  );
+
+  it('means nothing on a prop, which has no joints', () => {
+    expect(aliceJoints(new Map(), new Map(), parentsOf('Prop', undefined))).toBeNull();
+  });
+
+  it('counts on any person whose limbs go another way from Alice’s, whoever made them', () => {
+    // As our people have them, along the bone is up; a school's own may have it any way at all.
+    const rest = body(0.6);
+    const made = alices(rest, odd(rest));
+    for (const by of [axisTurns(v(1, 0, 0), 0.25), axisTurns(v(0, 1, 0), 0.25)]) {
+      const own = new Map([...made].map(([joint, q]) => [joint, mul(q, by)]));
+      const table = aliceJoints(rest, own, PARENTS)!;
+      for (const [joint, q] of made)
+        for (const way of Object.values(DIRECTIONS))
+          near(rotate(mul(own.get(joint)!, table.get(joint)!), way), rotate(q, way), joint);
+    }
   });
 });
 
