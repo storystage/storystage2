@@ -2,7 +2,8 @@
  * Closing the window in the desktop apps (spec 05 section 6.7; spec 07 section 9.2): the app holds
  * the close and asks here. The box being typed in passes its words on, the film is saved, and the
  * window closes. If the film can't be saved, or an exported film isn't finished or saved, it stays
- * open and asks the person. In the browser version `useSaving`'s `beforeunload` asks instead.
+ * open and asks the person. In the browser version `beforeunload` asks instead: `useSaving`'s for the
+ * film, and one here for an exported film.
  */
 import type { AppClosing } from '@storystage/host';
 import { Button, Dialog } from '@storystage/ui';
@@ -53,6 +54,18 @@ export function useClosing({
   useEffect(() => {
     now.current = { save, exporting };
   });
+  // The browser version: closing the tab would lose the exported film. The browser asks, in words of
+  // its own.
+  useEffect(() => {
+    if (closing) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (!now.current.exporting()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [closing]);
   useEffect(
     () =>
       closing?.onClose(async () => {

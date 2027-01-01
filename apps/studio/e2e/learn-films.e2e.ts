@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseObjectByPointer, flyoutBlock } from './parity/ways.ts';
+import { standInFolder } from './filmFolder.ts';
 
 // Learn's guided films, each finished by the clicks a learner makes (the owner, 25 Dec 2026):
 // every step's Show me where rings something, the step is done as its words say, and Check my step
@@ -215,13 +216,7 @@ test('films 1, 2 and 3, one after the other from a new film', async ({ page }) =
 
 test('film 4, to a film saved in a folder', async ({ page }) => {
   test.setTimeout(240_000);
-  // The browser's folder picker, which a test can't drive: a folder that takes the files.
-  await page.addInitScript(() => {
-    const file = { createWritable: async () => ({ write: async () => {}, close: async () => {} }) };
-    (window as unknown as Record<string, unknown>).showDirectoryPicker = async () => ({
-      getFileHandle: async () => file,
-    });
-  });
+  await standInFolder(page);
   await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/?example');
   await page.evaluate(() => localStorage.clear());
@@ -245,8 +240,9 @@ test('film 4, to a film saved in a folder', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: 'Export film' });
     await dialog.getByRole('textbox', { name: 'Under the title' }).fill('A film by Willow Class');
     await dialog.getByRole('button', { name: 'Export film' }).click();
-    await dialog.getByRole('button', { name: 'Choose a folder…' }).click({ timeout: 150_000 });
-    await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible();
+    await expect(dialog.getByText(/is saved, with its captions beside it\./)).toBeVisible({
+      timeout: 150_000,
+    });
     await dialog.getByRole('button', { name: 'Close' }).first().click();
   });
   await finish(card);

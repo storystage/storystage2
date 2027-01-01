@@ -49,6 +49,7 @@ it('has one code per cause, including the two S4 shows', () => {
     'invalid',
     'too_big',
     'cancelled',
+    'unsupported',
     'internal',
   ]);
 });

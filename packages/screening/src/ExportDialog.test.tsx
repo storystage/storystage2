@@ -1,6 +1,7 @@
 import type { Timeline } from '@storystage/playback';
 import { nodeId, type Statement } from '@storystage/ast';
 import { exampleProduction, sceneId, withFilmKind, type Production } from '@storystage/production';
+import { estimateBytes, longestFilm } from '@storystage/export';
 import { micros } from '@storystage/story-api';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -81,12 +82,15 @@ describe('ExportDialog', () => {
       true,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
-    expect(props.onExport).toHaveBeenCalledWith({
-      titleCard: true,
-      byline: 'A film by Ana and Sam',
-      captionsOnPicture: true,
-      resolution: '720p',
-    });
+    expect(props.onExport).toHaveBeenCalledWith(
+      {
+        titleCard: true,
+        byline: 'A film by Ana and Sam',
+        captionsOnPicture: true,
+        resolution: '720p',
+      },
+      expect.any(Number),
+    );
   });
 
   it('follows the names in the credits until the learner types a byline (WP11.8)', async () => {
@@ -146,7 +150,10 @@ describe('ExportDialog', () => {
     expect(screen.getByText('The file will be about 182 MB.')).toBeTruthy();
     expect(screen.getByText(/^4K looks sharpest.*takes much longer to make\.$/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
-    expect(props.onExport).toHaveBeenCalledWith(expect.objectContaining({ resolution: '4k' }));
+    expect(props.onExport).toHaveBeenCalledWith(
+      expect.objectContaining({ resolution: '4k' }),
+      expect.any(Number),
+    );
   });
 
   it('says before exporting that a film is too long for 4K, its credits included', async () => {
@@ -241,6 +248,102 @@ describe('ExportDialog', () => {
     expect(screen.queryByText(/scenes after it/)).toBeNull();
   });
 
+  describe('a film of over 10 minutes (11.11)', () => {
+    /** Three scenes, of 6, 5 and 1 minutes. */
+    const long = (): Timeline => {
+      const [one, two] = timeline().scenes;
+      const at = (minutes: number) => micros(minutes * 60);
+      return {
+        ...timeline(),
+        scenes: [
+          { ...one!, start: at(0), length: at(6), own: at(6) },
+          { ...two!, start: at(6), length: at(5), own: at(5) },
+          { ...two!, scene: sceneId('s3'), start: at(11), length: at(1), own: at(1) },
+        ],
+        length: at(12),
+      };
+    };
+    // The app is named only while it makes 15 minutes itself, so raising its line in `size.ts` is
+    // all it takes.
+    const app = { toDisk: true, computer: 'windowsApp' } as const;
+    const ELSEWHERE =
+      longestFilm(app) > micros(600)
+        ? 'To make a film of up to 15 minutes, use the Windows app, or Chrome or Edge on a Windows computer.'
+        : 'To make a film of up to 15 minutes, use Chrome or Edge on a Windows computer.';
+    const stops = /Scene 2 would still be playing after 10 minutes.*The scenes after it won’t be/;
+    const notes = () => document.querySelector('.sr-export')!.textContent!;
+
+    it('says where it stops, and where to make a longer one, on a device that holds it in memory', () => {
+      setup({ timeline: long() });
+      expect(notes()).toMatch(stops);
+      expect(notes()).toContain(ELSEWHERE);
+      // Nothing in it goes on for ever.
+      expect(notes()).not.toContain('loop');
+      // The size is of what will be made.
+      const made = estimateBytes(604, '720p') / 1_000_000;
+      expect(notes()).toContain(`The file will be about ${Math.round(made)} MB.`);
+      expect(screen.getByRole('button', { name: 'Export film' })).toHaveProperty('disabled', false);
+    });
+
+    it('says nothing where it’s written to the disk as it’s made', () => {
+      setup({ timeline: long(), device: { toDisk: true } });
+      expect(notes()).not.toMatch(/minutes/);
+    });
+
+    it.skipIf(longestFilm(app) > micros(600))(
+      'sends the Windows app’s own learners to a browser, until a long one has been made in the app',
+      () => {
+        setup({ timeline: long(), device: app });
+        expect(notes()).toMatch(stops);
+        expect(notes()).toContain(
+          'To make a film of up to 15 minutes, choose Save a copy in the Film menu. Then go to app.storystage.org in Chrome or Edge on this computer, and choose Open a copy.',
+        );
+        expect(notes()).not.toContain('the Windows app');
+      },
+    );
+
+    const chromebook = { toDisk: true, computer: 'chromebook' } as const;
+    const chromebookMakesLong = longestFilm(chromebook) > micros(600);
+
+    it.skipIf(chromebookMakesLong)(
+      'stops at 10 minutes on a Chromebook at any size, for now, and never sends it to a Chromebook',
+      async () => {
+        setup({ timeline: long(), device: chromebook });
+        for (const size of ['720p', '1080p']) {
+          await userEvent.click(screen.getByRole('radio', { name: size }));
+          expect(notes()).toMatch(stops);
+          expect(notes()).toContain(ELSEWHERE);
+        }
+      },
+    );
+
+    // For when its limit in `size.ts` is raised.
+    it.runIf(chromebookMakesLong)('sends a Chromebook to 720p', async () => {
+      setup({ timeline: long(), device: chromebook });
+      expect(notes()).not.toMatch(/minutes/);
+      await userEvent.click(screen.getByRole('radio', { name: '1080p' }));
+      expect(notes()).toMatch(stops);
+      expect(notes()).toContain('To export up to 15 minutes, choose 720p.');
+    });
+
+    it('stops one that never ends at 15 minutes, with nowhere longer to go', () => {
+      const film: Timeline = { ...long(), length: micros(900), end: { kind: 'cap' } };
+      setup({ timeline: film, device: { toDisk: true } });
+      expect(notes()).toContain('Scene 3 would still be playing after 15 minutes');
+      expect(notes()).toContain('look for a loop that never ends');
+      expect(notes()).not.toMatch(/up to 15 minutes/);
+      cleanup();
+      // Nor on a device that stops at 10: somewhere else, it would only stop at 15.
+      setup({ timeline: film });
+      expect(notes()).toContain('Scene 2 would still be playing after 10 minutes');
+      expect(notes()).toContain('look for a loop that never ends');
+      expect(notes()).not.toMatch(/up to 15 minutes/);
+      cleanup();
+      setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
+      expect(notes()).toContain('The film is longer than 15 minutes, so it stops there.');
+    });
+  });
+
   it('takes a game measured part-way to be as long as a film can be (S1, 30 Dec)', () => {
     const part: Timeline = { ...timeline(), lines: [], end: { kind: 'goesOn' } };
     const later =
@@ -261,6 +364,20 @@ describe('ExportDialog', () => {
     cleanup();
     setup({ timeline: { ...part, length: micros(600), end: { kind: 'cap' } }, fourK: true });
     expect(about()).toBe(early);
+    cleanup();
+    // Written to the disk, it may be 15 minutes long.
+    setup({ timeline: part, device: { toDisk: true } });
+    expect(screen.getByText(/^Scene 2 may still be playing after 15 minutes\./)).toBeTruthy();
+    expect(about()).not.toBe(early);
+    cleanup();
+    // What's measured is over the limit already: it does stop there, and where is known.
+    const [one, two] = part.scenes;
+    const eleven = [
+      { ...one!, start: micros(0), length: micros(660), own: micros(660) },
+      { ...two!, start: micros(660), length: micros(30), own: micros(30) },
+    ];
+    setup({ timeline: { ...part, scenes: eleven, length: micros(690) } });
+    expect(screen.getByText(/^Scene 1 would still be playing after 10 minutes/)).toBeTruthy();
   });
 
   it('refuses before it starts when a model may not leave the school, with the reasons', () => {
@@ -412,11 +529,6 @@ describe('ExportDialog', () => {
     it('is saved by itself, and the words say so', () => {
       setup({ job: { kind: 'done', name: 'Kite', capped: false, captions: false } });
       expect(screen.getByRole('status').textContent).toBe('Kite is saved.');
-      cleanup();
-      setup({ job: { kind: 'unsaved', name: 'Kite', captions: false }, saveTo: 'folder' });
-      expect(screen.getByRole('status').textContent).toBe(
-        'Kite is made. Now choose a folder for it. Videos is a good place. The browser won’t save straight into Documents, Desktop or Downloads, so choose a folder inside one of those, or make a new folder.',
-      );
     });
   });
 
@@ -462,17 +574,71 @@ describe('ExportDialog', () => {
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
   });
 
-  it('in a browser that asks for a folder, says what goes in it and where', async () => {
-    const props = setup({ job: { kind: 'unsaved', name: 'The Lost Penguin' }, saveTo: 'folder' });
-    const status = screen.getByRole('status').textContent ?? '';
-    expect(status).toContain('The Lost Penguin is made. Now choose a folder for it');
-    expect(status).toContain('the film and its two caption files all go there');
-    expect(status).toContain('Videos is a good place');
-    expect(status).toContain('Documents, Desktop or Downloads, so choose a folder inside one');
-    expect(status).toContain('or make a new folder.');
-    expect(screen.queryByRole('button', { name: 'Save it' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Choose a folder…' }));
+  it('in a browser that asks for a folder, says so before Export film is pressed', () => {
+    const folder = /^When you press Export film, the browser asks where to save it\./;
+    setup({ saveTo: 'folder' });
+    const note = screen.getByText(folder).textContent ?? '';
+    expect(note).toContain('Make a new folder for your films');
+    expect(note).toContain(
+      'Documents, Desktop or Downloads, but a folder inside one of them is fine',
+    );
+    // Read out with the button it's about.
+    const button = screen.getByRole('button', { name: 'Export film' });
+    const described = button.getAttribute('aria-describedby')!.split(' ');
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(note);
+    cleanup();
+    setup();
+    expect(screen.queryByText(folder)).toBeNull();
+    cleanup();
+    setup({
+      saveTo: 'folder',
+      job: { kind: 'running', step: 'frames', fraction: 0.1, secondsLeft: 90 },
+    });
+    expect(screen.queryByText(folder)).toBeNull();
+    // Nor beside Try again, Save it or Save the captions: it names Export film, and was read before.
+    for (const job of [
+      { kind: 'failed', words: 'No room.' },
+      { kind: 'unsaved', name: 'Kite' },
+      { kind: 'done', name: 'Kite', capped: false, captionsLeft: true },
+    ] as const) {
+      cleanup();
+      setup({ saveTo: 'folder', job });
+      expect(screen.queryByText(folder)).toBeNull();
+    }
+    cleanup();
+    setup({ saveTo: 'folder', job: { kind: 'done', name: 'Kite', capped: false } });
+    expect(screen.getByText(folder)).toBeTruthy();
+  });
+
+  it('says to leave the place alone while a film is written there', () => {
+    const running = { kind: 'running', step: 'frames', fraction: 0.1, secondsLeft: 90 } as const;
+    const saved = /^Keep StoryStage open and the computer awake until the film is finished/;
+    setup({ job: running, device: { toDisk: true } });
+    expect(screen.getByText(saved).textContent).toContain('USB stick, leave it in');
+    cleanup();
+    setup({ job: running });
+    expect(screen.queryByText(saved)).toBeNull();
+  });
+
+  it('says when a saved film’s captions aren’t, and saves those', async () => {
+    const props = setup({
+      job: { kind: 'done', name: 'Kite (2)', capped: false, captions: true, captionsLeft: true },
+    });
+    const { textContent } = screen.getByRole('alert');
+    expect(textContent).toBe('Kite (2) is saved, but its caption files aren’t.');
+    expect(screen.queryByText(/with its captions beside it/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save the captions' }));
     expect(props.onSaveAgain).toHaveBeenCalledOnce();
+    // Or another film.
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    expect(props.onExport).toHaveBeenCalledOnce();
+  });
+
+  it('gives how long the film is with the choices, for the room it needs', async () => {
+    const props = setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    // A minute, and the title card.
+    expect(props.onExport).toHaveBeenCalledWith(expect.objectContaining({ titleCard: true }), 64);
   });
 
   it('offers Export film beside Save it, for a learner who changed the film', async () => {

@@ -6,12 +6,13 @@
  */
 import type { NodeId } from '@storystage/ast';
 import { micros, type Micros } from '@storystage/story-api';
+import { FILM_CAP } from './measure.ts';
 import type { Playback } from './playback.ts';
 
 export interface FastForwardOptions {
   /** One step's length. Default a frame at 30 frames a second. */
   readonly step?: Micros;
-  /** How far to go at most, looking for a block. Default 10 minutes (the export's cap). */
+  /** How far to go at most, looking for a block. Default the longest film (`FILM_CAP`). */
   readonly limit?: Micros;
 }
 
@@ -33,7 +34,7 @@ export async function fastForward(
   options: FastForwardOptions = {},
 ): Promise<FastForwarded> {
   const step = options.step ?? micros(1 / 30);
-  const limit = typeof to === 'number' ? to : from + (options.limit ?? micros(600));
+  const limit = typeof to === 'number' ? to : from + (options.limit ?? FILM_CAP);
   /** The film time the block starts at: the runtime runs ahead, so the picture gets there later. */
   let seen: Micros | null = null;
   const stop =
