@@ -476,6 +476,41 @@ describe('a joint that moves as the film plays', () => {
     ],
   };
 
+  it("goes by Alice's axes on one of our models that is marked for it, limb by limb", async () => {
+    const SIDES = ['left', 'right'];
+    const by = (part: string, x: number, start: number) =>
+      SIDES.map((side) => ({
+        ...{ object: pat, kind: 'jointMove', joint: J(side + part), along: 'joint' },
+        ...{ by: v(x, 0, 0), start: micros(start), duration: micros(0.5) },
+      }));
+    const commands = [
+      ...[...by('Foot', 0.25, 0), ...by('LowerLeg', 0.25, 1), ...by('LowerArm', 0.5, 2)],
+      ...[...by('Hand', -0.5, 3), ...by('UpperArm', 0.25, 4)],
+    ];
+    for (const model of [{ twisted: true }, { arms: 'A', twisted: true }] as Model[]) {
+      const doing = { model, commands, setup: { jointAxes: 'alice' } } as const;
+      const [played, was] = [await scene(doing), (await scene({ model })).at(0)];
+      for (const t of [0.3, 0.9, 1.4, 1.9, 2.3, 3.4, 4.2, 5]) {
+        const now = played.at(t);
+        for (const [joint, { drawn, known }] of now) {
+          const off = sub(was.get(joint)!.drawn, was.get(joint)!.known);
+          near(sub(drawn, known), off, `${joint} at ${t}`, 0.006);
+        }
+      }
+      // A leg's "left" is the person's, whatever way its maker turned the bone.
+      for (const side of SIDES) {
+        const shin = sub(drawn(played.at(5), `${side}LowerLeg`), drawn(was, `${side}LowerLeg`));
+        expect(length(shin), side).toBeCloseTo(0.25, 2);
+        // They stand with their legs a little apart, so it's a little off level.
+        expect(shin.x, side).toBeGreaterThan(0.24);
+      }
+      const jumped = await scene(doing);
+      jumped.at(5);
+      expect(played.stage.stateHash()).toBe(jumped.stage.stateHash());
+      for (const { stage } of [played, jumped]) stage.dispose();
+    }
+  });
+
   it('is the same played, jumped to and looked back at', async () => {
     const [jumped, played] = [await scene(busy), await scene(busy)];
     for (const t of [0.7, 1.6, 2.5]) {
