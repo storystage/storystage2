@@ -101,7 +101,7 @@ These are the parts WP4.5–4.6's commands use ("Character actions", below).
   Weights under 1 leave the rest to the model's resting pose, and weights over 1 are scaled down to 1.
 - **Order.** The clips come first, then each joint's own turn on top of them, then where joints have moved to, then reaching, then looking.
 - **Joints out of their usual place** (spec 25, section 2; `moved-joints.ts`). An Alice world can start with somebody's shoulder further out than their model has it (`SceneObjectSetup.jointPlaces`). **A joint that has moved is the same as a model made with that joint in another place:** what hangs from it goes with it, and turns work as they did.
-  - **What hangs from what** is the model's own. In Alice's skeletons the spine is beside the hips, so moving the hips moves only the legs.
+  - **What hangs from what** is the model's own. In Alice's skeletons the spine is beside the hips, so moving or turning the hips takes only the legs (`hipsApart`).
   - **What somebody stands, sits and steps by** is the model as it was made (`Body.ownPlaces`): a foot moved 10 cm down would otherwise lift them off the ground. Where things are, reaching and looking go by the joints as they are now (`Body.places`).
   - **The rods for touching** are fixed to the joints and measured on the model as it was made, or they'd move twice.
   - **Touching and coming near** go by the object's box, which a moved joint doesn't change, as a pose doesn't.

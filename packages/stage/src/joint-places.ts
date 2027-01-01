@@ -19,7 +19,7 @@ import type { Body } from './humanoid/body.ts';
 import { modelTurns, type HumanPose } from './humanoid/pose.ts';
 import { restCorrections } from './humanoid/rest.ts';
 import { IDENTITY_Q, add, conjugate, length, mul, rotate, sub, unit } from './math.ts';
-import { parentsOf, upFrom } from './moved-joints.ts';
+import { hipsApart, parentsOf, upFrom } from './moved-joints.ts';
 import type { Rod } from './rods.ts';
 
 type Turns = ReadonlyMap<JointName, Quat>;
@@ -54,6 +54,20 @@ function wholePose({ rest, made, facing, turned, body, shown }: JointsNow): Huma
   return { turns, hips: shown.human.hips };
 }
 
+const HIPS = 'hips' as JointName;
+
+/**
+ * Somebody without the learner's own turn of their hips, when it takes their legs alone, as in
+ * Alice's people (`hipsApart`): how all but their hips and legs are. Null for anyone else.
+ */
+function hipsStill(now: JointsNow): JointsNow | null {
+  if (!now.body || !now.turned.has(HIPS) || !hipsApart(parentsOf(now.cls, now.parents)))
+    return null;
+  const turned = new Map(now.turned);
+  turned.delete(HIPS);
+  return { ...now, turned };
+}
+
 /** The joint that a worn pair of wings goes with: the highest of these that the wearer has. */
 const BACK = ['upperChest', 'chest', 'spine'] as JointName[];
 
@@ -62,7 +76,7 @@ const BACK = ['upperChest', 'chest', 'spine'] as JointName[];
  * a T-pose; null for anyone the stage doesn't pose.
  */
 export function backNow(now: JointsNow): { position: Vec3; rotation: Quat } | null {
-  const pose = wholePose(now);
+  const pose = wholePose(hipsStill(now) ?? now);
   const joint = BACK.find((j) => now.rest.has(j));
   if (!pose || !joint) return null;
   const position = now.body!.places(pose).get(joint);
@@ -87,6 +101,19 @@ function frames(now: JointsNow): Frames {
 }
 
 function placed(now: JointsNow): Frames {
+  const still = hipsStill(now);
+  if (!still) return posed(now);
+  const [others, legs] = [posed(still), posed(now)];
+  const parents = parentsOf(now.cls, now.parents);
+  return (joint) => {
+    if (![...upFrom(joint, parents)].includes(HIPS)) return others(joint);
+    const [f, hips, from] = [legs(joint), others(HIPS), legs(HIPS)];
+    // Hips that have moved turn where they are.
+    return f && hips && from && { at: add(f.at, sub(hips.at, from.at)), turn: f.turn };
+  };
+}
+
+function posed(now: JointsNow): Frames {
   const pose = wholePose(now);
   if (!pose) return swung(now);
   const straight = restCorrections(now.made ?? now.rest);
@@ -102,9 +129,9 @@ function placed(now: JointsNow): Frames {
 
 /**
  * From the joint up: each one above it that has turned swings it round, as far as one that's already
- * `posed`. A person's mouth goes where their head has gone.
+ * `known`. A person's mouth goes where their head has gone.
  */
-function swung(now: JointsNow, posed: Frames = () => null): Frames {
+function swung(now: JointsNow, known: Frames = () => null): Frames {
   const { cls, rest, facing, turned, shown } = now;
   const parents = parentsOf(cls, now.parents);
   return (joint) => {
@@ -115,12 +142,8 @@ function swung(now: JointsNow, posed: Frames = () => null): Frames {
     for (const above of upFrom(joint, parents)) {
       const pivot = rest.get(above);
       if (!pivot) continue;
-      const known = posed(above);
-      if (known)
-        return {
-          at: add(known.at, rotate(known.turn, sub(at, pivot))),
-          turn: mul(known.turn, turn),
-        };
+      const f = known(above);
+      if (f) return { at: add(f.at, rotate(f.turn, sub(at, pivot))), turn: mul(f.turn, turn) };
       const own = turned.get(above);
       const coded = shown.turns?.get(above);
       if (!own && !coded) continue;
