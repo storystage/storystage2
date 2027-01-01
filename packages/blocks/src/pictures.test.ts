@@ -126,9 +126,42 @@ describe('a choice with pictures', () => {
       ]);
     expect(picturedChoice(painted('#006edb'), PAINT, undefined)).toEqual({
       place: { kind: 'value', node: 'pcrcol', slot: 'args', param: 'paint' },
-      current: 'mixed blue',
+      current: 'mixed blue (#006EDB)',
     });
     expect(picturedChoice(painted('blueish'), PAINT, undefined)).toBeNull();
+  });
+
+  it('asks for any colour, as Blockly’s own list can’t ask for a code', () => {
+    const SKY = nodeId('pcskyy');
+    const withSky = (value: Expression) =>
+      applyEdits(program(), [
+        {
+          kind: 'insert',
+          parent: program().types[0]!.methods[0]!.id,
+          slot: 'body',
+          index: 0,
+          label: '',
+          node: {
+            id: nodeId('pcsets'),
+            kind: 'call',
+            target: { id: nodeId('pcowns'), kind: 'this' },
+            callee: { kind: 'story', name: 'setAtmosphereColor' },
+            args: { color: value },
+            details: {},
+          },
+        },
+      ]);
+    const place = { kind: 'value', node: 'pcsets', slot: 'args', param: 'color' };
+    expect(
+      picturedChoice(
+        withSky({ id: SKY, kind: 'enum', type: 'Color', value: 'red' }),
+        SKY,
+        undefined,
+      ),
+    ).toEqual({ place, current: 'red' });
+    expect(
+      picturedChoice(withSky({ id: SKY, kind: 'text', value: '#006edb' }), SKY, undefined),
+    ).toEqual({ place, current: 'mixed blue (#006EDB)' });
   });
 
   it('opens Blockly’s own drop-down only when the shared menu isn’t opened', () => {

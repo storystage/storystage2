@@ -524,7 +524,8 @@
 }
 
 .tl-ask-input:focus-visible,
-.tl-ask-ok:focus-visible {
+.tl-ask-ok:focus-visible,
+.tl-ask-cancel:focus-visible {
   outline: 3px solid var(--tl-focus);
   outline-offset: 2px;
 }
@@ -543,6 +544,52 @@
   color: var(--tl-action-text);
   font: inherit;
   font-weight: 700;
+  cursor: pointer;
+}
+
+/* A colour's code: the colour beside the box, and two buttons. */
+.tl-ask-colour {
+  max-width: 320px;
+}
+
+.tl-ask-row,
+.tl-ask-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.tl-ask-row .tl-ask-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-ask-patch {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--tl-program-line);
+  border-radius: 6px;
+}
+
+.tl-ask-patch[data-none] {
+  border-style: dashed;
+}
+
+.tl-ask-actions .tl-ask-ok {
+  flex: 1;
+  padding: 0 12px;
+}
+
+.tl-ask-cancel {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--tl-program-line);
+  border-radius: 6px;
+  background: none;
+  color: var(--tl-ink);
+  font: inherit;
   cursor: pointer;
 }
 

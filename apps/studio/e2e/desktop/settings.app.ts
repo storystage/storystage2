@@ -87,7 +87,7 @@ async function openSettings(): Promise<Page> {
   if (await list.isVisible())
     await page
       .getByRole('row')
-      .filter({ hasNotText: /^New film$/ })
+      .filter({ hasNotText: /^New film or interactive experience$/ })
       .first()
       .click();
   await button.click({ timeout: 90_000 });

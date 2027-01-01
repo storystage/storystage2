@@ -1,4 +1,4 @@
-import { applyEdits, indexProgram, type NodeId } from '@storystage/ast';
+import { applyEdits, indexProgram, nodeId, type Expression, type NodeId } from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,8 +8,8 @@ import { fixture, IDS } from './fixture.ts';
 
 let editor: TileEditor | null = null;
 
-function setup(focus: NodeId = IDS.say) {
-  const host = new TestHost(fixture(), { apply: (p, edits) => applyEdits(p, edits) });
+function setup(focus: NodeId = IDS.say, program = fixture()) {
+  const host = new TestHost(program, { apply: (p, edits) => applyEdits(p, edits) });
   const element = document.createElement('div');
   document.body.append(element);
   editor = new TileEditor();
@@ -178,6 +178,83 @@ describe('values (spec 14, 3e)', () => {
     await user.type(field, '2.5{Enter}');
     expect(item('cat move forward 2.5 how long 2')).toBeTruthy();
     expect(last(host)).toBe('Change 1 to 2.5 in cat move');
+  });
+
+  describe('a colour by its code', () => {
+    const CALL = nodeId('skyset');
+    const withSky = (color: Expression) =>
+      applyEdits(fixture(), [
+        {
+          kind: 'insert',
+          parent: IDS.main,
+          slot: 'body',
+          index: 0,
+          label: '',
+          node: {
+            id: CALL,
+            kind: 'call',
+            target: { id: nodeId('skythi'), kind: 'this' },
+            callee: { kind: 'story', name: 'setAtmosphereColor' },
+            args: { color },
+            details: {},
+          },
+        },
+      ]);
+    const red: Expression = { id: nodeId('skyred'), kind: 'enum', type: 'Color', value: 'red' };
+    const sky = (host: TestHost) => {
+      const found = indexProgram(host.program()).get(CALL)?.node;
+      return found?.kind === 'call' ? found.args['color'] : undefined;
+    };
+    async function opened() {
+      const made = setup(CALL, withSky(red));
+      await made.user.click(screen.getByText('red', { selector: '.tl-pill' }));
+      await made.user.click(await option('Type a colour code…'));
+      const field = await screen.findByRole<HTMLInputElement>('textbox', {
+        name: 'Colour code (hex)',
+      });
+      return { ...made, field };
+    }
+
+    it('starts with the code there now, shows the colour, and sets it in one step', async () => {
+      const { host, user, field } = await opened();
+      expect(field.value).toBe('#FF0000');
+      await user.clear(field);
+      await user.type(field, '3a7bd5');
+      expect(screen.getByRole('status').textContent).toBe('mixed blue');
+      expect(document.querySelector<HTMLElement>('.tl-ask-patch')!.style.background).toBe(
+        '#3a7bd5',
+      );
+      expect(host.changes).toHaveLength(0);
+      await user.keyboard('{Enter}');
+      expect(sky(host)).toMatchObject({ kind: 'text', value: '#3a7bd5' });
+      expect(host.changes).toHaveLength(1);
+      expect(screen.getByText('mixed blue (#3A7BD5)', { selector: '.tl-pill' })).toBeTruthy();
+    });
+
+    it('says why a wrong one isn’t taken, only once it’s used, and keeps what was typed', async () => {
+      const { host, user, field } = await opened();
+      await user.clear(field);
+      await user.type(field, 'bluish');
+      expect(screen.queryByRole('alert')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Use this colour' }));
+      expect(screen.getByRole('alert').textContent).toMatch(/^That isn’t a colour code\./);
+      expect(field.value).toBe('bluish');
+      expect(host.changes).toHaveLength(0);
+    });
+
+    it('leaves the colour as it was with Escape or Cancel', async () => {
+      const { host, user, field } = await opened();
+      await user.clear(field);
+      await user.type(field, '#3a7bd5{Escape}');
+      expect(screen.queryByRole('textbox')).toBeNull();
+      await user.click(screen.getByText('red', { selector: '.tl-pill' }));
+      await user.click(await option('Type a colour code…'));
+      await screen.findByRole('textbox', { name: 'Colour code (hex)' });
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(sky(host)).toEqual(red);
+      expect(host.changes).toHaveLength(0);
+    });
   });
 
   it('adds a detail, then asks for its value', async () => {

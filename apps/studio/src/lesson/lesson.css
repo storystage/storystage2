@@ -150,6 +150,10 @@
   min-height: 3em;
   white-space: normal;
 }
+/* The way to start one is read whole too, on two lines where the card is narrow. */
+.ls-film[data-new] .ls-film-name {
+  white-space: normal;
+}
 .ls-film-when {
   flex-basis: 100%;
   font-size: calc(14px * var(--ss-text-size, 1));
