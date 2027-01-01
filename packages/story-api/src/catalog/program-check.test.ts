@@ -199,12 +199,18 @@ describe('blocks', () => {
     expect(check([sneak])).toHaveLength(1);
   });
 
-  it('keeps joints to turning', () => {
+  it('takes a joint’s turns, and the three moves a film from Alice can have', () => {
     const elbow = fn(cat(), 'getJoint', { joint: choice('JointId', 'leftLowerArm') });
     const turn = { direction: choice('TurnDirection', 'left'), amount: num(0.25) };
     expect(check([call(elbow, 'turn', turn)])).toEqual([]);
-    const again = fn(cat(), 'getJoint', { joint: choice('JointId', 'leftLowerArm') });
-    expect(check([call(again, 'move', move())])).toHaveLength(1);
+    const again = () => fn(cat(), 'getJoint', { joint: choice('JointId', 'leftLowerArm') });
+    expect(check([call(again(), 'move', move())])).toEqual([]);
+    const toward = { target: cat(), amount: num(0.1) };
+    expect(check([call(again(), 'moveToward', toward)])).toEqual([]);
+    expect(check([call(again(), 'moveTo', { target: cat() })])).toHaveLength(1);
+    // No `asSeenBy`, which an object's move has.
+    const seen = { ...call(again(), 'move', move()), details: { asSeenBy: cat() } };
+    expect(check([seen])).toHaveLength(1);
   });
 
   it('refuses a function standing on its own, and a procedure used as a value', () => {

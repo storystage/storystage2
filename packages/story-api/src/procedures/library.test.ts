@@ -130,6 +130,42 @@ describe('procedures', () => {
     expect(sent[0]).toMatchObject({ kind: 'moveToward', target: 'dog', amount: -2 });
   });
 
+  it('move a joint of a film from Alice along its own axes (spec 25, section 2.4)', () => {
+    const target = { kind: 'joint', object: 'cat', joint: 'leftUpperArm' } as const;
+    const args = { direction: choice('MoveDirection', 'up'), amount: 0.1 };
+    const { sent, waits } = run('move', { target, args });
+    expect(sent).toEqual([
+      {
+        object: 'cat',
+        kind: 'jointMove',
+        joint: 'leftUpperArm',
+        by: { x: 0, y: 0.1, z: 0 },
+        along: 'joint',
+        duration: micros(1),
+        style: 'beginAndEndGently',
+      },
+    ]);
+    expect(waits).toEqual([{ kind: 'sleep', duration: micros(1) }]);
+  });
+
+  it('move a joint straight towards something, or away, the way worked out as it starts', () => {
+    const target = { kind: 'joint', object: 'cat', joint: 'leftHand' } as const;
+    const go = (name: string, dog: Transform) =>
+      run(name, { target, args: { target: obj('dog'), amount: 0.5 } }, (q) => {
+        const to = q.kind === 'drawn' && q.object === 'dog' ? dog : at(1, 1, 0);
+        return { kind: 'drawn', value: { ...to, axes: to.rotation } };
+      }).sent;
+    const moved = { object: 'cat', kind: 'jointMove', joint: 'leftHand', along: 'straight' };
+    // The hand is at (1, 1, 0), and the dog 5 metres from it.
+    const [toward] = go('moveToward', at(4, 5, 0));
+    expect(toward).toMatchObject(moved);
+    const by = (toward as unknown as { by: { x: number; y: number; z: number } }).by;
+    expect([by.x, by.y, by.z].map((n) => Number(n.toFixed(9)))).toEqual([0.3, 0.4, 0]);
+    expect(go('moveAwayFrom', at(1, 1, 2))).toMatchObject([{ ...moved, by: { z: -0.5 } }]);
+    // At the same place there's no way to go: the scene's +Z, as in Alice.
+    expect(go('moveToward', at(1, 1, 0))).toMatchObject([{ ...moved, by: { x: 0, z: 0.5 } }]);
+  });
+
   it('keep the volume when resizing one way, unless told not to', () => {
     const kept = run('resizeWidth', { args: { factor: 4 } }).sent[0];
     expect(kept).toMatchObject({ kind: 'resize', factor: { x: 4, y: 0.5, z: 0.5 } });

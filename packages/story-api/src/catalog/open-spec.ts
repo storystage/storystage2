@@ -114,6 +114,7 @@ export function buildCatalog() {
       ...(e.kind === 'function' ? { returns: e.returns } : {}),
       details: [...e.details],
       ...(e.leftOut ? { leftOut: { ...e.leftOut } } : {}),
+      ...(e.importedOnly ? { importedOnly: true } : {}),
       words: word(`entry.${e.on}.${e.name}`),
       origin: e.task === '4.3' ? 'alice' : 'storystage',
       fromAlice: [...e.alice],
@@ -261,6 +262,8 @@ export const CATALOG_SCHEMA = {
             details: NAMES,
             // What a detail left out means on this block, where it isn't the detail's default.
             leftOut: { type: 'object', additionalProperties: WORDS },
+            // Only a film imported from Alice has it: an editor plays and shows it, but doesn't offer it.
+            importedOnly: { const: true },
             words: WORDS,
             origin: { $ref: '#/$defs/origin' },
             fromAlice: ALICE,

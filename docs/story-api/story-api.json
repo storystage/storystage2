@@ -3023,6 +3023,96 @@
       }
     },
     {
+      "class": "Joint",
+      "name": "move",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "direction",
+          "type": "MoveDirection",
+          "words": "direction"
+        },
+        {
+          "name": "amount",
+          "type": "Number",
+          "words": "amount"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "importedOnly": true,
+      "words": "move {direction} {amount}",
+      "origin": "alice",
+      "fromAlice": [
+        "SMovableTurnable.move"
+      ],
+      "crosswalk": {
+        "unreal": "Transform (Modify) Bone, translation"
+      }
+    },
+    {
+      "class": "Joint",
+      "name": "moveToward",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        },
+        {
+          "name": "amount",
+          "type": "Number",
+          "words": "amount"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "importedOnly": true,
+      "words": "move toward {target} by {amount}",
+      "origin": "alice",
+      "fromAlice": [
+        "SMovableTurnable.moveToward"
+      ],
+      "crosswalk": {
+        "unreal": "Transform (Modify) Bone, translation"
+      }
+    },
+    {
+      "class": "Joint",
+      "name": "moveAwayFrom",
+      "kind": "procedure",
+      "params": [
+        {
+          "name": "target",
+          "type": "Thing",
+          "words": "target"
+        },
+        {
+          "name": "amount",
+          "type": "Number",
+          "words": "amount"
+        }
+      ],
+      "details": [
+        "duration",
+        "animationStyle"
+      ],
+      "importedOnly": true,
+      "words": "move away from {target} by {amount}",
+      "origin": "alice",
+      "fromAlice": [
+        "SMovableTurnable.moveAwayFrom"
+      ],
+      "crosswalk": {
+        "unreal": "Transform (Modify) Bone, translation"
+      }
+    },
+    {
       "class": "Model",
       "name": "getPaint",
       "kind": "function",

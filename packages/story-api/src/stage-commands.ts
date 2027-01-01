@@ -202,6 +202,17 @@ export type StageCommand =
       readonly axis: Vec3;
       readonly turns: number;
     })
+  /**
+   * Move one joint out of its place, and all that hangs from it (spec 25, section 2.4), by `by`
+   * metres in the scene. `along: 'joint'` goes along the joint's own axes, as the film has turned
+   * them at each moment; `'straight'` goes along the scene's axes, one way from start to finish.
+   */
+  | (Timed & {
+      readonly kind: 'jointMove';
+      readonly joint: JointName;
+      readonly by: Vec3;
+      readonly along: 'joint' | 'straight';
+    })
   /** Put every joint back as the model has it, or fold or spread a flyer's wings. */
   | (Timed & {
       readonly kind: 'pose';

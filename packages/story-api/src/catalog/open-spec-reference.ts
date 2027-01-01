@@ -79,11 +79,12 @@ const detailCodes = (b: Catalog['blocks'][number]): string => {
   return each.join(', ') || codes([]);
 };
 
-const blocks = (origin: 'alice' | 'storystage') => (c: Catalog) =>
+/** The blocks that only a film imported from Alice has are in a table of their own. */
+const blocks = (which: 'alice' | 'storystage' | 'imported') => (c: Catalog) =>
   table(
     ['Class', 'Block', 'Kind', 'Parameters', 'Returns', 'Details', 'Words'],
     c.blocks
-      .filter((b) => b.origin === origin)
+      .filter((b) => ('importedOnly' in b && b.importedOnly ? 'imported' : b.origin) === which)
       .map((b) => [
         code(b.class),
         code(b.name),
@@ -143,6 +144,7 @@ export const REFERENCE_TABLES: Readonly<Record<string, (c: Catalog) => string>> 
   details,
   'alice-blocks': blocks('alice'),
   'new-blocks': blocks('storystage'),
+  'imported-blocks': blocks('imported'),
   events,
   dropped,
   crosswalk,
