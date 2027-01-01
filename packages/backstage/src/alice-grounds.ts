@@ -31,7 +31,8 @@ export const ALICE_GROUNDS: Readonly<Record<string, BackstageId>> = {
   MARS: ground('mars'),
   MOON: ground('moon'),
   OCEAN: ground('ocean'),
-  OCEAN_FLOOR: ground('oceanFloor'),
+  // Blue water with waves in Alice, whatever its name says. Backstage's own sea floor is sand.
+  OCEAN_FLOOR: ground('water'),
   OCEAN_NIGHT: ground('oceanNight'),
   POISON_SWAMP: ground('poisonSwamp'),
   RED_FOREST_FLOOR: ground('redForestFloor'),
