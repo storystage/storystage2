@@ -5,7 +5,10 @@
  * - 5.8: what the stage's own work costs a frame, walking, looking and waving, and what working
  *   out the walks and a crossfade cost;
  * - decision 0051: what view and occlusion events would cost a frame;
- * - spec 21, section 9: what each of the stage's effects costs, on its own button.
+ * - spec 21, section 9: what each of the stage's effects costs, on its own button;
+ * - why a device lost its graphics at 16 people (the reference iPad, 1 Jan 2027): those people by
+ *   themselves, and one person on a new stage many times over, each on WebGPU and on WebGL 2; and
+ *   every scene on WebGL 2.
  *
  * The models are from the Backstage commit `backstage.lock.json` pins, so every device draws the
  * same files. The runs are `stageHarness`'s, which the end-to-end test also uses.
@@ -47,12 +50,15 @@ interface EffectScene {
   roofs?: boolean;
 }
 
+/** `auto` is the studio's own choice. */
+type Renderer = 'auto' | 'webgpu' | 'webgl2';
+
 interface Harness {
   characterCost(
     count: number,
     seconds: number,
     url: string,
-    renderer: 'auto',
+    renderer: Renderer,
     quality: 'low' | 'standard',
     live: number,
     size: readonly [number, number],
@@ -74,19 +80,28 @@ interface Run {
   run: () => Promise<unknown> | unknown;
 }
 
-const CHARACTERS: Run[] = [
-  ...[1, 4, 8, 12, 16].flatMap((count) =>
+const people = (counts: readonly number[], renderer: Renderer): Run[] =>
+  counts.flatMap((count) =>
     (['low', 'standard'] as const).map((quality) => ({
       name: `${count} ${count === 1 ? 'person' : 'people'}, ${quality}`,
-      run: () => harness().characterCost(count, MEASURED, PERSON, 'auto', quality, LIVE, SIZE),
+      run: () => harness().characterCost(count, MEASURED, PERSON, renderer, quality, LIVE, SIZE),
     })),
-  ),
+  );
+const characters = (renderer: Renderer): Run[] => [
+  ...people([1, 4, 8, 12, 16], renderer),
   {
     name: '8 knights, standard',
-    run: () => harness().characterCost(8, MEASURED, KNIGHT, 'auto', 'standard', LIVE, SIZE),
+    run: () => harness().characterCost(8, MEASURED, KNIGHT, renderer, 'standard', LIVE, SIZE),
   },
   { name: 'view and occlusion events, 30 objects', run: () => harness().eventCost(30) },
 ];
+/** The studio makes a new stage each time a learner opens one of its views: this many here. */
+const STAGES = 30;
+const again = (renderer: Renderer): Run[] =>
+  Array.from({ length: STAGES }, (_, i) => ({
+    name: `new stage ${i + 1}, 1 person, standard`,
+    run: () => harness().characterCost(1, 0.2, PERSON, renderer, 'standard', 0.5, SIZE),
+  }));
 
 /** Splashes with about 500 drops in the air, and with enough to fill what heavy snow leaves. */
 const SPLASHES = 3;
@@ -186,7 +201,36 @@ const $ = (id: string) => document.getElementById(id)!;
 const status = $('status');
 const results = $('results');
 const copy = $('copy') as HTMLButtonElement;
-const buttons = [$('run'), $('effects')] as HTMLButtonElement[];
+const RUNS: [button: string, page: string, list: readonly Run[]][] = [
+  ['run', 'characters (5.6, 5.8)', characters('auto')],
+  ['effects', 'effects (spec 21, section 9)', EFFECTS],
+  ['again', 'a new stage again and again', again('webgpu')],
+  ['againWebgl', 'a new stage again and again on WebGL 2', again('webgl2')],
+  ['sixteen', '16 people by themselves', people([16], 'webgpu')],
+  ['sixteenWebgl', '16 people by themselves on WebGL 2', people([16], 'webgl2')],
+  ['webgl', 'characters on WebGL 2', characters('webgl2')],
+];
+const buttons = RUNS.map(([id]) => $(id) as HTMLButtonElement);
+
+/** What the browser says as a WebGPU device goes, except one the stage let go of itself. */
+const gone: { at: string; reason: string; message: string }[] = [];
+interface Device {
+  readonly lost: Promise<{ readonly reason: string; readonly message: string }>;
+}
+const { GPUAdapter: Adapter } = globalThis as unknown as {
+  GPUAdapter?: { prototype: { requestDevice(...asked: unknown[]): Promise<Device> } };
+};
+let doing = '';
+if (Adapter) {
+  const request = Adapter.prototype.requestDevice;
+  Adapter.prototype.requestDevice = async function (...asked) {
+    const device = await request.apply(this, asked);
+    void device.lost.then(({ reason, message }) => {
+      if (reason !== 'destroyed') gone.push({ at: doing, reason, message });
+    });
+    return device;
+  };
+}
 
 /** The step a run is on, kept by the browser in case the page itself is stopped part-way. */
 const STEP = 'storystage-device-step';
@@ -202,6 +246,7 @@ async function measure(page: string, list: readonly Run[]) {
   scrollTo(0, 0);
   const runs: Record<string, unknown> = {};
   const failed: string[] = [];
+  let lost = false;
   const report = {
     page,
     when: new Date().toISOString(),
@@ -213,30 +258,37 @@ async function measure(page: string, list: readonly Run[]) {
     cores: navigator.hardwareConcurrency,
     backstage: lock.commit.slice(0, 7),
     failed,
+    gone,
     runs,
   };
   for (const [i, { name, run }] of list.entries()) {
     const step = `${i + 1} of ${list.length}: ${name}`;
     status.textContent = `${step}…`;
     localStorage.setItem(STEP, step);
+    doing = step;
     try {
       runs[name] = await run();
     } catch (e) {
       runs[name] = { failed: String(e) };
       failed.push(step);
+      // What follows would be drawn with whatever the browser has left, so it says nothing.
+      lost = e instanceof Error && e.name === 'GraphicsLost';
     }
     results.textContent = JSON.stringify(report, null, 1);
+    if (lost) break;
   }
   localStorage.removeItem(STEP);
   document.body.classList.remove('running');
   const which = failed.length > 0 ? ` These steps failed: ${failed.join('; ')}.` : '';
-  status.textContent = `Done.${which} Copy the results into a chat with S3.`;
+  const stop = lost
+    ? ' It stopped there, as the graphics had gone. Reload before another run.'
+    : '';
+  status.textContent = `Done.${which}${stop} Copy the results into a chat with S3.`;
   for (const button of buttons) button.disabled = false;
   copy.disabled = false;
 }
 
-$('run').addEventListener('click', () => measure('characters (5.6, 5.8)', CHARACTERS));
-$('effects').addEventListener('click', () => measure('effects (spec 21, section 9)', EFFECTS));
+for (const [id, page, list] of RUNS) $(id).addEventListener('click', () => measure(page, list));
 
 copy.addEventListener('click', async () => {
   try {
