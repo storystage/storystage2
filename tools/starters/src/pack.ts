@@ -4,7 +4,7 @@
  * per starter, named by its id, with
  *
  * - the film (`<id>.mp4`, 720p) with its captions on the picture, as a learner's film has them
- *   (D, 4 Dec: the films are silent), and the same captions as text (`<id>.vtt`);
+ *   (D, 4 Dec), and the same captions as text (`<id>.vtt`);
  * - each storyboard frame's sketch, `frames/frame-<n>.webp` at 1280×720, and `frames.txt`, each
  *   frame's shot, length, caption and pinned lines, for alt text;
  * - the first scene's code in Blocks, `blocks.webp`, and the same code as text, `blocks.txt`;
@@ -122,7 +122,7 @@ writeFileSync(
     '',
     'Made by `pnpm starters:pack` (S1, 16.10) from each starter as exported through the studio, for the Resources page. Each folder holds:',
     '',
-    '- `<id>.mp4`: the film, 720p at 30 fps, silent, with its captions on the picture, as a learner’s film has them;',
+    '- `<id>.mp4`: the film, 720p at 30 fps, with its captions on the picture, as a learner’s film has them;',
     '- `<id>.vtt`: the same captions as text (not for a captions track: they’re on the picture already);',
     '- `poster.webp`: the poster, 1280×720, also the starter’s picture on the Resources page;',
     '- `frames/frame-<n>.webp`: each storyboard frame’s sketch, 1280×720, and `frames.txt`, each frame’s shot, length, caption and lines, for alt text;',

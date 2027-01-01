@@ -1,6 +1,6 @@
 /**
  * Who Took the Apple? (ages 6 to 9). An apple vanishes from the kitchen table, and Autumn the dog
- * asks three suspects. Blocks: say, turn to face, walk to, change opacity, look (a face),
+ * asks three suspects. Blocks: speak line, turn to face, walk to, change opacity, look (a face),
  * close-ups, medium shots and a follow shot, and "when … is clicked". Learning: events (each
  * suspect answers its own click); clues and a reveal.
  *

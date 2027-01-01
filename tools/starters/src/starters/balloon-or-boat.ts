@@ -2,7 +2,7 @@
  * The Balloon or the Boat? (ages 6 to 9). Rabbit must cross the sea to a birthday party, and the
  * viewer clicks the balloon or the boat to choose the way: the interactive starter, a
  * choose-your-path story. Blocks: when … is clicked, when an arrow key is pressed, go to scene, set
- * vehicle, say, move, spread wings, do together, fade to black, and medium, wide, follow and
+ * vehicle, speak line, move, spread wings, do together, fade to black, and medium, wide, follow and
  * two-shots. Learning: branching stories; the same ending reached two ways.
  *
  * The paths: the beach waits for its viewer. The balloon (or the left arrow key) goes to the sky,

@@ -1,7 +1,7 @@
 /**
  * The Longship Comes Home (ages 8 to 11). A Viking crew rows home with news of a new land.
  * Blocks: count up to (the oars' strokes), move, move to along a smooth curve, do together, a
- * follow shot, say, wide and medium shots, fade to black. Learning: Vikings and Anglo-Saxons;
+ * follow shot, speak line, wide and medium shots, fade to black. Learning: Vikings and Anglo-Saxons;
  * repetition.
  *
  * Two places: at sea, where the longship rows home and turns for the shore along a smooth curve

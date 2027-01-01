@@ -1,6 +1,6 @@
 /**
  * Under the Waves (ages 7 to 11). A narwhal guides a lost little shark home to a kelp forest,
- * with directions from a whale. Blocks: say, turn to face, move toward, move, turn, count up to,
+ * with directions from a whale. Blocks: speak line, turn to face, move toward, move, turn, count up to,
  * do together, fade to black, and close-ups, two-shots, follow and medium shots. Learning:
  * habitats (a narwhal is an Arctic animal and heads home north at the end; kelp grows in cool
  * coastal water); repetition.
