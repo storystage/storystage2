@@ -336,7 +336,8 @@ describe('ExportDialog', () => {
       // Nor on a device that stops at 10: somewhere else, it would only stop at 15.
       setup({ timeline: film });
       expect(notes()).toContain('Scene 2 would still be playing after 10 minutes');
-      expect(notes()).toContain('look for a loop that never ends');
+      // The film stops in scene 2 here, but it's scene 3 that never ends.
+      expect(notes()).toContain('If scene 3 should be shorter, look for a loop that never ends.');
       expect(notes()).not.toMatch(/up to 15 minutes/);
       cleanup();
       setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
