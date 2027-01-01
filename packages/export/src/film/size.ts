@@ -30,13 +30,13 @@ export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
  * made there. Chromebooks have little memory, so theirs is 10 until it has (S1, 29 Dec 2026): then
  * `FILM_CAP`, which `longestFilm` gives them at 720p only (the owner, 26 Dec). On a Mac it's allowed
  * but not tried, and the dialog doesn't say so: if a real one fails, 10 here. The Windows app writes
- * a film in its own way, so it has a line too, and is 10 until a real one has been made in it (S1, 31
- * Dec 2026): then `FILM_CAP`, and the dialog names the app by itself.
+ * a film in its own way, so it has a line too: real ones were made in it on 31 Dec 2026, and the
+ * dialog names the app while its line is `FILM_CAP`.
  */
 const LONGEST_ON = {
   chromebook: micros(600),
   mac: FILM_CAP,
-  windowsApp: micros(600),
+  windowsApp: FILM_CAP,
 } as const;
 
 /** What a device can do that decides how long a film it can export (11.11). */

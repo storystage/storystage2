@@ -40,6 +40,7 @@ import {
   ENTRIES,
   ENUMS,
   EVENTS,
+  detailsTaken,
   findEntry,
   holdsNoBlocks,
   isKindOf,
@@ -1006,6 +1007,22 @@ export function buildProgram(
     });
   };
 
+  /**
+   * Whether what's being mapped sets the scene up. Alice runs all of that at once, before anybody sees
+   * the scene, whatever time a block asks for (`SceneImp.changeActiveStatus`).
+   */
+  let settingUp = false;
+  const atOnce = (details: Record<string, Expression>, taken: readonly string[]) =>
+    settingUp && taken.includes('duration')
+      ? { ...details, duration: { id: mint(), kind: 'number', value: 0 } as const }
+      : details;
+
+  /** One of a call's keyed arguments: the detail's name, and the call that makes it. */
+  const detailOf = (k: AliceNode): { name: string; factory: AliceNode } => {
+    const factory = nodeProp(k, 'expression') ?? k;
+    const java = nodeProp(factory, 'method')?.java;
+    return { name: java?.kind === 'method' ? java.name : '', factory };
+  };
   /** A block's or an event's details, by name. Each is a call in Alice: `Move.duration(2)`. */
   const detailsOf = (
     keyed: readonly AliceNode[],
@@ -1015,9 +1032,7 @@ export function buildProgram(
   ): Record<string, Expression> => {
     const details: Record<string, Expression> = {};
     for (const k of keyed) {
-      const factory = nodeProp(k, 'expression') ?? k;
-      const name = nodeProp(factory, 'method')?.java;
-      const detail = name?.kind === 'method' ? name.name : '';
+      const { name: detail, factory } = detailOf(k);
       const given = nodeProp(listProp(factory, 'requiredArguments')[0] ?? factory, 'expression');
       if (detail === 'asSeenBy') goesByFrontOf(given);
       if (detail === 'setOfVisuals' && taken.includes(detail)) {
@@ -1274,11 +1289,16 @@ export function buildProgram(
       gap({ kind: 'block', what, why: `${stops}, so a note takes its place.` });
       return { note: `In Alice: ${what}. ${stops}.` };
     }
-    // Alice's joints move as well as turn; ours turn. Blocks can't open a method that has one move.
-    if (isJoint(target) && !findEntry('Joint', entry.name)) {
-      const cant = entry.name.startsWith('move')
-        ? 'In StoryStage a joint turns, but it doesn’t move.'
-        : 'In StoryStage a joint doesn’t have this block.';
+    // A joint turns, and moves by a distance (spec 25, section 2.4), by its own axes only. Blocks
+    // can't open a method in which it does anything else.
+    const own = isJoint(target) ? findEntry('Joint', entry.name) : entry;
+    const seenBy = own?.importedOnly && keyed.some((k) => detailOf(k).name === 'asSeenBy');
+    if (!own || seenBy) {
+      const cant = seenBy
+        ? 'In StoryStage a joint moves by its own directions, not by something else’s.'
+        : entry.name.startsWith('move')
+          ? 'In StoryStage a joint can’t move to something else.'
+          : 'In StoryStage a joint doesn’t have this block.';
       gap({ kind: 'block', what, why: `${cant} A note takes its place.` });
       return { note: `In Alice: ${what}. ${cant}` };
     }
@@ -1361,7 +1381,10 @@ export function buildProgram(
         });
     });
     if (empty && asValue) return null;
-    const details = detailsOf(keyed, entry.details, what, 'StoryStage’s block');
+    const details = atOnce(
+      detailsOf(keyed, own.details, what, 'StoryStage’s block'),
+      detailsTaken(own),
+    );
     if (volume !== 1) details['volume'] = { id: mint(), kind: 'number', value: volume };
     if (BY_A_JOINTS_OWN_AXES.has(entry.name) && isAJoint(args['target']))
       gap({
@@ -1464,11 +1487,10 @@ export function buildProgram(
     if (!target || !given || given.kind === 'none' || [target, given].some(changes)) return null;
     const java = nodeProp(e, 'method')!.java;
     const what = `${describe(nodeProp(e, 'expression'))} ${words(java?.kind === 'method' ? java.name : 'size')}`;
-    const details = detailsOf(
-      listProp(e, 'keyedArguments'),
-      ['duration', 'animationStyle'],
-      what,
-      'StoryStage’s block',
+    const timed = ['duration', 'animationStyle'];
+    const details = atOnce(
+      detailsOf(listProp(e, 'keyedArguments'), timed, what, 'StoryStage’s block'),
+      timed,
     );
     const times = asked === 'radius' ? 2 : 1;
     const across = (): Expression => {
@@ -1739,6 +1761,7 @@ export function buildProgram(
   // `importSetUp` has already reported each of these, so only what's new about a value is kept.
   const reportedBefore = gaps.length;
   const noted = new Set<AliceNode>();
+  settingUp = true;
   const startCode = world.asCode.flatMap((s) => {
     const made = statements([s]);
     if (s.type !== 'Comment' && made.some((m) => m.kind === 'comment')) noted.add(s);
@@ -1749,6 +1772,7 @@ export function buildProgram(
   const { custom } = start;
   where = `${world.sceneName}.performCustomSetup`;
   const customCode = custom ? body(nodeProp(custom, 'body')) : [];
+  settingUp = false;
   // The script's body is mapped once, below, after the set-up's code.
   const script: MethodDecl = {
     id: sceneMethodId,

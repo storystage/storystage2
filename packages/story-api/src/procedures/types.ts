@@ -22,7 +22,8 @@ export interface EnumValue {
 
 /**
  * One of an object's joints, from `getJoint` or `getJointChain` (spec 02, section 5). A joint
- * turns, rolls and points, but doesn't move (decision 0051), and can be a target.
+ * turns, rolls and points, and can be a target. It moves only in a film imported from Alice
+ * (decision 0051; spec 25, section 2.4).
  */
 export interface JointValue {
   readonly kind: 'joint';

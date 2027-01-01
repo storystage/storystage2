@@ -38,7 +38,9 @@ interface Options {
   readonly unreal: string;
   readonly bml?: string;
   readonly details?: readonly string[];
+  readonly importedDetails?: readonly string[];
   readonly leftOut?: Readonly<Record<string, string>>;
+  readonly importedOnly?: true;
   readonly task?: Task;
   readonly alice?: readonly string[];
 }
@@ -51,7 +53,9 @@ const fields = (on: ApiClass, name: string, params: readonly ParamDef[], o: Opti
   name,
   params,
   details: o.details ?? [],
+  ...(o.importedDetails ? { importedDetails: o.importedDetails } : {}),
   ...(o.leftOut === undefined ? {} : { leftOut: o.leftOut }),
+  ...(o.importedOnly ? { importedOnly: true as const } : {}),
   runs: o.runs,
   task: o.task ?? '4.3',
   alice: o.alice ?? (o.task ? [] : [`${ALICE[on]}.${name}`]),
@@ -138,6 +142,7 @@ const sceneColor = (
   func('Scene', `get${word}Color`, [], 'Color', { runs: 'query:sceneLook', unreal }),
   proc('Scene', `set${word}Color`, [param('color', 'Color')], {
     details,
+    ...(word === 'Atmosphere' ? {} : { importedDetails: ['duration'] }),
     runs: word === 'Atmosphere' ? 'command:atmosphere' : 'command:light',
     unreal,
   }),
@@ -439,6 +444,23 @@ export const ENTRIES: readonly ApiEntry[] = [
   func('Joint', 'getDepth', [], 'Number', { runs: 'query:size', unreal: COMPONENT_BOUNDS }),
 
   effect('Joint'),
+
+  // Spec 25, section 2.4: an imported Alice film's joints move as well as turn. They keep the
+  // object's names and words, and come after the object's, as Blocks takes a block's shape from the
+  // first of its name. No `asSeenBy`: none of the worlds has one.
+  ...[
+    { name: 'move', params: [param('direction', 'MoveDirection'), param('amount', 'Number')] },
+    { name: 'moveToward', params: [target, param('amount', 'Number')] },
+    { name: 'moveAwayFrom', params: [target, param('amount', 'Number')] },
+  ].map(({ name, params }) =>
+    proc('Joint', name, params, {
+      importedOnly: true,
+      details: TIMED,
+      runs: 'command:jointMove',
+      alice: [`SMovableTurnable.${name}`],
+      unreal: 'Transform (Modify) Bone, translation',
+    }),
+  ),
 
   // Model
   ...paintAndOpacity('Model'),

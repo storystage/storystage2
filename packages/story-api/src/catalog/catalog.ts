@@ -57,8 +57,12 @@ export const isBuilt = (entry: ApiEntry): boolean => !entry.runs.startsWith('nee
  */
 const REPLACED: ReadonlySet<string> = new Set(['getRandomWholeNumber']);
 
-/** Whether the editors and the Prompter offer the block. */
-export const isOffered = (entry: ApiEntry): boolean => isBuilt(entry) && !REPLACED.has(entry.name);
+/**
+ * Whether the editors and the Prompter offer the block. One that only films from Alice have
+ * (`importedOnly`) can be changed, moved and copied in such a film, but it's in no palette or menu.
+ */
+export const isOffered = (entry: ApiEntry): boolean =>
+  isBuilt(entry) && !REPLACED.has(entry.name) && entry.importedOnly !== true;
 
 /**
  * The events the editors and the Prompter offer, by the same rule. Every scene's own script already
@@ -174,13 +178,19 @@ export interface CallToCheck {
   readonly details?: Readonly<Record<string, TypeName | null>>;
 }
 
+/** Every detail a block can have: those on offer, and those only films from Alice have. */
+export const detailsTaken = (entry: ApiEntry): readonly string[] => [
+  ...entry.details,
+  ...(entry.importedDetails ?? []),
+];
+
 /**
  * Checks one call against the metadata. `checkProgram` does this for a whole program.
  */
 export function checkCall(call: CallToCheck): readonly CallProblem[] {
   const entry = findEntry(call.on, call.name);
   if (!entry) return [{ code: 'unknown_block' }];
-  return checkValues(entry.params, entry.details, call.args, call.details ?? {});
+  return checkValues(entry.params, detailsTaken(entry), call.args, call.details ?? {});
 }
 
 /** What's given against what's wanted, for a block or for what an event needs. */

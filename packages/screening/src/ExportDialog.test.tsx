@@ -336,7 +336,8 @@ describe('ExportDialog', () => {
       // Nor on a device that stops at 10: somewhere else, it would only stop at 15.
       setup({ timeline: film });
       expect(notes()).toContain('Scene 2 would still be playing after 10 minutes');
-      expect(notes()).toContain('look for a loop that never ends');
+      // The film stops in scene 2 here, but it's scene 3 that never ends.
+      expect(notes()).toContain('If scene 3 should be shorter, look for a loop that never ends.');
       expect(notes()).not.toMatch(/up to 15 minutes/);
       cleanup();
       setup({ job: { kind: 'done', name: 'Kite', capped: true, limit: micros(900) } });
@@ -608,6 +609,38 @@ describe('ExportDialog', () => {
     cleanup();
     setup({ saveTo: 'folder', job: { kind: 'done', name: 'Kite', capped: false } });
     expect(screen.getByText(folder)).toBeTruthy();
+  });
+
+  it('says to keep StoryStage in sight while a film is made, once, on every device', () => {
+    // Held in memory, it may be lost with the page, so nothing's promised.
+    const line = 'Keep StoryStage on the screen until your film is finished.';
+    const waits =
+      'Keep StoryStage where you can see it. If it’s hidden, your film may stop and wait until you come back.';
+    const props = setup();
+    cleanup();
+    const { rerender } = render(<ExportDialog {...props} />);
+    const show = (job: ExportDialogProps['job']) => rerender(<ExportDialog {...props} job={job} />);
+    // There before the film starts, and empty: a screen reader says what's put in it.
+    const place = document.querySelector('.sr-export-idle > [aria-live="polite"]')!;
+    expect(place.textContent).toBe('');
+    const running = { kind: 'running', step: 'frames', fraction: 0.1, secondsLeft: 90 } as const;
+    show(running);
+    expect(screen.getByText(line)).toBe(place);
+    // Only the progress changes from then on, outside it.
+    const watch = new MutationObserver(() => undefined);
+    watch.observe(place, { childList: true, characterData: true, subtree: true });
+    show({ ...running, fraction: 0.5, secondsLeft: 40 });
+    expect(watch.takeRecords()).toEqual([]);
+    watch.disconnect();
+    show({ kind: 'done', name: 'Kite', capped: false });
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    setup({ job: running, device: { toDisk: true } });
+    const saved = screen.getByText(/^Keep StoryStage open and the computer awake/);
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.getByText(waits).compareDocumentPosition(saved)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it('says to leave the place alone while a film is written there', () => {

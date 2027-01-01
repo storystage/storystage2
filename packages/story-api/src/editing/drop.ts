@@ -17,9 +17,11 @@ import type {
   StatementSlot,
   TypeRef,
 } from '@storystage/ast';
+import { findEntry } from '../catalog/catalog.ts';
 import { checkProgram, type ProgramCheckOptions } from '../catalog/program-check.ts';
 import { storyType } from '../catalog/program-types.ts';
 import { indexOf } from './cache.ts';
+import { isJoint } from './cascade.ts';
 import { labelFor } from './labels.ts';
 import { inEventAlone } from './never-runs.ts';
 import { describer, word, type WordsOptions } from './words.ts';
@@ -220,6 +222,26 @@ function touched(
 }
 
 /**
+ * Whether an edit would give a joint a block that only a film from Alice can have on one
+ * (`importedOnly`; spec 25, section 2.4), or take such a block off its joint. The check can't say:
+ * in such a film the block is right. So "fox move" takes no joint, in any film, and "fox's left hip
+ * move" takes another joint and nothing else.
+ */
+function jointSwapped(program: Program, edit: EditOperation): boolean {
+  if (edit.kind !== 'setArgument' || edit.slot !== 'target' || !edit.value) return false;
+  const on = indexOf(program).get(edit.node)?.node;
+  if (on?.kind !== 'call' || on.callee.kind !== 'story') return false;
+  if (!findEntry('Joint', on.callee.name)?.importedOnly) return false;
+  const describe = describer(program);
+  const owner = describe.ownerOf(on.id);
+  const self: TypeRef = owner ? { kind: 'user', type: owner } : storyType('Scene');
+  // A new joint from the palette has no object yet, so it has no type either.
+  const joint = (e: Expression) =>
+    isJoint(e) || describe.types.classOf(describe.types.typeOf(e, self)) === 'Joint';
+  return joint(edit.value) !== joint(on.target);
+}
+
+/**
  * A loop given a list of another kind than its item (27.9; spec 22, section 2.2): the item becomes
  * what the list holds, in the same step, so "for each item in squares" gives whole numbers and the
  * item's own type is never asked for. `null` when nothing needs to change. Whether the blocks inside
@@ -261,6 +283,8 @@ export function canDrop(
   // It would never run there (spec 23, section 3). Taking one out, or moving it away, is allowed.
   if (place.kind === 'statement' && inEventAlone(program, place.parent))
     return refuse(word('drop.eventAlone'));
+
+  if (jointSwapped(program, edit)) return refuse(word('check.wrongHere'));
 
   const loop = loopGiven(program, edit);
   const edits: readonly EditOperation[] = loop ?? [edit];

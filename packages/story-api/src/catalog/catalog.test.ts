@@ -125,7 +125,9 @@ describe('entries match Alice', () => {
         const keyword = aliceMember(a).details;
         const details = keyword ? palette.keywords[keyword as keyof typeof palette.keywords] : {};
         for (const d of Object.keys(details)) {
-          if (!e.details.includes(d) && !IGNORED_DETAILS.includes(`${a}.${d}`))
+          // A joint's own move goes by nothing but the joint: no world has one that doesn't.
+          const jointsOwn = e.importedOnly && d === 'asSeenBy';
+          if (!e.details.includes(d) && !jointsOwn && !IGNORED_DETAILS.includes(`${a}.${d}`))
             wrong.push(`${a}.${d}`);
         }
         for (const d of e.details)
@@ -291,9 +293,11 @@ describe('classes', () => {
     ]);
   });
 
-  it('lets a joint turn but not move, and the ground do neither', () => {
-    expect(findEntry('Joint', 'turn')).toBeDefined();
-    expect(findEntry('Joint', 'move')).toBeUndefined();
+  it('lets a joint turn, and move only in a film from Alice, and the ground do neither', () => {
+    expect(findEntry('Joint', 'turn')!.importedOnly).toBeUndefined();
+    expect(findEntry('Joint', 'move')).toMatchObject({ on: 'Joint', importedOnly: true });
+    for (const name of ['moveTo', 'moveAndOrientTo', 'place', 'setVehicle', 'goAlong'])
+      expect(findEntry('Joint', name), name).toBeUndefined();
     expect(findEntry('Ground', 'turn')).toBeUndefined();
   });
 
@@ -508,9 +512,31 @@ describe('catalogText', () => {
 
   it('leaves out the scene’s own random number, as the editors do, though films still play it', () => {
     expect(text).not.toContain('getRandomWholeNumber');
-    const replaced = ENTRIES.filter((e) => isBuilt(e) && !isOffered(e)).map((e) => e.name);
-    expect(replaced).toEqual(['getRandomWholeNumber']);
+    const replaced = ENTRIES.filter((e) => isBuilt(e) && !isOffered(e) && !e.importedOnly);
+    expect(replaced.map((e) => e.name)).toEqual(['getRandomWholeNumber']);
     expect(findEntry('Scene', 'getRandomWholeNumber')).toBeDefined();
+  });
+
+  it('leaves out a joint’s moves, which only films from Alice have (spec 25, section 2.4)', () => {
+    const moves = ENTRIES.filter((e) => e.importedOnly);
+    const said = (key: string) => (words as Record<string, string>)[key];
+    expect(moves.map((e) => `${e.on}.${e.name}`)).toEqual([
+      'Joint.move',
+      'Joint.moveToward',
+      'Joint.moveAwayFrom',
+    ]);
+    const joints = text.slice(text.indexOf('class Joint extends'), text.indexOf('class Movable'));
+    expect(joints).toContain('makeEffect');
+    for (const move of moves) {
+      expect(isOffered(move)).toBe(false);
+      expect(joints).not.toContain(`${move.name}(`);
+      // As an object's, but for `asSeenBy`, and after it: Blocks takes a block's shape from the first.
+      const whole = findEntry('MovableTurnable', move.name)!;
+      expect(move.params).toEqual(whole.params);
+      expect(move.details).toEqual(['duration', 'animationStyle']);
+      expect(ENTRIES.indexOf(move)).toBeGreaterThan(ENTRIES.indexOf(whole));
+      expect(said(`entry.Joint.${move.name}`)).toBe(said(`entry.MovableTurnable.${move.name}`));
+    }
   });
 
   it('lists each event’s settings, typed, with its own keys (27 Nov 2026)', () => {

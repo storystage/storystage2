@@ -71,7 +71,7 @@ export function shapeOf(type: string, extra: Extra = {}): Shape {
   if (type.startsWith('ss_storyfn_'))
     return storyShape(type.slice('ss_storyfn_'.length), extra.details ?? []);
   if (type.startsWith('ss_story_'))
-    return storyShape(type.slice('ss_story_'.length), extra.details ?? []);
+    return storyShape(type.slice('ss_story_'.length), extra.details ?? [], extra.imported);
   if (type.startsWith('ss_enum_')) return enumShape(type.slice('ss_enum_'.length) as EnumName);
   const kind = type.slice('ss_'.length);
   if ((STATEMENT_KINDS as readonly string[]).includes(kind))
