@@ -8,6 +8,7 @@
  */
 import { logProblem } from '@storystage/diagnostics';
 import type { FilmDevice } from '@storystage/export';
+import { onIPadOrIPhone } from '@storystage/stage/quality';
 import {
   browserHost,
   tauriHost,
@@ -33,13 +34,16 @@ export const inWindowsApp = (
 ): boolean => inTauri(window) && /\bWindows NT\b/.test(userAgent);
 
 /**
- * A Chromebook, a Mac or the Windows app, whose longest film may differ (`longestFilm`; spec 08
- * section 4).
+ * A Chromebook, a Mac, an iPad or iPhone, or the Windows app, whose longest film or sizes may differ
+ * (`longestFilm`, `sizesOn`; spec 08 section 4).
  */
 export const whichComputer = (
   userAgent: string = navigator.userAgent,
   window: object = globalThis,
+  maxTouchPoints: number = navigator.maxTouchPoints,
 ): FilmDevice['computer'] => {
+  // Before the Mac, as Safari on an iPad says it's one.
+  if (onIPadOrIPhone({ userAgent, maxTouchPoints })) return 'iPadOrIPhone';
   if (/\bCrOS\b/.test(userAgent)) return 'chromebook';
   if (/\bMacintosh\b/.test(userAgent)) return 'mac';
   return inWindowsApp(window, userAgent) ? 'windowsApp' : undefined;

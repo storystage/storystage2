@@ -131,6 +131,38 @@ describe('ExportDialog', () => {
     expect(screen.getByText('The file will be about 49 MB.')).toBeTruthy();
   });
 
+  it('makes films at 720p only on an iPad or iPhone, and says where to make a bigger one', async () => {
+    const props = setup({ device: { toDisk: false, computer: 'iPadOrIPhone' } });
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText('Size of the picture: 720p')).toBeTruthy();
+    expect(screen.getByText(/^On an iPad or iPhone, films are 720p\. .* Save a copy/)).toBeTruthy();
+    // Nothing else here tells them to choose a size they haven't got.
+    expect(screen.queryByText(/Choose 1080p|4K/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    expect(props.onExport).toHaveBeenCalledWith(
+      expect.objectContaining({ resolution: '720p' }),
+      expect.any(Number),
+    );
+  });
+
+  it('never tells a film that’s too long on an iPad to choose 720p, its only size', () => {
+    const device = { toDisk: false, computer: 'iPadOrIPhone' } as const;
+    const long = { ...timeline(), length: micros(700) };
+    setup({ device, timeline: long });
+    expect(screen.getByText(/would still be playing after 10 minutes/)).toBeTruthy();
+    expect(screen.queryByText(/choose (720p|1080p)/i)).toBeNull();
+  });
+
+  it('offers both sizes on a Mac, and where the computer isn’t one it knows', () => {
+    for (const device of [{ toDisk: false, computer: 'mac' } as const, { toDisk: true }]) {
+      setup({ device });
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(screen.getByRole('radio', { name: '1080p' })).toBeTruthy();
+      expect(screen.queryByText(/iPad/)).toBeNull();
+      cleanup();
+    }
+  });
+
   it('offers 4K where the device can make it, and says so where it can’t', async () => {
     const no = /This computer can’t make films in 4K\. Choose 1080p or 720p\./;
     // Not known yet: neither offered nor refused.

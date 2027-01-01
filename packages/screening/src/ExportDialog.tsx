@@ -7,6 +7,7 @@ import {
   hasSound,
   longestFilm,
   offeredByline,
+  sizesOn,
   type CreditBlock,
   type FilmDevice,
   type Resolution,
@@ -52,7 +53,8 @@ export interface ExportDialogProps {
    */
   readonly canSound?: boolean | null;
   /**
-   * What decides how long a film this device can export (`longestFilm`). By default it holds the film
+   * What decides how long a film this device can export (`longestFilm`), and its sizes (`sizesOn`),
+   * which are all but 4K unless this says it's an iPad or iPhone. By default it holds the film
    * in memory, so 10 minutes: where that's not enough, the dialog says so, and where to go instead.
    */
   readonly device?: FilmDevice;
@@ -153,6 +155,7 @@ export function ExportDialog(props: ExportDialogProps) {
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
   const device = props.device ?? HELD;
+  const sizes = sizesOn(device);
   const limit = longestFilm(device, resolution);
   const most = longestFilm({ toDisk: true });
   const never = timeline?.end.kind === 'cap';
@@ -299,17 +302,23 @@ export function ExportDialog(props: ExportDialogProps) {
             <p className="sr-export-note">{words.t('export.captionsNote')}</p>
           </>
         )}
-        <Segmented
-          label={words.t('export.resolution')}
-          options={[
-            { id: '720p', label: words.t('export.720p') },
-            { id: '1080p', label: words.t('export.1080p') },
-            ...(props.fourK ? [{ id: '4k' as const, label: words.t('export.4k') }] : []),
-          ]}
-          value={resolution}
-          onChange={setResolution}
-          isDisabled={running}
-        />
+        {sizes.length > 1 ? (
+          <Segmented
+            label={words.t('export.resolution')}
+            options={[
+              ...sizes.map((id) => ({ id, label: words.t(`export.${id}`) })),
+              ...(props.fourK ? [{ id: '4k' as const, label: words.t('export.4k') }] : []),
+            ]}
+            value={resolution}
+            onChange={setResolution}
+            isDisabled={running}
+          />
+        ) : (
+          <>
+            <p className="sr-export-size">{words.t('export.only720p')}</p>
+            <p className="sr-export-note">{words.t('export.only720pWhere')}</p>
+          </>
+        )}
         {props.fourK === false && <p className="sr-export-note">{words.t('export.no4k')}</p>}
         {resolution === '4k' && <p className="sr-export-note">{words.t('export.about4k')}</p>}
         {timeline && !fits && (
