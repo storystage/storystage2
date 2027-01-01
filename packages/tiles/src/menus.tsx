@@ -7,9 +7,12 @@
  */
 import { idMinter, indexProgram } from '@storystage/ast';
 import type { Expression, NodeId, Program } from '@storystage/ast';
+import { colourFromCode } from '@storystage/story-api';
 import {
   answerAt,
   cascadeFor,
+  colourCodeAt,
+  colourWords,
   describer,
   detailsToAdd,
   isJoint,
@@ -363,6 +366,85 @@ export interface AskProps extends Anchored {
 
 /** A value the learner types: "Other number…", "Other words…". */
 export function AskValue(props: AskProps) {
+  return props.ask === 'colour' ? <AskColour {...props} /> : <AskPlain {...props} />;
+}
+
+/**
+ * Any colour by its code (the owner, 1 Jan 2027), in the words the panels' own box has. It starts
+ * with the code of the colour there now and shows the colour beside it. Nothing changes until it's
+ * used, so it's one step to undo; Escape or Cancel leaves the colour as it was.
+ */
+function AskColour({ program, place, label, anchor, onAnswer, onClose }: AskProps) {
+  const anchorRef = useRef(anchor);
+  const field = useFieldFocus();
+  const [text, setText] = useState(() => colourCodeAt(program, place));
+  const [problem, setProblem] = useState<string | null>(null);
+  const colour = colourFromCode(text);
+  // Its name, for a screen reader, in place of the patch. Three characters may be half of six.
+  const seen = colour !== null && text.trim().length >= 6 ? colourWords(colour) : '';
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const result = answerAt(program, place, 'colour', text, idMinter(program));
+    if (result.ok) onAnswer(result.value);
+    else setProblem(result.reason);
+  };
+  return (
+    <Popover triggerRef={anchorRef} {...popoverProps(onClose)}>
+      <Dialog aria-label={label} className="tl-ask tl-ask-colour">
+        <form onSubmit={submit} noValidate>
+          <TextField
+            className="tl-ask-field"
+            value={text}
+            onChange={(v) => {
+              setText(v);
+              setProblem(null);
+            }}
+            isInvalid={problem !== null}
+            validationBehavior="aria"
+            autoComplete="off"
+            autoFocus
+          >
+            <Label className="tl-ask-label">{t('colour.code')}</Label>
+            <span className="tl-ask-row">
+              <Input
+                ref={field}
+                className="tl-ask-input"
+                spellCheck="false"
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <span
+                className="tl-ask-patch"
+                {...(colour === null ? { 'data-none': true } : { style: { background: colour } })}
+                aria-hidden
+              />
+            </span>
+            <Text slot="description" className="tl-ask-note">
+              {t('colour.help')}
+            </Text>
+          </TextField>
+          <p role="status" className="tl-visually-hidden">
+            {seen}
+          </p>
+          {problem ? (
+            <p role="alert" className="tl-ask-problem">
+              {problem}
+            </p>
+          ) : null}
+          <div className="tl-ask-actions">
+            <Button type="submit" className="tl-ask-ok">
+              {t('colour.use')}
+            </Button>
+            <Button className="tl-ask-cancel" onPress={onClose}>
+              {t('colour.cancel')}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </Popover>
+  );
+}
+
+function AskPlain(props: AskProps) {
   const { program, place, ask, label, anchor } = props;
   const anchorRef = useRef(anchor);
   const field = useFieldFocus();

@@ -69,9 +69,9 @@ describe('a colour with no name, in words (spec 02, section 3a)', () => {
   };
   const wordsIn = (program: Program) => describer(program)(indexProgram(program).get(COLOUR)!.node);
 
-  it('is its nearest name, where a colour goes', () => {
+  it('is its nearest name and its code, where a colour goes', () => {
     const program = withSky('setAtmosphereColor', (color) => ({ color }));
-    expect(wordsIn(program)).toBe('mixed blue');
+    expect(wordsIn(program)).toBe('mixed blue (#006EDB)');
     expect(mixedColourWords('#4D9933')).toBe('mixed green');
     const at = { kind: 'value', node: nodeId('mixsky'), slot: 'args', param: 'color' } as const;
     const offered = cascadeFor(program, at, () => nodeId('mixnew')).map((c) => c.words);
