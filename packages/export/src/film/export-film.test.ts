@@ -462,8 +462,9 @@ describe('exportFilm', () => {
       // On a Chromebook, 10 until a real one passes there (S1, 29 Dec), then 15 at 720p alone.
       for (const resolution of ['720p', '1080p'] as const)
         expect(longestFilm({ toDisk: true, computer: 'chromebook' }, resolution)).toBe(micros(600));
-      // In the Windows app too (S1, 31 Dec), then 15.
-      expect(longestFilm({ toDisk: true, computer: 'windowsApp' })).toBe(micros(600));
+      // In the Windows app 15, at either size: real ones were made there (31 Dec).
+      for (const resolution of ['720p', '1080p'] as const)
+        expect(longestFilm({ toDisk: true, computer: 'windowsApp' }, resolution)).toBe(micros(900));
     });
 
     it('discards the file once, whatever stops it', async () => {
