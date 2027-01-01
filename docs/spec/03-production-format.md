@@ -257,7 +257,7 @@ A scene is two things, kept in step:
 - **`scenes/<id>.json`** says how it starts: backdrop, cast, camera, markers, tracks, and whether everything casts a shadow (`SceneSetup`). Each `transform` is where the thing is **in the scene, even when it rides on something** (`vehicle`): the stage works out its place on what it rides on.
 - **In `program.json`** it is a `type` extending `Scene`, holding its objects and markers as fields, its script method and its listeners. `Scene.method` points at the script method, which is how a scene finds its type.
 
-**How solid the ground is** (format 1.21.0; the owner's choice of 31 Dec 2026, for imported Alice worlds): `setup.backdrop.groundOpacity`, from 0 (can't be seen) to 1, only beside a `ground`. Left out, it's the ground's own, as in every older film, and it's left out when it would say the same. A number given replaces the ground's own, so 1 makes the sea solid. The Room takes no notice of it, as only its floor would clear. It stays the same all through the scene, as no block can reach a scene's ground. Choosing another ground takes it away (`withBackdrop`), so the new one is seen.
+**How solid the ground is** (format 1.21.0; the owner's choice of 31 Dec 2026, for imported Alice worlds): `setup.backdrop.groundOpacity`, from 0 (can't be seen) to 1, only beside a `ground`. Left out, it's the ground's own, as in every older film, and it's left out when it would say the same. A number given replaces the ground's own, so 1 makes the sea solid. The Room takes no notice of it, as only its floor would clear. It stays the same all through the scene, as no block can reach a scene's ground. Choosing another ground takes it away (`withBackdrop`), so the new one is seen. **How the stage draws it:** what's under the ground shows through it, a see-through thing over it shows it, shadows on it fade with it, and at 0 nothing of it is drawn. Things still stand on it, whatever the number, but one that a viewer drags may go under it unless it's solid.
 
 **Whether the Room is seen into from outside** (format 1.21.0; the owner's choice of 31 Dec 2026): `setup.backdrop.roomOpen`, true or false, only beside a `ground`. Left out, its walls are solid from both sides, as in every older film, and StoryStage saves only `true` (`withRoomOpen`). It means something only in the Room: which ground is a room is the stage's to know, so the file check lets it stand beside any, and the stage takes no notice of it there. Choosing another ground takes it away (`withBackdrop`). Claude isn't told.
 
@@ -281,7 +281,7 @@ A scene is two things, kept in step:
 | `disc` | X and Z: its diameter, lying flat. Y means nothing | Its centre |
 | `ring` | X and Z: its whole width, lying flat. Y: how thick its tube is, so the hole is X less two Ys across, while that fits | Its centre |
 | `billboard` | X: its width. Y: its height, facing the front. Z: how thick its board is | The middle of its bottom edge |
-| `text` | Y: how tall a line of its letters is. X and Z mean nothing | The baseline of its last line, in the middle |
+| `text` | Y: how tall a line of its letters is. Z: how thick they are. X means nothing | The baseline of its last line, in the middle |
 
 - **The origins are Alice's own,** so what was placed and turned in Alice lands the same here. A side that means nothing still has to be more than 0.
 - **It's never worked out from the label,** as a learner may have called a stand-in "Box".
@@ -299,6 +299,7 @@ A scene is two things, kept in step:
 
 - **Without the shape `text`,** an object of class `Text` is one from an imported world or an older film. It's drawn in the same way.
 - **Its size:** a line is as tall as the stand-in's `size.y`, and as wide as its words come, centred across and front to back. With no `size`, a line is 1 metre tall. The object's own scale applies in both cases.
+- **Its letters are solid** (the owner's choice of 31 Dec 2026), as thick as the stand-in's `size.z`. For a new one, that's 8% of the letters' own height (1/16 of a line's), as it is with no `size`. Both faces read the right way round.
 - **Its origin** is the baseline of the last line's letters, with the earlier lines above it, as in Alice.
 
 ### 2.1 Undoing the program and the set-up together
@@ -353,7 +354,7 @@ A pose with nothing left is dropped too, so a file never holds `joints: {}`. **N
 - **Another model takes it off** (`changeModel`), as the distances were measured on the old one. The turns that fit stay.
 - **It never goes to Claude,** as poses don't.
 
-**Naming a joint the model lacks** (proposed by S4, 16 Nov 2026, for S3 and S2 to agree): only the stage knows the joints of the model it loaded, and the automatic check sees the film only through the stage. So the stage reports it with the rest of what it couldn't find: `missing()` gains `{ kind: 'joint', object, joint }`, one for each posed joint the loaded model lacks, after that object's model entry and never for an object shown as a stand-in (it has no joints to turn). The automatic check (`checkFilm`, S2's) adds a note for each, as it does for a missing model, for example "Owl has no joint called tailFan, so that part of its pose isn't shown." Nothing else changes: the scene still loads and plays, and the file keeps the pose, so it comes back on a copy whose model has the joint.
+**Naming a joint the model lacks** (proposed by S4, 16 Nov 2026, for S3 and S2 to agree): only the stage knows the joints of the model it loaded, and the automatic check sees the film only through the stage. So the stage reports it with the rest of what it couldn't find: `missing()` gains `{ kind: 'joint', object, joint }`, one for each joint that's turned or moved in its set-up and that the loaded model lacks, after that object's model entry and never for an object shown as a stand-in (it has no joints to turn). The automatic check (`checkFilm`, S2's) adds a note for each, as it does for a missing model, for example "Owl has no joint called tailFan, so that part of its pose isn't shown." Nothing else changes: the scene still loads and plays, and the file keeps the pose, so it comes back on a copy whose model has the joint.
 
 **`setObject`** (section 2.1) carries a pose as `joints`, the whole pose, which replaces the set-up's, in one undo step ("Pose owl"), as it carries a transform. `{}` puts every joint back at rest, and the field goes. A pose that opening the file would drop any of is refused in plain words and changes nothing, so a saved pose always comes back.
 

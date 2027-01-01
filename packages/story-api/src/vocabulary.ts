@@ -220,8 +220,9 @@ export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
   disc: { x: 1, y: 0.01, z: 1 },
   ring: { x: 1, y: 0.25, z: 1 },
   billboard: { x: 1, y: 1, z: 0.01 },
-  // Only how tall its lines are means anything.
-  text: { x: 0.01, y: 1, z: 0.01 },
+  // Its lines are 1 metre tall, and its letters 8% as thick as they are tall (the owner, 31 Dec
+  // 2026): `TEXT_LETTERS` × 0.08. Its width means nothing.
+  text: { x: 0.01, y: 1, z: 0.0625 },
 };
 
 /**
@@ -321,7 +322,8 @@ export interface SceneObjectSetup {
   readonly vehicle?: ObjectId | null;
   /**
    * Its pose (07-ux section 7.2): each joint's turn from its rest pose, in the joint's own axes,
-   * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
+   * as a unit quaternion. Joints only turn (decision 0051; but see `jointPlaces`, 0109). A joint
+   * left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
   /**

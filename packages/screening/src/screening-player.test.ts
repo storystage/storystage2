@@ -127,6 +127,129 @@ describe('ScreeningPlayer', () => {
     expect(player.state.captions).toEqual([{ text: 'PIP: Oh no, the ice is moving!' }]);
   });
 
+  describe('waits for the first pictures before its clock starts (S6 and S3)', () => {
+    /** The stage's first pictures come when `draw` is called: how often they were waited for. */
+    async function big() {
+      await settle();
+      const waiting: (() => void)[] = [];
+      const h = setup(exampleProduction(), {
+        pictures: () => new Promise<void>((resolve) => waiting.push(resolve)),
+      });
+      const timeline = (await h.player.prepare())!;
+      await h.player.seek(0);
+      const draw = async () => {
+        waiting.at(-1)!();
+        await settle();
+      };
+      return { ...h, timeline, waiting, draw };
+    }
+
+    it('so none of the opening is missed', async () => {
+      const { player, after, waiting, draw } = await big();
+      void player.play();
+      await settle();
+      await after(4000);
+      expect(waiting).toHaveLength(1);
+      // The button already says Pause.
+      expect(player.state).toMatchObject({ playing: false, starting: { voices: null }, time: 0 });
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, starting: null, time: 0 });
+      await after(100);
+      expect(player.state.time).toBe(micros(0.1));
+    });
+
+    it('but not to go on after a Pause, where nothing has moved', async () => {
+      const { player, after, waiting, draw } = await big();
+      void player.play();
+      await settle();
+      await draw();
+      await after(300);
+      player.pause();
+      await player.play();
+      expect(player.state).toMatchObject({ playing: true, time: micros(0.3) });
+      expect(waiting).toHaveLength(1);
+    });
+
+    it('and Pause stops it from starting; the next Play waits again', async () => {
+      const { player, after, waiting, draw } = await big();
+      void player.play();
+      await settle();
+      // Pressed again while it waits, Play does nothing more.
+      void player.play();
+      await settle();
+      expect(waiting).toHaveLength(1);
+      player.pause();
+      expect(player.state).toMatchObject({ playing: false, starting: null });
+      await draw();
+      await after(500);
+      expect(player.state).toMatchObject({ playing: false, starting: null, time: 0 });
+      void player.play();
+      await settle();
+      expect(waiting).toHaveLength(2);
+      expect(player.state.playing).toBe(false);
+      await draw();
+      expect(player.state.playing).toBe(true);
+    });
+
+    it('from the start again, and from a saved place', async () => {
+      const { player, after, waiting, draw, timeline } = await big();
+      void player.play();
+      await settle();
+      await draw();
+      await after(500);
+      player.pause();
+      void player.play(0);
+      await settle();
+      expect(waiting).toHaveLength(2);
+      expect(player.state).toMatchObject({ playing: false, time: 0 });
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, time: 0 });
+      player.pause();
+      void player.playFrom({ scene: timeline.scenes[1]!.scene, variables: {} });
+      await settle();
+      expect(waiting).toHaveLength(3);
+      expect(player.state.playing).toBe(false);
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, time: timeline.scenes[1]!.start });
+    });
+
+    it('of the place it was moved to meanwhile', async () => {
+      const { player, after, waiting, draw, timeline } = await big();
+      void player.play();
+      await settle();
+      const to = timeline.scenes[1]!.start;
+      await player.seek(to);
+      await draw();
+      expect(player.state.playing).toBe(false);
+      expect(waiting).toHaveLength(2);
+      await draw();
+      expect(player.state).toMatchObject({ playing: true, time: to });
+      await after(200);
+      expect(player.state.time).toBe(to + micros(0.2));
+    });
+
+    it('and what’s heard starts with the clock, not before', async () => {
+      await settle();
+      let draw = () => {};
+      const calls: string[] = [];
+      const sounds = new Proxy({} as ScreeningSounds, {
+        get: (_, name) =>
+          name === 'prepare' ? async () => {} : () => void calls.push(String(name)),
+      });
+      const { player } = setup(exampleProduction(), {
+        pictures: () => new Promise<void>((resolve) => (draw = resolve)),
+        sounds: () => sounds,
+      });
+      await player.prepare();
+      void player.play();
+      await settle();
+      expect(calls).not.toContain('play');
+      draw();
+      await settle();
+      expect(calls).toContain('play');
+    });
+  });
+
   it('holds still on Pause, and goes on from there', async () => {
     await settle();
     const { player, after } = setup();
