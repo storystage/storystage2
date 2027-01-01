@@ -129,6 +129,8 @@ The import marks those objects: `SceneObjectSetup.jointAxes: 'alice'` ([spec 03]
   - The root of The Sims 2's people is a quarter turn back from the whole person, which Alice's own isn't. The joints saved in worlds people made show it.
   - A wrist and its hand are one joint here, so both turns go on it.
   - A finger or mouth our model hasn't got stays in the report.
+- **A school's own person gets it too,** unless their limbs already go by Alice's axes: the blocks were written in Alice, whoever plays them now. An animal, a prop, or a model with no elbows or knees doesn't.
+- **A joint the table can't work out,** as its model has too few others to tell by, keeps its own axes.
 - **A film without the mark** is drawn as before, and does no more work.
 
 ## 3. In the editors
