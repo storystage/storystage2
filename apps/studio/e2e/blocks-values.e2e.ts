@@ -309,7 +309,9 @@ test('a colour can be set by its code, in both editors (spec 14, 2.3 item 10)', 
   await page.keyboard.type('3a7bd5');
   await page.keyboard.press('Enter');
   await expect(focused).toHaveText(/mixed\sblue/);
-  await expect(undoButton(page)).toHaveText('Undo: Change red to mixed blue in penguin paint');
+  await expect(undoButton(page)).toHaveText(
+    'Undo: Change red to mixed blue (#3A7BD5) in penguin paint',
+  );
   expect(JSON.stringify(await savedProgram(page))).toContain('"value":"#3a7bd5"');
 
   // Tiles has the same box, starting with the code there now.
@@ -320,7 +322,9 @@ test('a colour can be set by its code, in both editors (spec 14, 2.3 item 10)', 
   await expect(code).toBeFocused();
   await page.keyboard.type('#ff0000');
   await page.keyboard.press('Enter');
-  await expect(undoButton(page)).toHaveText('Undo: Change mixed blue to red in penguin paint');
+  await expect(undoButton(page)).toHaveText(
+    'Undo: Change mixed blue (#3A7BD5) to red in penguin paint',
+  );
 });
 
 test('any list can be added to with “add ▾” and taken from, as in Tiles (spec 22, 7.3)', async ({

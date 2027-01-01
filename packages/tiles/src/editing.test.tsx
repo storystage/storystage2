@@ -228,7 +228,7 @@ describe('values (spec 14, 3e)', () => {
       await user.keyboard('{Enter}');
       expect(sky(host)).toMatchObject({ kind: 'text', value: '#3a7bd5' });
       expect(host.changes).toHaveLength(1);
-      expect(screen.getByText('mixed blue', { selector: '.tl-pill' })).toBeTruthy();
+      expect(screen.getByText('mixed blue (#3A7BD5)', { selector: '.tl-pill' })).toBeTruthy();
     });
 
     it('says why a wrong one isn’t taken, only once it’s used, and keeps what was typed', async () => {

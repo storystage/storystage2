@@ -147,6 +147,15 @@ export const mixedColourWords = (rrggbb: string): string => {
   return word('words.mixedColour').replace('{colour}', word(`value.Color.${near}`));
 };
 
+/**
+ * The same with its code, as a program's words have it: "mixed blue (#3A7BD5)". A block shows no
+ * patch of the colour, so the code is all that tells two mixed blues apart, by eye or by ear.
+ */
+export const mixedColourInFull = (rrggbb: string): string =>
+  word('words.mixedColourCode')
+    .replace('{name}', mixedColourWords(rrggbb))
+    .replace('{code}', rrggbb.toUpperCase());
+
 /** The type a value is wanted as, from the place it's in, or `null` where that isn't known. */
 function typeWantedAt(program: Program, id: NodeId): TypeRef | null {
   const index = indexOf(program);
@@ -304,7 +313,7 @@ function describe(program: Program, options: WordsOptions): Describer {
         return word(e.value ? 'words.true' : 'words.false');
       case 'text': {
         if (wanted ? isMixedColour(e.value) && isColourPlace(wanted) : isMixedColourAt(program, e))
-          return mixedColourWords(e.value);
+          return mixedColourInFull(e.value);
         // A sound or a scene is written as its id, and shown by its name (7.17). Its place
         // says which: the holder's, as a block may not be in the program yet, else the program's.
         if (!options.referenceWord) return e.value;

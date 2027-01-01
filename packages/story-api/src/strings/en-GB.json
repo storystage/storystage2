@@ -324,6 +324,7 @@
   "words.aiChanged": "Made with AI, then changed",
   "words.empty": "???",
   "words.mixedColour": "mixed {colour}",
+  "words.mixedColourCode": "{name} ({code})",
   "words.fromScript": "from the script",
   "words.scene": "the scene",
   "words.this": "this",

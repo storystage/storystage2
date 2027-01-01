@@ -126,7 +126,7 @@ describe('a choice with pictures', () => {
       ]);
     expect(picturedChoice(painted('#006edb'), PAINT, undefined)).toEqual({
       place: { kind: 'value', node: 'pcrcol', slot: 'args', param: 'paint' },
-      current: 'mixed blue',
+      current: 'mixed blue (#006EDB)',
     });
     expect(picturedChoice(painted('blueish'), PAINT, undefined)).toBeNull();
   });
@@ -161,7 +161,7 @@ describe('a choice with pictures', () => {
     ).toEqual({ place, current: 'red' });
     expect(
       picturedChoice(withSky({ id: SKY, kind: 'text', value: '#006edb' }), SKY, undefined),
-    ).toEqual({ place, current: 'mixed blue' });
+    ).toEqual({ place, current: 'mixed blue (#006EDB)' });
   });
 
   it('opens Blockly’s own drop-down only when the shared menu isn’t opened', () => {

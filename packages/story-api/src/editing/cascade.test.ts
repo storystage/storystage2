@@ -793,8 +793,14 @@ describe('a colour’s code', () => {
     if (!typed.ok) throw new Error(typed.reason);
     const put = canDrop(program, place, typed.value);
     if (!put.ok) throw new Error(put.reason);
-    expect(put.label).toContain('mixed blue');
+    expect(put.label).toContain('mixed blue (#3A7BD5)');
     expect(colourCodeAt(put.program, place)).toBe('#3A7BD5');
+    // Undo tells one mixed blue from another, as no patch of the colour is beside the words.
+    const other = answer('colour', '#3a7bd6', mint);
+    const again = other.ok && canDrop(put.program, place, other.value);
+    expect(again && again.ok && again.label).toContain(
+      'Change mixed blue (#3A7BD5) to mixed blue (#3A7BD6)',
+    );
     const red = skyOf({ id: mint(), kind: 'enum', type: 'Color', value: 'red' });
     expect(colourCodeAt(red.program, red.place)).toBe('#FF0000');
   });
