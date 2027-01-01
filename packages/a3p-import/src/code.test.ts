@@ -159,6 +159,27 @@ describe('calls (spec 19, 5.1)', () => {
     expect(valid(built)).toEqual([]);
   });
 
+  it('leave a note for a block that changes the ground as the film plays (spec 25)', () => {
+    const ground = field('ground', javaType('SGround'));
+    const { built, body } = build(
+      [statement(invoke(on(ground), javaMethod('SGround', 'setOpacity'), [num(0.5)]))],
+      { fields: [ground] },
+    );
+    expect(body).toMatchObject([
+      {
+        kind: 'comment',
+        text: 'In Alice: ground set opacity. In StoryStage a scene’s ground stays the same all through.',
+      },
+    ]);
+    expect(built.gaps).toMatchObject([
+      {
+        kind: 'block',
+        what: 'ground set opacity',
+        why: 'In StoryStage, a scene’s ground stays the same all through. A note takes this block’s place.',
+      },
+    ]);
+  });
+
   it('leave a note for a block StoryStage doesn’t know', () => {
     const { built, body } = build([
       statement(invoke(on(cat), javaMethod('SBiped', 'doTheFandango'))),
