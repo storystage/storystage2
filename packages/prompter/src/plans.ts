@@ -15,7 +15,6 @@ import {
   classOfType,
   enumValues,
   eventDefault,
-  findEntry,
   findEvent,
   inRange,
   isBuilt,
@@ -52,6 +51,7 @@ import { bracedName, inBraces, looksUp } from './names.ts';
 import { stageNow, stageStep, stepMove, type Stage } from './plan-stage.ts';
 import { heldBy, holdable, holderWords } from './repeats.ts';
 import { LISTENER_EVENTS, type OfferedStepKind } from './tools.ts';
+import { stepEntry } from './step-entry.ts';
 import {
   answerType,
   cantCompare,
@@ -643,7 +643,7 @@ function questionProblem(
   // An object added earlier in the plan, with no code to give its class: checked as it's built.
   if (cls === null || cls === undefined) return null;
   const who = actor === 'this' ? 'scene' : actor;
-  const entry = findEntry(cls, action);
+  const entry = stepEntry(cls, action);
   const notYet = entry ? notOffered(entry, world.interactive) : null;
   if (notYet) return notYet;
   if (!entry || entry.kind !== 'function')
@@ -733,7 +733,7 @@ function stepProblem(step: PlanStep, stage: Stage, world: PlanWorld): string | n
       // Without the code, an object added earlier in the plan has no class yet: its blocks are
       // checked as it's built.
       if (cls === null || cls === undefined) return null;
-      const entry = findEntry(cls, step.action);
+      const entry = stepEntry(cls, step.action);
       if (joint && (!entry || entry.kind !== 'procedure'))
         return `A joint can turn, but it can’t ${step.action}. Turn it, or have the whole ${joint.object} do it.`;
       // A question to the viewer isn't a step's block, but say why, or how to ask one (3.1).
