@@ -14,7 +14,7 @@ import {
   type Renderer,
   type RendererChoice,
 } from './quality.ts';
-import { COMES_BACK_WITHIN, whenLost } from './lost.ts';
+import { COMES_BACK_WITHIN, whenLost, withWebgl } from './lost.ts';
 import { BabylonStage, SUPERSAMPLE } from './stage.ts';
 
 export { BabylonStage };
@@ -225,10 +225,10 @@ export async function createBabylonStage(options: BabylonStageOptions): Promise<
     engine = await webgpuEngine(canvas, antialias);
     if (engine) used = 'webgpu';
   }
-  engine ??= new Engine(canvas, antialias, {
-    preserveDrawingBuffer: offscreen,
-    stencil: false,
-  });
+  engine ??= await withWebgl(
+    canvas,
+    () => new Engine(canvas, antialias, { preserveDrawingBuffer: offscreen, stencil: false }),
+  );
   engine.setHardwareScalingLevel(offscreen ? 1 / SUPERSAMPLE : settings.scale);
   const stage = new BabylonStage(engine, { models, renderer: used, quality, offscreen, roofs });
   whenLost(engine, () => stage.graphicsGone(), offscreen ? 0 : COMES_BACK_WITHIN);

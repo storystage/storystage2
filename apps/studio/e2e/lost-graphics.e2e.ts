@@ -99,6 +99,73 @@ test('the Production stage says so, and shows the stage again as it was', async 
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
 });
 
+/**
+ * Without WebGPU, as Safari was on the reference iPad once its graphics had gone (1 Jan 2027): each
+ * WebGL made from now on is lost as it's made, and comes back after `ms`, or never with `null`.
+ */
+const loseWebglAsItIsMade = (page: Page, ms: number | null) =>
+  page.evaluate((ms) => {
+    const canvas = HTMLCanvasElement.prototype as unknown as {
+      getContext(kind: string, ...a: unknown[]): unknown;
+    };
+    const get = canvas.getContext;
+    const seen = new WeakSet<object>();
+    canvas.getContext = function (kind, ...a) {
+      const context = get.call(this, kind, ...a);
+      if (context && kind.startsWith('webgl') && !seen.has(context)) {
+        seen.add(context);
+        const taking = (context as WebGL2RenderingContext).getExtension('WEBGL_lose_context');
+        taking?.loseContext();
+        if (ms !== null) setTimeout(() => taking?.restoreContext(), ms);
+      }
+      return context;
+    };
+    (window as unknown as { webglIsWell(): void }).webglIsWell = () =>
+      void (canvas.getContext = get);
+  }, ms);
+
+test.describe('on a device whose new WebGL is lost as it is made', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (Navigator.prototype as { gpu?: unknown }).gpu;
+    });
+    await page.goto('/?example');
+    await page.getByRole('tab', { name: 'Production stage' }).click();
+    await expect(page.getByText(/^In this shot:/)).toBeVisible({ timeout: 60_000 });
+  });
+  const again = (page: Page) => page.getByRole('button', { name: 'Show the stage again' });
+
+  test('the stage waits for it to come back, and shows the picture', async ({ page }) => {
+    const canvas = page.locator('.pr-canvas canvas');
+    const before = await picture(page, canvas);
+    expect(drawn(before)).toBe(true);
+    await loseGraphics(page);
+    await expect(page.getByText(LOST)).toBeVisible({ timeout: 20_000 });
+    await loseWebglAsItIsMade(page, 2000);
+    await again(page).click();
+    await expect(page.getByText(LOST)).toBeHidden({ timeout: 60_000 });
+    await expect.poll(async () => apart(before, await picture(page, canvas))).toBeLessThan(4);
+  });
+
+  test('if it never does, the learner is told, and can ask again', async ({ page }) => {
+    const canvas = page.locator('.pr-canvas canvas');
+    const before = await picture(page, canvas);
+    await loseGraphics(page);
+    await expect(page.getByText(LOST)).toBeVisible({ timeout: 20_000 });
+    await loseWebglAsItIsMade(page, null);
+    await again(page).click();
+    await expect(page.getByText('The picture still can’t be shown.')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.evaluate(() => (window as unknown as { webglIsWell(): void }).webglIsWell());
+    await again(page).click();
+    await expect(page.getByText('The picture still can’t be shown.')).toBeHidden({
+      timeout: 60_000,
+    });
+    await expect.poll(async () => apart(before, await picture(page, canvas))).toBeLessThan(4);
+  });
+});
+
 test('the Screening room goes back to where the film was', async ({ page }) => {
   await page.getByRole('tab', { name: 'Screening room' }).click();
   const play = page.getByRole('button', { name: 'Play', exact: true });
