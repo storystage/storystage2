@@ -127,8 +127,8 @@ describe('an update on My films', () => {
     );
     const updates = pretendUpdates();
     const { user, press } = await start(updates);
-    await user.click(screen.getByRole('row', { name: 'New film' }));
-    await screen.findByRole('dialog', { name: 'New film' });
+    await user.click(screen.getByRole('row', { name: 'New film or interactive experience' }));
+    await screen.findByRole('dialog', { name: 'New film or interactive experience' });
     act(() => updates.set(HERE));
     expect(document.querySelector('.ls-update')).toBeNull();
     await user.keyboard('{Escape}');
