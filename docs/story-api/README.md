@@ -1,7 +1,7 @@
 # The StoryStage Story API
 
 <!-- reference:version -->
-**Version 0.20.0, a draft for comment.** 133 blocks, 18 events, 36 details and 27 value types.
+**Version 0.20.0, a draft for comment.** 136 blocks, 18 events, 36 details and 27 value types.
 <!-- /reference:version -->
 
 The Story API is the vocabulary young people use to make 3D animated films in code: the characters and things in a scene, what they can do ("move forward 1", "say Hello", "walk to the tree"), what can be asked about them, and the events a film can react to. It keeps the vocabulary of [Alice 3](https://www.alice.org/), made at Carnegie Mellon University, and adds what film-making needs. StoryStage 2 implements it; anyone may implement it too.
@@ -322,6 +322,20 @@ Four of these ask the viewer a question: `getBooleanFromUser`, `getStringFromUse
 A jointed model's parts are reached with `getJoint(joint)`, which replaces Alice's getter per joint (`getLeftElbow` is `getJoint(leftLowerArm)`), and `getJointChain(chain)` for a neck or tail.
 
 Joint names are those of the StoryStage joint map. Humanoids use the VRM 1.0 bone names (`leftLowerArm`), each with its H-Anim 2.0 joint, and show Alice's words ("left elbow"). Animals use Alice's joint sets in camel case (`backLeftHock`). The map is `packages/backstage/src/joints.ts` in the StoryStage repository, described in `docs/spec/17-backstage.md`, section 2a. Which joints a model has depends on the model.
+
+### 6.4 In films from Alice only
+
+A joint moves as well as turns in Alice, so a film imported from there can have these. An editor plays one, shows it and lets it be changed, but doesn't offer it for other films, as every other block for joints works by turning. They're marked `importedOnly` in `story-api.json`.
+
+<!-- reference:imported-blocks -->
+| Class | Block | Kind | Parameters | Returns | Details | Words |
+| --- | --- | --- | --- | --- | --- | --- |
+| `Joint` | `move` | procedure | `direction: MoveDirection`, `amount: Number` | — | `duration`, `animationStyle` | move {direction} {amount} |
+| `Joint` | `moveToward` | procedure | `target: Thing`, `amount: Number` | — | `duration`, `animationStyle` | move toward {target} by {amount} |
+| `Joint` | `moveAwayFrom` | procedure | `target: Thing`, `amount: Number` | — | `duration`, `animationStyle` | move away from {target} by {amount} |
+<!-- /reference:imported-blocks -->
+
+`move` goes along the joint's own axes, as they're turned at each moment. `moveToward` and `moveAwayFrom` work out their way once, as they start, and go straight. What hangs from the joint goes with it. `straightenOutJoints` puts back a joint's turns, never its place.
 
 ## 7. Events
 

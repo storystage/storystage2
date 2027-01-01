@@ -54,7 +54,7 @@ const entriesTable = (kind: ApiEntry['kind']) => {
     signature(e.params),
     ...(e.kind === 'function' ? [code(e.returns)] : []),
     codes(e.details) || '—',
-    phrase(e),
+    phrase(e) + (e.importedOnly ? ' (films from Alice only)' : ''),
     code(e.runs),
   ]);
   const middle = kind === 'function' ? ['Returns'] : [];

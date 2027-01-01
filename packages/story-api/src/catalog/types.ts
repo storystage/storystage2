@@ -298,6 +298,11 @@ export interface EntryBase {
   readonly importedDetails?: readonly string[];
   /** What a detail left out means on this block, where it isn't what `DETAILS` says. */
   readonly leftOut?: Readonly<Record<string, string>>;
+  /**
+   * Only a film imported from Alice has it (spec 25, section 2.4). It works as any block does, but
+   * neither the editors nor Claude is offered it (`isOffered`).
+   */
+  readonly importedOnly?: true;
   readonly runs: Runs;
   readonly task: Task;
   /** The palette members (`palette.json`) this entry replaces: `SMovableTurnable.move`. */
