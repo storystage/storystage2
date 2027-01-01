@@ -191,6 +191,33 @@ describe('importDecodedWorld', () => {
     ]);
   });
 
+  // Alice sets the scene up before anybody sees it, whatever time a block asks for.
+  it('has the set-up’s blocks take no time, and leaves the story’s own as they are', () => {
+    const sky = (name: string) =>
+      statement(invoke(self(), javaMethod('SScene', name), [constant('Color', 'RED')]));
+    const { production } = importDecodedWorld(
+      world(
+        [camera, cat],
+        [sky('setAtmosphereColor'), sky('setFromAboveLightColor')],
+        [
+          method('performCustomSetup', [sky('setFromBelowLightColor')], { level: 'MANAGED' }),
+          method('myFirstMethod', [sky('setAtmosphereColor')]),
+        ],
+      ),
+    );
+    const start = production.program.types
+      .flatMap((c) => c.methods)
+      .find((m) => m.name === 'myFirstMethod')!;
+    const none = { duration: { kind: 'number', value: 0 } };
+    expect(start.body).toMatchObject([
+      { callee: { name: 'setAtmosphereColor' }, details: none },
+      { callee: { name: 'setFromAboveLightColor' }, details: none },
+      { callee: { name: 'setFromBelowLightColor' }, details: none },
+      { callee: { name: 'setAtmosphereColor' } },
+    ]);
+    expect(start.body[3]).toHaveProperty('details', {});
+  });
+
   it('gives a production that saves and opens again', () => {
     const { production } = importDecodedWorld(alice, { fileName: 'moon.a3p' });
     const opened = openProduction(saveProduction(production));
