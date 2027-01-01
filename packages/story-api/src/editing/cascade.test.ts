@@ -6,6 +6,7 @@ import { newCall, newControl } from './build.ts';
 import {
   answer,
   cascadeFor,
+  colourCodeAt,
   detailsToAdd,
   emptySlots,
   rangeAt,
@@ -144,13 +145,64 @@ describe('cascadeFor', () => {
       return cascadeFor(program, place, mint);
     };
     const paints = offered(call(field(ID.cat), 'setPaint', { paint: none() }), 'paint');
-    expect(words(paints).slice(-3)).toEqual(['brown', 'original colours', 'random item from ???']);
-    expect(paints.at(-2)).toMatchObject({
+    expect(words(paints).slice(-4)).toEqual([
+      'brown',
+      'original colours',
+      'Type a colour code…',
+      'random item from ???',
+    ]);
+    expect(paints.at(-3)).toMatchObject({
       value: { kind: 'enum', type: 'ModelPaint', value: 'original' },
     });
     const sky = offered(call(self(), 'setAtmosphereColor', { color: none() }), 'color');
     expect(words(sky)).toContain('brown');
     expect(words(sky)).not.toContain('original colours');
+  });
+
+  it('asks for a colour’s code last of the colours, wherever a colour goes', () => {
+    const code = { words: 'Type a colour code…', ask: 'colour' };
+    const asksAt = (program: Program, place: ValuePlace) =>
+      cascadeFor(program, place, mint).filter((c) => c.ask === 'colour');
+    const say = call(field(ID.cat), 'say', {});
+    for (const { program, place } of [
+      withBlock(call(field(ID.cat), 'setPaint', { paint: none() }), 'args', 'paint'),
+      withBlock(call(self(), 'setAtmosphereColor', { color: none() }), 'args', 'color'),
+      withBlock(
+        { ...say, details: { bubbleFillColor: none() } } as Statement,
+        'details',
+        'bubbleFillColor',
+      ),
+      withBlock(
+        {
+          id: nodeId('colvar'),
+          kind: 'local',
+          name: 'sky',
+          type: { kind: 'story', name: 'Color' },
+          value: none(),
+        } as Statement,
+        'value',
+      ),
+    ])
+      expect(asksAt(program, place)).toEqual([code]);
+    const turn = { kind: 'value', node: ID.move, slot: 'args', param: 'direction' } as const;
+    expect(asksAt(scene(), turn)).toEqual([]);
+    // Beside another colour in a test, a code would be only words.
+    const red: Expression = { id: nodeId('colred'), kind: 'enum', type: 'Color', value: 'red' };
+    const test = {
+      id: nodeId('coltst'),
+      kind: 'compare',
+      op: 'equal',
+      left: red,
+      right: none(),
+    } as unknown as Expression;
+    const { program } = withBlock({
+      id: nodeId('coliff'),
+      kind: 'if',
+      condition: test,
+      then: [],
+      else: [],
+    });
+    expect(asksAt(program, { kind: 'value', node: test.id, slot: 'right' })).toEqual([]);
   });
 
   it('offers the scene’s objects that fit, then joints, then the scene', () => {
@@ -710,5 +762,46 @@ describe('a character’s moves (17 Dec 2026)', () => {
     expect(tools[0]!.picture).toEqual({ moving: 'chop.webp', still: 'chop.still.webp' });
     expect(tools[1]).not.toHaveProperty('picture');
     expect(asked).toContain('BodyMove.fishingReel');
+  });
+});
+
+describe('a colour’s code', () => {
+  const skyOf = (color: Expression) =>
+    withBlock(call(self(), 'setAtmosphereColor', { color }), 'args', 'color');
+
+  it('is the colour, by its name if it has one, and anything else gets a reason', () => {
+    expect(answer('colour', ' 3A7BD5 ', mint)).toMatchObject({
+      ok: true,
+      value: { kind: 'text', value: '#3a7bd5' },
+    });
+    expect(answer('colour', '#ff0000', mint)).toMatchObject({
+      ok: true,
+      value: { kind: 'enum', type: 'Color', value: 'red' },
+    });
+    for (const typed of ['', 'red', '#12345'])
+      expect(answer('colour', typed, mint)).toEqual({
+        ok: false,
+        reason:
+          'That isn’t a colour code. Type # and six characters, using only 0 to 9 and A to F.',
+      });
+  });
+
+  it('goes into the block, which then starts the box with it', () => {
+    const { program, place } = skyOf(none());
+    expect(colourCodeAt(program, place)).toBe('');
+    const typed = answer('colour', '#3a7bd5', mint);
+    if (!typed.ok) throw new Error(typed.reason);
+    const put = canDrop(program, place, typed.value);
+    if (!put.ok) throw new Error(put.reason);
+    expect(put.label).toContain('mixed blue (#3A7BD5)');
+    expect(colourCodeAt(put.program, place)).toBe('#3A7BD5');
+    // Undo tells one mixed blue from another, as no patch of the colour is beside the words.
+    const other = answer('colour', '#3a7bd6', mint);
+    const again = other.ok && canDrop(put.program, place, other.value);
+    expect(again && again.ok && again.label).toContain(
+      'Change mixed blue (#3A7BD5) to mixed blue (#3A7BD6)',
+    );
+    const red = skyOf({ id: mint(), kind: 'enum', type: 'Color', value: 'red' });
+    expect(colourCodeAt(red.program, red.place)).toBe('#FF0000');
   });
 });
