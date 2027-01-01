@@ -32,6 +32,7 @@ import {
   hasInteractiveBlocks,
   isInteractive,
   lineId,
+  withMarkerFields,
   withSceneMusic,
   type FilmKind,
   type Frame,
@@ -107,6 +108,16 @@ export interface ObjectSpec {
   readonly opacity?: number;
 }
 
+/** A marker of the scene: a place for a block to go to, which the film never shows. */
+export interface MarkerSpec {
+  /** Its name in the scene, as the code calls it. */
+  readonly name: string;
+  /** Metres, as an object's. */
+  readonly at: readonly [number, number, number];
+  /** Degrees about the vertical, as an object's. */
+  readonly turn?: number;
+}
+
 export interface SketchSpec {
   readonly object: string;
   /** 0 to 1 across and down the frame. */
@@ -156,6 +167,7 @@ export interface SceneSpec {
   /** This scene's own backdrop, where it isn't the starter's (as `StarterSpec.backdrop`). */
   readonly backdrop?: BackdropSpec;
   readonly objects: readonly ObjectSpec[];
+  readonly markers?: readonly MarkerSpec[];
   /**
    * Objects by name that are the storyboard's but not on the scene's stage yet: the studio
    * then offers "Set up this scene from your storyboard?" when it opens (WP10.10). The scene
@@ -833,6 +845,24 @@ export function buildStarter(spec: StarterSpec): Production {
           ),
         };
       }
+    }
+    if (scene.markers?.length) {
+      const markers = scene.markers.map((m) => ({
+        id: m.name,
+        transform: {
+          position: { x: m.at[0], y: m.at[1], z: m.at[2] },
+          rotation: turned(m.turn),
+          scale: ONE,
+        },
+      }));
+      const scenes = p.scenes.map((s) =>
+        s.id === id ? { ...s, setup: { ...s.setup, markers } } : s,
+      );
+      p = { ...p, ...withMarkerFields(p.program, scenes) };
+      const { setup } = p.scenes.find((s) => s.id === id)!;
+      for (const [i, m] of markers.entries())
+        if (setup.markers[i]!.id !== m.id)
+          throw new Error(`${m.id} in ${scene.name} became ${setup.markers[i]!.id}.`);
     }
   }
 

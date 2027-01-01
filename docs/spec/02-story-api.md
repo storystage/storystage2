@@ -56,7 +56,7 @@ The workplan asks for this spec to be generated from Alice's `PRIME_TIME` method
 1. **Names** are Alice's without the `S`, as in WP0.8's `STORY_CLASSES`. `MovableTurnable` and the others keep their Java names here. They never reach the screen: the words are in the last column.
 2. **Abstract classes** hold what several classes share. Nothing is made from them directly.
 3. **`Text` the class isn't `Text` the type.** `Text` is the type of words (`01-ast.md`), so a variable holding a piece of 3D text has the type `TextModel`. The class keeps its name in `STORY_CLASSES`, in Backstage and in `on`. **S2:** a type reference to one is `{kind: 'story', name: 'TextModel'}`.
-4. **A joint turns but doesn't move** (decision 0051). Alice's `SJoint` is movable, and her scene editor can save a moved joint. Here `Joint` extends `Turnable`, so `turn`, `roll` and `pointAt` work and `move` doesn't, because the shared animations, gestures and the stage's `joint` command all work by rotation. Adding `move` later breaks nothing; removing it after the open specification (4.8) would. The `.a3p` import reports a moved joint, including one in a world's set-up. A joint also has `getWidth`, `getHeight` and `getDepth`.
+4. **A joint turns but doesn't move** (decision 0051), except in a film imported from Alice (decision 0109). Alice's `SJoint` is movable, and her scene editor can save a moved joint. Here `Joint` extends `Turnable`, so `turn`, `roll` and `pointAt` are offered and `move` isn't, because the shared animations, gestures and the stage's `joint` command all work by rotation. `move`, `moveToward` and `moveAwayFrom` are there for imported worlds that have them (`importedOnly`; `25-moved-joints-and-clear-grounds.md`, section 2.4): such a block plays, and can be changed, moved and copied, but no palette, menu or plan offers one. Taking off that mark is all it needs for every film to have them. A joint also has `getWidth`, `getHeight` and `getDepth`.
 5. **Shapes are Props.** Alice's box, sphere, cone, cylinder, disc, torus and axes become built-in Props in Backstage, so they can appear on a storyboard (rule 5). **S4:** they need Backstage entries (WP3.4).
 6. **Markers** are the camera and object markers of `SceneSetup`. A program can move to them and turn to face them, each by the scene's field of its name and of type `Marker` (`03-production-format.md` section 2, format 1.20.0). Nothing moves a marker while a film plays, and it never acts (section 2a). All of Alice's marker classes and her `STarget` are one `Marker`.
 7. **Props and transports** extend `JointedModel` as they do in Alice. They have no joint set of their own, but their moving parts (a propeller, an axle) are the model's own joints (`17-backstage.md`, 2a rule 6).
@@ -111,6 +111,9 @@ Alice's procedures, with her names and parameter names. StoryStage's new blocks 
 | `Ground` | `setOpacity` | `opacity: Number` (portion) | `duration`, `animationStyle` | change opacity to {opacity} | `command:opacity` |
 | `Camera` | `moveAndOrientToAGoodVantagePointOf` | `entity: Thing` | `duration`, `animationStyle` | find a good view of {entity} | `command:moveAndOrientTo` |
 | `Camera` | `setVerticalViewingAngle` | `angle: Number` | — | change the viewing angle to {angle} | `command:lens` |
+| `Joint` | `move` | `direction: MoveDirection`, `amount: Number` | `duration`, `animationStyle` | move {direction} {amount} (films from Alice only) | `command:jointMove` |
+| `Joint` | `moveToward` | `target: Thing`, `amount: Number` | `duration`, `animationStyle` | move toward {target} by {amount} (films from Alice only) | `command:jointMove` |
+| `Joint` | `moveAwayFrom` | `target: Thing`, `amount: Number` | `duration`, `animationStyle` | move away from {target} by {amount} (films from Alice only) | `command:jointMove` |
 | `Model` | `setPaint` | `paint: Paint` | `duration`, `animationStyle` | paint {paint} | `command:paint` |
 | `Model` | `setOpacity` | `opacity: Number` (portion) | `duration`, `animationStyle` | change opacity to {opacity} | `command:opacity` |
 | `Model` | `setWidth` | `width: Number` (positive) | `duration`, `animationStyle`, `policy` | change width to {width} | `command:setSize` |
@@ -181,7 +184,7 @@ The owner's choices of 27 December 2026, in every film (issue 1488).
     - `orientToUpright` brings its up to the scene's, or to `upAsSeenBy`'s.
     - A joint in a limb goes by its own axes in all three, as in Alice, for the reason rule 12 gives. Of 76 worlds made in Alice, one does any of this to a limb, once: it turns a thumb upright. Four do it to heads, 68 times.
     - `orientTo` makes it point as the target does, a target joint by rule 12 too.
-    - A joint still doesn't move (decision 0051), and a sound it plays is its object's.
+    - A joint moves only in a film imported from Alice (section 1, point 4), and a sound it plays is its object's.
 
 ## 3. Functions
 
@@ -641,6 +644,9 @@ Each entry's equivalent in BML 1.0, where there is one, and its Unreal Engine co
 | `Joint.getHeight` | — | Get Component Bounds |
 | `Joint.getDepth` | — | Get Component Bounds |
 | `Joint.makeEffect` | — | Spawn a Niagara system |
+| `Joint.move` | — | Transform (Modify) Bone, translation |
+| `Joint.moveToward` | — | Transform (Modify) Bone, translation |
+| `Joint.moveAwayFrom` | — | Transform (Modify) Bone, translation |
 | `Model.getPaint` | — | Dynamic material instance parameter |
 | `Model.setPaint` | — | Dynamic material instance parameter |
 | `Model.getOpacity` | — | Dynamic material instance parameter |

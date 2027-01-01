@@ -78,6 +78,9 @@ The Unreal column is Unreal Engine 5's: Blueprints and its Actor framework. Epic
 | `Joint.getHeight` | `SJoint.getHeight` | — | Get Component Bounds |
 | `Joint.getDepth` | `SJoint.getDepth` | — | Get Component Bounds |
 | `Joint.makeEffect` | — | — | Spawn a Niagara system |
+| `Joint.move` | `SMovableTurnable.move` | — | Transform (Modify) Bone, translation |
+| `Joint.moveToward` | `SMovableTurnable.moveToward` | — | Transform (Modify) Bone, translation |
+| `Joint.moveAwayFrom` | `SMovableTurnable.moveAwayFrom` | — | Transform (Modify) Bone, translation |
 | `Model.getPaint` | `SModel.getPaint` | — | Dynamic material instance parameter |
 | `Model.setPaint` | `SModel.setPaint`, `SBillboard.setPaint` | — | Dynamic material instance parameter |
 | `Model.getOpacity` | `SModel.getOpacity` | — | Dynamic material instance parameter |

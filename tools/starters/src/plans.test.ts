@@ -76,6 +76,10 @@ const WALKS: Readonly<Record<string, readonly number[]>> = {
   'fox-and-rabbit-bug-turn chase': [6, 8],
   'fox-and-rabbit-bug-sound meadow': [3, 9, 3],
   'fox-and-rabbit-bug-sound chase': [6, 8],
+  'the-gate-local-count arrival': [4, 6],
+  'the-gate-local-count inside': [6, 5],
+  'the-gate arrival': [4, 6],
+  'the-gate inside': [6, 5],
 };
 /** The blocks whose pace is the model's own. */
 const WALKING = new Set(['walkTo', 'runTo', 'enterFrom', 'exitTo']);

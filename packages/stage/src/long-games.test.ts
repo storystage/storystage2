@@ -149,6 +149,13 @@ function anyBlock(r: Random, from?: readonly Kind[]) {
       ]),
       ...{ axis: up, turns },
     }),
+    jointMove: () => ({
+      ...one([
+        { object: one(people), joint: jointName(one(['spine', 'leftUpperArm', 'leftFoot'])) },
+        { object: bird, joint: jointName('leftWing') },
+      ]),
+      ...{ by, along: one(['joint', 'straight']) },
+    }),
     pose: () => ({ object: one([ann, bob, bird]), pose: 'straight' }),
     opacity: () => ({ to: r() }),
     paint: () => ({ paint: one(['red', 'blue', null]) }),
@@ -282,6 +289,35 @@ describe('a long game', () => {
       }
     }
     expect(kept(quick)!.last).toBeGreaterThan(200);
+  });
+
+  it('looks the same with joints that move and turn at once', () => {
+    const [quick, full] = [timeline(), timeline(false)];
+    const r = random(11);
+    let now = 0;
+    for (let i = 0; i < 120; i++) {
+      const [seconds, late] = [0.1 + r() * 0.3, r() < 0.1 ? r() : 0];
+      const start = Math.max(0, now - late);
+      const own = { object: ann, joint: jointName(r() < 0.8 ? 'leftUpperArm' : 'spine') };
+      const along = r() < 0.8 ? 'joint' : 'straight';
+      const goes = cmd(start, seconds, {
+        ...own,
+        kind: 'jointMove',
+        by: v(0.1, 0, r() / 9),
+        along,
+      });
+      const by = { axis: v(0.6, 0, 0.8), turns: (r() - 0.5) / 4 };
+      const turns = cmd(start + r() / 10, seconds, { ...own, kind: 'joint', ...by });
+      const told = r() < 0.5 ? [goes, turns] : [turns, goes];
+      if (r() < 0.1) told.push(cmd(start, 0.2, { object: ann, kind: 'pose', pose: 'straight' }));
+      for (const t of [quick, full]) for (const c of told) t.schedule([c]);
+      now += seconds;
+      for (const at of r() < 0.1 ? [now, now * r(), now] : [now]) {
+        for (const t of [quick, full]) t.seek(micros(at));
+        expect(showing(quick)).toStrictEqual(showing(full));
+      }
+    }
+    expect(kept(quick)!.last).toBeGreaterThan(160);
   });
 
   it('goes on from where a joystick was let go, however long ago', () => {
