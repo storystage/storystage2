@@ -97,7 +97,7 @@ export const whoTookTheApple: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['medium', 'cook, table'], {}, 'f1-1'),
         call('cook', 'showExpression', ['happy'], {}, 'f1-1'),
-        voiced('cook', 'What a lovely apple!', 'f1-1'),
+        voiced('cook', 'My apple looks delicious!', 'f1-1', 2.5),
         call('cook', 'turnToFace', ['cupboard'], {}, 'f1-2'),
         call('camera', 'frameShot', ['closeUp', 'apple'], {}, 'f1-2'),
         call('apple', 'setOpacity', [0], { duration: 1 }, 'f1-2'),
@@ -112,7 +112,7 @@ export const whoTookTheApple: StarterSpec = {
           name: 'f1-1',
           caption: 'An apple sat on the kitchen table.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 4,
           sketches: [
             { object: 'cook', x: 0.3, y: 0.5, scale: 1.6, facing: 'front' },
             { object: 'table', x: 0.6, y: 0.7, scale: 1.4 },
@@ -137,7 +137,7 @@ export const whoTookTheApple: StarterSpec = {
       ],
       script: [
         { text: 'A lovely apple sits on the kitchen table.' },
-        { character: 'Cook', text: 'What a lovely apple!', frame: 'f1-1' },
+        { character: 'Cook', text: 'My apple looks delicious!', frame: 'f1-1' },
         { text: 'The cook turns away for a moment. When she turns back, the apple has gone.' },
         { character: 'Cook', text: 'My apple has gone!', frame: 'f1-3' },
       ],
@@ -160,10 +160,10 @@ export const whoTookTheApple: StarterSpec = {
         voiced('cat', 'Not me! I only eat fish.', 'f2-2'),
         call('autumn', 'turnToFace', ['juanita'], {}, 'f2-3'),
         call('camera', 'frameShot', ['medium', 'juanita'], {}, 'f2-3'),
-        voiced('juanita', 'Not me! I was in the garden.', 'f2-3'),
+        voiced('juanita', 'Not me! I was planting carrots.', 'f2-3', 3.5),
         call('autumn', 'turnToFace', ['rat'], {}, 'f2-4'),
         call('camera', 'frameShot', ['closeUp', 'rat'], {}, 'f2-4'),
-        voiced('rat', "Apple? I can't see an apple!", 'f2-4'),
+        voiced('rat', "Apple? I can't see any apples!", 'f2-4'),
       ],
       frames: [
         {
@@ -201,8 +201,8 @@ export const whoTookTheApple: StarterSpec = {
       script: [
         { text: 'Autumn the dog sniffs round the table for clues, then asks each suspect.' },
         { character: 'Cat', text: 'Not me! I only eat fish.', frame: 'f2-2' },
-        { character: 'Juanita', text: 'Not me! I was in the garden.', frame: 'f2-3' },
-        { character: 'Rat', text: "Apple? I can't see an apple!", frame: 'f2-4' },
+        { character: 'Juanita', text: 'Not me! I was planting carrots.', frame: 'f2-3' },
+        { character: 'Rat', text: "Apple? I can't see any apples!", frame: 'f2-4' },
       ],
     },
     {
@@ -246,7 +246,7 @@ export const whoTookTheApple: StarterSpec = {
           details: { setOfVisuals: 'rat' },
           body: [
             call('rat', 'turnToFace', ['apple']),
-            voiced('rat', 'Crunch! I mean… nothing.', undefined, 2.5),
+            voiced('rat', 'Crunch! Um… nothing.', undefined, 2.5),
           ],
         },
       ],
