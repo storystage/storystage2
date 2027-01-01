@@ -7,7 +7,8 @@
  * - decision 0051: what view and occlusion events would cost a frame;
  * - spec 21, section 9: what each of the stage's effects costs, on its own button;
  * - why a device lost its graphics at 16 people (the reference iPad, 1 Jan 2027): those people by
- *   themselves, one person on a new stage many times over, and every scene on WebGL 2.
+ *   themselves, on WebGPU and on WebGL 2, one person on a new stage many times over, and every
+ *   scene on WebGL 2.
  *
  * The models are from the Backstage commit `backstage.lock.json` pins, so every device draws the
  * same files. The runs are `stageHarness`'s, which the end-to-end test also uses.
@@ -200,6 +201,7 @@ const RUNS: [button: string, page: string, list: readonly Run[]][] = [
   ['run', 'characters (5.6, 5.8)', characters('auto')],
   ['effects', 'effects (spec 21, section 9)', EFFECTS],
   ['sixteen', '16 people by themselves', people([16], 'auto')],
+  ['sixteenWebgl', '16 people by themselves on WebGL 2', people([16], 'webgl2')],
   ['again', 'a new stage again and again', AGAIN],
   ['webgl', 'characters on WebGL 2', characters('webgl2')],
 ];
