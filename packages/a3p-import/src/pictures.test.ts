@@ -17,7 +17,7 @@ import {
 } from './alice-testing.ts';
 import type { AliceNode } from './decode.ts';
 import { importAliceWorld } from './import.ts';
-import { addAlicePictures, type PicturesOff } from './pictures.ts';
+import { addAlicePictures, withoutTurn, type PicturesOff } from './pictures.ts';
 import { aliceArchive, type ArchiveResource } from './testing.ts';
 
 // The pictures on a world's billboards (spec 19, section 4; spec 03, section 1.9). Made-up ones, and
@@ -112,6 +112,44 @@ async function opened(
   );
   return { ...added, sign: objects['sign']!, poster: objects['poster']!, times: times() };
 }
+
+describe('withoutTurn', () => {
+  const part = (marker: number, data: number[]) => [0xff, marker, 0, data.length + 2, ...data];
+  const exif = part(
+    0xe1,
+    [...'Exif\0\0and where it was taken'].map((c) => c.charCodeAt(0)),
+  );
+  const start = [0xff, 0xd8, ...part(0xe0, [1, 2, 3])];
+  const rest = [
+    ...part(
+      0xe1,
+      [...'http'].map((c) => c.charCodeAt(0)),
+    ),
+    ...part(0xda, [1]),
+    7,
+    8,
+  ];
+  const jpeg = (...bytes: number[]) => new Uint8Array(bytes);
+
+  it('takes a photo’s note of which way up it was held out, and nothing else', () => {
+    expect(withoutTurn(jpeg(...start, ...exif, ...rest))).toEqual(jpeg(...start, ...rest));
+    expect(withoutTurn(jpeg(...start, ...exif, ...exif, ...rest))).toEqual(jpeg(...start, ...rest));
+  });
+
+  it('leaves any other file as it is, and one that’s cut short', () => {
+    for (const bytes of [
+      jpeg(...start, ...rest),
+      // Past the picture's own start, bytes that look like a note are the picture.
+      jpeg(...start, ...rest, ...exif),
+      jpeg(...start, ...exif.slice(0, 12)),
+      jpeg(...start, 0xff),
+      jpeg(0xff, 0xd8),
+      jpeg(),
+      png(4, 4, 'Exif'),
+    ])
+      expect(withoutTurn(bytes)).toBe(bytes);
+  });
+});
 
 describe('addAlicePictures', () => {
   it('puts each picture on its side, the board keeping Alice’s size, and the film opens again', async () => {
