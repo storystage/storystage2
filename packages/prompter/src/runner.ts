@@ -118,6 +118,7 @@ import {
   type VariableType,
 } from './names.ts';
 import { addFilmVariable, addSceneVariable, soundUses } from '@storystage/story-api/editing';
+import { stepEntry } from './step-entry.ts';
 import { answerType, given, isCompareOp, noCapitals, setForm } from './variables.ts';
 import { choicesOf, forFilm, questionFor, shownWords } from './viewer.ts';
 import { chainOf, eventOf, firstUnlanded, holderOf, stepBefore, type Link } from './shape.ts';
@@ -1333,7 +1334,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
         return fail('not_in_plan', `The agreed plan didn't show the learner's ${procedure} block.`);
       return this.#ownCall(input, move, number, target.expression, parent, scene, mint);
     }
-    const entry = findEntry(target.class, procedure);
+    const entry = stepEntry(target.class, procedure);
     if (!entry || entry.kind !== 'procedure')
       return fail('unknown_method', `A ${target.class} has no ${procedure} block.`);
     const notYet = unbuilt(entry);
@@ -1652,7 +1653,7 @@ export class PrompterRunner<S extends string = string> implements ToolRunner {
     if (joint && 'message' in joint) return fail('unknown_object', joint.message);
     const target = joint ?? objectRef(text(c.target), scene, mint);
     if (!target) return fail('unknown_object', `There's no ${text(c.target)} in this scene.`);
-    const entry = findEntry(target.class, fn);
+    const entry = stepEntry(target.class, fn);
     const answer = entry?.kind === 'function' ? answerType(entry.returns) : null;
     if (!entry || answer === null)
       return fail('unknown_method', `A ${target.class} has no ${fn} question a condition can ask.`);

@@ -47,6 +47,7 @@ What it adds:
 - **How thick a billboard is:** its stand-in's `size.z`, which meant nothing before.
 - **`withObject` and `setObject` take `text`, `size` and `backPaint`** (S4, for S5's Backstage), and `addObject` takes `text`. `STARTING_SIZE` is the size a new shape starts at. No film kind refuses any of these.
 - **Where a joint starts** (the owner's choice of 31 Dec 2026; spec 25; S4, for S3 and S6): `SceneObjectSetup.jointPlaces`, optional, each joint's distance from where its model has it, from -10 to 10 metres along each axis. Without it, nothing is moved. An older StoryStage leaves the joints where the model has them.
+- **Blocks that move a joint** (spec 25; Story API 0.20.0; S6 and S3): `move`, `moveToward` and `moveAwayFrom` on a joint, in a film's code. Only an Alice world brings them in, and no menu offers them. A build before 1.21.0 stops the film at one.
 - **How a "play" sound block plays** (workplan 11.13; Story API 0.20.0; S2 and S6): `playAudio` takes the details `volume`, `fadeIn`, `fadeOut`, `playFrom` and `playTo`, each optional. A block without them plays as before.
 
 ## 1.20.0

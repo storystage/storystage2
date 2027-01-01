@@ -43,9 +43,15 @@ export function outputCheck(type: TypeName | null): string[] | null {
  * The target slot of a Story API block: every class that has the entry, with the classes made
  * from it. An entry with the same name on two classes (`setPaint` on Ground and Model) has the
  * same parameters on both, so it is one block.
+ *
+ * A film from Alice can have a block on something that no other film can, as it moves a joint
+ * (`importedOnly`; spec 25, section 2.4). `imported` is for a block that's on one already: its slot
+ * takes only those. Any other block of the same name refuses them.
  */
-export function targetCheck(name: string): string[] {
-  const owners = ENTRIES.filter((e) => e.name === name).map((e) => e.on);
+export function targetCheck(name: string, imported = false): string[] {
+  const owners = ENTRIES.filter(
+    (e) => e.name === name && (e.importedOnly === true) === imported,
+  ).map((e) => e.on);
   const classes = API_CLASSES.filter((cls) => classChain(cls).some((c) => owners.includes(c)));
   return classes.map(classType);
 }

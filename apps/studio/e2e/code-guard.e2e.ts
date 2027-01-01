@@ -5,8 +5,7 @@ import { brokenFilm } from './code-guard.film.ts';
 import { LOADING, lastLabel, openFilm, savedProgram, switchTo, undoButton } from './parity/film.ts';
 
 // A film that holds a block Blockly refuses (#1385): the code area says so, and the rest of the
-// studio goes on. The block is the one S6 found in five of twenty real Alice worlds: a joint that
-// moves.
+// studio goes on. The block is a joint that goes to something, which no film can have (spec 25).
 
 const message = (page: Page) => page.locator('.pr-cant-show');
 const blocks = (page: Page) => page.locator('.pr-workspace[data-ready]');

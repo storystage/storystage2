@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newCall, newControl } from './build.ts';
 import type { Expression } from '@storystage/ast';
 import { canDrop, placeAfter, placeBefore, questionPlaces, valuePlacesIn } from './drop.ts';
-import { call, choice, field, ID, mint, num, scene, text } from './testing.ts';
+import { call, choice, field, ID, mint, none, num, scene, text } from './testing.ts';
 import { word } from './words.ts';
 
 const program = scene();
@@ -183,6 +183,49 @@ describe('where a question goes (the owner’s choice of 30 Nov)', () => {
   it('has words for a question dropped where it can’t go', () => {
     expect(word('drop.questionHere')).toMatch(/^A question goes into a value/);
     expect(word('drop.questionNowhere')).toMatch(/^A question goes into a value/);
+  });
+});
+
+// A film from Alice can move a joint (spec 25, section 2.4), and no other film can.
+describe('a joint, dropped on what does a block', () => {
+  const joint = (target: Expression = field(ID.cat)): Expression => ({
+    id: mint(),
+    kind: 'functionCall',
+    target,
+    callee: { kind: 'story', name: 'getJoint' },
+    args: { joint: choice('JointId', 'head') },
+    details: {},
+  });
+  const args = (name: string): Record<string, Expression> =>
+    name === 'move'
+      ? { direction: choice('MoveDirection', 'left'), amount: num(1) }
+      : { target: field(ID.chair), amount: num(1) };
+  const onto = (name: string, on: Expression, value: Expression) => {
+    const block = call(on, name, name === 'turnToFace' ? { target: field(ID.chair) } : args(name));
+    return canDrop(scene([block]), { kind: 'value', node: block.id, slot: 'target' }, value);
+  };
+  const refused = { ok: false, reason: word('check.wrongHere') };
+
+  it.each(['move', 'moveToward', 'moveAwayFrom'])('%s takes one only if it has one', (name) => {
+    expect(onto(name, field(ID.cat), joint())).toEqual(refused);
+    expect(onto(name, none(), joint())).toEqual(refused);
+    expect(onto(name, joint(), joint())).toMatchObject({ ok: true });
+    expect(onto(name, joint(), field(ID.cat))).toEqual(refused);
+    expect(onto(name, field(ID.cat), field(ID.chair))).toMatchObject({ ok: true });
+  });
+
+  it('a new one from the palette is refused, and its place isn’t marked', () => {
+    expect(onto('move', field(ID.cat), joint(none()))).toEqual(refused);
+    expect(questionPlaces(program, ID.main, joint())).not.toContainEqual({
+      kind: 'value',
+      node: ID.move,
+      slot: 'target',
+    });
+  });
+
+  it('still goes in a block that any film can have on a joint', () => {
+    expect(onto('turnToFace', field(ID.cat), joint())).toMatchObject({ ok: true });
+    expect(onto('turnToFace', joint(), field(ID.cat))).toMatchObject({ ok: true });
   });
 });
 
