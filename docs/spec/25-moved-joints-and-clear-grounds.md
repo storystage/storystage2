@@ -102,6 +102,33 @@ Three entries on `Joint`: **`move`, `moveToward` and `moveAwayFrom`**, with the 
 
 The mark, the entries, S5's check and S7's lookup reach main together, never the entries first.
 
+### 2.5 Whose axes a joint's blocks go by
+
+S1's decision, 1 January 2027. The import gives The Sims 2's people our own people's models. Alice's limbs point along the bone with "forward", and ours with "up". So "turn left" twisted an elbow that it bends in Alice, and a shrug's shoulders went back instead of up.
+
+The import marks those objects: `SceneObjectSetup.jointAxes: 'alice'` ([spec 03](03-production-format.md), section 2.2). The blocks stay as they were written, and the stage changes the axis as it takes each one.
+
+- **The axes** are worked out from where the model's own joints are (`alice-joints.ts`), so one rule does for every model. They were measured on 14 of Alice's own people at rest:
+
+| Joint | Forward goes | Up goes |
+|---|---|---|
+| Hips | Down | To the front |
+| Spine, chest, neck | Up the spine | To the back |
+| Head | To the front | Up |
+| Collar bone | Along the bone | Up |
+| Upper arm, forearm | Along the bone | Up, with the arms straight out |
+| Hand, fingers, thumb | Along the bone | Out of the back of the hand |
+| Thigh, shin | Along the bone | To the front |
+| Foot | To the toes | Up |
+| Toes | To the front | Up |
+
+- **It's for blocks:** a joint's turn, roll and move by its own axes, and what "as seen by" and "orient to" read of a joint. A pose (`joints`), a place (`jointPlaces`) and a move that goes straight stay as they are.
+- **The mark does nothing on a model that goes by these axes already.** The stage tells by the elbows and knees. So "Choose another model" can keep it.
+- **A school's own person gets it too,** unless their limbs already go by Alice's axes: the blocks were written in Alice, whoever plays them now. An animal, a prop, or a model with no elbows or knees doesn't.
+- **A joint the table can't work out,** as its model has too few others to tell by, keeps its own axes.
+- **The import's poses use the same table:** `turnsToAlices`, from `@storystage/stage/standing`, gives each joint's turn from a model's axes to Alice's.
+- **A film without the mark** is drawn as before, and does no more work.
+
 ## 3. In the editors
 
 No palette, menu or tip offers a joint's move. In an imported film that has one:

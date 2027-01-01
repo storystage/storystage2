@@ -409,6 +409,16 @@ describe('importSetUp: objects and models (spec 19, 4.1–4.3)', () => {
         'makehuman/Biped/p29',
       ]);
       expect(w.swaps[0]).toEqual({ what: 'older man', model: 'the p29' });
+      // Their joints' blocks go by Alice's axes, with nobody to take their place too (spec 25).
+      const axes = (one: ReturnType<typeof importSetUp>) =>
+        one.setup.objects.map((o) => o.jointAxes);
+      expect(axes(w)).toEqual(['alice', 'alice', 'alice']);
+      expect(axes(importSetUp(world(people, []), {}))).toEqual(['alice', 'alice', 'alice']);
+      // One of Alice's own has them already.
+      const alien = userType('Alien', javaType('SBiped'));
+      const own = field('zed', alien, create(alien, resource('biped', 'Alien')));
+      const there = { findModel: () => backstageId('alice/Biped/alien') };
+      expect(axes(importSetUp(world([own], []), there))).toEqual([undefined]);
     });
   });
 
