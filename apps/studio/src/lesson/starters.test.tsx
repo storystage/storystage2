@@ -67,9 +67,7 @@ async function pupilWithAFilm() {
 
 async function chooseNewFilm() {
   await userEvent.click(screen.getByRole('button', { name: /^Film: / }));
-  await userEvent.click(
-    await screen.findByRole('menuitem', { name: 'New film or interactive experience' }),
-  );
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'New film or experience' }));
 }
 
 beforeEach(() => window.localStorage.clear());
