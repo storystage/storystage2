@@ -14,6 +14,7 @@ import {
   type Quat,
   type StoryClass,
 } from '@storystage/story-api';
+import type { AliceTurn } from '../alice-joints.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
 
@@ -52,6 +53,18 @@ export function turnsToAlices(
   cls: StoryClass,
 ): Promise<ReadonlyMap<JointName, Quat> | null> {
   return askedOf(file, cls, (stage) => stage.turnsToAlices(WHO));
+}
+
+/**
+ * A pose Alice saved of somebody who has one of our models, as `SceneObjectSetup.joints` has it
+ * (`posedAsAlice`). Null for a file that can't be read, and as `turnsToAlices` is.
+ */
+export function poseFromAlice(
+  file: Uint8Array,
+  cls: StoryClass,
+  saved: ReadonlyMap<JointName, AliceTurn>,
+): Promise<ReadonlyMap<JointName, Quat> | null> {
+  return askedOf(file, cls, (stage) => stage.posedAsAlice(WHO, saved));
 }
 
 /** What a stage with nothing but this model on it says of it. */

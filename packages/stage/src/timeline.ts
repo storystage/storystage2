@@ -118,7 +118,7 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
-import { aliceJoints } from './alice-joints.ts';
+import { aliceJoints, posedAsAlice, type AliceTurn } from './alice-joints.ts';
 import { backNow, jointNow, rodsNow, skinBox, type JointsNow } from './joint-places.ts';
 import { hipsApart, movedRest, parentsOf, type Moved } from './moved-joints.ts';
 import { between, isHugged, type Hug } from './hug.ts';
@@ -1218,6 +1218,19 @@ export class Timeline {
   /** Each joint's turn from its model's axes to Alice's; null for who doesn't need it (spec 25). */
   turnsToAlices(object: ObjectId): ReadonlyMap<JointName, Quat> | null {
     return this.alices.get(object) ?? null;
+  }
+
+  /** `posedAsAlice`, for somebody marked `jointAxes`; null for who doesn't need it (spec 25). */
+  posedAsAlice(
+    object: ObjectId,
+    saved: ReadonlyMap<JointName, AliceTurn>,
+    back: ReadonlyMap<JointName, Quat> | null,
+  ): ReadonlyMap<JointName, Quat> | null {
+    const alices = this.alices.get(object);
+    const { jointTurns, jointParents } = this.shapes.get(object) ?? {};
+    if (!alices || !jointTurns) return null;
+    const parents = parentsOf(this.classes.get(object)!, jointParents);
+    return posedAsAlice(saved, alices, jointTurns, parents, back);
   }
 
   /** A joint's turn, or its move by its own axes, from Alice's axes if its object goes by those. */

@@ -803,6 +803,8 @@ function StudioApp({
         result,
         (id) => modelFileOf(models.source, id),
         async (file, cls) => (await import('@storystage/stage/standing')).standingTurns(file, cls),
+        async (file, cls, turns) =>
+          (await import('@storystage/stage/standing')).poseFromAlice(file, cls, turns),
       );
       if (stopped) return;
       const { addAliceSounds } = await import('@storystage/a3p-import/sounds');
