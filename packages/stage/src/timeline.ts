@@ -394,6 +394,19 @@ type Resolved =
     }
   | { kind: 'resize'; factor: Vec3 }
   | { kind: 'joints'; turns: readonly { joint: JointName; axis: Vec3; turns: number }[] }
+  | {
+      kind: 'jointMove';
+      joint: JointName;
+      /** Which way it goes, in metres of the scene, along the axes that `placed` takes. */
+      by: Vec3;
+      /**
+       * If it goes the way its joint is turned (`curved-move.ts`): how that is as it starts, and how
+       * it was before whatever is still turning it then.
+       */
+      turned: { readonly now: Quat; readonly before: Quat } | null;
+      /** From those metres to the ones `ObjectState.moved` has. */
+      placed: (by: Vec3) => Vec3;
+    }
   | { kind: 'opacity'; from: number; to: number }
   /** `picture` is the one it shows from now on, in place of its paint. */
   | {
@@ -657,21 +670,22 @@ export class Timeline {
   private readonly own = new Map<ObjectId, number[]>();
   private listed = 0;
   /**
-   * What turns each object, or what it's measured by, among its own commands: where they are among
-   * them all, and when the last of them so far ends.
+   * What turns each object, or what it's measured by, among its own commands, and what turns each of
+   * its joints: where they are among them all, and when the last of them so far ends.
    */
   private readonly turning = new Map<
-    ObjectId,
+    ObjectId | JointKey,
     { readonly at: number[]; readonly ends: number[] }
   >();
   /**
    * The moves that something turns as they go, by `seq`: where each is among all the commands, and
-   * its first turning among its object's (`turning`).
+   * its first turning among its object's, or its joint's (`turning`).
    */
   private readonly curved = new Map<
     number,
     {
       readonly object: ObjectId;
+      readonly turning: ObjectId | JointKey;
       readonly index: number;
       readonly first: number;
       readonly move: CurvedMove;
@@ -1848,10 +1862,10 @@ export class Timeline {
     if (index === 0) this.curved.clear();
     else if (this.curved.size > 0) {
       const changed = new Set(this.commands.slice(index).map((c) => c.object));
-      for (const [seq, { object, index: own, first, move }] of this.curved)
+      for (const [seq, { object, turning, index: own, first, move }] of this.curved)
         if (own >= index) this.curved.delete(seq);
         else if (changed.has(object))
-          move.forget(this.turning.get(object)!.at.length - first, start);
+          move.forget(this.turning.get(turning)!.at.length - first, start);
     }
     const { ended } = this;
     // From the first on, the set-up may have changed as well.
@@ -1871,18 +1885,35 @@ export class Timeline {
       const own = this.own.get(c.object);
       if (own) own.push(this.listed);
       else this.own.set(c.object, [this.listed]);
+      if (c.kind === 'joint') this.listTurning(jointKey(c.object, c.joint));
+      else if (c.kind === 'pose')
+        for (const joint of this.joints(c.object)) this.listTurning(jointKey(c.object, joint));
       // The viewer can turn it too, as they drag it.
-      if (!TURNING_KINDS.includes(c.kind) && !this.placings.has(c.seq)) continue;
-      let turning = this.turning.get(c.object);
-      if (!turning) this.turning.set(c.object, (turning = { at: [], ends: [] }));
-      turning.at.push(this.listed);
-      turning.ends.push(Math.max(turning.ends.at(-1) ?? 0, c.start + c.duration));
+      else if (TURNING_KINDS.includes(c.kind) || this.placings.has(c.seq))
+        this.listTurning(c.object);
     }
     return this.own.get(id) ?? [];
   }
 
-  /** How far move `i` has come by `t` if a turn of its object's own bends it, or null if none does. */
-  private bent(i: number, delta: Vec3, t: Micros): Vec3 | null {
+  /** Adds the command being listed to what turns an object or a joint. */
+  private listTurning(of: ObjectId | JointKey): void {
+    const { start, duration } = this.commands[this.listed]!;
+    let turning = this.turning.get(of);
+    if (!turning) this.turning.set(of, (turning = { at: [], ends: [] }));
+    turning.at.push(this.listed);
+    turning.ends.push(Math.max(turning.ends.at(-1) ?? 0, start + duration));
+  }
+
+  /**
+   * How far move `i` has come by `t` if a turn of its object's own bends it, or of its `joint`'s, or
+   * null if none does.
+   */
+  private bent(
+    i: number,
+    delta: Vec3,
+    t: Micros,
+    own?: { readonly joint: JointName; readonly before: Quat },
+  ): Vec3 | null {
     const c = this.commands[i]!;
     if (c.duration === 0) return null;
     // What a "place" waits for is only which way something faces, and its turns may be others.
@@ -1890,26 +1921,28 @@ export class Timeline {
     const end = c.start + c.duration;
     let curve = this.curved.get(c.seq);
     if (!curve) {
-      const first = this.firstTurning(i, end);
+      const turning = own ? jointKey(c.object, own.joint) : c.object;
+      const first = this.firstTurning(i, end, turning);
       if (first === null) return null;
-      curve = { object: c.object, index: i, first, move: new CurvedMove(c, delta) };
+      const move = new CurvedMove(c, delta, own?.before);
+      curve = { object: c.object, turning, index: i, first, move };
       this.curved.set(c.seq, curve);
     }
     const { first, move } = curve;
     this.ownCommands(c.object);
-    const { at } = this.turning.get(c.object)!;
+    const { at } = this.turning.get(curve.turning)!;
     for (let k = first + move.known; k < at.length; k++) {
       if (this.commands[at[k]!]!.start >= end) break;
-      move.add(this.turningBy(at[k]!, i));
+      move.add(this.turningBy(at[k]!, i, own?.joint));
     }
     return move.at(Math.min(t, end));
   }
 
-  /** The first that turns the object of move `i` as it goes, in `turning`; null if nothing does. */
-  private firstTurning(i: number, end: number): number | null {
+  /** The first that turns what move `i` moves as it goes, in `turning`; null if nothing does. */
+  private firstTurning(i: number, end: number, of: ObjectId | JointKey): number | null {
     const { object, start } = this.commands[i]!;
     this.ownCommands(object);
-    const turning = this.turning.get(object);
+    const turning = this.turning.get(of);
     if (!turning) return null;
     const { at, ends } = turning;
     // Past the last that starts before the move ends.
@@ -1930,8 +1963,8 @@ export class Timeline {
     return bends ? first : null;
   }
 
-  /** What command `k` does to turn move `i`. */
-  private turningBy(k: number, i: number): Turning {
+  /** What command `k` does to turn move `i`, of a whole object or one `joint`. */
+  private turningBy(k: number, i: number, joint?: JointName): Turning {
     const c = this.commands[k]!;
     const boards = c.kind === 'vehicle';
     return {
@@ -1940,8 +1973,12 @@ export class Timeline {
       by: (t) => {
         const r = this.resolve(k);
         if (r.kind === 'vehicle') return r.turn;
-        if (r.kind !== 'rotate' && r.kind !== 'shift') return IDENTITY_Q;
         const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
+        if (r.kind === 'joints') {
+          const own = r.turns.filter((j) => j.joint === joint);
+          return own.reduce((sum, j) => mul(sum, axisTurns(j.axis, j.turns * p)), IDENTITY_Q);
+        }
+        if (r.kind !== 'rotate' && r.kind !== 'shift') return IDENTITY_Q;
         return axisTurns(r.axis, r.turns * p);
       },
     };
@@ -1951,6 +1988,14 @@ export class Timeline {
   private applyBy(s: ObjectState, i: number, p: number, t: Micros, state: SceneState): Resolved {
     const c = this.commands[i]!;
     const r = this.resolve(i);
+    if (r.kind === 'jointMove') {
+      const { joint, turned } = r;
+      const by =
+        (turned && this.bent(i, r.by, t, { joint, before: turned.before })) ??
+        scale(turned ? rotate(turned.now, r.by) : r.by, p);
+      s.moved = movedOn(s.moved, joint, r.placed(by));
+      return r;
+    }
     const by = r.kind === 'translate' && r.ahead ? this.bent(i, r.delta, t) : null;
     if (by) s.position = add(s.position, by);
     else apply(s, r, p, t, c, state);
@@ -2438,6 +2483,44 @@ export class Timeline {
     return back ? carriedBy(carrier, back) : carrier;
   }
 
+  /**
+   * From metres in the scene to those of `ObjectState.moved`, as its object is at `t`: along the
+   * joint's own axes at rest as they're now carried, or along the scene's.
+   */
+  private jointMetres(
+    state: SceneState,
+    object: ObjectId,
+    joint: JointName,
+    t: Micros,
+    isOwnWay: boolean,
+  ): (by: Vec3) => Vec3 {
+    const s = state.get(object)!;
+    const { x, y, z } = s.scale;
+    // As big one way as another, it's the same whichever way it goes.
+    if (isOwnWay && Math.abs(x - y) < 1e-9 && Math.abs(y - z) < 1e-9)
+      return (by) => scale(by, 1 / x);
+    // Which way each of its axes goes in the model, from where the pose would have the joint: a
+    // person's hips can hang from a bone that has no name here.
+    const shown = bodyPose(this.world, state, object, s, t);
+    const from = (by: Vec3) =>
+      jointNow(joint, this.jointsNow(object, { ...s, moved: movedOn(s.moved, joint, by) }, shown))
+        ?.at ?? by;
+    const here = from(v(0, 0, 0));
+    const [a, b, c] = [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)].map((by) => sub(from(by), here)) as [
+      Vec3,
+      Vec3,
+      Vec3,
+    ];
+    const back = conjugate(scenePose(state, object).rotation);
+    return (by) => {
+      const way = isOwnWay
+        ? add(add(scale(a, by.x), scale(b, by.y)), scale(c, by.z))
+        : rotate(back, by);
+      const inModel = v(way.x / x, way.y / y, way.z / z);
+      return v(dot(a, inModel), dot(b, inModel), dot(c, inModel));
+    };
+  }
+
   /** Works out what command `i` means in scene terms, from the scene just before it starts. */
   private resolve(i: number): Resolved {
     const c = this.commands[i]!;
@@ -2557,6 +2640,18 @@ export class Timeline {
           };
         case 'joint':
           return { kind: 'joints', turns: [{ joint: c.joint, axis: c.axis, turns: c.turns }] };
+        case 'jointMove': {
+          const { joint, by } = c;
+          const placed = this.jointMetres(before, c.object, joint, c.start, c.along === 'joint');
+          if (c.along === 'straight') return { kind: 'jointMove', joint, by, placed, turned: null };
+          const now = self.joints.get(joint) ?? IDENTITY_Q;
+          const key = jointKey(c.object, joint);
+          const first = this.firstTurning(i, c.start + c.duration, key);
+          const still = first === null ? i : this.turning.get(key)!.at[first]!;
+          const was = still < i ? this.evaluate(c.start, still).get(c.object)!.joints : null;
+          const turned = { now, before: was ? (was.get(joint) ?? IDENTITY_Q) : now };
+          return { kind: 'jointMove', joint, by, placed, turned };
+        }
         case 'pose': {
           // Straightening undoes each joint's turn so far.
           if (c.pose === 'straight')
@@ -3070,6 +3165,11 @@ export class Timeline {
         if (!this.joints(c.object).includes(c.joint))
           throw new StageError('unknown_joint', `${c.object} has no joint called ${c.joint}.`);
         break;
+      case 'jointMove':
+        finite(c.by.x, c.by.y, c.by.z);
+        if (!this.joints(c.object).includes(c.joint))
+          throw new StageError('unknown_joint', `${c.object} has no joint called ${c.joint}.`);
+        break;
       case 'pose':
         if (!['straight', 'wingsSpread', 'wingsFolded'].includes(c.pose))
           throw bad(`There’s no pose called ${c.pose}.`);
@@ -3270,6 +3370,16 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
     throw bad('A turn must be a unit quaternion.');
   if (![size.x, size.y, size.z].every((n) => Number.isFinite(n) && n > 0))
     throw bad('A size must be above 0.');
+}
+
+/** One joint of an object, for what turns it (`Timeline.turning`). */
+type JointKey = `${ObjectId} ${JointName}`;
+const jointKey = (object: ObjectId, joint: JointName): JointKey => `${object} ${joint}`;
+
+/** The joints that have moved, with one moved on from where it is. The old map may be in use. */
+function movedOn(moved: Moved | null, joint: JointName, by: Vec3): Moved | null {
+  if (by.x === 0 && by.y === 0 && by.z === 0) return moved;
+  return new Map([...(moved ?? []), [joint, add(moved?.get(joint) ?? v(0, 0, 0), by)]]);
 }
 
 /** The furthest a joint can be from its usual place along each axis, in metres (spec 25). */

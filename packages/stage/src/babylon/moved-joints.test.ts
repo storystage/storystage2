@@ -10,7 +10,7 @@ import {
   type Vec3,
 } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
-import { add, axisTurns, length, rotate, sub, v } from '../math.ts';
+import { add, axisTurns, length, rotate, scale, sub, v } from '../math.ts';
 import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
@@ -78,7 +78,7 @@ async function scene(
     stage,
     all,
     at(seconds: number) {
-      stage.seek(micros(Math.round(seconds * 1e6)));
+      stage.seek(micros(seconds));
       const t = stage.time();
       return new Map(
         JOINTS.map((joint) => [
@@ -391,5 +391,114 @@ describe('a film with a joint out of its place', () => {
     for (const [joint, { drawn: d }] of end)
       near(stepped.get(joint as JointName)!.drawn, d, joint, 1e-9);
     expect(played.stage.stateHash()).toBe(jumped.stage.stateHash());
+  });
+});
+
+/** Joints that a block moves as the film plays, in films from Alice (spec 25, section 2.4). */
+describe('a joint that moves as the film plays', () => {
+  const goes = (joint: string, by: Vec3, start = 0, seconds = 1) => ({
+    ...{ object: pat, kind: 'jointMove', joint: J(joint), by, along: 'joint' },
+    ...{ start: start * 1e6, duration: seconds * 1e6 },
+  });
+  /** As the model would be made, with each joint's place moving on from where the set-up has it. */
+  const all = (places: Places) => Object.entries(places).map(([joint, by]) => goes(joint, by));
+  const size = (doing: Scene) => doing.setup?.transform?.scale.x ?? 1;
+  const own = (doing: Scene, joint: string, by: Vec3) => {
+    const turn = doing.setup?.joints?.[J(joint)];
+    return scale(turn ? rotate(turn, by) : by, 1 / size(doing));
+  };
+
+  for (const [name, model] of Object.entries(MODELS))
+    for (const what of ['at rest', 'posed, turned and twice the size', 'walking'])
+      it(`is drawn as if made so: ${name}, ${what}`, async () => {
+        const doing = { model, ...DOING[what]! };
+        for (const [which, places] of Object.entries(MOVES)) {
+          const film = await scene({
+            ...doing,
+            commands: [...(doing.commands ?? []), ...all(places)],
+          });
+          const made = await scene(
+            doing,
+            Object.fromEntries(
+              Object.entries(places).map(([joint, by]) => [joint, own(doing, joint, by)]),
+            ),
+          );
+          for (const t of [1, 1.4]) {
+            const [is, was] = [film.at(t), made.at(t)];
+            for (const [joint, { drawn: d, known }] of is) {
+              near(d, drawn(was, joint), `${which}: ${joint} at ${t}`, 1e-6);
+              near(known, was.get(joint)!.known, `${which}: ${joint} known at ${t}`, 1e-6);
+            }
+          }
+          for (const { stage } of [film, made]) stage.dispose();
+        }
+      });
+
+  it('lifts a whole arm 7 cm and back in a shrug, and nothing else', async () => {
+    for (const model of Object.values(MODELS)) {
+      // As much up as its own axes have it, whichever way those go.
+      const lift = v(0, 0.0725, 0);
+      const shrug = (joint: string) => [
+        { ...goes(joint, lift, 0, 0.5), along: 'straight' },
+        { ...goes(joint, scale(lift, -1), 0.5, 0.5), along: 'straight' },
+      ];
+      const [still, film] = [
+        await scene({ model }),
+        await scene({ model, commands: [...shrug('leftUpperArm'), ...shrug('rightUpperArm')] }),
+      ];
+      for (const [t, up] of [
+        [0, 0],
+        [0.25, 0.0725 / 2],
+        [0.5, 0.0725],
+        [0.75, 0.0725 / 2],
+        [1, 0],
+        [4, 0],
+      ] as const) {
+        // They breathe, and this model's arms have no shoulders to hang from.
+        const [was, now] = [still.at(t), film.at(t)];
+        for (const joint of JOINTS) {
+          const by = /Arm|Hand/.test(joint) ? v(0, up, 0) : v(0, 0, 0);
+          near(sub(drawn(now, joint), drawn(was, joint)), by, `${joint} at ${t}`, 2e-3);
+        }
+      }
+    }
+  });
+
+  const busy: Scene = {
+    setup: { ...turned, jointPlaces: { [J('leftFoot')]: v(0.02, -0.1, 0) } },
+    commands: [
+      { object: pat, kind: 'walk', to: box, gait: 'walk' },
+      goes('leftUpperArm', v(0.1, 0.05, -0.04), 0.2, 1.5),
+      goes('leftFoot', v(0, 0.1, 0.1), 0.5, 0.5),
+      { ...goes('leftUpperArm', v(0, 0, 0)), kind: 'joint', axis: v(0, 0, 1), turns: 0.2 },
+      goes('head', v(0, 0.1, 0), 1.2, 1),
+    ],
+  };
+
+  it('is the same played, jumped to and looked back at', async () => {
+    const [jumped, played] = [await scene(busy), await scene(busy)];
+    for (const t of [0.7, 1.6, 2.5]) {
+      const now = jumped.at(t);
+      const hash = jumped.stage.stateHash();
+      for (let i = 0; i <= t * 60; i++) played.at(i / 60);
+      const stepped = played.at(t);
+      for (const [joint, { drawn: d }] of now)
+        near(stepped.get(joint)!.drawn, d, `${joint} at ${t}`, 1e-9);
+      expect(played.stage.stateHash()).toBe(hash);
+    }
+    const back = jumped.at(0.7);
+    for (const [joint, { drawn: d }] of played.at(0.7))
+      near(drawn(back, joint), d, `${joint} looked back at`, 1e-9);
+  });
+
+  it('starts from the set-up again when its scene is loaded on the models there', async () => {
+    const [film, plain] = [await scene(busy), await scene({ setup: busy.setup! })];
+    film.at(1.1);
+    // Its blocks go too.
+    await film.stage.load(film.all);
+    for (const t of [0, 1.1]) {
+      const [again, was] = [film.at(t), plain.at(t)];
+      for (const joint of JOINTS) near(drawn(again, joint), drawn(was, joint), joint, 1e-9);
+    }
   });
 });

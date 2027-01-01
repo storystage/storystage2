@@ -206,7 +206,19 @@ export type StageCommand =
       readonly axis: Vec3;
       readonly turns: number;
     })
-  /** Put every joint back as the model has it, or fold or spread a flyer's wings. */
+  /**
+   * Move one joint, in metres, and what hangs from it with it (spec 25, section 2.4): only in films
+   * from Alice. Along the `joint`'s own axes, it goes the way the film has it turned at each moment.
+   * `straight` is by the scene's axes at `start`, and then it keeps to its line from what it hangs
+   * from. Straightening out doesn't put it back.
+   */
+  | (Timed & {
+      readonly kind: 'jointMove';
+      readonly joint: JointName;
+      readonly by: Vec3;
+      readonly along: 'joint' | 'straight';
+    })
+  /** Put every joint's turn back as the model has it, or fold or spread a flyer's wings. */
   | (Timed & {
       readonly kind: 'pose';
       readonly pose: 'straight' | 'wingsFolded' | 'wingsSpread';
