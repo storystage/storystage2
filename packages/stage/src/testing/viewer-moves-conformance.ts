@@ -160,14 +160,28 @@ export function describeViewerMovesContract(name: string, make: () => Stage | Pr
     });
 
     it('goes under ground you can see into, such as the sea', async () => {
-      const { viewer, place } = await playing({
-        ...SETUP,
-        backdrop: { fog: 0, ground: 'storystage/Ground/ocean' as never },
-        camera: { transform: at(0, 1, -6) },
-      });
-      viewer.pickUp(cat);
-      expect(viewer.step('down')).toBe(true);
-      close(place().y, -0.1);
+      const goesUnder = async (ground: string, groundOpacity?: number) => {
+        const { viewer, place } = await playing({
+          ...SETUP,
+          backdrop: {
+            fog: 0,
+            ground: `storystage/Ground/${ground}` as never,
+            ...(groundOpacity === undefined ? {} : { groundOpacity }),
+          },
+          camera: { transform: at(0, 1, -6) },
+        });
+        viewer.pickUp(cat);
+        const went = viewer.step('down');
+        close(place().y, went ? -0.1 : 0);
+        return went;
+      };
+      expect(await goesUnder('ocean')).toBe(true);
+      expect(await goesUnder('grass')).toBe(false);
+      // As solid as the film has it, whatever that ground usually is.
+      expect(await goesUnder('ocean', 1)).toBe(false);
+      expect(await goesUnder('grass', 0.3)).toBe(true);
+      expect(await goesUnder('grass', 0)).toBe(true);
+      expect(await goesUnder('room', 0.3)).toBe(false);
     });
 
     it("stays inside a room's walls, turning as well", async () => {

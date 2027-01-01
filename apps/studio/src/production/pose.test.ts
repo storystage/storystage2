@@ -1,4 +1,5 @@
 import { exampleProduction, openProduction, saveProduction } from '@storystage/production';
+import { withSetup } from '@storystage/staging';
 import { jointName, type Quat } from '@storystage/story-api';
 import { describe, expect, it } from 'vitest';
 import {
@@ -95,6 +96,32 @@ describe('posing an object', () => {
     expect(penguin(q)).toEqual(penguin(p));
     // Another scene's penguin, or another object, is left alone.
     expect(withPose(p, scene, 'nobody', { [head]: turned })).toEqual(p);
+  });
+
+  it('puts a moved joint back in its place only when it goes back to rest (spec 25)', () => {
+    const turned = jointTurn({ heading: 0.125, tilt: 0, roll: 0 });
+    const out = { x: 0.1, y: 0, z: 0 };
+    const moved = withSetup(p, scene, (setup) => ({
+      ...setup,
+      objects: setup.objects.map((o) =>
+        o.id === 'penguin' ? { ...o, jointPlaces: { [neck]: out, [head]: out } } : o,
+      ),
+    }));
+    // Turned by its fields, or by a drag, it keeps its place.
+    expect(penguin(withJoint(moved, scene, 'penguin', head, turned)).jointPlaces?.[head]).toBe(out);
+    expect(penguin(withJoint(moved, scene, 'penguin', head, REST)).jointPlaces?.[head]).toBe(out);
+    expect(penguin(withPose(moved, scene, 'penguin', {})).jointPlaces?.[head]).toBe(out);
+    let q = withJoint(
+      withJoint(moved, scene, 'penguin', head, turned),
+      scene,
+      'penguin',
+      head,
+      null,
+    );
+    expect(penguin(q).jointPlaces).toEqual({ [neck]: out });
+    expect('joints' in penguin(q)).toBe(false);
+    q = withJoint(q, scene, 'penguin', neck, null);
+    expect(penguin(q)).toEqual(penguin(p));
   });
 
   it('is kept when the film is saved and opened again (S4’s 1.5.0)', () => {
