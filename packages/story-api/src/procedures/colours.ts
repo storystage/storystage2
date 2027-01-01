@@ -29,6 +29,16 @@ export const COLOR_BYTES: Readonly<Record<ColorName, readonly [number, number, n
 /** Whether words are a colour given by its numbers, `#rrggbb`, as one with no name is. */
 export const isMixedColour = (words: string): boolean => /^#[0-9a-f]{6}$/i.test(words);
 
+/**
+ * The colour somebody's typed code is, as `#rrggbb` in small letters, or null if it isn't one. It's
+ * forgiving: with or without the #, in capitals or not, and three characters for six (#39c).
+ */
+export function colourFromCode(typed: string): string | null {
+  const digits = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(typed.trim())?.[1]?.toLowerCase();
+  if (digits === undefined) return null;
+  return `#${digits.length === 6 ? digits : digits.replace(/./g, '$&$&')}`;
+}
+
 /** The colour name for a `#rrggbb`, if it's one of Alice's exactly. */
 export function colorName(rrggbb: string): ColorName | null {
   const hex = rrggbb.toLowerCase();
