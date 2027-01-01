@@ -4,6 +4,7 @@ import {
   LONGEST_4K,
   estimateBytes,
   fitsResolution,
+  sizesOn,
   videoBitrate,
 } from './size.ts';
 
@@ -27,6 +28,14 @@ describe('estimateBytes', () => {
     expect(fitsResolution(LONGEST_4K, '4k')).toBe(true);
     expect(fitsResolution(LONGEST_4K + 0.1, '4k')).toBe(false);
     expect(fitsResolution(600, '1080p')).toBe(true);
+  });
+
+  it('offers 720p alone on an iPad or iPhone, and 1080p as well on everything else', () => {
+    expect(sizesOn({ toDisk: false, computer: 'iPadOrIPhone' })).toEqual(['720p']);
+    for (const computer of ['mac', 'chromebook', 'windowsApp'] as const)
+      expect(sizesOn({ toDisk: true, computer })).toEqual(['720p', '1080p']);
+    // A Windows PC in a browser, with a touch screen or not.
+    expect(sizesOn({ toDisk: true })).toEqual(['720p', '1080p']);
   });
 
   it('puts a 10-minute film at 1080p under the 512 MB file limit', () => {

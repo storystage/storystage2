@@ -31,19 +31,21 @@ export const FILM_DISK_LIMIT = 4 * 1024 ** 3 - 1;
  * `FILM_CAP`, which `longestFilm` gives them at 720p only (the owner, 26 Dec). On a Mac it's allowed
  * but not tried, and the dialog doesn't say so: if a real one fails, 10 here. The Windows app writes
  * a film in its own way, so it has a line too: real ones were made in it on 31 Dec 2026, and the
- * dialog names the app while its line is `FILM_CAP`.
+ * dialog names the app while its line is `FILM_CAP`. No browser on an iPad or iPhone writes a film
+ * to the disk, so a long one hasn't been tried there.
  */
 const LONGEST_ON = {
   chromebook: micros(600),
+  iPadOrIPhone: micros(600),
   mac: FILM_CAP,
   windowsApp: FILM_CAP,
 } as const;
 
-/** What a device can do that decides how long a film it can export (11.11). */
+/** What a device can do that decides how long a film it can export (11.11), and how big. */
 export interface FilmDevice {
   /** Whether it can write a film to the disk as it's made, rather than hold it in memory. */
   readonly toDisk: boolean;
-  /** Which computer it is, where that changes the answer (`LONGEST_ON`). */
+  /** Which computer it is, where that changes the answer (`LONGEST_ON`, `sizesOn`). */
   readonly computer?: keyof typeof LONGEST_ON;
 }
 
@@ -58,6 +60,15 @@ export function longestFilm(
   if (!toDisk || (computer === 'chromebook' && resolution !== '720p')) return micros(600);
   return computer ? LONGEST_ON[computer] : FILM_CAP;
 }
+
+/**
+ * The sizes a device offers, smallest first; 4K has a check of its own (`canMake4K`). An iPad makes
+ * 720p films only, until newer ones have been tried (the owner, 1 Jan 2027: in Safari on the
+ * reference iPad 1080p seemed to crash the page, and 720p worked), and so does an iPhone, which
+ * nobody has tried (S1).
+ */
+export const sizesOn = ({ computer }: FilmDevice): readonly Resolution[] =>
+  computer === 'iPadOrIPhone' ? ['720p'] : ['720p', '1080p'];
 
 /**
  * The longest film in 4K, title and credits included, in seconds. At 4K's bitrate that's about 430

@@ -10,9 +10,11 @@ describe('ALICE_GROUNDS (S6, spec 19)', () => {
       expect(GROUND_TYPES, `${name} → ${id}`).toContain(id);
   });
 
-  it('covers all 30 of Alice’s grounds, each by its own name', () => {
-    expect(Object.keys(ALICE_GROUNDS)).toHaveLength(30);
-    for (const [name, id] of Object.entries(ALICE_GROUNDS)) {
+  it('covers all 30 of Alice’s grounds, each by its own name but for her blue ocean floor', () => {
+    const { OCEAN_FLOOR, ...others } = ALICE_GROUNDS;
+    expect(OCEAN_FLOOR).toBe('storystage/Ground/water');
+    expect(Object.keys(others)).toHaveLength(29);
+    for (const [name, id] of Object.entries(others)) {
       const ours = id.replace('storystage/Ground/', '').replace(/[A-Z]/g, (c) => `_${c}`);
       // Alice spells it "savana".
       expect(ours.toUpperCase().replace('SAVANNA', 'SAVANA')).toBe(name);
