@@ -67,7 +67,9 @@ async function pupilWithAFilm() {
 
 async function chooseNewFilm() {
   await userEvent.click(screen.getByRole('button', { name: /^Film: / }));
-  await userEvent.click(await screen.findByRole('menuitem', { name: 'New film' }));
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'New film or interactive experience' }),
+  );
 }
 
 beforeEach(() => window.localStorage.clear());
@@ -81,11 +83,13 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     serve({ 'starters.json': [OWL, SPLASH] });
     await pupilWithAFilm();
     await chooseNewFilm();
-    const dialog = await screen.findByRole('dialog', { name: 'New film' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'New film or interactive experience',
+    });
     const cards = within(dialog).getAllByRole('row');
     expect(cards.map((c) => c.textContent)).toEqual([
       expect.stringContaining('A blank linear film'),
-      expect.stringContaining('A blank interactive film'),
+      expect.stringContaining('A blank interactive experience'),
       expect.stringContaining('The Owl and the Key'),
       expect.stringContaining('Splashdown'),
     ]);
@@ -104,10 +108,12 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     serve({ 'starters.json': [OWL], 'owl-and-the-key.storystage': owlFile() });
     const classes = await pupilWithAFilm();
     await chooseNewFilm();
-    const dialog = await screen.findByRole('dialog', { name: 'New film' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'New film or interactive experience',
+    });
     await userEvent.click(within(dialog).getByRole('row', { name: /The Owl and the Key/ }));
     await screen.findByRole('button', { name: 'Film: The Owl and the Key · Sam' }, SLOW);
-    expect(screen.queryByRole('dialog', { name: 'New film' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'New film or interactive experience' })).toBeNull();
     const sam = (await classes.pupils())[0]!;
     const films = await (await classes.folder(sam.id)).list();
     expect(films.map((f) => f.name)).toContain('The Owl and the Key');
@@ -117,7 +123,9 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     serve({ 'starters.json': [{ ...OWL, filmKind: 'interactive' }, SPLASH] });
     await pupilWithAFilm();
     await chooseNewFilm();
-    const dialog = await screen.findByRole('dialog', { name: 'New film' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'New film or interactive experience',
+    });
     const owl = within(dialog).getByRole('row', { name: 'The Owl and the Key, Interactive' });
     expect(within(owl).getByText('Interactive')).toBeTruthy();
     const splash = within(dialog).getByRole('row', { name: 'Splashdown' });
@@ -126,14 +134,20 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
 
   it.each([
     ['A blank linear film', 'Linear'],
-    ['A blank interactive film', 'Interactive'],
+    ['A blank interactive experience', 'Interactive'],
   ])('%s starts an empty film of that kind', async (card, kind) => {
     serve({ 'starters.json': [OWL] });
     await pupilWithAFilm();
     await chooseNewFilm();
-    const dialog = await screen.findByRole('dialog', { name: 'New film' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'New film or interactive experience',
+    });
     await userEvent.click(within(dialog).getByRole('row', { name: card }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New film' })).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'New film or interactive experience' }),
+      ).toBeNull(),
+    );
     expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy();
     const kinds = screen.getByRole('radiogroup', { name: 'Kind of production' });
     expect(within(kinds).getByRole('radio', { name: kind })).toHaveProperty('checked', true);
@@ -145,7 +159,9 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     serve({ 'starters.json': [OWL], 'owl-and-the-key.storystage': new Uint8Array([1, 2, 3]) });
     await pupilWithAFilm();
     await chooseNewFilm();
-    const dialog = await screen.findByRole('dialog', { name: 'New film' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'New film or interactive experience',
+    });
     await userEvent.click(within(dialog).getByRole('row', { name: /The Owl and the Key/ }));
     expect(await within(dialog).findByRole('alert')).toHaveProperty(
       'textContent',
@@ -169,8 +185,12 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     render(<App host={hostWith(classes)} />);
     await userEvent.click(await screen.findByRole('row', { name: 'Sam' }));
     const films = await screen.findByRole('grid', { name: 'My films' }, SLOW);
-    await userEvent.click(within(films).getByRole('row', { name: 'New film' }));
-    expect(await screen.findByRole('dialog', { name: 'New film' })).toBeTruthy();
+    await userEvent.click(
+      within(films).getByRole('row', { name: 'New film or interactive experience' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'New film or interactive experience' }),
+    ).toBeTruthy();
   });
 
   it('opens a blank film straight away when there are no starters', async () => {
@@ -180,7 +200,7 @@ describe('story starters in New film (WP16e, decision 0081)', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Film: Untitled film · Sam' })).toBeTruthy(),
     );
-    expect(screen.queryByRole('dialog', { name: 'New film' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'New film or interactive experience' })).toBeNull();
   });
 });
 

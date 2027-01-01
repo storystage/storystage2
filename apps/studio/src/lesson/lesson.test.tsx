@@ -90,7 +90,7 @@ describe('My films (07-ux 9.1)', () => {
     expect(screen.getByRole('heading', { name: 'Sam’s films' })).toBeTruthy();
     const rows = await within(films).findAllByRole('row');
     expect(rows.map((r) => r.querySelector('.ls-film-name')?.textContent)).toEqual([
-      'New film',
+      'New film or interactive experience',
       'Moon Garden',
       'The Lost Kite',
     ]);
