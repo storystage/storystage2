@@ -1,0 +1,38 @@
+# A trial by S8 for S1 and S3, never to be merged: real Safari on GitHub's Macs, on the public
+# stage page, making 30 new stages on WebGPU and then on WebGL 2.
+name: Safari stages (trial)
+on:
+  push:
+    branches: [s8/safari-stages-trial]
+permissions:
+  contents: read
+jobs:
+  safari:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: What this Mac is
+        run: |
+          sw_vers; uname -m
+          defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+          system_profiler SPDisplaysDataType | head -30
+      - name: Let Safari be driven
+        run: sudo safaridriver --enable
+      - name: The runs
+        run: |
+          mkdir -p out
+          safaridriver -p 4455 > out/driver.log 2>&1 &
+          sleep 2
+          node .github/safari-stages.mjs out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: safari-${{ matrix.os }}
+          path: out
