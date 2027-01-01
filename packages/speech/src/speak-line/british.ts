@@ -34,16 +34,23 @@ export function toBritish(us: string): string {
     .replace(/æ/g, 'a') // TRAP
     .replace(/O/g, 'Q') // GOAT
     .replace(/ɾ/g, 't') // flap t: better
-    .replace(/ᵻ/g, 'ɪ');
+    .replace(/ᵻ/g, 'ɪ')
+    .replace(/ɹɹ/g, 'ɹ'); // the dictionary's way with a few: sirs, Borror
 
-  // An unstressed /ɜɹ/ (over, river) is a plain schwa.
-  s = s.replace(/(^|[^ˈˌ])ɜɹ(?![ɑɔɜəɪɛʊiuIWYAQaɒʌ])/g, '$1ə');
+  // An unstressed /ɜɹ/ (over, river) is a plain schwa, with its r only if a vowel follows, stressed
+  // or not (around, different).
+  s = s.replace(/(^|[^ˈˌ])ɜɹ(?=[ˈˌ]?[ɑɔɜəɪɛʊiuIWYAQaɒʌ])/g, '$1əɹ').replace(/(^|[^ˈˌ])ɜɹ/g, '$1ə');
 
-  // Non-rhotic: an r after a vowel goes unless a vowel follows (very, carry keep theirs).
+  // Non-rhotic: an r after a vowel goes unless a vowel follows (very, carry keep theirs). The vowel
+  // may have its stress mark first: tomorrow, hooray, giraffe.
   let out = '';
   for (let k = 0; k < s.length; k++) {
     const c = s[k]!;
-    if (c === 'ɹ' && isVowel(s[k - 1]) && !isVowel(s[k + 1])) {
+    if (
+      c === 'ɹ' &&
+      isVowel(s[k - 1]) &&
+      !isVowel(s[/[ˈˌ]/.test(s[k + 1] ?? '') ? k + 2 : k + 1])
+    ) {
       const v = s[k - 1]!;
       out = out.slice(0, -1) + (R_DROPPED[v] ?? v);
       continue;
