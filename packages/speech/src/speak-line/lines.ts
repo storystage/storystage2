@@ -73,7 +73,8 @@ const sayWhole = async (engine: SpeechEngine, text: string, voice: CastVoice) =>
 
 /**
  * Makes one line's sound, fitted to its time. A line whose pauses would take it past what speeding
- * up can fit is said without them: a pause never costs a line its end.
+ * up can fit is said without them, so a pause never costs a line made here its end. A recording has
+ * its pauses already (`LineCache.prepare`), so that one can, if its block is shortened enough.
  */
 export async function makeLine(engine: SpeechEngine, line: Line): Promise<Float32Array> {
   let said = await sayLine(engine, line);
