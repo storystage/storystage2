@@ -23,7 +23,7 @@ import { aliceJoints } from './alice-joints.ts';
 import { axisTurns, conjugate, mul, rotate, sub, unit, v } from './math.ts';
 import { parentsOf } from './moved-joints.ts';
 import { cmd } from './testing/conformance.ts';
-import { STAND_IN_BOX, Timeline, type Shape } from './timeline.ts';
+import { STAND_IN_BOX, Timeline, hashState, type Shape } from './timeline.ts';
 
 const pat = objectId('pat');
 const ball = objectId('ball');
@@ -303,6 +303,54 @@ describe('a model marked to go by Alice’s axes', () => {
     ];
     for (const joint of rest.keys())
       expect(drawn(is, joint, 0).position).toEqual(drawn(as, joint, 0).position);
+  });
+});
+
+describe('a marked object whose new model has no elbows', () => {
+  const ids = (cls: 'Quadruped' | 'Flyer') => jointsOf(skeletonOf(cls)!).map(({ id }) => id);
+  const spread = (all: readonly string[]) =>
+    new Map(all.map((id, i) => [J(id), v(Math.sin(i), 0.1 * i, Math.cos(i))]));
+  const blocks = [
+    turn(0, 1, 'neck', Y, 0.1),
+    turn(0.5, 1, 'head', X, 0.1),
+    move(1, 1, 'neck', v(0, 0, -0.05)),
+  ];
+  const elbow = [turn(0, 1, 'leftLowerArm', Y, 0.25)];
+
+  it.each([
+    ['a four-legged animal', 'Quadruped', spread(ids('Quadruped'))],
+    ['a bird', 'Flyer', spread(ids('Flyer'))],
+    [
+      'a school’s own model with no elbows or knees',
+      'Biped',
+      new Map([...body()].filter(([joint]) => !/Arm|Hand|Leg|Foot|Toes|Index|Little/.test(joint))),
+    ],
+  ] as const)('%s does as it would without the mark', (_, cls, rest) => {
+    const turns = odd(rest);
+    const [plain, marked] = [
+      timeline(rest, turns, { class: cls }),
+      timeline(rest, turns, { class: cls, jointAxes: 'alice' }),
+    ];
+    expect(marked.turnsToAlices(pat)).toBeNull();
+    for (const t of [plain, marked]) {
+      t.schedule(blocks);
+      // A block for a joint it hasn't got stops with the message it always has.
+      expect(() => t.schedule(elbow)).toThrow('pat has no joint called leftLowerArm');
+    }
+    for (const s of [0, 0.7, 1.5, 3]) {
+      for (const joint of rest.keys())
+        expect(drawn(marked, joint, s), `${joint} at ${s}`).toEqual(drawn(plain, joint, s));
+      expect(hashState(marked.current())).toBe(hashState(plain.current()));
+    }
+  });
+
+  it('a person with knees and no elbows still has the joints there are go by Alice’s', () => {
+    const rest = new Map([...body()].filter(([joint]) => !/Arm|Hand|Index|Little/.test(joint)));
+    const marked = timeline(rest, odd(rest), { jointAxes: 'alice' });
+    const alice = timeline(rest, alices(rest, odd(rest)));
+    for (const t of [marked, alice]) t.schedule([...blocks, turn(0, 1, 'leftLowerLeg', X, -0.2)]);
+    for (const joint of rest.keys())
+      near(drawn(marked, joint, 3).position, drawn(alice, joint, 3).position, joint);
   });
 });
 
