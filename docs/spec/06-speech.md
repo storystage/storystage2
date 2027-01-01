@@ -245,7 +245,8 @@ Rehearse and export must take exactly the same time (6.5), but how long a voice 
   - It also decides the pronunciations: British by our rules, the RP list and the hand list (`docs/spikes/tts-engines.md`, section 6), or American from the CMU dictionary as it is.
   - **Apostrophes** (1 Jan 2027, `apostrophes.ts`): a curly one is read as the dictionary's straight one, and a single quote on a word is taken off it. Before that, “I’ll” was said “ill”. A possessive the dictionary hasn't got (“penguin’s”) is its word with the ending that fits. Captions and the script keep their own marks. A line's time doesn't change, as it comes from the number of words (4.2). Learn's recordings are found by their words, so a change like this one doesn't remake them: delete the ones it changes, then run `pnpm learn:voice`.
   - **Words with a hyphen, and “use”** (1 Jan 2027, `words.ts`): a word with a hyphen that the dictionary hasn't got is looked up without it, as one word or as two (“lift-off”), not by the letter rules. “Use” is the verb, unless the word before it makes it the noun (“no use”).
-  - **The British r** (1 Jan 2027, `british.ts`): an r stays when a vowel follows it, and the vowel's stress mark no longer hides that. Before, about 3,470 of the dictionary's words lost theirs, such as “around”, “giraffe” and “hooray”.
+  - **The British r** (1 Jan 2027, `british.ts`): an r stays when a vowel follows it, and the vowel's stress mark no longer hides that. Before, 3,563 of the dictionary's entries lost theirs, such as “around”, “giraffe” and “hooray”.
+- **Loudness** (2 Jan 2027, `loudness.ts`): Kokoro's voices aren't equally loud, by up to 8 dB, so each has one fixed amount, 3 dB at most, that brings it near Learn's voice in its accent. It's added once, where the preset's change is, so a line made on the device matches the recorded ones beside it. The few moments a louder voice would clip are turned down smoothly.
   - The production stores its accent with its cast's voices (`voice.accent`, `03-production-format.md`), so a film sounds the same on every device.
   - The switch sets the accent for new productions. It can also change the one that's open: every character keeps its preset, takes that preset's voice in the other accent, and every line's sound is prepared again (section 4.6).
 
@@ -313,6 +314,7 @@ Recording the learner's own voice for a line, and lip sync driving the mouth (14
 | Reading a text aloud: in turn, cleaned, Stop, nothing to say (3.3) | Unit, fake speaker | `packages/speech` |
 | A speak line's duration from its words, and the `duration` detail (4.2) | Unit | `packages/story-api` (`lineDuration`, the procedure); `packages/speech` (the cache uses the same time) |
 | The sound fitted to the duration, faded at the end, cut by the next line and by Stop (4.2, 4.5) | Unit, fake engine and clock | `packages/speech` |
+| Each voice's loudness: added once, no clipping, a recorded line as loud as the same line made live (4.3) | Unit | `packages/speech` |
 | Presets given to the cast by class, no two characters alike while voices remain; switching the accent keeps each character's preset (4.3) | Unit | `packages/speech` |
 | A line's sound made when its code changes, reused by Rehearse and export, silent with a caption while not ready (4.6) | Unit, fake engine | `packages/speech` |
 | Every spoken test line understood: whisper's word error rate on the engine's output (4.6) | End-to-end in CI | the spike, then `packages/speech` |

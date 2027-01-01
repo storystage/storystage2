@@ -3,13 +3,16 @@
 /** The dictionary's own word for the noun "use" ("it's no use"), which is said "yooss". */
 export const USE_NOUN = 'USENOUN';
 
+/** The dictionary's own word for "re-" ("re-sign"), said "ree": it has "re" as the note, "ray". */
+export const RE_AGAIN = 'REAGAIN';
+
 /** Two or more words with hyphens between them. */
 const HYPHENED = /\p{L}[\p{L}\p{M}']*(?:-\p{L}[\p{L}\p{M}']*)+/gu;
 
 /**
  * `text` with the hyphens out of the words the dictionary hasn't got whole ("lift-off"): as one
  * word if it has that ("liftoff"), otherwise as separate ones. Without this they went by the letter
- * rules. A stammer ("w-w-what") is left to those, as its letters would be said by name.
+ * rules. "Re-" stays apart, as "re-sign" isn't "resign". A stammer ("w-w-what") is left to those, as its letters would be said by name.
  */
 export function hyphens(text: string, has: (word: string) => boolean): string {
   return text.replace(HYPHENED, (found) => {
@@ -19,6 +22,7 @@ export function hyphens(text: string, has: (word: string) => boolean): string {
       (p, i) => p.length === 1 && parts[i + 1]?.[0]?.toLowerCase() === p.toLowerCase(),
     );
     if (stammers) return found;
+    if (parts[0]!.toLowerCase() === 're') return [RE_AGAIN, ...parts.slice(1)].join(' ');
     const whole = parts.join('');
     return parts.every((p) => p.length > 1) && has(whole) ? whole : parts.join(' ');
   });
