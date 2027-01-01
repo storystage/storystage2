@@ -400,9 +400,9 @@ describe('a joint that moves as the film plays', () => {
     ...{ object: pat, kind: 'jointMove', joint: J(joint), by, along: 'joint' },
     ...{ start: start * 1e6, duration: seconds * 1e6 },
   });
-  /** As the model would be made, with each joint's place moving on from where the set-up has it. */
-  const all = (places: Places) => Object.entries(places).map(([joint, by]) => goes(joint, by));
+  const ALL = Object.assign({}, ...Object.values(MOVES)) as Places;
   const size = (doing: Scene) => doing.setup?.transform?.scale.x ?? 1;
+  /** How far the model would be made with that joint out, to look the same. */
   const own = (doing: Scene, joint: string, by: Vec3) => {
     const turn = doing.setup?.joints?.[J(joint)];
     return scale(turn ? rotate(turn, by) : by, 1 / size(doing));
@@ -412,26 +412,27 @@ describe('a joint that moves as the film plays', () => {
     for (const what of ['at rest', 'posed, turned and twice the size', 'walking'])
       it(`is drawn as if made so: ${name}, ${what}`, async () => {
         const doing = { model, ...DOING[what]! };
-        for (const [which, places] of Object.entries(MOVES)) {
-          const film = await scene({
-            ...doing,
-            commands: [...(doing.commands ?? []), ...all(places)],
-          });
-          const made = await scene(
-            doing,
-            Object.fromEntries(
-              Object.entries(places).map(([joint, by]) => [joint, own(doing, joint, by)]),
-            ),
-          );
-          for (const t of [1, 1.4]) {
-            const [is, was] = [film.at(t), made.at(t)];
-            for (const [joint, { drawn: d, known }] of is) {
-              near(d, drawn(was, joint), `${which}: ${joint} at ${t}`, 1e-6);
-              near(known, was.get(joint)!.known, `${which}: ${joint} known at ${t}`, 1e-6);
-            }
+        const film = await scene({
+          ...doing,
+          commands: [
+            ...(doing.commands ?? []),
+            ...Object.entries(ALL).map(([joint, by]) => goes(joint, by)),
+          ],
+        });
+        const made = await scene(
+          doing,
+          Object.fromEntries(
+            Object.entries(ALL).map(([joint, by]) => [joint, own(doing, joint, by)]),
+          ),
+        );
+        for (const t of [1, 1.4]) {
+          const [is, was] = [film.at(t), made.at(t)];
+          for (const [joint, { drawn: d, known }] of is) {
+            near(d, drawn(was, joint), `${joint} at ${t}`, 1e-6);
+            near(known, was.get(joint)!.known, `${joint} known at ${t}`, 1e-6);
           }
-          for (const { stage } of [film, made]) stage.dispose();
         }
+        for (const { stage } of [film, made]) stage.dispose();
       });
 
   it('lifts a whole arm 7 cm and back in a shrug, and nothing else', async () => {
