@@ -60,6 +60,37 @@ describe('the shape checks', () => {
     ]);
   });
 
+  it('a ground can be see-through, from 0 to 1, and only where there is one (format 1.21.0)', () => {
+    const scene = json(p.scenes[0]!);
+    const problems = (backdrop: object) =>
+      checkSceneShape({ ...scene, setup: { ...scene.setup, backdrop } }, 'scenes/s1.json');
+    const ground = 'storystage/Ground/grass';
+    for (const groundOpacity of [0, 0.35, 1])
+      expect(problems({ ground, groundOpacity })).toEqual([]);
+    for (const groundOpacity of [-0.1, 1.5])
+      expect(problems({ ground, groundOpacity })).toEqual([
+        'scenes/s1.json: setup.backdrop.groundOpacity: should be a number from 0 to 1',
+      ]);
+    expect(problems({ ground, groundOpacity: 'half' })).toHaveLength(1);
+    expect(problems({ groundOpacity: 0.5 })).toEqual([
+      'scenes/s1.json: setup.backdrop.groundOpacity: should be only beside a ground',
+    ]);
+  });
+
+  it('a room can be seen into or not, and only where there is a ground (format 1.21.0)', () => {
+    const scene = json(p.scenes[0]!);
+    const problems = (backdrop: object) =>
+      checkSceneShape({ ...scene, setup: { ...scene.setup, backdrop } }, 'scenes/s1.json');
+    const ground = 'storystage/Ground/room';
+    for (const roomOpen of [true, false]) expect(problems({ ground, roomOpen })).toEqual([]);
+    expect(problems({ ground, roomOpen: 'yes' })).toHaveLength(1);
+    // Not the format's to judge: the stage takes no notice of it on grass.
+    expect(problems({ ground: 'storystage/Ground/grass', roomOpen: true })).toEqual([]);
+    expect(problems({ roomOpen: true })).toEqual([
+      'scenes/s1.json: setup.backdrop.roomOpen: should be only beside a ground',
+    ]);
+  });
+
   it('a scene’s shadows are on or off (format 1.12.0)', () => {
     const scene = json(p.scenes[0]!);
     const withShadows = (shadows: unknown) =>

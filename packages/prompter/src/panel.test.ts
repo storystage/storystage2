@@ -381,7 +381,7 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
                     pictureLayout: 'net',
                     pictureLight: 'scene',
                   }
-                : o,
+                : { ...o, jointPlaces: { head: { x: 0, y: 0.25, z: 0 } } },
           ),
         },
       })),
@@ -407,7 +407,7 @@ describe('PrompterPanel: what it shows (spec 07, section 2.4)', () => {
     expect(sent.split('Notice board').length).toBeGreaterThan(2);
     // Of a shape's, only that it has one: not how it lies, nor how it's lit.
     expect(sent).toContain('picture\\":true');
-    for (const field of ['pictureLayout', 'pictureLight', 'frontPicture'])
+    for (const field of ['pictureLayout', 'pictureLight', 'frontPicture', 'jointPlaces'])
       expect(sent).not.toContain(field);
   });
 

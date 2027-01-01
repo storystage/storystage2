@@ -36,10 +36,11 @@ function softDisc(scene: Scene): RawTexture {
 
 export class SoftPatches implements Shadows {
   private readonly patches: ReadonlyMap<ObjectId, { mesh: Mesh; caster: Caster }>;
-  private readonly look: ShadowLook;
+  private readonly darkness: number;
 
-  constructor(scene: Scene, casters: readonly Caster[], look: ShadowLook) {
-    this.look = look;
+  /** `left` is how much of the ground's usual opacity is left, for patches to fade as it does. */
+  constructor(scene: Scene, casters: readonly Caster[], look: ShadowLook, left: number) {
+    this.darkness = look.darkness * left;
     const material = new StandardMaterial('shadow patch', scene);
     material.disableLighting = true;
     material.diffuseColor = Color3.Black();
@@ -48,9 +49,6 @@ export class SoftPatches implements Shadows {
     // Just over the ground, and never in the way of what's drawn after it.
     material.zOffset = -2;
     material.disableDepthWrite = true;
-    // A see-through ground, as water is, is drawn before the patches on it.
-    const ground = scene.getMeshByName('ground');
-    if (ground) ground.alphaIndex = -1;
     this.patches = new Map(
       casters.map((caster) => {
         const mesh = CreateGround(`${caster.object} shadow`, { width: 1, height: 1 }, scene);
@@ -73,7 +71,7 @@ export class SoftPatches implements Shadows {
       mesh.position.set(patch.x, 0.005, patch.z);
       mesh.rotation.y = patch.turn;
       mesh.scaling.set(patch.width, 1, patch.depth);
-      mesh.visibility = this.look.darkness * patch.strength * opacity;
+      mesh.visibility = this.darkness * patch.strength * opacity;
     }
   }
 }

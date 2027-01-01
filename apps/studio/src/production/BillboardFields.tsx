@@ -20,7 +20,7 @@ import {
   type SceneId,
 } from '@storystage/production';
 import { takesPicture, type SceneObjectSetup } from '@storystage/story-api';
-import { Button, NeutralNote } from '@storystage/ui';
+import { Button, NeutralNote, RadioCards } from '@storystage/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { acceptFor } from '../fileInputs.ts';
 import type { FilmPictures } from '../picture/filmPictures.ts';
@@ -62,6 +62,11 @@ interface Props {
   readonly object: SceneObjectSetup;
 }
 
+/** The owner's two, 31 Dec 2026: every shape starts with the first. */
+const LIGHTS = [
+  { value: 'file', label: words.t('billboard.light.file') },
+  { value: 'scene', label: words.t('billboard.light.scene') },
+] as const;
 const SIDES = ['front', 'back'] as const;
 const SHOWN = { front: 'frontPicture', back: 'backPicture' } as const;
 
@@ -205,6 +210,13 @@ function OneSide({
     if (picture)
       studio.commit(step, withPictureChanged(studio.production, picture.id, next), mergeKey);
   };
+  /** How bright a shape's picture is. A billboard's is always as bright as its file. */
+  const light = (chosen: 'file' | 'scene') => {
+    const next = withObject(studio.production, scene, name, {
+      pictureLight: chosen === 'scene' ? 'scene' : null,
+    });
+    if (!('code' in next)) studio.commit(words.t('billboard.step.light', { name }), next);
+  };
   /** With nothing typed, it's called what a new one is. */
   const labelOf = (text: string) => text.trim() || words.t('billboard.label');
   // What's typed, while it's what the film has: a space at its end isn't kept.
@@ -319,6 +331,15 @@ function OneSide({
               </Button>
             )}
           </div>
+          {at === 'shape' && !readOnly && (
+            <RadioCards
+              label={<span className="pr-picker-label">{words.t('billboard.light')}</span>}
+              options={LIGHTS}
+              value={object.pictureLight ?? 'file'}
+              onChange={light}
+              description={words.t('billboard.light.help')}
+            />
+          )}
         </>
       )}
       {asking && (

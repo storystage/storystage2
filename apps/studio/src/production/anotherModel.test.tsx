@@ -130,6 +130,7 @@ describe('Choose another model', () => {
     const painted = withObject(p, p.scenes[0]!.id, 'penguin', {
       paint: 'red',
       joints: { [jointName('leftWing')]: { x: 0, y: 1, z: 0, w: 0 } },
+      jointPlaces: { [jointName('leftWing')]: { x: 0, y: 0.2, z: 0 } },
     });
     if ('code' in painted) throw new Error(painted.code);
     const { user, object } = show(painted);
@@ -138,6 +139,7 @@ describe('Choose another model', () => {
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'The colour you gave it won’t be kept, as this model glows.',
       'Its pose won’t be kept. You can pose it again.',
+      'Some of its joints were moved in Alice. They’ll be back in their usual places.',
       'Its sketch changes on one frame of the storyboard too.',
     ]);
     await user.click(screen.getByRole('button', { name: 'Choose a different model' }));

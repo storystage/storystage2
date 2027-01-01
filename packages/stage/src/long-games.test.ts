@@ -260,6 +260,30 @@ describe('a long game', () => {
     },
   );
 
+  it('looks the same with arrows held, which turn it as it moves', () => {
+    const [quick, full] = [timeline(), timeline(false)];
+    const r = random(7);
+    let now = 0;
+    for (let i = 0; i < 150; i++) {
+      const [seconds, late] = [0.1 + r() * 0.3, r() < 0.1 ? r() : 0];
+      const start = Math.max(0, now - late);
+      const own = { object: r() < 0.8 ? cart : ann, space: 'self' } as const;
+      const goes = cmd(start, seconds, { ...own, kind: 'translate', by: v(0, 0, 2.5 * seconds) });
+      const by = { axis: v(0, 1, 0), turns: (r() - 0.5) / 4 };
+      const turns = cmd(start + r() / 10, seconds, { ...own, kind: 'rotate', ...by });
+      const told = r() < 0.5 ? [goes, turns] : [turns, goes];
+      if (r() < 0.05) told.push(cmd(start, 0, { object: ann, kind: 'vehicle', vehicle: cart }));
+      if (r() < 0.05) told.push(cmd(start, 0, { object: ann, kind: 'vehicle', vehicle: null }));
+      for (const t of [quick, full]) for (const c of told) t.schedule([c]);
+      now += seconds;
+      for (const at of r() < 0.1 ? [now, now * r(), now] : [now]) {
+        for (const t of [quick, full]) t.seek(micros(at));
+        expect(showing(quick)).toStrictEqual(showing(full));
+      }
+    }
+    expect(kept(quick)!.last).toBeGreaterThan(200);
+  });
+
   it('goes on from where a joystick was let go, however long ago', () => {
     const [quick, full] = [timeline(), timeline(false)];
     for (let i = 0; i < 40; i++) {

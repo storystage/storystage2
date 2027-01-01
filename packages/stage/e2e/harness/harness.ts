@@ -460,10 +460,56 @@ async function twoSidedPanel(seeThrough: boolean) {
 }
 
 /**
- * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
- * many pixels are redder than they'd be without the words.
+ * A ground as solid as a film has it, seen from above: the colour, as red, green and blue, of the
+ * bare ground, of a yellow box under it, and of a half-faded red box on it past the scene's middle.
  */
-async function wordsInButton(renderer: 'webgl2' | 'auto') {
+async function clearGround(renderer: 'webgl2' | 'auto', id: string, groundOpacity?: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({ canvas, offscreen: true, renderer });
+  const box = (name: string, x: number, y: number, z: number, paint: string, opacity: number) => ({
+    id: objectId(name),
+    model: { standIn: name, shape: 'box' as const, size: { x: 1, y: 1, z: 1 } },
+    class: 'Prop' as const,
+    transform: { ...IDENTITY, position: { x, y, z } },
+    paint,
+    opacity,
+  });
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === id)!;
+  await stage.load({
+    backdrop: { ...backdrop, ...(groundOpacity === undefined ? {} : { groundOpacity }) },
+    objects: [box('under', 0, -2, 0, '#ffff00', 1), box('faded', 2, 0, 2, '#ff0000', 0.5)],
+    // Straight down from 8 m, so a place on the ground is a place in the picture.
+    camera: {
+      transform: {
+        ...IDENTITY,
+        position: { x: 0, y: 8, z: 0 },
+        rotation: { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 },
+      },
+      fieldOfViewDegrees: 60,
+    },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  const at = (x: number, z: number, height: number) => {
+    const metres = (8 - height) * Math.tan(Math.PI / 6) * 2;
+    const [px, py] = [W / 2 - (x / metres) * H, H / 2 - (z / metres) * H].map(Math.round);
+    return [...data.slice((py! * W + px!) * 4, (py! * W + px!) * 4 + 3)];
+  };
+  return { ground: at(-2, -2, 0), under: at(0, 0, -1), faded: at(2, 2, 1) };
+}
+
+/**
+ * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
+ * many pixels are redder than they'd be without the words. `beyond` puts them past the scene's middle,
+ * on a ground that's see-through too.
+ */
+async function wordsInButton(renderer: 'webgl2' | 'auto', beyond = false) {
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+  const past = beyond ? 2 : 0;
   const seen = async (text: string) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -471,11 +517,11 @@ async function wordsInButton(renderer: 'webgl2' | 'auto') {
     const stage = await createBabylonStage({ canvas, models, offscreen: true, renderer });
     const put = (y: number, z: number) => ({
       ...IDENTITY,
-      position: { x: 0, y, z },
+      position: { x: 0, y, z: z + past },
       rotation: { x: 0, y: 1, z: 0, w: 0 },
     });
     await stage.load({
-      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      backdrop: { ...backdrop, ...(beyond ? { groundOpacity: 0.3 } : {}) },
       objects: [
         {
           id: objectId('button'),
@@ -508,9 +554,12 @@ async function wordsInButton(renderer: 'webgl2' | 'auto') {
   return redder;
 }
 
-/** Where the red of a capital L is, seen from its front and from its back, once it's "set". */
+/**
+ * Where the red of a capital L is, seen from its front and from its back, once it's "set"; and how
+ * much shows of its faces and of its sides, a darker red, edge on and at an angle.
+ */
 async function wordsBothWays(renderer: 'webgl2' | 'auto') {
-  const seen = async (turned: boolean) => {
+  const seen = async (turns: number) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -530,7 +579,7 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
           class: 'Text',
           transform: {
             ...IDENTITY,
-            rotation: turned ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation,
+            rotation: { x: 0, y: Math.sin(turns * Math.PI), z: 0, w: Math.cos(turns * Math.PI) },
           },
           paint: '#ff0000',
           text: '',
@@ -539,13 +588,17 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
       camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -4 } } },
       markers: [],
     });
+    let dark = 0;
     const red = async (seconds: number) => {
       stage.seek(micros(seconds));
       const { data } = await stage.renderFrame();
       const at: { x: number; y: number }[] = [];
-      for (let i = 0; i < data.length; i += 4)
+      dark = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i]! > 70 && data[i]! < 170 && data[i + 1]! < 25 && data[i + 2]! < 25) dark++;
         if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! < 60)
           at.push({ x: (i / 4) % W, y: Math.floor(i / 4 / W) });
+      }
       return at;
     };
     stage.schedule([
@@ -566,13 +619,28 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
     const middle = (all: number[]) => (Math.min(...all) + Math.max(...all)) / 2;
     const share = (all: number[], than: number) => all.filter((n) => n < than).length / all.length;
     return {
+      sides: dark,
+      faces: letter.length,
       before,
       drawn: letter.length > 100,
       left: share(xs, middle(xs)) > 0.6,
       low: share(ys, middle(ys)) < 0.4,
     };
   };
-  return { front: await seen(true), back: await seen(false) };
+  const face = async (turns: number) => {
+    const { before, drawn, left, low } = await seen(turns);
+    return { before, drawn, left, low };
+  };
+  const both = async (turns: number) => {
+    const { sides, faces } = await seen(turns);
+    return { sides, faces };
+  };
+  return {
+    front: await face(0.5),
+    back: await face(0),
+    edges: [await both(0.25), await both(-0.25)],
+    angles: [await both(0.1), await both(0.4), await both(0.6), await both(0.9)],
+  };
 }
 
 /**
@@ -654,7 +722,7 @@ async function picturesColour(
   const picture = await png(32, 32, (x, y) =>
     !cutOut || (inside(x) && inside(y)) ? 'rgb(200, 120, 40)' : 'rgba(0, 0, 0, 0)',
   );
-  const middle = async (night: boolean, look: boolean) => {
+  const middle = async (sky: string | null, look: boolean) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -668,9 +736,9 @@ async function picturesColour(
     await stage.load({
       backdrop: {
         ...backdrop,
-        ...(night && {
-          sky: backstageId('storystage/Sky/night'),
-          lighting: backstageId('storystage/Lighting/night'),
+        ...(sky && {
+          sky: backstageId(`storystage/Sky/${sky}`),
+          lighting: backstageId(`storystage/Lighting/${sky}`),
         }),
       },
       objects: [
@@ -707,10 +775,66 @@ async function picturesColour(
     return [...data.slice(at, at + 3)];
   };
   return {
-    noon: await middle(false, false),
-    night: await middle(true, false),
-    blackAndWhite: await middle(false, true),
+    noon: await middle(null, false),
+    clearDay: await middle('clearDay', false),
+    night: await middle('night', false),
+    blackAndWhite: await middle(null, true),
   };
+}
+
+/**
+ * A slab with a picture of one colour as bright as its file, from above, with a ball over it or
+ * none: how many pixels show the picture as it is in its file, and how many show it darker.
+ */
+async function shadowOnPicture(renderer: 'webgl2' | 'auto', isNight: boolean, hasBall: boolean) {
+  const picture = await png(32, 32, () => 'rgb(200, 120, 40)');
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({
+    canvas,
+    models: { find: () => null, picture: () => picture },
+    offscreen: true,
+    renderer,
+  });
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+  const shape = (id: string, y: number, size: Vec3, more: object) => ({
+    ...{ id: objectId(id), class: 'Prop' as const, ...more },
+    model: { standIn: id, shape: id === 'slab' ? ('box' as const) : ('ball' as const), size },
+    transform: { ...IDENTITY, position: { x: 0, y, z: 0 } },
+  });
+  await stage.load({
+    backdrop: {
+      ...backdrop,
+      ...(isNight && {
+        sky: backstageId('storystage/Sky/night'),
+        lighting: backstageId('storystage/Lighting/night'),
+      }),
+    },
+    objects: [
+      shape('slab', 0, { x: 3, y: 0.2, z: 3 }, { frontPicture: 'p' }),
+      ...(hasBall ? [shape('ball', 1.2, { x: 0.8, y: 0.8, z: 0.8 }, { paint: '#0000ff' })] : []),
+    ],
+    camera: {
+      transform: {
+        ...{ position: { x: 0, y: 4, z: -3 }, scale: IDENTITY.scale },
+        rotation: { x: Math.sin(0.46), y: 0, z: 0, w: Math.cos(0.46) },
+      },
+    },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  let [bright, dark] = [0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    if (Math.max(Math.abs(r - 200), Math.abs(g - 120), Math.abs(b - 40)) <= 2) bright++;
+    // The same colour, but darker by a tenth or more.
+    else if (r > 60 && r < 180 && Math.abs(g / r - 0.6) < 0.05 && Math.abs(b / r - 0.2) < 0.05)
+      dark++;
+  }
+  return { bright, dark };
 }
 
 /**
@@ -1622,6 +1746,82 @@ async function particleCheck() {
   const auto = await of('auto');
   const webgl2 = await of('webgl2');
   return { all: [auto.report, webgl2.report], agree: apart(auto.on, webgl2.on) };
+}
+
+/**
+ * A red box in the middle of the Room, from outside each wall, above it and inside it, on one stage
+ * that's shut, then opened, then shut again: how much of each picture is red, and whether the last
+ * ones are the first ones again.
+ */
+async function openRoom(renderer: 'auto' | 'webgl2') {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({ canvas, renderer, offscreen: true });
+  const { backdrop } = BACKDROP_TEMPLATES.find((t) => t.id === 'room')!;
+  const look = (x: number, y: number, z: number, turn: number, down = 0) => {
+    const [s, c, t, d] = [
+      Math.sin(turn * Math.PI),
+      Math.cos(turn * Math.PI),
+      Math.sin(down * Math.PI),
+      Math.cos(down * Math.PI),
+    ];
+    return {
+      ...IDENTITY,
+      position: { x, y, z },
+      rotation: { x: c * t, y: s * d, z: -s * t, w: c * d },
+    };
+  };
+  const from = {
+    front: look(0, 1, -8, 0),
+    behind: look(0, 1, 8, 0.5),
+    right: look(8, 1, 0, -0.25),
+    left: look(-8, 1, 0, 0.25),
+    above: look(0, 6, -8, 0, 0.09),
+    // A new scene's camera, exactly on the line of the front wall.
+    line: look(0, 1.6, -5, 0),
+  };
+  const draw = async (roomOpen: boolean | undefined) => {
+    const drawn: Record<string, Uint8ClampedArray> = {};
+    for (const [name, transform] of Object.entries(from)) {
+      await stage.load({
+        backdrop: { ...backdrop, ...(roomOpen === undefined ? {} : { roomOpen }) },
+        objects: [
+          {
+            id: objectId('box'),
+            model: { standIn: 'box', shape: 'box', size: { x: 1, y: 1.6, z: 1 } },
+            class: 'Prop',
+            paint: '#ff0000',
+            transform: IDENTITY,
+          },
+        ],
+        camera: { transform },
+        markers: [],
+      });
+      stage.seek(micros(0));
+      drawn[name] = new Uint8ClampedArray((await stage.renderFrame()).data);
+    }
+    return drawn;
+  };
+  const red = (data: Uint8ClampedArray) => {
+    let n = 0;
+    for (let p = 0; p < data.length; p += 4)
+      if (data[p]! > 90 && data[p + 1]! < 40 && data[p + 2]! < 40) n++;
+    return n / (data.length / 4);
+  };
+  const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.every((v, i) => v === b[i]);
+  const shut = await draw(undefined);
+  const opened = await draw(true);
+  const again = await draw(false);
+  const used = stage.renderer;
+  stage.dispose();
+  return {
+    used,
+    shut: Object.fromEntries(Object.entries(shut).map(([k, d]) => [k, red(d)])),
+    opened: Object.fromEntries(Object.entries(opened).map(([k, d]) => [k, red(d)])),
+    again: Object.entries(shut).every(([k, d]) => same(d, again[k]!)),
+    line: same(shut.line!, opened.line!),
+  };
 }
 
 /**
@@ -2975,10 +3175,13 @@ Object.assign(window, {
     fadedHair,
     firstCutOutFade,
     twoSidedPanel,
+    openRoom,
     wordsInButton,
+    clearGround,
     wordsBothWays,
     picturedBoard,
     picturesColour,
+    shadowOnPicture,
     picturedShape,
     crossfadeSky,
     goLive,

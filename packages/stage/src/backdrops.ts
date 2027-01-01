@@ -26,8 +26,18 @@ export interface Ground {
   readonly look: string;
   /** Below 1 you can see into it: water, ice and swamp. */
   readonly opacity: number;
+  /**
+   * Where a film gives the ground its own opacity: how much of the usual is left, at most 1. A soft
+   * shadow patch, drawn over the ground, is as much fainter (`soft-patches.ts`).
+   */
+  readonly left?: number;
   /** Set for a room: its walls and ceiling. The ground is then its floor. */
-  readonly room?: { readonly walls: Colour; readonly ceiling: Colour };
+  readonly room?: {
+    readonly walls: Colour;
+    readonly ceiling: Colour;
+    /** Seen into from outside, as Alice's is: each wall shows only its inside. */
+    readonly open?: true;
+  };
 }
 
 export interface Sky {
@@ -292,6 +302,10 @@ export function resolveBackdropKnown(backdrop: SceneSetup['backdrop']): {
   return { backdrop: resolveBackdrop(kept), missing };
 }
 
+/** A room as its film has it: seen into from outside, or not. Any other ground is as it was. */
+const withRoomOpen = (ground: Ground, open: boolean | undefined): Ground =>
+  ground.room && open ? { ...ground, room: { ...ground.room, open } } : ground;
+
 /** Whether a backdrop's ground is a room, which keeps rain and snow out (spec 21, section 4.2). */
 export function isRoom(backdrop: SceneSetup['backdrop']): boolean {
   return backdrop.ground !== undefined && GROUNDS.get(backdrop.ground)?.room !== undefined;
@@ -322,6 +336,12 @@ export const seesFromInside = ({ min, max }: Box, { x, y, z }: Vec3): boolean =>
 export const inRoom = (backdrop: SceneSetup['backdrop'], camera: Vec3): boolean =>
   isRoom(backdrop) && seesFromInside(ROOM_INSIDE, camera);
 
+/** A ground as solid as a film has it. A room's floor always is: its walls would stand on nothing. */
+function withOpacity(ground: Ground, opacity: number | undefined): Ground {
+  if (opacity === undefined || ground.room) return ground;
+  return { ...ground, opacity, left: Math.min(1, opacity / ground.opacity) };
+}
+
 /** What a scene's backdrop looks like. Rejects an id that isn't built in with `unknown_model`. */
 export function resolveBackdrop(backdrop: SceneSetup['backdrop']): Backdrop {
   const find = <T>(table: ReadonlyMap<BackstageId, T>, id: BackstageId): T => {
@@ -329,8 +349,9 @@ export function resolveBackdrop(backdrop: SceneSetup['backdrop']): Backdrop {
     if (!found) throw new StageError('unknown_model', `There is no backdrop called ${id}.`);
     return found;
   };
+  const ground = backdrop.ground ? find(GROUNDS, backdrop.ground) : null;
   return {
-    ground: backdrop.ground ? find(GROUNDS, backdrop.ground) : null,
+    ground: ground && withOpacity(withRoomOpen(ground, backdrop.roomOpen), backdrop.groundOpacity),
     ids: { ground: backdrop.ground ?? null, sky: backdrop.sky ?? null },
     sky: backdrop.sky ? find(SKIES, backdrop.sky) : { atmosphere: DEFAULT_SKY },
     lighting: backdrop.lighting ? find(LIGHTING, backdrop.lighting) : DEFAULT_LIGHTING,

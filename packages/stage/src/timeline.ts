@@ -60,6 +60,7 @@ import type { Box } from './hull.ts';
 import { RAILS, railTop } from './rails.ts';
 import { trackCurve, type TrackCurve } from './track.ts';
 import { trackRun, type Run } from './track-run.ts';
+import { CurvedMove, type Turning } from './curved-move.ts';
 import { levelAhead } from './slide.ts';
 import { gone, pushAfter, STEER_TURN, steered, STEPS_EASE, type Push } from './steering.ts';
 import { seatOf, standInSeat, thighsOf, type Seat, type Thighs } from './sitting.ts';
@@ -118,6 +119,7 @@ import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
 import { backNow, jointNow, rodsNow, skinBox, type JointsNow } from './joint-places.ts';
+import { hipsApart, movedRest, parentsOf, type Moved } from './moved-joints.ts';
 import { between, isHugged, type Hug } from './hug.ts';
 import { isCore, type HandSize, type Rod } from './rods.ts';
 import {
@@ -286,6 +288,8 @@ export interface ObjectState {
   vehicle: ObjectId | null;
   shot: string | null;
   joints: Map<JointName, Quat>;
+  /** Its joints that are out of their usual place, and how far; null for none, as nearly always. */
+  moved: Moved | null;
   /** The camera's vertical viewing angle in turns, once a program sets it. */
   lens: number | null;
   /** `SCENE`'s sky, once a program changes it. */
@@ -355,7 +359,14 @@ function along(delta: Vec3, bend: Bend | undefined, p: number): Vec3 {
 
 /** A command reduced to scene terms, worked out once at its start time. */
 type Resolved =
-  | { kind: 'translate'; delta: Vec3; bend?: Bend; flies?: boolean }
+  | {
+      kind: 'translate';
+      delta: Vec3;
+      bend?: Bend;
+      flies?: boolean;
+      /** It goes the way the object faces, so a turn of the object's own bends it (`curved-move.ts`). */
+      ahead?: boolean;
+    }
   | { kind: 'rotate'; axis: Vec3; turns: number }
   | { kind: 'shift'; delta: Vec3; axis: Vec3; turns: number; bend?: Bend; flies?: boolean }
   | {
@@ -445,6 +456,18 @@ interface Pushed {
   /** For its steps, once it's worked out. */
   steps: Push | null;
 }
+
+/** Whether axes are the object's own: "as seen by" itself is the same. */
+const isOwn = (space: Space, object: ObjectId): boolean =>
+  space === 'self' || (space !== 'scene' && space.asSeenBy === object);
+
+/** What turns an object, or what it's measured by, as a move of its own may be going on. */
+const TURNING_KINDS: readonly StageCommand['kind'][] = [
+  'rotate',
+  'turnToFace',
+  'orient',
+  'vehicle',
+];
 
 /** What a command can do that leaves its object somewhere else, or on something else. */
 const PLACING_KINDS: readonly Resolved['kind'][] = [
@@ -564,6 +587,12 @@ interface Ended {
  */
 const LONG_ENDED = 500_000;
 
+/** Where somebody's joints rest once some have moved, and their body, if they have one. */
+interface MovedParts {
+  readonly rest: ReadonlyMap<JointName, Vec3>;
+  readonly body: Body | null;
+}
+
 /** States to change, leaving the ones they're from as they are. */
 const copied = (from: SceneState): Map<ObjectId, ObjectState> =>
   new Map(
@@ -627,6 +656,27 @@ export class Timeline {
   /** Where each object's own commands are, of the first `listed` (`ownCommands`). */
   private readonly own = new Map<ObjectId, number[]>();
   private listed = 0;
+  /**
+   * What turns each object, or what it's measured by, among its own commands: where they are among
+   * them all, and when the last of them so far ends.
+   */
+  private readonly turning = new Map<
+    ObjectId,
+    { readonly at: number[]; readonly ends: number[] }
+  >();
+  /**
+   * The moves that something turns as they go, by `seq`: where each is among all the commands, and
+   * its first turning among its object's (`turning`).
+   */
+  private readonly curved = new Map<
+    number,
+    {
+      readonly object: ObjectId;
+      readonly index: number;
+      readonly first: number;
+      readonly move: CurvedMove;
+    }
+  >();
   /** The effects, and each one's share; made when first drawn. */
   private shared: Map<number, number> | null = null;
   /** The shared humanoid clips and walkable areas, once the stage has loaded them (WP4c). */
@@ -634,6 +684,7 @@ export class Timeline {
   private makeNavigation: NavigationMaker | null = null;
   private walkable = new Map<string, Navigation | null>();
   private bodies = new Map<ObjectId, Body | null>();
+  private readonly movedParts = new WeakMap<Moved, MovedParts>();
   /** Each thing's seat, and each sitter's thighs, once they've been asked for. */
   private readonly seats = new WeakMap<Shape, Seat | null>();
   private readonly sitters = new WeakMap<Shape, Thighs | null>();
@@ -682,7 +733,8 @@ export class Timeline {
       get library() {
         return timeline.library;
       },
-      body: (object) => this.bodies.get(object) ?? null,
+      body: (object, moved) =>
+        (moved ? this.withMoved(object, moved).body : this.bodies.get(object)) ?? null,
       scale: (state, object) => (state as SceneState).get(object)?.scale ?? v(1, 1, 1),
       ownClip: (object, clip) => this.shapes.get(object)?.clips?.get(clip) ?? null,
       gait: (object, gait) => this.shapes.get(object)?.gaits?.[gait] ?? null,
@@ -860,15 +912,30 @@ export class Timeline {
     return now;
   }
 
+  /** Somebody's joints, and their body, once some of their joints have moved: worked out once. */
+  private withMoved(object: ObjectId, moved: Moved): MovedParts {
+    const known = this.movedParts.get(moved);
+    if (known) return known;
+    const { jointPlaces, jointTurns, jointParents, armHang } = this.shapes.get(object)!;
+    const parents = parentsOf(this.classes.get(object)!, jointParents);
+    const rest = movedRest(jointPlaces, jointTurns ?? new Map(), parents, moved);
+    const body = Body.of(jointPlaces, armHang, { rest, hipsApart: hipsApart(parents) });
+    const parts = { rest, body };
+    this.movedParts.set(moved, parts);
+    return parts;
+  }
+
   private jointsNow(object: ObjectId, s: ObjectState, shown: Shown): JointsNow {
     const shape = this.shapes.get(object)!;
     return {
       cls: this.classes.get(object)!,
-      rest: shape.jointPlaces,
+      ...(s.moved
+        ? { rest: this.withMoved(object, s.moved).rest, made: shape.jointPlaces }
+        : { rest: shape.jointPlaces }),
       facing: shape.jointTurns ?? new Map(),
       ...(shape.jointParents ? { parents: shape.jointParents } : {}),
       turned: shown.joints ?? s.joints,
-      body: this.bodies.get(object) ?? null,
+      body: this.world.body(object, s.moved),
       shown,
     };
   }
@@ -957,7 +1024,7 @@ export class Timeline {
    */
   setObject(object: ObjectId, change: ObjectChange): void {
     const setup = this.loaded();
-    const { transform, opacity, paint, joints, light } = change;
+    const { transform, opacity, paint, joints, jointPlaces, light } = change;
     if (transform) checkTransform(transform);
     if (opacity !== undefined && !(opacity >= 0 && opacity <= 1))
       throw bad('Opacity goes from 0 to 1.');
@@ -967,6 +1034,14 @@ export class Timeline {
         if (!has.includes(joint))
           throw new StageError('unknown_joint', `${object} has no joint called ${joint}.`);
         poseTurn(turn);
+      }
+    }
+    if (jointPlaces) {
+      const has = this.shapes.get(object)?.joints ?? [];
+      for (const [joint, by] of Object.entries(jointPlaces) as [JointName, Vec3][]) {
+        if (!has.includes(joint))
+          throw new StageError('unknown_joint', `${object} has no joint called ${joint}.`);
+        jointPlace(by);
       }
     }
     if (light && this.start.has(object) && !this.isLight(object)) throw notLight(object);
@@ -982,11 +1057,12 @@ export class Timeline {
         ...(opacity !== undefined ? { opacity } : {}),
         ...(now != null ? { paint: now } : {}),
         ...(joints ? { joints } : {}),
+        ...(jointPlaces ? { jointPlaces } : {}),
         ...(light ? { light: { ...o.light, ...light } } : {}),
       };
       next = { ...setup, objects: setup.objects.map((x, k) => (k === i ? changed : x)) };
     } else if (object === CAMERA) {
-      if (opacity !== undefined || paint !== undefined || joints)
+      if (opacity !== undefined || paint !== undefined || joints || jointPlaces)
         throw bad('The camera has only a place, a turn and a size.');
       next = transform ? { ...setup, camera: { ...setup.camera, transform } } : setup;
     } else throw unknown(object);
@@ -997,9 +1073,15 @@ export class Timeline {
     this.restate();
   }
 
+  /** Where an object's joints rest, in its own axes at scale 1: a moved one, where it is now. */
+  private restOf(state: SceneState, object: ObjectId): ReadonlyMap<JointName, Vec3> {
+    const moved = state.get(object)?.moved;
+    return moved ? this.withMoved(object, moved).rest : this.shapes.get(object)!.jointPlaces;
+  }
+
   /** Where a joint rests in the scene, carried by its object as it is now; null if it hasn't got it. */
   restPlace(object: ObjectId, joint: JointName): Vec3 | null {
-    const rest = this.shapes.get(object)?.jointPlaces.get(joint);
+    const rest = this.shapes.has(object) ? this.restOf(this.state, object).get(joint) : undefined;
     if (!rest) return null;
     const t = this.transform(object);
     return add(t.position, rotate(t.rotation, times(rest, t.scale)));
@@ -1754,11 +1836,28 @@ export class Timeline {
     this.shared = null;
     if (index < this.listed) {
       for (const own of this.own.values()) while (own.at(-1)! >= index) own.pop();
+      for (const { at, ends } of this.turning.values())
+        while (at.at(-1)! >= index) {
+          at.pop();
+          ends.pop();
+        }
       this.listed = index;
+    }
+    // What's new or changed may turn a move that's still going, from when it starts.
+    const start = this.commands[index]?.start ?? Infinity;
+    if (index === 0) this.curved.clear();
+    else if (this.curved.size > 0) {
+      const changed = new Set(this.commands.slice(index).map((c) => c.object));
+      for (const [seq, { object, index: own, first, move }] of this.curved)
+        if (own >= index) this.curved.delete(seq);
+        else if (changed.has(object))
+          move.forget(this.turning.get(object)!.at.length - first, start);
     }
     const { ended } = this;
     // From the first on, the set-up may have changed as well.
-    if (!ended || index === 0 || index <= ended.last) this.ended = null;
+    // And one that comes late may turn a move that had ended.
+    const isLate = start < (ended?.at ?? 0);
+    if (!ended || index === 0 || index <= ended.last || isLate) this.ended = null;
     else if (index < ended.next) {
       ended.going = ended.going.filter((i) => i < index);
       ended.next = index;
@@ -1768,12 +1867,94 @@ export class Timeline {
   /** Where the commands on an object itself are among them all, in order. */
   private ownCommands(id: ObjectId): readonly number[] {
     for (; this.listed < this.commands.length; this.listed++) {
-      const { object } = this.commands[this.listed]!;
-      const own = this.own.get(object);
+      const c = this.commands[this.listed]!;
+      const own = this.own.get(c.object);
       if (own) own.push(this.listed);
-      else this.own.set(object, [this.listed]);
+      else this.own.set(c.object, [this.listed]);
+      // The viewer can turn it too, as they drag it.
+      if (!TURNING_KINDS.includes(c.kind) && !this.placings.has(c.seq)) continue;
+      let turning = this.turning.get(c.object);
+      if (!turning) this.turning.set(c.object, (turning = { at: [], ends: [] }));
+      turning.at.push(this.listed);
+      turning.ends.push(Math.max(turning.ends.at(-1) ?? 0, c.start + c.duration));
     }
     return this.own.get(id) ?? [];
+  }
+
+  /** How far move `i` has come by `t` if a turn of its object's own bends it, or null if none does. */
+  private bent(i: number, delta: Vec3, t: Micros): Vec3 | null {
+    const c = this.commands[i]!;
+    if (c.duration === 0) return null;
+    // What a "place" waits for is only which way something faces, and its turns may be others.
+    if (this.placing) return null;
+    const end = c.start + c.duration;
+    let curve = this.curved.get(c.seq);
+    if (!curve) {
+      const first = this.firstTurning(i, end);
+      if (first === null) return null;
+      curve = { object: c.object, index: i, first, move: new CurvedMove(c, delta) };
+      this.curved.set(c.seq, curve);
+    }
+    const { first, move } = curve;
+    this.ownCommands(c.object);
+    const { at } = this.turning.get(c.object)!;
+    for (let k = first + move.known; k < at.length; k++) {
+      if (this.commands[at[k]!]!.start >= end) break;
+      move.add(this.turningBy(at[k]!, i));
+    }
+    return move.at(Math.min(t, end));
+  }
+
+  /** The first that turns the object of move `i` as it goes, in `turning`; null if nothing does. */
+  private firstTurning(i: number, end: number): number | null {
+    const { object, start } = this.commands[i]!;
+    this.ownCommands(object);
+    const turning = this.turning.get(object);
+    if (!turning) return null;
+    const { at, ends } = turning;
+    // Past the last that starts before the move ends.
+    let [low, past] = [0, at.length];
+    while (low < past) {
+      const middle = (low + past) >> 1;
+      if (this.commands[at[middle]!]!.start < end) low = middle + 1;
+      else past = middle;
+    }
+    let first: number | null = null;
+    let bends = false;
+    for (let k = past - 1; k >= 0 && (ends[k]! > start || at[k]! > i); k--) {
+      const c = this.commands[at[k]!]!;
+      if (c.start + c.duration <= start && at[k]! < i) continue;
+      first = k;
+      if (c.kind !== 'vehicle') bends = true;
+    }
+    return bends ? first : null;
+  }
+
+  /** What command `k` does to turn move `i`. */
+  private turningBy(k: number, i: number): Turning {
+    const c = this.commands[k]!;
+    const boards = c.kind === 'vehicle';
+    return {
+      ...{ start: c.start, end: boards ? c.start : c.start + c.duration },
+      ...{ isLater: k > i, boards },
+      by: (t) => {
+        const r = this.resolve(k);
+        if (r.kind === 'vehicle') return r.turn;
+        if (r.kind !== 'rotate' && r.kind !== 'shift') return IDENTITY_Q;
+        const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
+        return axisTurns(r.axis, r.turns * p);
+      },
+    };
+  }
+
+  /** Does what command `i` has done by `t`. */
+  private applyBy(s: ObjectState, i: number, p: number, t: Micros, state: SceneState): Resolved {
+    const c = this.commands[i]!;
+    const r = this.resolve(i);
+    const by = r.kind === 'translate' && r.ahead ? this.bent(i, r.delta, t) : null;
+    if (by) s.position = add(s.position, by);
+    else apply(s, r, p, t, c, state);
+    return r;
   }
 
   /**
@@ -1812,8 +1993,10 @@ export class Timeline {
       }
       const s = ended.state.get(c.object)!;
       const push = c.kind === 'steer' ? this.pushed[i]! : null;
-      if (!push) apply(s, this.resolve(i), 1, ends, c, ended.state);
-      else if (!push.next?.goesOn) pushed(s, push, this.steer(push), ends);
+      if (!push) {
+        this.applyBy(s, i, 1, ends, ended.state);
+        this.curved.delete(c.seq);
+      } else if (!push.next?.goesOn) pushed(s, push, this.steer(push), ends);
       ended.at = Math.max(ended.at, ends);
       ended.last = Math.max(ended.last, last);
       return false;
@@ -1906,9 +2089,8 @@ export class Timeline {
         steering.set(c.object, { steps: r.steps, push: this.stepsOf(push) });
         return;
       }
-      const r = this.resolve(i);
       const p = c.duration === 0 ? 1 : ease(c.style, (t - c.start) / c.duration);
-      apply(state.get(c.object)!, r, p, t, c, state);
+      const r = this.applyBy(state.get(c.object)!, i, p, t, state);
       this.flying(state.get(c.object)!, r, t, c);
     };
     const counts = (i: number) => i < limit && this.commands[i]!.start <= t;
@@ -2225,7 +2407,8 @@ export class Timeline {
       return state.has(target) ? scenePose(state, target) : this.markers.get(target)!;
     const self = state.get(target.object)!;
     const pose = scenePose(state, target.object);
-    const rest = this.shapes.get(target.object)?.jointPlaces.get(target.joint) ?? v(0, 0, 0);
+    const known = this.shapes.has(target.object) ? this.restOf(state, target.object) : null;
+    const rest = known?.get(target.joint) ?? v(0, 0, 0);
     return {
       position: add(pose.position, rotate(pose.rotation, times(rest, self.scale))),
       rotation: mul(pose.rotation, self.joints.get(target.joint) ?? IDENTITY_Q),
@@ -2303,7 +2486,10 @@ export class Timeline {
     const resolved = (): Resolved => {
       switch (c.kind) {
         case 'translate':
-          return moveBy(rotate(axes(c.space), c.by));
+          return {
+            ...moveBy(rotate(axes(c.space), c.by)),
+            ...(isOwn(c.space, c.object) && { ahead: true }),
+          };
         case 'moveTo': {
           const placed = this.placings.get(c.seq);
           if (placed)
@@ -3086,6 +3272,27 @@ function checkTransform({ position, rotation, scale: size }: Transform): void {
     throw bad('A size must be above 0.');
 }
 
+/** The furthest a joint can be from its usual place along each axis, in metres (spec 25). */
+const MOVED_MOST = 10;
+
+/** How far a joint has moved, or it's refused. */
+function jointPlace(by: Vec3): Vec3 {
+  if (![by.x, by.y, by.z].every((n) => Math.abs(n) <= MOVED_MOST))
+    throw bad('A joint moves by three numbers of metres, at most 10 each way.');
+  return by;
+}
+
+/** The set-up's joints that are out of their usual place, of those the model has; null for none. */
+function movedIn(
+  given: SceneObjectSetup['jointPlaces'],
+  has: readonly JointName[],
+): ObjectState['moved'] {
+  const moved = (Object.entries(given ?? {}) as [JointName, Vec3][])
+    .filter(([joint, { x, y, z }]) => has.includes(joint) && (x !== 0 || y !== 0 || z !== 0))
+    .map(([joint, by]) => [joint, jointPlace(by)] as const);
+  return moved.length ? new Map(moved) : null;
+}
+
 /**
  * A pose's turn as the stage keeps it: a unit quaternion. One a little off (within 1e-3, as the
  * production format allows) is made exact; anything else is refused.
@@ -3142,6 +3349,7 @@ function startingState(
     vehicle: null,
     shot: null,
     joints: new Map(),
+    moved: null,
     lens: null,
     sky: null,
     fade: null,
@@ -3189,6 +3397,7 @@ function startingState(
           .filter(([joint]) => shapeOf(id)?.joints.includes(joint as JointName))
           .map(([joint, turn]) => [joint as JointName, poseTurn(turn)]),
       ),
+      moved: movedIn(o?.jointPlaces, shapeOf(id)?.joints ?? []),
     });
   };
   for (const o of setup.objects) place(o.id, o);
@@ -3496,7 +3705,11 @@ export function hashState(state: SceneState): number {
       const joints = [...s.joints.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([j, q]) => `${j}=${quat(q)}`);
+      const moved = [...(s.moved ?? [])]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([j, by]) => `${j}+${vec(by)}`);
       const later = [
+        moved.length ? `moved:${moved.join(',')}` : null,
         blend(s.paintBlend),
         s.backPaint === null ? null : `back:${s.backPaint}`,
         blend(s.backPaintBlend),

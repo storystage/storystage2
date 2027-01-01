@@ -60,6 +60,15 @@ describe('useCheckRun', () => {
     for (const run of runs) expect(run).toMatchObject({ shelf: [DOOR] });
   });
 
+  it('says it’s running from the press, before its parts have loaded, so nothing else begins', async () => {
+    const { result } = checking([]);
+    let run!: Promise<void>;
+    act(() => void (run = result.current.run({ kind: 'film' })));
+    expect(result.current.running).toMatchObject({ scope: { kind: 'film' }, done: 0 });
+    await act(() => run);
+    expect(result.current.running).toBeNull();
+  });
+
   it('passes on each scene it played, with the film as it was, for its length now (10.11)', async () => {
     const onPlayed = vi.fn<OnPlayed>();
     const { result } = checking([], onPlayed);

@@ -996,6 +996,30 @@ test('the Room’s floor doesn’t cover what stands on it, from a new scene’s
   expect(problems).toEqual([]);
 });
 
+for (const renderer of ['webgl2', 'auto'])
+  test(`the Room is seen into from outside only when its film says so (${renderer})`, async ({
+    page,
+  }) => {
+    const problems = await open(page);
+    const r = await call<{
+      used: string;
+      shut: Record<string, number>;
+      opened: Record<string, number>;
+      again: boolean;
+      line: boolean;
+    }>(page, 'openRoom', renderer);
+    console.log(JSON.stringify(r));
+    for (const from of ['front', 'behind', 'right', 'left']) {
+      expect(r.shut[from], from).toBe(0);
+      expect(r.opened[from], from).toBeGreaterThan(0.01);
+    }
+    expect(r.opened.above).toBeGreaterThan(0.01);
+    // Shut again, it's as it was; and from inside there's nothing to tell them apart.
+    expect(r.again).toBe(true);
+    expect(r.line).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
 test('imports Babylon.js by module, and loads the glTF loader only when it needs it', async ({
   page,
 }) => {
@@ -1105,10 +1129,51 @@ test('a part-faded model fades as one shape: its farther parts stay hidden', asy
   expect(problems).toEqual([]);
 });
 
+test('a ground is as solid as the film has it, and never drawn over what stands on it', async ({
+  page,
+}) => {
+  test.slow();
+  const problems = await open(page);
+  type Seen = Record<'ground' | 'under' | 'faded', [number, number, number]>;
+  for (const renderer of ['webgl2', 'auto']) {
+    const seen = (id: string, opacity?: number) =>
+      call<Seen>(page, 'clearGround', renderer, id, opacity);
+    const near = (a: readonly number[], b: readonly number[]) =>
+      expect(Math.max(...a.map((v, i) => Math.abs(v - b[i]!))), `${renderer}: ${a}`).toBeLessThan(
+        6,
+      );
+    // The middle of three is as far between the others as the ground is solid.
+    const between = (a: readonly number[], b: readonly number[], share: number) =>
+      a.map((v, i) => v * share + b[i]! * (1 - share));
+
+    const [grass, thin, none] = [
+      await seen('grass'),
+      await seen('grass', 0.3),
+      await seen('grass', 0),
+    ];
+    near(grass.under, grass.ground);
+    near(none.under, [255, 255, 0]);
+    near(thin.ground, between(grass.ground, none.ground, 0.3));
+    near(thin.under, between(grass.ground, none.under, 0.3));
+    // Through half a red box, half of what the bare ground shows: not the sky behind it.
+    near(thin.faded, between(grass.faded, none.faded, 0.3));
+
+    const [sea, solid] = [await seen('seaSurface'), await seen('seaSurface', 1)];
+    expect(sea.under[0] - sea.ground[0], renderer).toBeGreaterThan(15);
+    near(solid.under, solid.ground);
+    near(sea.faded, between(solid.faded, none.faded, 0.7));
+  }
+  expect(problems).toEqual([]);
+});
+
 test('words inside a see-through button show through it', async ({ page }) => {
   const problems = await open(page);
-  for (const renderer of ['webgl2', 'auto'])
+  for (const renderer of ['webgl2', 'auto']) {
     expect(await call<number>(page, 'wordsInButton', renderer), renderer).toBeGreaterThan(1000);
+    // Past the scene's middle, on a see-through ground, and so smaller in the picture.
+    const beyond = await call<number>(page, 'wordsInButton', renderer, true);
+    expect(beyond, renderer).toBeGreaterThan(1000);
+  }
   expect(problems).toEqual([]);
 });
 
@@ -1139,13 +1204,29 @@ test('the back of a two-sided surface is lit as its front would be there', async
   expect(problems).toEqual([]);
 });
 
-test('3D text reads the right way round from its front and its back', async ({ page }) => {
+test('3D text is solid, and reads the right way round from its front and its back', async ({
+  page,
+}) => {
   const problems = await open(page);
   const right = { before: 0, drawn: true, left: true, low: true };
-  for (const renderer of ['webgl2', 'auto'])
-    expect
-      .soft({ renderer, seen: await call(page, 'wordsBothWays', renderer) })
-      .toEqual({ renderer, seen: { front: right, back: right } });
+  type Part = { sides: number; faces: number };
+  for (const renderer of ['webgl2', 'auto']) {
+    const { edges, angles, ...faces } = await call<{ edges: Part[]; angles: Part[] }>(
+      page,
+      'wordsBothWays',
+      renderer,
+    );
+    console.log(renderer, JSON.stringify({ edges, angles }));
+    expect.soft({ renderer, faces }).toEqual({ renderer, faces: { front: right, back: right } });
+    for (const { sides, faces } of edges) {
+      expect.soft(sides).toBeGreaterThan(500);
+      expect.soft(faces).toBeLessThan(sides / 10);
+    }
+    for (const { sides, faces } of angles) {
+      expect.soft(sides).toBeGreaterThan(500);
+      expect.soft(faces).toBeGreaterThan(sides);
+    }
+  }
   expect(problems).toEqual([]);
 });
 
@@ -1204,7 +1285,7 @@ test("a shape's picture is as bright as its file, or dim at night if it's asked 
 }) => {
   test.setTimeout(120_000);
   const problems = await open(page);
-  type Colours = Record<'noon' | 'night', [number, number, number]>;
+  type Colours = Record<'noon' | 'clearDay' | 'night', [number, number, number]>;
   const file = [200, 120, 40];
   for (const renderer of ['webgl2', 'auto']) {
     const off = (colour: readonly number[]) =>
@@ -1213,9 +1294,28 @@ test("a shape's picture is as bright as its file, or dim at night if it's asked 
     expect.soft(off(bright.noon), `${renderer}, noon: ${bright.noon}`).toBeLessThanOrEqual(2);
     expect.soft(off(bright.night), `${renderer}, night: ${bright.night}`).toBeLessThanOrEqual(2);
     const lit = await call<Colours>(page, 'picturesColour', renderer, 'front', false, 'scene');
-    expect.soft(off(lit.noon), `${renderer}, lit, noon: ${lit.noon}`).toBeLessThan(25);
+    expect.soft(off(lit.noon), `${renderer}, lit, noon: ${lit.noon}`).toBeLessThan(10);
+    // A blue sky's light gives it no tint.
+    expect.soft(off(lit.clearDay), `${renderer}, lit, day: ${lit.clearDay}`).toBeLessThan(10);
     expect.soft(lit.night[0], `${renderer}, lit, night: ${lit.night}`).toBeLessThan(100);
   }
+  expect(problems).toEqual([]);
+});
+
+test("shadows fall on a shape's picture, day and night, and the rest stays as bright as its file", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const problems = await open(page);
+  type Seen = { bright: number; dark: number };
+  for (const renderer of ['webgl2', 'auto'])
+    for (const isNight of [false, true]) {
+      const seen = await call<Seen>(page, 'shadowOnPicture', renderer, isNight, true);
+      const without = await call<Seen>(page, 'shadowOnPicture', renderer, isNight, false);
+      const said = `${renderer}, ${isNight ? 'night' : 'noon'}: ${JSON.stringify({ seen, without })}`;
+      expect.soft(seen.bright, said).toBeGreaterThan(1000);
+      expect.soft(seen.dark - without.dark, said).toBeGreaterThan(300);
+    }
   expect(problems).toEqual([]);
 });
 
