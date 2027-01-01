@@ -126,7 +126,9 @@ export interface AliceTurn {
 /**
  * Somebody's saved pose, for one of our models in their place: `SceneObjectSetup.joints`. Alice saves
  * only the joints that were turned, so the rest stay as the stage stands people. `back` takes each
- * joint from there to its rest (`turnsToRest`). A joint the model hasn't got is left out.
+ * joint from there to its rest (`turnsToRest`). A joint the model hasn't got is left out, and the next
+ * one is read as if it hung from the joint above: wrong for a model with no collar bones or neck, which
+ * the import never picks.
  */
 export function posedAsAlice(
   saved: ReadonlyMap<JointName, AliceTurn>,
