@@ -303,7 +303,7 @@ describe('the Production stage’s Code editor (7.2, 07-ux 7.3)', () => {
 
     // A procedure, named in the dialog; a name that won't do says why.
     await user.click(newIn());
-    await user.click(screen.getByRole('menuitem', { name: 'Procedure…' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Procedure (Action)…' }));
     const dialog = screen.getByRole('dialog', { name: 'New procedure' });
     const name = within(dialog).getByRole('textbox', { name: 'Name' });
     expect(name).toHaveProperty('value', 'newProcedure');
@@ -331,7 +331,7 @@ describe('the Production stage’s Code editor (7.2, 07-ux 7.3)', () => {
 
     // A function, giving back text.
     await user.click(newIn());
-    await user.click(screen.getByRole('menuitem', { name: 'Function…' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Function (Question)…' }));
     const fn = screen.getByRole('dialog', { name: 'New function' });
     await user.click(within(fn).getByRole('radio', { name: 'Text' }));
     await user.click(within(fn).getByRole('button', { name: 'Add' }));
@@ -373,7 +373,7 @@ describe('the Production stage’s Code editor (7.2, 07-ux 7.3)', () => {
 
     // New: a procedure with an input, "parameter" in brackets where inputs are first offered.
     await user.click(screen.getByRole('button', { name: 'New in scene 1' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Procedure…' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Procedure (Action)…' }));
     const dialog = screen.getByRole('dialog', { name: 'New procedure' });
     const name = within(dialog).getByRole('textbox', { name: 'Name' });
     await user.clear(name);
