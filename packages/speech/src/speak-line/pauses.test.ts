@@ -28,7 +28,7 @@ describe('pausedParts', () => {
   it('pauses twice at most, and runs through the rest', () => {
     const parts = pausedParts('I… I… don’t… know…');
     expect(parts).toEqual(['I…', 'I…', 'don’t… know…']);
-    expect((parts.length - 1) * PAUSE_SECONDS).toBeLessThanOrEqual(0.8);
+    expect((parts.length - 1) * PAUSE_SECONDS).toBeLessThanOrEqual(1);
     expect(parts).toHaveLength(PAUSES_MAX + 1);
   });
 });

@@ -4,7 +4,7 @@
  */
 
 /** How long a pause is, and how many a line has at most: later marks are run through, as before. */
-export const PAUSE_SECONDS = 0.4;
+export const PAUSE_SECONDS = 0.5;
 export const PAUSES_MAX = 2;
 
 /** The mark, with a word after it. */
