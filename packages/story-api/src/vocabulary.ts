@@ -371,6 +371,11 @@ export interface SceneSetup {
      * out, it's the ground's own. Only beside a `ground`.
      */
     readonly groundOpacity?: number;
+    /**
+     * Whether a camera outside the Room sees into it, as in Alice (format 1.21.0). Left out, its
+     * walls are solid from both sides. Only beside a `ground`, and it means nothing but in the Room.
+     */
+    readonly roomOpen?: boolean;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */

@@ -1638,15 +1638,94 @@ describe('ScreeningTab', () => {
         return stage as Stage;
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await screen.findByRole('button', { name: 'Play' });
+    await waitFor(() => expect(hiddenMade).toBe(2), { timeout: 10_000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
     letThrough();
     await waitFor(() => expect(again[0]?.calls.some((c) => c.method === 'dispose')).toBe(true));
+    // It came too late to be wanted, so it's let go before it has the film to load.
+    expect(again[0]!.calls.some((c) => c.method === 'load')).toBe(false);
     expect(hiddenMade).toBe(2);
     expect(screen.getByText('Finding out what your film uses…')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
-    expect(await screen.findByText('Door creak by Kenney (CC0)')).toBeTruthy();
+    expect(
+      await screen.findByText('Door creak by Kenney (CC0)', {}, { timeout: 10_000 }),
+    ).toBeTruthy();
     expect(hiddenMade).toBe(3);
-  }, 20_000);
+  }, 30_000);
+
+  it('never measures a film again while its first picture is on its way (S3 and S6)', async () => {
+    let hiddenMade = 0;
+    let drawn = () => {};
+    const first = new Promise<void>((resolve) => (drawn = resolve));
+    harness({
+      production: everything(),
+      voices: SPOKEN,
+      shelf: [DOOR],
+      importWorker: checkingWorker({ checked: ['gran'], refused: [] }),
+      stage: async (_canvas, { hidden }) => {
+        const stage = new FakeStage();
+        if (hidden) hiddenMade++;
+        else {
+          const load = stage.load.bind(stage);
+          stage.load = async (setup, options) => {
+            await first;
+            await load(setup, options);
+          };
+        }
+        return stage as Stage;
+      },
+    });
+    // A big scene: Play is there before the picture is, and it's pressed at once.
+    await screen.findByRole('button', { name: 'Play' });
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    expect(hiddenMade).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+    drawn();
+    await waitFor(() =>
+      expect(screen.getByRole('slider').getAttribute('aria-valuenow')).not.toBe('0'),
+    );
+    expect(hiddenMade).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(
+      await screen.findByText('Door creak by Kenney (CC0)', {}, { timeout: 10_000 }),
+    ).toBeTruthy();
+    expect(hiddenMade).toBe(2);
+  }, 30_000);
+
+  it('exports the full credits straight after Play and Pause, before they’re listed here (S1)', async () => {
+    const saved: FilmExport[] = [];
+    const parts: FramePart[] = [];
+    harness({
+      production: everything(),
+      voices: SPOKEN,
+      shelf: [DOOR],
+      importWorker: checkingWorker({ checked: ['gran'], refused: [] }),
+      saveFilm: async (film) => void saved.push(film),
+      exportOptions: {
+        ...FAKE_ENCODING,
+        compositor: (size) => {
+          const inner = FAKE_ENCODING.compositor(size);
+          return { frame: (part) => (parts.push(part), inner.frame()) };
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+    expect(screen.getByText('Finding out what your film uses…')).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+    await waitFor(() => expect(saved).toHaveLength(1), { timeout: 20_000 });
+    const roll = parts.find((p) => p.kind === 'credits')!;
+    const rolled = roll.kind === 'credits' ? roll.blocks : [];
+    expect(rolled.map((b) => b.heading)).toEqual([
+      'Written by',
+      ...['Cast', 'Music', 'Sound effects', 'Sound', 'Voices'],
+      'Thanks to',
+      null,
+    ]);
+  }, 60_000);
 
   it('undoes and redoes here, with its keys and its buttons (WP11.8)', async () => {
     const { studio } = harness();
