@@ -86,7 +86,8 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
 | `Number`, `WholeNumber` | Alice's common values (0.25, 0.5, 1, 2, 5, 10 for a number; 1, 2, 3, 5, 10 for a whole number; 0, 0.25, 0.5, 0.75, 1 where only 0 to 1 works, as for opacity, since 28 Dec 2026), then "Other number…". Variables and parameters of that type in scope come after, then **maths** (item 6) |
 | `Text` | "Other words…", then text variables in scope, then "??? joined to ???" (item 6) |
 | `Boolean` | true, false, then the questions that give true or false, then **compare** and **and, or, not** (item 6) |
-| `Paint` | The colours, then "original colours", then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
+| `Color` | The colours, then "Type a colour code…" (item 10) |
+| `Paint` | The colours, "original colours", "Type a colour code…" (item 10), then Backstage surfaces. The original colours don't come first, as a new paint block would then seem to do nothing |
 | A list | The lists of that type in scope, then "a new list…" |
 | A listener's list detail (which keys, which objects) | Each key or object, making a list of one, then the lists of that type in scope; no empty list |
 
@@ -107,6 +108,7 @@ When a block lands, the learner is asked for each parameter in order, as Alice's
    - **A random item asks for its list:** a variable that holds one, or **A new list**, which then asks for "item 0" and "item 1". The program check refuses taking the last one out.
    - **Not in an event's heading,** which is set once, **nor for a sound, a scene or an animation.** Which sounds a film needs, and which scenes it can go to, are read from the blocks themselves.
    - **Any list in a row can be added to:** "add ▾" after its last item asks for another, and focus stays there for the next. An item's menu takes it out. Before, a list in a row could be neither filled nor added to. Both editors have this.
+10. **Any colour can be set by its code** (the owner, 1 January 2027), in the sky, the lights, bubbles and effects as well as paint. "Type a colour code…" opens a small box, "Colour code (hex)", in the same words as the panels'. It starts with the code of the colour there now, and shows the colour beside it. `colourFromCode` is the one rule: six characters or three, with or without the #, in capitals or not. A code that has a name becomes that colour, and any other is saved as `#rrggbb`, which reads "mixed blue". A wrong one gets a reason as it's used, and keeps what was typed. Escape or Cancel changes nothing. It's offered only where the code would be a colour (`takesMixedColour`), so not in a test or a list for "random item". In Blocks, every colour's ▾ opens this menu, as Blockly's own list can't ask for a code. Plans still use named colours only.
 
 ### 2.4 Labels
 

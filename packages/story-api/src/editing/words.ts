@@ -16,7 +16,7 @@ import { findEntry } from '../catalog/catalog.ts';
 import { DETAILS } from '../catalog/details.ts';
 import { holdsNoBlocks } from '../catalog/interactive.ts';
 import type { ProgramTypes } from '../catalog/program-types.ts';
-import { isMixedColour } from '../procedures/colours.ts';
+import { colorName, isMixedColour } from '../procedures/colours.ts';
 import { indexOf, perProgram, typesOf } from './cache.ts';
 import { colourNamed } from './colour-name.ts';
 import { isSceneScriptIn } from './scene-script.ts';
@@ -125,6 +125,21 @@ const isColourPlace = (wanted: TypeRef | null): boolean =>
 export const isMixedColourAt = (program: Program, e: Expression): boolean =>
   e.kind === 'text' && isMixedColour(e.value) && isColourPlace(typeWantedAt(program, e.id));
 
+/** Whether a colour with no name may go at `place`: where the editors show one as a colour. */
+export function takesMixedColour(
+  program: Program,
+  place: { readonly node: NodeId; readonly slot: string; readonly param?: string },
+): boolean {
+  const holder = indexOf(program).get(place.node)?.node;
+  return !!holder && isColourPlace(typeWantedIn(program, holder, place.slot, place.param));
+}
+
+/** A colour's name, or its words if it has none: "red", "mixed blue". */
+export function colourWords(rrggbb: string): string {
+  const name = colorName(rrggbb);
+  return name ? word(`value.Color.${name}`) : mixedColourWords(rrggbb);
+}
+
 /** A colour with no name in words, by the nearest that has one: "mixed blue". */
 export const mixedColourWords = (rrggbb: string): string => {
   const bytes = [1, 3, 5].map((at) => parseInt(rrggbb.slice(at, at + 2), 16));
@@ -137,23 +152,33 @@ function typeWantedAt(program: Program, id: NodeId): TypeRef | null {
   const index = indexOf(program);
   const at = index.get(id);
   const holder = at?.parent ? index.get(at.parent)?.node : undefined;
-  if (!at || !holder) return null;
+  return at && holder ? typeWantedIn(program, holder, at.slot, at.key) : null;
+}
+
+/** The type wanted in one of `holder`'s places: a slot, and its argument, detail or item. */
+function typeWantedIn(
+  program: Program,
+  holder: AstNode,
+  slot: string | null,
+  key: string | number | null | undefined,
+): TypeRef | null {
+  const index = indexOf(program);
   const types = typesOf(program);
   let wanted: TypeRef | null = null;
   switch (holder.kind) {
     case 'call':
     case 'functionCall': {
-      if (typeof at.key !== 'string') break;
-      if (at.slot === 'details') {
-        const type = DETAILS[at.key]?.type;
+      if (typeof key !== 'string') break;
+      if (slot === 'details') {
+        const type = DETAILS[key]?.type;
         // A script line's id is made from the script, and is never shown by a name here.
         wanted = type === 'Color' ? { kind: 'story', name: type } : null;
         break;
       }
-      if (at.slot !== 'args') break;
+      if (slot !== 'args') break;
       if (holder.callee.kind === 'user') {
         const method = types.methods.get(holder.callee.method)?.method;
-        wanted = method?.params.find((p) => p.id === at.key)?.type ?? null;
+        wanted = method?.params.find((p) => p.id === key)?.type ?? null;
         break;
       }
       let owner: NodeId | null = null;
@@ -167,19 +192,19 @@ function typeWantedAt(program: Program, id: NodeId): TypeRef | null {
         : { kind: 'story', name: 'Scene' };
       const cls = types.classOf(types.typeOf(holder.target, self));
       const param = (cls ? findEntry(cls, holder.callee.name) : undefined)?.params.find(
-        (p) => p.name === at.key,
+        (p) => p.name === key,
       );
       wanted = param ? { kind: 'story', name: param.type } : null;
       break;
     }
     case 'local':
-      wanted = at.slot === 'value' ? holder.type : null;
+      wanted = slot === 'value' ? holder.type : null;
       break;
     case 'field':
-      wanted = at.slot === 'initial' ? holder.type : null;
+      wanted = slot === 'initial' ? holder.type : null;
       break;
     case 'parameter':
-      wanted = at.slot === 'default' ? holder.type : null;
+      wanted = slot === 'default' ? holder.type : null;
       break;
     case 'assign': {
       // What a variable is being set to, of the variable's own type.
@@ -190,13 +215,13 @@ function typeWantedAt(program: Program, id: NodeId): TypeRef | null {
           : to.kind === 'fieldRef' || to.kind === 'filmRef'
             ? types.fields.get(to.field)?.type
             : null;
-      const mine = at.slot === 'value' && made?.kind === 'story' && made.name === 'Color';
+      const mine = slot === 'value' && made?.kind === 'story' && made.name === 'Color';
       wanted = mine ? made : null;
       break;
     }
     case 'arrayOf':
       // One of a list's items, of the list's own item type: a list of sounds (S4's review).
-      wanted = at.slot === 'items' ? holder.of : null;
+      wanted = slot === 'items' ? holder.of : null;
       break;
     case 'return':
       // What the method it's in gives back.

@@ -22,6 +22,7 @@ import { BOOLEAN, NUMBER, storyType, TEXT, WHOLE } from '../catalog/program-type
 import { indexOf, typesOf } from './cache.ts';
 import { isSceneList, isSceneVariable } from './scene-variables.ts';
 import { ENUMS } from '../catalog/types.ts';
+import { COLOR_BYTES, colorName, colourFromCode, isMixedColour } from '../procedures/colours.ts';
 import type { EnumName, NumberRange, ParamDef } from '../catalog/types.ts';
 import type { ValuePlace } from './drop.ts';
 import {
@@ -33,9 +34,17 @@ import {
   testGroups,
   type OperatorGroup,
 } from './operators.ts';
-import { arrowOf, describer, fill, word, type ReferenceType, type WordsOptions } from './words.ts';
+import {
+  arrowOf,
+  describer,
+  fill,
+  takesMixedColour,
+  word,
+  type ReferenceType,
+  type WordsOptions,
+} from './words.ts';
 
-export type Ask = 'number' | 'wholeNumber' | 'text';
+export type Ask = 'number' | 'wholeNumber' | 'text' | 'colour';
 
 /**
  * What a choice looks like when it's done (the owner's choice of 18 Dec 2026): addresses of a
@@ -552,6 +561,10 @@ export function cascadeFor(
   };
 
   /** The values of `wanted` (not a list), with `keys` in place of every Key when given. */
+  // Any colour by its code (the owner, 1 Jan 2027), last of the colours. Not where a colour's words
+  // would be only words, such as a side of a test.
+  const typedColour = (): Choice[] =>
+    takesMixedColour(program, place) ? [{ words: word('cascade.typeColour'), ask: 'colour' }] : [];
   const valuesFor = (wanted: TypeRef, keys: readonly string[] | undefined): Choice[] => {
     const variables = [...variablesFor(wanted), ...itemsFor(wanted)];
     const name = wanted.kind === 'story' ? wanted.name : null;
@@ -586,7 +599,12 @@ export function cascadeFor(
           ...variables,
           ...chance(),
         ];
-      return [...values.map(choiceOf), ...variables, ...chance()];
+      return [
+        ...values.map(choiceOf),
+        ...(name === 'Color' ? typedColour() : []),
+        ...variables,
+        ...chance(),
+      ];
     }
     if (name === 'Number' || name === 'WholeNumber') {
       const whole = name === 'WholeNumber';
@@ -679,6 +697,7 @@ export function cascadeFor(
           : [];
       return [
         ...colours,
+        ...(name === 'Paint' ? typedColour() : []),
         ...references,
         ...picker,
         ...variables,
@@ -837,9 +856,19 @@ export type Answer =
   | { readonly ok: true; readonly value: Expression }
   | { readonly ok: false; readonly reason: string };
 
-/** A value the learner typed for "Other number…" or "Other words…", checked against its limit. */
+/** A value the learner typed for "Other number…", "Other words…" or "Type a colour code…", checked. */
 export function answer(ask: Ask, text: string, mint: () => NodeId, range?: NumberRange): Answer {
   if (ask === 'text') return { ok: true, value: { id: mint(), kind: 'text', value: text } };
+  if (ask === 'colour') {
+    const colour = colourFromCode(text);
+    if (colour === null) return { ok: false, reason: word('answer.notAColour') };
+    // The code of a colour that has a name is that colour, so the menu shows it as chosen.
+    const name = colorName(colour);
+    const value: Expression = name
+      ? { id: mint(), kind: 'enum', type: 'Color', value: name }
+      : { id: mint(), kind: 'text', value: colour };
+    return { ok: true, value };
+  }
   const n = Number(text.trim().replace(',', '.'));
   if (text.trim() === '' || !Number.isFinite(n))
     return { ok: false, reason: word('answer.notANumber') };
@@ -850,6 +879,19 @@ export function answer(ask: Ask, text: string, mint: () => NodeId, range?: Numbe
     ok: true,
     value: { id: mint(), kind: ask === 'wholeNumber' ? 'wholeNumber' : 'number', value: n },
   };
+}
+
+/** The code of the colour at `place`, for the box to start with: "#3A7BD5". Empty if it has none. */
+export function colourCodeAt(program: Program, place: ValuePlace): string {
+  const holder = indexOf(program).get(place.node)?.node as unknown as
+    Readonly<Record<string, unknown>> | undefined;
+  const held = holder?.[place.slot] as Readonly<Record<string, Expression>> | undefined;
+  const value = (place.param === undefined ? held : held?.[place.param]) as Expression | undefined;
+  if (value?.kind === 'text' && isMixedColour(value.value)) return value.value.toUpperCase();
+  if (value?.kind !== 'enum' || value.type !== 'Color') return '';
+  const bytes = COLOR_BYTES[value.value as keyof typeof COLOR_BYTES];
+  const two = (byte: number) => byte.toString(16).padStart(2, '0');
+  return bytes ? `#${bytes.map(two).join('')}`.toUpperCase() : '';
 }
 
 /** `answer`, checked against whatever limit the place itself has. */

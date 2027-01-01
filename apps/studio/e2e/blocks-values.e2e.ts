@@ -263,6 +263,50 @@ test('a paint’s drop-down takes the paint off with the original colours, in Bl
   );
 });
 
+test('a colour can be set by its code, in both editors (spec 14, 2.3 item 10)', async ({
+  page,
+}) => {
+  await openFilm(page, filmWithAPerson(), 'Blocks');
+  await inView(page);
+  const box = page.getByRole('dialog', { name: 'paint', exact: true });
+  const code = box.getByRole('textbox', { name: 'Colour code (hex)' });
+  await blocksChip(page, PAINT).click();
+  await answerByPointer(page, 'paint', 'Type a colour code…');
+  await expect(code).toBeFocused();
+  await expect(code).toHaveValue('#FF0000');
+  const { violations } = await new AxeBuilder({ page }).include('.tl-ask').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  // A wrong one is refused with a reason, and Escape leaves the colour as it was.
+  await page.keyboard.type('bluish');
+  await page.keyboard.press('Enter');
+  await expect(box.getByRole('alert')).toHaveText(/^That isn’t a colour code\./);
+  await expect(code).toHaveValue('bluish');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(
+    page.locator('.pr-workspace .ss_enum_Color:not(.blocklyFlyout *)').first(),
+  ).toHaveText(/red/);
+
+  await blocksChip(page, PAINT).click();
+  await answerByPointer(page, 'paint', 'Type a colour code…');
+  await expect(code).toBeFocused();
+  await page.keyboard.type('3a7bd5');
+  await page.keyboard.press('Enter');
+  await expect(undoButton(page)).toHaveText('Undo: Change red to mixed blue in penguin paint');
+  expect(JSON.stringify(await savedProgram(page))).toContain('"value":"#3a7bd5"');
+
+  // Tiles has the same box, starting with the code there now.
+  await switchTo(page, 'Tiles');
+  await page.locator('.tl-pill', { hasText: 'mixed blue' }).click();
+  await answerByPointer(page, 'paint', 'Type a colour code…');
+  await expect(code).toHaveValue('#3A7BD5');
+  await expect(code).toBeFocused();
+  await page.keyboard.type('#ff0000');
+  await page.keyboard.press('Enter');
+  await expect(undoButton(page)).toHaveText('Undo: Change mixed blue to red in penguin paint');
+});
+
 test('any list can be added to with “add ▾” and taken from, as in Tiles (spec 22, 7.3)', async ({
   page,
 }) => {

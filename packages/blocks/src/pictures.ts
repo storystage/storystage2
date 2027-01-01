@@ -86,7 +86,9 @@ export function picturedChoice(
     ...(typeof at.key === 'string' ? { param: at.key } : {}),
   };
   const wanted = wantedAt(program, place);
-  if (wanted?.kind === 'story' && wanted.name === 'Paint') return { place, current };
+  // A colour's too, as Blockly's own list can't ask for a colour's code (1 Jan 2027).
+  if (wanted?.kind === 'story' && (wanted.name === 'Paint' || wanted.name === 'Color'))
+    return { place, current };
   if (!pictureOf || node.kind !== 'enum') return null;
   const values: readonly string[] | undefined = (
     ENUMS as Readonly<Record<string, readonly string[]>>
