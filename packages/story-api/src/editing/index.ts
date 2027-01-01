@@ -7,6 +7,7 @@ export * from './ai-words.ts';
 export * from './build.ts';
 export * from './cascade.ts';
 export * from './character.ts';
+export * from './colour-name.ts';
 export * from './drop.ts';
 export * from './film-variables.ts';
 export * from './labels.ts';

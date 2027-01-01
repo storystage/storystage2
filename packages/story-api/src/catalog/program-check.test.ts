@@ -231,6 +231,25 @@ describe('blocks', () => {
     }
   });
 
+  it('takes a colour with no name where a colour goes, and no other words (spec 02, 3a)', () => {
+    const sky = (value: Expression) =>
+      check([call(self(), 'setAtmosphereColor', { color: value })]);
+    expect(sky(text('#006edb'))).toEqual([]);
+    for (const words of ['#06d', '006edb', 'blue', '#006edbff', ''])
+      expect(sky(text(words)), words).toHaveLength(1);
+    const say = { text: text('Hi') };
+    const bubble = (value: Expression) =>
+      check([{ ...call(cat(), 'say', say), details: { bubbleFillColor: value } } as Statement]);
+    expect(bubble(text('#FFEEAA'))).toEqual([]);
+    expect(bubble(text('pale'))).toHaveLength(1);
+    // In a variable for a colour too, and it's still words where words go.
+    const local = (type: string, value: Expression) =>
+      check([{ id: id(), kind: 'local', name: 'x', type: story(type), value } as Statement]);
+    expect(local('Color', text('#006edb'))).toEqual([]);
+    expect(local('Text', text('#006edb'))).toEqual([]);
+    expect(local('Number', text('#006edb'))).toHaveLength(1);
+  });
+
   it('refuses a function standing on its own, and a procedure used as a value', () => {
     expect(check([call(cat(), 'getWidth')])).toHaveLength(1);
     const value: Expression = fn(cat(), 'say', { text: text('Hi') });

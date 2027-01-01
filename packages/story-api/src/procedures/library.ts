@@ -40,7 +40,7 @@ import {
   type Transform,
   type Vec3,
 } from '../vocabulary.ts';
-import { COLOR_BYTES, colorName } from './colours.ts';
+import { COLOR_BYTES, colorName, isMixedColour } from './colours.ts';
 import { lineDuration } from './line-duration.ts';
 import {
   StoryFault,
@@ -117,7 +117,7 @@ function paint(v: Value | undefined, what: string): string | null {
 
 /** A `Color`, or one without a name, as a question can give it (`#rrggbb`). */
 function colour(v: Value | undefined, what: string): string {
-  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : choice('Color', v, what);
+  return typeof v === 'string' && isMixedColour(v) ? v : choice('Color', v, what);
 }
 
 /** A detail, or its default. */

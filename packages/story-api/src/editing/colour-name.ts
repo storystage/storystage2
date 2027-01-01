@@ -4,7 +4,7 @@
  * made most greens dark grey, as the only green the Story API names is a very bright one (S5, 25 Dec
  * 2026).
  */
-import { COLOR_BYTES } from '@storystage/story-api';
+import { COLOR_BYTES } from '../procedures/colours.ts';
 
 type ColorName = keyof typeof COLOR_BYTES;
 
