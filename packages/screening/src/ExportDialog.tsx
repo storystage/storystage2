@@ -5,14 +5,16 @@ import {
   estimateBytes,
   fitsResolution,
   hasSound,
+  longestFilm,
   offeredByline,
   type CreditBlock,
+  type FilmDevice,
   type Resolution,
 } from '@storystage/export';
-import { FILM_CAP, type Timeline } from '@storystage/playback';
+import type { Timeline } from '@storystage/playback';
 import { plannedLength, sceneAsks, type Production } from '@storystage/production';
 import { Button, Dialog, NeutralNote, Segmented, TextField, Toggle } from '@storystage/ui';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { FilmFlag } from './CheckPanel.tsx';
 import type { ExportJobState } from './export-job.ts';
 import { words } from './strings.ts';
@@ -49,6 +51,11 @@ export interface ExportDialogProps {
    * so before a film with sound is exported. Left out, or `null`, while it isn't known.
    */
   readonly canSound?: boolean | null;
+  /**
+   * What decides how long a film this device can export (`longestFilm`). By default it holds the film
+   * in memory, so 10 minutes: where that's not enough, the dialog says so, and where to go instead.
+   */
+  readonly device?: FilmDevice;
   /** Why the film can't leave the school (non-commercial or unchecked models), in plain words. */
   readonly refusals: readonly string[];
   readonly job: ExportJobState;
@@ -63,12 +70,13 @@ export interface ExportDialogProps {
     | null;
   /** Runs the check again after it couldn't finish. */
   onCheck?(): void;
-  onExport(choices: ExportChoices): void;
+  /** `seconds`: how long the film will be, with its title and credits, for the room it needs. */
+  onExport(choices: ExportChoices, seconds: number): void;
   onStop(): void;
   onSaveAgain(): void;
   /**
-   * Where a made film is saved: `folder` in a browser that asks for a folder for the film and its
-   * captions (Chrome, Edge), so the words and button say so; else `file`, the default.
+   * `folder` in a browser that asks, as the export starts, for a folder for the film and its captions
+   * (Chrome, Edge), so the words can say so before it does; else `file`, the default.
    */
   readonly saveTo?: 'folder' | 'file';
   /**
@@ -78,6 +86,19 @@ export interface ExportDialogProps {
    */
   readonly voices?: ReactNode;
 }
+
+const HELD: FilmDevice = { toDisk: false };
+const minutes = (length: number) => length / 60_000_000;
+
+/** Which words say where a longer film can be made than this one's `limit`. */
+const longerWhere = (device: FilmDevice, limit: number) => {
+  if (longestFilm(device) > limit) return 'export.longerAt720p';
+  // The Windows app is named only while it makes longer ones itself (`LONGEST_ON`).
+  const app = longestFilm({ toDisk: true, computer: 'windowsApp' });
+  if (app === longestFilm({ toDisk: true })) return 'export.longerElsewhere';
+  // Somebody in the app may not know that StoryStage runs in a browser too (D).
+  return device.computer === 'windowsApp' ? 'export.longerFromApp' : 'export.longerInBrowser';
+};
 
 const STEPS = ['frames', 'credits', 'saving'] as const;
 /** A film with speak lines prepares their voices first (section 4). */
@@ -131,16 +152,35 @@ export function ExportDialog(props: ExportDialogProps) {
   const willBeSilent = props.canSound === false && timeline !== null && hasSound(p, timeline);
   const order = p.manifest.runningOrder.map((r) => r.scene);
   const waiting = (timeline?.scenes ?? []).filter((s) => s.waits);
-  // The scene still playing when the film reached its limit, by its place in the running order.
-  const last = timeline?.end.kind === 'cap' || unsure ? timeline?.scenes.at(-1) : undefined;
+  const device = props.device ?? HELD;
+  const limit = longestFilm(device, resolution);
+  const most = longestFilm({ toDisk: true });
+  const never = timeline?.end.kind === 'cap';
+  // Longer than this device can make, whatever its last scene does.
+  const longer = timeline !== null && timeline.length > limit;
+  // The scene still playing when the film reaches its limit, by its place in the running order. The
+  // last one measured may go on, so it's that one unless the film stops before it.
+  const last =
+    never || longer
+      ? timeline.scenes.filter((s) => s.start < limit).at(-1)
+      : unsure
+        ? timeline?.scenes.at(-1)
+        : undefined;
   const cutAt = last ? order.indexOf(last.scene) : -1;
   const seconds =
-    ((unsure ? FILM_CAP : (timeline?.length ?? 0)) +
+    ((unsure ? limit : Math.min(timeline?.length ?? 0, limit)) +
       (props.credits ? creditsLength(props.credits) : 0)) /
       1_000_000 +
     (titleCard ? 4 : 0);
   const fits = fitsResolution(seconds, resolution);
   const canStart = timeline !== null && props.refusals.length === 0 && !running && fits;
+  const folderNote = useId();
+  const captionsLeft = job.kind === 'done' && job.captionsLeft === true;
+  // Beside Export film alone, which it names: a learner with another button to press has read it.
+  const folderFirst =
+    props.saveTo === 'folder' &&
+    (job.kind === 'idle' || job.kind === 'refused' || (job.kind === 'done' && !captionsLeft));
+  const start = () => props.onExport({ titleCard, byline, captionsOnPicture, resolution }, seconds);
   const steps = timeline?.lines.some((l) => l.kind === 'caption') ? VOICED_STEPS : STEPS;
 
   return (
@@ -217,14 +257,23 @@ export function ExportDialog(props: ExportDialogProps) {
           ))}
         {cutAt >= 0 && (
           <NeutralNote>
-            {unsure && props.workingOut && <>{words.t('export.workingOut')} </>}
-            {words.t(
-              unsure
-                ? 'export.mayBeTooLong'
-                : cutAt < order.length - 1
-                  ? 'export.tooLongMissing'
-                  : 'export.tooLong',
-              { n: cutAt + 1 },
+            {unsure && !longer ? (
+              <>
+                {props.workingOut && <>{words.t('export.workingOut')} </>}
+                {words.t('export.mayBeTooLong', { n: cutAt + 1, minutes: minutes(limit) })}
+              </>
+            ) : (
+              <>
+                {words.t('export.tooLong', { n: cutAt + 1, minutes: minutes(limit) })}
+                {cutAt < order.length - 1 && <> {words.t('export.tooLongMissing')}</>}
+                {/* One that never ends stops at any limit, so nowhere else would help it (D). It
+                    can't be told from one longer than the longest, as measuring stops there. */}
+                {never ? (
+                  <> {words.t('export.tooLongLoop', { n: cutAt + 1 })}</>
+                ) : (
+                  <> {words.t(longerWhere(device, limit), { most: minutes(most) })}</>
+                )}
+              </>
             )}
           </NeutralNote>
         )}
@@ -303,16 +352,23 @@ export function ExportDialog(props: ExportDialogProps) {
               <span style={{ width: `${Math.round(job.fraction * 100)}%` }} />
             </div>
             {job.secondsLeft !== null && <p role="status">{timeLeft(job.secondsLeft)}</p>}
+            {device.toDisk && <p className="sr-export-note">{words.t('export.savedAsMade')}</p>}
           </div>
         )}
         {job.kind === 'done' && (
           <NeutralNote>
-            <span role="status">
-              {words.t(job.captions === false ? 'export.doneAlone' : 'export.done', {
-                name: job.name,
-              })}
-            </span>
-            {job.capped && <> {words.t('export.capped')}</>}
+            {captionsLeft ? (
+              <span role="alert">{words.t('export.captionsLeft', { name: job.name })}</span>
+            ) : (
+              <span role="status">
+                {words.t(job.captions === false ? 'export.doneAlone' : 'export.done', {
+                  name: job.name,
+                })}
+              </span>
+            )}
+            {job.capped && (
+              <> {words.t('export.capped', { minutes: minutes(job.limit ?? longestFilm(HELD)) })}</>
+            )}
             {job.sound?.unencoded ? (
               <>
                 {' '}
@@ -337,14 +393,7 @@ export function ExportDialog(props: ExportDialogProps) {
             {job.words ? (
               <span role="alert">{job.words}</span>
             ) : (
-              <span role="status">
-                {props.saveTo === 'folder'
-                  ? words.t(
-                      job.captions === false ? 'export.unsavedFolderAlone' : 'export.unsavedFolder',
-                      { name: job.name },
-                    )
-                  : words.t('export.unsaved', { name: job.name })}
-              </span>
+              <span role="status">{words.t('export.unsaved', { name: job.name })}</span>
             )}
           </NeutralNote>
         )}
@@ -359,6 +408,11 @@ export function ExportDialog(props: ExportDialogProps) {
           </NeutralNote>
         )}
 
+        {folderFirst && (
+          <p className="sr-export-note" id={folderNote}>
+            {words.t('export.folderFirst')}
+          </p>
+        )}
         <div className="sr-export-actions">
           {running ? (
             <>
@@ -369,20 +423,13 @@ export function ExportDialog(props: ExportDialogProps) {
                 {words.t('export.keepWorking')}
               </Button>
             </>
-          ) : job.kind === 'unsaved' ? (
+          ) : job.kind === 'unsaved' || captionsLeft ? (
             <>
               <Button variant="primary" icon="download" onPress={props.onSaveAgain}>
-                {props.saveTo === 'folder'
-                  ? words.t('export.chooseFolder')
-                  : words.t('export.saveAgain')}
+                {words.t(job.kind === 'done' ? 'export.saveCaptions' : 'export.saveAgain')}
               </Button>
               {/* A learner who changed the film can export it afresh without saving this one. */}
-              <Button
-                variant="secondary"
-                icon="movie"
-                isDisabled={!canStart}
-                onPress={() => props.onExport({ titleCard, byline, captionsOnPicture, resolution })}
-              >
+              <Button variant="secondary" icon="movie" isDisabled={!canStart} onPress={start}>
                 {words.t('export.start')}
               </Button>
             </>
@@ -391,7 +438,8 @@ export function ExportDialog(props: ExportDialogProps) {
               variant="primary"
               icon="movie"
               isDisabled={!canStart}
-              onPress={() => props.onExport({ titleCard, byline, captionsOnPicture, resolution })}
+              onPress={start}
+              aria-describedby={folderFirst ? folderNote : undefined}
             >
               {job.kind === 'failed' ? words.t('export.again') : words.t('export.start')}
             </Button>

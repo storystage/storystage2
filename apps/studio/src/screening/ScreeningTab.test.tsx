@@ -1,5 +1,11 @@
 import { basisFor } from '@storystage/check';
-import { browserHost, type HostInterface, type Progress } from '@storystage/host';
+import {
+  browserHost,
+  FileError,
+  type FilePicker,
+  type HostInterface,
+  type Progress,
+} from '@storystage/host';
 import {
   SOUND_MIX_DEFAULT,
   addObject,
@@ -54,6 +60,7 @@ import { useStudio } from '../studio.ts';
 import { FakeAudioContext } from '@storystage/sound/fake-audio';
 import { StudioSoundOut } from '../sound/rehearseSounds.ts';
 import { exportSlot } from './exportSlot.ts';
+import { writingFilm } from './testing.ts';
 import { ScreeningTab, type ScreeningTabProps } from './ScreeningTab.tsx';
 import { placeKeeper, type PlaceKeeper } from './useSavedPlace.ts';
 
@@ -145,6 +152,8 @@ function harness(
     files?: ProductionFiles;
     importWorker?: () => ImportWorker;
     saveFilm?: (film: FilmExport) => Promise<void>;
+    /** The host asks where a film goes first, and writes it there as it's made (11.11). */
+    startFilm?: FilePicker['startFilm'];
     voices?: FilmVoices;
     saveNow?: () => Promise<boolean>;
     /** The bytes of the pictures on the film's billboards. */
@@ -183,6 +192,9 @@ function harness(
   const onPlayed = vi.fn<NonNullable<ScreeningTabProps['onPlayed']>>();
   const onOpenProductionStage = vi.fn<ScreeningTabProps['onOpenProductionStage']>();
   const slot = exportSlot<ExportJob>();
+  const tabHost: HostInterface = over.startFilm
+    ? { ...host, picker: { ...host.picker, saveFilm: undefined, startFilm: over.startFilm } }
+    : host;
   let latest: ReturnType<typeof useStudio> | null = null;
   /** What the App holds for the tab: the studio, the one model source and the export slot. */
   function Tab({ active = true, shown = true }: { active?: boolean; shown?: boolean }) {
@@ -202,7 +214,7 @@ function harness(
     return (
       <ScreeningTab
         studio={studio}
-        host={host}
+        host={tabHost}
         active={active}
         onPlaceChange={onPlaceChange}
         onPlayed={onPlayed}
@@ -240,6 +252,23 @@ function harness(
     onOpenProductionStage,
   };
 }
+
+/** An encoder that writes its file, as the real one does, and stops if it can't. */
+const WRITING = {
+  ...FAKE_ENCODING,
+  backend: {
+    ...FAKE_ENCODING.backend,
+    open: async ({ write }: Parameters<EncoderBackend['open']>[0]) => ({
+      addFrame: async () => undefined,
+      addAudio: async () => undefined,
+      finish: async () => {
+        await write?.(0, new Uint8Array(8));
+        return new ArrayBuffer(0);
+      },
+      cancel: async () => undefined,
+    }),
+  } satisfies EncoderBackend,
+};
 
 describe('ScreeningTab', () => {
   it('keeps its export in the App’s slot after rendering, not while it renders (S5)', async () => {
@@ -536,6 +565,124 @@ describe('ScreeningTab', () => {
     expect(forExport).toHaveLength(1);
     expect(forExport[0]!.stage.calls.some((c) => c.method === 'dispose')).toBe(true);
   }, 20_000);
+
+  describe('where a film is written as it’s made (11.11)', () => {
+    const openDialog = async () => {
+      await screen.findByRole('button', { name: 'Play' });
+      await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+      return screen.findByRole('dialog', { name: 'Export film' });
+    };
+    const press = (dialog: HTMLElement, name = 'Export film') =>
+      userEvent.click(within(dialog).getByRole('button', { name }));
+    const slow = { timeout: 10_000 };
+
+    it('asks for the place first, writes the film there, and says the name it was given', async () => {
+      const { writer, pieces, captions, done } = writingFilm('The Lost Penguin (2)');
+      const startFilm = vi.fn(async () => writer);
+      harness({ startFilm, exportOptions: WRITING });
+      const dialog = await openDialog();
+      expect(
+        within(dialog).getByText(/^When you press Export film, the browser asks where/),
+      ).toBeTruthy();
+      expect(startFilm).not.toHaveBeenCalled();
+      await press(dialog);
+      expect(startFilm).toHaveBeenCalledExactlyOnceWith('The Lost Penguin');
+      await screen.findByText(
+        'The Lost Penguin (2) is saved, with its captions beside it.',
+        {},
+        slow,
+      );
+      expect(pieces).toHaveLength(1);
+      expect(captions.map((f) => f.file)).toEqual(['The Lost Penguin.vtt', 'The Lost Penguin.srt']);
+      expect(done).toEqual(['finish']);
+    }, 20_000);
+
+    it('leaves the dialog as it was when the learner backs out of choosing', async () => {
+      const startFilm = vi.fn(() => Promise.reject(new FileError('cancelled')));
+      const { slot } = harness({ startFilm, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      await waitFor(() => expect(startFilm).toHaveBeenCalledOnce());
+      expect(slot.get()?.state).toEqual({ kind: 'idle' });
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      await press(dialog);
+      expect(startFilm).toHaveBeenCalledTimes(2);
+    });
+
+    it('says when the disk filled up, takes the part-film away, and can start again', async () => {
+      const { writer, done } = writingFilm('The Lost Penguin', { write: 'full' });
+      harness({ startFilm: async () => writer, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      const said = await within(dialog).findByRole('alert', {}, slow);
+      expect(said.textContent).toMatch(
+        /^There’s no room left there, so the export stopped and the film wasn’t saved\./,
+      );
+      expect(done).toContain('discard');
+      expect(done).not.toContain('finish');
+      expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
+    }, 20_000);
+
+    it('says when the place can’t be written to any more', async () => {
+      const { writer, done } = writingFilm('The Lost Penguin', { write: 'unreadable' });
+      harness({ startFilm: async () => writer, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      const said = await within(dialog).findByRole('alert', {}, slow);
+      expect(said.textContent).toMatch(
+        /^The film couldn’t be saved there, so the export stopped\./,
+      );
+      expect(done).toContain('discard');
+    }, 20_000);
+
+    it('takes the file away when the film never begins', async () => {
+      const { writer, done } = writingFilm('The Lost Penguin');
+      let hiddenStages = 0;
+      harness({
+        startFilm: async () => writer,
+        exportOptions: WRITING,
+        stage: async (_canvas, { hidden }) => {
+          // The dialog's check has the first of them.
+          if (hidden && done.length === 0 && ++hiddenStages > 1) throw new Error('No WebGL');
+          return new FakeStage() as Stage;
+        },
+      });
+      const dialog = await openDialog();
+      await waitFor(
+        () =>
+          expect(
+            within(dialog).queryByText('Checking the film against its storyboard…'),
+          ).toBeNull(),
+        slow,
+      );
+      hiddenStages = 1;
+      await press(dialog);
+      await within(dialog).findByRole('alert', {}, slow);
+      expect(done).toEqual(['discard']);
+    }, 20_000);
+
+    it('saves the captions by themselves when only they were lost', async () => {
+      const { writer, captions, done } = writingFilm('The Lost Penguin', {
+        finish: ['noCaptions'],
+      });
+      harness({ startFilm: async () => writer, exportOptions: WRITING });
+      const dialog = await openDialog();
+      await press(dialog);
+      await within(dialog).findByText(
+        'The Lost Penguin is saved, but its caption files aren’t.',
+        {},
+        slow,
+      );
+      await press(dialog, 'Save the captions');
+      await within(dialog).findByText(
+        'The Lost Penguin is saved, with its captions beside it.',
+        {},
+        slow,
+      );
+      expect(captions).toHaveLength(2);
+      expect(done).toEqual(['finish', 'finish']);
+    }, 20_000);
+  });
 
   it('says nothing of 4K outside the Windows app (0103)', async () => {
     harness();
@@ -1502,121 +1649,146 @@ describe('ScreeningTab', () => {
     90_000,
   );
 
-  it('keeps an exported film’s own models, sounds and pictures when another film is opened meanwhile', async () => {
-    const film = everything();
-    const crate = 'class/Prop/crate' as BackstageId;
-    const item = {
-      id: crate,
-      section: 'props',
-      class: 'Prop',
-      displayName: 'Crate',
-      themes: [],
-      files: { model: 'model.glb', thumbnail: 'thumb.webp' },
-      joints: 'prop-only',
-      defaultSize: { height: 1 },
-      budget: { triangles: 12, textureMaxPx: 0 },
-      licence: 'own-work',
-      credit: 'Crate, made by our class',
-      source: { author: 'our class' },
-      origin: 'imported',
-      sketches: [],
-    };
-    const boarded = addObject(
-      film,
-      film.scenes[0]!.id,
-      {
-        model: { standIn: 'Billboard', shape: 'billboard', size: STARTING_SIZE.billboard },
-        class: 'Billboard',
-        name: 'sign',
-        transform: IDENTITY,
-      },
-      'Add sign',
-    );
-    if (!boarded.ok) throw new Error(boarded.refusal.code);
-    const sea = 'picture1';
-    const pictured = withPicture(boarded.step.production, film.scenes[0]!.id, 'sign', 'front', {
-      ...{ id: sea, file: `${sea}.png`, label: 'The sea', bytes: 1, width: 2, height: 1 },
-      ...{ licence: 'own-work', credit: 'Our class' },
-    });
-    if ('code' in pictured) throw new Error(pictured.code);
-    const pictures = new FilmPictures();
-    pictures.reset(new Map([[`pictures/${sea}.png`, new Uint8Array([9])]]));
-    const production = {
-      ...pictured,
-      manifest: {
-        ...pictured.manifest,
-        models: [...film.manifest.models, { folder: 'crate', item }],
-      },
-    } as unknown as Production;
-    let goOn = () => {};
-    const opened = new Promise<void>((resolve) => (goOn = resolve));
-    const voicing = vi.fn(() => opened);
-    /** Whether the export's own stage could find the crate, asked as each scene loads. Others stop. */
-    const found: boolean[] = [];
-    /** What it got for the billboard's picture, each time it loaded the billboard. */
-    const seen: unknown[] = [];
-    let asking = false;
-    let shared: object | undefined;
-    let bytes: Uint8Array | null = new Uint8Array([7]);
-    const decoded: Uint8Array[] = [];
-    const saved: FilmExport[] = [];
-    const { studio, setShown, slot } = harness({
-      production,
-      files: {
-        audio: new Map(),
-        models: new Map([['models/crate/model.glb', new Uint8Array([1])]]),
-      },
-      importWorker: checkingWorker({ checked: ['crate'], refused: [] }),
-      stage: async (_canvas, { models }) => {
-        const stage = new FakeStage();
-        shared ??= models;
-        if (models === shared) return stage as Stage;
-        const load = stage.load.bind(stage);
-        stage.load = async (setup, options) => {
-          if (asking) {
-            found.push(models!.find(crate) !== null);
-            for (const o of setup.objects)
-              if (o.frontPicture) seen.push(await models!.picture?.(o.frontPicture));
-          }
-          await load(setup, options);
-        };
-        return stage as Stage;
-      },
-      voices: { ...SPOKEN, prepare: () => (asking ? voicing() : Promise.resolve()) },
-      pictures,
-      sounds: { bytes: () => bytes },
-      decodeSound: async (b) => {
-        if (asking) decoded.push(b);
-        return { channels: [new Float32Array(48_000)], sampleRate: 48_000 };
-      },
-      saveFilm: async (f) => void saved.push(f),
-    });
-    await screen.findByRole('button', { name: 'Play' }, { timeout: 10_000 });
-    await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Export film' });
-    asking = true;
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
-    await waitFor(() => expect(voicing).toHaveBeenCalled(), { timeout: 20_000 });
-
-    // As the App does: the tab closes, and the last film's sounds and pictures go.
-    const measured = found.length;
-    const looked = seen.length;
-    expect(found).toContain(true);
-    expect(seen).toContainEqual(new Uint8Array([9]));
-    setShown(false);
-    act(() => studio().open(exampleProduction()));
-    bytes = null;
-    pictures.reset(undefined);
-    goOn();
-    await waitFor(() => expect(slot.get()?.state.kind).not.toBe('running'), { timeout: 30_000 });
-    expect(slot.get()?.state.kind).toBe('done');
-    expect(saved).toHaveLength(1);
-    expect(found.length).toBeGreaterThan(measured);
-    expect(found.every(Boolean)).toBe(true);
-    expect(decoded.map((b) => b[0])).toEqual([7]);
-    expect(seen.length).toBeGreaterThan(looked);
-    expect(seen.every((b) => b instanceof Uint8Array && b[0] === 9)).toBe(true);
-  }, 90_000);
+  it.each([
+    ['held in memory until it’s made', false],
+    ['written to the disk, from before its place is chosen', true],
+  ])(
+    'keeps an exported film’s own models, sounds and pictures when another film is opened meanwhile: %s',
+    async (_, toDisk) => {
+      const film = everything();
+      const crate = 'class/Prop/crate' as BackstageId;
+      const item = {
+        id: crate,
+        section: 'props',
+        class: 'Prop',
+        displayName: 'Crate',
+        themes: [],
+        files: { model: 'model.glb', thumbnail: 'thumb.webp' },
+        joints: 'prop-only',
+        defaultSize: { height: 1 },
+        budget: { triangles: 12, textureMaxPx: 0 },
+        licence: 'own-work',
+        credit: 'Crate, made by our class',
+        source: { author: 'our class' },
+        origin: 'imported',
+        sketches: [],
+      };
+      const boarded = addObject(
+        film,
+        film.scenes[0]!.id,
+        {
+          model: { standIn: 'Billboard', shape: 'billboard', size: STARTING_SIZE.billboard },
+          class: 'Billboard',
+          name: 'sign',
+          transform: IDENTITY,
+        },
+        'Add sign',
+      );
+      if (!boarded.ok) throw new Error(boarded.refusal.code);
+      const sea = 'picture1';
+      const pictured = withPicture(boarded.step.production, film.scenes[0]!.id, 'sign', 'front', {
+        ...{ id: sea, file: `${sea}.png`, label: 'The sea', bytes: 1, width: 2, height: 1 },
+        ...{ licence: 'own-work', credit: 'Our class' },
+      });
+      if ('code' in pictured) throw new Error(pictured.code);
+      const pictures = new FilmPictures();
+      pictures.reset(new Map([[`pictures/${sea}.png`, new Uint8Array([9])]]));
+      const production = {
+        ...pictured,
+        manifest: {
+          ...pictured.manifest,
+          models: [...film.manifest.models, { folder: 'crate', item }],
+        },
+      } as unknown as Production;
+      let goOn = () => {};
+      const opened = new Promise<void>((resolve) => (goOn = resolve));
+      const voicing = vi.fn(() => opened);
+      /** Whether the export's own stage could find the crate, asked as each scene loads. Others stop. */
+      const found: boolean[] = [];
+      /** What it got for the billboard's picture, each time it loaded the billboard. */
+      const seen: unknown[] = [];
+      let asking = false;
+      let shared: object | undefined;
+      let bytes: Uint8Array | null = new Uint8Array([7]);
+      const decoded: Uint8Array[] = [];
+      const saved: FilmExport[] = [];
+      const { writer, done } = writingFilm('Ours');
+      let choose = () => {};
+      const chosen = new Promise<typeof writer>((resolve) => (choose = () => resolve(writer)));
+      const startFilm = vi.fn(() => chosen);
+      const { studio, setShown, slot } = harness({
+        production,
+        files: {
+          audio: new Map(),
+          models: new Map([['models/crate/model.glb', new Uint8Array([1])]]),
+        },
+        importWorker: checkingWorker({ checked: ['crate'], refused: [] }),
+        stage: async (_canvas, { models }) => {
+          const stage = new FakeStage();
+          shared ??= models;
+          if (models === shared) return stage as Stage;
+          const load = stage.load.bind(stage);
+          stage.load = async (setup, options) => {
+            if (asking) {
+              found.push(models!.find(crate) !== null);
+              for (const o of setup.objects)
+                if (o.frontPicture) seen.push(await models!.picture?.(o.frontPicture));
+            }
+            await load(setup, options);
+          };
+          return stage as Stage;
+        },
+        voices: { ...SPOKEN, prepare: () => (asking ? voicing() : Promise.resolve()) },
+        pictures,
+        sounds: { bytes: () => bytes },
+        decodeSound: async (b) => {
+          if (asking) decoded.push(b);
+          return { channels: [new Float32Array(48_000)], sampleRate: 48_000 };
+        },
+        ...(toDisk
+          ? { startFilm, exportOptions: WRITING }
+          : { saveFilm: async (f: FilmExport) => void saved.push(f) }),
+      });
+      await screen.findByRole('button', { name: 'Play' }, { timeout: 10_000 });
+      await userEvent.click(screen.getByRole('button', { name: 'Export film' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Export film' });
+      asking = true;
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Export film' }));
+      // As the App does: the tab closes, and the last film's sounds and pictures go.
+      const openAnother = () => {
+        setShown(false);
+        act(() => studio().open(exampleProduction()));
+        bytes = null;
+        pictures.reset(undefined);
+      };
+      if (toDisk) {
+        // Somebody can open a film from its icon while the app's Save window is open.
+        await waitFor(() => expect(startFilm).toHaveBeenCalled());
+        openAnother();
+        choose();
+      } else {
+        await waitFor(() => expect(voicing).toHaveBeenCalled(), { timeout: 20_000 });
+        expect(found).toContain(true);
+        expect(seen).toContainEqual(new Uint8Array([9]));
+      }
+      const measured = found.length;
+      const looked = seen.length;
+      if (!toDisk) openAnother();
+      goOn();
+      await waitFor(() => expect(slot.get()?.state.kind).toMatch(/done|failed|refused/), {
+        timeout: 30_000,
+      });
+      expect(slot.get()?.state.kind).toBe('done');
+      expect(saved).toHaveLength(toDisk ? 0 : 1);
+      expect(done).toEqual(toDisk ? ['finish'] : []);
+      expect(found.length).toBeGreaterThan(measured);
+      expect(found.every(Boolean)).toBe(true);
+      expect(decoded.map((b) => b[0])).toEqual([7]);
+      expect(seen.length).toBeGreaterThan(looked);
+      expect(seen.every((b) => b instanceof Uint8Array && b[0] === 9)).toBe(true);
+    },
+    90_000,
+  );
 
   it('measures a film that waits again only while nothing else runs it (S1, WP11.8)', async () => {
     let hiddenMade = 0;

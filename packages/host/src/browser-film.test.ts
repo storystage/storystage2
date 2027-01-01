@@ -139,6 +139,13 @@ describe('A film written to a folder as it’s made (11.11)', () => {
     expect(files).toMatchObject({ ...theirs, 'Our film (3).mp4': 'new' });
   });
 
+  it('refuses a stand-in folder that can’t take a file away, before making anything', async () => {
+    const { handle, files } = folder();
+    const old = { getFileHandle: handle.getFileHandle } as FilmFolderHandle;
+    await expect(browserFilm(old, 'Our film')).rejects.toMatchObject({ code: 'unsupported' });
+    expect(files).toEqual({});
+  });
+
   it('refuses a gap, a piece that’s too big, and a film that’s too big', async () => {
     const film = await browserFilm(folder().handle, 'Our film', 6);
     await film.write(0, bytes('abc'));
