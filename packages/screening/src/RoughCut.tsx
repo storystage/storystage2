@@ -1,6 +1,6 @@
 import type { NodeId } from '@storystage/ast';
 import type { CaptionText } from '@storystage/export';
-import type { Timeline } from '@storystage/playback';
+import { FILM_CAP, type Timeline } from '@storystage/playback';
 import {
   moveScene,
   needsKeyboard,
@@ -41,6 +41,29 @@ import {
 } from './rough-cut.ts';
 import type { Starting } from './screening-player.ts';
 import { words } from './strings.ts';
+
+/** When a film that isn't ready yet says that it can take a while. */
+const LONG_WAIT_MS = 20_000;
+
+/** A film with hundreds of objects takes a minute or more on a slow computer: it hasn't stuck. */
+function GettingReady() {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <NeutralNote>
+        <span role="status">{words.t('roughCut.measuring')}</span>
+      </NeutralNote>
+      {/* Its own, and always there, so a screen reader reads this line alone, once. */}
+      <div role="status">
+        {long && <NeutralNote>{words.t('roughCut.stillMeasuring')}</NeutralNote>}
+      </div>
+    </>
+  );
+}
 
 /** The studio's shared place: the current scene and frame (spec 08, section 2). */
 export interface Place {
@@ -204,11 +227,7 @@ export function RoughCut(props: RoughCutProps) {
         {props.below && <div className="sr-below">{props.below}</div>}
       </div>
 
-      {!ready && !props.noPicture && (
-        <NeutralNote>
-          <span role="status">{words.t('roughCut.measuring')}</span>
-        </NeutralNote>
-      )}
+      {!ready && !props.noPicture && <GettingReady />}
 
       {ready && (
         <>
@@ -283,7 +302,9 @@ export function RoughCut(props: RoughCutProps) {
 
           {!fullScreen.on && props.line}
 
-          {timeline.end.kind === 'cap' && <NeutralNote>{words.t('roughCut.cap')}</NeutralNote>}
+          {timeline.end.kind === 'cap' && (
+            <NeutralNote>{words.t('roughCut.cap', { minutes: FILM_CAP / 60_000_000 })}</NeutralNote>
+          )}
           {stopped && (
             <NeutralNote>
               {words.t(

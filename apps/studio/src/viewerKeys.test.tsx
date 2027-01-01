@@ -69,6 +69,20 @@ describe('useViewerKeys', () => {
     expect(heard).toEqual(['keydown g', 'keyup g', 'keydown 7', 'keydown ArrowLeft']);
   });
 
+  it('says which key it is and that it is a repeat, for two held at once', () => {
+    show(film('keyPress'));
+    const heard: [string, boolean][] = [];
+    screen
+      .getByLabelText('picture')
+      .addEventListener('keydown', (e) => heard.push([e.code, e.repeat]));
+    for (const repeat of [false, true])
+      fireEvent.keyDown(screen.getByText('Pause'), { key: 'W', code: 'KeyW', repeat });
+    expect(heard).toEqual([
+      ['KeyW', false],
+      ['KeyW', true],
+    ]);
+  });
+
   it('lets go once of an on-screen Space that the space bar presses', () => {
     const { heard } = show(film('keyPress'));
     const [picture, pause] = [screen.getByLabelText('picture'), screen.getByText('Pause')];

@@ -1,4 +1,4 @@
-import { backstageId, type Quat } from '@storystage/story-api';
+import { backstageId, type JointName, type Quat, type Vec3 } from '@storystage/story-api';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImportGap } from './gaps.ts';
 import type { ImportResult } from './import.ts';
@@ -22,10 +22,19 @@ const mul = (a: Quat, b: Quat): Quat => ({
 });
 
 /** A binary glTF with these bones, at rest. */
-function glb(bones: Record<string, Quat | null>, turnedRound = false): Uint8Array {
-  const nodes: object[] = Object.entries(bones).map(([name, q]) =>
-    q ? { name, rotation: [q.x, q.y, q.z, q.w] } : { name },
-  );
+function glb(
+  bones: Record<string, Quat | null>,
+  turnedRound = false,
+  places: Record<string, Vec3> = {},
+): Uint8Array {
+  const nodes: object[] = Object.entries(bones).map(([name, q]) => {
+    const p = places[name];
+    return {
+      name,
+      ...(q ? { rotation: [q.x, q.y, q.z, q.w] } : {}),
+      ...(p ? { translation: [p.x, p.y, p.z] } : {}),
+    };
+  });
   if (turnedRound) nodes.push({ name: 'storystage-face-plus-z' });
   const json = new TextEncoder().encode(JSON.stringify({ asset: { version: '2.0' }, nodes }));
   const bytes = new Uint8Array(20 + json.length);
@@ -40,19 +49,26 @@ function glb(bones: Record<string, Quat | null>, turnedRound = false): Uint8Arra
 const gapOf = (what: string): ImportGap => ({ kind: 'setUp', what, where: 'Scene', why: 'Why.' });
 
 /** An imported scene of these models, each posed. */
-function imported(posed: Record<string, Record<string, Quat>>, model = 'alice/Biped/witch') {
+function imported(
+  posed: Record<string, Record<string, Quat>>,
+  model = 'alice/Biped/witch',
+  places: Record<string, Vec3> = {},
+  cls = 'Biped',
+) {
   const other = gapOf('the fog');
   const poses = Object.entries(posed).map(([object, turns]) => ({
     object,
     turns: new Map(Object.entries(turns)),
-    gap: gapOf(`${object}’s pose`),
+    gap: Object.keys(turns).length > 0 ? gapOf(`${object}’s pose`) : null,
+    places: new Map(Object.entries(places)),
+    moved: gapOf(`${object}’s joints`),
   }));
   const objects = Object.keys(posed).map((id) => ({
     id,
-    class: 'Biped',
+    class: cls,
     model: backstageId(model),
   }));
-  const gaps = [other, ...poses.map((p) => p.gap)];
+  const gaps = [other, ...poses.flatMap((p) => p.gap ?? [])];
   return {
     ok: true,
     poses,
@@ -121,6 +137,163 @@ describe('withPoses', () => {
     // A bone whose turn is nonsense is one that isn't there.
     const nonsense = glb({ NECK: { x: 'a', y: 0, z: 0, w: 1 } as unknown as Quat });
     expect((await withPoses(world, () => Promise.resolve(nonsense))).report).toEqual(world.report);
+  });
+
+  describe('a joint that was moved, not only turned (spec 25, section 2)', () => {
+    const usual = {
+      NECK: { x: 0, y: 0.5, z: 0.1 },
+      HEAD: { x: 0, y: 0.2, z: 0 },
+      JAW: { x: 0, y: 0, z: 0 },
+      TAIL: { x: 0.1, y: 0, z: -1 },
+    };
+    const bigger = ({ x, y, z }: Vec3) => ({ x: x * 1.86, y: y * 1.86, z: z * 1.86 });
+    /** The world with its joints' places changed, and its head at rest turned as given. */
+    const moved = async (
+      change: (p: Vec3, joint: string) => Vec3,
+      { turned = {}, round = false, head = WHOLE, cls = 'Biped' } = {},
+    ) => {
+      const places = Object.fromEntries(
+        Object.entries(usual).map(([joint, p]) => [joint, change(p, joint)]),
+      );
+      const world = imported({ witch: turned }, 'alice/Biped/witch', places, cls);
+      const bones = { NECK: null, HEAD: head, JAW: null, TAIL: null };
+      const got = await withPoses(world, () => Promise.resolve(glb(bones, round, usual)));
+      const { joints, jointPlaces } = got.production.scenes[0]!.setup.objects[0]!;
+      return { joints, jointPlaces, gaps: got.report.gaps };
+    };
+    /** The head moved by this much, in metres, on a model 1.86 times its size. */
+    const headBy = (by: Vec3) => (p: Vec3, joint: string) => {
+      const at = bigger(p);
+      return joint === 'HEAD' ? { x: at.x + by.x, y: at.y + by.y, z: at.z + by.z } : at;
+    };
+    const is = (a: Vec3 | undefined, b: Vec3) => {
+      for (const k of ['x', 'y', 'z'] as const) expect(a?.[k]).toBeCloseTo(b[k], 6);
+    };
+
+    it('comes in only where it was moved, and not when the model was made bigger', async () => {
+      for (const same of [await moved((p) => p), await moved(bigger)]) {
+        expect(same.jointPlaces).toBeUndefined();
+        expect(same.gaps.map((g) => g.what)).toEqual(['the fog']);
+      }
+      // One turned round to face the front keeps its joints where Alice has them.
+      expect((await moved(bigger, { round: true })).jointPlaces).toBeUndefined();
+      // Four centimetres is what a stretched model can come to.
+      expect((await moved(headBy({ x: 0, y: 0.04, z: 0 }))).jointPlaces).toBeUndefined();
+      const up = await moved(headBy({ x: 0, y: 0.93, z: 0 }));
+      expect(Object.keys(up.jointPlaces!)).toEqual(['head']);
+      // At the model's own size: 0.93 / 1.86.
+      is(up.jointPlaces!['head' as JointName], { x: 0, y: 0.5, z: 0 });
+      expect(up.gaps.map((g) => g.what)).toEqual(['the fog']);
+    });
+
+    it('is moved in the axes it rests in, and half a turn about on a model turned round', async () => {
+      // The head rests a quarter turn about Z: its own X is its neck's Y.
+      const head = about('z', 90);
+      const by = headBy({ x: 0, y: 0.93, z: 0.186 });
+      is((await moved(by, { head })).jointPlaces!['head' as JointName], { x: 0.5, y: 0, z: 0.1 });
+      is((await moved(by, { head, round: true })).jointPlaces!['head' as JointName], {
+        x: -0.5,
+        y: 0,
+        z: -0.1,
+      });
+    });
+
+    it('comes in with its turns', async () => {
+      const both = await moved(headBy({ x: 0, y: 0.93, z: 0 }), {
+        turned: { NECK: about('x', 20) },
+      });
+      expect(Object.keys(both.joints!)).toEqual(['neck']);
+      expect(Object.keys(both.jointPlaces!)).toEqual(['head']);
+      expect(both.gaps.map((g) => g.what)).toEqual(['the fog']);
+    });
+
+    it('stays in the report where the film can’t hold it: too far, or on a prop', async () => {
+      const far = await moved(headBy({ x: 0, y: 1.86 * 10.1, z: 0 }));
+      expect(far.jointPlaces).toBeUndefined();
+      expect(far.gaps.map((g) => g.what)).toEqual(['the fog', 'witch’s joints']);
+      const prop = await moved(headBy({ x: 0, y: 0.93, z: 0 }), { cls: 'Prop' });
+      expect(prop.jointPlaces).toBeUndefined();
+      expect(prop.gaps[1]).toMatchObject({
+        what: 'witch’s joints',
+        why: expect.stringMatching(/^Some of its parts were moved/) as string,
+      });
+      expect((await moved(bigger, { cls: 'Prop' })).gaps).toHaveLength(1);
+    });
+  });
+
+  describe('somebody StoryStage stands its own way', () => {
+    // Our standing: elbows bent, and arms lower than the model's own.
+    const stand: Record<string, Quat> = {
+      leftUpperArm: about('z', 25),
+      leftLowerArm: about('x', 40),
+      rightUpperArm: about('z', -25),
+      rightLowerArm: about('x', 40),
+      leftUpperLeg: about('x', 12),
+      leftLowerLeg: about('x', 18),
+      head: about('y', 4),
+    };
+    const undone = ({ x, y, z, w }: Quat): Quat => ({ x: -x, y: -y, z: -z, w });
+    const back = new Map(Object.entries(stand).map(([j, q]) => [j as JointName, undone(q)]));
+    const bones = {
+      LEFT_SHOULDER: about('y', 90),
+      LEFT_ELBOW: null,
+      LEFT_KNEE: null,
+      HEAD: null,
+      LEFT_THUMB: null,
+    };
+    const come = (turns: Record<string, Quat>, standing = () => Promise.resolve(back)) =>
+      withPoses(imported({ witch: turns }), () => Promise.resolve(glb(bones)), standing);
+    /** Where the stage draws a joint, from rest: how it stands, then the set-up's turn. */
+    const drawn = (joints: Readonly<Record<string, Quat>> | undefined, joint: string) =>
+      mul(stand[joint]!, joints?.[joint] ?? WHOLE);
+
+    it('is drawn as Alice had them, with the whole of an arm that was posed', async () => {
+      const joints = jointsOf(await come({ LEFT_ELBOW: about('y', 60), HEAD: about('x', 30) }));
+      near(drawn(joints, 'leftLowerArm'), about('y', 60));
+      near(drawn(joints, 'head'), about('x', 30));
+      // Nobody posed the upper arm, but the hand would be elsewhere if it hung our way.
+      near(drawn(joints, 'leftUpperArm'), WHOLE);
+      // The other arm, and the legs, go on standing as everybody does.
+      expect(Object.keys(joints!).sort()).toEqual(['head', 'leftLowerArm', 'leftUpperArm']);
+    });
+
+    it('has only the joint that was posed in a leg, or a hand', async () => {
+      const joints = jointsOf(await come({ LEFT_KNEE: about('x', 50), LEFT_THUMB: about('z', 9) }));
+      near(drawn(joints, 'leftLowerLeg'), about('x', 50));
+      expect(Object.keys(joints!)).toHaveLength(2);
+      expect(joints).not.toHaveProperty('leftUpperLeg');
+      expect(joints).not.toHaveProperty('leftUpperArm');
+    });
+
+    it('leaves out a joint Alice posed just as we stand', async () => {
+      const joints = jointsOf(
+        await come({ LEFT_ELBOW: stand['leftLowerArm']!, HEAD: about('x', 9) }),
+      );
+      expect(joints).not.toHaveProperty('leftLowerArm');
+      expect(joints).toHaveProperty('head');
+    });
+
+    it('keeps a pose as it was where the stage can’t say, or for a joint it doesn’t give', async () => {
+      const turns = { LEFT_ELBOW: about('y', 60) };
+      const before = await come(turns, () => Promise.resolve(null as never));
+      expect(jointsOf(before)).toEqual({ leftLowerArm: expect.anything() as unknown });
+      near(jointsOf(before)?.['leftLowerArm'], about('y', 60));
+      expect(await come(turns, () => Promise.reject(new Error('no')))).toEqual(before);
+      expect(await come(turns, () => Promise.resolve(new Map()))).toEqual(before);
+      expect(before.report.gaps.map((g) => g.what)).toEqual(['the fog']);
+    });
+
+    it('asks once for each model, and only when somebody is posed', async () => {
+      const standing = vi.fn(() => Promise.resolve(back));
+      const file = () => Promise.resolve(glb(bones));
+      const still = { HEAD: about('y', 0.1) };
+      await withPoses(imported({ one: still }), file, standing);
+      expect(standing).not.toHaveBeenCalled();
+      const posed = { HEAD: about('y', 20) };
+      await withPoses(imported({ one: posed, two: posed }), file, standing);
+      expect(standing).toHaveBeenCalledTimes(1);
+      expect(standing).toHaveBeenCalledWith(expect.any(Uint8Array), 'Biped');
+    });
   });
 
   it('reads one of the world’s own models from the files that came with it', async () => {

@@ -200,13 +200,10 @@ describe('Show me where', () => {
     expect(step('click', 'screening')).toBe('film');
   });
 
-  it('finds Choose a folder… where the browser saves into a folder', () => {
-    page(`<div role="dialog"><button id="folder">Choose a folder…</button></div>`);
-    expect(found('check-and-export', 'save')?.id).toBe('folder');
-  });
-
   it('finds Save it once the film is made but not saved', () => {
-    page(`<div role="dialog"><button id="again">Save it</button></div>`);
+    page(
+      `<div role="dialog"><button id="again">Save it</button><button>Export film</button></div>`,
+    );
     expect(found('check-and-export', 'save')?.id).toBe('again');
   });
 

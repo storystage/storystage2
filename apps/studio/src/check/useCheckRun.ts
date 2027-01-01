@@ -93,6 +93,10 @@ export function useCheckRun({
     const stop = new AbortController();
     stopping.current = stop;
     const film = studio.production;
+    // From the press, though its parts and models are still to load: whatever gives way to a check
+    // would begin meanwhile, only to be stopped.
+    setFailed(false);
+    setRunning({ scope, done: 0, total: framesIn(film, scope) });
     try {
       // The runner and the export's model list load with the first check, not with the studio.
       const [{ checkFilm, checkScene, sameOrNew }, { usedModels }, stages, playback] =
@@ -106,8 +110,6 @@ export function useCheckRun({
       const worker = startWorker ?? playback!.startRuntimeWorker;
       await models.prepare(usedModels(film));
       if (stop.signal.aborted) return;
-      setFailed(false);
-      setRunning({ scope, done: 0, total: framesIn(film, scope) });
       const hidden = await make(hiddenCanvas(), { hidden: true, models: models.source });
       try {
         const common = {

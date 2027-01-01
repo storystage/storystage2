@@ -41,6 +41,13 @@ export class FilmPictures {
     return null;
   }
 
+  /** The files as they are now, for an export: another film can open while it goes on. */
+  copy(): FilmPictures {
+    const copy = new FilmPictures();
+    copy.reset(this.#bytes);
+    return copy;
+  }
+
   /** Every file kept, by its path in the film. */
   all(): ReadonlyMap<string, Uint8Array> {
     return this.#bytes;

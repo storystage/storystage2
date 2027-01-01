@@ -41,7 +41,7 @@ describe('readA3w', () => {
       },
     ]);
     expect([...r.file.sounds]).toEqual([['dog bark', 'resources/bark.wav']]);
-    expect(r.file.pictures).toEqual(['my wall']);
+    expect(r.file.pictures).toEqual(new Map([['my wall', 'resources/wall.png']]));
   });
 
   it('knows an export by what’s in it', () => {
@@ -128,7 +128,7 @@ describe('readA3w', () => {
     if ('code' in parts) throw new Error(parts.code);
     expect([...parts.models.keys()]).toEqual(['models/Tiger/']);
     expect([...parts.models.get('models/Tiger/')!.keys()]).toEqual(['Tiger_Default.glb']);
-    expect([...parts.sounds]).toEqual([['resources/bark.wav', new Uint8Array([1, 2])]]);
+    expect([...parts.others]).toEqual([['resources/bark.wav', new Uint8Array([1, 2])]]);
   });
 });
 

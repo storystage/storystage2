@@ -202,11 +202,11 @@ export const WHERE: Readonly<Record<string, Readonly<Record<string, Finder>>>> =
     // Export film, above the film, then in its window once that's open.
     save: (doc) => {
       const dialog = [...doc.querySelectorAll('[role="dialog"]')].find(shown);
-      // Export film starts it; once the film is made, Save it (or Choose a folder…) saves it.
+      // Export film starts it. Once the film is made, Save it saves it, where that's still to do:
+      // Export film is beside it then, for a film that's changed.
       return dialog
-        ? (named(dialog, BUTTON, screening['export.start']) ??
-            named(dialog, BUTTON, screening['export.saveAgain']) ??
-            named(dialog, BUTTON, screening['export.chooseFolder']))
+        ? (named(dialog, BUTTON, screening['export.saveAgain']) ??
+            named(dialog, BUTTON, screening['export.start']))
         : named(doc, BUTTON, words.t('screening.exportFilm'));
     },
   },

@@ -85,6 +85,8 @@ export async function browserFilm(
   name: string,
   limit = FILM_DISK_LIMIT,
 ): Promise<FilmWriter> {
+  // Every browser's own folder has this. An old asset kit's stand-in hasn't (S4 and S8, 29 Dec 2026).
+  if (typeof folder.removeEntry !== 'function') throw new FileError('unsupported');
   const stem = await freeName(folder, safeFileName(name));
   const film = `${stem}.mp4`;
   const remove = (file: string) => folder.removeEntry(file).catch(() => undefined);

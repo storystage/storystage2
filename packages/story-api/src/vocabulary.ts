@@ -189,6 +189,14 @@ export const PICTURE_LAYOUTS = ['net'] as const;
 export type PictureLayout = (typeof PICTURE_LAYOUTS)[number];
 
 /**
+ * How the picture on a simple shape is lit, where that isn't the usual way (format 1.21.0): `scene`,
+ * as bright as its file by day and dim at night. The usual way, which nothing names, is always as
+ * bright as its file, as a billboard's is.
+ */
+export const PICTURE_LIGHTS = ['scene'] as const;
+export type PictureLight = (typeof PICTURE_LIGHTS)[number];
+
+/**
  * Whether an object can show a picture there (format 1.21.0): a billboard has a front and a back, and
  * a simple shape has one picture, its `front`. 3D text, a labelled outline and
  * Backstage's models have none.
@@ -212,8 +220,9 @@ export const STARTING_SIZE: Readonly<Record<StandInShape, Vec3>> = {
   disc: { x: 1, y: 0.01, z: 1 },
   ring: { x: 1, y: 0.25, z: 1 },
   billboard: { x: 1, y: 1, z: 0.01 },
-  // Only how tall its lines are means anything.
-  text: { x: 0.01, y: 1, z: 0.01 },
+  // Its lines are 1 metre tall, and its letters 8% as thick as they are tall (the owner, 31 Dec
+  // 2026): `TEXT_LETTERS` × 0.08. Its width means nothing.
+  text: { x: 0.01, y: 1, z: 0.0625 },
 };
 
 /**
@@ -303,13 +312,26 @@ export interface SceneObjectSetup {
    * it's shown whole. Only the Alice import sets it, and it goes when the picture does.
    */
   readonly pictureLayout?: PictureLayout;
+  /**
+   * How the picture on a simple shape is lit (format 1.21.0), a learner's choice about the shape. Only
+   * beside its `frontPicture`. Left out, it's always as bright as its file. Another picture put there
+   * keeps it, and it goes when the picture is taken off.
+   */
+  readonly pictureLight?: PictureLight;
   /** The object this one rides on (Alice's vehicle). Default: the scene. */
   readonly vehicle?: ObjectId | null;
   /**
    * Its pose (07-ux section 7.2): each joint's turn from its rest pose, in the joint's own axes,
-   * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
+   * as a unit quaternion. Joints only turn (decision 0051; but see `jointPlaces`, 0109). A joint
+   * left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
+  /**
+   * How far a joint is from where its model has it, before any turn (format 1.21.0; spec 25), with
+   * all that hangs from it. In metres at the model's own size, along the axes the joint has at
+   * rest. A joint left out is where the model has it. Only an Alice world sets it, for now.
+   */
+  readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
   /**
    * A light's own values where the set-up changes them, over its Backstage item's (spec 21,
    * section 5). A stand-in with this is a light too. It means nothing on anything else.
@@ -344,6 +366,16 @@ export interface SceneSetup {
   /** Backstage's Backdrops section: ground, sky, lighting and fog. */
   readonly backdrop: {
     readonly ground?: BackstageId;
+    /**
+     * How solid the ground is all through the scene, 0 (can't be seen) to 1 (format 1.21.0). Left
+     * out, it's the ground's own. Only beside a `ground`.
+     */
+    readonly groundOpacity?: number;
+    /**
+     * Whether a camera outside the Room sees into it, as in Alice (format 1.21.0). Left out, its
+     * walls are solid from both sides. Only beside a `ground`, and it means nothing but in the Room.
+     */
+    readonly roomOpen?: boolean;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */

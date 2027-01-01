@@ -138,6 +138,36 @@ async function main() {
     file: await inspect(withSound.bytes),
   };
 
+  // Written as it's made (11.11), into bytes here: the same film, in pieces, some going back.
+  const written: { at: number; bytes: Uint8Array }[] = [];
+  const toFile = await exportMp4({
+    seconds: 2,
+    renderFrame: canvasFrames(),
+    audio: tone(2),
+    file: {
+      write: async (at, bytes) => void written.push({ at, bytes: bytes.slice() }),
+      discard: async () => {
+        throw new Error('discarded');
+      },
+    },
+  });
+  const whole = new Uint8Array(toFile.size);
+  // Never past the end of what's written: the app refuses a gap.
+  let end = 0;
+  let gaps = 0;
+  for (const { at, bytes } of written) {
+    if (at > end) gaps++;
+    end = Math.max(end, at + bytes.byteLength);
+    whole.set(bytes, at);
+  }
+  result.toFile = {
+    kept: toFile.bytes !== null,
+    gaps,
+    writes: written.length,
+    most: Math.max(...written.map((w) => w.bytes.byteLength)),
+    file: await inspect(whole.buffer),
+  };
+
   const raw = await exportMp4({ seconds: 1, renderFrame: rgbaFrames() });
   result.rawFrames = { ms: raw.ms, file: await inspect(raw.bytes) };
 

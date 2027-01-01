@@ -36,8 +36,9 @@ type EnumOf<K extends keyof typeof ENUMS> = (typeof ENUMS)[K][number];
 export type Target = ObjectId | { readonly object: ObjectId; readonly joint: JointName };
 
 /**
- * Which axes a relative command uses: the scene's, the object's own (as they are when the
- * command starts), or another object's or a marker's (Alice's "as seen by").
+ * Which axes a relative command uses: the scene's, the object's own, or another object's or a
+ * marker's (Alice's "as seen by"). They're as they are when the command starts, but for a move by
+ * the object's own, which follows its turns.
  */
 export type Space = 'scene' | 'self' | { readonly asSeenBy: ObjectId };
 
@@ -109,7 +110,10 @@ interface Timed {
 }
 
 export type StageCommand =
-  /** Move by a distance, in metres, along the given axes. */
+  /**
+   * Move by a distance, in metres, along the given axes. Along its own (`self`), it goes the way it
+   * faces at each moment, so a turn meanwhile bends its path (spec 02, section 2, rule 3).
+   */
   | (Timed & { readonly kind: 'translate'; readonly by: Vec3; readonly space: Space })
   /** Turn about an axis, in turns (Alice's "revolutions": 0.25 is a quarter turn). */
   | (Timed & {

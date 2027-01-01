@@ -48,8 +48,9 @@ export interface PolicyInForce {
   readonly speech: { readonly dictation: boolean };
   readonly backstage: { readonly import: BackstageImport; readonly search: boolean };
   /**
-   * Whether anybody can add or change a picture on a billboard. With `false`, an Alice world comes
-   * in without its pictures; those already in a film stay, and can be removed (spec 05 section 3.3).
+   * Whether anybody can add or change a picture on a billboard or a 3D shape. With `false`, an Alice
+   * world comes in without its pictures; those already in a film stay, and can be removed (spec 05
+   * section 3.3).
    */
   readonly pictures: { readonly add: boolean };
   readonly progress: {

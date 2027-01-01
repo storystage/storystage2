@@ -2,18 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import {
+  backstageId,
   IDENTITY,
   micros,
   objectId,
   type SceneObjectSetup,
   type SceneSetup,
 } from '@storystage/story-api';
+import { resolveBackdrop } from '../backdrops.ts';
 import { cmd } from '../testing/conformance.ts';
 import { FakeStage } from '../testing/fake-stage.ts';
 import { fitted } from './board.ts';
 import { headlessEngine } from './headless.ts';
 import { drawnSizes, PICTURE_MEMORY } from './pictures.ts';
 import { BabylonStage } from './stage.ts';
+import { inThisLight } from './stand-in.ts';
 
 const sign = objectId('sign');
 
@@ -282,6 +285,116 @@ describe('pictures on a billboard', () => {
     const taken = (bytes.reduce((a, b) => a + b, 0) * 4) / 3;
     expect(taken).toBeLessThanOrEqual(PICTURE_MEMORY);
     expect(taken).toBeGreaterThan(0.97 * PICTURE_MEMORY);
+  });
+
+  it('goes round a simple shape until it’s painted, as bright as its file or lit', async () => {
+    for (const shape of ['box', 'ball', 'cylinder', 'cone', 'disc', 'ring'] as const)
+      for (const [pictureLayout, pictureLight] of [
+        [undefined, undefined],
+        ['net', undefined],
+        [undefined, 'scene'],
+        ['net', 'scene'],
+      ] as const) {
+        const model = { standIn: 'Shape', shape, size: { x: 1, y: 1, z: 1 } };
+        const { stage } = await load(
+          setup({
+            class: 'Prop',
+            model,
+            frontPicture: 'square',
+            ...(pictureLayout && { pictureLayout }),
+            ...(pictureLight && { pictureLight }),
+          }),
+          {
+            square: png(10, 10),
+          },
+        );
+        const shown = () =>
+          sceneOf(stage)
+            .meshes.filter((m) => m.name.startsWith('sign') && m.isEnabled())
+            .map((m) => m.name);
+        // A learner's lies on the shape. Alice's is the shape itself.
+        const withPicture = [...(pictureLayout ? [] : [`sign ${shape}`]), 'sign picture'];
+        const paint = (at: number, colour: string | null) =>
+          cmd(at, 1, { object: objectId('sign'), kind: 'paint', paint: colour });
+        expect(shown()).toEqual(withPicture);
+        const { material } = sceneOf(stage).meshes.find((m) => m.name === 'sign picture')!;
+        const surface = material as StandardMaterial;
+        const isLit = pictureLight === 'scene';
+        expect(surface.disableLighting).toBe(!isLit);
+        expect(surface.emissiveColor.toHexString()).toBe(isLit ? '#000000' : '#FFFFFF');
+        // A learner's lies on the shape, which casts the same shadow.
+        const casting = sceneOf(stage).customRenderTargets.flatMap((t) => t.renderList ?? []);
+        expect(casting.map((m) => m.name)).toContain(
+          pictureLayout ? 'sign picture' : `sign ${shape}`,
+        );
+        const own = surface.diffuseColor.r;
+        if (isLit) expect(own).toBeGreaterThan(1);
+        else expect(own).toBe(1);
+        stage.schedule([paint(1, 'red'), paint(3, null)]);
+        stage.seek(micros(1.5));
+        expect(shown()).toEqual([`sign ${shape}`]);
+        stage.seek(micros(3.5));
+        expect(shown()).toEqual(withPicture);
+        expect(surface.diffuseColor.asArray()).toEqual([own, own, own]);
+      }
+  });
+
+  it('lit by the scene, has its file’s colours by day under any sky, and is dim at night', () => {
+    // How the lights show a white one that faces the camera, 0 to 1.
+    const white = (name: string) => {
+      const { above } = resolveBackdrop({
+        lighting: backstageId(`storystage/Lighting/${name}`),
+      }).lighting;
+      const { r, g, b } = inThisLight(above);
+      return [above.r * r, above.g * g, above.b * b].map((c) => Math.min(1, c * 0.68));
+    };
+    for (const name of ['clearDay', 'cloudy', 'sunset', 'ice', 'northwestForest', 'amazon'])
+      for (const c of white(name)) expect(c, name).toBeGreaterThan(0.97);
+    const [r, g, b] = white('night');
+    expect(Math.max(r!, g!)).toBeLessThan(0.35);
+    expect(b).toBeLessThan(0.6);
+    // A strong colour that a learner gives the light still shows on it.
+    expect(0.68 * 0.1 * inThisLight({ r: 1, g: 0.5, b: 0.1 }).b).toBeLessThan(0.35);
+    // Getting dark, it never gets brighter.
+    const grey = Array.from(
+      { length: 101 },
+      (_, i) => (i / 100) * inThisLight({ r: i / 100, g: i / 100, b: i / 100 }).r,
+    );
+    for (const [i, c] of grey.entries())
+      if (i) expect(c).toBeGreaterThanOrEqual(grey[i - 1]! - 1e-9);
+  });
+
+  it('has shadows fall on it on a shape, but not on a billboard', async () => {
+    const model = { standIn: 'Shape', shape: 'box', size: { x: 1, y: 1, z: 1 } } as const;
+    const shape = { class: 'Prop', model, frontPicture: 'square' } as const;
+    const { stage } = await load(setup({ frontPicture: 'square' }, shape), {
+      square: png(10, 10),
+    });
+    const isShaded = (name: string) =>
+      !!sceneOf(stage)
+        .meshes.find((m) => m.name === name)!
+        .material!.pluginManager?.getPlugin('StageShadow');
+    expect(isShaded('sign1 picture')).toBe(true);
+    expect(isShaded('sign front picture')).toBe(false);
+  });
+
+  it('changes its light on a shape as soon as the set-up says so', async () => {
+    const model = { standIn: 'Shape', shape: 'box', size: { x: 1, y: 1, z: 1 } } as const;
+    const box = (more: object) =>
+      setup({ class: 'Prop', model, frontPicture: 'square', ...more } as Partial<SceneObjectSetup>);
+    const { stage } = await load(box({}), { square: png(10, 10) });
+    const isLit = () => {
+      const { material } = sceneOf(stage).meshes.find((m) => m.name === 'sign picture')!;
+      return !(material as StandardMaterial).disableLighting;
+    };
+    expect(isLit()).toBe(false);
+    await stage.load(box({ pictureLight: 'scene' }));
+    expect(isLit()).toBe(true);
+    await stage.load(box({}));
+    expect(isLit()).toBe(false);
+    // One from a newer film is drawn the usual way.
+    await stage.load(box({ pictureLight: 'moon' }));
+    expect(isLit()).toBe(false);
   });
 
   it('is read once for scenes that follow each other, and let go when none shows it', async () => {

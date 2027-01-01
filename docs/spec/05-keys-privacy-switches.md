@@ -194,7 +194,7 @@ Every platform uses these key names. Names are case-sensitive.
 | `study.enabled` | `true`, `false` | `false` | `false` | Yes, for `true` |
 | `backstage.import` | `off`, `teacher`, `learners` | `teacher` | `off` | Yes, for `learners` |
 | `backstage.search` | `true`, `false`: Poly Pizza search for teachers; learners never see it (decision 0058) | `true` | `false` | Yes, for `true` |
-| `pictures.add` | `true`, `false`: whether anybody can add or change a picture on a billboard. With `false`, an Alice world comes in without its pictures, and those already in a film stay and can be removed | `true` | `false` | Yes, for `true` |
+| `pictures.add` | `true`, `false`: whether anybody can add or change a picture on a billboard or a 3D shape. With `false`, an Alice world comes in without its pictures, and those already in a film stay and can be removed | `true` | `false` | Yes, for `true` |
 | `progress.save` | `true`, `false`: whether the app remembers where somebody has got to in a film they play (6.8). `false` from the school also deletes what's saved (decision 0099) | `true` | `false`, and nothing is deleted | Yes, for `true` |
 | `update.channel` | `stable`, `pilot`, `off` (section 4) | `stable` | `off` | Yes |
 | `update.pin` | A version, such as `1.4.2`, or empty for none | none | none | Yes |
@@ -736,7 +736,7 @@ In the Tauri desktop apps (`tauriPicker`), the system's dialog is opened by the 
 | Command | Takes | Gives |
 |---|---|---|
 | `picker_kind` | | `native` on desktop, Android and iPad |
-| `picker_save` | The copy as a raw body; its suggested name in `x-storystage-name` | Nothing, or `cancelled` |
+| `picker_save` | A file as a raw body: a copy of a film, a script, a model pack, study logs or an Alice report; its suggested name in `x-storystage-name`. On desktop the window offers that name's own kind of file (`picked::save_kind`), as Windows puts the offered ending on a name whose own it doesn't know | Nothing, or `cancelled` |
 | `picker_save_film` | An exported film's files one after another as a raw body; `mp4:1234,vtt:56,srt:78` in `x-storystage-files`; the name to suggest, already plain, in `x-storystage-name` | Nothing, or `cancelled` |
 | `picker_open` | | One raw reply: the name's length in four bytes (big-endian), the name, then the file |
 | `picker_collect_start` | | A session, once the teacher has picked a folder |

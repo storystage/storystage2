@@ -147,6 +147,19 @@ export function SceneKeyButtons(props: SceneKeyButtonsProps) {
     },
     [film],
   );
+  // The page isn't told of a key let go while the browser's own menu is open. An on-screen button
+  // that's kept on, and a gamepad, are as they were.
+  useEffect(() => {
+    if (!active) return;
+    const menu = (e: MouseEvent) => {
+      const { controls: its } = now.current;
+      if (e.defaultPrevented || !its) return;
+      film.typed.clear();
+      type(its);
+    };
+    window.addEventListener('contextmenu', menu);
+    return () => window.removeEventListener('contextmenu', menu);
+  }, [active, film, type]);
   // What's held goes on into the next scene, as nothing more comes from a finger that's kept still,
   // and an event there for letting go mustn't run while nobody has. What the scene hasn't got is
   // let go.

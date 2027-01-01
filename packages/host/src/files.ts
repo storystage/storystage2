@@ -148,6 +148,11 @@ export const FILE_ERROR_CODES = [
   'too_big',
   /** The person closed the system's file picker. */
   'cancelled',
+  /**
+   * The folder can't do what's asked. No browser's own folder gives this: only a stand-in, as an
+   * old asset kit has.
+   */
+  'unsupported',
   'internal',
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];

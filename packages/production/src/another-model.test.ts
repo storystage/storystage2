@@ -410,16 +410,18 @@ describe('changeModel', () => {
       'net',
     );
     if ('code' in shown) throw new Error(shown.code);
-    const session = new ProductionSession(shown);
-    session.step(done(shown, s1, 'thing', aProp).step, 'stage');
+    const lit = withSetup(shown, { pictureLight: 'scene' }, 'thing');
+    const session = new ProductionSession(lit);
+    session.step(done(lit, s1, 'thing', aProp).step, 'stage');
     const chair = session.production();
     expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('frontPicture');
     expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('pictureLayout');
+    expect(objectOf(chair, s1, 'thing')).not.toHaveProperty('pictureLight');
     // It's in no file, and the film opens.
     expect(usedPictures(chair)).toEqual([]);
     expect(openProduction(saveProduction(chair)).status).toBe('ok');
     session.undo();
-    expect(session.production().scenes).toEqual(shown.scenes);
+    expect(session.production().scenes).toEqual(lit.scenes);
     expect(usedPictures(session.production())).toHaveLength(1);
   });
 
@@ -435,6 +437,32 @@ describe('changeModel', () => {
     expect(objectOf(other.step.production)).not.toHaveProperty('joints');
     expect(other.losesPose).toBe('all');
     expect(done(exampleProduction()).losesPose).toEqual([]);
+  });
+
+  it('puts joints back where the new model has them, and says so (spec 25)', () => {
+    const up = { x: 0, y: 0.25, z: 0 };
+    const turn = { x: 0, y: 1, z: 0, w: 0 };
+    const p = withSetup(exampleProduction(), {
+      joints: { [jointName('head')]: turn },
+      jointPlaces: { [jointName('head')]: up },
+    });
+    const same = done(p);
+    expect(same.losesPlaces).toBe(true);
+    expect(same.losesPose).toEqual([]);
+    expect(objectOf(same.step.production).joints).toEqual({ head: turn });
+    expect(objectOf(same.step.production)).not.toHaveProperty('jointPlaces');
+    expect(done(exampleProduction()).losesPlaces).toBe(false);
+  });
+
+  it('names a block that moves a joint the new model hasn’t got, as one that turns it', () => {
+    const p = exampleProduction();
+    const move = (name: string) =>
+      call(joint(it1(p), name), 'move', {
+        direction: { id: id(), kind: 'enum', type: 'MoveDirection', value: 'left' },
+        amount: amount(0.1),
+      });
+    const change = done(withBlocks(p, [move('head'), move('beak')]));
+    expect(change.joints.map((j) => j.joint)).toEqual(['beak']);
   });
 
   it('changes the class in the code and the set-up together, in one step that undoes', () => {

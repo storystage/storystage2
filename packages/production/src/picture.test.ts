@@ -23,7 +23,7 @@ import {
   type RedrawnPicture,
 } from './picture.ts';
 import { redrawPicture, type PictureCanvasApi } from './redraw-picture.ts';
-import { addObject, removeObject } from './objects.ts';
+import { addObject, removeObject, withObject } from './objects.ts';
 import { nameKeptFiles } from './saving.ts';
 import { duplicateScene } from './scenes.ts';
 import { ProductionSession } from './session.ts';
@@ -366,7 +366,7 @@ describe('withPicture', () => {
     expect(usedPictures(off)).toEqual([]);
   });
 
-  it('keeps how an Alice world lays its picture on a shape, until another is put there', async () => {
+  it('keeps how a shape’s picture lies and is lit, as long as each should last', async () => {
     const p = exampleProduction();
     const scene = p.scenes[0]!.id;
     const model = { standIn: 'Crate', shape: 'box' } as const;
@@ -406,10 +406,41 @@ describe('withPicture', () => {
     session.undo();
     expect(crate(session.production())).toEqual(crate(alice));
 
-    // A billboard has none, whoever asks.
+    // How it's lit is a choice about the shape: another picture keeps it, and none has none.
+    const light = (film: Production, pictureLight: 'scene' | null) =>
+      withObject(film, scene, 'crate', { pictureLight });
+    const dim = light(alice, 'scene') as Production;
+    expect(crate(dim)).toEqual({ ...crate(alice), pictureLight: 'scene' });
+    expect(crate(light(dim, null) as Production)).toEqual(crate(alice));
+    expect(light(plain, 'scene')).toMatchObject({ code: 'refused' });
+    const changed = withPicture(dim, scene, 'crate', 'front', own) as Production;
+    expect(crate(changed)).toEqual({
+      ...crate(plain),
+      frontPicture: own.id,
+      pictureLight: 'scene',
+    });
+    const taken = setPicture(dim, scene, 'crate', 'front', null, 'Take the picture off crate');
+    if (!taken.ok) throw new Error(taken.refusal.code);
+    const dimmed = new ProductionSession(dim);
+    dimmed.step(taken.step, 'stage');
+    expect(crate(dimmed.production())).toEqual(crate(plain));
+    dimmed.undo();
+    expect(crate(dimmed.production())).toEqual(crate(dim));
+    const kept = saveProduction(dim, files);
+    const again = openProduction(kept);
+    if (again.status !== 'ok') throw new Error(again.message ?? again.status);
+    expect(again.production).toEqual(dim);
+    const gone = openProduction(altered(kept, { [`pictures/${picture.file}`]: null }));
+    if (gone.status !== 'ok') throw new Error(gone.message ?? gone.status);
+    expect(crate(gone.production)).toEqual(crate(plain));
+
+    // A billboard has neither, whoever asks.
     const { p: signs } = await signed(png(300, 100));
     const board = withPicture(signs, scene, 'sign', 'front', picture, 'net') as Production;
     expect(board.scenes[0]!.setup.objects.at(-1)).not.toHaveProperty('pictureLayout');
+    expect(withObject(board, scene, 'sign', { pictureLight: 'scene' })).toMatchObject({
+      code: 'refused',
+    });
   });
 
   it('is only for a billboard or a shape', async () => {

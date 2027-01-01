@@ -2,7 +2,7 @@ import { browserHost, POLICY_COMMAND, type Invoke } from '@storystage/host';
 import { NATIVE_COMMANDS, offTransport } from '@storystage/prompter';
 import { describe, expect, it, vi } from 'vitest';
 import policyInForce from '../../desktop/src-tauri/policy/fixtures/policy-in-force.json';
-import { inTauri, inWindowsApp, startHost } from './startHost.ts';
+import { inTauri, inWindowsApp, startHost, whichComputer } from './startHost.ts';
 
 // The host the studio starts on: the apps' native layer inside Tauri, the browser's otherwise.
 
@@ -37,6 +37,17 @@ describe('startHost', () => {
     expect(inWindowsApp(app, windows)).toBe(true);
     expect(inWindowsApp(app, mac)).toBe(false);
     expect(inWindowsApp({}, windows)).toBe(false);
+  });
+
+  it('knows a Chromebook, a Mac and the Windows app', () => {
+    const chrome = (system: string) =>
+      `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`;
+    expect(whichComputer(chrome('X11; CrOS x86_64 14541.0.0'))).toBe('chromebook');
+    expect(whichComputer(chrome('Macintosh; Intel Mac OS X 10_15_7'))).toBe('mac');
+    const windows = chrome('Windows NT 10.0; Win64; x64');
+    expect(whichComputer(windows)).toBeUndefined();
+    expect(whichComputer(windows, { __TAURI_INTERNALS__: {} })).toBe('windowsApp');
+    expect(whichComputer(chrome('X11; Linux x86_64'))).toBeUndefined();
   });
 
   it('starts on the native layer inside an app, reading its version through Tauri', async () => {

@@ -456,8 +456,10 @@ describe('the words the video step finds its way by', () => {
   const just = (words: string, message: string) => message === words;
   const has = (words: string, message: string) => message.replaceAll('\u2019', "'").includes(words);
   // Where the app keeps each, and how much of the message the video step looks for.
+  // `chooseFolder` isn't among them: only a web app from before 11.11 has it, which asks once the
+  // film is made. Kits up to 0.4.0 need it, so a kit that works with both is out before 11.11 is.
   const WHERE: Record<
-    keyof typeof APP_WORDS,
+    Exclude<keyof typeof APP_WORDS, 'chooseFolder'>,
     [how: (words: string, message: string) => boolean, ...messages: string[]]
   > = {
     filmMenu: [starts, 'studio film.menu', 'studio film.menuOf'],
@@ -474,7 +476,6 @@ describe('the words the video step finds its way by', () => {
       'screening export.start',
     ],
     titleCard: [starts, 'screening export.titleCard'],
-    chooseFolder: [starts, 'screening export.chooseFolder'],
     checkGood: [starts, 'screening export.noFlags'],
     checkFound: [starts, 'screening export.flags.one', 'screening export.flags.other'],
     checkFailed: [starts, 'screening export.checkFailed'],
