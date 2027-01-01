@@ -16,6 +16,7 @@ import {
   STORY_CLASSES,
   TEXT_LETTERS,
   TEXT_MODEL_LENGTH,
+  backstageId,
   type BackstageId,
   type Quat,
   type SceneObjectSetup,
@@ -62,6 +63,16 @@ export interface AliceSwap {
   /** The Backstage model's name. */
   readonly model: string;
 }
+
+/** StoryStage's Room, which is the size of Alice's and in the same place. */
+const ROOM = backstageId('storystage/Ground/room');
+
+/** How Alice paints a room to begin with, as ours is. */
+const ROOM_PAINTS: Readonly<Record<string, string>> = {
+  setFloorPaint: 'REDWOOD',
+  setWallPaint: 'YELLOW',
+  setCeilingPaint: 'WHITE',
+};
 
 /** A scene field: an object, the camera or the ground. */
 export interface WorldField {
@@ -441,6 +452,12 @@ function inkHeight(text: string): number {
   return top + (/[gjpqyQ,;()[\]{}|@$_]/.test(text) ? 0.21 : 0);
 }
 
+/**
+ * How thick letters come in, for their height: as StoryStage's own are (the owner, 31 December
+ * 2026). Alice's are 2%, which from the side is hardly there.
+ */
+const TEXT_THICKNESS = 0.08;
+
 /** Alice's letters are 12 high before they're scaled, and start scaled to 1 metre. */
 const ALICE_LETTERS = 12;
 
@@ -455,12 +472,12 @@ function textSize(text: string, size: Vec3 | null, scale: Vec3 | null): Vec3 {
       : size && size.y > 0
         ? size.y / inkHeight(text)
         : 1;
-  // Only the height counts. The width is about what its words come to.
+  // The height and thickness count. The width is about what its words come to.
   return {
     x: size && size.x > 0 && !scale ? size.x : Math.max(1, [...text].length) * 0.55 * letters,
     // Alice gives the letters' size, and `StandIn.size` the whole line's.
     y: letters / TEXT_LETTERS,
-    z: 0.02 * letters,
+    z: TEXT_THICKNESS * letters,
   };
 }
 
@@ -545,6 +562,7 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   const reported = new Set<string>();
   let cameraName: string | null = null;
   let groundName: string | null = null;
+  let roomName: string | null = null;
   /** Properties of the scene's that didn't come in, each reported already. */
   const leftOut = new Set<string>();
 
@@ -558,6 +576,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     else if (apiClass === 'Marker') {
       markerNames.set(name, f);
       continue;
+    } else if (aliceClass === 'SRoom' && roomName === null) {
+      // The scene's backdrop, as our Room is. A second one is left out, and reported.
+      roomName = name;
+      continue;
     }
     if (!apiClass || !(STORY_CLASSES as readonly string[]).includes(apiClass)) {
       if (holdsValue(type)) {
@@ -568,7 +590,10 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
         kind: 'class',
         what: `${words(name)}, Alice’s ${aliceClass ?? 'unknown thing'}`,
         where,
-        why: 'StoryStage has no kind of object like it, so it was left out.',
+        why:
+          aliceClass === 'SRoom'
+            ? 'A scene in StoryStage can have only one room, so this one was left out.'
+            : 'StoryStage has no kind of object like it, so it was left out.',
       });
       leftOut.add(name);
       continue;
@@ -669,6 +694,8 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   let groundAppearance: string | null | undefined;
   /** How see-through the ground is made, where it's neither solid nor out of sight. */
   let groundOpacity: number | null = null;
+  /** Alice's room: what it's painted that ours isn't, and whether it's been moved from its place. */
+  const room = { ownPaint: false, opacity: 1, moved: false };
   /** The scene's sky, lights and fog, by the call that sets each. */
   const sceneCalls = new Map<string, { statement: AliceNode; value: AliceNode | null }[]>();
 
@@ -694,6 +721,18 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
     const argument = (i: number) =>
       nodeProp(listProp(call, 'requiredArguments')[i] ?? call, 'expression');
     if (onField !== null && leftOut.has(onField)) continue;
+    if (onField !== null && onField === roomName) {
+      const given = argument(0);
+      if (name in ROOM_PAINTS) room.ownPaint ||= enumName(given) !== ROOM_PAINTS[name];
+      else if (name === 'setOpacity')
+        room.opacity = Math.min(1, Math.max(0, numberOf(given) ?? room.opacity));
+      else if (name === 'setVehicle') room.moved ||= given?.type !== 'ThisExpression';
+      else if (name === 'setPositionRelativeToVehicle')
+        room.moved ||= (numbersOf(given, 'Position') ?? []).some((v) => Math.abs(v) > 0.005);
+      else if (name === 'setOrientationRelativeToVehicle')
+        room.moved ||= Math.abs(numbersOf(given, 'Orientation')?.[3] ?? 1) < 0.9999;
+      continue;
+    }
     const joint = /^set(Orientation|Position)RelativeToVehicle$/.exec(name)?.[1];
     const poser = joint && target?.type === 'MethodInvocation' ? partOf(target) : null;
     if (poser !== null) {
@@ -1117,11 +1156,32 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
   // One nobody could see isn't there to look at, so the scene has none.
   const solid = groundOpacity as number | null;
   const groundSeen = solid !== 0;
-  const ground = groundAppearance ? options.grounds?.[groundAppearance] : undefined;
+  // A scene has one ground, so a room takes its place, unless nobody could see the room.
+  const hasRoom = roomName !== null && room.opacity > 0;
+  const outside = groundAppearance ? options.grounds?.[groundAppearance] : undefined;
+  const ground = hasRoom ? ROOM : outside;
   // Said only where it isn't how solid that ground always is.
   const usual = ALICE_CLEAR_GROUNDS[groundAppearance ?? ''] ?? 1;
   const ownOpacity = solid !== null && Math.abs(solid - usual) > 0.005 ? solid : null;
-  if (groundAppearance !== undefined && !ground && groundSeen)
+  const ofRoom = (what: string, why: string) => gap({ kind: 'setUp', what, where, why });
+  if (hasRoom && room.ownPaint)
+    ofRoom(
+      'the room’s own colours or patterns',
+      'StoryStage’s Room has a wooden floor, yellow walls and a white ceiling, so it has those instead.',
+    );
+  if (hasRoom && room.opacity < 1)
+    ofRoom('the room’s opacity', 'StoryStage’s Room is always solid, so this one is too.');
+  if (hasRoom && room.moved)
+    ofRoom(
+      'where the room is',
+      'StoryStage’s Room is always in the middle of the scene, so this one is too. Check your people and things, and move any that are in the wrong place.',
+    );
+  if (hasRoom && groundAppearance !== undefined && groundSeen)
+    ofRoom(
+      'the ground outside the room',
+      'A scene in StoryStage has a room or a ground, not both, so this one has the room.',
+    );
+  if (!hasRoom && groundAppearance !== undefined && !ground && groundSeen)
     gap({
       kind: 'setUp',
       what: groundAppearance
@@ -1133,8 +1193,12 @@ export function importSetUp(program: AliceNode, options: WorldOptions = {}): Wor
 
   const setup: SceneSetup = {
     backdrop: {
-      ...(ground && groundSeen ? { ground } : {}),
-      ...(ground && groundSeen && ownOpacity !== null ? { groundOpacity: ownOpacity } : {}),
+      ...(ground && (hasRoom || groundSeen) ? { ground } : {}),
+      // Alice draws a room from inside only, and its cameras often stand outside, looking in.
+      ...(hasRoom ? { roomOpen: true } : {}),
+      ...(!hasRoom && ground && groundSeen && ownOpacity !== null
+        ? { groundOpacity: ownOpacity }
+        : {}),
       ...(sky ? { sky } : {}),
       ...(lighting ? { lighting } : {}),
       ...(foggy && fog > 0 ? { fog } : {}),

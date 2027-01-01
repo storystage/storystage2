@@ -89,7 +89,7 @@ export async function addAlicePictures(
     if (bytes && !made) {
       made = await importPicture(
         p,
-        { size: bytes.length, read: () => Promise.resolve(bytes) },
+        { size: bytes.length, read: () => Promise.resolve(withoutTurn(bytes)) },
         redraw,
       );
       drawn.set(bytes, made);
@@ -136,6 +136,31 @@ export async function addAlicePictures(
       counts: { ...report.counts, value: report.counts.value + gaps.length },
     },
   };
+}
+
+/**
+ * A photo without its camera's note of which way up it was held. Alice shows the picture as it's
+ * stored, whatever the note says; a browser would turn it. The note is in a JPEG's `Exif` part.
+ */
+export function withoutTurn(bytes: Uint8Array): Uint8Array {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+  let at = 2;
+  while (at + 10 <= bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1]!;
+    // The picture itself starts here, and no notes come after it.
+    if (marker === 0xda) break;
+    const end = at + 2 + ((bytes[at + 2]! << 8) | bytes[at + 3]!);
+    if (end <= at + 2 || end > bytes.length) break;
+    const name = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    if (marker === 0xe1 && name === 'Exif') {
+      const rest = new Uint8Array(bytes.length - (end - at));
+      rest.set(bytes.subarray(0, at));
+      rest.set(bytes.subarray(end), at);
+      return withoutTurn(rest);
+    }
+    at = end;
+  }
+  return bytes;
 }
 
 const isBoard = (p: Production, name: string): boolean => {

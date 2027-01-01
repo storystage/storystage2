@@ -311,6 +311,46 @@ function* resting(
   return { position: at.position, rotation: at.rotation, axes: at.rotation };
 }
 
+/** An imported Alice film's joint, moved out of its place (spec 25, section 2.4). */
+const jointMove = (
+  call: StoryCall,
+  joint: JointValue,
+  by: Vec3,
+  along: 'joint' | 'straight',
+): Command => ({
+  object: joint.object as ObjectId,
+  kind: 'jointMove',
+  joint: joint.joint as JointName,
+  by,
+  along,
+  ...timing(call),
+});
+
+/**
+ * Towards something, or away from it with a `sign` of -1. The stage works out an object's way. A
+ * joint's is worked out here, once, as the block starts, as in Alice; from the same place as the
+ * target, it's the scene's own +Z, as Alice has it.
+ */
+const towards = (sign: 1 | -1): StoryFunction =>
+  function* (call, context) {
+    const target = thing(call.args.target, 'target');
+    const amount = sign * number(call.args.amount, 'amount');
+    if (!isJoint(call.target))
+      return yield* perform(context, {
+        object: self(call),
+        kind: 'moveToward',
+        target,
+        amount,
+        ...timing(call),
+      });
+    const me = yield* drawn(thing(call.target, 'The object'), context);
+    const them = yield* drawn(target, context);
+    const way = sub(them.position, me.position);
+    const far = Math.hypot(way.x, way.y, way.z);
+    const by = far > 0 ? scale(way, amount / far) : scale(FORWARD, amount);
+    return yield* perform(context, jointMove(call, call.target, by, 'straight'));
+  };
+
 // ---- A joint that faces or lines up (spec 02, section 2b, rule 13) ----------------------------
 // The stage only turns a joint (decision 0051), so each of these works out one turn for it.
 
@@ -522,6 +562,7 @@ export const STORY_LIBRARY: StoryLibrary = {
     const way = MOVE_AXES[choice('MoveDirection', call.args.direction, 'direction')];
     const amount = number(call.args.amount, 'amount');
     const by = { x: way.x * amount, y: way.y * amount, z: way.z * amount };
+    if (isJoint(call.target)) return jointMove(call, call.target, by, 'joint');
     return { object: self(call), kind: 'translate', by, space: space(call), ...timing(call) };
   }),
   turn: procedure((call) =>
@@ -617,20 +658,8 @@ export const STORY_LIBRARY: StoryLibrary = {
     const by = turnBetween(me.rotation, them.rotation);
     return yield* turnJoint(call, call.target, context, me, by);
   },
-  moveToward: procedure((call) => ({
-    object: self(call),
-    kind: 'moveToward',
-    target: thing(call.args.target, 'target'),
-    amount: number(call.args.amount, 'amount'),
-    ...timing(call),
-  })),
-  moveAwayFrom: procedure((call) => ({
-    object: self(call),
-    kind: 'moveToward',
-    target: thing(call.args.target, 'target'),
-    amount: -number(call.args.amount, 'amount'),
-    ...timing(call),
-  })),
+  moveToward: towards(1),
+  moveAwayFrom: towards(-1),
   moveTo: procedure((call) => ({
     object: self(call),
     kind: 'moveTo',

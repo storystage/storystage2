@@ -1169,29 +1169,57 @@ describe('joints (spec 19, 5.2)', () => {
       });
   });
 
-  it('leave a note where Alice moves one, as ours only turn (0051)', () => {
-    const shoulder = invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
+  it('move, as they do in Alice (spec 25, section 2.4)', () => {
+    const shoulder = () => invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
     const { body, built } = build([
       statement(
-        invoke(shoulder, javaMethod('SMovableTurnable', 'move'), [
-          constant('MoveDirection', 'UP'),
-          num(0.25),
-        ]),
+        invoke(
+          shoulder(),
+          javaMethod('SMovableTurnable', 'move'),
+          [constant('MoveDirection', 'UP'), num(0.07)],
+          [['Duration', 'duration', num(0.5)]],
+        ),
       ),
-      statement(invoke(on(cat), javaMethod('SModel', 'say'), [text('Next')])),
+      statement(
+        invoke(shoulder(), javaMethod('SMovableTurnable', 'moveToward'), [on(camera), num(0.1)]),
+      ),
     ]);
-    expect(body.map((s) => s.kind)).toEqual(['comment', 'call']);
-    expect(body[0]).toMatchObject({
-      text: 'In Alice: cat’s right shoulder move. In StoryStage a joint turns, but it doesn’t move.',
-    });
-    expect(built.gaps).toEqual([
+    expect(built.gaps).toEqual([]);
+    expect(body).toMatchObject([
       {
-        kind: 'block',
-        what: 'cat’s right shoulder move',
-        where: 'Scene.myFirstMethod',
-        why: 'In StoryStage a joint turns, but it doesn’t move. A note takes its place.',
+        kind: 'call',
+        target: { callee: { name: 'getJoint' } },
+        callee: { name: 'move' },
+        args: { direction: { value: 'up' }, amount: { value: 0.07 } },
+        details: { duration: { value: 0.5 } },
       },
+      { kind: 'call', callee: { name: 'moveToward' }, args: { amount: { value: 0.1 } } },
     ]);
+    expect(valid(built)).toEqual([]);
+  });
+
+  it('leave a note where one moves by something else’s directions, or to something', () => {
+    const shoulder = () => invoke(on(cat), javaMethod('SBiped', 'getRightShoulder'));
+    const { body, built } = build([
+      statement(
+        invoke(
+          shoulder(),
+          javaMethod('SMovableTurnable', 'move'),
+          [constant('MoveDirection', 'UP'), num(0.25)],
+          [['AsSeenBy', 'asSeenBy', on(camera)]],
+        ),
+      ),
+      statement(invoke(shoulder(), javaMethod('SMovableTurnable', 'moveTo'), [on(camera)])),
+    ]);
+    const why = [
+      'In StoryStage a joint moves by its own directions, not by something else’s.',
+      'In StoryStage a joint can’t move to something else.',
+    ];
+    expect(body).toMatchObject([
+      { kind: 'comment', text: `In Alice: cat’s right shoulder move. ${why[0]}` },
+      { kind: 'comment', text: `In Alice: cat’s right shoulder move to. ${why[1]}` },
+    ]);
+    expect(built.gaps.map((g) => g.why)).toEqual(why.map((w) => `${w} A note takes its place.`));
     expect(valid(built)).toEqual([]);
   });
 });

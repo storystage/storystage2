@@ -291,8 +291,18 @@ export interface EntryBase {
   readonly params: readonly ParamDef[];
   /** Names in `DETAILS`. */
   readonly details: readonly string[];
+  /**
+   * More that only a film imported from Alice has: her scene is set up in no time, and a light's
+   * block here takes a second. One that's there counts, and an editor shows it, but nothing offers it.
+   */
+  readonly importedDetails?: readonly string[];
   /** What a detail left out means on this block, where it isn't what `DETAILS` says. */
   readonly leftOut?: Readonly<Record<string, string>>;
+  /**
+   * Only a film imported from Alice has it (spec 25, section 2.4). It works as any block does, but
+   * neither the editors nor Claude is offered it (`isOffered`).
+   */
+  readonly importedOnly?: true;
   readonly runs: Runs;
   readonly task: Task;
   /** The palette members (`palette.json`) this entry replaces: `SMovableTurnable.move`. */

@@ -6,7 +6,6 @@
 import {
   canAct,
   classOfType,
-  entriesOf,
   isKindOf,
   takesMarker,
   type ApiEntry,
@@ -15,6 +14,7 @@ import {
 import { defaultText, ownMove, ownNames, typesIn, unplannable } from './own-moves.ts';
 import type { Stage } from './plan-stage.ts';
 import { settingWords, type PlanWorld } from './plans.ts';
+import { stepEntriesOf } from './step-entry.ts';
 import { classOn, shortWords } from './variables.ts';
 import { splitJoint } from './values.ts';
 
@@ -107,7 +107,7 @@ function builtInBlocks(actor: string, stage: Stage): StepBlock[] {
   // One of an object's joints does a Joint's blocks: it turns, but doesn't move (6.11).
   const cls = splitJoint(actor) ? 'Joint' : classOn(stage, actor);
   if (!cls || !canAct(cls)) return [];
-  return entriesOf(cls)
+  return stepEntriesOf(cls)
     .filter((e) => e.kind === 'procedure')
     .map((entry) => ({
       name: entry.name,

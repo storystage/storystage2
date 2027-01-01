@@ -321,6 +321,22 @@ describe('the object a block is on', () => {
     expect(menu(on(field(ID.camera), 'turn'))).toEqual([]);
     expect(words(menu(on(field(ID.chair), 'turn')))).toEqual(['chair']);
   });
+
+  it('is a joint and never the whole object, for a joint’s move from Alice (spec 25, section 3)', () => {
+    for (const name of ['move', 'moveToward', 'moveAwayFrom']) {
+      const at = on(joint(), name);
+      const [cat, ...others] = menu(at);
+      expect(others).toEqual([]);
+      expect(cat!.words).toBe('cat');
+      expect(cat!.value).toBeUndefined();
+      expect(words(cat!.choices ?? [])).toEqual(['head', 'left elbow']);
+      for (const c of cat!.choices!)
+        expect(canDrop(at.program, at.place, c.value!).ok, c.words).toBe(true);
+      // And no `asSeenBy`, which an object's move has.
+      const details = detailsToAdd(at.program, at.place.node).map((d) => d.name);
+      expect(details).toEqual(['duration', 'animationStyle']);
+    }
+  });
 });
 
 describe('after a drop', () => {

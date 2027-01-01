@@ -94,6 +94,7 @@ Three entries on `Joint`: **`move`, `moveToward` and `moveAwayFrom`**, with the 
 | `editing/cascade.ts`, `jointedSubject` | "fox move" would offer the fox's joints in its first menu |
 | `editing/palette.ts` | None: it asks `isOffered` already |
 | `checks.ts` in `packages/blocks`, `targetCheck` (S5) | A learner could drop "penguin's right wrist" into any `move`. It goes by what the block is on already: on a joint, joints only; otherwise, as now |
+| `editing/drop.ts`, `canDrop` (S5) | The same, in Tiles and Blocks alike, with a joint from the palette. It goes by the same rule, and says "That doesn’t fit here. Choose something else." |
 | Prompter `plans.ts`, `runner.ts` and `step-blocks.ts` (S7) | Claude's plan could use one, and Change step would offer one. They use a lookup of the Prompter's own that leaves out `importedOnly`. Not `isOffered`, which also says no to a replaced block that an older plan may still ask for |
 | `catalogText` | None: it asks `isOffered` already, so the words sent to Claude don't change |
 
