@@ -264,6 +264,7 @@ function addGround(
   material.zOffsetUnits = 4;
   floor.material = material;
   floor.isPickable = false;
+  floor.isVisible = ground.opacity > 0;
   if (!room)
     return (grow) => {
       floor.scaling.set(grow, 1, grow);

@@ -321,7 +321,8 @@ export interface SceneObjectSetup {
   readonly vehicle?: ObjectId | null;
   /**
    * Its pose (07-ux section 7.2): each joint's turn from its rest pose, in the joint's own axes,
-   * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
+   * as a unit quaternion. Joints only turn (decision 0051; but see `jointPlaces`, 0109). A joint
+   * left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
   /**
@@ -369,6 +370,11 @@ export interface SceneSetup {
      * out, it's the ground's own. Only beside a `ground`.
      */
     readonly groundOpacity?: number;
+    /**
+     * Whether a camera outside the Room sees into it, as in Alice (format 1.21.0). Left out, its
+     * walls are solid from both sides. Only beside a `ground`, and it means nothing but in the Room.
+     */
+    readonly roomOpen?: boolean;
     readonly sky?: BackstageId;
     readonly lighting?: BackstageId;
     /** 0 (none) to 1 (thick). */

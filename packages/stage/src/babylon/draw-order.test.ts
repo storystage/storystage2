@@ -96,6 +96,43 @@ describe('see-through surfaces are drawn', () => {
   });
 });
 
+describe('a see-through ground', () => {
+  const scene = new Scene(headlessEngine());
+  const box = (name: string, y: number, z: number) => {
+    const mesh = CreateBox(name, { size: 0.2 }, scene);
+    mesh.position.set(0, y, z);
+    mesh.computeWorldMatrix(true);
+    return mesh;
+  };
+  // The ground's middle is at 0. A boat stands past it and one before it, and a fish is under each.
+  const ground = box('ground', 0, 0);
+  const far = box('far boat', 0.5, 9);
+  const near = box('near boat', 0.5, -4);
+  const deep = box('far fish', -0.5, 9);
+  const shallow = box('near fish', -0.5, -4);
+  const drawn = (height: number, sea: AbstractMesh | null) => {
+    const eye = new Vector3(0, height, -8);
+    const order = inDrawingOrder(
+      () => eye,
+      () => undefined,
+      () => 0,
+      sea,
+    );
+    return [near, shallow, ground, deep, far]
+      .map((m) => m.subMeshes[0]!)
+      .sort(order)
+      .map((s) => s.getMesh().name);
+  };
+
+  it('is drawn over what is under it, and never over what stands on it', () => {
+    expect(drawn(2, ground)).toEqual(['far fish', 'near fish', 'ground', 'far boat', 'near boat']);
+  });
+
+  it('is the other way up to an eye under it', () => {
+    expect(drawn(-2, ground)).toEqual(['far boat', 'near boat', 'ground', 'far fish', 'near fish']);
+  });
+});
+
 describe('what is inside something part faded', () => {
   /** Farthest first, as they're drawn. */
   const order = (objects: Record<string, Standing>, eye = 0) => {
