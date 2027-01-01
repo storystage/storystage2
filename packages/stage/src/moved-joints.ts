@@ -14,7 +14,7 @@ import { IDENTITY_Q, add, rotate } from './math.ts';
  * the joint has at rest, those its turns go by (`SceneObjectSetup.jointPlaces`).
  */
 export type Moved = ReadonlyMap<JointName, Vec3>;
-type Parents = ReadonlyMap<JointName, JointName | null>;
+export type Parents = ReadonlyMap<JointName, JointName | null>;
 
 /** What each joint hangs from: as the model has it, or else as its class's joints do. */
 export function parentsOf(cls: StoryClass, own: Parents | undefined): Parents {

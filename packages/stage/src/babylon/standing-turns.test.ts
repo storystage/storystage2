@@ -10,11 +10,11 @@ import {
 } from '@storystage/story-api';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { describe, expect, it } from 'vitest';
-import { axisTurns, mul, v } from '../math.ts';
+import { axisTurns, conjugate, mul, v } from '../math.ts';
 import { SETUP, cmd } from '../testing/conformance.ts';
 import { headlessEngine } from './headless.ts';
 import { BabylonStage } from './stage.ts';
-import { standingTurns } from './standing-turns.ts';
+import { standingTurns, turnsToAlices } from './standing-turns.ts';
 import { tinyHumanUrl } from './tiny-model.ts';
 
 /**
@@ -37,14 +37,20 @@ const between = (a: Quat, b: Quat) =>
   (Math.acos(Math.min(1, Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w))) * 360) / Math.PI;
 
 /** How the joints' bones are turned, `at` seconds in, by a model posed with `turns`. */
-async function drawn(url: string, turns: Turns, commands: readonly object[] = [], at = 0) {
+async function drawn(
+  url: string,
+  turns: Turns,
+  commands: readonly object[] = [],
+  at = 0,
+  given: { jointAxes?: 'alice' } = {},
+) {
   const stage = new BabylonStage(headlessEngine(), {
     models: { find: (m) => (m === id ? { url, joints } : null) },
   });
   await stage.load({
     ...SETUP,
     objects: [
-      { id: who, model: id, class: 'Biped', joints: turns, transform: IDENTITY },
+      { id: who, model: id, class: 'Biped', joints: turns, transform: IDENTITY, ...given },
       {
         ...{ id: seat, model: { standIn: 'chair' }, class: 'Prop' },
         transform: { ...IDENTITY, position: v(0, 0, 3), scale: v(0.5, 0.5, 0.5) },
@@ -152,5 +158,41 @@ describe('the turns from standing back to rest', () => {
     const before = file.slice();
     await standingTurns(file, 'Biped');
     expect(file).toEqual(before);
+  });
+});
+
+describe('the turns from a model’s axes to Alice’s', () => {
+  const MODELS = [
+    ['a model as Backstage has them', { twisted: true }],
+    ['one whose arms rest lower', { twisted: true, arms: 'A' }],
+    ['one that was turned round to face the front', { twisted: true, facing: 'back' }],
+  ] as const;
+  const TURNS = [
+    [J('leftLowerArm'), v(0, 1, 0), 0.25],
+    [J('rightUpperArm'), v(1, 0, 0), -0.1],
+    [J('leftUpperLeg'), v(1, 0, 0), 0.15],
+    [J('neck'), v(0, 0, 1), 0.05],
+  ] as const;
+
+  it.each(MODELS)(
+    'on %s, say in the model’s axes what a block says in Alice’s',
+    async (_, kind) => {
+      const url = tinyHumanUrl(kind);
+      const to = (await turnsToAlices(bytesOf(url), 'Biped'))!;
+      for (const [joint, axis, turns] of TURNS) {
+        const block = [{ object: who, kind: 'joint', joint, axis, turns }];
+        const marked = await drawn(url, {}, block, 3, { jointAxes: 'alice' });
+        const way = to.get(joint)!;
+        const posed = mul(mul(way, axisTurns(axis, turns)), conjugate(way));
+        const set = await drawn(url, { [joint]: posed }, [], 3);
+        expect(between(marked.now(joint), set.now(joint)), joint).toBeLessThan(ROUNDING);
+        for (const shown of [marked, set]) shown.done();
+      }
+    },
+  );
+
+  it('are none for an animal, or a file that is no model', async () => {
+    expect(await turnsToAlices(bytesOf(tinyHumanUrl()), 'Quadruped')).toBeNull();
+    expect(await turnsToAlices(new Uint8Array([1, 2, 3, 4]), 'Biped')).toBeNull();
   });
 });
