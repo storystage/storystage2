@@ -35,6 +35,17 @@ describe('a block for everything a program holds (3i.1)', () => {
     ws.dispose();
   });
 
+  it('marks “change the words to”, and no other block, for Learn’s tip about scores', () => {
+    const ws = new Blockly.Workspace();
+    const marked = blockTypes().filter((type) =>
+      [...ws.newBlock(type).getFields()].some(
+        (f) => (f as unknown as { class: string | null }).class === 'ss-sets-words',
+      ),
+    );
+    expect(marked).toEqual([storyStatementType('setValue')]);
+    ws.dispose();
+  });
+
   it('has a block for every statement and expression kind, and every enumeration', () => {
     const types = blockTypes();
     for (const kind of [...STATEMENT_KINDS, ...EXPRESSION_KINDS])

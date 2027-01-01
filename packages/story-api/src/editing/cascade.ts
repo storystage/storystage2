@@ -350,7 +350,9 @@ function sameValue(a: Expression, b: Expression): boolean {
 /**
  * The scene object whose joints a block could be on instead of the whole of it ("penguin make
  * smoke", "penguin’s right wrist make smoke"), whichever it's on now; else null. Only for a block
- * that both can do, and not one that has nothing to do with where it's done (`delay`).
+ * that both can do, and not one that has nothing to do with where it's done (`delay`). Where only
+ * a film from Alice has the block on a joint (`importedOnly`), it's one only if it's on a joint
+ * already: "fox move" offers no joints, and "fox’s left hip move" offers joints alone.
  */
 export function jointedSubject(
   node: AstNode,
@@ -361,7 +363,9 @@ export function jointedSubject(
   const { name } = node.callee;
   const joint = findEntry('Joint', name);
   if (!joint || joint.on === 'Thing') return null;
-  const object = isJoint(node.target) ? node.target.target : node.target;
+  const onJoint = isJoint(node.target);
+  if (joint.importedOnly && !onJoint) return null;
+  const object = onJoint ? node.target.target : node.target;
   if (object.kind !== 'fieldRef' || object.target.kind !== 'this') return null;
   const cls = types.classOf(types.typeOf(object, self));
   return cls && isKindOf(cls, 'JointedModel') && findEntry(cls, name) ? object.field : null;
@@ -485,6 +489,8 @@ export function cascadeFor(
     const name = scene?.fields.find((f) => f.id === field)?.name;
     if (field === null || name === undefined) return [];
     const joints = jointsIn(field);
+    if (node.callee.kind === 'story' && findEntry('Joint', node.callee.name)?.importedOnly)
+      return joints.length > 0 ? [{ words: name, choices: joints }] : [];
     return [
       {
         words: name,

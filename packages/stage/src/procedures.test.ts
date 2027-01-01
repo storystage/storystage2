@@ -675,11 +675,41 @@ describe('joints, as the runtime gives them (getJoint)', () => {
     );
   });
 
-  it("can't move, which is a fault at the block (decision 0051)", async () => {
+  it('move out of their place in a film from Alice, and nothing else goes (spec 25)', async () => {
+    for (const options of [{}, TILTED]) {
+      const stage = await loaded(options);
+      const at = () =>
+        stage.answer({ kind: 'drawn', object: headAt, at: stage.time() }).value as DrawnPlace;
+      const went = (name: string, args: Record<string, Value>, by: Vec3) => {
+        const [was, body] = [at().position, where(stage)];
+        drive(stage, name, head, args);
+        const now = at().position;
+        for (const k of ['x', 'y', 'z'] as const) close(now[k] - was[k], by[k]);
+        expect(where(stage)).toEqual(body);
+      };
+      // Along its own axes, as the film has turned them.
+      const up = { direction: choice('MoveDirection', 'up'), amount: 0.2 };
+      went('move', up, rotate(at().axes, { x: 0, y: 0.2, z: 0 }));
+      drive(stage, 'turn', head, { direction: choice('TurnDirection', 'left'), amount: 0.1 });
+      const forward = { direction: choice('MoveDirection', 'forward'), amount: 0.2 };
+      went('move', forward, rotate(at().axes, { x: 0, y: 0, z: 0.2 }));
+      // Straight to it, or from it.
+      for (const [name, sign] of [
+        ['moveToward', 1],
+        ['moveAwayFrom', -1],
+      ] as const) {
+        const [to, from] = [stage.transform(other).position, at().position];
+        const way = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+        const share = (sign * 0.2) / Math.hypot(way.x, way.y, way.z);
+        const by = { x: way.x * share, y: way.y * share, z: way.z * share };
+        went(name, { target: obj(other), amount: 0.2 }, by);
+      }
+    }
+  });
+
+  it("can't go to a thing, which is a fault at the block (decision 0051)", async () => {
     const stage = await loaded();
-    expect(() =>
-      drive(stage, 'move', head, { direction: choice('MoveDirection', 'up'), amount: 1 }),
-    ).toThrow(/joint/);
+    expect(() => drive(stage, 'moveTo', head, { target: obj(other) })).toThrow(/joint/);
   });
 
   it('come in chains, from the root out, as the model has them', async () => {
