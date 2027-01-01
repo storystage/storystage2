@@ -347,7 +347,7 @@ const words = async (page: Page) =>
 /** Starts the real export over the old film, and waits until it's being written. */
 async function exporting(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Export film' });
-  await dialog.getByRole('button', { name: 'Export film' }).click();
+  await dialog.getByRole('button', { name: /^(Export film|Try again)$/ }).click();
   await saveWindow(join(folder, 'Our film.mp4'), true);
   await expect.poll(() => parts().length, { timeout: 60_000 }).toBe(1);
   await page.waitForTimeout(15_000);
