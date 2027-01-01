@@ -1,6 +1,6 @@
 /**
  * Who Took the Apple? (ages 6 to 9). An apple vanishes from the kitchen table, and Autumn the dog
- * asks three suspects. Blocks: say, turn to face, walk to, change opacity, look (a face),
+ * asks three suspects. Blocks: speak line, turn to face, walk to, change opacity, look (a face),
  * close-ups, medium shots and a follow shot, and "when … is clicked". Learning: events (each
  * suspect answers its own click); clues and a reveal.
  *
@@ -15,7 +15,7 @@
  * each scene.
  */
 import { backstageId } from '@storystage/story-api';
-import { call, type ObjectSpec, type StarterSpec } from '../build.ts';
+import { call, voiced, type ObjectSpec, type StarterSpec } from '../build.ts';
 
 const COOK = backstageId('osa/Biped/eugenia');
 const AUTUMN = backstageId('blender-studio/Quadruped/autumn');
@@ -77,6 +77,13 @@ export const whoTookTheApple: StarterSpec = {
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
   pictureAt: 37.63,
   backdrop: { template: 'room', ground: 'room' },
+  voices: {
+    cook: 'woman',
+    autumn: 'animal',
+    cat: 'small-animal',
+    juanita: 'girl',
+    rat: 'small-animal',
+  },
   scenes: [
     {
       name: 'gone',
@@ -90,14 +97,14 @@ export const whoTookTheApple: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['medium', 'cook, table'], {}, 'f1-1'),
         call('cook', 'showExpression', ['happy'], {}, 'f1-1'),
-        call('cook', 'say', ['What a lovely apple!'], {}, 'f1-1'),
+        voiced('cook', 'What a lovely apple!', 'f1-1'),
         call('cook', 'turnToFace', ['cupboard'], {}, 'f1-2'),
         call('camera', 'frameShot', ['closeUp', 'apple'], {}, 'f1-2'),
         call('apple', 'setOpacity', [0], { duration: 1 }, 'f1-2'),
         call('cook', 'turnToFace', ['camera'], {}, 'f1-2'),
         call('camera', 'frameShot', ['closeUp', 'cook'], {}, 'f1-3'),
         call('cook', 'showExpression', ['surprised'], {}, 'f1-3'),
-        call('cook', 'say', ['My apple has gone!'], {}, 'f1-3'),
+        voiced('cook', 'My apple has gone!', 'f1-3'),
         call('cook', 'delay', [1], {}, 'f1-3'),
       ],
       frames: [
@@ -147,16 +154,16 @@ export const whoTookTheApple: StarterSpec = {
       start: [
         call('camera', 'frameShot', ['follow', 'autumn'], {}, 'f2-1'),
         call('autumn', 'walkTo', ['table'], {}, 'f2-1'),
-        call('autumn', 'say', ['Sniff, sniff…'], {}, 'f2-1'),
+        voiced('autumn', 'Sniff, sniff…', 'f2-1'),
         call('autumn', 'turnToFace', ['cat'], {}, 'f2-2'),
         call('camera', 'frameShot', ['closeUp', 'cat'], {}, 'f2-2'),
-        call('cat', 'say', ['Not me! I only eat fish.'], {}, 'f2-2'),
+        voiced('cat', 'Not me! I only eat fish.', 'f2-2'),
         call('autumn', 'turnToFace', ['juanita'], {}, 'f2-3'),
         call('camera', 'frameShot', ['medium', 'juanita'], {}, 'f2-3'),
-        call('juanita', 'say', ['Not me! I was in the garden.'], {}, 'f2-3'),
+        voiced('juanita', 'Not me! I was in the garden.', 'f2-3'),
         call('autumn', 'turnToFace', ['rat'], {}, 'f2-4'),
         call('camera', 'frameShot', ['closeUp', 'rat'], {}, 'f2-4'),
-        call('rat', 'say', ['Apple? What apple?'], {}, 'f2-4'),
+        voiced('rat', 'Apple? What apple?', 'f2-4'),
       ],
       frames: [
         {
@@ -211,33 +218,30 @@ export const whoTookTheApple: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['twoShot', 'rat, apple'], {}, 'f3-1'),
-        call('autumn', 'say', ['Woof! The apple is right by the rat!'], {}, 'f3-1'),
+        voiced('autumn', 'Woof! The apple is right by the rat!', 'f3-1'),
         call('camera', 'frameShot', ['closeUp', 'cook'], {}, 'f3-2'),
         call('cook', 'showExpression', ['angry'], {}, 'f3-2'),
-        call('cook', 'say', ['You took my apple!'], {}, 'f3-2'),
+        voiced('cook', 'You took my apple!', 'f3-2'),
         call('cook', 'showExpression', ['happy'], {}, 'f3-3'),
         call('camera', 'frameShot', ['twoShot', 'cook, rat'], {}, 'f3-3'),
-        call('cook', 'say', ["Oh, never mind. Let's share it."], {}, 'f3-3'),
-        call('rat', 'say', ['Thank you!'], {}, 'f3-3'),
+        voiced('cook', "Oh, never mind. Let's share it.", 'f3-3'),
+        voiced('rat', 'Thank you!', 'f3-3'),
       ],
       listeners: [
         {
           event: 'clickOnObject',
           details: { setOfVisuals: 'cat' },
-          body: [call('cat', 'say', ['I saw a tail by the fridge…'])],
+          body: [voiced('cat', 'I saw a tail by the fridge…')],
         },
         {
           event: 'clickOnObject',
           details: { setOfVisuals: 'juanita' },
-          body: [call('juanita', 'say', ['My hands are muddy, not sticky!'])],
+          body: [voiced('juanita', 'My hands are muddy, not sticky!')],
         },
         {
           event: 'clickOnObject',
           details: { setOfVisuals: 'rat' },
-          body: [
-            call('rat', 'turnToFace', ['apple']),
-            call('rat', 'say', ['Crunch! I mean… nothing.']),
-          ],
+          body: [call('rat', 'turnToFace', ['apple']), voiced('rat', 'Crunch! I mean… nothing.')],
         },
       ],
       frames: [

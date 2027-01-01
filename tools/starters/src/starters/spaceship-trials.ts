@@ -34,6 +34,7 @@ import {
   together,
   variable,
   when,
+  voiced,
   type Code,
   type ListenerSpec,
   type ObjectSpec,
@@ -108,7 +109,7 @@ const tapped = (
       [
         set('next', 0),
         play('kofi', WRONG),
-        call('kofi', 'say', ['Not that one. Watch again!']),
+        voiced('kofi', 'Not that one. Watch again!'),
         run('showSignal'),
       ],
     ),
@@ -132,7 +133,7 @@ const drop = (rock: string, lane: number, frame: string): readonly Code[] => [
   when(equal('$lane', lane), [
     set('bumps', plusWhole('$bumps', 1)),
     play('kofi', THUMP),
-    call('kofi', 'say', ['Bump!']),
+    voiced('kofi', 'Bump!'),
   ]),
   call(rock, 'move', ['up', 3.2], { duration: 0.4 }, frame),
 ];
@@ -150,7 +151,7 @@ const add = (crystalName: string, amount: number): readonly Code[] => [
       [
         ...hop(crystalName),
         play('kofi', RIGHT),
-        call('kofi', 'say', ['Exactly 10! Full power!']),
+        voiced('kofi', 'Exactly 10! Full power!'),
         call('this', 'goToScene', ['launch']),
       ],
       [
@@ -161,7 +162,7 @@ const add = (crystalName: string, amount: number): readonly Code[] => [
             play('kofi', WRONG),
             call('kofi', 'say', [join('Too much! That made ', '$fuel')], { duration: 2.5 }),
             set('fuel', 0),
-            call('kofi', 'say', ['The tank is empty again.']),
+            voiced('kofi', 'The tank is empty again.'),
           ],
           // Together, so the next tap has only a second to wait.
           [
@@ -192,6 +193,7 @@ export const spaceshipTrials: StarterSpec = {
   filmKind: 'interactive',
   pictureAt: 66,
   backdrop: { template: 'moon', ground: 'moon' },
+  voices: { kofi: 'boy' },
   scenes: [
     {
       name: 'stuck',
@@ -201,9 +203,9 @@ export const spaceshipTrials: StarterSpec = {
       start: [
         // No shot: a wide shot takes in all of the rocket, and Kofi is then too small to see.
         call('kofi', 'delay', [1.5], {}, 'f1-1'),
-        call('kofi', 'say', ['My rocket has no power!'], {}, 'f1-1'),
+        voiced('kofi', 'My rocket has no power!', 'f1-1'),
         call('camera', 'frameShot', ['medium', 'kofi'], { duration: 0 }, 'f1-2'),
-        call('kofi', 'say', ['Three trials will start it. Will you help me?'], {}, 'f1-2'),
+        voiced('kofi', 'Three trials will start it. Will you help me?', 'f1-2'),
       ],
       frames: [
         {
@@ -258,16 +260,16 @@ export const spaceshipTrials: StarterSpec = {
           name: 'tapGold',
           body: tapped('gold', 3, 0, [
             play('kofi', RIGHT),
-            call('kofi', 'say', ['The signal works! Trial 1 is done.']),
+            voiced('kofi', 'The signal works! Trial 1 is done.'),
             call('this', 'goToScene', ['rocks']),
           ]),
         },
       ],
       start: [
         call('camera', 'turn', ['forward', 0.022], { duration: 0 }, 'f2-1'),
-        call('kofi', 'say', ['Trial 1. Watch the crystals.'], {}, 'f2-1'),
+        voiced('kofi', 'Trial 1. Watch the crystals.', 'f2-1'),
         run('showSignal', 'f2-1'),
-        call('kofi', 'say', ['Now copy them. Click or tap, or use keys 1 to 3.'], {}, 'f2-2'),
+        voiced('kofi', 'Now copy them. Click or tap, or use keys 1 to 3.', 'f2-2'),
       ],
       listeners: [
         clicked('gold', 'tapGold'),
@@ -353,8 +355,8 @@ export const spaceshipTrials: StarterSpec = {
         },
       ],
       start: [
-        call('kofi', 'say', ['Trial 2. Dodge the rocks!'], {}, 'f3-1'),
-        call('kofi', 'say', ['Use the arrow keys, or tap left or right.'], {}, 'f3-1'),
+        voiced('kofi', 'Trial 2. Dodge the rocks!', 'f3-1'),
+        voiced('kofi', 'Use the arrow keys, or tap left or right.', 'f3-1'),
         count(
           5,
           local('rock', 'WholeNumber', random(1, 3)),
@@ -426,9 +428,9 @@ export const spaceshipTrials: StarterSpec = {
       ],
       start: [
         call('camera', 'turn', ['forward', 0.022], { duration: 0 }, 'f4-1'),
-        call('kofi', 'say', ['Trial 3. The tank needs exactly 10.'], {}, 'f4-1'),
-        call('kofi', 'say', ['The big crystal gives 4. The small one gives 3.'], {}, 'f4-2'),
-        call('kofi', 'say', ['Click or tap them, or press 4 or 3.'], {}, 'f4-2'),
+        voiced('kofi', 'Trial 3. The tank needs exactly 10.', 'f4-1'),
+        voiced('kofi', 'The big crystal gives 4. The small one gives 3.', 'f4-2'),
+        voiced('kofi', 'Click or tap them, or press 4 or 3.', 'f4-2'),
       ],
       listeners: [
         clicked('purple', 'addFour'),
@@ -491,7 +493,7 @@ export const spaceshipTrials: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['medium', 'kofi'], { duration: 0 }, 'f5-1'),
-        call('kofi', 'say', ['Full power! Thank you. Time to go home!'], {}, 'f5-1'),
+        voiced('kofi', 'Full power! Thank you. Time to go home!', 'f5-1'),
         // He fades away: he's climbed aboard.
         call('kofi', 'setOpacity', [0], { duration: 0.5 }, 'f5-1'),
         call('camera', 'frameShot', ['wide', 'rocket'], { duration: 0 }, 'f5-2'),
