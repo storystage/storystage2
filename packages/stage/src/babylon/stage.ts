@@ -1625,6 +1625,11 @@ export class BabylonStage implements EditableStage {
     return { ...this.timeline.setupJoints(object), ...Object.fromEntries(turns) };
   }
 
+  /** For the Alice import (`standing-turns.ts`); null for a stand-in, or anyone it doesn't pose. */
+  turnsToRest(object: ObjectId): ReadonlyMap<JointName, Quat> | null {
+    return this.views.get(object)?.turnsToRest() ?? null;
+  }
+
   /** The wheel, while looking around: nearer or further. True if the stage used it. */
   wheel(deltaY: number): boolean {
     if (!this.around || !this.scene) return false;
