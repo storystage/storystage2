@@ -383,7 +383,7 @@ test('New adds a procedure in its own tab, offered in the palette, one undo step
   await openCode(page);
   // From the keyboard: the page may still move as the stage loads, which can spoil a click.
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
-  await page.getByRole('menuitem', { name: 'Procedure (Action)…' }).click();
+  await page.getByRole('menuitem', { name: 'Action (procedure)…' }).click();
   const dialog = page.getByRole('dialog', { name: 'New procedure' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill('walkToTheDoor');
   await page.keyboard.press('Enter');
@@ -408,7 +408,7 @@ test('a procedure gets an input in New, shown on its block and its calls, with a
 }) => {
   await openCode(page);
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
-  await page.getByRole('menuitem', { name: 'Procedure (Action)…' }).click();
+  await page.getByRole('menuitem', { name: 'Action (procedure)…' }).click();
   const dialog = page.getByRole('dialog', { name: 'New procedure' });
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('waddle');
   await dialog.getByRole('button', { name: 'Add an input (parameter)…' }).click();
@@ -486,7 +486,7 @@ test('Ctrl+Z changes nothing behind a dialog, and undoes again once it closes', 
   const marker = page.locator('[role="option"]').filter({ hasText: 'marker1' });
   await expect(marker).toHaveCount(1);
   await page.getByRole('button', { name: 'New in scene 1' }).press('Enter');
-  await page.getByRole('menuitem', { name: 'Procedure (Action)…' }).click();
+  await page.getByRole('menuitem', { name: 'Action (procedure)…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Close' }).focus();
   await page.keyboard.press('Control+z');
