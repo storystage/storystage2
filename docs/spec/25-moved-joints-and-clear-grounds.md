@@ -124,6 +124,8 @@ The import marks those objects: `SceneObjectSetup.jointAxes: 'alice'` ([spec 03]
 
 - **It's for blocks:** a joint's turn, roll and move by its own axes, and what "as seen by" and "orient to" read of a joint. A pose (`joints`), a place (`jointPlaces`) and a move that goes straight stay as they are.
 - **The mark does nothing on a model that goes by these axes already.** The stage tells by the elbows and knees. So "Choose another model" can keep it.
+- **A school's own person gets it too,** unless their limbs already go by Alice's axes: the blocks were written in Alice, whoever plays them now. An animal, a prop, or a model with no elbows or knees doesn't.
+- **A joint the table can't work out,** as its model has too few others to tell by, keeps its own axes.
 - **The import's poses use the same table:** `turnsToAlices`, from `@storystage/stage/standing`, gives each joint's turn from a model's axes to Alice's.
 - **A film without the mark** is drawn as before, and does no more work.
 

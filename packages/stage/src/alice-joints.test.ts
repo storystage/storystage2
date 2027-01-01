@@ -354,6 +354,87 @@ describe('a marked object whose new model has no elbows', () => {
   });
 });
 
+describe('a marked person with only some of the joints', () => {
+  const whole = body(0.6);
+  const without = (gone: (joint: JointName, i: number) => boolean) =>
+    new Map([...whole].filter(([joint], i) => !gone(joint, i)));
+  /** Turns and moves every joint there is, and expects a real place and a whole turn for each. */
+  const works = (rest: ReadonlyMap<JointName, Vec3>, what: string) => {
+    const t = timeline(rest, odd(rest), { jointAxes: 'alice' });
+    for (const q of t.turnsToAlices(pat)?.values() ?? [])
+      expect(Math.hypot(q.x, q.y, q.z, q.w), what).toBeCloseTo(1, 6);
+    t.schedule(
+      [...rest.keys()].flatMap((joint) => [
+        turn(0, 1, joint, Y, 0.1),
+        move(0.5, 1, joint, v(0.02, 0.01, -0.05)),
+      ]),
+    );
+    for (const joint of rest.keys()) {
+      const { position, rotation, axes } = drawn(t, joint, 2);
+      const all = [position, rotation, axes].flatMap((part) => Object.values(part) as number[]);
+      expect(all.every(Number.isFinite), `${what}: ${joint}`).toBe(true);
+    }
+    return t;
+  };
+
+  it('works with any one of them missing', () => {
+    for (const joint of whole.keys())
+      works(
+        without((j) => j === joint),
+        `no ${joint}`,
+      );
+  });
+
+  it.each([
+    ['no fingers', /Index|Little/],
+    ['no separate neck', /^neck$/],
+    ['no neck or head', /^(neck|head)$/],
+    ['no back', /^(spine|chest)$/],
+    ['no hands', /Hand|Index|Little/],
+    ['no collar bones or upper arms', /Shoulder|UpperArm/],
+    ['no feet', /Foot|Toes/],
+    ['elbows and nothing else', /^(?!.*LowerArm)/],
+    ['one arm', /^right.*(Shoulder|Arm|Hand|Index|Little)/],
+  ])('works with %s', (what, gone) => {
+    works(
+      without((joint) => gone.test(joint)),
+      what,
+    );
+  });
+
+  it('works with any few of them, and with some in one place', () => {
+    for (let n = 1; n <= 60; n++) {
+      const some = without((_, i) => Math.sin(n * 12.9898 + i * 78.233) > (n % 5) / 4 - 0.5);
+      if (some.size > 0) works(some, `some ${n}`);
+      // Every third joint is where the one before it is, as a maker's spare bone can be.
+      let last = v(0, 1, 0);
+      const rest = [...whole].map(([joint, at], i) => {
+        if (i % 3 !== n % 3) last = at;
+        return [joint, last] as const;
+      });
+      works(new Map(rest), `together ${n}`);
+    }
+  });
+
+  it('leaves a joint it can’t work out with its own axes', () => {
+    // A hand with nothing beyond it or above it has no bone to go along.
+    const rest = without((joint) =>
+      /^left(Shoulder|UpperArm|LowerArm|Index.*|Little.*)$/.test(joint),
+    );
+    const t = works(rest, 'a hand alone');
+    const hand = J('leftHand');
+    const table = t.turnsToAlices(pat)!;
+    expect(table.has(J('rightHand'))).toBe(true);
+    expect(table.has(hand)).toBe(false);
+    const [plain, marked] = [
+      timeline(rest, odd(rest)),
+      timeline(rest, odd(rest), { jointAxes: 'alice' }),
+    ];
+    for (const one of [plain, marked]) one.schedule([turn(0, 1, hand, Y, 0.1)]);
+    expect(drawn(marked, hand, 2)).toEqual(drawn(plain, hand, 2));
+  });
+});
+
 /** Runs one block on a joint to its end, as the runtime would. */
 function drive(t: Timeline, name: string, joint: string, args: Record<string, Value>) {
   let seq = 1000;
