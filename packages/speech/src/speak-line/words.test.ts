@@ -8,6 +8,7 @@ describe('hyphens', () => {
     ['Lift-off in…', 'Liftoff in…'], // the dictionary has it as one word
     ['the step-sister’s shoe', 'the step sister’s shoe'],
     ['Uh-oh!', 'Uh-oh!'], // and this one whole, with its hyphen
+    ['a well-known owl-friend', 'a well known owl friend'], // neither is there: their parts
     ['a T-rex', 'a T rex'], // a letter is said as a letter: never "treks"
     ['W-w-what was that?', 'W-w-what was that?'], // a stammer isn't "double-u, double-u"
     ['5 - 3, well - no', '5 - 3, well - no'],
@@ -21,8 +22,13 @@ describe('nounUse', () => {
     );
   });
 
-  it('leaves the verb', () => {
-    const text = 'Use the arrow keys, or you can use the mouse. No useful tool.';
-    expect(nounUse(text)).toBe(text);
-  });
+  it.each([
+    'Use the arrow keys.',
+    'Or you can use the mouse.',
+    'How do I use this?',
+    'She uses it.',
+    'I used to sing.',
+    'No useful tool.',
+    'The user has no uses for it.',
+  ])('leaves the verb, and longer words: %s', (text) => expect(nounUse(text)).toBe(text));
 });

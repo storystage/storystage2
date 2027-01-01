@@ -80,7 +80,7 @@ export const BRITISH_WORDS: readonly string[] = [
  * For both accents. "Use" is the verb, as most lines have it: the dictionary's first is the noun,
  * which goes by a word of its own (`words.ts`).
  */
-const WORDS = ['USE\tjˈuz', 'USES\tjˈuzɪz', `${USE_NOUN}\tjˈus`];
+const WORDS = ['USE\tjˈuz', 'USES\tjˈuzɪz', `${USE_NOUN}\tjˈus`, 'SPLASHDOWN\tsplˈæʃdˌWn'];
 
 /** A word of the hand list, and its possessive: the dictionary's "father's" is American. */
 function withPossessive(line: string): string[] {

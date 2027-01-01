@@ -34,7 +34,8 @@ export function toBritish(us: string): string {
     .replace(/æ/g, 'a') // TRAP
     .replace(/O/g, 'Q') // GOAT
     .replace(/ɾ/g, 't') // flap t: better
-    .replace(/ᵻ/g, 'ɪ');
+    .replace(/ᵻ/g, 'ɪ')
+    .replace(/ɹɹ/g, 'ɹ'); // the dictionary's way with a few: sirs, Borror
 
   // An unstressed /ɜɹ/ (over, river) is a plain schwa, with its r only if a vowel follows, stressed
   // or not (around, different).

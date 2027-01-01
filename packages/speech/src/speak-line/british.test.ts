@@ -28,6 +28,14 @@ describe('toBritish', () => {
     ['hooray', 'hʊɹˈA', 'hʊɹˈA'],
     ['memory', 'mˈɛmɜɹi', 'mˈɛməɹi'],
     ['over and', 'ˈOvɜɹ ənd', 'ˈQvə ənd'],
+    ['sirs', 'sˈɜɹɹz', 'sˈɜːz'],
+    // And goes when a consonant does, stress mark or not.
+    ['hairdresser', 'hˈɛɹdɹˌɛsɜɹ', 'hˈɛːdɹˌɛsə'],
+    ['farmyard', 'fˈɑɹmjˌɑɹd', 'fˈɑːmjˌɑːd'],
+    ['partake', 'pɑɹtˈAk', 'pɑːtˈAk'],
+    ['surprise', 'sɜɹpɹˈIz', 'səpɹˈIz'],
+    ['forget', 'fɜɹɡˈɛt', 'fəɡˈɛt'],
+    ['far away', 'fˈɑɹ əwˈA', 'fˈɑː əwˈA'],
   ])('%s: %s → %s', (_, us, gb) => expect(toBritish(us)).toBe(gb));
 
   it('uses only the British voices’ phonemes', () => {

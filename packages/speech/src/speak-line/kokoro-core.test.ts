@@ -103,6 +103,7 @@ describe('KokoroCore.phonemes: whole words', () => {
     PARROT: 'pˈɛɹət',
     WHAT: 'wˈʌt',
     AROUND: 'ɜɹˈWnd',
+    COMMANDER: 'kəmˈændɜɹ',
   };
   const k = new KokoroCore(
     {
@@ -130,6 +131,17 @@ describe('KokoroCore.phonemes: whole words', () => {
     expect(k.phonemes('parrot', 'british')).toBe('pˈaɹət');
     expect(k.phonemes('what’s', 'british')).toBe('wˈɒts');
     expect(k.phonemes('around', 'british')).toBe('əɹˈWnd');
+  });
+
+  it('leaves a longer word with one of its own words in it', () => {
+    expect(k.phonemes('command', 'british')).toBe('kəmˈɑːnd');
+    expect(k.phonemes('commander', 'british')).toBe('kəmˈandə');
+  });
+
+  it('leaves the American voices’ r and vowels', () => {
+    expect(k.phonemes('around', 'american')).toBe('ɜɹˈWnd');
+    expect(k.phonemes('parrot', 'american')).toBe('pˈɛɹət');
+    expect(k.phonemes('what', 'american')).toBe('wˈʌt');
   });
 });
 
