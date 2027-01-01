@@ -264,7 +264,7 @@ export const splashdown: StarterSpec = {
         call('boat', 'turnToFace', ['capsule'], {}, 'f3-2'),
         call('camera', 'frameShot', ['wide', 'capsule, boat'], {}, 'f3-2'),
         call('boat', 'moveToward', ['capsule', 6], { duration: 3 }, 'f3-2'),
-        voiced('capsule', 'Welcome home, moon rocks.', 'f3-2'),
+        voiced('capsule', 'Welcome home, moon rocks.', 'f3-2', 2.5),
         call('this', 'fadeToBlack'),
       ],
       frames: [
@@ -279,7 +279,7 @@ export const splashdown: StarterSpec = {
           name: 'f3-2',
           caption: 'A boat came to meet them.',
           shot: 'wide',
-          seconds: 7,
+          seconds: 8,
           sketches: [
             { object: 'boat', x: 0.25, y: 0.65, facing: 'side', flipped: true },
             { object: 'capsule', x: 0.55, y: 0.55, scale: 1.4 },

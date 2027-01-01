@@ -133,7 +133,7 @@ export const balloonOrBoat: StarterSpec = {
       ],
       start: [
         call('camera', 'frameShot', ['medium', 'rabbit'], {}, 'f1-1'),
-        voiced('rabbit', "It's Hedgehog's birthday today!", 'f1-1'),
+        voiced('rabbit', "It's Hedgehog's birthday today!", 'f1-1', 2.5),
         call('camera', 'frameShot', ['twoShot', 'balloon, boat'], {}, 'f1-2'),
         voiced('rabbit', 'The party is on the island.', 'f1-2'),
         voiced('rabbit', 'Shall I take the balloon or the boat?', 'f1-2'),
@@ -149,7 +149,7 @@ export const balloonOrBoat: StarterSpec = {
           name: 'f1-1',
           caption: 'Rabbit is off to a birthday party.',
           shot: 'medium',
-          seconds: 3,
+          seconds: 4,
           sketches: [{ object: 'rabbit', x: 0.5, y: 0.55, scale: 1.8 }],
         },
         {

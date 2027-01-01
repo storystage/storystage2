@@ -566,13 +566,14 @@ export const speak =
 /**
  * "speak line" that lasts as long as a say of its words would (`readingTime`), so a young reader has
  * time for the caption, and a frame keeps its time. That's longer than the block's own rule at every
- * length (spec 06, 4.2); a slow voice that still needs more is sped up a little to fit. Words that are the character's line in this scene's script
+ * length (spec 06, 4.2); a slow voice that still needs more is sped up a little to fit, or has
+ * `seconds` of its own where that's too much (S7's measurements, 1 Jan 2027). Words that are the character's line in this scene's script
  * are linked to it, as `speak` links them; the rest, such as an answer to a click, stand alone.
  */
 export const voiced =
-  (object: string, words: string, frame?: string): Code =>
+  (object: string, words: string, frame?: string, seconds = readingTime(words)): Code =>
   (c) => {
-    const details = { duration: readingTime(words) };
+    const details = { duration: seconds };
     const n = c.scene?.spec.script.findIndex((l) => l.character && l.text === words) ?? -1;
     return n < 0
       ? call(object, 'speakLine', [words], details, frame)(c)

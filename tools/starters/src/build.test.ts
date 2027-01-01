@@ -178,9 +178,12 @@ describe('readingTime', () => {
     );
     expect(written.length).toBeGreaterThan(40);
     for (const c of written) {
+      const spoken = (c as Node).callee?.name === 'speakLine';
       const { text } = c.args as Record<string, { value: string }>;
       const { duration } = c.details as Record<string, { value: number } | undefined>;
-      expect(duration?.value, text!.value).toBe(readingTime(text!.value));
+      const longer = (duration?.value ?? 0) - readingTime(text!.value);
+      // A spoken line has half a second more where its voice would be hurried.
+      expect(spoken ? [0, 0.5] : [0], text!.value).toContain(longer);
     }
   });
 });
