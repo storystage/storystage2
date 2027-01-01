@@ -156,7 +156,7 @@ The right column, as on screen 03.
 - **Choices:**
     - **Title card:** on by default, with a byline the learner types, such as "A film by Willow Class".
     - **Captions on the picture:** on by default. The caption files (section 6) are always saved beside the film, either way. A film with no captions has neither: this choice isn't shown, the film is saved by itself, and the words say only that it's saved.
-    - **Resolution:** 720p (the default), 1080p, or, in the Windows app only, 4K (3840 × 2160; decision 0103).
+    - **Resolution:** 720p (the default), 1080p, or, in the Windows app only, 4K (3840 × 2160; decision 0103). **On an iPad or iPhone, 720p only** (`sizesOn`; the owner's decision of 1 January 2027 for iPads, until newer ones have been tried; S1 added iPhones, which nobody has tried). In Safari on the reference iPad, with StoryStage 0.1.4, a 1080p export seemed to crash the page and a 720p one worked: one try of each, and the cause isn't known. The dialog then says the size plainly, with no choice to make, and that a computer can make 1080p.
     - **File size:** an estimate from the length, title and credits included, and the resolution.
     - The choices are locked while exporting.
 - **Progress** comes in three steps, as drawn: drawing every frame, adding captions and credits, and saving the MP4 file. A film with speak lines has a step before them, preparing the voices. A bar shows the time left. **Stop export** stops at once and keeps nothing. **Keep working** closes the dialog while the export goes on.

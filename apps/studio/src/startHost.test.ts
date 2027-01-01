@@ -50,6 +50,20 @@ describe('startHost', () => {
     expect(whichComputer(chrome('X11; Linux x86_64'))).toBeUndefined();
   });
 
+  it('knows an iPad or iPhone, and takes no computer with a touch screen for one', () => {
+    const on = (system: string, touches: number) =>
+      whichComputer(`Mozilla/5.0 (${system}) AppleWebKit/605.1.15 Safari/605.1.15`, {}, touches);
+    // Safari on an iPad says it's a Mac, unless it's asked for a phone's pages.
+    const mac = 'Macintosh; Intel Mac OS X 10_15_7';
+    expect(on(mac, 5)).toBe('iPadOrIPhone');
+    expect(on('iPad; CPU OS 18_7 like Mac OS X', 5)).toBe('iPadOrIPhone');
+    expect(on('iPhone; CPU iPhone OS 18_7 like Mac OS X', 5)).toBe('iPadOrIPhone');
+    expect(on(mac, 0)).toBe('mac');
+    expect(on('Windows NT 10.0; Win64; x64', 10)).toBeUndefined();
+    expect(on('X11; CrOS x86_64 14541.0.0', 10)).toBe('chromebook');
+    expect(on('Linux; Android 16; Pixel Tablet', 5)).toBeUndefined();
+  });
+
   it('starts on the native layer inside an app, reading its version through Tauri', async () => {
     const app = fakeApp({ app_version: '1.2.3' });
     expect(inTauri(app.window)).toBe(true);
