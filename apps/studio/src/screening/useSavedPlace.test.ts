@@ -6,6 +6,20 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { placeKeeper, useSavedPlace, type PlaceKeeper } from './useSavedPlace.ts';
 
+/** Each look at a film, which the browser does away from this thread: it takes as long as it takes. */
+const looks = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock(import('@storystage/progress'), async (original) => {
+  const progress = await original();
+  return {
+    ...progress,
+    filmPlaces: (film) => {
+      const look = progress.filmPlaces(film);
+      looks.push(look);
+      return look;
+    },
+  };
+});
+
 const COINS = nodeId('coinsv');
 
 /** Three scenes, and a film variable that may be saved. */
@@ -105,6 +119,7 @@ function start({ production = film(), off = null, kept = null, fails, notKept }:
   const page = () => hook.result.current;
   /** Everything the device was asked for has come back. */
   const done = async () => {
+    await act(() => Promise.allSettled(looks));
     for (let i = 0; i < 5; i++) await act(() => new Promise((r) => setTimeout(r)));
   };
   return {

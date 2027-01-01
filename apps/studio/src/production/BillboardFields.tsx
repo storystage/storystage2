@@ -32,7 +32,13 @@ import { choiceOf, licenceWord } from '../sound/SoundLicence.tsx';
 import { SpokenField } from '../speech/SpokenField.tsx';
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
-import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
+import {
+  ColourSelect,
+  isNamedColour,
+  namedColours,
+  unnamedColour,
+  type ColourChoice,
+} from './ColourSelect.tsx';
 import { NumberBox } from './NumberBox.tsx';
 
 /** What the panel needs for a billboard's pictures. */
@@ -381,9 +387,7 @@ function licenceWords(picture: FilmPicture): string {
 const NONE = 'none';
 const coloursFor = (own: string, now: string | undefined): readonly ColourChoice[] => [
   { id: NONE, name: own, swatch: false },
-  ...(now === undefined || isNamedColour(now)
-    ? []
-    : [{ id: now, name: words.t('production.light.otherColour') }]),
+  ...(now === undefined || isNamedColour(now) ? [] : [unnamedColour(now)]),
   ...namedColours(),
 ];
 

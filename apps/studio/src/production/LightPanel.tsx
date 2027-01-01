@@ -7,7 +7,13 @@ import { withObject, type SceneId } from '@storystage/production';
 import type { LightChange, LightLook, SceneObjectSetup } from '@storystage/story-api';
 import { words } from '../strings.ts';
 import type { Studio } from '../studio.ts';
-import { ColourSelect, isNamedColour, namedColours, type ColourChoice } from './ColourSelect.tsx';
+import {
+  ColourSelect,
+  isNamedColour,
+  namedColours,
+  unnamedColour,
+  type ColourChoice,
+} from './ColourSelect.tsx';
 import { LIGHT_LIMITS, changedLight, lightShown, type LightNumber } from './lights.ts';
 import { NumberBox } from './NumberBox.tsx';
 
@@ -20,10 +26,11 @@ const STEP_WORD = {
 
 /** The Story API's colours, after the light's own and any other the film has given it. */
 function coloursFor(item: LightLook, now: string): readonly ColourChoice[] {
-  const other = (id: string, name: string) => (isNamedColour(id) ? [] : [{ id, name }]);
   return [
-    ...other(item.colour, words.t('production.light.ownColour')),
-    ...(now === item.colour ? [] : other(now, words.t('production.light.otherColour'))),
+    ...(isNamedColour(item.colour)
+      ? []
+      : [{ id: item.colour, name: words.t('production.light.ownColour') }]),
+    ...(now === item.colour || isNamedColour(now) ? [] : [unnamedColour(now)]),
     ...namedColours(),
   ];
 }

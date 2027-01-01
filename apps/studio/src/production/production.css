@@ -1259,8 +1259,9 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--ss-line-1);
 }
-/* A model's own colours: no single one to show. */
-.pr-colour-swatch[data-own] {
+/* A model's own colours: no single one to show. Nor has a code that isn't one yet. */
+.pr-colour-swatch[data-own],
+.pr-colour-code-seen[data-own] {
   box-sizing: border-box;
   border: 2px dashed var(--ss-line-1);
   box-shadow: none;
@@ -1268,6 +1269,43 @@
 .pr-colour-hint {
   color: var(--ss-text-2);
   font-size: calc(14px * var(--ss-text-size, 1));
+}
+.pr-colour-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The box, then the colour beside it as soon as its code is right. */
+.pr-colour-code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pr-colour-code-row > .ss-field {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.pr-colour-code-seen {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--ss-line-1);
+}
+.pr-colour-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pr-colour-code p {
+  margin: 0;
+}
+.pr-colour-code [data-wrong] {
+  color: var(--ss-flag);
+}
+.pr-light > .pr-colour-code,
+.pr-object-fields > .pr-colour-code {
+  grid-column: 1 / -1;
 }
 .pr-object-fields > .pr-picker,
 .pr-object-fields > .pr-marker-ground {
