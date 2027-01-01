@@ -8,7 +8,7 @@
  * Backstage class's preset, keyed by its name so it sounds the same in every scene and two knights
  * sound different (section 4.3). In the browser version Kokoro's files are downloaded once, with
  * the learner's agreement and a progress bar, before anything is made (section 4.6); the apps
- * bundle them.
+ * bundle them. The starters' own lines are recorded (`recordedLines.ts`), and need neither.
  */
 import { logProblem } from '@storystage/diagnostics';
 import type { NodeId } from '@storystage/ast';
@@ -34,9 +34,11 @@ import {
   type CastVoice,
   type Line,
   type Preset,
+  type Recorded,
   type SpeechEngine,
 } from '@storystage/speech';
 import { KOKORO_PLACES } from './kokoroPlaces.ts';
+import { recordedLine } from './recordedLines.ts';
 import { speakLines, type SpeakLineAt } from './speakLines.ts';
 
 export { KOKORO_PLACES };
@@ -61,6 +63,8 @@ export interface VoicesState {
   readonly status: 'idle' | 'ask' | 'downloading' | 'making' | 'ready' | 'unavailable';
   /** Lines whose sound couldn't be made: silent, with their captions (rule 7). */
   readonly silent: number;
+  /** For `ask`: some of the film's lines do have a sound, as they're recorded. */
+  readonly some?: boolean;
   /** For `ask`: the bytes to download. For `downloading`: how far it has got. */
   readonly download?: { readonly done: number; readonly total: number };
   /** The last download's trouble, in plain words. */
@@ -167,6 +171,15 @@ export function lineOf(
   return voice ? { text: at.text, voice, seconds: lineSeconds(at.text, at.duration) } : null;
 }
 
+/**
+ * Every speak line in the film, each in the voice the studio would say it in: what the recordings
+ * are made from (`recordedLines.ts`).
+ */
+export function filmLines(p: Production, fallback: Accent = DEFAULT_ACCENT): Line[] {
+  const voices = productionVoices(p, fallback);
+  return speakLines(p).flatMap((at) => lineOf(p, voices, at) ?? []);
+}
+
 /** Kokoro's files for the browser version: what's left to download, and the download. */
 export interface VoiceFiles {
   toDownload(): Promise<number>;
@@ -182,6 +195,8 @@ export const browserVoiceFiles: VoiceFiles = {
 export interface VoicesOptions {
   /** The engine; by default Kokoro in a worker, from where the app serves it. */
   readonly engine?: () => SpeechEngine & { dispose(): void };
+  /** Lines said ahead of time; by default the starters' own. */
+  readonly recorded?: Recorded;
   /** Where Rehearse's lines sound; by default the page's audio. */
   readonly out?: () => AudioOut;
   /**
@@ -216,6 +231,8 @@ export class Voices {
   /** Whether the engine may run: the apps, or the browser once the files are kept. */
   #allowed: boolean;
   #checking = false;
+  /** The lines that only the download can give a sound, while the offer is for them. */
+  #lacking: { readonly silent: number; readonly all: number } | null = null;
   #downloading: AbortController | null = null;
   /** The last download, its lines' sounds made after: an export waits for one going on. */
   #downloaded: Promise<void> | null = null;
@@ -289,7 +306,9 @@ ull where they're bundled. */
    */
   start(node: NodeId, delay = 0): void {
     const line = this.#byNode.get(node);
-    if (line && this.#allowed) this.#playerFor()?.start(line, delay);
+    if (line && this.#cache?.get(line)) this.#playerFor()?.start(line, delay);
+    // A line that's silent still cuts the one before.
+    else if (line) this.#player?.stop();
   }
 
   /**
@@ -298,7 +317,7 @@ ull where they're bundled. */
    */
   voiced(node: NodeId): boolean {
     const line = this.#byNode.get(node);
-    return !!line && this.#allowed && this.#cache?.get(line) !== undefined;
+    return !!line && this.#cache?.get(line) !== undefined;
   }
 
   /** Rehearse stopped, paused or ended: silence. */
@@ -337,7 +356,8 @@ ull where they're bundled. */
       const total = this.#state.download?.total ?? 0;
       this.#set({
         status: 'ask',
-        silent: this.#byNode.size,
+        silent: this.#silentNow(),
+        some: this.#silentNow() < this.#byNode.size,
         download: { done: 0, total },
         problem,
       });
@@ -350,7 +370,7 @@ ull where they're bundled. */
   async sample(name: string, text: string): Promise<boolean> {
     const voice = this.#voices.get(name);
     // The browser version without the voices yet: offer the download, as a speak line would.
-    if (!this.#allowed) await this.#ask(this.#byNode.size);
+    if (!this.#allowed) await this.#ask(this.#silentNow(), this.#byNode.size);
     const engine = this.#allowed ? this.#engineFor() : null;
     if (!voice || !engine) return false;
     try {
@@ -425,9 +445,9 @@ ull where they're bundled. */
         this.#set({ status: 'idle', silent: 0 });
       return;
     }
-    if (!this.#allowed) return this.#ask(lines.length);
     const cache = this.#cacheFor();
     if (!cache) return this.#set({ status: 'unavailable', silent: lines.length });
+    if (!this.#allowed) return this.#prepareRecorded(cache, lines);
     this.#set({ status: 'making', silent: this.#state.silent });
     try {
       const making = cache.prepare(lines, () => this.#tell());
@@ -445,8 +465,32 @@ ull where they're bundled. */
     }
   }
 
-  /** The browser version: asks to download, unless the files are already kept here. */
-  async #ask(lines: number): Promise<void> {
+  /**
+   * The browser version, without the voices: the lines that are recorded have their sound, and the
+   * download is offered only if there are others.
+   */
+  async #prepareRecorded(cache: LineCache, lines: readonly Line[]): Promise<void> {
+    const making = cache.prepare(lines, () => this.#tell(), { recordedOnly: true });
+    this.#making = making;
+    const silent = (await making).length;
+    // Overtaken by newer code, or the voices came meanwhile: that says how things are.
+    if (this.#making !== making || this.#allowed) return;
+    if (silent > 0) return this.#ask(silent, lines.length);
+    this.#lacking = null;
+    if (!this.#downloading) this.#set({ status: 'ready', silent: 0 });
+  }
+
+  /** How many of the film's lines have no sound now. */
+  #silentNow(): number {
+    return [...this.#byNode.values()].filter((l) => this.#cache?.get(l) === undefined).length;
+  }
+
+  /**
+   * The browser version: asks to download for the `silent` lines of `all`, unless the files are
+   * already kept here.
+   */
+  async #ask(silent: number, all: number): Promise<void> {
+    this.#lacking = { silent, all };
     const files = this.#files;
     if (!files || this.#checking || this.#downloading) return;
     this.#checking = true;
@@ -457,11 +501,18 @@ ull where they're bundled. */
         await this.#prepare([]);
         return;
       }
-      if (this.#state.status !== 'downloading')
-        this.#set({ status: 'ask', silent: lines, download: { done: 0, total: bytes } });
+      // As it is by now: the film may have changed while its files were looked for.
+      const lacking = this.#lacking;
+      if (lacking && !this.#downloading)
+        this.#set({
+          status: 'ask',
+          silent: lacking.silent,
+          some: lacking.silent < lacking.all,
+          download: { done: 0, total: bytes },
+        });
     } catch (e) {
       logProblem('The voices’ files could not be checked.', e);
-      this.#set({ status: 'unavailable', silent: lines });
+      this.#set({ status: 'unavailable', silent });
     } finally {
       this.#checking = false;
     }
@@ -483,7 +534,7 @@ ull where they're bundled. */
     if (!this.#cache) {
       const engine = this.#engineFor();
       if (!engine) return null;
-      this.#cache = new LineCache(engine);
+      this.#cache = new LineCache(engine, this.#options.recorded ?? recordedLine);
     }
     return this.#cache;
   }
@@ -520,6 +571,7 @@ ull where they're bundled. */
     if (
       next.status === now.status &&
       next.silent === now.silent &&
+      next.some === now.some &&
       next.problem === now.problem &&
       next.download?.done === now.download?.done &&
       next.download?.total === now.download?.total

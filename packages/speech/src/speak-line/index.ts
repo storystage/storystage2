@@ -31,12 +31,15 @@ export type { KokoroOptions, KokoroPlaces } from './kokoro-protocol.ts';
 export {
   LineCache,
   LinePlayer,
+  NOT_RECORDED,
   lineKey,
   lineSeconds,
   makeLine,
   type AudioOut,
   type Line,
   type LineFailure,
+  type PrepareOptions,
+  type Recorded,
   type SpeechEngine,
 } from './lines.ts';
 export {
