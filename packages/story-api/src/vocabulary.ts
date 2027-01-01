@@ -321,7 +321,8 @@ export interface SceneObjectSetup {
   readonly vehicle?: ObjectId | null;
   /**
    * Its pose (07-ux section 7.2): each joint's turn from its rest pose, in the joint's own axes,
-   * as a unit quaternion. Joints only turn (decision 0051). A joint left out stays at rest.
+   * as a unit quaternion. Joints only turn (decision 0051; but see `jointPlaces`, 0109). A joint
+   * left out stays at rest.
    */
   readonly joints?: { readonly [joint: JointName]: Quat };
   /**

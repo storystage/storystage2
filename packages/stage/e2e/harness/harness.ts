@@ -460,10 +460,56 @@ async function twoSidedPanel(seeThrough: boolean) {
 }
 
 /**
- * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
- * many pixels are redder than they'd be without the words.
+ * A ground as solid as a film has it, seen from above: the colour, as red, green and blue, of the
+ * bare ground, of a yellow box under it, and of a half-faded red box on it past the scene's middle.
  */
-async function wordsInButton(renderer: 'webgl2' | 'auto') {
+async function clearGround(renderer: 'webgl2' | 'auto', id: string, groundOpacity?: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({ canvas, offscreen: true, renderer });
+  const box = (name: string, x: number, y: number, z: number, paint: string, opacity: number) => ({
+    id: objectId(name),
+    model: { standIn: name, shape: 'box' as const, size: { x: 1, y: 1, z: 1 } },
+    class: 'Prop' as const,
+    transform: { ...IDENTITY, position: { x, y, z } },
+    paint,
+    opacity,
+  });
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === id)!;
+  await stage.load({
+    backdrop: { ...backdrop, ...(groundOpacity === undefined ? {} : { groundOpacity }) },
+    objects: [box('under', 0, -2, 0, '#ffff00', 1), box('faded', 2, 0, 2, '#ff0000', 0.5)],
+    // Straight down from 8 m, so a place on the ground is a place in the picture.
+    camera: {
+      transform: {
+        ...IDENTITY,
+        position: { x: 0, y: 8, z: 0 },
+        rotation: { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 },
+      },
+      fieldOfViewDegrees: 60,
+    },
+    markers: [],
+  });
+  stage.seek(micros(0));
+  const { data } = await stage.renderFrame();
+  stage.dispose();
+  const at = (x: number, z: number, height: number) => {
+    const metres = (8 - height) * Math.tan(Math.PI / 6) * 2;
+    const [px, py] = [W / 2 - (x / metres) * H, H / 2 - (z / metres) * H].map(Math.round);
+    return [...data.slice((py! * W + px!) * 4, (py! * W + px!) * 4 + 3)];
+  };
+  return { ground: at(-2, -2, 0), under: at(0, 0, -1), faded: at(2, 2, 1) };
+}
+
+/**
+ * Red words in the middle of a blue see-through button, a little nearer than where it stands: how
+ * many pixels are redder than they'd be without the words. `beyond` puts them past the scene's middle,
+ * on a ground that's see-through too.
+ */
+async function wordsInButton(renderer: 'webgl2' | 'auto', beyond = false) {
+  const { backdrop } = BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!;
+  const past = beyond ? 2 : 0;
   const seen = async (text: string) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -471,11 +517,11 @@ async function wordsInButton(renderer: 'webgl2' | 'auto') {
     const stage = await createBabylonStage({ canvas, models, offscreen: true, renderer });
     const put = (y: number, z: number) => ({
       ...IDENTITY,
-      position: { x: 0, y, z },
+      position: { x: 0, y, z: z + past },
       rotation: { x: 0, y: 1, z: 0, w: 0 },
     });
     await stage.load({
-      backdrop: BACKDROP_TEMPLATES.find((b) => b.id === 'grass')!.backdrop,
+      backdrop: { ...backdrop, ...(beyond ? { groundOpacity: 0.3 } : {}) },
       objects: [
         {
           id: objectId('button'),
@@ -3032,6 +3078,7 @@ Object.assign(window, {
     firstCutOutFade,
     twoSidedPanel,
     wordsInButton,
+    clearGround,
     wordsBothWays,
     picturedBoard,
     picturesColour,

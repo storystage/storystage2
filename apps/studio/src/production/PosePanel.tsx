@@ -2,7 +2,8 @@
  * Pose (`07-ux.md` section 7.2; WP7.1): a character's joints, from its class's joint map, each
  * turned by three fields in turns: heading, tilt and roll, in the joint's own axes. Typing in a
  * field poses the character on the stage, as one undo step for each run of typing ("Pose
- * penguin's head"); Straighten puts the joint back at rest.
+ * penguin's head"); Straighten puts the joint back at rest. A joint that starts out of its place, as
+ * some do in films from Alice (spec 25), has Put back there instead: its place and its turn.
  *
  * Pose on the stage (7.16, decision 0073; S3's WP5d): the stage shows the character's hands and
  * feet, and dragging one bends its arm or leg so it follows. One drag is one undo step ("Pose
@@ -101,7 +102,10 @@ export function PosePanel({
     typed && typed.key === key && sameTurn(jointTurn(typed.turns), turn)
       ? typed.turns
       : jointTurns(turn);
-  const atRest = sameTurn(turn, REST);
+  const moved = object.jointPlaces?.[joint.id] !== undefined;
+  const atRest = sameTurn(turn, REST) && !moved;
+  // Pressed by a key, the button stays on until the keyboard leaves it, or the place would be lost.
+  const [held, setHeld] = useState(false);
 
   // Pose on the stage: the hands and feet, while it's on, on a film that can be changed.
   const handles = readOnly ? [] : handlesOf(stage, object.id, loads);
@@ -237,7 +241,8 @@ export function PosePanel({
             {(j) => (
               <ListBoxItem id={j.id} className="sb-menu-item" textValue={capital(j.word)}>
                 {capital(j.word)}
-                {object.joints?.[j.id] && !sameTurn(object.joints[j.id]!, REST) && (
+                {(object.jointPlaces?.[j.id] ||
+                  !sameTurn(turnOfJoint(object.joints, j.id), REST)) && (
                   <span className="pr-pose-posed">{words.t('production.pose.posed')}</span>
                 )}
               </ListBoxItem>
@@ -261,17 +266,26 @@ export function PosePanel({
           <Button
             variant="quiet"
             icon="undo"
-            isDisabled={atRest}
-            aria-label={words.t('production.pose.straightenNamed', { joint: joint.word })}
-            onPress={() => {
+            isDisabled={atRest && !held}
+            aria-label={words.t(
+              moved ? 'production.pose.putBackNamed' : 'production.pose.straightenNamed',
+              { joint: joint.word },
+            )}
+            onBlur={() => setHeld(false)}
+            onPress={(e) => {
+              if (atRest) return;
+              setHeld(e.pointerType === 'keyboard' || e.pointerType === 'virtual');
               setTyped(null);
               studio.commit(
-                words.t('production.pose.straightenStep', { name: object.id, joint: joint.word }),
+                words.t(moved ? 'production.pose.putBackStep' : 'production.pose.straightenStep', {
+                  name: object.id,
+                  joint: joint.word,
+                }),
                 withJoint(studio.production, scene, object.id, joint.id, null),
               );
             }}
           >
-            {words.t('production.pose.straighten')}
+            {words.t(moved ? 'production.pose.putBack' : 'production.pose.straighten')}
           </Button>
         )}
       </div>

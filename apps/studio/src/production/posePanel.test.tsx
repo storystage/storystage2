@@ -1,4 +1,5 @@
 import { exampleProduction, type Production } from '@storystage/production';
+import { withSetup } from '@storystage/staging';
 import { backstageId, jointName } from '@storystage/story-api';
 import { ThemeRoot } from '@storystage/ui';
 import { act, render, screen, within } from '@testing-library/react';
@@ -114,6 +115,48 @@ describe('Pose (07-ux 7.2)', () => {
     expect('joints' in penguin(studio())).toBe(false);
     expect(field('Roll (turns)').value).toBe('0');
     expect(studio().undoLabel).toBe('Straighten penguin’s neck');
+  });
+
+  it('puts back a joint that starts out of its place, its turn too, as one step (spec 25)', async () => {
+    const user = userEvent.setup();
+    const p = knightly();
+    const studio = panel(
+      withSetup(p, p.scenes[0]!.id, (setup) => ({
+        ...setup,
+        objects: setup.objects.map((o) =>
+          o.id === 'penguin' ? { ...o, jointPlaces: { [elbow]: { x: 0.1, y: 0, z: 0 } } } : o,
+        ),
+      })),
+    );
+    // The first joint is where it belongs, so its button is as it was.
+    expect(within(pose()).getByRole('button', { name: 'Straighten the neck' })).toBeTruthy();
+    // A moved joint says it isn't at rest, so it can be found.
+    await user.click(within(pose()).getByRole('button', { name: /Joint/ }));
+    const option = screen.getByRole('option', { name: /Left elbow/ });
+    expect(option.textContent).toBe('Left elbowposed');
+    await user.click(option);
+    await user.clear(field('Tilt (turns)'));
+    await user.type(field('Tilt (turns)'), '0.125');
+    await user.tab();
+    expect(penguin(studio()).jointPlaces?.[elbow]).toBeDefined();
+    const back = within(pose()).getByRole('button', { name: 'Put the left elbow back' });
+    expect(back.textContent).toContain('Put back');
+    act(() => back.focus());
+    await user.keyboard('{Enter}');
+    expect('joints' in penguin(studio())).toBe(false);
+    expect('jointPlaces' in penguin(studio())).toBe(false);
+    expect(studio().undoLabel).toBe('Put penguin’s left elbow back');
+    // Its name changes, and the keyboard stays on it. Pressed again, it does nothing.
+    expect(document.activeElement).toBe(back);
+    expect(back.getAttribute('aria-label')).toBe('Straighten the left elbow');
+    expect(back.hasAttribute('disabled')).toBe(false);
+    await user.keyboard('{Enter}');
+    expect(studio().undoLabel).toBe('Put penguin’s left elbow back');
+    await user.tab();
+    expect(back.hasAttribute('disabled')).toBe(true);
+    act(() => studio().undo());
+    expect(penguin(studio()).jointPlaces?.[elbow]).toBeDefined();
+    expect(penguin(studio()).joints?.[elbow]).toBeDefined();
   });
 
   it('keeps each field to its limit', async () => {
