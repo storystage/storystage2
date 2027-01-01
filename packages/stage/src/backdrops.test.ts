@@ -87,6 +87,19 @@ describe('backdrops', () => {
       expect(isRoom(backdrop)).toBe(false);
   });
 
+  it('opens the room, and nothing else, when its film says so', () => {
+    const room = backstageId('storystage/Ground/room');
+    const grass = backstageId('storystage/Ground/grass');
+    expect(resolveBackdrop({ ground: room, roomOpen: true }).ground?.room?.open).toBe(true);
+    for (const closed of [{}, { roomOpen: false }])
+      expect(resolveBackdrop({ ground: room, ...closed })).toEqual(
+        resolveBackdrop({ ground: room }),
+      );
+    expect(resolveBackdrop({ ground: grass, roomOpen: true })).toEqual(
+      resolveBackdrop({ ground: grass }),
+    );
+  });
+
   it('says whether a camera is in the room, a new scene’s included (#1242)', () => {
     const room = BACKDROP_TEMPLATES.find((t) => t.id === 'room')!.backdrop;
     const grass = BACKDROP_TEMPLATES.find((t) => t.id === 'grass')!.backdrop;

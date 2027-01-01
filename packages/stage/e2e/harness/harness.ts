@@ -1727,6 +1727,82 @@ async function particleCheck() {
 }
 
 /**
+ * A red box in the middle of the Room, from outside each wall, above it and inside it, on one stage
+ * that's shut, then opened, then shut again: how much of each picture is red, and whether the last
+ * ones are the first ones again.
+ */
+async function openRoom(renderer: 'auto' | 'webgl2') {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const stage = await createBabylonStage({ canvas, renderer, offscreen: true });
+  const { backdrop } = BACKDROP_TEMPLATES.find((t) => t.id === 'room')!;
+  const look = (x: number, y: number, z: number, turn: number, down = 0) => {
+    const [s, c, t, d] = [
+      Math.sin(turn * Math.PI),
+      Math.cos(turn * Math.PI),
+      Math.sin(down * Math.PI),
+      Math.cos(down * Math.PI),
+    ];
+    return {
+      ...IDENTITY,
+      position: { x, y, z },
+      rotation: { x: c * t, y: s * d, z: -s * t, w: c * d },
+    };
+  };
+  const from = {
+    front: look(0, 1, -8, 0),
+    behind: look(0, 1, 8, 0.5),
+    right: look(8, 1, 0, -0.25),
+    left: look(-8, 1, 0, 0.25),
+    above: look(0, 6, -8, 0, 0.09),
+    // A new scene's camera, exactly on the line of the front wall.
+    line: look(0, 1.6, -5, 0),
+  };
+  const draw = async (roomOpen: boolean | undefined) => {
+    const drawn: Record<string, Uint8ClampedArray> = {};
+    for (const [name, transform] of Object.entries(from)) {
+      await stage.load({
+        backdrop: { ...backdrop, ...(roomOpen === undefined ? {} : { roomOpen }) },
+        objects: [
+          {
+            id: objectId('box'),
+            model: { standIn: 'box', shape: 'box', size: { x: 1, y: 1.6, z: 1 } },
+            class: 'Prop',
+            paint: '#ff0000',
+            transform: IDENTITY,
+          },
+        ],
+        camera: { transform },
+        markers: [],
+      });
+      stage.seek(micros(0));
+      drawn[name] = new Uint8ClampedArray((await stage.renderFrame()).data);
+    }
+    return drawn;
+  };
+  const red = (data: Uint8ClampedArray) => {
+    let n = 0;
+    for (let p = 0; p < data.length; p += 4)
+      if (data[p]! > 90 && data[p + 1]! < 40 && data[p + 2]! < 40) n++;
+    return n / (data.length / 4);
+  };
+  const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.every((v, i) => v === b[i]);
+  const shut = await draw(undefined);
+  const opened = await draw(true);
+  const again = await draw(false);
+  const used = stage.renderer;
+  stage.dispose();
+  return {
+    used,
+    shut: Object.fromEntries(Object.entries(shut).map(([k, d]) => [k, red(d)])),
+    opened: Object.fromEntries(Object.entries(opened).map(([k, d]) => [k, red(d)])),
+    again: Object.entries(shut).every(([k, d]) => same(d, again[k]!)),
+    line: same(shut.line!, opened.line!),
+  };
+}
+
+/**
  * #1242: heavy rain, seen from under a flat roof 8 m square, with rain and snow stopping at roofs
  * and not. The roof slides away between 1 and 2 seconds.
  */
@@ -3077,6 +3153,7 @@ Object.assign(window, {
     fadedHair,
     firstCutOutFade,
     twoSidedPanel,
+    openRoom,
     wordsInButton,
     clearGround,
     wordsBothWays,
