@@ -12,6 +12,7 @@ import {
 } from '@storystage/ast';
 import { filmIds, filmProgram, ids, sampleProgram } from '@storystage/ast/testing';
 import { describe, expect, it } from 'vitest';
+import { catalogText, findEntry } from './catalog.ts';
 import { checkProgram } from './program-check.ts';
 
 let next = 0;
@@ -205,6 +206,22 @@ describe('blocks', () => {
     expect(check([call(elbow, 'turn', turn)])).toEqual([]);
     const again = fn(cat(), 'getJoint', { joint: choice('JointId', 'leftLowerArm') });
     expect(check([call(again, 'move', move())])).toHaveLength(1);
+  });
+
+  it('takes a light’s duration, as a film from Alice can have, and no other detail', () => {
+    for (const name of ['setFromAboveLightColor', 'setFromBelowLightColor']) {
+      const light = call(self(), name, { color: choice('Color', 'blue') });
+      const timed = (details: Record<string, Expression>) => check([{ ...light, details } as Statement]);
+      expect(timed({ duration: num(0) }), name).toEqual([]);
+      expect(timed({ duration: text('soon') }), name).toHaveLength(1);
+      expect(timed({ volume: num(1) }), name).toHaveLength(1);
+      // Nothing offers it, Claude's catalogue included.
+      expect(findEntry('Scene', name)).toMatchObject({
+        details: [],
+        importedDetails: ['duration'],
+      });
+      expect(catalogText()).toContain(`proc ${name}(color: Color)\n`);
+    }
   });
 
   it('refuses a function standing on its own, and a procedure used as a value', () => {

@@ -293,6 +293,14 @@
             },
             "uniqueItems": true
           },
+          "importedDetails": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            },
+            "uniqueItems": true
+          },
           "leftOut": {
             "type": "object",
             "additionalProperties": {

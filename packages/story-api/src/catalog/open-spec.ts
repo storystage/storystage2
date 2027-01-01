@@ -113,6 +113,7 @@ export function buildCatalog() {
       params: e.params.map((p) => param(p, word(`param.${p.name}`))),
       ...(e.kind === 'function' ? { returns: e.returns } : {}),
       details: [...e.details],
+      ...(e.importedDetails ? { importedDetails: [...e.importedDetails] } : {}),
       ...(e.leftOut ? { leftOut: { ...e.leftOut } } : {}),
       words: word(`entry.${e.on}.${e.name}`),
       origin: e.task === '4.3' ? 'alice' : 'storystage',
@@ -259,6 +260,8 @@ export const CATALOG_SCHEMA = {
             params: { type: 'array', items: { $ref: '#/$defs/param' } },
             returns: TYPE,
             details: NAMES,
+            // More that only a film imported from Alice has: an editor shows one, but doesn't offer it.
+            importedDetails: NAMES,
             // What a detail left out means on this block, where it isn't the detail's default.
             leftOut: { type: 'object', additionalProperties: WORDS },
             words: WORDS,

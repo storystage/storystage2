@@ -40,6 +40,7 @@ import {
   ENTRIES,
   ENUMS,
   EVENTS,
+  detailsTaken,
   findEntry,
   holdsNoBlocks,
   isKindOf,
@@ -1373,7 +1374,7 @@ export function buildProgram(
     if (empty && asValue) return null;
     const details = atOnce(
       detailsOf(keyed, entry.details, what, 'StoryStage’s block'),
-      entry.details,
+      detailsTaken(entry),
     );
     if (volume !== 1) details['volume'] = { id: mint(), kind: 'number', value: volume };
     if (BY_A_JOINTS_OWN_AXES.has(entry.name) && isAJoint(args['target']))

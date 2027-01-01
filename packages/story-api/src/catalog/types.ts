@@ -291,6 +291,11 @@ export interface EntryBase {
   readonly params: readonly ParamDef[];
   /** Names in `DETAILS`. */
   readonly details: readonly string[];
+  /**
+   * More that only a film imported from Alice has: her scene is set up in no time, and a light's
+   * block here takes a second. One that's there counts, and an editor shows it, but nothing offers it.
+   */
+  readonly importedDetails?: readonly string[];
   /** What a detail left out means on this block, where it isn't what `DETAILS` says. */
   readonly leftOut?: Readonly<Record<string, string>>;
   readonly runs: Runs;
