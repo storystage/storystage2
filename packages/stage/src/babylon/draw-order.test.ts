@@ -131,6 +131,30 @@ describe('a see-through ground', () => {
   it('is the other way up to an eye under it', () => {
     expect(drawn(-2, ground)).toEqual(['far boat', 'near boat', 'ground', 'far fish', 'near fish']);
   });
+
+  it('comes after 3D text that goes through it, unless the text is part faded', () => {
+    const front = new StandardMaterial('front', scene);
+    front.needDepthPrePass = true;
+    const sunk = box('sunk', 0.05, -4);
+    sunk.material = front;
+    const standing = box('standing', 0.5, -4);
+    standing.material = front;
+    const names = (faded: boolean) => {
+      const owner = { ...object(-4, { faded }), middle: new Vector3(0, 0.5, -4) };
+      const order = inDrawingOrder(
+        () => new Vector3(0, 2, -8),
+        (mesh) => (mesh === ground ? undefined : owner),
+        () => 0,
+        ground,
+      );
+      return [standing, ground, sunk]
+        .map((m) => m.subMeshes[0]!)
+        .sort(order)
+        .map((s) => s.getMesh().name);
+    };
+    expect(names(false)).toEqual(['sunk', 'ground', 'standing']);
+    expect(names(true)[0]).toBe('ground');
+  });
 });
 
 describe('what is inside something part faded', () => {

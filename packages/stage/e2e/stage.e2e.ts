@@ -1204,13 +1204,29 @@ test('the back of a two-sided surface is lit as its front would be there', async
   expect(problems).toEqual([]);
 });
 
-test('3D text reads the right way round from its front and its back', async ({ page }) => {
+test('3D text is solid, and reads the right way round from its front and its back', async ({
+  page,
+}) => {
   const problems = await open(page);
   const right = { before: 0, drawn: true, left: true, low: true };
-  for (const renderer of ['webgl2', 'auto'])
-    expect
-      .soft({ renderer, seen: await call(page, 'wordsBothWays', renderer) })
-      .toEqual({ renderer, seen: { front: right, back: right } });
+  type Part = { sides: number; faces: number };
+  for (const renderer of ['webgl2', 'auto']) {
+    const { edges, angles, ...faces } = await call<{ edges: Part[]; angles: Part[] }>(
+      page,
+      'wordsBothWays',
+      renderer,
+    );
+    console.log(renderer, JSON.stringify({ edges, angles }));
+    expect.soft({ renderer, faces }).toEqual({ renderer, faces: { front: right, back: right } });
+    for (const { sides, faces } of edges) {
+      expect.soft(sides).toBeGreaterThan(500);
+      expect.soft(faces).toBeLessThan(sides / 10);
+    }
+    for (const { sides, faces } of angles) {
+      expect.soft(sides).toBeGreaterThan(500);
+      expect.soft(faces).toBeGreaterThan(sides);
+    }
+  }
   expect(problems).toEqual([]);
 });
 

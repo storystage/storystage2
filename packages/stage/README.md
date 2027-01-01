@@ -48,6 +48,8 @@ Call `resize()` when the canvas changes size. Clicks and keys on the canvas reac
 - It fades with the item, with fog, and under a fade to black.
 - `picture()` and a crossfade's old scene are drawn as whole frames, so they glow as the live stage and an export do.
 
+**3D text (`words.ts`, `outline.ts`)** is solid. Its two faces are a picture of its words, and its sides go round the edges of the ink in that picture, so any letter a device can draw has them, whatever its alphabet. They're worked out once for each change of words. A change takes a slow computer about 8 milliseconds in all for a score, and a third of a second for 1,000 letters. It shines by itself, and casts and takes no shadow.
+
 **Shadows (26.3, the owner's choices of 22 and 23 Dec 2026; `shadows.ts`, `shadow-fit.ts`, `soft-patches.ts`).** Every object casts a shadow on the ground and on the others, except a glowing item and a stand-in's label. A set-up with `shadows: false` has none. A room's own walls and ceiling don't cast.
 
 - A shadow only darkens. The light it falls from lights nothing, so people and things are lit as they always were, and it doesn't count towards the eight lights WebGPU can draw a surface with. Each surface reads the shadow map itself (`ShadowOnSurface`, written for WebGL2 and for WebGPU).

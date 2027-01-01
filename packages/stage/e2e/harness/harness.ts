@@ -554,9 +554,12 @@ async function wordsInButton(renderer: 'webgl2' | 'auto', beyond = false) {
   return redder;
 }
 
-/** Where the red of a capital L is, seen from its front and from its back, once it's "set". */
+/**
+ * Where the red of a capital L is, seen from its front and from its back, once it's "set"; and how
+ * much shows of its faces and of its sides, a darker red, edge on and at an angle.
+ */
 async function wordsBothWays(renderer: 'webgl2' | 'auto') {
-  const seen = async (turned: boolean) => {
+  const seen = async (turns: number) => {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -576,7 +579,7 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
           class: 'Text',
           transform: {
             ...IDENTITY,
-            rotation: turned ? { x: 0, y: 1, z: 0, w: 0 } : IDENTITY.rotation,
+            rotation: { x: 0, y: Math.sin(turns * Math.PI), z: 0, w: Math.cos(turns * Math.PI) },
           },
           paint: '#ff0000',
           text: '',
@@ -585,13 +588,17 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
       camera: { transform: { ...IDENTITY, position: { x: 0, y: 1, z: -4 } } },
       markers: [],
     });
+    let dark = 0;
     const red = async (seconds: number) => {
       stage.seek(micros(seconds));
       const { data } = await stage.renderFrame();
       const at: { x: number; y: number }[] = [];
-      for (let i = 0; i < data.length; i += 4)
+      dark = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i]! > 70 && data[i]! < 170 && data[i + 1]! < 25 && data[i + 2]! < 25) dark++;
         if (data[i]! > 200 && data[i + 1]! < 60 && data[i + 2]! < 60)
           at.push({ x: (i / 4) % W, y: Math.floor(i / 4 / W) });
+      }
       return at;
     };
     stage.schedule([
@@ -612,13 +619,28 @@ async function wordsBothWays(renderer: 'webgl2' | 'auto') {
     const middle = (all: number[]) => (Math.min(...all) + Math.max(...all)) / 2;
     const share = (all: number[], than: number) => all.filter((n) => n < than).length / all.length;
     return {
+      sides: dark,
+      faces: letter.length,
       before,
       drawn: letter.length > 100,
       left: share(xs, middle(xs)) > 0.6,
       low: share(ys, middle(ys)) < 0.4,
     };
   };
-  return { front: await seen(true), back: await seen(false) };
+  const face = async (turns: number) => {
+    const { before, drawn, left, low } = await seen(turns);
+    return { before, drawn, left, low };
+  };
+  const both = async (turns: number) => {
+    const { sides, faces } = await seen(turns);
+    return { sides, faces };
+  };
+  return {
+    front: await face(0.5),
+    back: await face(0),
+    edges: [await both(0.25), await both(-0.25)],
+    angles: [await both(0.1), await both(0.4), await both(0.6), await both(0.9)],
+  };
 }
 
 /**

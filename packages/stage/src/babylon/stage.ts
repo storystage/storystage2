@@ -23,6 +23,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { SCENE_BUDGET, jointsOf, skeletonOf } from '@storystage/backstage';
 import {
   CAMERA,
+  STARTING_SIZE,
   StageError,
   type JointName,
   type Micros,
@@ -530,6 +531,7 @@ export class BabylonStage implements EditableStage {
       const clear = (backdrop.ground?.opacity ?? 1) < 1;
       const ground = clear ? scene.getMeshByName('ground') : null;
       drawObjectsWhole(scene, (mesh) => viewOf.get(mesh), [...this.views.values()], ground);
+      if (ground) for (const view of this.views.values()) view.onClearGround();
       // An export always draws every effect in full.
       const drawn = this.offscreen ? 'standard' : this.quality;
       const glowing = [...objects.values()].filter((o) => o.glows).flatMap((o) => o.view.meshes);
@@ -2620,7 +2622,7 @@ function place(
     // By its class, as 3D text from an Alice world or an older film has no shape.
     const isText = object.class === 'Text';
     const view = isText
-      ? buildWords(object.id, label, scene, box)
+      ? buildWords(object.id, label, scene, box, size || shape ? null : STARTING_SIZE.text.z)
       : shape === 'billboard'
         ? buildBoard(object.id, scene, box, { front: on('front'), back: on('back') })
         : shape && shape !== 'text'

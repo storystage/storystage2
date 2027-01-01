@@ -698,6 +698,9 @@ export class ObjectView {
     }
   }
 
+  /** Told once, when the ground of its scene is see-through (`draw-order.ts`). */
+  onClearGround(): void {}
+
   /**
    * Each joint's turn from where the stage's own pose has it back to its rest, as
    * `SceneObjectSetup.joints` has a turn; null for a model the stage isn't posing as a person.
