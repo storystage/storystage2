@@ -284,6 +284,10 @@ No new mechanism: a speak line is a `say` command with a caption instead of a bu
 ### 4.8 Not in the first release
 
 Recording the learner's own voice for a line, and lip sync driving the mouth (14.4).
+- **Lines recorded ahead** (the owner and S1, 1 Jan 2027): the starters' own speak lines are kept in the app as small MP3s, so a browser says them at once, with nothing to download. `LineCache` asks for a line's recording before it asks the engine, and a film whose lines are all recorded never loads the engine.
+  - A recording is found by the line's words and its voice (`recordingKey`, as Learn's are), in `apps/studio/src/speech/recorded/<key>.mp3`. It's the voice already changed for its preset, and it's fitted to its block's time after it's decoded. So a line whose length changes keeps its recording, and one whose words or voice change is made by the engine like any other.
+  - The offer to download the voices shows only while some line has no sound, and says how many where the rest are recorded. A recording that can't be fetched or decoded is logged, and its line is made as any other is.
+  - Each starter keeps its characters' voices (`manifest.voices`), so one set of recordings fits whatever accent the device is set to.
 
 ## 5. Tests
 
