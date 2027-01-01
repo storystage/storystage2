@@ -60,6 +60,34 @@ describe('a mixed colour in Blocks', () => {
     }
   });
 
+  it('is one in a method that gives back a colour too', () => {
+    const p = sampleProgram();
+    const asks = {
+      id: nodeId('mixask'),
+      kind: 'method',
+      name: 'skyColour',
+      params: [],
+      returns: { kind: 'story', name: 'Color' },
+      body: [
+        {
+          id: nodeId('mixret'),
+          kind: 'return',
+          value: { id: COLOUR, kind: 'text', value: '#006edb' },
+        },
+      ],
+    } as const satisfies Program['types'][number]['methods'][number];
+    const scene = p.types[0]!;
+    const q = {
+      ...p,
+      types: [{ ...scene, methods: [...scene.methods, asks] }, ...p.types.slice(1)],
+    };
+    ws = new Blockly.Workspace();
+    Blockly.serialization.workspaces.load(toBlocks(q, asks), ws);
+    expect(ws.getBlockById(COLOUR)!.getField('VALUE')!.getText()).toBe('mixed blue');
+    expect(read().body).toEqual(asks.body);
+    expect(editsFor(q, read(), {}).kind).toBe('none');
+  });
+
   it('can be changed to a named colour, and then isn’t offered any more', () => {
     const p = withColour('setAtmosphereColor');
     const field = loaded(p);
