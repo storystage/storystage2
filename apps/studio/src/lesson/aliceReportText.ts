@@ -4,6 +4,7 @@
  * in the same order and words.
  */
 import type { GapKind, ImportReport } from '@storystage/a3p-import';
+import { walkProgram, type Program } from '@storystage/ast';
 import { fitName, plainName, type FilmKind } from '@storystage/production';
 import { words, type WordKey } from '../strings.ts';
 
@@ -22,6 +23,8 @@ export interface AliceReportContent {
   title: string;
   /** Which kind of film the import made of it, by its blocks. */
   filmKind: FilmKind;
+  /** Whether anybody says or thinks something: it shows as captions, not Alice's bubbles. */
+  captions?: boolean;
   report: ImportReport;
   /** The names of the models that came in with the world. */
   models?: readonly string[];
@@ -29,6 +32,18 @@ export interface AliceReportContent {
   sounds?: readonly string[];
   /** How many pictures came in, on its billboards and shapes. They have no names. */
   pictures?: number;
+}
+
+/** Whether a program has a say or a think anywhere. */
+export function hasCaptions(program: Program): boolean {
+  let found = false;
+  walkProgram(program, (node) => {
+    found ||=
+      node.kind === 'call' &&
+      node.callee.kind === 'story' &&
+      (node.callee.name === 'say' || node.callee.name === 'think');
+  });
+  return found;
 }
 
 /** Each swap once, with how many objects had it. */
@@ -74,6 +89,7 @@ export const reportFile = (content: AliceReportContent): Uint8Array =>
 export function reportText({
   title,
   filmKind,
+  captions = false,
   report,
   models = [],
   sounds = [],
@@ -83,6 +99,7 @@ export function reportText({
   const parts: string[] = [
     `${heading}\n${'='.repeat([...heading].length)}`,
     `${words.t(`alice.${filmKind}`)} ${words.t('alice.changeKind')}`,
+    ...(captions ? [words.t('alice.captions')] : []),
   ];
   const list = (name: string, items: readonly string[], why?: string) => {
     if (items.length > 0)

@@ -1,10 +1,12 @@
 // The Alice report as a text file (the owner's ask, 31 Dec 2026).
+import type { Program } from '@storystage/ast';
 import { FileError } from '@storystage/host';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { exampleProduction } from '@storystage/production';
 import { AliceReport } from './AliceReport.tsx';
-import { reportFileName, reportText } from './aliceReportText.ts';
+import { hasCaptions, reportFileName, reportText } from './aliceReportText.ts';
 
 afterEach(cleanup);
 
@@ -13,6 +15,7 @@ const orchid = { what: 'orchid', model: 'Fern' };
 const full = {
   title: 'Moon walk',
   filmKind: 'interactive' as const,
+  captions: true,
   report: {
     gaps: [
       { kind: 'block' as const, what: 'ground set paint', where: 'Scene.dusk', why: 'It stays.' },
@@ -60,6 +63,21 @@ describe('reportText', () => {
         'Sounds that came across (2)\n- Rain\n- Wind\n\n2 pictures came in with the world.\n',
       ),
     ).toBe(true);
+  });
+
+  it('says that words show as captions only when somebody says or thinks something', () => {
+    const line =
+      'What characters say or think shows as captions, not in speech bubbles as in Alice.';
+    expect(reportText(full)).toContain(`\n\n${line}\n\n`);
+    expect(reportText({ ...full, captions: false })).not.toContain(line);
+    // The example has one character saying one thing: the same film, with another block there.
+    const saying = (block: string) =>
+      JSON.parse(
+        JSON.stringify(exampleProduction().program).replaceAll('"name":"say"', `"name":"${block}"`),
+      ) as Program;
+    expect(hasCaptions(saying('say'))).toBe(true);
+    expect(hasCaptions(saying('think'))).toBe(true);
+    expect(hasCaptions(saying('speakLine'))).toBe(false);
   });
 
   it('says so when everything came across, or all but the swaps', () => {
