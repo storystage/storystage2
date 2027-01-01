@@ -333,9 +333,10 @@ export interface SceneObjectSetup {
    */
   readonly jointPlaces?: { readonly [joint: JointName]: Vec3 };
   /**
-   * `'alice'` when its joints' blocks go by the axes Alice's joints have, on a model made with
-   * others (format 1.21.0; spec 25). Left out, they go by the model's own. Only the Alice import
-   * sets it. It stays with another model, and does nothing on one already made as Alice's are.
+   * Whose axes its joints' blocks go by (format 1.21.0). `'alice'` is for one of our models in the
+   * place of one of Alice's, whose limbs point another way: "turn left" bends an elbow as it did in
+   * Alice. It changes no pose (`joints`). Left out, they go by the model's own. Only the Alice import
+   * sets it, and it means nothing on a model that has Alice's axes already.
    */
   readonly jointAxes?: 'alice';
   /**

@@ -109,6 +109,8 @@
   "export.saveCaptions": "Save the captions",
   "export.saveAgain": "Save it",
   "export.folderFirst": "When you press Export film, the browser asks where to save it. Make a new folder for your films, or choose one you’ve made before. The browser won’t save straight into Documents, Desktop or Downloads, but a folder inside one of them is fine. If the browser asks whether StoryStage can save there, allow it.",
+  "export.keepInSight": "Keep StoryStage where you can see it. If it’s hidden, your film may stop and wait until you come back.",
+  "export.keepOnScreen": "Keep StoryStage on the screen until your film is finished.",
   "export.savedAsMade": "Keep StoryStage open and the computer awake until the film is finished, or it will be lost. If you’re saving to a USB stick, leave it in.",
   "export.close": "Close",
   "export.again": "Try again",
