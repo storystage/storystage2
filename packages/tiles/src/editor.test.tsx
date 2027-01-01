@@ -1,4 +1,4 @@
-import { applyEdits, validateProgram, type NodeId } from '@storystage/ast';
+import { applyEdits, nodeId, validateProgram, type NodeId } from '@storystage/ast';
 import { TestHost } from '@storystage/editor-contract/testing';
 import { checkProgram } from '@storystage/story-api/program-check';
 import { act, screen, within } from '@testing-library/react';
@@ -65,6 +65,38 @@ describe('drawing (spec 14, 3b, 3f)', () => {
       'Now the cat looks around',
     ])
       expect(item(name)).toBeTruthy();
+  });
+
+  it('marks “change the words to”, and no other row, for Learn’s tip about scores', () => {
+    const { host, element } = mountEditor();
+    const marked = () =>
+      [...element.querySelectorAll('.tl-sets-words')].map((r) => r.getAttribute('data-key'));
+    expect(marked()).toEqual([]);
+    const id = nodeId('setwds');
+    act(() =>
+      host.apply(
+        [
+          {
+            kind: 'insert',
+            parent: IDS.main,
+            slot: 'body',
+            index: 0,
+            label: '',
+            node: {
+              id,
+              kind: 'call',
+              target: { id: nodeId('thiswd'), kind: 'this' },
+              callee: { kind: 'story', name: 'setValue' },
+              args: { text: { id: nodeId('wordsv'), kind: 'text', value: 'Score: 1' } },
+              details: {},
+            },
+          },
+        ],
+        '',
+        'blocks',
+      ),
+    );
+    expect(marked()).toEqual([id]);
   });
 
   it('includes what a row shows in its name, for speech control (WCAG 2.5.3)', () => {

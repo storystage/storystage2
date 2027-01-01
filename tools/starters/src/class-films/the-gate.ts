@@ -111,7 +111,8 @@ const arrival: SceneSpec = {
   objects: gateway([5, 4], RIGHT),
   start: [
     call('camera', 'frameShot', ['wide', 'gate, gatekeeper, traveller'], {}, 'f1-1'),
-    call('traveller', 'moveToward', ['gate', 2.5], { duration: 2.5 }, 'f1-1'),
+    call('traveller', 'walkTo', ['gate'], {}, 'f1-1'),
+    call('traveller', 'delay', [0.25], {}, 'f1-1'),
     call('gatekeeper', 'turnToFace', ['traveller'], { duration: 0.75 }, 'f1-2'),
     call('camera', 'frameShot', ['medium', 'gate, gatekeeper'], { duration: 0 }, 'f1-2'),
     speak('gatekeeper', 1, 'f1-2'),
@@ -193,13 +194,14 @@ const inside: SceneSpec = {
   heading: 'Inside the castle',
   arcPart: 'end',
   objects: gateway([1.2, 4], RIGHT),
+  markers: [{ name: 'byTheCastle', at: [0.78, 0, 8.95] }],
   start: [
     call('camera', 'frameShot', ['wide', 'gate, gatekeeper, traveller'], {}, 'f3-1'),
     call('gate', 'turn', ['left', 0.25], { duration: 1.5 }, 'f3-1'),
     speak('gatekeeper', 1, 'f3-1'),
     speak('traveller', 2, 'f3-1'),
     call('traveller', 'turnToFace', ['castle'], { duration: 0.75 }, 'f3-2'),
-    call('traveller', 'moveToward', ['castle', 5], { duration: 3 }, 'f3-2'),
+    call('traveller', 'walkTo', ['byTheCastle'], {}, 'f3-2'),
     call('this', 'fadeToBlack'),
   ],
   frames: [
