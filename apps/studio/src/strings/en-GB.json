@@ -1124,6 +1124,7 @@
   "alice.interactive": "This is an interactive experience: some of its blocks wait for the viewer to click, press a key, move something or answer a question.",
   "alice.linear": "This film is linear: it plays straight through, and nothing in it waits for the viewer.",
   "alice.changeKind": "To change this, use Kind of production, next to the Arc in the Storyboard.",
+  "alice.captions": "What characters say or think shows as captions, not in speech bubbles as in Alice.",
   "alice.allCame": "Everything in this world came across.",
   "alice.restCame": "Everything else in this world came across.",
   "alice.swaps": "Models swapped for StoryStage’s own ({count})",

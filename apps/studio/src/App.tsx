@@ -34,6 +34,7 @@ import { drawingOf, modelFileOf } from './lesson/aliceFrame.ts';
 import { AliceLicences } from './lesson/AliceLicences.tsx';
 import { AliceOpening, type AliceProgress } from './lesson/AliceOpening.tsx';
 import { AliceReport } from './lesson/AliceReport.tsx';
+import { hasCaptions } from './lesson/aliceReportText.ts';
 import { aliceModelSource, startAliceWorker, usedModelIds } from './lesson/aliceWorker.ts';
 import { filmOfKind } from './filmKind/filmKind.ts';
 import { FilmMenu, type FilmAction } from './lesson/FilmMenu.tsx';
@@ -235,6 +236,7 @@ type AliceStep =
       readonly kind: 'report';
       readonly title: string;
       readonly filmKind: FilmKind;
+      readonly captions: boolean;
       readonly report: ImportReport;
       readonly models: readonly string[];
       readonly sounds: readonly string[];
@@ -890,6 +892,7 @@ function StudioApp({
       kind: 'report',
       title: production.manifest.title,
       filmKind: isInteractive(production) ? 'interactive' : 'linear',
+      captions: hasCaptions(production.program),
       report,
       models,
       sounds: soundsOf(production, files.sounds ?? new Map()).map((sound) => sound.name),
