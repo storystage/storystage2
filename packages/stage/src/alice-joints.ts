@@ -112,3 +112,62 @@ export function aliceJoints(
   }
   return out;
 }
+
+/**
+ * A joint's turn as Alice saves it: within the joint above it, both in Alice's axes, so it says which
+ * way the joint goes and not how far it was turned. The hips and the spine both hang from the whole
+ * person. With `onItself`, it's a turn of the joint from where it is instead.
+ */
+export interface AliceTurn {
+  readonly turn: Quat;
+  readonly onItself?: boolean;
+}
+
+/**
+ * Somebody's saved pose, for one of our models in their place: `SceneObjectSetup.joints`. Alice saves
+ * only the joints that were turned, so the rest stay as the stage stands people. `back` takes each
+ * joint from there to its rest (`turnsToRest`). A joint the model hasn't got is left out, and the next
+ * one is read as if it hung from the joint above: wrong for a model with no collar bones or neck, which
+ * the import never picks.
+ */
+export function posedAsAlice(
+  saved: ReadonlyMap<JointName, AliceTurn>,
+  alices: ReadonlyMap<JointName, Quat>,
+  turns: ReadonlyMap<JointName, Quat>,
+  parents: Parents,
+  back: ReadonlyMap<JointName, Quat> | null,
+): ReadonlyMap<JointName, Quat> {
+  const [hips, spine] = [jointName('hips'), jointName('spine')];
+  const out = new Map<JointName, Quat>();
+  const own = (joint: JointName) => turns.get(joint) ?? IDENTITY_Q;
+  /** How a joint stands within the one above it. */
+  const stands = (joint: JointName, above: JointName | null): Quat =>
+    mul(
+      mul(above ? conjugate(own(above)) : IDENTITY_Q, own(joint)),
+      conjugate(back?.get(joint) ?? IDENTITY_Q),
+    );
+  // First, as the spine hangs from them on our models.
+  for (const joint of [hips, ...[...saved.keys()].filter((j) => j !== hips)]) {
+    const alice = alices.get(joint);
+    const to = saved.get(joint);
+    if (!alice || !to || !turns.has(joint)) continue;
+    const above = parents.get(joint) ?? null;
+    const undone = conjugate(alice);
+    if (to.onItself) {
+      out.set(joint, mul(mul(alice, to.turn), undone));
+      continue;
+    }
+    let within = above && alices.get(above);
+    if (joint === hips || joint === spine)
+      within = above && conjugate(mul(stands(above, null), out.get(above) ?? IDENTITY_Q));
+    const now = mul(mul(within ?? IDENTITY_Q, to.turn), undone);
+    out.set(joint, mul(conjugate(stands(joint, above)), now));
+  }
+  // In Alice, turning the hips leaves the back where it was.
+  const turned = out.get(hips);
+  if (turned && turns.has(spine) && !out.has(spine) && parents.get(spine) === hips) {
+    const held = stands(spine, hips);
+    out.set(spine, mul(mul(conjugate(held), conjugate(turned)), held));
+  }
+  return out;
+}
