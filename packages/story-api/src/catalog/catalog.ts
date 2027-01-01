@@ -178,13 +178,19 @@ export interface CallToCheck {
   readonly details?: Readonly<Record<string, TypeName | null>>;
 }
 
+/** Every detail a block can have: those on offer, and those only films from Alice have. */
+export const detailsTaken = (entry: ApiEntry): readonly string[] => [
+  ...entry.details,
+  ...(entry.importedDetails ?? []),
+];
+
 /**
  * Checks one call against the metadata. `checkProgram` does this for a whole program.
  */
 export function checkCall(call: CallToCheck): readonly CallProblem[] {
   const entry = findEntry(call.on, call.name);
   if (!entry) return [{ code: 'unknown_block' }];
-  return checkValues(entry.params, entry.details, call.args, call.details ?? {});
+  return checkValues(entry.params, detailsTaken(entry), call.args, call.details ?? {});
 }
 
 /** What's given against what's wanted, for a block or for what an event needs. */

@@ -38,6 +38,7 @@ interface Options {
   readonly unreal: string;
   readonly bml?: string;
   readonly details?: readonly string[];
+  readonly importedDetails?: readonly string[];
   readonly leftOut?: Readonly<Record<string, string>>;
   readonly importedOnly?: true;
   readonly task?: Task;
@@ -52,6 +53,7 @@ const fields = (on: ApiClass, name: string, params: readonly ParamDef[], o: Opti
   name,
   params,
   details: o.details ?? [],
+  ...(o.importedDetails ? { importedDetails: o.importedDetails } : {}),
   ...(o.leftOut === undefined ? {} : { leftOut: o.leftOut }),
   ...(o.importedOnly ? { importedOnly: true as const } : {}),
   runs: o.runs,
@@ -140,6 +142,7 @@ const sceneColor = (
   func('Scene', `get${word}Color`, [], 'Color', { runs: 'query:sceneLook', unreal }),
   proc('Scene', `set${word}Color`, [param('color', 'Color')], {
     details,
+    ...(word === 'Atmosphere' ? {} : { importedDetails: ['duration'] }),
     runs: word === 'Atmosphere' ? 'command:atmosphere' : 'command:light',
     unreal,
   }),

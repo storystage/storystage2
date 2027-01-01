@@ -30,6 +30,7 @@ import type {
 import {
   checkValues,
   enumValues,
+  detailsTaken,
   findEntry,
   findEvent,
   isEnumName,
@@ -195,7 +196,12 @@ function findProblems(
       add(node.id, 'noValue', `${name} is a procedure, so it has no value.`, name, '');
     report(
       node.id,
-      checkValues(entry.params, entry.details, named(node.args, self), named(node.details, self)),
+      checkValues(
+        entry.params,
+        detailsTaken(entry),
+        named(node.args, self),
+        named(node.details, self),
+      ),
       name,
     );
     const given = Object.keys(node.details);

@@ -2485,6 +2485,9 @@
         }
       ],
       "details": [],
+      "importedDetails": [
+        "duration"
+      ],
       "words": "change the light from above to {color}",
       "origin": "alice",
       "fromAlice": [
@@ -2522,6 +2525,9 @@
         }
       ],
       "details": [],
+      "importedDetails": [
+        "duration"
+      ],
       "words": "change the light from below to {color}",
       "origin": "alice",
       "fromAlice": [
