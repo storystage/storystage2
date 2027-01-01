@@ -5,11 +5,14 @@ import {
   NOT_RECORDED,
   lineKey,
   lineSeconds,
+  makeLine,
+  sayLine,
   type AudioOut,
   type Line,
   type SpeechEngine,
 } from './lines.ts';
 import { VOICE_LEVELS } from './loudness.ts';
+import { PAUSE_SECONDS } from './pauses.ts';
 import { voiceFor } from './presets.ts';
 import { changeVoice } from './voice-change.ts';
 
@@ -252,5 +255,35 @@ describe('a voice with its own loudness', () => {
 
     expect(asked).toEqual([]);
     expect(recorded.get(said)).toEqual(live.get(said));
+  });
+});
+
+describe('a pause at "…"', () => {
+  const text = 'I mean… nothing at all.'; // the fake engine says a word in 0.3 s
+  const said = (seconds: number): Line => ({ text, voice: emma, seconds });
+
+  it('is in the line, which is said in parts', async () => {
+    const { engine, asked } = fakeEngine();
+    const sound = await makeLine(engine, said(5));
+    expect(asked).toEqual([`${emma.base}: I mean…`, `${emma.base}: nothing at all.`]);
+    expect(sound.length / RATE).toBeCloseTo(5 * 0.3 + PAUSE_SECONDS, 2);
+  });
+
+  it('is left out where it would cost the line its end', async () => {
+    const { engine, asked } = fakeEngine();
+    // 1.5 s of words fit in 1.5 s; with the pause, 1.9 s can't be sped up enough.
+    const sound = await makeLine(engine, said(1.5));
+    expect(asked.at(-1)).toBe(`${emma.base}: ${text}`);
+    expect(sound.length / RATE).toBeCloseTo(1.5, 3);
+    expect(sound).toEqual(await engine.speak(text, emma)); // as it was: not sped up, nor faded
+  });
+
+  it('is the same in a recording as in the line made live', async () => {
+    const file = await sayLine(fakeEngine().engine, { text, voice: emma });
+    const { engine, asked } = fakeEngine();
+    const recorded = new LineCache(engine, () => Promise.resolve(file));
+    await recorded.prepare([said(5)]);
+    expect(asked).toEqual([]);
+    expect(recorded.get(said(5))).toEqual(await makeLine(fakeEngine().engine, said(5)));
   });
 });

@@ -35,6 +35,7 @@ export {
   lineKey,
   lineSeconds,
   makeLine,
+  sayLine,
   type AudioOut,
   type Line,
   type LineFailure,

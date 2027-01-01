@@ -232,6 +232,7 @@ Rehearse and export must take exactly the same time (6.5), but how long a voice 
 - **The rule lives in the Story API**, as `lineDuration(text)` in `@storystage/story-api`, because it is part of what the block means, like any block's default duration. The Story API's `speakLine` procedure uses it to time the block; the speech package imports it to prepare each line's sound (section 4.6). The Story API depends on nothing but `ast`, so it can't import speech; speech may import the Story API (decided by S1 and S6, 10 Nov 2026).
 - The block takes that long, and the program moves on after it, whatever the voice does. The caption shows for exactly that long.
 - **The voice is fitted to the time.** The engine makes the line's sound first, so its length is known. If it is longer than the duration it is sped up, to 1.25× at most, keeping its pitch; anything still longer is faded out over 0.2 s at the end. Shorter lines are left as they are. Words a minute for each voice are *to measure* in the spike; if the voices run long, the 0.4 s a word changes, in one place.
+- **A pause at “…”** (2 Jan 2027, `pauses.ts`): the engine runs straight through the mark, and through “...”. So a speak line with one between two words is said in parts, with 0.5 s of quiet between them (the owner's choice, by ear): two pauses in a line at most, and none at its start or end. If the pauses would take the line past 1.25×, it's said without them, so a pause never costs a line made on the device its end. A recorded line has its pause already, so if its block is shortened past that, its end is faded out as any long line's is: one starter line, below about 2.2 s. Learn's reading has none: its marks are in the names of menus.
 
 ### 4.3 Which voice
 
@@ -313,6 +314,7 @@ Recording the learner's own voice for a line, and lip sync driving the mouth (14
 | The queue: order, Stop, shortening, captions without a voice (3.1) | Unit, fake speaker | `packages/speech` |
 | Reading a text aloud: in turn, cleaned, Stop, nothing to say (3.3) | Unit, fake speaker | `packages/speech` |
 | A speak line's duration from its words, and the `duration` detail (4.2) | Unit | `packages/story-api` (`lineDuration`, the procedure); `packages/speech` (the cache uses the same time) |
+| A pause at “…”: where, how many, how long, left out of a line too long for it, the same in a recording (4.2) | Unit, fake engine | `packages/speech` |
 | The sound fitted to the duration, faded at the end, cut by the next line and by Stop (4.2, 4.5) | Unit, fake engine and clock | `packages/speech` |
 | Each voice's loudness: added once, no clipping, a recorded line as loud as the same line made live (4.3) | Unit | `packages/speech` |
 | Presets given to the cast by class, no two characters alike while voices remain; switching the accent keeps each character's preset (4.3) | Unit | `packages/speech` |
