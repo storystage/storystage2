@@ -10,10 +10,10 @@
  * changes must be deleted first: a recording's name doesn't know of that.
  *
  *   pnpm starters:voice [--speech <folder>] [--channel msedge] [--cache <folder>] [--check]
- *     [--list <file>]
+ *     [--list <file>] [--film <id>]
  *
  * `--list` only writes the lines as JSON, with their voices, lengths and recordings' names, for
- * checking them before they're recorded. The other options are `learn-voice.ts`'s.
+ * checking them before they're recorded. `--film` records one starter's lines only. The other options are `learn-voice.ts`'s.
  */
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,6 +40,7 @@ const { values: args } = parseArgs({
     cache: { type: 'string' },
     check: { type: 'boolean', default: false },
     list: { type: 'string' },
+    film: { type: 'string' },
   },
 });
 
@@ -70,7 +71,9 @@ try {
     { films, modules: MODULES },
   );
   const wanted = new Set(lines.map((l) => `${l.key}.mp3`));
-  const missing = lines.filter((l) => !existsSync(fileOf(l.key)));
+  const missing = lines.filter(
+    (l) => !existsSync(fileOf(l.key)) && (!args.film || l.name === `${args.film}.storystage`),
+  );
   const unneeded = existsSync(RECORDED)
     ? readdirSync(RECORDED).filter((f) => f.endsWith('.mp3') && !wanted.has(f))
     : [];
