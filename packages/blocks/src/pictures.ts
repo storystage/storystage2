@@ -10,7 +10,7 @@ import * as Blockly from 'blockly/core';
 import { indexProgram, type NodeId, type Program } from '@storystage/ast';
 import { ENUMS, isMixedColour } from '@storystage/story-api';
 import {
-  mixedColourWords,
+  mixedColourInFull,
   splitWords,
   wantedAt,
   word,
@@ -41,7 +41,7 @@ export class ChoiceField extends Blockly.FieldDropdown {
     const held = this.getValue();
     return typeof held !== 'string' || all.some((o) => Array.isArray(o) && o[1] === held)
       ? all
-      : [...all, [isMixedColour(held) ? mixedColourWords(held) : splitWords(held), held]];
+      : [...all, [isMixedColour(held) ? mixedColourInFull(held) : splitWords(held), held]];
   }
 
   protected override doClassValidation_(value?: string): string | null {
@@ -77,7 +77,7 @@ export function picturedChoice(
   let current: string;
   if (node.kind === 'enum') current = word(`value.${node.type}.${node.value}`);
   else if (node.kind === 'text' && isMixedColour(node.value))
-    current = mixedColourWords(node.value);
+    current = mixedColourInFull(node.value);
   else return null;
   const place: ValuePlace = {
     kind: 'value',
@@ -86,7 +86,9 @@ export function picturedChoice(
     ...(typeof at.key === 'string' ? { param: at.key } : {}),
   };
   const wanted = wantedAt(program, place);
-  if (wanted?.kind === 'story' && wanted.name === 'Paint') return { place, current };
+  // A colour's too, as Blockly's own list can't ask for a colour's code (1 Jan 2027).
+  if (wanted?.kind === 'story' && (wanted.name === 'Paint' || wanted.name === 'Color'))
+    return { place, current };
   if (!pictureOf || node.kind !== 'enum') return null;
   const values: readonly string[] | undefined = (
     ENUMS as Readonly<Record<string, readonly string[]>>

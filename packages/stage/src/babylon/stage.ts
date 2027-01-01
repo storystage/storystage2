@@ -1632,6 +1632,11 @@ export class BabylonStage implements EditableStage {
     return this.views.get(object)?.turnsToRest() ?? null;
   }
 
+  /** For the Alice import too: null for anyone not marked `jointAxes`, or already as Alice's are. */
+  turnsToAlices(object: ObjectId): ReadonlyMap<JointName, Quat> | null {
+    return this.timeline.turnsToAlices(object);
+  }
+
   /** The wheel, while looking around: nearer or further. True if the stage used it. */
   wheel(deltaY: number): boolean {
     if (!this.around || !this.scene) return false;

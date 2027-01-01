@@ -72,7 +72,7 @@ test('New film offers the story starters, and one opens as a copy in the pupilâ€
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('row')).toHaveText([
     /A blank linear film/,
-    /A blank interactive film/,
+    /A blank interactive experience/,
     /The Owl and the Key/,
     /Splashdown/,
   ]);
@@ -113,7 +113,7 @@ test('New film by keyboard: arrows to a card, Enter opens it; Escape leaves the 
   // Focus starts on the first card.
   await expect(dialog.getByRole('row', { name: 'A blank linear film' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(dialog.getByRole('row', { name: 'A blank interactive film' })).toBeFocused();
+  await expect(dialog.getByRole('row', { name: 'A blank interactive experience' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(dialog.getByRole('row', { name: /The Owl and the Key/ })).toBeFocused();
   await page.keyboard.press('Enter');

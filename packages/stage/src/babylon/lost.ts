@@ -48,6 +48,39 @@ export function whenLost(
   engine.onContextRestoredObservable.add(() => clearTimeout(waiting));
 }
 
+/**
+ * An engine whose WebGL works. Just after a device's graphics have gone, a new WebGL can be lost as
+ * it's made, and come back a moment later. Babylon.js counts how many numbers a vertex may have only
+ * as an engine is made, so that one fails at each thing it draws, and as it rebuilds itself. It's let
+ * go of at once, and another made on the same canvas when its WebGL is back.
+ */
+export async function withWebgl<E extends AbstractEngine>(
+  canvas: EventTarget,
+  make: () => E,
+  wait: number = COMES_BACK_WITHIN,
+): Promise<E> {
+  const works = (engine: E) => !goneNow(engine) && engine.getCaps().maxVertexAttribs > 0;
+  const first = make();
+  if (works(first)) return first;
+  first.dispose();
+  // The browser gives back only what the page says it wants back.
+  const wanted = (e: Event) => e.preventDefault();
+  canvas.addEventListener('webglcontextlost', wanted);
+  await new Promise<void>((resolve) => {
+    const late = setTimeout(resolve, wait);
+    const back = () => {
+      clearTimeout(late);
+      resolve();
+    };
+    canvas.addEventListener('webglcontextrestored', back, { once: true });
+  });
+  canvas.removeEventListener('webglcontextlost', wanted);
+  const second = make();
+  if (works(second)) return second;
+  second.dispose();
+  throw new GraphicsLost();
+}
+
 /** Whether WebGL has gone this moment. The browser says so here before it tells the page. */
 export function goneNow(engine: AbstractEngine): boolean {
   const gl = (engine as unknown as { _gl?: { isContextLost?(): boolean } })._gl;

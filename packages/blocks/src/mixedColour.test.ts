@@ -52,7 +52,7 @@ describe('a mixed colour in Blocks', () => {
       withColour('say', 'bubbleFillColor'),
     ]) {
       const field = loaded(p);
-      expect(field.getText()).toBe('mixed blue');
+      expect(field.getText()).toBe('mixed blue (#006EDB)');
       expect(read().body).toEqual(mainOf(p).body);
       expect(editsFor(p, read(), {}).kind).toBe('none');
       ws!.dispose();
@@ -83,7 +83,7 @@ describe('a mixed colour in Blocks', () => {
     };
     ws = new Blockly.Workspace();
     Blockly.serialization.workspaces.load(toBlocks(q, asks), ws);
-    expect(ws.getBlockById(COLOUR)!.getField('VALUE')!.getText()).toBe('mixed blue');
+    expect(ws.getBlockById(COLOUR)!.getField('VALUE')!.getText()).toBe('mixed blue (#006EDB)');
     expect(read().body).toEqual(asks.body);
     expect(editsFor(q, read(), {}).kind).toBe('none');
   });
