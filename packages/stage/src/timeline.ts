@@ -118,6 +118,7 @@ import {
 import { codedGait, LEG_SHARE, type CodedGait } from './coded-gait.ts';
 import { beatAt, heldSpans, isWornPair, type Span, type WingTurn } from './worn-wings.ts';
 import type { Gaits } from './gaits.ts';
+import { aliceJoints } from './alice-joints.ts';
 import { backNow, jointNow, rodsNow, skinBox, type JointsNow } from './joint-places.ts';
 import { hipsApart, movedRest, parentsOf, type Moved } from './moved-joints.ts';
 import { between, isHugged, type Hug } from './hug.ts';
@@ -641,6 +642,8 @@ export class Timeline {
   /** Each track's curve, once something goes along it. */
   private readonly curves = new Map<string, TrackCurve>();
   private shapes = new Map<ObjectId, Shape>();
+  /** For who goes by Alice's axes: each joint's turn from its model's axes to those (spec 25). */
+  private alices: ReadonlyMap<ObjectId, ReadonlyMap<JointName, Quat>> = new Map();
   private classes = new Map<ObjectId, StoryClass>();
   /** Those that can walk, in the set-up's order. */
   private movers: readonly ObjectId[] = [];
@@ -987,6 +990,15 @@ export class Timeline {
     this.markers = new Map(setup.markers.map((m) => [m.id, m.transform]));
     this.shapes = shapes;
     this.classes = new Map(setup.objects.map((o) => [o.id, o.class]));
+    this.alices = new Map(
+      setup.objects.flatMap((o) => {
+        if (o.jointAxes !== 'alice') return [];
+        const { jointPlaces, jointTurns, jointParents } = shapes.get(o.id)!;
+        const parents = parentsOf(o.class, jointParents);
+        const joints = aliceJoints(jointPlaces, jointTurns ?? new Map(), parents);
+        return joints ? [[o.id, joints] as const] : [];
+      }),
+    );
     this.movers = setup.objects.filter((o) => ACTORS.includes(o.class)).map((o) => o.id);
     this.bodies = new Map(
       [...this.shapes].map(
@@ -1200,7 +1212,21 @@ export class Timeline {
         if (typeof c.on === 'string') this.seatIn(c.on as ObjectId);
         this.thighsIn(c.object);
       }
-    this.add(structuredClone(commands));
+    this.add(structuredClone(commands).map((c) => this.inModelAxes(c)));
+  }
+
+  /** Each joint's turn from its model's axes to Alice's; null for who doesn't need it (spec 25). */
+  turnsToAlices(object: ObjectId): ReadonlyMap<JointName, Quat> | null {
+    return this.alices.get(object) ?? null;
+  }
+
+  /** A joint's turn, or its move by its own axes, from Alice's axes if its object goes by those. */
+  private inModelAxes(c: StageCommand): StageCommand {
+    if (c.kind !== 'joint' && c.kind !== 'jointMove') return c;
+    const turn = this.alices.get(c.object)?.get(c.joint);
+    if (!turn) return c;
+    if (c.kind === 'joint') return { ...c, axis: rotate(turn, c.axis) };
+    return c.along === 'joint' ? { ...c, by: rotate(turn, c.by) } : c;
   }
 
   /**
@@ -2436,10 +2462,12 @@ export class Timeline {
     if (typeof target === 'string') return { position, rotation, axes: rotation };
     const { object, joint } = target;
     const { jointFronts, jointTurns } = this.shapes.get(object) ?? {};
+    const own = jointTurns?.get(joint) ?? IDENTITY_Q;
+    const alice = this.alices.get(object)?.get(joint);
     return {
       position,
       rotation: mul(rotation, jointFronts?.get(joint) ?? IDENTITY_Q),
-      axes: mul(rotation, jointTurns?.get(joint) ?? IDENTITY_Q),
+      axes: mul(rotation, alice ? mul(own, alice) : own),
     };
   }
 
