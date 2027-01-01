@@ -1,8 +1,8 @@
 /**
  * Splashdown (ages 9 to 13). An astronaut leaves the Moon in the lunar module with three moon
  * rocks, meets the command module in space, climbs across and comes home in it, splashing down in
- * the sea. Blocks: say, turn to face, move toward, ride on, change opacity, move, resize, count up
- * to, do together, a scene variable with "while" and "set", and follow, medium, wide and
+ * the sea. Blocks: say, turn to face, walk to, move toward, ride on, change opacity, move, resize,
+ * count up to, do together, a scene variable with "while" and "set", and follow, medium, wide and
  * two-shots. Learning: the Apollo missions (a lunar module to and from the Moon's surface, a
  * command module there and back); repetition (count up to); a countdown (a variable changed in a
  * loop); scale and distance.
@@ -50,7 +50,7 @@ export const splashdown: StarterSpec = {
   synopsis:
     'An astronaut packs three moon rocks and climbs into the lunar module. After a countdown it lifts off, and in space it meets the command module. The astronaut climbs across, and the command module heads for home, with the planets far away and Earth growing bigger and bigger. It splashes down in the sea, and a boat comes to meet it.',
   arc: { template: 'threePart', parts: ['beginning', 'middle', 'end'] },
-  pictureAt: 29.5,
+  pictureAt: 30,
   backdrop: { template: 'moon', ground: 'moon' },
   scenes: [
     {
@@ -66,17 +66,20 @@ export const splashdown: StarterSpec = {
         { name: 'rock3', model: rock(5), class: 'Prop', at: [1.9, 0, 2.4], scale: 2 },
         { name: 'earth', model: planet('earth'), class: 'Prop', at: [12, 16, 80] },
       ],
+      markers: [{ name: 'byTheLander', at: [-0.74, 0, 5.09] }],
       start: [
         call('camera', 'frameShot', ['medium', 'astronaut'], {}, 'f1-1'),
         call('astronaut', 'say', ['Three moon rocks, packed and safe.'], {}, 'f1-1'),
         call('astronaut', 'say', ['Time to go home!'], {}, 'f1-1'),
-        call('astronaut', 'turnToFace', ['lander'], {}, 'f1-2'),
-        call('camera', 'frameShot', ['wide', 'lander, astronaut'], {}, 'f1-2'),
+        call('astronaut', 'turnToFace', ['lander'], { duration: 0.75 }, 'f1-2'),
         together(
-          call('astronaut', 'moveToward', ['lander', 3], { duration: 2 }),
-          call('rock', 'moveToward', ['lander', 3.5], { duration: 2 }),
-          call('rock2', 'moveToward', ['lander', 3.5], { duration: 2 }),
-          call('rock3', 'moveToward', ['lander', 3.5], { duration: 2 }),
+          call('rock', 'setVehicle', ['astronaut']),
+          call('rock2', 'setVehicle', ['astronaut']),
+          call('rock3', 'setVehicle', ['astronaut']),
+        ),
+        together(
+          call('camera', 'frameShot', ['wide', 'lander, astronaut'], {}, 'f1-2'),
+          call('astronaut', 'walkTo', ['byTheLander'], {}, 'f1-2'),
         ),
         call('astronaut', 'setVehicle', ['lander'], {}, 'f1-2'),
         together(
