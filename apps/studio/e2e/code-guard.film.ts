@@ -3,29 +3,30 @@ import { demoProduction, saveProduction, type Production } from '@storystage/pro
 
 // A film that holds a block Blockly refuses (#1385), for `code-guard.e2e.ts`.
 
-/** "penguin's head move forward": a joint can turn, but not move, so Blockly won't take it. */
+/**
+ * "penguin's head move to penguin": a joint can't go to something, even in a film from Alice, where it
+ * can move (spec 25, section 2.4). So Blockly won't take it.
+ */
 function headMoves(id: string, penguin: NodeId): Statement {
+  const itself = (own: string): Expression => ({
+    id: nodeId(`${id}${own}`),
+    kind: 'fieldRef',
+    target: { id: nodeId(`${id}${own}t`), kind: 'this' },
+    field: penguin,
+  });
   return {
     id: nodeId(id),
     kind: 'call',
     target: {
       id: nodeId(`${id}g`),
       kind: 'functionCall',
-      target: {
-        id: nodeId(`${id}p`),
-        kind: 'fieldRef',
-        target: { id: nodeId(`${id}t`), kind: 'this' },
-        field: penguin,
-      },
+      target: itself('p'),
       callee: { kind: 'story', name: 'getJoint' },
       args: { joint: { id: nodeId(`${id}j`), kind: 'enum', type: 'JointId', value: 'head' } },
       details: {},
     } as Expression,
-    callee: { kind: 'story', name: 'move' },
-    args: {
-      direction: { id: nodeId(`${id}d`), kind: 'enum', type: 'MoveDirection', value: 'forward' },
-      amount: { id: nodeId(`${id}a`), kind: 'number', value: 1 },
-    } as Record<string, Expression>,
+    callee: { kind: 'story', name: 'moveTo' },
+    args: { target: itself('o') },
     details: {},
   };
 }
