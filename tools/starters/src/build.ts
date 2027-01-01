@@ -42,6 +42,7 @@ import {
   type ScriptLine,
 } from '@storystage/production';
 import { toValue, type SceneObjects } from '@storystage/prompter';
+import { castVoices, type Preset } from '@storystage/speech';
 import {
   DETAILS,
   backstageId,
@@ -141,6 +142,8 @@ export interface LineSpec {
   readonly text: string;
   /** The frame the line is pinned to. */
   readonly frame?: string;
+  /** The object that says it, where its name isn't the character's: `red` for Red Riding Hood. */
+  readonly by?: string;
 }
 
 export interface ListenerSpec {
@@ -227,6 +230,11 @@ export interface StarterSpec {
    * list New film offers needs one.
    */
   readonly pictureAt?: number;
+  /**
+   * The voice of each character who has a speak line, by object name, kept in the film. Left out,
+   * the studio gives people a woman's and a man's voice in turn.
+   */
+  readonly voices?: Readonly<Record<string, Preset>>;
   /** Every scene's backdrop, unless a scene has its own. */
   readonly backdrop: BackdropSpec;
   /** The characters' own classes and procedures. */
@@ -513,21 +521,43 @@ const body = (c: Context, code: readonly Code[]) => {
  * 4.1). It lasts as long as its voice, so it gets no reading time.
  */
 export const speak =
-  (object: string, n: number, frame?: string): Code =>
+  (
+    object: string,
+    n: number,
+    frame?: string,
+    details: Readonly<Record<string, Value>> = {},
+  ): Code =>
   (c) => {
     if (!c.scene) throw new Error(`${c.type.name}: a speak line needs a scene's script.`);
     const line = c.scene.spec.script[n - 1];
     const where = `${c.scene.spec.name}: ${object} speaks line ${n}`;
     if (!line?.character) throw new Error(`${where}, which isn't a character's line.`);
-    if (line.character.toLowerCase() !== object)
+    if ((line.by ?? line.character.toLowerCase()) !== object)
       throw new Error(`${where}, which is ${line.character}'s.`);
     return call(
       object,
       'speakLine',
       [line.text],
-      { line: lineId(`l${c.scene.index + 1}-${n}`) },
+      { line: lineId(`l${c.scene.index + 1}-${n}`), ...details },
       frame,
     )(c);
+  };
+
+/**
+ * "speak line" that lasts as long as a say of its words would (`readingTime`), so a young reader has
+ * time for the caption, and a frame keeps its time. The voice never needs longer: its own rule is
+ * shorter at every length (spec 06, 4.2). `line` is a line of the scene's script, as `speak` takes
+ * it, or words the script hasn't got, such as an ending the film doesn't play.
+ */
+export const voiced =
+  (object: string, line: number | string, frame?: string): Code =>
+  (c) => {
+    const words = typeof line === 'string' ? line : c.scene?.spec.script[line - 1]?.text;
+    if (!words) throw new Error(`${c.type.name}: ${object} has no line ${line} to speak.`);
+    const details = { duration: readingTime(words) };
+    return typeof line === 'string'
+      ? call(object, 'speakLine', [words], details, frame)(c)
+      : speak(object, line, frame, details)(c);
   };
 
 /**
@@ -729,6 +759,17 @@ export const turned = (degrees = 0, tilt = 0) => {
   };
 };
 
+/** The film's voices, British as a new film's are, no two the same while there are some to spare. */
+function voicesOf({ id, voices = {}, scenes }: StarterSpec) {
+  const objects = scenes.flatMap((s) => s.objects);
+  const cast = Object.entries(voices).map(([name, preset]) => {
+    const object = objects.find((o) => o.name === name);
+    if (!object) throw new Error(`${id}: a voice for ${name}, who isn't in the film.`);
+    return { id: name, storyClass: object.class, preset };
+  });
+  return Object.fromEntries(castVoices(cast));
+}
+
 function emptyFilm(spec: StarterSpec, random: () => number): Production {
   return {
     manifest: {
@@ -741,6 +782,7 @@ function emptyFilm(spec: StarterSpec, random: () => number): Production {
       runningOrder: [],
       audio: [],
       models: [],
+      ...(spec.voices ? { voices: voicesOf(spec) } : {}),
     },
     program: { ...newProgram(random), types: [] },
     scenes: [],

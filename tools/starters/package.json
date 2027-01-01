@@ -17,6 +17,7 @@
     "@storystage/ast": "workspace:*",
     "@storystage/production": "workspace:*",
     "@storystage/prompter": "workspace:*",
+    "@storystage/speech": "workspace:*",
     "@storystage/staging": "workspace:*",
     "@storystage/story-api": "workspace:*"
   },

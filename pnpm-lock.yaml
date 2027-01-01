@@ -1226,6 +1226,9 @@ importers:
       '@storystage/prompter':
         specifier: workspace:*
         version: link:../../packages/prompter
+      '@storystage/speech':
+        specifier: workspace:*
+        version: link:../../packages/speech
       '@storystage/staging':
         specifier: workspace:*
         version: link:../../packages/staging
